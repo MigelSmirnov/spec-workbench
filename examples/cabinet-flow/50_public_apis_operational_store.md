@@ -188,3 +188,44 @@ another installation and a second opening are typed startup refusals.
 ### State impact
 
 At most the StoreContinuity M50 record.
+
+## `public_op:operational_store.data_root`
+
+### Owner
+
+`module:operational_store` owns the one data directory opened at start-up
+(A30).
+
+### Callers
+
+`module:value_store` places value bytes below it (A32); `module:run_spool`
+places each Run's spool below it (A35).
+
+### Inputs
+
+None. The value is the data directory `open_store` opened; no caller supplies
+or overrides a path.
+
+### Outputs
+
+The absolute data root path as text, exactly the directory `open_store`
+opened.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+One data root per process; the path never crosses a surface, a record or a
+trace, and consumers never read host configuration or environment variables
+for it.
+
+### Errors
+
+Called before `open_store` has completed is a typed refusal; no default or
+temporary directory is substituted.
+
+### State impact
+
+None.

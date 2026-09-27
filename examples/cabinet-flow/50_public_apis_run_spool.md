@@ -72,10 +72,11 @@ stream the declared request body of an operation node.
 
 ### Inputs
 
-The exact SpooledBytes reference; same-run consuming node/element and input
-port; the port's accepted media types and size ceiling; and a bounded
-destination supplied by the sandbox or transport. Trial fixtures are not valid
-inputs to this operation.
+The exact SpooledBytes reference, the consuming input port (whose accepted
+media types and size ceiling apply) and a bounded destination supplied by the
+sandbox or transport. Which node may consume which file is decided by
+`module:run_executor`, which owns the pinned graph (A35 rule 2); the spool is
+not told the consumer. Trial fixtures are not valid inputs to this operation.
 
 ### Outputs
 

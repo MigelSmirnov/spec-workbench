@@ -74,8 +74,10 @@ Candidate fields:
 - `size`, `media_type`: as observed by the kernel from the bytes, not as claimed
   by the producing service, the producing function or a file name;
 - `semantic_term_revision_ref`, `disclosure_class`: from the producing port;
-- `produced_by`: the node execution that received them;
-- `released_at`: when the spool entry was emptied.
+- `producer_node_id`, `map_index`, `producer_port_id`: the producing node, its
+  mapped element and its output port, as given to the spool when the bytes
+  were received (A35). A SpooledBytes carries no release instant: it is
+  released when its Run's spool directory is removed.
 
 Spooled bytes are delivered to a function node as a read-only file inside its
 sandbox and to an operation node as the request body the binding declares. Over

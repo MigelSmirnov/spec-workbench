@@ -450,7 +450,9 @@ Fields:
 - `content_digest: str`;
 - `delivered_bytes: int`;
 - `observed_media_type: str`;
-- `complete: bool`.
+- `complete: bool`;
+- `failure: str | None` — absent on a complete delivery, otherwise one member
+  of RUN_SPOOL_REFUSALS (A36 rule 5).
 
 No destination or spool path is included.
 

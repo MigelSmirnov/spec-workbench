@@ -608,3 +608,103 @@ cleanup_unconfirmed -> output_discarded AND supervisor_unhealthy
 
 Submitted code executes only inside one named, testable Linux isolation
 mechanism whose resource and cleanup failures are closed outcomes.
+
+## Accepted decision A35 — a spooled file names its producer, lives in one fixed place and is released with its Run
+
+Owner's decision 2026-09-27, taken on the questions the generator's own model asked about `module:run_spool` before
+generation (Cabinet Flow audit, 27.09). It completes A32 rule 3 and M46.
+
+### Normative rules
+
+1. A SpooledBytes M46 names its producer by the four facts `module:run_spool.receive_file` is given: `run_id`,
+   `producer_node_id`, `map_index` and the producing port's `port_id` as `producer_port_id`. It carries no other
+   producer reference. Equal bytes received twice within one Run are held once on disk by digest (A32); each receipt
+   is its own SpooledBytes naming its own producer.
+2. `module:run_spool` verifies only its own facts: the Run named exists and is live (A36), the object's file exists
+   under that Run's directory, and its digest matches. That a consuming node may receive a producer's file is a fact
+   of the pinned flow graph and is decided by `module:run_executor`, which owns the graph; `deliver_file` checks only
+   that the consumer's Run is the SpooledBytes' Run.
+3. `module:run_spool` delivers only spool objects. A trial fixture or a StoredValue reaches a sandbox through
+   `module:value_store`, never through the spool.
+4. A SpooledBytes carries no release instant. It is released when `release_run_files` removes its Run's directory;
+   an object whose file is absent is refused by `deliver_file` and `describe_file`.
+5. The spool of a Run is the directory named by the Run's `run_id` inside the directory named by the release
+   constant RUN_SPOOL_DIRECTORY_NAME directly below the installation data root. The data root reaches
+   `module:run_spool` and `module:value_store` only through `module:operational_store.data_root`, from the store
+   that opened it (A30). A spool object's file is
+   named by its lowercase SHA-256 hex digest (A32 rule 1). The Run directory holds one ownership marker file named by
+   the release constant RUN_SPOOL_OWNERSHIP_MARKER_FILE_NAME whose content is exactly the Run's `run_id`.
+6. The `accepted_media_types` and `size_ceiling` given to `receive_file` must equal the output port's
+   `accepted_media_types` and `size_ceiling_bytes`; a mismatch is refused. A `byte_stream` output port without a
+   semantic term (A02 rule 8) is refused by `receive_file`: such an output feeds no edge and no flow output.
+
+### Formal invariants
+
+```text
+spooled_bytes.producer = (run_id, producer_node_id, map_index, producer_port_id)
+spool_path(object) = data_root / RUN_SPOOL_DIRECTORY_NAME / run_id / sha256_hex(bytes)
+released(object) <-> NOT exists(spool_path(object))
+deliver_file(consumer_run) -> consumer_run = spooled_bytes.run_id
+```
+
+### Required tests
+
+[witness: workbench:notes]
+
+1. Two producers in one Run sending equal bytes yield two SpooledBytes with their own producers and one file.
+2. `describe_file` with an expected node or port different from the SpooledBytes' producer is refused.
+3. After `release_run_files` every SpooledBytes of that Run is refused by `deliver_file` and `describe_file`.
+4. A spool directory whose marker is missing or names another Run is not deleted.
+
+### Consequence
+
+The spool answers "who produced this file and where is it" from its own record, and nothing about a file depends on
+a graph the spool does not own.
+
+## Accepted decision A36 — closed sets, error codes and byte carriers are data, never prose
+
+Owner's decision 2026-09-27. Every value set a model or rule enumerates reaches code as one release constant; a note
+names the constant and never restates its members.
+
+### Normative rules
+
+1. Every closed set enumerated in State 1 or in a rule — statuses, kinds, purposes, reasons, failure and refusal
+   codes, classes — is released as one `data_provider` string-tuple constant; a member a note uses by itself is
+   released as a single-value constant. Code compares and writes only imported constants.
+2. For this release: the terminal Run statuses FLOW_RUN_TERMINAL_STATUSES are `succeeded`, `failed`, `refused` and
+   `cancelled` of the M40 set; a Run is live when its status is not terminal. OWNER_ACTOR_KIND is `owner` of the
+   ActorRef kinds. The complete M40 status set and the ActorRef kind set become constants when a note first reads
+   them; a constant no note reads is dead data (§15.3).
+3. Owner authority is an ActorRef whose `actor_kind` is OWNER_ACTOR_KIND. An operation that requires the owner's
+   decision (for example capturing personal-data bytes into the trial corpus) is decided by being requested by an
+   actor with owner authority; no separate decision record is written for it.
+4. A purpose a caller passes to select behaviour is a member of that operation's released purpose set. For
+   `module:run_spool.describe_file` the set is RUN_FILE_ACCESS_PURPOSES: `owner_preview` and `trial_capture`.
+5. Expected outcomes are reported in the result model when it has a field for them. An operation whose result has
+   no such field refuses by raising `ValueError` whose single argument is a member of its released refusal set. The
+   specification language has no construct for declaring an exception type; until it has one, this rule is the
+   error model.
+6. A byte carrier's `payload` is a binary file object: a BoundedByteStream's is readable (`read(n)`), a
+   BoundedByteSink's is writable (`write(b)`), a BoundedReadLease's is readable and was opened with exactly
+   `os.O_RDONLY | os.O_NOFOLLOW`. Neither `max_bytes` nor `size_bytes` may be exceeded by the holder.
+
+### Formal invariants
+
+```text
+literal compared or written by code IN released constants
+run_live(run) <-> run.status NOT IN FLOW_RUN_TERMINAL_STATUSES
+owner_authority(actor) <-> actor.actor_kind = OWNER_ACTOR_KIND
+refusal_code IN operation.released_refusal_set
+```
+
+### Required tests
+
+[witness: workbench:notes]
+
+1. No status, kind, purpose or code literal appears in generated code other than through an imported constant.
+2. An operation with a result field for its outcome never raises for an expected outcome.
+
+### Consequence
+
+A value set exists once, as data; the generator can no longer choose its members, and two modules can no longer
+disagree about them.

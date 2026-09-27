@@ -488,8 +488,8 @@ such as taking third-party data and analysing it.
 `module:run_executor` owns the run. `module:slot_registry` supplies exact
 function contract/implementation records. `module:sandbox_supervisor` executes
 function nodes, `module:operation_invoker` and `module:service_transport`
-operation nodes, `module:value_store` and `module:run_spool` carry data,
-`module:trace_journal` records, and `module:system_clock` supplies run/attempt
+operation nodes, `module:value_store` and `module:run_spool` carry data below the data root
+`module:operational_store` opened, `module:trace_journal` records, and `module:system_clock` supplies run/attempt
 timestamps and retry deadlines to their owning modules. Wall-time bounds of a
 function execution and the timeout of a transport request are measured by
 `module:sandbox_supervisor` and `module:service_transport` through
@@ -512,7 +512,9 @@ never becomes a timestamp.
    which obtains the exact executable through
    `capability:slot_registry.implementation_record`. Files reach it through
    `capability:run_spool.receive_file` and
-   `capability:run_spool.deliver_file`.
+   `capability:run_spool.deliver_file`. The spool and the value store place
+   their files below the data root that
+   `capability:operational_store.data_root` returns (A32, A35).
 4. Each validated output is stored by `capability:value_store.put_value` with
    the class from `capability:value_store.derive_output_class`, and each
    concluded attempt is written by

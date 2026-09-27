@@ -703,3 +703,21 @@ because the note said "rejects redirects" without saying how a redirect is read.
 TransportResult whose `observed_status` has `kind` `integer` and a `value` from 300 to 399; ObservedStatus is a union
 discriminated by `kind` whose every variant carries `kind` and `value`. One slice reread: PASS. Ledger: 30 modules,
 30 PASS.
+
+Sixteenth addendum (2026-09-27). Pilot of the question-first path on `run_spool`. The generator's own model, given the
+generator's own prompt and asked to list every forced guess, raised 78 questions in three runs; they reduce to 18
+decisions. Five were already answered and are now pointed at (SHA-256 per A32; describe_file persists nothing; the
+output class is the kernel-derived argument per M05; a byte_stream port always carries its limits per A02 rule 7; the
+aggregate ceiling counts the Run directory). The owner accepted the recommendations for the rest, recorded as A35 (the
+spool: producer identity, own-facts-only verification, spool objects only, no release instant, fixed location and
+marker, port limits and term) and A36 (closed sets, error codes and byte carriers are data; owner authority by actor
+kind; expected outcomes in the result, otherwise `ValueError` with a released code — the language has no exception
+construct). The data root moved from a planned installation accessor to `operational_store.data_root`: A30 makes the
+store the owner of the one opened data directory, and the installation surface would have become shallow. Two
+constants (`ACTOR_KINDS`, `FLOW_RUN_STATUSES`) were withdrawn as dead data until a note reads them.
+
+Twenty-nine slices changed. Proven mechanical for twenty-three: State 1 models, decisions and flow text in the
+evidence, and a shift of note indexes after the inserted data_root note; six of them also see the new SpooledBytes
+fields, and no note anywhere names produced_by or released_at. Reread by protocol: run_spool, operational_store,
+value_store, models, data_provider and service_transport (the deliver_file signature it calls). PASS; the one open
+point left in run_spool is the media-identification rule. Ledger: 30 modules, 30 PASS.
