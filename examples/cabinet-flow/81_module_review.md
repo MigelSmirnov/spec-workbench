@@ -687,3 +687,12 @@ service-instances object in ascending order; start_kernel resolves each through 
 which keeps the refusal (A23 rule 5), and classifies nothing itself. The slices of models, installation, trace_journal
 and bootstrap were reread: PASS; installation's review prompt is the recorded internal `load_installation`. Ledger:
 30 modules, 30 PASS.
+
+Fourteenth addendum (2026-09-27). The seventeenth run's assembler — which reassembles every module on every run —
+hedged in two modules that had assembled the run before: `issue_delegation` looked for `disclosure_classes` on
+ReleaseCeilings, because the note asked for "a closed disclosure ceiling" without naming the set; `invoke_operation`
+built its EffectAttempt with `service_instance_ref`, the NodeExecutionDraft's word, where EffectAttempt has
+`service_instance`. The notes now name the carriers: the imported DISCLOSURE_CLASSES constant (declared for
+access_control in `imports.module_internal`, as for value_store) and the EffectAttempt fields by name. Two slices
+reread: PASS; access_control's review prompt is `establish_owner`, a startup-only callable of A30 that bootstrap calls.
+Ledger: 30 modules, 30 PASS.
