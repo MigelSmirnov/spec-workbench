@@ -696,3 +696,10 @@ built its EffectAttempt with `service_instance_ref`, the NodeExecutionDraft's wo
 access_control in `imports.module_internal`, as for value_store) and the EffectAttempt fields by name. Two slices
 reread: PASS; access_control's review prompt is `establish_owner`, a startup-only callable of A30 that bootstrap calls.
 Ledger: 30 modules, 30 PASS.
+
+Fifteenth addendum (2026-09-27). The eighteenth run regenerated `operation_invoker` (its note had changed) and the
+coverage gate rejected the draft on `reflective_attribute_access`: `hasattr(transport.observed_status, "kind")`,
+because the note said "rejects redirects" without saying how a redirect is read. The note now names it: a
+TransportResult whose `observed_status` has `kind` `integer` and a `value` from 300 to 399; ObservedStatus is a union
+discriminated by `kind` whose every variant carries `kind` and `value`. One slice reread: PASS. Ledger: 30 modules,
+30 PASS.
