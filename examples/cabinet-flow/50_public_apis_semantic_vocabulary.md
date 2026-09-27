@@ -72,8 +72,11 @@ SemanticTerm and its immutable revision evidence.
 
 ### Inputs
 
-One exact namespaced term identity and, when historical evidence is required,
-an optional exact term-revision identity. Free-text meaning, primitive type,
+One exact namespaced term identity, one exact term-revision identity, or
+both. A caller holding only a SemanticPort's `semantic_term_revision_ref`
+passes the revision identity alone; the revision names its own term, so the
+term identity is read from the revision, never inferred. When both are given,
+the revision must belong to that term. Free-text meaning, primitive type,
 field name and "closest" semantic match are never lookup keys.
 
 ### Outputs
@@ -81,7 +84,7 @@ field name and "closest" semantic match are never lookup keys.
 The exact immutable SemanticTermRevision, its owning term and axis identities,
 and current active/retired status of both stable entities; or an explicit
 absence. Without an explicit revision identity, the current issued revision is
-returned. Historical issued revisions remain readable after retirement.
+returned; without a term identity, the term is the one the revision names. Historical issued revisions remain readable after retirement.
 
 ### Observable effect
 
@@ -96,9 +99,9 @@ retired evidence; no fuzzy or schema-only equivalence is inferred.
 
 ### Errors
 
-Malformed identity, unknown term/revision, revision belonging to another term,
-corrupt revision chain and unavailable registry are explicit. Absence is not
-filled from a proposal or inferred from a similar term.
+Malformed identity, neither identity given, unknown term/revision, revision
+belonging to another term, corrupt revision chain and unavailable registry are
+explicit. Absence is not filled from a proposal or inferred from a similar term.
 
 ### State impact
 

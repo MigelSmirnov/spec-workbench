@@ -654,3 +654,22 @@ derived from the values of the named ports). Four slices reread: PASS. Ledger: 3
 not blocking: send_request holds no run, node or port identity with which `run_spool.receive_file` or `deliver_file`
 could be called, although its note says files stream through `module:run_spool`, and `TransportResult.response_file`
 has no writer — an owner's point beside the `SpooledBytes.released_at` one.
+
+Twelfth addendum (2026-09-27). The fifteenth run assembled 27 of 29 and the assembler rejected two modules on
+`model_attribute_unknown`. `service_transport` is the eleventh addendum's `send_request` rejection again: that repair
+was not yet exported. `operation_bindings.propose_binding` read a `semantic_term_id` off a SemanticPort, which carries
+only `semantic_term_revision_ref` (M05), while `term_revision` required a `term_id` — the gap RECORD_ACCESS_MAP recorded
+on 2026-09-20 for slot_registry, trial_corpus and flow_proof. The accepted modules already hedged it:
+`validate_contract_ports` split the reference at `@`, `put_value` at `:` or `/`, `prove_flow` passed the revision
+reference as the term. Owner's decision (2026-09-27): the vocabulary looks a term up by revision. State 5
+`term_revision` now takes a term identity, a revision identity or both; a revision names its own `term_id` (M04), so
+the store reads it with `OperationalUnitOfWork.load_semantic_term_revision` and nothing is inferred; a cross-term pair
+and a call with neither are refused. State 6 makes `term_id` optional. The notes of `propose_binding`,
+`issue_contract_version`, `validate_contract_ports`, `prove_flow` (ports and FlowConstants) and `put_value` resolve a
+port's term with the reference alone and never parse its text. The slices of semantic_vocabulary, slot_registry,
+operation_bindings, flow_proof and value_store were reread: each change removes a variable mechanism and adds no
+behavior without an accepted source (A02 rule 1: a port names one accepted revision). PASS. operational_store was
+already stale before this change: `29cee04` (begin_unit_of_work names SqliteOperationalStoreRepository as the concrete
+OperationalUnitOfWork) had not been reread; it narrows construction and changes no behavior. Its one review prompt,
+`open_store` not a public export, is intentional: a startup-only callable of A30 that bootstrap calls. PASS. Ledger:
+30 modules, 30 PASS.
