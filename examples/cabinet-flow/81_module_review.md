@@ -673,3 +673,17 @@ already stale before this change: `29cee04` (begin_unit_of_work names SqliteOper
 OperationalUnitOfWork) had not been reread; it narrows construction and changes no behavior. Its one review prompt,
 `open_store` not a public export, is intentional: a startup-only callable of A30 that bootstrap calls. PASS. Ledger:
 30 modules, 30 PASS.
+
+Thirteenth addendum (2026-09-27). The sixteenth run assembled all twenty-nine affected modules; the linker reported 0
+mismatches and 2 errors. `trace_journal` again invented a set of in-progress statuses (`pending`, `running`, `open`,
+…), whose `open` collided with the value of OPEN_DISCLOSURE_CLASS: `slot_evidence` said no status is in progress and
+then refused "non-concluded" evidence, and `record_node_execution` named no status set. The note now names the thirteen
+closed statuses of M41, each a concluded attempt (A19), and refuses any other; the contradictory word is gone.
+`bootstrap.start_kernel` resolved an invented service `"kernel"` and classified targets by substrings of their
+identities: the note asked it to refuse mixed production and rig targets, but nothing gave it the configured services,
+while State 5 says bootstrap resolves every configured target. Owner's decision (2026-09-27, option A of two; the
+other was a new validate operation): InstallationFacts carries `configured_service_ids`, the keys of the
+service-instances object in ascending order; start_kernel resolves each through `installation.resolve_service_target`,
+which keeps the refusal (A23 rule 5), and classifies nothing itself. The slices of models, installation, trace_journal
+and bootstrap were reread: PASS; installation's review prompt is the recorded internal `load_installation`. Ledger:
+30 modules, 30 PASS.

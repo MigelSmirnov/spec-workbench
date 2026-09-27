@@ -1195,7 +1195,12 @@ Fields:
   open the store; it never reaches a surface response, a record or a trace;
 - `host_state_directory: str` — the directory of the protected configuration
   file, where the host copy of the effect counter lives, outside the data
-  directory; same confinement.
+  directory; same confinement;
+- `configured_service_ids: tuple[str, ...]` — the service identities the
+  protected configuration selects an instance for, in ascending order; the
+  startup coordinator resolves each through `module:installation` so that the
+  refusal of mixed production and non-production targets (A23 rule 5) runs at
+  start-up. Identities only: no instance, class, address or credential.
 
 What startup needs from the protected configuration and nothing more: no
 secret, no credential binding, no manifest detail.
