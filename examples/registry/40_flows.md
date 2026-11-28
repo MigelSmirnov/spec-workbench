@@ -255,9 +255,11 @@ rule 7).
    session's one lock and holds it until done, so the session's changes
    apply one at a time; one that reads or changes an uploaded file takes the
    instance's import lock first (A16 rule 2). The request goes on as its
-   own flow. Every page rendered for a valid session carries in its forms the
-   CSRF value `capability:owner_sessions.give_session_csrf` gives for it
-   (A13 rules 5, 7; owner, 2026-11-17). An upload's form sends that value as
+   own flow. Every page rendered for a valid session carries in the form of
+   each change it offers the CSRF value
+   `capability:owner_sessions.give_session_csrf` gives for it, and in a
+   read's GET form none, since that form's fields are its URL (A13 rules 5,
+   7; owner, 2026-11-17). An upload's form sends that value as
    the first part of its multipart body, before the file.
 3. **Sign out.** `capability:owner_sessions.sign_out_owner` takes the import
    lock, then the session's lock, and in its turn among the session's changes
