@@ -47,7 +47,11 @@ The gate checks all non-heading, non-empty lines in `80_notes.md` and blocks whe
 11. a class declares, under the same names, methods of the interface one of
     its accessors returns, and no accepted State 2 decision names the copy as
     `Class.method`. See "One operation, one owner" below
-    (`duplicate_contract_surface`).
+    (`duplicate_contract_surface`);
+12. a note gives three or more keys of one closed set — members of one
+    enumeration or variants of one discriminated union — each its own closed
+    value: a member of another enumeration or a declared model. See "A
+    correspondence is data" below (`correspondence_in_prose`).
 
 Malformed or unknown notes are never silently skipped.
 
@@ -108,6 +112,34 @@ were the repository (`transaction.expenses.get_expense_aggregate`). The copy
 blocks unless an accepted State 2 decision names it as `Class.method`: keeping
 a transitional copy is then a decision with an owner, not an accident of an
 earlier shape.
+
+## A correspondence is data
+
+A note that walks the members of a closed key set and gives each its own pick
+holds a table, however it is phrased. The generator reads it as prose and
+every candidate rebuilds it: registry `_render_owner_page` gave each of eleven
+answer variants its controls in one note, and `_confirmation_inputs` each
+confirmed action its inputs model; the form each action carries came out
+differently from run to run, one candidate right and the next wrong.
+
+The test is observable difference (`SPEC_STANDARD` §2). Freedom of *how* —
+memoisation or a topological order — answers the same and stays prose. A
+per-key pick of a closed value is a decision, so it is placed as a record table
+of the data provider, complete over the keys, and the note names its row.
+
+The check reads one note. A key is `for [each|every] the X member of =
+models.E` (or `as the X member …`), or `for a|an V` where `V` is a variant of a
+declared union. The key's segment runs to the next key of the same family; it
+picks a closed value when it names a member of another enumeration or a
+declared model that is not a key. Three keys, two of them picking, block. Not
+blocked: behaviour per member (`as decimal digits for the INTEGER member`),
+which picks nothing closed, and a member chosen by a condition (`the
+START_FAILED member … when any step fails`), where the member is the outcome.
+A correspondence keyed by model fields, or spread across several notes, is not
+seen; it is placed the same way.
+
+There is no waiver: the finding is closed only by the table. Rewording the
+note is not a resolution.
 
 ## Callable completeness
 

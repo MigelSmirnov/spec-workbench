@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from interface_workbench import construction_boundary_findings
-from notes_workbench import factory_addresses, language, port_closure
+from notes_workbench import correspondence, factory_addresses, language, port_closure
 from notes_workbench.note_standard import (
     NOTE_CLASSES,
     REFERENCE_CLASS_PREFIX,
@@ -422,6 +422,9 @@ def coverage(project: Path) -> dict[str, Any]:
             signatures, interfaces, port_closure.decision_texts(project)))
     # a note that reads value.attribute names an attribute the declared type has
     findings.extend(note_attributes.findings(notes, ModelIndex.load(project)))
+    # a note that gives each key of a closed set its own closed value holds a
+    # table; it is placed as data, never written as prose (SPEC_STANDARD §2)
+    findings.extend(correspondence.findings(notes, correspondence.load_models(project)))
 
     by_scope: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for note in notes:
