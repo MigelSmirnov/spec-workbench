@@ -1130,6 +1130,37 @@ The `owner_interface` packet changed by that note; re-read, PASS. The
 `upload_framing` and `operations` packets changed by note numbering alone;
 re-hashed, PASS.
 
+## 2026-11-28: each action's control is a table; the cookie's attributes follow a separator
+
+Route B's candidate on 84aa3c7d left two choices open in the notes, and the
+generator took the wrong side of each: it chose a link or a form by
+`is_change`, which tells only whether the CSRF value is carried, so sign-in
+became a link; and it appended `OWNER_SESSION_COOKIE_ATTRIBUTES`, then one
+string with no leading separator, "as it stands" to the session id. Both are
+now structure. `OWNER_ACTION_CONTROLS` (row `OwnerActionControl`, total over
+`OwnerAction`) names each action's control, of `OwnerControlKind` `link` or
+`form`; `OWNER_SESSION_COOKIE_ATTRIBUTES` is a tuple of the same four
+attributes and `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR` precedes each
+(5485d6e3, dd97994c). The question rounds found the States 3, 4 and 5 texts
+promising the CSRF value in every form of a signed-in page, which a read's
+GET form cannot carry without putting it in a URL (A13 rule 7); narrowed to
+a change's form (2d195fc3 and after), as the State 7 note said. State 7
+round-31 found the per-answer note still naming each control's kind in
+prose; it now names the control alone (52b1e054; round-32 clear).
+
+Every packet but `runtime_settings`' changed; re-read on a diff from its
+packet of 5f16ef46. Fifteen changed by line numbers alone. `clock`,
+`configuration`, `operations`, `owner_sessions` and `random_values` carry the
+owner session flow, whose boundary and steps now say a read's GET form
+carries no CSRF value: PASS. `models` adds `OwnerControlKind` and
+`OwnerActionControl`; `data_provider` the table, the separator and the
+attributes tuple: PASS, the table total over all 32 actions, a form for
+every `POST` action and for `show_import_mapping`, a link for every other
+read. `owner_interface` changes in four notes, its State 3 and 4 texts and
+its imports: PASS; every kind the per-answer note named before equals its
+row in the table, and State 7 round-32's three readers raised no topic.
+Every module re-hashed on d72f2d53.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
