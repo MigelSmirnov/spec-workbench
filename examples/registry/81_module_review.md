@@ -1161,6 +1161,29 @@ its imports: PASS; every kind the per-answer note named before equals its
 row in the table, and State 7 round-32's three readers raised no topic.
 Every module re-hashed on d72f2d53.
 
+## 2026-11-28: migration_import keeps each instant as read_instant_text answers it
+
+Route B on accepted spec `aec8ceb8` rejected two `migration_import`
+candidates on `model_field_type_mismatch`, each where the candidate converted
+an instant to UTC again in branches the linker could not follow (the first
+closed in the Factory by code-factory #280). `_build_mapping`'s
+DETERMINISM_OR_ORDERING note ended "MUST convert every instant it answers to
+a timezone-aware UTC datetime", although `read_instant_text` already answers
+one; every candidate did that note literally. The clause is gone and a
+FIELD_PROJECTION note keeps each instant as `read_instant_text` answers it,
+with its reason; `confirm_import`'s FIELD_PROJECTION gives the same reason
+(84b8c1a9, d3458310; State 7 round-33 found the clause, round-34 clear). The
+standard closes L16 only for the clock's representation (spec-workbench
+KG-004, #215).
+
+The `migration_import` packet changed in three notes: re-read, PASS; each
+instant reaches the mapping and the written records as `read_instant_text`
+answers it, and no other note of the module converts one. Eight packets
+(`upload_framing`, `customers`, `projects`, `agent_sessions`, `operations`,
+`service_api`, `owner_interface`, `instance_lifecycle`) changed by the
+assembled notes' global index alone, equal with it set aside: re-hashed,
+PASS. Every module re-hashed on 52b51978.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
