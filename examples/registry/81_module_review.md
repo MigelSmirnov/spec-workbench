@@ -1232,6 +1232,31 @@ secret clause agrees with A13 rule 7 and with the cookie clause of the same
 note, and the round-trip clause with `_read_owner_request`'s reading of
 paths and positions. No other packet changed.
 
+## 2026-11-28: a confirmation step's inputs name their fields as the owner's form does
+
+Route B on accepted spec `5f459d50` passed A13 and failed A19 alone: the
+import confirmation step's form lacked `import_choices.picks.N.*`, the
+candidate writing the step's inputs under `inputs.*`, a path no
+`OWNER_FORM_FIELDS` row names. `ImportInputs.choices` and
+`AuditErasureInputs.erased_before` were named in the State 6 draft of
+2026-11-16 independently of `OwnerValues`, with no decision behind either
+name; the correspondence lived only in the prose of
+`operations._confirmation_inputs`, which `owner_interface` does not see, and
+every sampled candidate guessed its inverse. The two fields are now
+`import_choices` and `erase_before` (type `date` kept); the form's names and
+`AuditEntry.erased_before` are unchanged. `_render_owner_page`'s note says
+each field of the step's inputs but `input_kind` is the same-named field of
+`OwnerValues`, a date in the ISO extended calendar date form (c7c29f3c;
+State 7 round-39 clear on five units). Record construction (§6.13) was
+weighed: `owner_interface` builds `OwnerValues` itself, which §6.13 forbids
+to a consumer of a builder of that target, and its closed conversions have
+no date to text.
+
+Packets changed: `models` and `operations` by the two field names alone,
+re-read, PASS (`_confirmation_inputs` already reads `import_choices` and
+`erase_before` from the values); `owner_interface` by the names and the
+note, re-read, PASS. No other packet changed.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
