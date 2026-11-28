@@ -1184,6 +1184,28 @@ answers it, and no other note of the module converts one. Eight packets
 assembled notes' global index alone, equal with it set aside: re-hashed,
 PASS. Every module re-hashed on 52b51978.
 
+## 2026-11-28: drop_uploaded_files runs inside the import lock its caller holds
+
+Route B on accepted spec `97cdb1c2` generated, built and deployed; at verify
+every accepted import timed out (A14, A16 and A19 checks): the host's stack
+showed `admit_owner_request` holding the import lock for the `confirm_import`
+request and `drop_uploaded_files`, called from `OwnerRequestStep.run` inside
+that hold, taking the same lock again. State 5 already gives the lock to the
+caller (`drop_uploaded_files` Inputs: "The import lock, held by the accepted
+import's request"), and `OwnerRequestStep.run`'s note owns the call under
+it; `drop_uploaded_files`' own notes said nothing of locks, and beside
+`end_expired_sessions`, which takes the import lock, the new candidate took
+it too (the accepted code of 27.11 did not). Its ORCHESTRATION note now says
+it makes its change under the session-table lock alone, with the reason
+(e031cd7a, 6c28c527; State 7 round-35 found the first wording putting the
+caller's obligation on the callee, round-36 clear).
+
+The `owner_sessions` packet changed by that note: re-read, PASS; the note
+names only the callee's own lock and agrees with State 5's Inputs and the
+caller's note. Eleven packets changed by the assembled notes' global index
+alone, equal with it set aside: re-hashed, PASS. Every module re-hashed on
+e2a65248.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
