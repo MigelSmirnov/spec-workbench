@@ -86,6 +86,17 @@ none made at run time. Its identity is `value`, declared with the contracts
 and a row has no continuity, since a changed pair is a new release's row.
 It has no model number here. M30–M34 keep their
 records until each is reviewed on its own (owner, 2026-11-27).
+`OwnerActionControl`, the row of the data provider's
+`OWNER_ACTION_CONTROLS`, is another (owner, 2026-11-28): its two fields
+name the owner action (M27) and the owner control kind ("Declared
+vocabularies"), and the rule the table serves — a change is a form carrying
+the session's CSRF value, sign-in a form carrying the owner credential and
+no CSRF value, and neither ever a URL — is fixed by State 2 A13 rules 4, 5
+and 7. The table holds one row for every `OwnerAction` member and no other:
+total over `OwnerAction` and keyed by it, so every action has exactly one
+control kind; its rows are values of the release, none made at run time,
+and its identity is `value`, as `ConfirmedOwnerAction`'s is. It has no
+model number here.
 
 Every State 1 question the owner must answer is under a model's
 `Open questions`; a `BLOCK:` question stops State 2 until answered.
@@ -1862,6 +1873,10 @@ These are closed sets the specification declares; in State 6 they become
 - Owner form value kind: `text`, `integer`, `boolean`, `member` — how an
   owner form field's text is read: as itself, as an integer's decimal
   digits, as `true` or `false`, or as an enumeration member's value (M29).
+- Owner control kind: `link`, `form` — how an owner page offers an owner
+  action: a link the owner follows, or a form the owner fills in and sends,
+  each by the method and path of the action's route (M27; owner,
+  2026-11-28).
 
 ## Projections and answers
 

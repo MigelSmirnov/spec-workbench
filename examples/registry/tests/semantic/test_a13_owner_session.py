@@ -86,7 +86,7 @@ CREATE_PROJECT_PATH = "/create_project"
 CSRF_FIELD = "csrf"
 # OWNER_SESSION_COOKIE_NAME, OWNER_SESSION_COOKIE_ATTRIBUTES
 SESSION_COOKIE_NAME = "__Host-registry_session"
-SESSION_COOKIE_ATTRIBUTES = "Secure; HttpOnly; SameSite=Strict; Path=/"
+SESSION_COOKIE_ATTRIBUTES = ("Secure", "HttpOnly", "SameSite=Strict", "Path=/")
 # OwnerRequest.presented_credential: a form field is named by its field's
 # name (60_contracts.md, "The owner interface's requests and pages").
 CREDENTIAL_FIELD = "presented_credential"
@@ -680,9 +680,7 @@ def test_sign_in_sets_session_cookie_attributes(semantic_runtime):
     name, value, attributes = _cookie_parts(set_cookie)
     assert name == SESSION_COOKIE_NAME
     assert value
-    assert attributes == sorted(
-        a.strip().lower() for a in SESSION_COOKIE_ATTRIBUTES.split(";")
-    ), set_cookie
+    assert attributes == sorted(a.lower() for a in SESSION_COOKIE_ATTRIBUTES), set_cookie
     assert not any(a.startswith("domain") for a in attributes)
     # The identity travels only in the cookie: not in the page (rule 7).
     assert value not in html

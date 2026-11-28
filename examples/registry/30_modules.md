@@ -241,13 +241,16 @@ later line, and modules on one line do not know each other.
 The models M01–M34 as the domain's vocabulary — among them the forms of a
 pointer's publisher and an audit entry's subject (M13–M19), the owner
 session's pending confirmation and uploaded file (M20, M21) and the row
-shapes of thirteen of the data provider's fourteen tables (M22–M34), whose
-rows are `data_provider`'s, and `ConfirmedOwnerAction`, the row shape of the
-fourteenth, `CONFIRMED_OWNER_ACTIONS` (a confirmed action and the owner
-action that carries it), declared with the contracts alone and no State 1
-record of its own, as State 1's clarification of 2026-11-27 allows for a
-row of a constant table whose fields name facts State 1 lists, the rule
-it serves being A13 rule 6 and `ConfirmedAction` — and the declared vocabularies of
+shapes of thirteen of the data provider's fifteen tables (M22–M34), whose
+rows are `data_provider`'s, and `ConfirmedOwnerAction` and
+`OwnerActionControl`, the row shapes of the other two,
+`CONFIRMED_OWNER_ACTIONS` (a confirmed action and the owner action that
+carries it) and `OWNER_ACTION_CONTROLS` (an owner action and the kind of
+control a page offers it by), declared with the contracts alone and no
+State 1 record of their own, as State 1's clarification of 2026-11-27
+allows for a row of a constant table whose fields name facts State 1 lists,
+the rules they serve being A13 rule 6 and `ConfirmedAction`, and A13 rules
+4, 5 and 7 — and the declared vocabularies of
 State 1 as enumerations — for the artifact types only the shape of a type
 with its owner service (M22), whose rows are `data_provider`'s, so a stored
 pointer of a type a later release removed still reads (A22 rule 4) — and the disclosure class
@@ -387,7 +390,7 @@ and every one is exported.
 
 ### Knows
 
-`models`, for exactly the row models and enumerations of its fourteen tables:
+`models`, for exactly the row models and enumerations of its fifteen tables:
 `ArtifactTypeOwner` (a type with its owner service) and `ServiceName` for
 `ARTIFACT_TYPE_OWNERS`; `ServiceRight` (a service and an operation) with
 `ServiceName` and `ServiceOperation` for `SERVICE_RIGHTS`;
@@ -415,7 +418,10 @@ and the mapping field its failure is reported under) with `FormField` and
 `StoreCompanionStepSuffix` (a discard step and its file's suffix) with
 `DiscardStep` for `STORE_COMPANION_STEP_SUFFIXES`; `ConfirmedOwnerAction` (a confirmed action and the owner
 action that carries it) with `ConfirmedAction` and `OwnerAction` for
-`CONFIRMED_OWNER_ACTIONS`. Its other constants are scalars and import nothing.
+`CONFIRMED_OWNER_ACTIONS`; `OwnerActionControl` (an owner action and the
+kind of control a page offers it by) with `OwnerAction` and
+`OwnerControlKind` for `OWNER_ACTION_CONTROLS`. Its other constants are
+scalars and import nothing.
 
 ### Must not own
 
@@ -486,6 +492,7 @@ OWNER_TARGET_PARAMETER
 OWNER_CSRF_FIELD
 OWNER_SESSION_COOKIE_NAME
 OWNER_SESSION_COOKIE_ATTRIBUTES
+OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR
 OWNER_AUDIT_ACTIONS
 LISTENER_CLOSE_DRAIN_SECONDS
 LISTENER_CLOSE_DRAIN_MAX_BYTES
@@ -523,6 +530,7 @@ BACKUP_KEY_DERIVATION_HASH
 PROJECT_STATUS_CONFIRMATIONS
 OWNER_NAVIGATION_ACTIONS
 CONFIRMED_OWNER_ACTIONS
+OWNER_ACTION_CONTROLS
 FORM_FIELD_REFUSAL_KINDS
 IMPORT_FORM_FIELD_MAPPING_FIELDS
 IMPORT_CHOICE_FAILURE_KINDS
@@ -1478,8 +1486,11 @@ the rows of the data provider's `OWNER_ACTIONS`; its target is the query
 parameter `OWNER_TARGET_PARAMETER` names, its CSRF value the form field
 `OWNER_CSRF_FIELD` names, every other field it reads or a page writes a row
 of `OWNER_FORM_FIELDS` (owner, 2026-11-25), the session cookie's name
-`OWNER_SESSION_COOKIE_NAME` and its attributes
-`OWNER_SESSION_COOKIE_ATTRIBUTES`, and a page's HTTP status the service API's
+`OWNER_SESSION_COOKIE_NAME`, its attributes
+`OWNER_SESSION_COOKIE_ATTRIBUTES` and the text before each,
+`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, the kind of control a page offers
+each action by the rows of `OWNER_ACTION_CONTROLS` (owner, 2026-11-28),
+and a page's HTTP status the service API's
 `SERVICE_ANSWER_STATUS` and `REFUSAL_HTTP_STATUSES` (owner, 2026-11-24). A
 request it cannot read — a body or a head that fails, a form that cannot be
 decoded — is handed on with no values, nothing partly read kept, and
@@ -1491,7 +1502,8 @@ carried to State 7).
 
 `models`, for `HttpRequest`, `ByteStream` and `HttpResponse`, which its
 surface takes and answers, `OwnerRequest`, `OwnerValues`, `OwnerAdmission`
-and `OwnerAction`, which it reads, builds and matches; `OwnerFormCarrier`
+and `OwnerAction`, which it reads, builds and matches; `OwnerControlKind`,
+by whose members it offers an action as a link or a form; `OwnerFormCarrier`
 and `FormValueKind`, by whose members it reads a form field's row; `OperationAnswer`,
 which it renders by its fields, and of its variants the three it checks
 by name: `RefusedAnswer`, rendered with its code's status, `SignedInAnswer`,
@@ -1501,7 +1513,8 @@ member it renders as the sign-in page;
 `data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,
 `OWNER_FORM_POSITION_MARK`, `OWNER_TARGET_PARAMETER`,
 `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,
-`OWNER_SESSION_COOKIE_ATTRIBUTES`, `SERVICE_ANSWER_STATUS` and
+`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,
+`OWNER_ACTION_CONTROLS`, `SERVICE_ANSWER_STATUS` and
 `REFUSAL_HTTP_STATUSES`; `random_values`, for `mint_identity`, a create
 form's request id; `model_fields`, for `model_items`, by which it reads a
 model's fields when it renders a page or builds a request's values; `given_values`; `upload_framing`, for `read_upload_head` and
