@@ -199,7 +199,8 @@ then makes requests in the session, signs out, or leaves it to expire.
 ### Boundary
 
 `module:owner_interface` renders the sign-in form and every page, sets and
-reads the session cookie and carries the CSRF value in every form; it decides
+reads the session cookie and carries the CSRF value in every form of a
+change, never in a read's GET form or the sign-in form; it decides
 nothing (A13 rules 1, 5, 7). `module:operations` hands each request to
 `module:owner_sessions`, which owns all of A13: the credential check, the
 count and the lockout, the session, its limits, its locks, its CSRF value and

@@ -1478,9 +1478,10 @@ the interface is reached only through HTTPS (R0-29); whether a browser on
 Registry's own machine sends it over plain HTTP to a loopback address is
 that browser's, and where it does not, HTTPS there too is the host's
 (Explicit exclusions). Every
-form of a page rendered for a valid session carries the CSRF value
-`owner_sessions` gives for the session; the sign-in form, made without a
-session, carries none (A13 rule 4). Which action a request names, by its
+form of a change carries the CSRF value `owner_sessions` gives for the
+page's session (A13 rule 5); a read's GET form, which would put it in a URL
+(A13 rule 7), and the sign-in form, made without a session (A13 rule 4),
+carry none. Which action a request names, by its
 method and path, and whether it is a change or touches an uploaded file, are
 the rows of the data provider's `OWNER_ACTIONS`; its target is the query
 parameter `OWNER_TARGET_PARAMETER` names, its CSRF value the form field
