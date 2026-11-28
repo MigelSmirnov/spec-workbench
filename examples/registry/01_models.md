@@ -89,14 +89,15 @@ records until each is reviewed on its own (owner, 2026-11-27).
 `OwnerActionControl`, the row of the data provider's
 `OWNER_ACTION_CONTROLS`, is another (owner, 2026-11-28): its two fields
 name the owner action (M27) and the owner control kind ("Declared
-vocabularies"), and the rule the table serves — a change is a form carrying
-the session's CSRF value, sign-in a form carrying the owner credential and
-no CSRF value, and neither ever a URL — is fixed by State 2 A13 rules 4, 5
-and 7. The table holds one row for every `OwnerAction` member and no other:
-total over `OwnerAction` and keyed by it, so every action has exactly one
-control kind; its rows are values of the release, none made at run time,
-and its identity is `value`, as `ConfirmedOwnerAction`'s is. It has no
-model number here.
+vocabularies"), and the rules the table serves — a change carries the
+session's CSRF value in a form, since that value never appears in a URL,
+and sign-in is made without a session and carries no CSRF value — are fixed
+by State 2 A13 rules 4, 5 and 7. The table holds one row for every
+`OwnerAction` member and no other: total over `OwnerAction` and keyed by
+it, so every action has exactly one control kind. Its rows are values of
+the release the data provider holds (70_data_provider_closure.json), written
+by the author with the release and none made at run time, and its identity
+is `value`, as `ConfirmedOwnerAction`'s is. It has no model number here.
 
 Every State 1 question the owner must answer is under a model's
 `Open questions`; a `BLOCK:` question stops State 2 until answered.
