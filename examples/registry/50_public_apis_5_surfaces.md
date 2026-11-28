@@ -298,9 +298,11 @@ listeners"); a connection that carried an upload is never reused. A proxy or TLS
 ### Enforces
 
 A create form carries a request id from `random_values.mint_identity` made
-when it is rendered (A01 rule 1); every form of a page rendered for a valid
-session carries the CSRF value `owner_sessions.give_session_csrf` gives for
-it, and the sign-in form none (A13 rules 4, 5, 7); every form carries the revision or access
+when it is rendered (A01 rule 1); every form of an action whose
+`OWNER_ACTIONS` row is a change carries the CSRF value
+`owner_sessions.give_session_csrf` gives for the page's session, and every
+other form, a read's GET form and the sign-in form among them, none (A13
+rules 4, 5, 7); every form carries the revision or access
 version of what it rendered, or none (A04, A12 rule 3); no personal value
 or secret in a URL (R0-29); the newest backup's instant on its page (A18
 rule 1). Every check is `operations`'.
