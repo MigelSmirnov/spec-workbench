@@ -1206,6 +1206,32 @@ caller's note. Eleven packets changed by the assembled notes' global index
 alone, equal with it set aside: re-hashed, PASS. Every module re-hashed on
 e2a65248.
 
+## 2026-11-28: the sign-in page shows no secret; every form reads back into its values
+
+Route B on accepted spec `aa8c5a9b` left two owner checks failing, both in
+`owner_interface`. The generation microscope sampled the module five times
+with repair off: all five passed the gate, one passed the 36 owner tests of
+A11, A13, A16 and A19 run against each candidate. Four rendered a
+`SignedInAnswer` with its `session_id` and `csrf_value` among its fields,
+RETURN_SHAPE saying "the answer rendered as itself"; the candidates built each
+action's form in three ways (every `OWNER_FORM_FIELDS` row with guessed values,
+a literal table of their own, a match by field name), two losing the
+positions of `import_choices` on the way out or back in.
+
+RETURN_SHAPE now says a `SignedInAnswer` is rendered without those two
+fields, the session id written in the cookie alone and the CSRF value only
+as the value of the CSRF field of the page's forms; the BEHAVIOR note of
+forms says every form holds the field of each field of the values it
+carries, every tuple position and nested field included, and no other, so
+that `_read_owner_request` reads it back into those values (9d1a6a39,
+ec0d549f; State 7 round-37 found the first wording denying the CSRF field,
+round-38 clear).
+
+The `owner_interface` packet changed by these notes: re-read, PASS; the
+secret clause agrees with A13 rule 7 and with the cookie clause of the same
+note, and the round-trip clause with `_read_owner_request`'s reading of
+paths and positions. No other packet changed.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
