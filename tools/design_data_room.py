@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Read-only data-room cards and field-projection table reconciliation (W1).
+"""Data-room inspection, reconciliation and explicit author table forms.
 
-No Factory execution, generated-spec dependency, product names or write path.
-The canonical closure files are the source, not global_spec.json.
+No Factory execution or product-specific bindings. Canonical closures are
+sources; the author-facing write commands require a reviewed preview.
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import argparse
 import json
 import re
 import sys
+import subprocess
 from dataclasses import asdict
 from pathlib import Path
 
@@ -248,6 +249,15 @@ def open_table(project: Path, symbol: str):
 def reconcile_tables(project: Path):
     """Join two declared tables by IR roles; report facts, not semantic repairs."""
     _, ir, status = _backend(project, PROJECTION)
+    if ir is None:
+        return reconcile_ir(project, None, None, projection_status=status)
+    _, provider, provider_status = _backend(project, PROVIDER)
+    return reconcile_ir(project, provider, ir, provider_status=provider_status)
+
+
+def reconcile_ir(project: Path, provider, ir, *, projection_status="closed", provider_status="closed"):
+    """The same read-only join over current or proposed in-memory declarations."""
+    status = projection_status
     result = {**_base(project), "lens": "field_projection_table_reconciliation",
               "status": "not_applicable" if status == "absent" else "not_judged",
               "reason": "field_projection closure " + status, "findings": [],
@@ -256,7 +266,6 @@ def reconcile_tables(project: Path):
               "enum_membership_owner": "State 6 data check"}
     if ir is None:
         return result
-    _, provider, provider_status = _backend(project, PROVIDER)
     if provider is None:
         result.update(status="not_judged", reason="data provider " + provider_status)
         return result
@@ -330,24 +339,50 @@ def reconcile_tables(project: Path):
 
 
 def main(argv=None):
+    import record_tuple_authoring as author
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
-    parser.add_argument("operation", choices=("list", "open", "reconcile"))
-    parser.add_argument("symbol", nargs="?")
+    parser.add_argument("operation", choices=("list", "open", "reconcile",
+                                               "create", "add_rows", "preview", "apply"))
+    parser.add_argument("symbol", nargs="?", help="table symbol, or form path for preview/apply")
     parser.add_argument("--json", action="store_true", help="JSON report (default)")
+    parser.add_argument("--row-model")
+    parser.add_argument("--key", nargs="+")
+    parser.add_argument("--total", action="store_true")
+    parser.add_argument("--approve", "--preview-digest", dest="approve",
+                        help="exact preview digest (integrity only, not independent authorization)")
     args = parser.parse_args(argv)
     if not args.project.is_dir():
         parser.error("project directory does not exist")
-    if (args.operation == "open") != (args.symbol is not None):
-        parser.error("open requires exactly one symbol; other operations take none")
+    if (args.operation not in ("list", "reconcile")) != (args.symbol is not None):
+        parser.error("this operation requires exactly one symbol or form path")
+    if args.operation == "create":
+        if not args.row_model or not args.key:
+            parser.error("create requires --row-model and --key")
+    elif args.row_model or args.key or args.total:
+        parser.error("row-model, key and total are specified only for create")
+    if args.operation == "apply":
+        if not args.approve:
+            parser.error("apply requires --approve with the preview digest")
+    elif args.approve:
+        parser.error("--approve is for apply only")
     try:
         if args.operation == "list":
             report = list_tables(args.project)
         elif args.operation == "open":
             report = open_table(args.project, args.symbol)
-        else:
+        elif args.operation == "reconcile":
             report = reconcile_tables(args.project)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        elif args.operation == "create":
+            report = author.template(args.project, author.CREATE, args.symbol,
+                                     row_model=args.row_model, key=args.key, total=args.total)
+        elif args.operation == "add_rows":
+            report = author.template(args.project, author.ADD, args.symbol)
+        else:
+            form = author.read(Path(args.symbol))
+            report = (author.preview(args.project, form) if args.operation == "preview"
+                      else author.apply(args.project, form, args.approve))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
         print(json.dumps({**_base(args.project), "status": "invalid", "error": str(exc)},
                          ensure_ascii=False, indent=2))
         return 2
