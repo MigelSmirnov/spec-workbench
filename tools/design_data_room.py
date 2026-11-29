@@ -165,7 +165,7 @@ def _projection_references(ir, symbol, supplier):
         return []
     wiring = _object(ir.get("wiring"), "field_projection.wiring")
     # A symbol is qualified by its provider; equal names alone are not edges.
-    if wiring.get("data_provider_module", "").rsplit(".", 1)[-1] != supplier:
+    if _text(wiring.get("data_provider_module"), "field_projection.data_provider_module").rsplit(".", 1)[-1] != supplier:
         return []
     consumer = _text(wiring.get("module"), "field_projection.wiring.module")
     result = []
