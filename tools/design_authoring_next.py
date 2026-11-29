@@ -220,6 +220,89 @@ def _has_state_source(project: Path, state: int) -> bool:
     return False
 
 
+def _late_step(sequence, project, project_text, previous):
+    """Re-read current assembly and review evidence, never infer completion from a file."""
+    if not (project / "global_spec.json").is_file():
+        return previous
+    from spec_projection_workbench import verify as projection_verify
+    from assembly_workbench import verify as assembly_verify
+    from factory_admission_workbench import check as admission_check
+    from factory_admission_workbench.service import _review_check, _target_identity_check
+    import factory_binding
+
+    def result(phase, blocked, reason, tool, args, **extra):
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase=phase, blocked=blocked, reason=reason,
+                       action={"tool": tool, "args": args, "command": shlex.join(["python", tool, *args])},
+                       **extra)
+
+    try:
+        projection = projection_verify(project)
+    except (ValueError, OSError, RuntimeError) as exc:
+        return result("state8_assembly", True, f"Projection could not be verified: {exc}",
+                      "tools/design_spec_projection.py", [project_text, "--verify"])
+    if not projection["ready"] or not projection["in_sync"]:
+        return result("state8_assembly", True, "The assembled specification is not in sync with its sources.",
+                      "tools/design_spec_projection.py", [project_text, "--plan"],
+                      summary=projection["summary"], findings=projection["findings"])
+    binding = factory_binding.describe()
+    if binding["status"] != "bound":
+        return result("state8_assembly", True,
+                      "Select the intended Factory checkout before verifying assembly; unbound is not rejected.",
+                      "tools/design_assembly.py", [project_text, "--json"], factory=binding)
+    factory = Path(binding["root"])
+    assembly = assembly_verify(project, factory_root=factory)
+    if not assembly["ready"]:
+        return result("state8_assembly", True, "Current assembly checks are not ready.",
+                      "tools/design_assembly.py", [project_text, "--json"],
+                      summary=assembly["summary"], assembly_checks=assembly["checks"])
+    review = _review_check(project)
+    if review.status != "PASS":
+        evidence = review.evidence
+        modules = evidence.get("changed_modules") or evidence.get("not_passed") or []
+        args = [project_text, "--module", modules[0], "--slice"] if modules else [project_text, "--list"]
+        return result("stage8_1_module_review", True, review.summary,
+                      "tools/design_module_review.py", args, review=review.to_dict())
+    target_file = project / "90_factory_target.json"
+    try:
+        target = json.loads(target_file.read_text(encoding="utf-8"))["factory_project"]
+        if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", target):
+            raise ValueError("invalid Factory project")
+        target_check = _target_identity_check(project, target)
+        if target_check.status != "PASS":
+            raise ValueError(target_check.summary)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="stage9_factory_admission", blocked=True,
+                       reason=f"Resolve the pinned Factory target first: {exc}", action=None)
+    import authoring_pipeline
+    root = authoring_pipeline.find_repo_root(project)
+    args = [project_text, "--project", target, "--factory-root", str(factory), "--json"]
+    report = admission_check(workbench_root=root, source=project / "global_spec.json",
+                             project=target, factory_root=factory, case_root=project)
+    if not report["ready"]:
+        return result("stage9_factory_admission", True, "Factory admission is blocked on the selected checkout.",
+                      "tools/design_factory_admission.py", args, summary=report["summary"],
+                      admission_checks=report["checks"], factory=binding)
+    target_result = next((item for item in report["checks"] if item["id"] == "FA007"), {})
+    if target_result.get("evidence", {}).get("action") == "noop":
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="stage9_factory_admission", blocked=False,
+                       reason="Admission is ready and the exact specification already has accepted Factory lineage.",
+                       action=None, factory=binding, admission=report["summary"])
+    # Export is never executed here. The author sees and runs the command.
+    relative = project.relative_to(root)
+    if relative.parts != ("examples", project.name):
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="stage9_factory_admission", blocked=False,
+                       reason="Admission is ready; export requires the canonical examples/<case> checkout.",
+                       action=None, factory=binding, admission=report["summary"])
+    return result("stage9_factory_admission", False, "Admission is ready; explicitly export to the selected Factory.",
+                  "tools/export_to_factory.py", ["--case", project.name, "--project", target,
+                                                  "--factory-root", str(factory), "--workbench-root", str(root)],
+                  summary=report["summary"], factory=binding)
+
+
 def next_step(project: Path, *, display_path: str | None = None, with_diagnosis: bool = False) -> dict[str, Any]:
     """Return the first not-ready phase for one materialized project case.
 
@@ -236,7 +319,10 @@ def next_step(project: Path, *, display_path: str | None = None, with_diagnosis:
     step = _promoted_states_step(sequence, project, project_text)
     if step is None:
         step = _post_state5_step(sequence, project, project_text)
-        step = _question_gate(sequence, project, project_text, step["phase"]) or step
+        question = _question_gate(sequence, project, project_text, step["phase"])
+        step = question or step
+        if question is None and step["phase"] == "state8_assembly":
+            step = _late_step(sequence, project, project_text, step)
     if with_diagnosis:
         step["diagnosis"] = diagnosis(project, project_text)
     return step
