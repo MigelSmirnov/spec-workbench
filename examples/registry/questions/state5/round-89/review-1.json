@@ -1,0 +1,178 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis_0_conventions.md:Constants each module imports",
+   "subject": "module_internal[owner_interface][data_provider]",
+   "kind": "standard_violation",
+   "text": "| `owner_interface` | `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`, `OWNER_FORM_POSITION_MARK`, `OWNER_FORM_PATH_SEPARATOR`, `OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`, `OWNER_SESSION_COOKIE_ATTRIBUTES`, `SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`, `CONTENT_LENGTH_HEADER`, `OWNER_COOKIE_HEADER`, `OWNER_SET_COOKIE_HEADER`, `OWNER_CONTENT_SECURITY_POLICY_HEADER`, `OWNER_CONTENT_SECURITY_POLICY`, `OWNER_FORM_MEDIA_TYPE`, `TEXT_ENCODING`, `PROJECT_STATUS_CONFIRMATIONS`, `OWNER_NAVIGATION_ACTIONS`, `CONFIRMED_OWNER_ACTIONS`, `OWNER_ACTION_CONTROLS`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR` |",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации. Само наличие символа в `models`, `imports.internal` или\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\n  сгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "Remove `OWNER_FORM_PATH_SEPARATOR` from `owner_interface`'s data-provider import row, or state the direct runtime use that still requires `owner_interface` itself to name it now that path construction belongs to `owner_form_fields`."
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`",
+   "subject": "owner_form_fields failure boundary",
+   "kind": "missing_failure_contract",
+   "text": "A value whose shape does not fit a field's path, or that has no form text, is refused as a fault of the caller, never answered as a field.",
+   "question": "What public failure may `owner_interface` rely on receiving: a returned fault result, a raised wiring exception, or another specified failure, and does failure abort the entire projection without partial fields?",
+   "options": [
+    "Return a typed caller-fault result and no fields.",
+    "Raise a specified caller-wiring exception and return no fields.",
+    "Return the successfully projected fields plus per-field faults."
+   ],
+   "default_guess": "Raise a specified caller-wiring exception and expose no partial projection.",
+   "witness": {
+    "initial": "An action has two declared fields; the first projects successfully and the second reaches a value of the wrong shape.",
+    "events": [
+     "`owner_interface` calls `owner_form_fields` to render the action's form."
+    ],
+    "outcomes": [
+     "The call raises and no page is rendered.",
+     "The call returns the first field plus a fault or simply omits the second field."
+    ],
+    "observer": "`owner_interface`, and consequently the owner receiving either an error or a partial form"
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`",
+   "subject": "missing leaf versus malformed path",
+   "kind": "ambiguous_absence",
+   "text": "one for a field without a tuple on its path, one for each position of each tuple on it otherwise, none when such a tuple is empty or absent. Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there",
+   "question": "When a declared path exists structurally but its final value is absent, must the operation return the field with `value was there = false`, return no field, or treat the absence as the caller fault described under Errors; and which absences count as an absent tuple rather than a malformed shape?",
+   "options": [
+    "Return a field marked absent for a missing leaf; emit none only for an absent or empty tuple traversed before the leaf.",
+    "Emit no field for every absent value.",
+    "Treat every absent value on a declared path as a caller fault."
+   ],
+   "default_guess": "Return an absent-marked field for a missing leaf and emit none only when a repeated tuple segment itself is absent or empty.",
+   "witness": {
+    "initial": "A correction form has a declared optional scalar field whose stored value is absent.",
+    "events": [
+     "`owner_interface` supplies the action, request and current values to `owner_form_fields`.",
+     "The operation walks the row for that optional field."
+    ],
+    "outcomes": [
+     "It returns the field with no text and `value was there = false`, allowing the form to display an empty control.",
+     "It emits no field or faults because the path has no value."
+    ],
+    "observer": "The owner, who either sees or does not see the editable control"
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`",
+   "subject": "initial text of owner-supplied fields",
+   "kind": "missing_result_behavior",
+   "text": "For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is the given one, in the table's order, the fields its owner form field names",
+   "question": "For a field whose M35 source is the owner and for which the supplied request and values contain no prior value, what text and presence indication must the returned field carry so that a new or newly repeated form can be rendered?",
+   "options": [
+    "Return the field with empty text and mark it absent.",
+    "Return the field with no text value and mark it absent.",
+    "Refuse because the field has no form text."
+   ],
+   "default_guess": "Return the field with empty text and mark it absent.",
+   "witness": {
+    "initial": "The owner opens a create form before giving any display name or address.",
+    "events": [
+     "`owner_interface` asks `owner_form_fields` for the create action's fields using the new request and its initially empty values."
+    ],
+    "outcomes": [
+     "All owner-supplied controls are returned empty and the create form is rendered.",
+     "The operation faults or omits those controls because no form text exists yet."
+    ],
+    "observer": "The owner opening the create form"
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`",
+   "subject": "nested tuple projection",
+   "kind": "ambiguous_expansion",
+   "text": "one for each position of each tuple on it otherwise",
+   "question": "If a field path crosses more than one tuple, is there one concrete field for every complete combination of tuple positions, or one field for each position encountered independently, and in what deterministic order are the resulting concrete fields returned within the row?",
+   "options": [
+    "Emit one field per complete leaf path, ordered lexicographically by tuple positions from outermost to innermost.",
+    "Emit one field per position of every tuple independently.",
+    "Permit only one tuple segment in a field path and reject rows or values with nested tuples."
+   ],
+   "default_guess": "Emit one field per complete leaf path, with outer tuple position varying slowest and each tuple traversed in its stored order.",
+   "witness": {
+    "initial": "One action-field path crosses an outer tuple with two elements and, in each element, an inner tuple with two elements.",
+    "events": [
+     "`owner_interface` asks `owner_form_fields` to project that row."
+    ],
+    "outcomes": [
+     "Four fields are returned for complete paths `(0,0)`, `(0,1)`, `(1,0)`, `(1,1)`.",
+     "Four position records or another traversal order are returned without preserving complete leaf paths."
+    ],
+    "observer": "`owner_interface`, which receives different field names and ordering and renders a different form"
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`",
+   "subject": "conversion of model values to form text",
+   "kind": "missing_boundary_ownership",
+   "text": "Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.",
+   "question": "Which module is obligated to turn a present non-text model value into the form text that will round-trip through the field's declared reading: `owner_form_fields`, `owner_interface` before the call, or a later shared codec?",
+   "options": [
+    "`owner_form_fields` returns the canonical form text for every present value.",
+    "`owner_interface` supplies already encoded text and `owner_form_fields` only selects it.",
+    "A later shared form-value codec owns conversion and both modules rely on it."
+   ],
+   "default_guess": "`owner_form_fields` returns canonical form text because its public result promises the text, while the exact codec is fixed later.",
+   "witness": {
+    "initial": "A page-given field holds a present whole-number access version.",
+    "events": [
+     "`owner_interface` calls `owner_form_fields`.",
+     "The returned field is placed in the form and later read back according to its `reads_as` value."
+    ],
+    "outcomes": [
+     "The operation returns decimal text that reads back to the same version.",
+     "The operation expects pre-encoded text or uses an unspecified representation, producing a fault or different submitted value."
+    ],
+    "observer": "The owner submission pipeline, which may preserve or change the page-given version"
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`",
+   "subject": "owner_form_fields result and fault representation",
+   "kind": "later_layer_choice",
+   "text": "Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.",
+   "question": "What exact State 6 contract models and field shapes represent the ordered projected fields, optional text/presence, and the caller fault?",
+   "decision_owner": "6",
+   "options": [
+    "A dedicated projection model per concrete field plus a distinct fault result.",
+    "A discriminated success-or-fault result containing a tuple of field models.",
+    "A tuple of existing form-field models with the fault represented by the contract's failure channel."
+   ],
+   "consequences": [
+    "Dedicated models make every promised property explicit but add vocabulary.",
+    "A discriminated result makes total failure machine-readable but adds a wrapper.",
+    "Reusing existing models reduces vocabulary but may not represent concrete paths, presence and source without extending them."
+   ],
+   "requirement": "Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.",
+   "default_guess": "Use a discriminated success-or-fault result whose success contains an ordered tuple of dedicated concrete-field projections."
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`",
+   "subject": "new module import graph",
+   "kind": "later_layer_choice",
+   "text": "`models`, for the types its one contract names; `data_provider`, for `OWNER_FORM_FIELDS`, `OWNER_ACTION_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`; `model_fields`, for `model_items`.",
+   "question": "How will State 6 declare the new direct runtime edges so strict imports give `owner_form_fields` `model_items` and give `owner_interface` the `owner_form_fields` operation, without importing any broader provider surface?",
+   "decision_owner": "6",
+   "options": [
+    "Declare `module_internal[\"owner_form_fields\"][\"model_fields\"] = [\"model_items\"]` and `module_internal[\"owner_interface\"][\"owner_form_fields\"] = [\"owner_form_fields\"]`, with only contract-signature model types added structurally.",
+    "Import broader public surfaces of `model_fields` or `owner_form_fields`.",
+    "Rely on prose inference to add the symbols."
+   ],
+   "consequences": [
+    "The two minimal edges satisfy the stated calls and keep strict-import slicing stable.",
+    "Broader imports violate the minimal dependency surface and enlarge affected sets.",
+    "Prose inference does not supply symbols in strict mode and generation can fail."
+   ],
+   "requirement": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации.",
+   "default_guess": "Declare exactly the two direct operation edges and let contract-signature model types enter structurally."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis_0_conventions.md:Constants each module imports\",\"subject\":\"module_internal[owner_interface][data_provider]\",\"kind\":\"standard_violation\",\"text\":\"| `owner_interface` | `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`, `OWNER_FORM_POSITION_MARK`, `OWNER_FORM_PATH_SEPARATOR`, `OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`, `OWNER_SESSION_COOKIE_ATTRIBUTES`, `SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`, `CONTENT_LENGTH_HEADER`, `OWNER_COOKIE_HEADER`, `OWNER_SET_COOKIE_HEADER`, `OWNER_CONTENT_SECURITY_POLICY_HEADER`, `OWNER_CONTENT_SECURITY_POLICY`, `OWNER_FORM_MEDIA_TYPE`, `TEXT_ENCODING`, `PROJECT_STATUS_CONFIRMATIONS`, `OWNER_NAVIGATION_ACTIONS`, `CONFIRMED_OWNER_ACTIONS`, `OWNER_ACTION_CONTROLS`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR` |\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации. Само наличие символа в `models`, `imports.internal` или\\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\\n  сгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"Remove `OWNER_FORM_PATH_SEPARATOR` from `owner_interface`'s data-provider import row, or state the direct runtime use that still requires `owner_interface` itself to name it now that path construction belongs to `owner_form_fields`.\"},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`\",\"subject\":\"owner_form_fields failure boundary\",\"kind\":\"missing_failure_contract\",\"text\":\"A value whose shape does not fit a field's path, or that has no form text, is refused as a fault of the caller, never answered as a field.\",\"question\":\"What public failure may `owner_interface` rely on receiving: a returned fault result, a raised wiring exception, or another specified failure, and does failure abort the entire projection without partial fields?\",\"options\":[\"Return a typed caller-fault result and no fields.\",\"Raise a specified caller-wiring exception and return no fields.\",\"Return the successfully projected fields plus per-field faults.\"],\"default_guess\":\"Raise a specified caller-wiring exception and expose no partial projection.\",\"witness\":{\"initial\":\"An action has two declared fields; the first projects successfully and the second reaches a value of the wrong shape.\",\"events\":[\"`owner_interface` calls `owner_form_fields` to render the action's form.\"],\"outcomes\":[\"The call raises and no page is rendered.\",\"The call returns the first field plus a fault or simply omits the second field.\"],\"observer\":\"`owner_interface`, and consequently the owner receiving either an error or a partial form\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`\",\"subject\":\"missing leaf versus malformed path\",\"kind\":\"ambiguous_absence\",\"text\":\"one for a field without a tuple on its path, one for each position of each tuple on it otherwise, none when such a tuple is empty or absent. Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there\",\"question\":\"When a declared path exists structurally but its final value is absent, must the operation return the field with `value was there = false`, return no field, or treat the absence as the caller fault described under Errors; and which absences count as an absent tuple rather than a malformed shape?\",\"options\":[\"Return a field marked absent for a missing leaf; emit none only for an absent or empty tuple traversed before the leaf.\",\"Emit no field for every absent value.\",\"Treat every absent value on a declared path as a caller fault.\"],\"default_guess\":\"Return an absent-marked field for a missing leaf and emit none only when a repeated tuple segment itself is absent or empty.\",\"witness\":{\"initial\":\"A correction form has a declared optional scalar field whose stored value is absent.\",\"events\":[\"`owner_interface` supplies the action, request and current values to `owner_form_fields`.\",\"The operation walks the row for that optional field.\"],\"outcomes\":[\"It returns the field with no text and `value was there = false`, allowing the form to display an empty control.\",\"It emits no field or faults because the path has no value.\"],\"observer\":\"The owner, who either sees or does not see the editable control\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`\",\"subject\":\"initial text of owner-supplied fields\",\"kind\":\"missing_result_behavior\",\"text\":\"For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is the given one, in the table's order, the fields its owner form field names\",\"question\":\"For a field whose M35 source is the owner and for which the supplied request and values contain no prior value, what text and presence indication must the returned field carry so that a new or newly repeated form can be rendered?\",\"options\":[\"Return the field with empty text and mark it absent.\",\"Return the field with no text value and mark it absent.\",\"Refuse because the field has no form text.\"],\"default_guess\":\"Return the field with empty text and mark it absent.\",\"witness\":{\"initial\":\"The owner opens a create form before giving any display name or address.\",\"events\":[\"`owner_interface` asks `owner_form_fields` for the create action's fields using the new request and its initially empty values.\"],\"outcomes\":[\"All owner-supplied controls are returned empty and the create form is rendered.\",\"The operation faults or omits those controls because no form text exists yet.\"],\"observer\":\"The owner opening the create form\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`\",\"subject\":\"nested tuple projection\",\"kind\":\"ambiguous_expansion\",\"text\":\"one for each position of each tuple on it otherwise\",\"question\":\"If a field path crosses more than one tuple, is there one concrete field for every complete combination of tuple positions, or one field for each position encountered independently, and in what deterministic order are the resulting concrete fields returned within the row?\",\"options\":[\"Emit one field per complete leaf path, ordered lexicographically by tuple positions from outermost to innermost.\",\"Emit one field per position of every tuple independently.\",\"Permit only one tuple segment in a field path and reject rows or values with nested tuples.\"],\"default_guess\":\"Emit one field per complete leaf path, with outer tuple position varying slowest and each tuple traversed in its stored order.\",\"witness\":{\"initial\":\"One action-field path crosses an outer tuple with two elements and, in each element, an inner tuple with two elements.\",\"events\":[\"`owner_interface` asks `owner_form_fields` to project that row.\"],\"outcomes\":[\"Four fields are returned for complete paths `(0,0)`, `(0,1)`, `(1,0)`, `(1,1)`.\",\"Four position records or another traversal order are returned without preserving complete leaf paths.\"],\"observer\":\"`owner_interface`, which receives different field names and ordering and renders a different form\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`\",\"subject\":\"conversion of model values to form text\",\"kind\":\"missing_boundary_ownership\",\"text\":\"Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.\",\"question\":\"Which module is obligated to turn a present non-text model value into the form text that will round-trip through the field's declared reading: `owner_form_fields`, `owner_interface` before the call, or a later shared codec?\",\"options\":[\"`owner_form_fields` returns the canonical form text for every present value.\",\"`owner_interface` supplies already encoded text and `owner_form_fields` only selects it.\",\"A later shared form-value codec owns conversion and both modules rely on it.\"],\"default_guess\":\"`owner_form_fields` returns canonical form text because its public result promises the text, while the exact codec is fixed later.\",\"witness\":{\"initial\":\"A page-given field holds a present whole-number access version.\",\"events\":[\"`owner_interface` calls `owner_form_fields`.\",\"The returned field is placed in the form and later read back according to its `reads_as` value.\"],\"outcomes\":[\"The operation returns decimal text that reads back to the same version.\",\"The operation expects pre-encoded text or uses an unspecified representation, producing a fault or different submitted value.\"],\"observer\":\"The owner submission pipeline, which may preserve or change the page-given version\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`\",\"subject\":\"owner_form_fields result and fault representation\",\"kind\":\"later_layer_choice\",\"text\":\"Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.\",\"question\":\"What exact State 6 contract models and field shapes represent the ordered projected fields, optional text/presence, and the caller fault?\",\"decision_owner\":\"6\",\"options\":[\"A dedicated projection model per concrete field plus a distinct fault result.\",\"A discriminated success-or-fault result containing a tuple of field models.\",\"A tuple of existing form-field models with the fault represented by the contract's failure channel.\"],\"consequences\":[\"Dedicated models make every promised property explicit but add vocabulary.\",\"A discriminated result makes total failure machine-readable but adds a wrapper.\",\"Reusing existing models reduces vocabulary but may not represent concrete paths, presence and source without extending them.\"],\"requirement\":\"Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.\",\"default_guess\":\"Use a discriminated success-or-fault result whose success contains an ordered tuple of dedicated concrete-field projections.\"},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_fields.owner_form_fields`\",\"subject\":\"new module import graph\",\"kind\":\"later_layer_choice\",\"text\":\"`models`, for the types its one contract names; `data_provider`, for `OWNER_FORM_FIELDS`, `OWNER_ACTION_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`; `model_fields`, for `model_items`.\",\"question\":\"How will State 6 declare the new direct runtime edges so strict imports give `owner_form_fields` `model_items` and give `owner_interface` the `owner_form_fields` operation, without importing any broader provider surface?\",\"decision_owner\":\"6\",\"options\":[\"Declare `module_internal[\\\"owner_form_fields\\\"][\\\"model_fields\\\"] = [\\\"model_items\\\"]` and `module_internal[\\\"owner_interface\\\"][\\\"owner_form_fields\\\"] = [\\\"owner_form_fields\\\"]`, with only contract-signature model types added structurally.\",\"Import broader public surfaces of `model_fields` or `owner_form_fields`.\",\"Rely on prose inference to add the symbols.\"],\"consequences\":[\"The two minimal edges satisfy the stated calls and keep strict-import slicing stable.\",\"Broader imports violate the minimal dependency surface and enlarge affected sets.\",\"Prose inference does not supply symbols in strict mode and generation can fail.\"],\"requirement\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации.\",\"default_guess\":\"Declare exactly the two direct operation edges and let contract-signature model types enter structurally.\"}]}",
+ "set_aside": []
+}

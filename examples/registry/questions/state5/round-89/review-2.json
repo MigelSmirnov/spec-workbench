@@ -1,0 +1,165 @@
+{
+ "open_points": [
+  {
+   "subject": "owner_interface dependency on OWNER_ACTION_FIELDS",
+   "kind": "contradictory_import_obligation",
+   "text": "The owner gives from the page every value the owner operations take from the owner (A03 rule 1, A16 rule 1, R0-84, A15); which fields an action's form holds, and whether the owner or the page gives each, are the rows of the imported `OWNER_ACTION_FIELDS` constant (owner, 2026-11-29).",
+   "question": "Must `owner_interface` import and interpret `OWNER_ACTION_FIELDS` directly, or must it rely exclusively on `owner_form_fields.owner_form_fields` for that information?",
+   "options": [
+    "Keep `OWNER_ACTION_FIELDS` out of `owner_interface` and replace this promise with reliance on `owner_form_fields.owner_form_fields`.",
+    "Restore `OWNER_ACTION_FIELDS` to `owner_interface`'s declared data-provider imports and define which part it interprets without duplicating the projection owned by `owner_form_fields`."
+   ],
+   "default_guess": "Keep the constant out of `owner_interface` and make `owner_form_fields` its sole boundary for action-field membership and source.",
+   "witness": {
+    "initial": "A valid owner session requests a page containing an owner-action form.",
+    "events": [
+     "`owner_interface` prepares the form.",
+     "One implementation follows the authoritative constants table and calls `owner_form_fields.owner_form_fields` without importing `OWNER_ACTION_FIELDS`.",
+     "Another implementation follows `serve_owner_request`'s Enforces passage and imports and interprets `OWNER_ACTION_FIELDS` itself."
+    ],
+    "outcomes": [
+     "The form's field membership and source are determined solely by `owner_form_fields`.",
+     "The same decisions are also made in `owner_interface`, creating an undeclared import and potentially a second interpretation."
+    ],
+    "observer": "The strict-import projector and, if the interpretations diverge, the owner viewing or submitting the form."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_form_fields.owner_form_fields input meaning",
+   "kind": "ambiguous_boundary_input",
+   "text": "An owner action, the values a form of it carries and the owner's request.",
+   "question": "What must the caller supply when rendering a form before any owner request or submitted values exist, and when decoding a submitted form before an `OwnerRequest` and its values have been built?",
+   "options": [
+    "Define distinct render and submitted-request input cases, with the unavailable side explicitly absent.",
+    "Take a raw form/request projection plus optional displayed values, and return the concrete fields for both rendering and decoding.",
+    "Require fully built values and `OwnerRequest` objects, leaving their initial construction to `owner_interface`."
+   ],
+   "default_guess": "Define explicit render and submitted-request cases so the capability can be called before a domain request exists and remains the sole owner of the field-path walk.",
+   "witness": {
+    "initial": "A signed-in owner opens a create page; no form has yet been submitted.",
+    "events": [
+     "`owner_interface` mints the create request id and must call `owner_form_fields.owner_form_fields` as the flow requires.",
+     "A strict implementation requires the stated values and owner request as concrete inputs.",
+     "Another implementation treats the missing request and not-yet-entered values as an allowed render context."
+    ],
+    "outcomes": [
+     "The call cannot be made or is a caller fault, so the form is not rendered.",
+     "The capability returns the form's concrete fields and the page is rendered."
+    ],
+    "observer": "The owner opening the create page."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_form_fields.owner_form_fields failures",
+   "kind": "incomplete_failure_contract",
+   "text": "A value whose shape does not fit a field's path, or that has no form text, is refused as a fault of the caller, never answered as a field.",
+   "question": "Does any such fault fail the whole operation with no field result, or may the operation omit only the offending field and return the remaining fields?",
+   "options": [
+    "Fail the whole call atomically and return no fields.",
+    "Omit each faulty field and return all other projected fields.",
+    "Return the projected fields together with caller-fault entries."
+   ],
+   "default_guess": "Fail the whole call atomically and return no partial field sequence.",
+   "witness": {
+    "initial": "An action has two declared form fields; the supplied value fits the first path but has the wrong shape for the second.",
+    "events": [
+     "`owner_interface` calls `owner_form_fields.owner_form_fields`.",
+     "One implementation aborts on the second field.",
+     "Another implementation omits the second field and returns the first."
+    ],
+    "outcomes": [
+     "No form-field result is returned and the wiring fault is exposed.",
+     "A partial form is rendered or decoded without the second required field."
+    ],
+    "observer": "The owner and the caller's fault handling."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_form_fields tuple expansion",
+   "kind": "ambiguous_projection_semantics",
+   "text": "one for a field without a tuple on its path, one for each position of each tuple on it otherwise, none when such a tuple is empty or absent.",
+   "question": "When a field path crosses more than one tuple, are concrete fields produced for the Cartesian set of complete nested position paths, only for positions of one designated tuple, or by some other expansion rule?",
+   "options": [
+    "Recursively expand every tuple and emit one field for each complete combination of positions.",
+    "Expand only the first tuple on the path and leave deeper tuple handling to the caller.",
+    "Disallow field paths that cross more than one tuple and treat them as caller faults."
+   ],
+   "default_guess": "Recursively expand every tuple and emit one field for each complete position path.",
+   "witness": {
+    "initial": "An admissible action-field path crosses an outer tuple with two values and, inside each value, a tuple with two values.",
+    "events": [
+     "The caller supplies those values and asks for the action's form fields.",
+     "One implementation recursively expands both tuple levels.",
+     "Another expands each tuple independently rather than complete nested paths."
+    ],
+    "outcomes": [
+     "Four concrete fields are returned, each naming one outer-and-inner position pair.",
+     "A different number or set of names is returned, with no unique value corresponding to some names."
+    ],
+    "observer": "`owner_interface` and the owner viewing or submitting the repeated fields."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_form_fields output order within tuple positions",
+   "kind": "missing_result_order",
+   "text": "For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is the given one, in the table's order, the fields its owner form field names: one for a field without a tuple on its path, one for each position of each tuple on it otherwise, none when such a tuple is empty or absent.",
+   "question": "Within one table row expanded over tuple positions, in what order must the resulting concrete fields be returned?",
+   "options": [
+    "Ascending tuple position, recursively lexicographic for nested tuples.",
+    "The tuple's iteration order without an additional guarantee.",
+    "Any order, with callers forbidden to rely on it."
+   ],
+   "default_guess": "Ascending position, with nested position paths ordered lexicographically.",
+   "witness": {
+    "initial": "One action-field row addresses a tuple containing two values at positions 0 and 1.",
+    "events": [
+     "The capability projects the row.",
+     "One implementation emits position 0 then position 1.",
+     "Another emits position 1 then position 0."
+    ],
+    "outcomes": [
+     "The form displays and binds the first tuple value before the second.",
+     "The same fields appear and are processed in the reverse order."
+    ],
+    "observer": "The owner and any confirmation binding that preserves the returned field order."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_form_fields contract representation",
+   "kind": "later_layer_choice",
+   "text": "Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.",
+   "question": "What exact State 6 contract type and signature represent a projected field, presence, and caller faults while preserving this boundary guarantee?",
+   "options": [
+    "Return an ordered tuple of a dedicated projected-field model and raise a dedicated caller-wiring fault.",
+    "Return a result union containing either the ordered projected fields or a caller-fault model.",
+    "Return an ordered tuple whose field value is an explicit present/absent union, with caller faults represented separately."
+   ],
+   "default_guess": "Use an ordered tuple of a dedicated projected-field model with explicit presence and a dedicated whole-call caller-wiring fault.",
+   "decision_owner": "6",
+   "consequences": [
+    "A raised fault keeps the success shape small but makes exceptional behaviour part of the signature.",
+    "A result union makes failure explicit to callers but adds a branch to every call.",
+    "An explicit presence union prevents absent text from being conflated with empty text but requires an additional model."
+   ],
+   "requirement": "Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface.serve_owner_request Enforces",
+   "kind": "standard_violation",
+   "text": "The owner gives from the page every value the owner operations take from the owner (A03 rule 1, A16 rule 1, R0-84, A15); which fields an action's form holds, and whether the owner or the page gives each, are the rows of the imported `OWNER_ACTION_FIELDS` constant (owner, 2026-11-29).",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации. Само наличие символа в `models`, `imports.internal` или `module_functions[provider]` зависимостью не является. Недостающий символ — такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже) сгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "Replace the passage so `owner_interface` relies on `owner_form_fields.owner_form_fields`, or add `OWNER_ACTION_FIELDS` back to `module_internal[\"owner_interface\"][\"data_provider\"]` and state the non-duplicated direct use that requires it.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner_interface dependency on OWNER_ACTION_FIELDS\",\"kind\":\"contradictory_import_obligation\",\"text\":\"The owner gives from the page every value the owner operations take from the owner (A03 rule 1, A16 rule 1, R0-84, A15); which fields an action's form holds, and whether the owner or the page gives each, are the rows of the imported `OWNER_ACTION_FIELDS` constant (owner, 2026-11-29).\",\"question\":\"Must `owner_interface` import and interpret `OWNER_ACTION_FIELDS` directly, or must it rely exclusively on `owner_form_fields.owner_form_fields` for that information?\",\"options\":[\"Keep `OWNER_ACTION_FIELDS` out of `owner_interface` and replace this promise with reliance on `owner_form_fields.owner_form_fields`.\",\"Restore `OWNER_ACTION_FIELDS` to `owner_interface`'s declared data-provider imports and define which part it interprets without duplicating the projection owned by `owner_form_fields`.\"],\"default_guess\":\"Keep the constant out of `owner_interface` and make `owner_form_fields` its sole boundary for action-field membership and source.\",\"witness\":{\"initial\":\"A valid owner session requests a page containing an owner-action form.\",\"events\":[\"`owner_interface` prepares the form.\",\"One implementation follows the authoritative constants table and calls `owner_form_fields.owner_form_fields` without importing `OWNER_ACTION_FIELDS`.\",\"Another implementation follows `serve_owner_request`'s Enforces passage and imports and interprets `OWNER_ACTION_FIELDS` itself.\"],\"outcomes\":[\"The form's field membership and source are determined solely by `owner_form_fields`.\",\"The same decisions are also made in `owner_interface`, creating an undeclared import and potentially a second interpretation.\"],\"observer\":\"The strict-import projector and, if the interpretations diverge, the owner viewing or submitting the form.\"}},{\"subject\":\"public_op:owner_form_fields.owner_form_fields input meaning\",\"kind\":\"ambiguous_boundary_input\",\"text\":\"An owner action, the values a form of it carries and the owner's request.\",\"question\":\"What must the caller supply when rendering a form before any owner request or submitted values exist, and when decoding a submitted form before an `OwnerRequest` and its values have been built?\",\"options\":[\"Define distinct render and submitted-request input cases, with the unavailable side explicitly absent.\",\"Take a raw form/request projection plus optional displayed values, and return the concrete fields for both rendering and decoding.\",\"Require fully built values and `OwnerRequest` objects, leaving their initial construction to `owner_interface`.\"],\"default_guess\":\"Define explicit render and submitted-request cases so the capability can be called before a domain request exists and remains the sole owner of the field-path walk.\",\"witness\":{\"initial\":\"A signed-in owner opens a create page; no form has yet been submitted.\",\"events\":[\"`owner_interface` mints the create request id and must call `owner_form_fields.owner_form_fields` as the flow requires.\",\"A strict implementation requires the stated values and owner request as concrete inputs.\",\"Another implementation treats the missing request and not-yet-entered values as an allowed render context.\"],\"outcomes\":[\"The call cannot be made or is a caller fault, so the form is not rendered.\",\"The capability returns the form's concrete fields and the page is rendered.\"],\"observer\":\"The owner opening the create page.\"}},{\"subject\":\"public_op:owner_form_fields.owner_form_fields failures\",\"kind\":\"incomplete_failure_contract\",\"text\":\"A value whose shape does not fit a field's path, or that has no form text, is refused as a fault of the caller, never answered as a field.\",\"question\":\"Does any such fault fail the whole operation with no field result, or may the operation omit only the offending field and return the remaining fields?\",\"options\":[\"Fail the whole call atomically and return no fields.\",\"Omit each faulty field and return all other projected fields.\",\"Return the projected fields together with caller-fault entries.\"],\"default_guess\":\"Fail the whole call atomically and return no partial field sequence.\",\"witness\":{\"initial\":\"An action has two declared form fields; the supplied value fits the first path but has the wrong shape for the second.\",\"events\":[\"`owner_interface` calls `owner_form_fields.owner_form_fields`.\",\"One implementation aborts on the second field.\",\"Another implementation omits the second field and returns the first.\"],\"outcomes\":[\"No form-field result is returned and the wiring fault is exposed.\",\"A partial form is rendered or decoded without the second required field.\"],\"observer\":\"The owner and the caller's fault handling.\"}},{\"subject\":\"owner_form_fields tuple expansion\",\"kind\":\"ambiguous_projection_semantics\",\"text\":\"one for a field without a tuple on its path, one for each position of each tuple on it otherwise, none when such a tuple is empty or absent.\",\"question\":\"When a field path crosses more than one tuple, are concrete fields produced for the Cartesian set of complete nested position paths, only for positions of one designated tuple, or by some other expansion rule?\",\"options\":[\"Recursively expand every tuple and emit one field for each complete combination of positions.\",\"Expand only the first tuple on the path and leave deeper tuple handling to the caller.\",\"Disallow field paths that cross more than one tuple and treat them as caller faults.\"],\"default_guess\":\"Recursively expand every tuple and emit one field for each complete position path.\",\"witness\":{\"initial\":\"An admissible action-field path crosses an outer tuple with two values and, inside each value, a tuple with two values.\",\"events\":[\"The caller supplies those values and asks for the action's form fields.\",\"One implementation recursively expands both tuple levels.\",\"Another expands each tuple independently rather than complete nested paths.\"],\"outcomes\":[\"Four concrete fields are returned, each naming one outer-and-inner position pair.\",\"A different number or set of names is returned, with no unique value corresponding to some names.\"],\"observer\":\"`owner_interface` and the owner viewing or submitting the repeated fields.\"}},{\"subject\":\"owner_form_fields output order within tuple positions\",\"kind\":\"missing_result_order\",\"text\":\"For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is the given one, in the table's order, the fields its owner form field names: one for a field without a tuple on its path, one for each position of each tuple on it otherwise, none when such a tuple is empty or absent.\",\"question\":\"Within one table row expanded over tuple positions, in what order must the resulting concrete fields be returned?\",\"options\":[\"Ascending tuple position, recursively lexicographic for nested tuples.\",\"The tuple's iteration order without an additional guarantee.\",\"Any order, with callers forbidden to rely on it.\"],\"default_guess\":\"Ascending position, with nested position paths ordered lexicographically.\",\"witness\":{\"initial\":\"One action-field row addresses a tuple containing two values at positions 0 and 1.\",\"events\":[\"The capability projects the row.\",\"One implementation emits position 0 then position 1.\",\"Another emits position 1 then position 0.\"],\"outcomes\":[\"The form displays and binds the first tuple value before the second.\",\"The same fields appear and are processed in the reverse order.\"],\"observer\":\"The owner and any confirmation binding that preserves the returned field order.\"}},{\"subject\":\"owner_form_fields contract representation\",\"kind\":\"later_layer_choice\",\"text\":\"Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.\",\"question\":\"What exact State 6 contract type and signature represent a projected field, presence, and caller faults while preserving this boundary guarantee?\",\"options\":[\"Return an ordered tuple of a dedicated projected-field model and raise a dedicated caller-wiring fault.\",\"Return a result union containing either the ordered projected fields or a caller-fault model.\",\"Return an ordered tuple whose field value is an explicit present/absent union, with caller faults represented separately.\"],\"default_guess\":\"Use an ordered tuple of a dedicated projected-field model with explicit presence and a dedicated whole-call caller-wiring fault.\",\"decision_owner\":\"6\",\"consequences\":[\"A raised fault keeps the success shape small but makes exceptional behaviour part of the signature.\",\"A result union makes failure explicit to callers but adds a branch to every call.\",\"An explicit presence union prevents absent text from being conflated with empty text but requires an additional model.\"],\"requirement\":\"Each holds its name as the owner's form names it, its value as the text the owner's form reads back and whether the value was there, its carrier, how it is read and who gives it.\"},{\"subject\":\"owner_interface.serve_owner_request Enforces\",\"kind\":\"standard_violation\",\"text\":\"The owner gives from the page every value the owner operations take from the owner (A03 rule 1, A16 rule 1, R0-84, A15); which fields an action's form holds, and whether the owner or the page gives each, are the rows of the imported `OWNER_ACTION_FIELDS` constant (owner, 2026-11-29).\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации. Само наличие символа в `models`, `imports.internal` или `module_functions[provider]` зависимостью не является. Недостающий символ — такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже) сгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"Replace the passage so `owner_interface` relies on `owner_form_fields.owner_form_fields`, or add `OWNER_ACTION_FIELDS` back to `module_internal[\\\"owner_interface\\\"][\\\"data_provider\\\"]` and state the non-duplicated direct use that requires it.\"}]}",
+ "set_aside": []
+}
