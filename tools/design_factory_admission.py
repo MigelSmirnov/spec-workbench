@@ -39,6 +39,12 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, OSError) as exc:
         print(f"design_factory_admission: error: {exc}", file=sys.stderr)
         return 2
+    # When invoked from shared tooling against an agent worktree, source Git
+    # metadata must come from that actual checkout, not the tool location.
+    for parent in (case_root, *case_root.parents):
+        if (parent / "PROJECT_INDEX.json").is_file() and (parent / ".git").exists():
+            workbench_root = parent
+            break
     report = check(
         workbench_root=workbench_root,
         source=source,
