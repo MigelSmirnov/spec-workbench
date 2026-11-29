@@ -292,6 +292,8 @@ def run(project: Path, name: str, *, factory_root: Path | None = None) -> CheckR
             )
         elif name == "imports":
             report = imports_coverage(project, factory_root=factory_root)
+        elif name == "factory" and factory_root is not None:
+            report = factory_validation(project, factory_root=factory_root)
         elif name == "witness" and factory_root is not None:
             # the verification checks a witness names are read from the chosen Factory
             report = design_decision_witness.coverage(project, factory_root)
