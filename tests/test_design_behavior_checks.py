@@ -138,8 +138,12 @@ def test_the_phase_is_a_link_of_the_authoring_sequence():
 
 def test_assembly_and_admission_register_the_check():
     from assembly_workbench import checks
+    from assembly_workbench.model import CHECK_ORDER
     from factory_admission_workbench import service
 
     assert checks.CHECKS["behavior"] is bc.coverage
+    # verify() runs CHECK_ORDER, not CHECKS: a check registered only in CHECKS never runs
+    assert "behavior" in CHECK_ORDER
+    assert set(CHECK_ORDER) == set(checks.CHECKS)
     result = service._behavior_checks_check(None)
     assert (result.check_id, result.status) == ("FA024", "NOT_APPLICABLE")
