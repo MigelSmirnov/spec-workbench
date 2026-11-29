@@ -677,9 +677,9 @@ classes; for A13 rule 6, the fields of a confirmation's inputs in their
 declared order, which `owner_sessions` binds; for A19 rule 1, the fields of
 each model whose values `owner_interface` renders. It serves in the same way
 the walks of two State 3 decisions that no State 2 decision states:
-`service_api`'s wire format (owner, 2026-11-17) and the walk of a form's
-values by the paths of the owner form table (owner, 2026-11-29); it owns
-no rule of either.
+`service_api`'s wire format (owner, 2026-11-17) and the walk that writes
+a form's fields from the values a control carries, by the paths of the
+owner form table (owner, 2026-11-29); it owns no rule of either.
 
 ### Knows
 

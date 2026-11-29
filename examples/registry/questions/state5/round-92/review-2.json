@@ -1,0 +1,184 @@
+{
+ "open_points": [
+  {
+   "subject": "owner_form_values result composition",
+   "kind": "missing_boundary",
+   "text": "The owner's request and its values read from every field a row of the imported `OWNER_FORM_FIELDS` constant names",
+   "question": "Does `owner_form_values` return a complete `OwnerRequest`, a partial request fragment that `owner_interface` must merge with the route-derived action and target, or only `OwnerValues`; and which module performs that merge?",
+   "options": [
+    "Return a complete request, requiring the caller to supply the route-derived action and target as inputs.",
+    "Return a request fragment plus `OwnerValues`, with `owner_interface` owning the merge.",
+    "Return only `OwnerValues`, leaving construction of the complete request to `owner_interface`."
+   ],
+   "default_guess": "Return a request fragment plus `OwnerValues`, and have `owner_interface` merge the action and target it already owns.",
+   "witness": {
+    "initial": "A valid POST form names an action by its route and a target by its query parameter, while its ordinary fields are valid.",
+    "events": [
+     "`owner_interface` derives the action and target, then calls `owner_form_values` with only the submitted name/text fields.",
+     "`owner_interface` passes the resulting request to `operations`."
+    ],
+    "outcomes": [
+     "The result is a complete request and somehow contains the action and target despite neither being an input.",
+     "The result is only a form-derived fragment, which `owner_interface` merges with its action and target."
+    ],
+    "observer": "`operations`, which either receives the intended action and target or an incomplete/differently constructed request."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_form_values invalid field text",
+   "kind": "incompatible_failure",
+   "text": "None when the form cannot be read: two fields at one path, a text its row cannot read, a gap in a tuple's positions, or values their models refuse.",
+   "question": "When a known field contains readable form text that denotes an invalid value, must `owner_form_values` preserve enough information for `operations` to return the required stage-(4) failure, or treat the entire form as unreadable and return None?",
+   "options": [
+    "Return a structured field-reading failure that preserves the field and refusal kind for `operations`.",
+    "Return the raw value in a request representation that can carry invalid values until `operations` checks it.",
+    "Return None for the whole form, accepting that `operations` sees absent values instead."
+   ],
+   "default_guess": "Return a structured field-reading failure so `operations` can preserve the required stage-(4) refusal and nothing is partly accepted.",
+   "witness": {
+    "initial": "A form supplies a known closed-list field with text outside its enumeration.",
+    "events": [
+     "The owner submits the form.",
+     "`owner_form_values` attempts to read the field according to its `reads_as` row.",
+     "`operations` performs the action's value checks."
+    ],
+    "outcomes": [
+     "The whole reading becomes None, so `operations` sees no values and may answer `missing_value`.",
+     "The invalid field reaches `operations`, which answers `outside_closed_list` at stage (4)."
+    ],
+    "observer": "The owner, who receives a different refusal kind for the same submitted text."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_form_values validation ownership",
+   "kind": "contradiction",
+   "text": "or values their models refuse.\n\nHow a request's body or query is decoded, its target, its CSRF value, or any check of a value: `owner_interface`'s and `operations`'.",
+   "question": "What does “values their models refuse” mean without making `owner_form_values` perform a value check that its module boundary assigns to `operations`?",
+   "options": [
+    "Limit it to structural construction failures that are not domain-value checks, and enumerate those failures.",
+    "Remove this condition and let `operations` check every constructed value.",
+    "Make model refusal an explicit parsing result passed to `operations`, rather than a reason for `owner_form_values` to return None."
+   ],
+   "default_guess": "Limit local failure to structural construction errors and pass every value-level failure to `operations`.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_form_values caller fault",
+   "kind": "missing_failure_contract",
+   "text": "A field that is not a name and a text makes the whole call fail as a fault of the caller.",
+   "question": "What boundary behaviour may `owner_interface` rely on for this caller fault, and must it convert the fault into the ordinary unread-form path or allow it to escape?",
+   "options": [
+    "Return the same None result used for an unreadable form.",
+    "Return a distinct typed caller-fault result that `owner_interface` must handle.",
+    "Raise a fault that indicates an internal wiring error and is not converted into an owner response."
+   ],
+   "default_guess": "Return a distinct typed caller-fault result and require `owner_interface` to turn externally malformed input into the ordinary unread-form path before calling.",
+   "witness": {
+    "initial": "The decoded collection handed to `owner_form_values` contains one element whose value is not text.",
+    "events": [
+     "`owner_interface` calls `owner_form_values`.",
+     "The operation encounters the malformed element."
+    ],
+    "outcomes": [
+     "The fault escapes and the request fails as an internal error or terminated request.",
+     "The fault is converted into the ordinary unread-form behaviour and the owner receives a normal refusal page."
+    ],
+    "observer": "The owner and the host diagnostic stream."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "model_fields use by owner_form_values",
+   "kind": "incompatible_dependencies",
+   "text": "It serves in the same way the walks of two State 3 decisions that no State 2 decision states: `service_api`'s wire format (owner, 2026-11-17) and the walk of a form's values by the paths of the owner form table (owner, 2026-11-29); it owns no rule of either.\n\n`models`, for the types its one contract names and for `OwnerFormCarrier` and `FormValueKind`, by whose members it reads a row; `data_provider`, for `OWNER_FORM_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`; `given_values`, for `read_digits_text`.",
+   "question": "Does `owner_form_values` call `model_fields.model_items` for its form-value walk, or is that walk implemented without `model_fields`? The caller list, dependency list and `module_internal` design must agree.",
+   "options": [
+    "Make `owner_form_values` a caller of `model_items` and declare the dependency.",
+    "Remove the claim that `model_fields` serves the form-value walk and keep the generated backend independent.",
+    "Assign the model walk to `owner_interface`, with `owner_form_values` only parsing scalar texts."
+   ],
+   "default_guess": "Make `owner_form_values` a caller of `model_items` and declare the dependency.",
+   "witness": {
+    "initial": "State 6 projects strict internal imports for the new module.",
+    "events": [
+     "The generator implements the stated walk from form paths into nested model values.",
+     "The strict import projection determines whether `model_items` is available to `owner_form_values`."
+    ],
+    "outcomes": [
+     "The module uses `model_items`, requiring an undeclared dependency and caller relationship.",
+     "The module reimplements model-field discovery despite the promise that generic model walks take fields from `model_fields`."
+    ],
+    "observer": "The strict import check and later generated implementations, which otherwise choose different dependency graphs."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_form_values given_values import",
+   "kind": "missing_import_declaration",
+   "text": "`given_values`, for `read_digits_text`.",
+   "question": "Which State 6 `module_internal` entries replace the old direct `owner_interface` import: must `owner_form_values` import `read_digits_text`, and does `owner_interface` retain any direct `given_values` symbol at all?",
+   "options": [
+    "Declare `module_internal[\"owner_form_values\"][\"given_values\"] = [\"read_digits_text\"]` and remove the owner-interface edge.",
+    "Declare the new edge but retain a separately justified owner-interface edge.",
+    "Keep the owner-interface edge and have it parse digits before calling `owner_form_values`."
+   ],
+   "default_guess": "Move `read_digits_text` to `owner_form_values` and remove the direct owner-interface edge.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner form field path representation",
+   "kind": "later_layer_choice",
+   "text": "a row with a tuple on its path naming the field at each position written into it",
+   "question": "How is the destination path represented or derived when M29's stated row facts contain only name, carrier and reads_as?",
+   "options": [
+    "Encode the path in the field name using `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`.",
+    "Add an explicit structural path to the later contract/table representation without changing the accepted boundary meaning.",
+    "Generate a private path table in the `form_reading_backend` IR from the accepted field declarations."
+   ],
+   "default_guess": "Generate a private structural path in the `form_reading_backend` IR while keeping the public M29 row shape unchanged.",
+   "decision_owner": "7",
+   "consequences": [
+    "Encoding paths in names makes parsing and collision rules part of the wire contract.",
+    "An explicit path field changes the declared row shape and therefore requires reconciliation with M29.",
+    "A private generated table keeps the public row shape but requires generation to prove it corresponds exactly to each public field name."
+   ],
+   "requirement": "A form gives the owner's request the values its fields name and nothing partly read (M29).",
+   "unit": "?"
+  },
+  {
+   "subject": "withdrawal manifest contract",
+   "kind": "missing_boundary_guarantee",
+   "text": "The transaction; the pointer id; the withdrawing principal; the action's instant.",
+   "question": "Where does State 5 state the accepted derived-manifest guarantee that withdrawal has no idempotency-key input, has effect class `state-transition`, and has replay behaviour “a repeat is refused”, so State 6 can choose a representation without guessing the guarantee?",
+   "options": [
+    "State the three guarantees on `withdraw_pointer` and let State 6 choose omitted-key and replay fields.",
+    "State a shared manifest obligation covering withdrawal separately from request-id writes.",
+    "State the replay guarantee through the typed `withdrawn` failure while separately declaring the effect class and absence of an idempotency key."
+   ],
+   "default_guess": "Add an explicit manifest-facing obligation to `withdraw_pointer`: no idempotency key, effect class `state-transition`, replay refused as already withdrawn.",
+   "decision_owner": "6",
+   "consequences": [
+    "An explicit replay value gives Kernel a direct machine-readable guarantee but requires that value in the manifest vocabulary.",
+    "A null field preserves a uniform shape but creates a distinct null-versus-omitted contract state.",
+    "A failure-only representation requires consumers to derive replay semantics from the failure contract.",
+    "A shared schema reduces variation but needs an exact forbidden-field rule."
+   ],
+   "requirement": "Withdrawing a pointer makes nothing; it names the pointer only and carries no idempotency key, and a repeated withdrawal is refused as withdrawing a pointer already withdrawn (Primary actions, R0-14). Its replay behaviour in the manifest record is that a repeat is refused.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface given_values import",
+   "kind": "standard_violation",
+   "text": "`module_internal[\"configuration\"][\"given_values\"]` holds\n`read_listen_address`, `module_internal[\"backups\"][\"given_values\"]`\n`read_instant_text` and `module_internal[\"operations\"][\"given_values\"]`\n`read_date_text` and `module_internal[\"owner_interface\"][\"given_values\"]`\n`read_digits_text`, each that one symbol;",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации.",
+   "section": "7",
+   "question": "Replace the stale `owner_interface` import declaration with the exact direct consumer of `read_digits_text`, and retain an `owner_interface` edge only if this state names a remaining direct use.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner_form_values result composition\",\"kind\":\"missing_boundary\",\"text\":\"The owner's request and its values read from every field a row of the imported `OWNER_FORM_FIELDS` constant names\",\"question\":\"Does `owner_form_values` return a complete `OwnerRequest`, a partial request fragment that `owner_interface` must merge with the route-derived action and target, or only `OwnerValues`; and which module performs that merge?\",\"options\":[\"Return a complete request, requiring the caller to supply the route-derived action and target as inputs.\",\"Return a request fragment plus `OwnerValues`, with `owner_interface` owning the merge.\",\"Return only `OwnerValues`, leaving construction of the complete request to `owner_interface`.\"],\"default_guess\":\"Return a request fragment plus `OwnerValues`, and have `owner_interface` merge the action and target it already owns.\",\"witness\":{\"initial\":\"A valid POST form names an action by its route and a target by its query parameter, while its ordinary fields are valid.\",\"events\":[\"`owner_interface` derives the action and target, then calls `owner_form_values` with only the submitted name/text fields.\",\"`owner_interface` passes the resulting request to `operations`.\"],\"outcomes\":[\"The result is a complete request and somehow contains the action and target despite neither being an input.\",\"The result is only a form-derived fragment, which `owner_interface` merges with its action and target.\"],\"observer\":\"`operations`, which either receives the intended action and target or an incomplete/differently constructed request.\"}},{\"subject\":\"owner_form_values invalid field text\",\"kind\":\"incompatible_failure\",\"text\":\"None when the form cannot be read: two fields at one path, a text its row cannot read, a gap in a tuple's positions, or values their models refuse.\",\"question\":\"When a known field contains readable form text that denotes an invalid value, must `owner_form_values` preserve enough information for `operations` to return the required stage-(4) failure, or treat the entire form as unreadable and return None?\",\"options\":[\"Return a structured field-reading failure that preserves the field and refusal kind for `operations`.\",\"Return the raw value in a request representation that can carry invalid values until `operations` checks it.\",\"Return None for the whole form, accepting that `operations` sees absent values instead.\"],\"default_guess\":\"Return a structured field-reading failure so `operations` can preserve the required stage-(4) refusal and nothing is partly accepted.\",\"witness\":{\"initial\":\"A form supplies a known closed-list field with text outside its enumeration.\",\"events\":[\"The owner submits the form.\",\"`owner_form_values` attempts to read the field according to its `reads_as` row.\",\"`operations` performs the action's value checks.\"],\"outcomes\":[\"The whole reading becomes None, so `operations` sees no values and may answer `missing_value`.\",\"The invalid field reaches `operations`, which answers `outside_closed_list` at stage (4).\"],\"observer\":\"The owner, who receives a different refusal kind for the same submitted text.\"}},{\"subject\":\"owner_form_values validation ownership\",\"kind\":\"contradiction\",\"text\":\"or values their models refuse.\\n\\nHow a request's body or query is decoded, its target, its CSRF value, or any check of a value: `owner_interface`'s and `operations`'.\",\"question\":\"What does “values their models refuse” mean without making `owner_form_values` perform a value check that its module boundary assigns to `operations`?\",\"options\":[\"Limit it to structural construction failures that are not domain-value checks, and enumerate those failures.\",\"Remove this condition and let `operations` check every constructed value.\",\"Make model refusal an explicit parsing result passed to `operations`, rather than a reason for `owner_form_values` to return None.\"],\"default_guess\":\"Limit local failure to structural construction errors and pass every value-level failure to `operations`.\"},{\"subject\":\"owner_form_values caller fault\",\"kind\":\"missing_failure_contract\",\"text\":\"A field that is not a name and a text makes the whole call fail as a fault of the caller.\",\"question\":\"What boundary behaviour may `owner_interface` rely on for this caller fault, and must it convert the fault into the ordinary unread-form path or allow it to escape?\",\"options\":[\"Return the same None result used for an unreadable form.\",\"Return a distinct typed caller-fault result that `owner_interface` must handle.\",\"Raise a fault that indicates an internal wiring error and is not converted into an owner response.\"],\"default_guess\":\"Return a distinct typed caller-fault result and require `owner_interface` to turn externally malformed input into the ordinary unread-form path before calling.\",\"witness\":{\"initial\":\"The decoded collection handed to `owner_form_values` contains one element whose value is not text.\",\"events\":[\"`owner_interface` calls `owner_form_values`.\",\"The operation encounters the malformed element.\"],\"outcomes\":[\"The fault escapes and the request fails as an internal error or terminated request.\",\"The fault is converted into the ordinary unread-form behaviour and the owner receives a normal refusal page.\"],\"observer\":\"The owner and the host diagnostic stream.\"}},{\"subject\":\"model_fields use by owner_form_values\",\"kind\":\"incompatible_dependencies\",\"text\":\"It serves in the same way the walks of two State 3 decisions that no State 2 decision states: `service_api`'s wire format (owner, 2026-11-17) and the walk of a form's values by the paths of the owner form table (owner, 2026-11-29); it owns no rule of either.\\n\\n`models`, for the types its one contract names and for `OwnerFormCarrier` and `FormValueKind`, by whose members it reads a row; `data_provider`, for `OWNER_FORM_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`; `given_values`, for `read_digits_text`.\",\"question\":\"Does `owner_form_values` call `model_fields.model_items` for its form-value walk, or is that walk implemented without `model_fields`? The caller list, dependency list and `module_internal` design must agree.\",\"options\":[\"Make `owner_form_values` a caller of `model_items` and declare the dependency.\",\"Remove the claim that `model_fields` serves the form-value walk and keep the generated backend independent.\",\"Assign the model walk to `owner_interface`, with `owner_form_values` only parsing scalar texts.\"],\"default_guess\":\"Make `owner_form_values` a caller of `model_items` and declare the dependency.\",\"witness\":{\"initial\":\"State 6 projects strict internal imports for the new module.\",\"events\":[\"The generator implements the stated walk from form paths into nested model values.\",\"The strict import projection determines whether `model_items` is available to `owner_form_values`.\"],\"outcomes\":[\"The module uses `model_items`, requiring an undeclared dependency and caller relationship.\",\"The module reimplements model-field discovery despite the promise that generic model walks take fields from `model_fields`.\"],\"observer\":\"The strict import check and later generated implementations, which otherwise choose different dependency graphs.\"}},{\"subject\":\"owner_form_values given_values import\",\"kind\":\"missing_import_declaration\",\"text\":\"`given_values`, for `read_digits_text`.\",\"question\":\"Which State 6 `module_internal` entries replace the old direct `owner_interface` import: must `owner_form_values` import `read_digits_text`, and does `owner_interface` retain any direct `given_values` symbol at all?\",\"options\":[\"Declare `module_internal[\\\"owner_form_values\\\"][\\\"given_values\\\"] = [\\\"read_digits_text\\\"]` and remove the owner-interface edge.\",\"Declare the new edge but retain a separately justified owner-interface edge.\",\"Keep the owner-interface edge and have it parse digits before calling `owner_form_values`.\"],\"default_guess\":\"Move `read_digits_text` to `owner_form_values` and remove the direct owner-interface edge.\"},{\"subject\":\"owner form field path representation\",\"kind\":\"later_layer_choice\",\"text\":\"a row with a tuple on its path naming the field at each position written into it\",\"question\":\"How is the destination path represented or derived when M29's stated row facts contain only name, carrier and reads_as?\",\"options\":[\"Encode the path in the field name using `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`.\",\"Add an explicit structural path to the later contract/table representation without changing the accepted boundary meaning.\",\"Generate a private path table in the `form_reading_backend` IR from the accepted field declarations.\"],\"default_guess\":\"Generate a private structural path in the `form_reading_backend` IR while keeping the public M29 row shape unchanged.\",\"decision_owner\":\"7\",\"consequences\":[\"Encoding paths in names makes parsing and collision rules part of the wire contract.\",\"An explicit path field changes the declared row shape and therefore requires reconciliation with M29.\",\"A private generated table keeps the public row shape but requires generation to prove it corresponds exactly to each public field name.\"],\"requirement\":\"A form gives the owner's request the values its fields name and nothing partly read (M29).\"},{\"subject\":\"withdrawal manifest contract\",\"kind\":\"missing_boundary_guarantee\",\"text\":\"The transaction; the pointer id; the withdrawing principal; the action's instant.\",\"question\":\"Where does State 5 state the accepted derived-manifest guarantee that withdrawal has no idempotency-key input, has effect class `state-transition`, and has replay behaviour “a repeat is refused”, so State 6 can choose a representation without guessing the guarantee?\",\"options\":[\"State the three guarantees on `withdraw_pointer` and let State 6 choose omitted-key and replay fields.\",\"State a shared manifest obligation covering withdrawal separately from request-id writes.\",\"State the replay guarantee through the typed `withdrawn` failure while separately declaring the effect class and absence of an idempotency key.\"],\"default_guess\":\"Add an explicit manifest-facing obligation to `withdraw_pointer`: no idempotency key, effect class `state-transition`, replay refused as already withdrawn.\",\"decision_owner\":\"6\",\"consequences\":[\"An explicit replay value gives Kernel a direct machine-readable guarantee but requires that value in the manifest vocabulary.\",\"A null field preserves a uniform shape but creates a distinct null-versus-omitted contract state.\",\"A failure-only representation requires consumers to derive replay semantics from the failure contract.\",\"A shared schema reduces variation but needs an exact forbidden-field rule.\"],\"requirement\":\"Withdrawing a pointer makes nothing; it names the pointer only and carries no idempotency key, and a repeated withdrawal is refused as withdrawing a pointer already withdrawn (Primary actions, R0-14). Its replay behaviour in the manifest record is that a repeat is refused.\"},{\"subject\":\"owner_interface given_values import\",\"kind\":\"standard_violation\",\"text\":\"`module_internal[\\\"configuration\\\"][\\\"given_values\\\"]` holds\\n`read_listen_address`, `module_internal[\\\"backups\\\"][\\\"given_values\\\"]`\\n`read_instant_text` and `module_internal[\\\"operations\\\"][\\\"given_values\\\"]`\\n`read_date_text` and `module_internal[\\\"owner_interface\\\"][\\\"given_values\\\"]`\\n`read_digits_text`, each that one symbol;\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации.\",\"section\":\"7\",\"question\":\"Replace the stale `owner_interface` import declaration with the exact direct consumer of `read_digits_text`, and retain an `owner_interface` edge only if this state names a remaining direct use.\"}]}",
+ "set_aside": []
+}

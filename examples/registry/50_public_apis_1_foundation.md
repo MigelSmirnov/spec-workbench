@@ -643,7 +643,8 @@ or answer that the text is not of that form (owner, 2026-11-26).
 
 ### Callers
 
-`module:migration_import`.
+`module:migration_import`, `module:owner_interface` and
+`module:owner_form_values`.
 
 ### Inputs
 
@@ -662,7 +663,8 @@ None.
 ### Enforces
 
 The version of a pointer the import file brings in is read here alone:
-one not of the form marks its record malformed (A16 rule 4).
+one not of the form marks its record malformed (A16 rule 4). A form
+field's position and whole number are read here too (M29).
 
 ### Errors
 

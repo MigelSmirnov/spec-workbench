@@ -198,7 +198,8 @@ Every text form is read the same way, in `given_values` (owner,
 2026-11-26): `module_internal["configuration"]["given_values"]` holds
 `read_listen_address`, `module_internal["backups"]["given_values"]`
 `read_instant_text` and `module_internal["operations"]["given_values"]`
-`read_date_text` and `module_internal["owner_interface"]["given_values"]`
+`read_date_text`, `module_internal["owner_interface"]["given_values"]`
+`read_digits_text` and `module_internal["owner_form_values"]["given_values"]`
 `read_digits_text`, each that one symbol;
 `module_internal["migration_import"]["given_values"]` holds
 `read_instant_text` and `read_digits_text` beside the readings it already

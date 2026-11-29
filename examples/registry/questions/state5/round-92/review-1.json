@@ -1,0 +1,227 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`",
+   "subject": "owner_form_values handling of syntactically readable but invalid field values",
+   "kind": "contradictory_failure_stage",
+   "text": "None when the form cannot be read: two fields at one path, a text its row cannot read, a gap in a tuple's positions, or values their models refuse.",
+   "question": "How must owner_form_values preserve a present but invalid value so that operations can return the required stage-(4) failure instead of treating the entire form as unreadable?",
+   "options": [
+    "Return the raw value plus its field identity for operations to classify as outside_form or outside_closed_list.",
+    "Return a structured field-reading failure that operations converts to the required stage-(4) refusal.",
+    "Restrict None to structural decoding failures and use a representable unvalidated value for texts that fail their declared form."
+   ],
+   "default_guess": "Restrict None to structural failures and return unvalidated field values or structured reading failures for stage-(4) checking.",
+   "witness": {
+    "initial": "A valid owner session has a valid CSRF value and the owner submits a project form with a numeric field containing `2.5` where a whole number is required.",
+    "events": [
+     "owner_interface decodes the form and calls owner_form_values.",
+     "owner_form_values attempts to read the field according to its OWNER_FORM_FIELDS row.",
+     "operations receives the result and applies A04's stage order."
+    ],
+    "outcomes": [
+     "Under the new contract, the unreadable field makes owner_form_values answer None; owner_interface's unreadable-form rule can remove the CSRF and values, producing a stage-(1) csrf_refused or a missing-value result.",
+     "Under A02 and A04, the valid CSRF passes and the present value is refused at stage (4) as outside_form."
+    ],
+    "observer": "The owner sees a different refusal and corrective action."
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`",
+   "subject": "absent required fields and construction of OwnerRequest and OwnerValues",
+   "kind": "missing_boundary_guarantee",
+   "text": "a field not given, and a tuple none of whose positions is given, absent. None when the form cannot be read: two fields at one path, a text its row cannot read, a gap in a tuple's positions, or values their models refuse.",
+   "question": "Must the returned request and values be able to represent every absent field so operations can answer missing_value, or may model construction reject an absent required field and turn the whole form into None?",
+   "options": [
+    "All operation input fields are optional in the boundary representation; operations decides which are required.",
+    "owner_form_values returns a structured partial request rather than constructing the final operation models.",
+    "Model refusal may produce None, but only for structural invariants unrelated to an operation's required-value checks."
+   ],
+   "default_guess": "Use a partial boundary representation in which absence is preserved and operations alone decides missing_value.",
+   "witness": {
+    "initial": "A valid create-project POST has a valid session and CSRF value but omits the display-name field.",
+    "events": [
+     "owner_interface supplies the submitted fields to owner_form_values.",
+     "owner_form_values constructs the request or values model.",
+     "operations applies the required-value check."
+    ],
+    "outcomes": [
+     "If the model refuses the missing display name, owner_form_values returns None and the request is treated as an unreadable form.",
+     "If absence is representable, operations returns invalid_request with missing_value at stage (4), as A02 requires."
+    ],
+    "observer": "The owner and semantic tests observe different refusal codes and stages."
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`",
+   "subject": "assembly ownership for the final owner request",
+   "kind": "incompatible_ownership",
+   "text": "The owner's request and its values read from every field a row of the imported `OWNER_FORM_FIELDS` constant names",
+   "question": "Does owner_form_values return the complete OwnerRequest, a partial request fragment plus OwnerValues, or only field assignments for owner_interface to merge, given that owner_form_values must not own the target, CSRF value, action, body or query decoding?",
+   "options": [
+    "Return a partial request fragment and OwnerValues; owner_interface adds action, target, session, CSRF and transport facts.",
+    "Return only typed field assignments; owner_interface constructs both OwnerRequest and OwnerValues.",
+    "Pass the non-form request facts into owner_form_values so it can return a complete OwnerRequest."
+   ],
+   "default_guess": "Return a partial request fragment and values, with owner_interface owning final assembly.",
+   "witness": {
+    "initial": "A correction POST has an action from its route, a target from the query, a valid CSRF field and editable values in the form.",
+    "events": [
+     "owner_interface extracts the route, target and CSRF value.",
+     "owner_form_values reads the ordinary form fields.",
+     "owner_interface calls operations.perform_owner_operation."
+    ],
+    "outcomes": [
+     "One implementation treats owner_form_values' output as a complete OwnerRequest, leaving the target or CSRF absent because the operation neither receives nor owns them.",
+     "Another treats it as a fragment and merges the transport-owned facts before calling operations."
+    ],
+    "observer": "operations sees either a complete request or a request missing boundary facts."
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`",
+   "subject": "submitted fields that belong to another owner action",
+   "kind": "missing_product_decision",
+   "text": "The owner's request and its values read from every field a row of the imported `OWNER_FORM_FIELDS` constant names",
+   "question": "When a request contains a globally known OWNER_FORM_FIELDS name that is not among the current action's OWNER_ACTION_FIELDS rows, must it be rejected, ignored, or included in the request values?",
+   "options": [
+    "Reject the request at stage (4) as containing a field outside the action's form.",
+    "Ignore the extra known field, as the contract already does for a field no OWNER_FORM_FIELDS row names.",
+    "Pass it through and require operations to reject or disregard it according to the action model."
+   ],
+   "default_guess": "Reject it at stage (4) as outside the selected action's form.",
+   "decision_owner": "State 2",
+   "consequences": [
+    "Rejecting detects tampered or stale forms but requires a specified refusal kind.",
+    "Ignoring gives tolerant form evolution but silently discards caller input.",
+    "Passing it through makes each operation model responsible for preventing cross-action fields from affecting behavior."
+   ],
+   "requirement": "A form offers the owner exactly the fields its action's rows name, with their positions written in, and no field of another action (M35, A03 rule 1, A16 rule 1).",
+   "witness": {
+    "initial": "The correction route is submitted with all correction fields plus a valid OWNER_FORM_FIELDS field used only by the import action.",
+    "events": [
+     "owner_interface identifies the correction action.",
+     "owner_form_values finds a global row naming the extra field.",
+     "operations receives the resulting correction request."
+    ],
+    "outcomes": [
+     "A careful implementation ignores or accepts the extra field because owner_form_values is not given the action.",
+     "Another rejects it because the submitted field is outside the correction form declared by OWNER_ACTION_FIELDS."
+    ],
+    "observer": "The owner or a hostile browser sees acceptance versus a stage-(4) refusal."
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`",
+   "subject": "control fields supplied to owner_form_values",
+   "kind": "missing_input_boundary",
+   "text": "The fields a form submits, each a name and its text, in the order they came.",
+   "question": "Does this input include the CSRF field, confirmation value, action, target and other transport/control fields, or only fields selected from OWNER_FORM_FIELDS after owner_interface has removed those controls?",
+   "options": [
+    "Pass only ordinary OWNER_FORM_FIELDS entries; owner_interface extracts every control field first.",
+    "Pass all decoded form fields and have owner_form_values leave non-OWNER_FORM_FIELDS controls unread.",
+    "Pass ordinary fields plus confirmation and version fields when those are represented by OWNER_FORM_FIELDS, but never CSRF, action or target."
+   ],
+   "default_guess": "Pass only fields governed by OWNER_FORM_FIELDS, after owner_interface separately extracts transport controls.",
+   "witness": {
+    "initial": "A confirmed owner change submits a CSRF value, confirmation value, revision and editable values.",
+    "events": [
+     "owner_interface decodes the POST body.",
+     "It chooses which name/text pairs to supply to owner_form_values.",
+     "owner_form_values returns the request fragment and values."
+    ],
+    "outcomes": [
+     "One implementation supplies all fields and relies on unknown-field behavior to skip controls.",
+     "Another strips controls first, so duplicate or malformed control fields are handled by owner_interface rather than owner_form_values."
+    ],
+    "observer": "operations can receive different confirmation, revision or CSRF facts and therefore return a different stage-(1) or stage-(5) result."
+   }
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`",
+   "subject": "owner_form_values failure representation",
+   "kind": "later_contract_choice",
+   "text": "A field that is not a name and a text makes the whole call fail as a fault of the caller. A form that cannot be read is answered None, not an error.",
+   "question": "What exact State 6 contract distinguishes a caller fault from the ordinary None result without letting owner_interface crash on malformed external input?",
+   "options": [
+    "A typed exception for violated caller preconditions and an optional result for unreadable forms.",
+    "A result union with distinct caller_fault, unreadable and success variants.",
+    "A prevalidated input type that makes non-name/text pairs unrepresentable, leaving only success or None."
+   ],
+   "default_guess": "Use a prevalidated name/text-pair input type and reserve None for ordinary unreadable-form outcomes.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A typed exception is direct but requires owner_interface to prove or catch the precondition.",
+    "A result union makes all outcomes explicit but broadens the public result vocabulary.",
+    "A prevalidated input type moves pair-shape validation to owner_interface and keeps this operation's result small."
+   ],
+   "requirement": "A field that is not a name and a text makes the whole call fail as a fault of the caller. A form that cannot be read is answered None, not an error."
+  },
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`",
+   "subject": "given_values.read_digits_text caller contract",
+   "kind": "contradictory_call_surface",
+   "text": "`models`, for the types its one contract names and for `OwnerFormCarrier` and `FormValueKind`, by whose members it reads a row; `data_provider`, for `OWNER_FORM_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`; `given_values`, for `read_digits_text`.",
+   "question": "Is owner_form_values an allowed caller of given_values.read_digits_text, and if so must that operation's Callers and Enforces clauses be expanded beyond migration_import and imported pointer versions?",
+   "options": [
+    "Add module:owner_form_values as a caller and state that tuple-position or whole-number form text is read through read_digits_text.",
+    "Stop owner_form_values from calling read_digits_text and give form-reading its own hidden digit parser.",
+    "Introduce a separate given_values operation for form positions or form whole numbers."
+   ],
+   "default_guess": "Add owner_form_values as a caller and reuse read_digits_text for the exact digit grammar it already guarantees.",
+   "witness": {
+    "initial": "An owner form contains a positioned tuple field whose position is written with ASCII decimal digits.",
+    "events": [
+     "owner_form_values parses the field name and needs the numeric position.",
+     "Its module responsibility says it calls given_values.read_digits_text.",
+     "The public contract of read_digits_text is consulted."
+    ],
+    "outcomes": [
+     "The owner_form_values contract permits the call and reuses the shared digit grammar.",
+     "The read_digits_text contract permits only migration_import and says the imported pointer version is the only value read there, so owner_form_values must implement another parser."
+    ],
+    "observer": "Generated module dependencies and accepted/rejected position texts differ."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`\",\"subject\":\"owner_form_values handling of syntactically readable but invalid field values\",\"kind\":\"contradictory_failure_stage\",\"text\":\"None when the form cannot be read: two fields at one path, a text its row cannot read, a gap in a tuple's positions, or values their models refuse.\",\"question\":\"How must owner_form_values preserve a present but invalid value so that operations can return the required stage-(4) failure instead of treating the entire form as unreadable?\",\"options\":[\"Return the raw value plus its field identity for operations to classify as outside_form or outside_closed_list.\",\"Return a structured field-reading failure that operations converts to the required stage-(4) refusal.\",\"Restrict None to structural decoding failures and use a representable unvalidated value for texts that fail their declared form.\"],\"default_guess\":\"Restrict None to structural failures and return unvalidated field values or structured reading failures for stage-(4) checking.\",\"witness\":{\"initial\":\"A valid owner session has a valid CSRF value and the owner submits a project form with a numeric field containing `2.5` where a whole number is required.\",\"events\":[\"owner_interface decodes the form and calls owner_form_values.\",\"owner_form_values attempts to read the field according to its OWNER_FORM_FIELDS row.\",\"operations receives the result and applies A04's stage order.\"],\"outcomes\":[\"Under the new contract, the unreadable field makes owner_form_values answer None; owner_interface's unreadable-form rule can remove the CSRF and values, producing a stage-(1) csrf_refused or a missing-value result.\",\"Under A02 and A04, the valid CSRF passes and the present value is refused at stage (4) as outside_form.\"],\"observer\":\"The owner sees a different refusal and corrective action.\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`\",\"subject\":\"absent required fields and construction of OwnerRequest and OwnerValues\",\"kind\":\"missing_boundary_guarantee\",\"text\":\"a field not given, and a tuple none of whose positions is given, absent. None when the form cannot be read: two fields at one path, a text its row cannot read, a gap in a tuple's positions, or values their models refuse.\",\"question\":\"Must the returned request and values be able to represent every absent field so operations can answer missing_value, or may model construction reject an absent required field and turn the whole form into None?\",\"options\":[\"All operation input fields are optional in the boundary representation; operations decides which are required.\",\"owner_form_values returns a structured partial request rather than constructing the final operation models.\",\"Model refusal may produce None, but only for structural invariants unrelated to an operation's required-value checks.\"],\"default_guess\":\"Use a partial boundary representation in which absence is preserved and operations alone decides missing_value.\",\"witness\":{\"initial\":\"A valid create-project POST has a valid session and CSRF value but omits the display-name field.\",\"events\":[\"owner_interface supplies the submitted fields to owner_form_values.\",\"owner_form_values constructs the request or values model.\",\"operations applies the required-value check.\"],\"outcomes\":[\"If the model refuses the missing display name, owner_form_values returns None and the request is treated as an unreadable form.\",\"If absence is representable, operations returns invalid_request with missing_value at stage (4), as A02 requires.\"],\"observer\":\"The owner and semantic tests observe different refusal codes and stages.\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`\",\"subject\":\"assembly ownership for the final owner request\",\"kind\":\"incompatible_ownership\",\"text\":\"The owner's request and its values read from every field a row of the imported `OWNER_FORM_FIELDS` constant names\",\"question\":\"Does owner_form_values return the complete OwnerRequest, a partial request fragment plus OwnerValues, or only field assignments for owner_interface to merge, given that owner_form_values must not own the target, CSRF value, action, body or query decoding?\",\"options\":[\"Return a partial request fragment and OwnerValues; owner_interface adds action, target, session, CSRF and transport facts.\",\"Return only typed field assignments; owner_interface constructs both OwnerRequest and OwnerValues.\",\"Pass the non-form request facts into owner_form_values so it can return a complete OwnerRequest.\"],\"default_guess\":\"Return a partial request fragment and values, with owner_interface owning final assembly.\",\"witness\":{\"initial\":\"A correction POST has an action from its route, a target from the query, a valid CSRF field and editable values in the form.\",\"events\":[\"owner_interface extracts the route, target and CSRF value.\",\"owner_form_values reads the ordinary form fields.\",\"owner_interface calls operations.perform_owner_operation.\"],\"outcomes\":[\"One implementation treats owner_form_values' output as a complete OwnerRequest, leaving the target or CSRF absent because the operation neither receives nor owns them.\",\"Another treats it as a fragment and merges the transport-owned facts before calling operations.\"],\"observer\":\"operations sees either a complete request or a request missing boundary facts.\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`\",\"subject\":\"submitted fields that belong to another owner action\",\"kind\":\"missing_product_decision\",\"text\":\"The owner's request and its values read from every field a row of the imported `OWNER_FORM_FIELDS` constant names\",\"question\":\"When a request contains a globally known OWNER_FORM_FIELDS name that is not among the current action's OWNER_ACTION_FIELDS rows, must it be rejected, ignored, or included in the request values?\",\"options\":[\"Reject the request at stage (4) as containing a field outside the action's form.\",\"Ignore the extra known field, as the contract already does for a field no OWNER_FORM_FIELDS row names.\",\"Pass it through and require operations to reject or disregard it according to the action model.\"],\"default_guess\":\"Reject it at stage (4) as outside the selected action's form.\",\"decision_owner\":\"State 2\",\"consequences\":[\"Rejecting detects tampered or stale forms but requires a specified refusal kind.\",\"Ignoring gives tolerant form evolution but silently discards caller input.\",\"Passing it through makes each operation model responsible for preventing cross-action fields from affecting behavior.\"],\"requirement\":\"A form offers the owner exactly the fields its action's rows name, with their positions written in, and no field of another action (M35, A03 rule 1, A16 rule 1).\",\"witness\":{\"initial\":\"The correction route is submitted with all correction fields plus a valid OWNER_FORM_FIELDS field used only by the import action.\",\"events\":[\"owner_interface identifies the correction action.\",\"owner_form_values finds a global row naming the extra field.\",\"operations receives the resulting correction request.\"],\"outcomes\":[\"A careful implementation ignores or accepts the extra field because owner_form_values is not given the action.\",\"Another rejects it because the submitted field is outside the correction form declared by OWNER_ACTION_FIELDS.\"],\"observer\":\"The owner or a hostile browser sees acceptance versus a stage-(4) refusal.\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`\",\"subject\":\"control fields supplied to owner_form_values\",\"kind\":\"missing_input_boundary\",\"text\":\"The fields a form submits, each a name and its text, in the order they came.\",\"question\":\"Does this input include the CSRF field, confirmation value, action, target and other transport/control fields, or only fields selected from OWNER_FORM_FIELDS after owner_interface has removed those controls?\",\"options\":[\"Pass only ordinary OWNER_FORM_FIELDS entries; owner_interface extracts every control field first.\",\"Pass all decoded form fields and have owner_form_values leave non-OWNER_FORM_FIELDS controls unread.\",\"Pass ordinary fields plus confirmation and version fields when those are represented by OWNER_FORM_FIELDS, but never CSRF, action or target.\"],\"default_guess\":\"Pass only fields governed by OWNER_FORM_FIELDS, after owner_interface separately extracts transport controls.\",\"witness\":{\"initial\":\"A confirmed owner change submits a CSRF value, confirmation value, revision and editable values.\",\"events\":[\"owner_interface decodes the POST body.\",\"It chooses which name/text pairs to supply to owner_form_values.\",\"owner_form_values returns the request fragment and values.\"],\"outcomes\":[\"One implementation supplies all fields and relies on unknown-field behavior to skip controls.\",\"Another strips controls first, so duplicate or malformed control fields are handled by owner_interface rather than owner_form_values.\"],\"observer\":\"operations can receive different confirmation, revision or CSRF facts and therefore return a different stage-(1) or stage-(5) result.\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`\",\"subject\":\"owner_form_values failure representation\",\"kind\":\"later_contract_choice\",\"text\":\"A field that is not a name and a text makes the whole call fail as a fault of the caller. A form that cannot be read is answered None, not an error.\",\"question\":\"What exact State 6 contract distinguishes a caller fault from the ordinary None result without letting owner_interface crash on malformed external input?\",\"options\":[\"A typed exception for violated caller preconditions and an optional result for unreadable forms.\",\"A result union with distinct caller_fault, unreadable and success variants.\",\"A prevalidated input type that makes non-name/text pairs unrepresentable, leaving only success or None.\"],\"default_guess\":\"Use a prevalidated name/text-pair input type and reserve None for ordinary unreadable-form outcomes.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A typed exception is direct but requires owner_interface to prove or catch the precondition.\",\"A result union makes all outcomes explicit but broadens the public result vocabulary.\",\"A prevalidated input type moves pair-shape validation to owner_interface and keeps this operation's result small.\"],\"requirement\":\"A field that is not a name and a text makes the whole call fail as a fault of the caller. A form that cannot be read is answered None, not an error.\"},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:owner_form_values.owner_form_values`\",\"subject\":\"given_values.read_digits_text caller contract\",\"kind\":\"contradictory_call_surface\",\"text\":\"`models`, for the types its one contract names and for `OwnerFormCarrier` and `FormValueKind`, by whose members it reads a row; `data_provider`, for `OWNER_FORM_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and `OWNER_FORM_POSITION_MARK`; `given_values`, for `read_digits_text`.\",\"question\":\"Is owner_form_values an allowed caller of given_values.read_digits_text, and if so must that operation's Callers and Enforces clauses be expanded beyond migration_import and imported pointer versions?\",\"options\":[\"Add module:owner_form_values as a caller and state that tuple-position or whole-number form text is read through read_digits_text.\",\"Stop owner_form_values from calling read_digits_text and give form-reading its own hidden digit parser.\",\"Introduce a separate given_values operation for form positions or form whole numbers.\"],\"default_guess\":\"Add owner_form_values as a caller and reuse read_digits_text for the exact digit grammar it already guarantees.\",\"witness\":{\"initial\":\"An owner form contains a positioned tuple field whose position is written with ASCII decimal digits.\",\"events\":[\"owner_form_values parses the field name and needs the numeric position.\",\"Its module responsibility says it calls given_values.read_digits_text.\",\"The public contract of read_digits_text is consulted.\"],\"outcomes\":[\"The owner_form_values contract permits the call and reuses the shared digit grammar.\",\"The read_digits_text contract permits only migration_import and says the imported pointer version is the only value read there, so owner_form_values must implement another parser.\"],\"observer\":\"Generated module dependencies and accepted/rejected position texts differ.\"}},{\"unit\":\"50_public_apis_1_foundation.md:`public_op:model_fields.model_items`\",\"subject\":\"model_fields participation in owner form value reconstruction\",\"kind\":\"contradictory_dependency\",\"text\":\"`module:operations`, `module:owner_sessions`, `module:service_api`, `module:owner_interface`.\",\"question\":\"Does owner_form_values call model_fields.model_items while walking model paths, or is its form_reading_backend independent of model_fields? The model_fields responsibility says it serves this walk, but its public Callers list excludes owner_form_values and owner_form_values declares no model_fields dependency.\",\"options\":[\"Add module:owner_form_values as a caller and dependency of model_fields.\",\"Remove the statement that model_fields serves the form-value walk and let form_reading_backend own its structural walk.\",\"Keep owner_interface as the model_fields caller and have it provide the structural information owner_form_values needs.\"],\"default_guess\":\"Make form_reading_backend independent and remove the claim that model_fields serves this walk, because owner_form_values is declared as the sole owner of the reading.\",\"witness\":{\"initial\":\"A submitted field path enters a nested OwnerValues model.\",\"events\":[\"owner_form_values resolves the path and places the text-derived value.\",\"The implementation needs to determine the nested model's fields.\"],\"outcomes\":[\"Following the model_fields responsibility, owner_form_values calls model_items, requiring an undeclared caller and dependency.\",\"Following owner_form_values' Knows and hidden-backend clauses, it reconstructs the value without model_items.\"],\"observer\":\"State 6 produces different module_internal edges and different generated code.\"}},{\"unit\":\"50_public_apis_0_conventions.md:Constants each module imports\",\"subject\":\"owner_interface import of read_digits_text after form reading moved to owner_form_values\",\"kind\":\"standard_violation\",\"text\":\"`module_internal[\\\"configuration\\\"][\\\"given_values\\\"]` holds\\n`read_listen_address`, `module_internal[\\\"backups\\\"][\\\"given_values\\\"]`\\n`read_instant_text` and `module_internal[\\\"operations\\\"][\\\"given_values\\\"]`\\n`read_date_text` and `module_internal[\\\"owner_interface\\\"][\\\"given_values\\\"]`\\n`read_digits_text`, each that one symbol;\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации.\",\"section\":\"7\",\"question\":\"Replace the stale owner_interface → given_values.read_digits_text import with the actual direct consumer declaration, or explicitly retain and justify a direct owner_interface call; also declare owner_form_values → given_values.read_digits_text if owner_form_values calls it.\"}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis_1_foundation.md:`public_op:model_fields.model_items`",
+   "subject": "model_fields participation in owner form value reconstruction",
+   "kind": "contradictory_dependency",
+   "text": "`module:operations`, `module:owner_sessions`, `module:service_api`, `module:owner_interface`.",
+   "question": "Does owner_form_values call model_fields.model_items while walking model paths, or is its form_reading_backend independent of model_fields? The model_fields responsibility says it serves this walk, but its public Callers list excludes owner_form_values and owner_form_values declares no model_fields dependency.",
+   "options": [
+    "Add module:owner_form_values as a caller and dependency of model_fields.",
+    "Remove the statement that model_fields serves the form-value walk and let form_reading_backend own its structural walk.",
+    "Keep owner_interface as the model_fields caller and have it provide the structural information owner_form_values needs."
+   ],
+   "default_guess": "Make form_reading_backend independent and remove the claim that model_fields serves this walk, because owner_form_values is declared as the sole owner of the reading.",
+   "witness": {
+    "initial": "A submitted field path enters a nested OwnerValues model.",
+    "events": [
+     "owner_form_values resolves the path and places the text-derived value.",
+     "The implementation needs to determine the nested model's fields."
+    ],
+    "outcomes": [
+     "Following the model_fields responsibility, owner_form_values calls model_items, requiring an undeclared caller and dependency.",
+     "Following owner_form_values' Knows and hidden-backend clauses, it reconstructs the value without model_items."
+    ],
+    "observer": "State 6 produces different module_internal edges and different generated code."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "50_public_apis_0_conventions.md:Constants each module imports",
+   "subject": "owner_interface import of read_digits_text after form reading moved to owner_form_values",
+   "kind": "standard_violation",
+   "text": "`module_internal[\"configuration\"][\"given_values\"]` holds\n`read_listen_address`, `module_internal[\"backups\"][\"given_values\"]`\n`read_instant_text` and `module_internal[\"operations\"][\"given_values\"]`\n`read_date_text` and `module_internal[\"owner_interface\"][\"given_values\"]`\n`read_digits_text`, each that one symbol;",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации.",
+   "section": "7",
+   "question": "Replace the stale owner_interface → given_values.read_digits_text import with the actual direct consumer declaration, or explicitly retain and justify a direct owner_interface call; also declare owner_form_values → given_values.read_digits_text if owner_form_values calls it.",
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
