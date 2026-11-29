@@ -1,6 +1,6 @@
-# Data room — W0/W1, read-only table inspection
+# Data room — table inspection and authoring
 
-First implementation of W0–W1 from [the agreed sequence](../docs/INPUT_SURFACE_COMPOSITION_PROPOSAL_20261129.md#7-единая-последовательность-исполнения-предложение-к-согласованию), following [data-room proposal](../docs/DATA_ROOM_TABLE_INTERFACE_PROPOSAL_20261129.md) and [authoring rooms](../docs/AUTHORING_ROOMS_HANDOFF_20261127.md). No authoring gate, no writer, no Factory dependency.
+First implementation of W0–W1 from [the agreed sequence](../docs/INPUT_SURFACE_COMPOSITION_PROPOSAL_20261129.md#7-единая-последовательность-исполнения-предложение-к-согласованию), following [data-room proposal](../docs/DATA_ROOM_TABLE_INTERFACE_PROPOSAL_20261129.md) and [authoring rooms](../docs/AUTHORING_ROOMS_HANDOFF_20261127.md). No authoring gate or Factory dependency. The W1 commands remain read-only; W4 adds explicit author-controlled single-file table edits.
 
 ## Run in the author's working copy
 
@@ -11,7 +11,7 @@ python tools/design_data_room.py examples/registry reconcile
 python tools/design_data_room.py examples/cabinet-kernel open WAIT_REASON_RESTING_STATUSES
 ```
 
-Use the canonical ref/checkouts resolved by PROJECT_INDEX.json and the Workbench navigation tools; the command deliberately reads the directory passed by the caller, including uncommitted edits. JSON goes to stdout. No files are written. Exit 0 means a report was produced, **not** that input coverage passed. Exit 2 means the requested operation could not produce a report because its input was malformed or unreadable. A list with invalid individual tables returns a partial report (exit 0), preserving the valid entries. The command can run before assembly; it reads authored closures, never global_spec as the authority.
+Use the canonical ref/checkouts resolved by PROJECT_INDEX.json and the Workbench navigation tools; the command deliberately reads the directory passed by the caller, including uncommitted edits. JSON goes to stdout. The inspection commands do not write files. Exit 0 means a report was produced, **not** that input coverage passed. Exit 2 means the requested operation could not produce a report because its input was malformed or unreadable. A list with invalid individual tables returns a partial report (exit 0), preserving the valid entries. The command can run before assembly; it reads authored closures, never global_spec as the authority.
 
 - list: record_tuple constants, row model, optional key, row count, total if present, and per-table status. A keyless v1 table is valid and explicitly has key_status absent; a malformed declared key is invalid, and does not suppress other entries.
 - open: actual rows, row model and source, declared imports from the existing imports service, explicit field_projection IR consumer edges, textual Notes mentions separately, source_refs from the provider closure and the relevant projection closure, and return_to in the same working copy. It is a card, not a new persisted catalogue. The original declaration is preserved without inventing a key or total flag.
@@ -54,6 +54,30 @@ python -m pytest -q tests/test_design_data_room.py
 
 Tests also mutate names/roles, add a missing forward reference, check absent/incomplete/invalid IR, duplicate patterns, reference status, v1 keyless inspection, isolation of malformed entries in list, and missing required projection keys. Live canonical-card tests use the existing canonical_cases helper and skip truthfully when the corresponding case is not materialized. The existing CI does not check out canonical cases; the pinned fixtures run there, and live tests are intended for local canonical checkouts (SPEC_WORKBENCH_CANONICAL_CASES). The pinned extracts run without access to the case refs. Full Workbench CI remains the existing workflow. Do not call a fixture run a successful Registry Route B.
 
-## Next work, explicitly out of this PR
+## W4: author-facing create and append
 
-Finish W0/W2 evidence survey; investigate independent typed consumer/argument flow (including the repeated AuditErasureInputs → OwnerValues conversion defect reported by the Registry author) and composition ownership before any schema/writes. Then one data-room-owned create/add_rows executor per #222. No parallel writer, no auto-repair from unresolved findings, and no additional gate.
+The general form requires an existing closed row model, accepted identity and explicit ordered key. The existing enum-map CLI remains a specialization, including migration and its identity questions. Both call the shared record_tuple_workbench declaration, validator and JSON patch service; the new form does not replace the existing enum workflow.
+
+```bash
+python tools/design_data_room.py examples/registry create MY_TABLE --row-model ExistingRow --key action field > /tmp/table-form.json
+# Fill rows, source_refs and basis in the JSON form, then:
+python tools/design_data_room.py examples/registry preview /tmp/table-form.json
+python tools/design_data_room.py examples/registry apply /tmp/table-form.json --approve <approval_digest>
+python tools/design_data_room.py examples/registry open MY_TABLE
+# For an existing keyed table:
+python tools/design_data_room.py examples/registry add_rows MY_TABLE > /tmp/add-form.json
+```
+
+Replace the example symbol, model and fields with actual accepted declarations. The template provides fields, finite enum/bool domains and existing rows; no guessed values. The author supplies the rows and exact uniquely resolving source_refs (use file-qualified addresses if necessary), and a nonempty basis explaining the already accepted rule. This is the author's attestation, not a proof of consumer semantics. For entity row models explain why a constant table may reuse the entity. If a v1 provider must become v2 to introduce a key, the form requires allow_upgrade_v1: true, and the exact change appears in the preview.
+
+Supported cells follow §6.10 v2: nonempty str, int (not bool), bool, enum values and optional enums. Validate exact columns, distinct key fields and unique row keys. Totality, if selected, covers the full finite enum/bool Cartesian product; never silently relax a total table. Rows use enum wire values, not member names. create will not overwrite an existing different constant. add_rows preserves existing row order and only appends new keys; a matching row is a no-op and a conflicting key is refused. The general form does not create models, edit key/coverage or remove/update rows.
+
+Preview includes the precise diff, identity trial, declared import readers and Notes mentions, and return address. It checks the same working copy/read_set, explicit operation, expected prior table, and author basis. Apply recomputes the report, requires the exact approval digest and rechecks the sources and target bytes before the shared git apply. The digest binds a preview but is not an identity credential or agent permission. Only the provider closure may change (table, optional v1 upgrade, accepted source refs and rationale); other files are untouched. Do not run concurrent writers. The general form is manual author-facing, not a Repair Plan executor. No automatic finding-to-write dispatch or authorization policy. Full import validation and question-round impact remain not_judged; the author still uses the existing Workbench transition/assembly checks.
+
+```bash
+python -m pytest -q tests/test_record_tuple_authoring.py tests/test_design_enum_map.py tests/test_design_data_room.py
+```
+
+## Next work
+
+Complete W0/W2 cross-project evidence survey and methodology decision on composition/consumer bindings, including the repeated AuditErasureInputs → OwnerValues conversion defect. Independent authorization and findings-based repair stay behind P0/W5. Do not add a second writer, a new gate or infer a product decision from a finding.
