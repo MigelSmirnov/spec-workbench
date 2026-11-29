@@ -716,14 +716,13 @@ model_items
 The fields an owner action's form holds (M35, owner 2026-11-29): for an
 action and the values and request a form carries, each field the rows of
 the data provider's `OWNER_ACTION_FIELDS` name for that action, at every
-position of a tuple the values hold, with its text and who gives it. The
-module is emitted from the `field_projection_backend` IR, which owns exactly
-that one walk; it owns no rule of A03, A13, A16 or A19, whose values it
-walks for `owner_interface`.
+position of a tuple the values hold, with its text and who gives it. It
+owns that one walk, emitted from its `field_projection_backend` IR, and no
+rule of A03, A13, A16 or A19, whose values it walks for `owner_interface`.
 
 ### Knows
 
-`models`, for `OwnerAction` and `OwnerFormFieldValue`; `data_provider`, for
+`models`, for the types its one contract names; `data_provider`, for
 `OWNER_FORM_FIELDS`, `OWNER_ACTION_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and
 `OWNER_FORM_POSITION_MARK`; `model_fields`, for `model_items`.
 
@@ -1533,7 +1532,7 @@ of `OWNER_FORM_FIELDS` (owner, 2026-11-25), the session cookie's name
 `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, the kind of control a page offers
 each action by the rows of `OWNER_ACTION_CONTROLS` (owner, 2026-11-28),
 the fields an action's form holds and whether the owner or the page gives
-each by the rows of `OWNER_ACTION_FIELDS` (owner, 2026-11-29),
+each as `owner_form_fields` answers them (owner, 2026-11-29),
 and a page's HTTP status the service API's
 `SERVICE_ANSWER_STATUS` and `REFUSAL_HTTP_STATUSES` (owner, 2026-11-24). A
 request it cannot read — a body or a head that fails, a form that cannot be
@@ -1560,7 +1559,7 @@ member it renders as the sign-in page;
 `OWNER_FORM_POSITION_MARK`, `OWNER_TARGET_PARAMETER`,
 `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,
 `OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,
-`OWNER_ACTION_CONTROLS`, `OWNER_ACTION_FIELDS`, `SERVICE_ANSWER_STATUS` and
+`OWNER_ACTION_CONTROLS`, `SERVICE_ANSWER_STATUS` and
 `REFUSAL_HTTP_STATUSES`; `owner_form_fields`, for `owner_form_fields`, the fields
 each control's form holds; `random_values`, for `mint_identity`, a create
 form's request id; `model_fields`, for `model_items`, by which it reads a
