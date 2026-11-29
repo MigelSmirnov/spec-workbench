@@ -1867,10 +1867,15 @@ values an owner action's operation reads, and one for the sign-in's
 credential; the page gives exactly the values named above as the page's,
 and the owner every other. An action offered by a link has only rows the
 page gives, written into the link; a field the owner gives is a field of a
-form. An action whose operation reads no value has no row, and a field no
-row names for an action is no field of that action's form or link. The
-release's author writes the rows with the release by that rule; none is
-made at run time.
+form. An action whose operation reads no value has no row, and a field of
+the values no row names for an action is no field of that action's form or
+link. The table holds no field of the request itself but the sign-in's
+credential: the target, the CSRF value, the stated revision or access
+version and the confirmation value are the page's on every form that
+carries them, as A13 rules 4 to 7, A04 and A12 rule 3 fix, and an upload's
+file is the second part of its form's body (A19 rule 4), no field of M29.
+The release's author writes the rows with the release by that rule; none
+is made at run time.
 
 Facts: the owner action; the field, by its M29 name; who gives its value.
 
