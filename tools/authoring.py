@@ -54,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     seq.add_argument("--json", action="store_true", help="emit stable JSON")
     local = sub.add_parser("local", help="use the rooms of an actual canonical project worktree")
     local.add_argument("--worktree", type=Path, default=Path.cwd(), help="local project checkout (default: cwd)")
+    local.add_argument("--factory-root", type=Path, help="exact Factory worktree for this invocation")
     local.add_argument("--from", dest="origin", help="return to a case-relative Markdown PATH:LINE")
     local.add_argument("project", help="indexed project id, title or alias")
     local.add_argument("action", choices=("rooms", "next", "context", *authoring_rooms.ROOMS))
@@ -66,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "local":
             return authoring_rooms.run_local(args.worktree, args.project, args.action,
-                                             args.room_args, origin=args.origin)
+                                             args.room_args, origin=args.origin, factory_root=args.factory_root)
         if args.command == "sequence":
             payload = authoring_pipeline.sequence()
             if args.json:
