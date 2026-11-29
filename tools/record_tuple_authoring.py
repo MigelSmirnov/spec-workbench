@@ -119,13 +119,43 @@ def template(case: Path, operation, symbol, *, row_model=None, key=None, total=F
             "existing_rows": [] if old is None else old["value"], "rows": [],
             "expected_table": old, "read_set": current, "revision": forms.revision(current),
             "allow_upgrade_v1": False, "provider_version": ir["schema_version"],
-            "source_refs": [], "basis": "", "row_identity_reason": "",
+            "source_refs": [], "source_attestations": {}, "basis": "", "row_identity_reason": "",
             "available_closure_refs": doc.get("source_refs", []),
             "return_to": _reopen(case, symbol)}
 
 
 def _same(a, b):
     return _digest(a) == _digest(b)
+
+
+def _projection_impact(case, before, after, symbol):
+    from design_data_room import _backend, _projection_references, reconcile_ir, DataRoomError, PROJECTION
+    _, ir, status = _backend(case, PROJECTION)
+    if ir is None:
+        return {"status": "not_applicable" if status == "absent" else "not_judged",
+                "reason": "field projection closure " + status}
+    supplier = after["wiring"]["module"]
+    if not _projection_references(ir, symbol, supplier):
+        return {"status": "not_applicable", "reason": "table has no declared projection role"}
+
+    def report(provider):
+        try:
+            return reconcile_ir(case, provider, ir)
+        except DataRoomError as exc:
+            return {"status": "invalid", "error": str(exc), "findings": []}
+
+    previous, proposed = report(before), report(after)
+    old = {_digest(f): f for f in previous["findings"]}
+    new = {_digest(f): f for f in proposed["findings"]}
+    added = [f for k, f in new.items() if k not in old]
+    removed = [f for k, f in old.items() if k not in new]
+    # A missing counterpart in the old declaration may be precisely what
+    # create repairs. Never present that invalid baseline as a clean result.
+    blocked = proposed["status"] == "invalid" or (
+        any(f["code"] == "action_field_without_codec" for f in added))
+    return {"status": "blocked" if blocked else "checked",
+            "before": previous, "after": proposed, "added_findings": added,
+            "removed_findings": removed, "baseline_comparable": previous["status"] != "invalid"}
 
 
 def _plan(case, form):
@@ -202,8 +232,26 @@ def _plan(case, form):
         raise ValueError("provide exact source_refs and an author-approved basis for the rows")
     catalog = _source_catalog(case)
     resolution = [_resolve_ref(ref, catalog) for ref in refs]
-    if any(r["status"] != "resolved" for r in resolution):
-        raise ValueError("source_refs must resolve uniquely: " + json.dumps(resolution, ensure_ascii=False))
+    attestations = form.get("source_attestations", {})
+    if not isinstance(attestations, dict) or set(attestations) - set(refs):
+        raise ValueError("source_attestations must name only selected source_refs")
+    # Existing owner/carried references are legitimate historical evidence
+    # even when the current address resolver cannot interpret their syntax.
+    # Only the human author can attest them; dangling/ambiguous refs still fail.
+    existing_refs = doc.get("source_refs", [])
+    for item in resolution:
+        ref = item["reference"]
+        if item["status"] == "resolved":
+            if ref in attestations:
+                raise ValueError("source attestation is only for unsupported existing refs")
+            continue
+        reason = attestations.get(ref)
+        if (item["status"] != "unsupported" or ref not in existing_refs
+                or not isinstance(reason, str) or not reason.strip()):
+            raise ValueError("source_refs must resolve uniquely or have an explicit attestation of an existing unsupported ref: "
+                             + json.dumps(item, ensure_ascii=False))
+        item["author_attestation"] = reason.strip()
+        item["evidence_status"] = "author_attested_not_machine_resolved"
     updated = copy.deepcopy(doc)
     declare_record_tuple(updated["backend_ir"], models, symbol, row_model, key, combined, total)
     existing_refs = updated.get("source_refs", [])
@@ -211,7 +259,12 @@ def _plan(case, form):
     if not isinstance(existing_refs, list) or not isinstance(rationale, str):
         raise ValueError("invalid provider source_refs or rationale")
     updated["source_refs"] = list(dict.fromkeys([*existing_refs, *refs]))
-    updated["rationale"] = (rationale + "\n\n" if rationale else "") + f"{symbol} ({op}): {basis.strip()}"
+    # Preserve accepted rationale; record a distinct basis once, not an
+    # operation log. Historical paragraphs are not rewritten.
+    paragraph = f"{symbol}: {basis.strip()}"
+    if paragraph not in rationale.split("\n\n"):
+        updated["rationale"] = (rationale + "\n\n" if rationale else "") + paragraph
+    impact = _projection_impact(case, ir, updated["backend_ir"], symbol)
     originals = {provider: raw}
     root, patch, changed = prepare_patch(case, originals, {provider: updated})
     if set(changed) != {provider}:
@@ -235,15 +288,20 @@ def _plan(case, form):
              for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
              if imports.named(symbol, line)]
     forms.require_current(current, _snapshot(case), "generate the template again")
-    report = {"status": "preview", "operation": op, "symbol": symbol,
+    report = {"status": "blocked" if impact["status"] == "blocked" else "preview",
+              "operation": op, "symbol": symbol,
               "working_copy": str(case), "revision": forms.revision(current),
               "source_refs": resolution, "basis": basis.strip(),
               "rows_before": 0 if old is None else len(old["value"]),
-              "rows_after": len(combined), "declared_importers": readers,
+              "rows_after": len(combined), "row_order": "append_only" if op == ADD else "as_supplied",
+              "projection_reconciliation": impact, "declared_importers": readers,
               "notes_mentions": notes, "question_round_impact": "not_judged",
               "full_import_validation": "not_judged",
               "identity_check": "no_new_findings", "patch": patch,
               "return_to": _reopen(case, symbol)}
+    if report["status"] == "blocked":
+        report["reason"] = "the proposed projection table has invalid structure or adds a missing codec reference"
+        return report, None
     report["approval_digest"] = _digest({"report": report, "read_set": current, "form": form})
     return report, (root, patch, originals, changed, current)
 
@@ -254,6 +312,9 @@ def preview(case, form):
 
 def apply(case, form, approval):
     report, plan = _plan(case, form)
+    if report["status"] == "blocked":
+        raise ValueError("preview is blocked by projection reconciliation; nothing written: "
+                         + json.dumps(report["projection_reconciliation"], ensure_ascii=False))
     if plan is None:
         return report
     if not isinstance(approval, str) or approval != report["approval_digest"]:
