@@ -1290,6 +1290,15 @@ artifact_pointers, agent_sessions, migration_import, operations,
 instance_lifecycle — differ from their slices of 404ad825 by State 1 line
 numbers and assembled note indices alone, compared field by field; re-hashed.
 
+## 2026-11-29: owner_interface's walk-through test names a customer
+
+Route B on accepted spec 28935381 rejected the owner_interface candidate
+(`answer` annotated `object`), and the Factory's generation microscope found
+the module's prompt naming `models.Customer`, which its import surface does
+not carry: the TEST_EVIDENCE note of 975aa157 said "records a Customer". The
+note now says "a customer" (d0973095; State 7 round-42 clear). Packet changed:
+`owner_interface` by those three words, re-read, PASS. No other packet changed.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
