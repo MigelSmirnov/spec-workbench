@@ -78,9 +78,19 @@ With the key `[action, field]` a field has one source per action, so "owner give
 - **Absent targets in the read set.** `read_set` digests existing files only. Recording "must not exist" needs an extension of the shared helper or a wrapper; either is a change on `main` and belongs in P2's deliverables.
 - **Test environment.** `tests/test_workbench_mcp_state.py` fails to collect with `mcp` 2.x (`FastMCP` renamed), and the repository pins no version. "Run full Workbench tests" in P1 should name the expected environment or the pin.
 
+### F7 — One table executor, owned by the data room (added 2026-11-29, after reading PRs #209–#214)
+
+The plan's P3 introduces `record_tuple.add_rows` for composite keys inside a new `repair_workbench`. The author interface merged on 2026-11-27 already has a table form with the full lifecycle, `design_enum_map.py` (#209), and a read-only finder that hands the author its ready call, `find_enum_lookup.py` (#212). That form accepts only a single-key table of two enum columns (`old.get("key") == [key]`), so it could not take `OWNER_ACTION_FIELDS`: composite key `[action, field]`, three columns, one of them `str`. The table was written by hand, and the rule its rows follow settled in the prose of M35.
+
+Two writers for `record_tuple` would diverge in row-model identity checks, reader listing and import trials, all of which live in `design_enum_map.py` today. The composite-key executor should be built once, as an extension of the data room's table form, and the repair plan should dispatch to it as one of its whitelisted executors. `docs/AUTHORING_ROOMS_HANDOFF_20261127.md` already states the boundary: each room owns its forms and the conversion of answers into an edit; CLI and MCP call one operation.
+
+A related scope note. `docs/STATE1_AUTHORING_HANDOFF_20261127.md` proposes a door question for row models: does the row have product meaning, or is it only read from a constant. `ConfirmedOwnerAction` and `OwnerActionControl` took the second route and are declared in the closure only; `OwnerActionField` became State 1's M35. If M35 is trimmed or re-routed, the statements this review cites from it in F1 and F5 (absence of a row; what the page gives) move to another state, and the plan's evidence addresses in section 8 must follow them. That routing is the author's and the reviewer's decision, not the tool's.
+
 ## Baseline caveat
 
-On the pushed head, `python tools/authoring.py next registry --json` reports phase `state2_rules_decisions`, blocked, with 111 open State 2 items. The owner states that State 2 has no blocking topic locally and that this work is not pushed yet. P0 must therefore record its baseline after the push; every count in this review that depends on files 50/60/70/80 may move.
+The branch has moved since this review was written: it was checked at 937bd2c and the head is now past round 76 of State 1 and round 41 of State 7. Nothing here was re-verified on the newer head.
+
+On the pushed head of that time, `python tools/authoring.py next registry --json` reports phase `state2_rules_decisions`, blocked, with 111 open State 2 items. The owner states that State 2 has no blocking topic locally and that this work is not pushed yet. P0 must therefore record its baseline after the push; every count in this review that depends on files 50/60/70/80 may move.
 
 ## Required amendments before execution
 
@@ -91,6 +101,7 @@ On the pushed head, `python tools/authoring.py next registry --json` reports pha
 5. Name the source of the confirmation stages (F5).
 6. Fix the location and change control of binding and policy, and the role that issues the review token.
 7. Narrow the reuse claim for `value_flow_workbench` to model loading.
+8. Move the composite-key table executor out of `repair_workbench` into the data room's table form (F7); the repair plan dispatches to it. Add the two handoff documents of 2026-11-27 to section 1.
 
 ## Reproduction
 
