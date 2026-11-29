@@ -56,6 +56,7 @@ def test_pinned_registry_regression(tmp_path):
         assert report["status"] == "findings"
         assert report["consumer_coverage"] == "not_judged"
         assert report["composition_coverage"] == "not_judged"
+        assert report["enum_membership"] == "not_judged"
         assert all(x["disposition"] == "unresolved" for x in report["findings"])
     assert previous == (contents(before), contents(after))
 
@@ -166,3 +167,58 @@ def test_invalid_keys_and_duplicate_patterns(tmp_path):
     write(p, provider)
     with pytest.raises(room.DataRoomError, match="duplicate pattern"):
         room.reconcile_tables(root)
+
+
+def test_v1_keyless_card(tmp_path):
+    root = materialize(tmp_path, "flow")
+    previous = contents(root)
+    report = room.list_tables(root)
+    assert report["status"] == "closed"
+    assert report["tables"] == [{
+        "symbol": "AUTHENTICATION_FAILURE_DELAYS", "status": "listed",
+        "row_model": "AuthenticationFailureDelayRule",
+        "key": None, "key_status": "absent", "row_count": 9, "total": None}]
+    card = room.open_table(root, "AUTHENTICATION_FAILURE_DELAYS")
+    assert card["key_status"] == "absent"
+    assert "key" not in card["table"]
+    assert "total" not in card["table"]
+    assert card["row_model"]["status"] == "resolved"
+    assert len(card["table"]["value"]) == 9
+    assert room.reconcile_tables(root)["status"] == "not_applicable"
+    assert previous == contents(root)
+
+
+@pytest.mark.parametrize("bad_key", [None, [], ["reason", "reason"], "reason"])
+def test_invalid_table_does_not_hide_other_tables(tmp_path, bad_key):
+    root = materialize(tmp_path, "kernel")
+    p = root / "70_data_provider_closure.json"
+    provider = json.loads(p.read_text())
+    tables = provider["backend_ir"]["constants"]
+    tables["BROKEN"] = copy.deepcopy(tables["WAIT_REASON_RESTING_STATUSES"])
+    tables["BROKEN"]["key"] = bad_key
+    write(p, provider)
+    report = room.list_tables(root)
+    assert report["status"] == "partial"
+    assert {t["symbol"]: t["status"] for t in report["tables"]} == {
+        "BROKEN": "invalid", "WAIT_REASON_RESTING_STATUSES": "listed"}
+    assert room.open_table(root, "WAIT_REASON_RESTING_STATUSES")["key_status"] == "declared"
+    with pytest.raises(room.DataRoomError, match="malformed record_tuple key"):
+        room.open_table(root, "BROKEN")
+
+
+@pytest.mark.parametrize("symbol", ["OWNER_FORM_FIELDS", "OWNER_ACTION_FIELDS"])
+def test_reconciliation_requires_declared_keys(tmp_path, symbol):
+    root = materialize(tmp_path, "registry_after")
+    p = root / "70_data_provider_closure.json"
+    provider = json.loads(p.read_text())
+    del provider["backend_ir"]["constants"][symbol]["key"]
+    write(p, provider)
+    assert room.open_table(root, symbol)["key_status"] == "absent"
+    with pytest.raises(room.DataRoomError, match="unsupported field projection table keys"):
+        room.reconcile_tables(root)
+
+
+def test_live_canonical_flow_card():
+    root = canonical_case("cabinet-flow")
+    card = room.open_table(root, "AUTHENTICATION_FAILURE_DELAYS")
+    assert card["row_model"]["status"] == "resolved"
