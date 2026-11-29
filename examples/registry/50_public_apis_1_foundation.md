@@ -245,8 +245,8 @@ None.
 Every generic walk of a model takes its fields here and nowhere else:
 `operations` classing an answer at any depth (A09 rule 4), `owner_sessions`
 binding a confirmation to its inputs in their declared order (A13 rule 6),
-`service_api` writing an answer, `owner_interface` rendering a page (A19
-rule 1) and building a request's values. Which field is `personal_data`,
+`service_api` writing an answer and `owner_interface` rendering a page (A19
+rule 1). Which field is `personal_data`,
 and how a value is written, digested or rendered, stay its callers'.
 
 ### Errors

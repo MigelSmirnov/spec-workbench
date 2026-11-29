@@ -245,9 +245,9 @@ readings, so an action's today is `operations`' (`_today_of`).
   `owner_interface`'s internal `_read_form_path` reads a name into its path
   (`tuple[PathElement, ...]`, a name or a position in each element, the
   model a refusal's path is made of) and `_write_form_path` writes a path
-  as a name; the request's reading and the page's rendering
-  both call them, a row's name read by the same function as a submitted
-  field's. A row's `reads_as` says how the field's text is read: as the text
+  as a name, and the page's rendering calls them; a submitted field's name
+  is read by the same rule where the request's values are read (owner,
+  2026-11-29). A row's `reads_as` says how the field's text is read: as the text
   itself, an integer's decimal digits, `true` or `false`, or an enumeration
   member's value. A union's fields are the rows of all its variants, and its
   discriminator chooses the variant. A field the form leaves out is none,

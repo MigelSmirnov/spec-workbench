@@ -224,8 +224,7 @@ later line, and modules on one line do not know each other.
   generically — `operations` classing an answer at any depth (A09 rule 4),
   `owner_sessions` binding a confirmation to every field of its inputs in
   their declared order (A13 rule 6), `service_api` writing an answer in its
-  wire format, `owner_interface` rendering a page's values (A19 rule 1) and
-  building a request's values from its form's paths — takes a model's
+  wire format, `owner_interface` rendering a page's values (A19 rule 1) — takes a model's
   fields only from `model_fields`, and tells a model from any other value
   by `model_fields`' answer alone (owner, 2026-11-26). Each caller keeps its
   own traversal: what it does with a field's value, how deep it goes, a
@@ -678,9 +677,9 @@ classes; for A13 rule 6, the fields of a confirmation's inputs in their
 declared order, which `owner_sessions` binds; for A19 rule 1, the fields of
 each model whose values `owner_interface` renders. It serves in the same way
 the walks of two State 3 decisions that no State 2 decision states:
-`service_api`'s wire format (owner, 2026-11-17) and `owner_form_fields`'
-walk of a form's values by the paths of the owner form table (owner,
-2026-11-29); it owns no rule of either.
+`service_api`'s wire format (owner, 2026-11-17) and the walk of a form's
+values by the paths of the owner form table (owner, 2026-11-29); it owns
+no rule of either.
 
 ### Knows
 
