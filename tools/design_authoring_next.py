@@ -23,6 +23,7 @@ import design_emitter_binding
 import design_lint
 import design_record_construction
 import design_semantic_handoff
+import design_behavior_checks
 import design_router_context
 import design_stage3
 import design_stage4
@@ -611,6 +612,31 @@ def _semantic_handoff_step(sequence: dict[str, Any], project: Path, project_text
     )
 
 
+def _behavior_checks_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
+    """The behavior_checks_closure phase; None once every candidate is decided.
+
+    The Factory's properties and determinism gate is required and blocking; it
+    checks only what the specification decides. A function the Factory can call
+    from its contract and that nothing decides is a gap OTK finds only after the
+    whole route has run (design_behavior_checks.py).
+    """
+    report = design_behavior_checks.coverage(project)
+    if report["summary"]["handoff_ready"]:
+        return None
+    return _result(
+        sequence=sequence, project=project, project_text=project_text,
+        phase="behavior_checks_closure", blocked=True,
+        reason=(
+            "Every function the Factory can call from its contract alone is decided: determinism true or false "
+            "in 60_data_closure.json (SPEC_STANDARD 14), or an exclusion in "
+            f"{design_behavior_checks.CLOSURE_FILE} naming the state its answer depends on. Decide each one the "
+            "findings name from its notes, then project the data closure into global_spec.json."
+        ),
+        summary=report["summary"], findings=report["findings"],
+        router_allowed=False, persistence_allowed=False,
+    )
+
+
 def _imports_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
     """The imports_closure phase; None once every candidate is decided.
 
@@ -796,6 +822,10 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
     semantic_step = _semantic_handoff_step(sequence, project, project_text)
     if semantic_step is not None:
         return semantic_step
+
+    behavior_step = _behavior_checks_step(sequence, project, project_text)
+    if behavior_step is not None:
+        return behavior_step
 
     imports_step = _imports_step(sequence, project, project_text)
     if imports_step is not None:

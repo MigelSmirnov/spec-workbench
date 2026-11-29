@@ -66,6 +66,8 @@ State 0  Product frame
   -> deterministic HTTP global context closure
   -> deterministic http_router_backend/v1 assembly
   -> State 7  Notes
+  -> behaviour checks closure (every function the Factory can call is decided)
+  -> imports closure
   -> final specification assembly / validation (Stage 8)
   -> assembled module review (Stage 8.1)
   -> Factory admission and handoff (Stage 9)
@@ -76,6 +78,17 @@ The intermediate structured-data closure is **not State 6**. Existing artifacts
 and schemas named `60_data_closure.json` / `spec_workbench_state6_data_*` are
 retained for compatibility only; their numeric name does not redefine the
 semantic state numbering of this sequence.
+
+The behaviour checks closure (`tools/design_behavior_checks.py`) decides,
+for every function the Factory can call from its contract alone, what the
+Factory's required properties and determinism gate checks: `determinism` true
+or false in `60_data_closure.json` (SPEC_STANDARD §14), or an exclusion in
+`72_behavior_checks.json` with a closed reason naming the state its answer
+depends on. It runs after State 7 because a function's notes say what it
+reads. Stage 8 assembly (`behavior`) and Stage 9 admission (`FA024`) recompute
+it. It exists because Registry reached OTK with that gate checking nothing
+(OTK 20261128_223258): the standard allows an empty section, and no link of
+this sequence asked for the decision.
 
 Likewise, `70_record_construction_closure.json`, `70_persistence_closure.json`, `70_router_closure.json`, and
 `70_router_context.json` are workbench artifact names, not statements that any

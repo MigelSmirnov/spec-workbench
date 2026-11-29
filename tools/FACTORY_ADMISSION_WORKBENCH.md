@@ -102,6 +102,12 @@ nobody made.
   `RULE_KEY` and `EMITTER` name this backend and the source's emitter, read
   without running Factory code. The closed form itself is judged by the
   Factory validator at `FA005`. No such backend is not applicable.
+- `FA024` — every function the Factory can call from its contract alone is
+  decided: `determinism` true or false in `60_data_closure.json`, or excluded
+  in `72_behavior_checks.json` with a closed reason; no `true` on a function
+  the Factory cannot call; and at least one check remains for the Factory's
+  required properties and determinism gate (`tools/design_behavior_checks.py`,
+  recomputed as `FA022` is). Explicit `--spec` admission is not applicable.
 
 `FA019` exists because a late decision passed every other check. On
 2026-10-10 Cabinet Kernel decision 25 added a note allowing pydantic to a
