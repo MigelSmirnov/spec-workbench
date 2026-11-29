@@ -541,12 +541,17 @@ def main() -> int:
     source_group = parser.add_mutually_exclusive_group(required=True)
     source_group.add_argument("--case", help="Case name under examples/")
     source_group.add_argument("--spec", type=Path, help="Explicit global_spec.json path")
+    parser.add_argument("--workbench-root", type=Path, help="Actual Workbench checkout containing the source case")
     parser.add_argument("--project", required=True, help="Target project under Factory projects/")
     parser.add_argument("--factory-root", type=Path, help="Explicit Code Factory checkout (or SPEC_WORKBENCH_FACTORY_ROOT)")
     parser.add_argument("--update-existing", action="store_true", help="Explicitly replace an existing project's canonical specification and differing semantic tests")
     parser.add_argument("--allow-dirty-source", action="store_true", help="Allow a non-reproducible export from a dirty Workbench checkout")
     parser.add_argument("--check", action="store_true", help="Run the Stage 9 admission gate without modifying Factory")
     args = parser.parse_args()
+    if args.workbench_root is not None:
+        workbench_root = args.workbench_root.resolve()
+        if not (workbench_root / "PROJECT_INDEX.json").is_file():
+            raise SystemExit("--workbench-root must be a Workbench checkout")
 
     if not PROJECT_RE.fullmatch(args.project):
         raise SystemExit("project must contain only letters, numbers, underscores, or hyphens")
