@@ -507,7 +507,9 @@ def _place_data_provider_module(
 RECORD_CONSTRUCTION_BACKEND_ID = "record_construction"
 # standard backends whose wiring.module the projector places from the IR
 FIELD_PROJECTION_BACKEND_ID = "field_projection"
-BACKEND_PLACED_MODULES = (DATA_PROVIDER_BACKEND_ID, RECORD_CONSTRUCTION_BACKEND_ID, FIELD_PROJECTION_BACKEND_ID)
+FORM_READING_BACKEND_ID = "form_reading"
+BACKEND_PLACED_MODULES = (DATA_PROVIDER_BACKEND_ID, RECORD_CONSTRUCTION_BACKEND_ID, FIELD_PROJECTION_BACKEND_ID,
+                          FORM_READING_BACKEND_ID)
 
 
 def _backend_placed_modules(project: Path, exclude_ids: set[str]) -> frozenset[str]:
@@ -654,16 +656,41 @@ def _place_record_builders_module(
     return {module: edges}
 
 
+_FIELD_PROJECTION_PROVIDER_SYMBOLS = (("codecs", "constant"), ("action_fields", "constant"), ("path", "separator"),
+                                     ("path", "marker"))
+# the form-reading emitter (Factory tools/generate_form_reading_draft.py) reads one table
+_FORM_READING_PROVIDER_SYMBOLS = (("codecs", "constant"), ("path", "separator"), ("path", "marker"))
+
+
 def _field_projection_edges(backend: dict[str, Any], projected: dict[str, Any]) -> dict[str, list[str]]:
-    """imports.module_internal of a field-projection module, from the IR alone.
+    """imports.module_internal of a field-projection module (see _wired_module_edges)."""
+    return _wired_module_edges(backend, projected, _FIELD_PROJECTION_PROVIDER_SYMBOLS, "record_items")
+
+
+def _form_reading_edges(backend: dict[str, Any], projected: dict[str, Any]) -> dict[str, list[str]]:
+    """imports.module_internal of a form-reading module: from the data provider its
+    one table and the two path constants, from the owner of
+    ``wiring.integer_text.function`` that one function (see _wired_module_edges)."""
+    return _wired_module_edges(backend, projected, _FORM_READING_PROVIDER_SYMBOLS, "integer_text")
+
+
+def _wired_module_edges(
+    backend: dict[str, Any],
+    projected: dict[str, Any],
+    provider_symbols: tuple[tuple[str, str], ...],
+    port_key: str,
+) -> dict[str, list[str]]:
+    """imports.module_internal of a module emitted from a table-walking IR, from the IR alone.
 
     The emitter (Factory ``tools/generate_field_projection_draft.py``) imports
     from the data provider the two tables and the two path constants the IR
     names, and from the owner of ``wiring.record_items.function`` that one
-    function. Types its contract names are imported structurally (§7) and the
-    models it reads come from ``wiring.models_module`` itself, so no models
-    edge is derived. A record port whose owner is not exactly one other module
-    derives no edge. Providers follow module_order, symbols are sorted.
+    function. The form-reading emitter has the same shape with its own table
+    set and ``wiring.integer_text`` as its port. Types its contract names are
+    imported structurally (§7) and the models it reads come from
+    ``wiring.models_module`` itself, so no models edge is derived. A port whose
+    owner is not exactly one other module derives no edge. Providers follow
+    module_order, symbols are sorted.
     """
     module = backend["wiring"]["module"]
     rules = projected.get("rules") if isinstance(projected.get("rules"), dict) else {}
@@ -673,15 +700,14 @@ def _field_projection_edges(backend: dict[str, Any], projected: dict[str, Any]) 
     edges: dict[str, set[str]] = {}
     if isinstance(provider, str) and provider:
         symbols = []
-        for section, key in (("codecs", "constant"), ("action_fields", "constant"), ("path", "separator"),
-                             ("path", "marker")):
+        for section, key in provider_symbols:
             part = backend.get(section)
             value = part.get(key) if isinstance(part, dict) else None
             if isinstance(value, str) and value:
                 symbols.append(value)
         if symbols:
             edges[provider] = set(symbols)
-    record = backend["wiring"].get("record_items")
+    record = backend["wiring"].get(port_key)
     function = record.get("function") if isinstance(record, dict) else None
     functions = projected.get("module_functions") if isinstance(projected.get("module_functions"), dict) else {}
     if isinstance(function, str) and function:
@@ -699,27 +725,31 @@ def _place_field_projection_module(
     backend: dict[str, Any],
     findings: list[dict[str, Any]],
     source: str,
+    backend_id: str = FIELD_PROJECTION_BACKEND_ID,
 ) -> dict[str, dict[str, list[str]]]:
-    """Place a field-projection module and return its import edges.
+    """Place a field-projection or form-reading module and return its import edges.
 
-    The module imports only the data provider, the record port's owner and the
+    The module imports only the data provider, the port's owner and the
     models module (``wiring.models_module``); a module new to the order is
     placed right after the last of these, beside the models module under the
     same root, and it is unplaceable when a module that imports it comes
     before that point. Its export surface is its one function. A module
     already in the order keeps its place and path (SPEC_STANDARD §10).
     """
+    code = f"{backend_id}_module_unplaceable"
+    label = backend_id.replace("_", "-") + " module"
+    edges_of = _form_reading_edges if backend_id == FORM_READING_BACKEND_ID else _field_projection_edges
     wiring = backend.get("wiring")
     module = wiring.get("module") if isinstance(wiring, dict) else None
     function = wiring.get("function") if isinstance(wiring, dict) else None
     if not isinstance(module, str) or not module or not isinstance(function, str) or not function:
         findings.append(_finding(
-            "block", "field_projection_module_unplaceable",
+            "block", code,
             f"{source} backend_ir names no wiring.module or wiring.function",
             source=source,
         ))
         return {}
-    edges = _field_projection_edges(backend, projected)
+    edges = edges_of(backend, projected)
     order = projected.get("module_order")
     paths = projected.get("module_paths")
     if isinstance(order, list) and isinstance(paths, dict) and module not in order:
@@ -731,17 +761,17 @@ def _place_field_projection_module(
         )
         if models is None:
             findings.append(_finding(
-                "block", "field_projection_module_unplaceable",
+                "block", code,
                 f"{source} wiring.models_module {models_module!r} is the path of no module in "
-                "global_spec.module_paths, so the field-projection module has no place in the order",
+                "global_spec.module_paths, so the " + label + " has no place in the order",
                 source=source,
             ))
             return {module: edges}
         missing = [name for name in edges if name not in order]
         if missing:
             findings.append(_finding(
-                "block", "field_projection_module_unplaceable",
-                f"{source}: the field-projection module imports {missing}, which global_spec.module_order "
+                "block", code,
+                f"{source}: the {label} imports {missing}, which global_spec.module_order "
                 "does not hold",
                 source=source,
             ))
@@ -753,8 +783,8 @@ def _place_field_projection_module(
         early = [name for name in consumers if order.index(name) <= order.index(anchor)]
         if early:
             findings.append(_finding(
-                "block", "field_projection_module_unplaceable",
-                f"{source}: modules {early} import the field-projection module but come before {anchor!r}, "
+                "block", code,
+                f"{source}: modules {early} import the {label} but come before {anchor!r}, "
                 "its last provider in global_spec.module_order",
                 source=source,
             ))
@@ -1339,6 +1369,9 @@ def _project(
         elif standard.id == FIELD_PROJECTION_BACKEND_ID:
             emitted_edges.update(
                 _place_field_projection_module(projected, authored, findings, standard.closure_file))
+        elif standard.id == FORM_READING_BACKEND_ID:
+            emitted_edges.update(_place_field_projection_module(
+                projected, authored, findings, standard.closure_file, FORM_READING_BACKEND_ID))
 
     if imports:
         for module, edges in _persistence_codec_edges(projected, current).items():
