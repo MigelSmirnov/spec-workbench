@@ -240,6 +240,12 @@ def run_local(worktree, project, action, argv, origin=None, factory_root=None):
             raise LocalRoomError("next takes no arguments")
         with factory_binding.local_selection(factory):
             step = local_next(workspace)
+        # Make the returned command reproducible outside this process, too.
+        action_info = step.get("action")
+        if factory["status"] == "bound" and action_info:
+            action_info["command"] = shlex.join(["env", "SPEC_WORKBENCH_FACTORY_ROOT=" + factory["root"],
+                                               *shlex.split(action_info["command"])])
+            action_info["environment"] = {"SPEC_WORKBENCH_FACTORY_ROOT": factory["root"]}
         payload = {"workspace": workspace.describe(), "factory": factory, "authoring": step,
                    "rooms": _command(workspace, "rooms")}
         if factory["status"] != "bound":
