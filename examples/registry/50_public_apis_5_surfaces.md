@@ -305,7 +305,18 @@ other form, a read's GET form and the sign-in form among them, none (A13
 rules 4, 5, 7); every form carries the revision or access
 version of what it rendered, or none (A04, A12 rule 3); no personal value
 or secret in a URL (R0-29); the newest backup's instant on its page (A18
-rule 1). Every check is `operations`'.
+rule 1). A form of an action holds the fields the rows of the imported
+`OWNER_ACTION_FIELDS` constant name for that action, and no other value
+field: one the owner gives is offered for the owner to type, or to pick
+when its text is read as yes or no or as a member of a closed list, filled
+with the value the page shows of what the action changes and empty when it
+shows none; one the page gives is written with the value of what the page
+shows, a tuple's field once for each item the page shows, so the owner gives
+every editable fact (A03 rule 1), every name, alias and Customer value of an
+import's picks (A16 rule 1) and every date (R0-84, A15) from the page
+itself. A form showing a confirmation step offers the fields of the owner
+action its `CONFIRMED_OWNER_ACTIONS` row names (owner, 2026-11-29). Every
+check is `operations`'.
 
 ### Errors
 

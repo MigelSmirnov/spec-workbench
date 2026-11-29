@@ -98,6 +98,24 @@ it, so every action has exactly one control kind. Its rows are values of
 the release the data provider holds (70_data_provider_closure.json), written
 by the author with the release and none made at run time, and its identity
 is `value`, as `ConfirmedOwnerAction`'s is. It has no model number here.
+`OwnerActionField`, the row of the data provider's `OWNER_ACTION_FIELDS`,
+is a third (owner, 2026-11-29): its three fields name the owner action
+(M27), the name of an owner form field (M29) and the owner form source
+("Declared vocabularies"), and the rules the table serves — the owner
+gives every editable fact of a project or a Customer to make or correct it
+(A03 rule 1), the names, aliases and Customer values of an import's picks
+(A16 rule 1), a relationship's end date (R0-84) and the date before which
+audit entries go (A15), while a create carries a request id Registry mints
+(A01 rule 1) and a confirmation step carries what it showed (A13 rule 6) —
+are fixed by State 2. A row says that the action's form holds that field and
+who gives its value: the owner, who types or picks it, or the page, which
+writes the value of what it shows. The table is keyed by the action and the
+field, so no action names a field twice, and is not total: an action whose
+operation reads no value has no row, and a field no row names for an action
+is no field of that action's form. Its rows are values of the release the
+data provider holds (70_data_provider_closure.json), none made at run time,
+and its identity is `value`, as `OwnerActionControl`'s is. It has no model
+number here.
 
 Every State 1 question the owner must answer is under a model's
 `Open questions`; a `BLOCK:` question stops State 2 until answered.
@@ -1569,11 +1587,13 @@ None.
 ### Meaning
 
 A row of the owner form table: one field of the owner's pages — what the
-owner types or picks in a form — as the owner interface names it on the page
-and reads it back (owner, 2026-11-25): its name, whether it belongs to the
-owner's request itself or to the values the owner gives, and how its text is
-read: as text, as a whole number, as yes or no, or as one of a closed list.
-One row per field.
+owner types or picks in a form, or what the page writes into it of what it
+shows — as the owner interface names it on the page and reads it back
+(owner, 2026-11-25): its name, whether it belongs to the owner's request
+itself or to the values the request carries, and how its text is read: as
+text, as a whole number, as yes or no, or as one of a closed list. One row
+per field. Which fields an action's form holds, and whether the owner or the
+page gives each, is `OwnerActionField`'s (owner, 2026-11-29).
 
 Facts: the field's name; whether it belongs to the request or to its values;
 how its text is read.
@@ -1878,6 +1898,9 @@ These are closed sets the specification declares; in State 6 they become
   action: a link the owner follows, or a form the owner fills in and sends,
   each by the method and path of the action's route (M27; owner,
   2026-11-28).
+- Owner form source: `owner`, `page` — who gives the value of a field of
+  an owner action's form: the owner, who types or picks it, or the page,
+  which writes the value of what it shows (M29; owner, 2026-11-29).
 
 ## Projections and answers
 
