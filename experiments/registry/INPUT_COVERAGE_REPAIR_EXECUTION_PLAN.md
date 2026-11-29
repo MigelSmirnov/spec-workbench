@@ -3,11 +3,13 @@
 Status: proposed experiment / implementation brief; not accepted methodology, not a product decision, not a gate.
 Location: experiments/registry/ on agent/registry. Intended shared implementation branch: tools/input-coverage, based on current main. Review and merge shared changes into main before consuming them in a project branch.
 
+Revision 2 (2026-11-29): incorporates [review F1–F6](INPUT_COVERAGE_REPAIR_EXECUTION_PLAN_REVIEW.md). P0/P1 remain report-only. The P0 consumer-evidence decision is a prerequisite for P2/P3. No product edit is authorized.
+
 ## 0. Objective and operating rule
 
 Turn the Registry inventory experiment into a generic Workbench capability that detects missing value paths across input surfaces and prepares or applies only explicitly authorized, mechanically justified repairs. The author decides semantics; Workbench performs enumeration, consistency checking, impact analysis, patch preparation and mechanical writes. The human/agent author must not be asked to rebuild inventories by hand.
 
-Registry is the first regression case, not the architecture of the tool. A second unrelated synthetic case must exercise the same engine with different identifiers and a different surface. HTML, HTTP, CLI, MCP or other surfaces are supported only to the extent that their structured evidence is actually available; no claim of universal semantic inference.
+Registry is the first real consistency case, not the architecture or independent positive control. A second unrelated synthetic case must exercise the same engine with different identifiers and a different surface, with independently authored structured evidence and planted defects. HTML, HTTP, CLI, MCP or other surfaces are supported only to the extent that their structured evidence is actually available; no claim of universal semantic inference.
 
 No runtime SPEC_STANDARD change, no product-specific executable gate, no new normative product rules invented by the tool. No changes to Registry models/decisions as part of this tooling task. If a project needs a new semantic declaration, surface an obligation and return it to its owning state.
 
@@ -19,10 +21,11 @@ Use the current main implementation as the authority for tool APIs, not a guesse
 | --- | --- |
 | [README / ownership and authoring navigation](https://github.com/MigelSmirnov/spec-workbench/blob/main/README.md), [PROJECT_INDEX.json](https://github.com/MigelSmirnov/spec-workbench/blob/main/PROJECT_INDEX.json) | Resolve canonical project; root tools/tests/skills change via tools/* branches to main. |
 | [Registry diagnostic prototype](registry_input_inventory.mjs) | Read-only reference, regex limitations, baseline and regression seeds. Keep runnable until parity is verified. |
-| [design_value_flow.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_value_flow.py), [VALUE_FLOW_WORKBENCH.md](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/VALUE_FLOW_WORKBENCH.md), [value_flow_workbench](https://github.com/MigelSmirnov/spec-workbench/tree/main/tools/value_flow_workbench) | Extend existing value-flow analysis with boundary input coverage; reuse model loading and report conventions where applicable. Do not duplicate an existing lens. |
+| [design_value_flow.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_value_flow.py), [VALUE_FLOW_WORKBENCH.md](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/VALUE_FLOW_WORKBENCH.md), [value_flow_workbench](https://github.com/MigelSmirnov/spec-workbench/tree/main/tools/value_flow_workbench) | Reuse value_flow_workbench.case.load and the model index as applicable, not lenses.inputs: that lens judges scalar arguments of constructing functions, not surface/action bindings (Registry review observed 0/0). Choose a distinct lens or package after P0; do not force a fit. |
 | [design_index.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_index.py), [DESIGN_INDEX_WORKFLOW.md](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/DESIGN_INDEX_WORKFLOW.md) | Structural addresses, exact source spans and navigation evidence; lexical mentions do not imply semantics. |
 | [design_editor.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_editor.py) | Markdown executor: plan_edit, render_unified_diff, apply_plan, plan_sibling. Byte-preserving single-splice, structural re-index/rollback. Do not duplicate editor or pretend it is a multi-file transaction. |
 | [authoring_form.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/authoring_form.py), [AUTHORING_FORMS.md](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/AUTHORING_FORMS.md), [tests/test_authoring_form.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tests/test_authoring_form.py) | Mandatory shared write lifecycle: read_set, revision, preview, stale check, exact reviewed apply, return address, idempotence. Extend the common tests. |
+| [design_state2_form.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_state2_form.py) | Separate-reviewer preview/accept workflow; a digest or self-declared reviewer name is not authentication. |
 | [design_enum_map.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_enum_map.py) | Existing typed authoring form for two enum columns with a single key. Reuse applicable checks/patterns, not its single-key assumptions; composite-key record tuples need an explicitly supported typed executor. |
 | [design_stage6_data.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_stage6_data.py), [DATA_CLOSURE_WORKBENCH.md](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/DATA_CLOSURE_WORKBENCH.md), [identity_workbench](https://github.com/MigelSmirnov/spec-workbench/tree/main/tools/identity_workbench), [model_closure_validation.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/model_closure_validation.py), [design_imports.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_imports.py) | Structured closure ownership, typed model identity, data placement, validation and imports. File names containing 60 do not alone establish semantic State 6. |
 | [design_stage5.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_stage5.py), [design_stage5_exposure.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_stage5_exposure.py), [design_stage6_contracts.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_stage6_contracts.py), [design_notes.py](https://github.com/MigelSmirnov/spec-workbench/blob/main/tools/design_notes.py) | Existing public operation, exposure, contract and notes evidence; use stage owners rather than inventing independent parsers. |
@@ -67,6 +70,8 @@ Three independently validated inputs:
 2. Versioned repair policy: a positive allowlist of operation AND target AND mode, with default deny. The checked-in policy is visible to the author; changing policy must itself be separately authorized, never a tool repair. A run may narrow it, never silently widen it. Binding does not grant writes.
 3. Evidence: accepted source references for facts and mechanically resolvable relations. Any new product decision belongs in the normal authoring state, not the binding/policy file. Author approvals of mechanical plans cannot substitute for an accepted semantic decision.
 
+Configuration location: propose case-owned declarative examples/<case>/input_coverage_binding.json and case-visible examples/<case>/repair_policy.json (final naming in P0). Both are outside the executor's write allowlist. Policy authority comes from an explicitly owner/reviewer-approved trusted baseline, not a file supplied by the executing agent. P2 must establish independent approval (e.g. protected/owner-reviewed commit or trusted external approval record) binding the policy and binding digests, case identity, read-set and exact preview. Reject unapproved policy edits, substitution or widening. Git path ownership alone is not authorization. The tool never produces a patch touching policy, binding or its approval mechanism; without independently established approval, remain read-only.
+
 Illustrative binding (Registry values only; proposed schema, do not blindly implement names):
 
 ```json
@@ -76,20 +81,47 @@ Illustrative binding (Registry values only; proposed schema, do not blindly impl
     "id": "owner",
     "action_model": "OwnerAction",
     "request_model": "OwnerRequest",
-    "value_root": "OwnerRequest.values",
-    "actions_table": "OWNER_ACTIONS",
-    "control_table": "OWNER_ACTION_CONTROLS",
-    "codec_table": "OWNER_FORM_FIELDS",
-    "action_fields_table": "OWNER_ACTION_FIELDS",
-    "confirmation_table": "CONFIRMED_OWNER_ACTIONS",
+    "carrier_roots": {
+      "request": "OwnerRequest",
+      "values": "OwnerRequest.values"
+    },
+    "actions": {"table": "OWNER_ACTIONS", "key": ["action"]},
+    "controls": {"table": "OWNER_ACTION_CONTROLS", "key": ["action"]},
+    "codec": {
+      "table": "OWNER_FORM_FIELDS",
+      "key": ["name"],
+      "path_column": "name",
+      "carrier_column": "carrier",
+      "codec_column": "reads_as"
+    },
+    "action_fields": {
+      "table": "OWNER_ACTION_FIELDS",
+      "key": ["action", "field"],
+      "action_column": "action",
+      "field_column": "field",
+      "source_column": "source",
+      "source_model": "OwnerFormSource",
+      "source_map": {
+        "owner": ["user_entry"],
+        "page": ["page_context", "system_generated", "forwarded"]
+      },
+      "coverage": "closed_form_membership"
+    },
+    "confirmation": {
+      "table": "CONFIRMED_OWNER_ACTIONS",
+      "key": ["confirm_action"],
+      "confirmed_column": "confirm_action",
+      "action_column": "owner_action",
+      "stage_evidence": ["A13 rule 6"]
+    },
     "tuple_position_marker_symbol": "OWNER_FORM_POSITION_MARK"
   }]
 }
 ```
 
-The fixture must state its actual supported mapping/evidence roles; table column names, carrier roots, and any representation conventions not supplied by the standard must be explicit, not magic. Optional or not-yet-authored artifact names are marked missing/unjudged with reasons, not treated as empty valid tables. Schema reject unknown keys and invalid bindings. Do not accept executable regex/scripts, shell strings, arbitrary paths, or dynamic imports as project configuration.
+The proposed source map groups possible origins; it does not establish the concrete producer or stage. Verify vocabulary, keys, column roles and closed membership against accepted sources; binding must not override semantics. Resolve fields through codec carrier to the declared root: sign_in / presented_credential belongs to request. For a verified closed table, absence is a declaration that the form/link does not hold the field, not a positive page origin or proof that a consumer does not require it. Missing or unclosed evidence cannot assert closed absence. The fixture must state its actual supported mapping/evidence roles; table column names, carrier roots, and any representation conventions not supplied by the standard must be explicit, not magic. Optional or not-yet-authored artifact names are marked missing/unjudged with reasons, not treated as empty valid tables. Schema reject unknown keys and invalid bindings. Do not accept executable regex/scripts, shell strings, arbitrary paths, or dynamic imports as project configuration.
 
-Illustrative policy (default absent policy = read_only, no grants):
+Illustrative policy for a synthetic case with a deliberately missing independently proven row (default absent policy = read_only, no grants; no Registry grant is proposed):
 
 ```json
 {
@@ -100,7 +132,7 @@ Illustrative policy (default absent policy = read_only, no grants):
     "operation": "record_tuple.add_rows",
     "target": {
       "artifact": "70_data_provider_closure.json",
-      "symbol": "OWNER_ACTION_FIELDS"
+      "symbol": "DEMO_ACTION_FIELDS"
     }
   }],
   "unresolved": "block_affected_edit"
@@ -113,7 +145,7 @@ This is a demonstration, not actual permission from the owner. Modes: read_only,
 
 Use a versioned JSON contract independent of producer and transport. Proposed minimal fields:
 - producer, tool/schema versions, case and working-copy identity, surface ID(s);
-- read_set and revision using authoring_form; includes binding, policy, all read evidence, relevant file inventory and absent targets (detect newly created files as well). If inputs live outside case, explicitly include them in a safe digest scheme; do not misuse authoring_form.read_set's case-relative path assumption.
+- read_set and revision using authoring_form; includes binding, policy, all read evidence, relevant file inventory and absent targets (detect newly created files as well). Existing read_set digests only existing case-relative files. P2 must implement and test a shared wrapper or extension on main for explicit must-not-exist preconditions and inventory changes. If inputs live outside case, explicitly include them in a safe digest scheme; do not misuse authoring_form.read_set's case-relative path assumption.
 - stable findings with code, action, field path, variant/condition, source/sink/codec stage, evidence addresses, resolution owner, proof state (proven / candidate / unresolved / not_applicable / not_judged) and rationale;
 - typed repair operations with stable IDs, dependencies, source finding IDs, target address, expected prior value/digest, exact proposed change/payload, normative evidence, permission decision, executor ID, expected postcondition;
 - unresolved questions and blocked operations; denominators and unsupported evidence;
@@ -121,16 +153,16 @@ Use a versioned JSON contract independent of producer and transport. Proposed mi
 
 Use stable ordering and IDs, canonical serialization for digest; no timestamps in deterministic content. Plan may list candidates, but apply must reject unapproved/unproven/unauthorized entries; never infer approval from an editable string such as status=approved. Bind approval to exact shown plan/policy/evidence and proposed result. Recompute read-set, authorization and proof at apply, check targets are within case and use whitelisted executors. A typed operation is data, not an arbitrary command. Separate evidence of existence, semantic origin, user-editability and transfer. No proof by name matching alone.
 
-Example conceptual operations: markdown.replace_section (M29, Meaning, exact complete heading+content), markdown.insert_sibling (anchor M34, new key M35, exact complete item), record_tuple.add_rows (constant, declared compound key, exact rows). These are examples only; M29/M35 normative content cannot be synthesized from a heuristic report. Inserting M35 may need other changes and approval. Missing parent structures block dependent repairs.
+Example conceptual operations on a synthetic case: markdown.replace_section (existing M01, Meaning, exact reviewed heading+content), markdown.insert_sibling (anchor M01, absent M02, exact separately accepted item), record_tuple.add_rows (DEMO_ACTION_FIELDS, declared compound key, deliberately missing independently proven row). Registry M35 already exists; do not create it or change its rows based on this example. Normative content cannot be synthesized from a heuristic report. Missing parent structures block dependent repairs.
 
 ## 5. Detection algorithm and diagnostics
 
 - Load the canonical models, operation and exposure plans, typed closures and notes through existing stage APIs where possible. Assembled global_spec may be a projection comparison or legacy diagnostic input, not the authority for a write. Do not require assembly for the shared pre-assembly lens.
 - Inventory all actions/operations, including no-input, links, alternate entry points, envelopes, upload bodies and metadata. Track coverage denominator and distinguish no fields proven from no clause recognized.
 - Recursively flatten typed carriers: records, optional/defaulted fields, tuples with position variables, discriminated unions with guards and variant-specific fields. Preserve variant and condition, not merely the union of leaves. Handle recursive/unsupported shapes explicitly with a bounded traversal and diagnostic, never silently treat as scalar.
-- Establish demanded inputs from structured consumer contracts/bindings and accepted rules. Distinguish required, optional, defaulted, branch-specific and read-only. Textual notes extraction is advisory/candidate only; citations alone do not prove a typed relation. If current artifacts cannot express the mapping, report missing structured evidence and propose minimal authoring-time declaration with owner approval.
-- Track input origin per action/field/branch/stage: user entry/selection, page/context, system generated, previous-step forwarded, or explicitly not applicable. Require evidence of the concrete producer as well as the consumer. No source by absence of an action-field row. Check carrier and codec existence/type, render/parse round trip where specified, sink compatibility, and actual coverage of action variants. Preserve trust boundaries: target, CSRF, request ID, version, credential, server-held state and confirmation token are different roles. Never promote a server-bound value into an editable user input by inference.
-- Model confirmation as at least initial collection -> shown step -> submitted step; trace guarded inputs, target and versions; confirmed payload cannot silently change; use accepted confirmation mapping, not hardcoded action names. For import-like collections preserve selected IDs, tuple positions and identity/context vs editable leaf values.
+- Establish demanded inputs from structured action-to-operation-to-argument bindings checked against exact contracts and accepted rules. Signatures alone do not identify argument sources; the action-field table cannot prove its own completeness. P0 must make the consumer-evidence go/no-go decision in section 7. Distinguish required, optional, defaulted, branch-specific and read-only. Textual notes extraction is advisory/candidate only; citations alone do not prove a typed relation. If current artifacts cannot express the mapping, report missing structured evidence and propose minimal authoring-time declaration with owner approval.
+- Track input origin per action/field/branch/stage: user entry/selection, page/context, system generated, previous-step forwarded, or explicitly not applicable. Require evidence of the concrete producer as well as the consumer. For a verified closed table, absence is a negative form/link membership claim: compare against independent consumer evidence, distinguishing legitimate alternate sources from gaps. Absence never establishes a positive page source. If closure is missing, membership is unknown. Check carrier and codec existence/type, render/parse round trip where specified, sink compatibility, and actual coverage of action variants. Preserve trust boundaries: target, CSRF, request ID, version, credential, server-held state and confirmation token are different roles. Never promote a server-bound value into an editable user input by inference.
+- Model confirmation as at least initial collection -> shown step -> submitted step; trace guarded inputs, target and versions; confirmed payload cannot silently change; use accepted confirmation mapping, not hardcoded action names. For Registry derive stage semantics from CONFIRMED_OWNER_ACTIONS, A13 rule 6 and accepted State 5 owner-surface rules, with confirmation input models and orchestration notes as supporting evidence, not proof by prose alone. M35's [action, field] key has no stage: do not infer stage-specific origin or silently add a third key. Report erase_project/erasure and erase_audit_entries/erase_before (owner), confirm_import rows (page) and absence of show_confirmation rows as candidates where stage semantics remain ambiguous. Whether a defect exists belongs to the Registry owner. For import-like collections preserve selected IDs, tuple positions and identity/context vs editable leaf values.
 - Findings: input_without_source, input_without_consumer, unknown_field_path, field_without_codec, input_without_control, confirmation_input_lost, union_variant_incomplete, input_source_conflict, stale_action_field, plus evidence_not_judged/unsupported_shape as needed. Only issue a defect where evidence justifies it, otherwise candidate/unresolved. Reuse existing diagnostic codes where equivalent.
 - Count actions, variants, demanded paths, matched codecs, producer/consumer edges, unresolved paths and unjudged portions. A zero-judgment lens over an applicable nonempty surface cannot pass. Explicit not-applicable differs from missing configuration.
 
@@ -142,10 +174,11 @@ Follow AUTHORING_FORMS.md rather than inventing another preview/apply lifecycle.
 python tools/design_input_coverage.py CASE check --binding BINDING --json
 python tools/design_input_coverage.py CASE template --binding BINDING --policy POLICY
 python tools/design_input_coverage.py CASE preview --form FORM
-python tools/design_input_coverage.py CASE apply --form FORM --reviewed PREVIEW_TOKEN
+python tools/design_input_coverage.py CASE review --form FORM --reviewer REVIEWER
+python tools/design_input_coverage.py CASE apply --form FORM --reviewed APPROVAL_REFERENCE
 ```
 
-The exact executable interface is a deliverable, not an existing command. check/template/preview do not modify the case; template may emit a form to stdout or explicit output path outside normative files. Automatically fill mechanically proven proposals; leave only semantic questions for the author. Do not ask the author to write patches or enumerate all field rows.
+The exact executable interface is a deliverable, not an existing command. Review is performed by an authorized reviewer distinct from the plan producer/executor, using the independently trusted approval channel specified in section 3. A caller-supplied --reviewer name or digest alone does not establish authority. The reviewer approves the exact preview, evidence and policy/binding revision; no self-approval. If independent authorization is not enforceable, the tool stays read-only and the owner uses an independently controlled workflow. automatic_proven stays disabled in P3. check/template/preview do not modify the case; template may emit a form to stdout or explicit output path outside normative files. Automatically fill mechanically proven proposals; leave only semantic questions for the author. Do not ask the author to write patches or enumerate all field rows.
 
 Markdown: call design_index to resolve stable item/section addresses and design_editor.plan_edit / plan_sibling, render_unified_diff and apply_plan. Preserve exact bytes outside fragment. No line-number-only writes; no use of editor to patch unindexed State 5/7 prose or JSON. If a relevant document has no supported address, report unsupported executor or use its owning authoring API; do not bypass.
 
@@ -160,18 +193,21 @@ Multi-file safety: single-file editor rollback does not make a batch atomic. Fir
 ### P0 — Baseline and scope (read-only)
 - Resolve project via PROJECT_INDEX and authoring pipeline. Re-run current prototype in canonical Registry checkout, record commit/blob IDs, commands and output; preserve it. Historical baseline from the experiment was 32 actions, 44 codec rows, 41 value leaves and 67 heuristic action/value pairs. These are snapshot observations, not completeness proof or current invariants.
 - Inspect current Registry State 1/2/5, closure and notes. Identify source authority and exactly what is structured vs inferred. Keep current product repair independent. Record blockers if branch has moved.
+- Record the actual pushed authoring phase: the review at 937bd2c found State 2 blocked with 111 open items while the owner reported unpushed local closure. Re-baseline after push; do not treat old counts as invariants or require product closure for read-only diagnosis.
+- Mandatory P0 exit decision (F2): consumer mappings on Registry currently exist in ORCHESTRATION prose; signatures do not prove action-to-argument mappings. Choose and review one outcome. (A) Propose a minimal typed action -> operation -> argument declaration with stable references, guards, source paths and explicit conversions/defaults, routed to the canonical owning state (State 5 boundary mapping, State 6 exact bindings if needed; confirm with methodology owner). The tool prefills candidates, but the owner accepts semantics through normal authoring; no duplicate normative source or new SPEC_STANDARD feature merely for Registry. Registry remains report-only until evidence is accepted and validated. (B) Keep Registry explicitly report-only if no appropriate representation/owner is agreed. Identify another independently justified structured-evidence repair use case for P2/P3; if none, stop after P1. Neither outcome upgrades heuristic extraction to proof. Do not build write machinery merely because synthetic fixtures permit it.
 - Produce gap/reuse map for APIs in section 1, and smallest supported scope for v1. No implementation duplication.
-- Acceptance: reproducible baseline, evidence inventory, scope and limitations recorded; no normative writes.
+- Acceptance: reproducible pushed baseline, evidence inventory, scope and limitations recorded, reviewed A/B decision and blockers/next step; no normative writes.
 
 ### P1 — Generic read-only engine + binding
 - Extract engine into shared Python tooling, reuse existing type/index parsers; explicit versioned binding, strict validation and stable JSON reports. Use current prototype only as comparison, not copy Registry prose regex as normative grammar.
-- Add synthetic case with renamed models/actions/tables and different surface; add negative fixtures for missing bindings, codecs, conditional variants, tuple paths, no-input operation, missing source/sink and confirmation transfer.
+- Add a synthetic case with renamed models/actions/tables and a different surface, clean independently authored structured evidence and separate mutations planting defects for every supported finding code. Assert diagnostic/address and no false positive on clean fixture; assert honest status for unjudged cases. Include missing bindings, codecs, variants, tuple paths, no-input operations, sources/sinks, conflicts, stale rows and confirmation transfer. Do not derive expected results from the same extraction/table being tested. Registry is a consistency case: 67 historical heuristic pairs are all in its accepted 68-row table; the extra row is sign_in / presented_credential. Agreement does not independently prove completeness.
 - Report evidence-backed diagnostics; candidate-only prose extraction never upgrades to proof. Expose counts and coverage.
-- Acceptance: deterministic output; no hardcoded Registry identifiers in engine; report-only; same engine on both fixtures; run full Workbench tests; no new gate.
+- Acceptance: deterministic output; no hardcoded Registry identifiers in engine; report-only; same engine on both fixtures; no new gate. Record Python/dependency versions and test commands/results. Resolve the known MCP 2.x FastMCP collection incompatibility with a documented compatible environment or separate dependency fix before claiming a full green suite. Review reported 1777 passed, 20 skipped, 1 xfailed using python -m pytest -q --ignore=tests/test_workbench_mcp_state.py; exclusion is a baseline caveat, not a full pass. Do not silently exclude or modify unrelated tests.
 
 ### P2 — Shared repair plan + policy (read-only)
+- Prerequisite: P0 A/B decision reviewed, P1 results reviewed and an independently justified repair use case identified. Otherwise stop.
 - Introduce minimal producer-neutral plan/operation/evidence interface. Implement strict policy with target scope and default deny, validate read-set, stable IDs, dependency blocking and return_to. Generate proposed rows from proven relations, not heuristics; export unresolved authoring questions.
-- Integrate preview/approval with authoring_form, render exact change previews using design_editor API and typed table planner. Test unauthorized operation, wrong target, stale data/policy/binding, unknown schema, changed preview, duplicate plan IDs and path escape.
+- Integrate preview/approval with authoring_form, render exact change previews using design_editor API and typed table planner. Implement shared absent-file/read-set extension or wrapper and independent reviewer approval mechanism. Test unauthorized operation, wrong target, stale data/policy/binding, unapproved policy substitution, self-approval, unknown schema, changed preview, duplicate plan IDs, absent target appearing and path escape.
 - Acceptance: check/template/preview do not mutate case; author sees evidence, target, exact payload, grant and remaining questions; no candidate can become executable.
 
 ### P3 — First write executor, explicit opt-in
@@ -192,12 +228,12 @@ Multi-file safety: single-file editor rollback does not make a batch atomic. Fir
 
 ## 8. Registry evidence / first regression
 
-Read canonical [Registry models](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/01_models.md), [State 5 owner surface](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/50_public_apis_5_surfaces.md), [State 2 record rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_records.md), [access rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_access.md), [audit rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_audit.md), [installation/import rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_installation.md), [value models](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/60_model_closure_values.json), [provider closure](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/70_data_provider_closure.json), [notes](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/80_notes.md) and [assembled diagnostic comparison](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/global_spec.json). Consult current branch for accepted state; do not infer M35 accepted from this plan.
+Read canonical [Registry models](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/01_models.md), [State 5 owner surface](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/50_public_apis_5_surfaces.md), [State 2 record rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_records.md), [access rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_access.md), [audit rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_audit.md), [installation/import rules](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/02_rules_installation.md), [value models](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/60_model_closure_values.json), [provider closure](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/70_data_provider_closure.json), [notes](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/80_notes.md) and [assembled diagnostic comparison](https://github.com/MigelSmirnov/spec-workbench/blob/agent/registry/examples/registry/global_spec.json). M35 was accepted in 14da0bd and State 1 closed on M35 in 937bd2c; re-verify at execution. The reviewed/current snapshot has 68 rows keyed by [action, field], 49 owner and 19 page; sign_in / presented_credential is under request carrier. Counts are snapshot observations, not invariants. Registry is a consistency case, not an independent positive control.
 
-Seed regression coverage: create/correct project; record/correct customer; publish pointer; grant vs revoke project; answer access request decline/grant discriminated union; mark customer guarded end date; erase audit cutoff and confirmation; import collection mapping/confirmation; sign-in credential; generated request IDs; repeated item selection, page-bound versions, no-input navigation. M29 describes codec/carrier; M35 proposal describes action-field relation, not a replacement for evidence of context/system/forwarding. A missing M35 row is never a proof of page source. Source candidates include A03, A12, A13, A15, A16 and R0-84 plus pointer decisions; verify exact accepted text before deriving any row. Do not bake this list into engine.
+Seed regression coverage: create/correct project; record/correct customer; publish pointer; grant vs revoke project; answer access request decline/grant discriminated union; mark customer guarded end date; erase audit cutoff and confirmation; import collection mapping/confirmation; sign-in credential; generated request IDs; repeated item selection, page-bound versions, no-input navigation. M29 describes codec/carrier; accepted M35 describes closed action-field membership and owner/page source. Absence is a declaration of non-membership in the action's form/link, not a page source or independent consumer evidence. The two source members do not distinguish context, system, forwarding or confirmation stages; require explicit accepted evidence and report uncertainty. Source candidates include A03, A12, A13, A15, A16 and R0-84 plus pointer decisions; verify exact accepted text before deriving any row. Do not bake this list into engine.
 
 ## 9. Definition of done and handoff
 
-For every milestone report: changed files, branch and commit, reused APIs, new public contract/schema, test commands and real results, coverage counts, unresolved decisions, unsupported inputs, safety limits and next executable step. Update common tests/docs when promoting. The implementation agent should execute P0 then P1, present results and proceed with P2/P3 only after review of the interface and permission model. Do not silently expand the scope into P4/P5 or change a product. No promises of semantic closure from unstructured notes.
+For every milestone report: changed files, branch and commit, reused APIs, new public contract/schema, test commands and real results, coverage counts, unresolved decisions, unsupported inputs, safety limits and next executable step. Update common tests/docs when promoting. The implementation agent should execute P0 then P1, present results and proceed with P2/P3 only after the explicit P0 consumer-evidence decision, independent repair justification and review of the interface and permission model. If structured evidence or independent authorization cannot be established, remain at diagnostics. Do not silently expand the scope into P4/P5 or change a product. No promises of semantic closure from unstructured notes.
 
 The goal is governed autonomy: Workbench may mechanically repair a specification only where the change is both proved by accepted evidence and explicitly permitted by the author.
