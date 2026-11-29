@@ -88,6 +88,7 @@ def test_local_catalog_and_real_next(worktree, call, monkeypatch):
     monkeypatch.setattr(design_authoring_next, "next_step", inspect)
     code, out, _ = call("next")
     assert code == 0 and json.loads(out)["workspace"]["dirty"] is True
+    assert json.loads(out)["rooms"] == rooms._command(rooms.open_workspace(root, "demo"), "rooms")
     code, out, _ = call("context", "80_notes.md:3")
     assert code == 0 and "Uncommitted note." in out
     assert git(root, "branch", "--show-current") == "agent/demo"
@@ -170,3 +171,16 @@ def test_wrong_branch_copy_and_origin_refused(worktree, call, tmp_path):
     code, _, err = call("rooms")
     assert code == 2 and "canonical local worktree" in err
     assert git(root, "branch", "--show-current") == "other"
+
+
+def test_missing_preview_digest_names_current_option(worktree, call, tmp_path, capsys):
+    _, _ = worktree
+    code, out, _ = call("data", "create", "ROUTES", "--row-model", "Route",
+                        "--key", "action", "field")
+    assert code == 0
+    path = tmp_path / "form.json"
+    write(path, json.loads(out))
+    with pytest.raises(SystemExit) as exc:
+        call("data", "apply", str(path))
+    assert exc.value.code == 2
+    assert "apply requires --preview-digest" in capsys.readouterr().err
