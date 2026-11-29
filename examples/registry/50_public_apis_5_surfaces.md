@@ -307,8 +307,8 @@ version of what it rendered, or none (A04, A12 rule 3); no personal value
 or secret in a URL (R0-29); the newest backup's instant on its page (A18
 rule 1). The owner gives from the page every value the owner operations take
 from the owner (A03 rule 1, A16 rule 1, R0-84, A15); which fields an action's
-form holds, and whether the owner or the page gives each, are the rows of the
-imported `OWNER_ACTION_FIELDS` constant (owner, 2026-11-29). Every
+form holds, and whether the owner or the page gives each, are those
+`owner_form_fields.owner_form_fields` answers (owner, 2026-11-29). Every
 check is `operations`'.
 
 ### Errors

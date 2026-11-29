@@ -276,11 +276,13 @@ An owner action, the values a form of it carries and the owner's request.
 
 For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is
 the given one, in the table's order, the fields its owner form field names:
-one for a field without a tuple on its path, one for each position of each
-tuple on it otherwise, none when such a tuple is empty or absent. Each holds
-its name as the owner's form names it, its value as the text the owner's
-form reads back and whether the value was there, its carrier, how it is
-read and who gives it.
+one for a field without a tuple on its path, and otherwise one for each
+combination of positions of the tuples on it, in their order; none when such
+a tuple is empty or absent. A field whose value is absent, or absent at an
+earlier step of its path, is answered with the empty text and that its value
+was not there. Each holds its name as the owner's form names it, its value
+as the text the owner's form reads back and whether the value was there,
+its carrier, how it is read and who gives it.
 
 ### Observable effect
 
@@ -294,8 +296,10 @@ A16 rule 1).
 
 ### Errors
 
-A value whose shape does not fit a field's path, or that has no form text,
-is refused as a fault of the caller, never answered as a field.
+A present value whose shape does not fit a field's path (no fields where
+the path names one, no tuple where it names a position), or that has no
+form text, makes the whole call fail as a fault of the caller: no field is
+answered, none in part.
 
 ### State impact
 
