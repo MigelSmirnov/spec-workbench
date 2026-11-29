@@ -1360,6 +1360,15 @@ inputs reach owner_form_fields as they are, never built into or checked as an
 OwnerValues nor turned into text first. State 7 round-48 clear. Packet
 re-read: owner_interface, one clause, PASS.
 
+## 2026-11-29: the grant control's values
+
+Route B 20261129_212036 failed A11/A12/A14: the access page of a session with a
+pending request built GrantAnswer(project_id=None) and crashed. The
+FIELD_PROJECTION note of _render_owner_page now names the grant control's
+values: a GrantAnswer with empty project_id and make_active false, for the
+owner to give; owner_interface creates GrantAnswer (65_imports). Rounds 49
+(imports) and 50 clear. Packet re-read: owner_interface, one clause, PASS.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
