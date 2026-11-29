@@ -1351,6 +1351,15 @@ re-read: owner_interface (two clauses of its field and test notes), PASS;
 owner_form_fields and data_provider (one row), PASS; the others by evidence
 text alone, re-hashed.
 
+## 2026-11-29: a confirmation step's inputs as they are
+
+Route B 20261129_185706 failed A14/A15/A18: owner_interface built an
+OwnerValues from a ConfirmationStepAnswer's inputs, which refused the
+erase_before date. The FIELD_PROJECTION note of _render_owner_page now says the
+inputs reach owner_form_fields as they are, never built into or checked as an
+OwnerValues nor turned into text first. State 7 round-48 clear. Packet
+re-read: owner_interface, one clause, PASS.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
