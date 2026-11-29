@@ -1,0 +1,158 @@
+{
+ "open_points": [
+  {
+   "subject": "owner_interface dependency on OWNER_ACTION_FIELDS",
+   "kind": "missing_dependency",
+   "text": "the fields an action's form holds and whether the owner or the page gives each as `owner_form_fields` answers them (owner, 2026-11-29)",
+   "question": "Must `owner_interface` directly know and follow data_provider's `OWNER_ACTION_FIELDS`, as the carried obligation requires, or may it know only `owner_form_fields` and receive the result indirectly?",
+   "options": [
+    "Declare `OWNER_ACTION_FIELDS` as a direct `data_provider` dependency of `owner_interface` and have the page follow its rows",
+    "Make `owner_form_fields` the sole reader of `OWNER_ACTION_FIELDS` and revise the carried obligation",
+    "Require both dependencies and state which decisions each supplies"
+   ],
+   "default_guess": "Declare and directly use `OWNER_ACTION_FIELDS` in `owner_interface`, while using `owner_form_fields` only to interpret its rows.",
+   "witness": {
+    "initial": "The release's OWNER_ACTION_FIELDS rows say that action A contains fields X and Y.",
+    "events": [
+     "The owner opens the page for action A.",
+     "owner_interface renders the action's control and later receives its submission."
+    ],
+    "outcomes": [
+     "An implementation following OWNER_ACTION_FIELDS directly renders and accepts X and Y.",
+     "An implementation treating owner_form_fields as the only authority renders whatever that helper returns, which may omit or add a field without owner_interface detecting disagreement with the release table."
+    ],
+    "observer": "The owner, who sees different fields or a different submission result."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "OwnerRequest and OwnerValues construction",
+   "kind": "two_owners",
+   "text": "and the request and values made of them, or none when the form cannot be read.",
+   "question": "Does `owner_form_values` construct `OwnerRequest` and `OwnerValues`, or does `owner_interface` construct them after `owner_form_values` returns converted field values?",
+   "options": [
+    "owner_form_values constructs and returns OwnerRequest and OwnerValues",
+    "owner_form_values returns converted path/value data and owner_interface constructs the models",
+    "The two modules construct separate portions, with the exact boundary stated"
+   ],
+   "default_guess": "Have `owner_form_values` construct both models and have `owner_interface` only consume its result.",
+   "witness": {
+    "initial": "A submitted create-project form contains valid fields belonging partly to the request and partly to its values.",
+    "events": [
+     "owner_interface decodes the form.",
+     "owner_form_values maps the submitted fields using OWNER_FORM_FIELDS."
+    ],
+    "outcomes": [
+     "owner_form_values returns completed OwnerRequest and OwnerValues objects.",
+     "owner_form_values returns converted components and owner_interface decides how to assemble the two objects."
+    ],
+    "observer": "The later contract and module-import authors, who must assign model construction and validation dependencies differently."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "form-reading boundary between owner_interface and owner_form_values",
+   "kind": "unclear_ownership_boundary",
+   "text": "How a request's body or query is decoded, its target, its CSRF value, or any check of a value: `owner_interface`'s and `operations`'.",
+   "question": "What exact representation does `owner_interface` hand to `owner_form_values`, and which failures count as decoding failures owned by `owner_interface` versus field-reading failures owned by `owner_form_values`?",
+   "options": [
+    "owner_interface supplies a fully decoded multimap and owner_form_values only converts declared field texts",
+    "owner_form_values receives the raw body and performs form decoding despite this prohibition",
+    "owner_interface decodes framing while owner_form_values decodes field encoding, with the split specified"
+   ],
+   "default_guess": "owner_interface supplies a fully decoded name-to-list-of-text-values multimap; owner_form_values performs only table-directed conversion and path placement.",
+   "witness": {
+    "initial": "A form has valid multipart or URL-encoded framing but one field's bytes or text cannot be converted according to its FormValueKind.",
+    "events": [
+     "owner_interface reads the request body and CSRF value.",
+     "The remaining fields are handed toward owner_form_values."
+    ],
+    "outcomes": [
+     "owner_interface classifies the whole form as undecodable and hands on no values.",
+     "owner_form_values receives the decoded field and classifies the form reading as failed during value conversion."
+    ],
+    "observer": "The owner, if the two failure classes produce different refusal details, and the module authors, who place the failure logic in different modules."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "selection of fields read by owner_form_values",
+   "kind": "underspecified_input_set",
+   "text": "for the fields a form submits, each read as the row of the data provider's `OWNER_FORM_FIELDS` that names it",
+   "question": "Does `owner_form_values` read every recognized field present in the submission, only the fields declared for the action by `OWNER_ACTION_FIELDS`, or reject fields not declared for that action?",
+   "options": [
+    "Read only fields declared for the action and reject submitted extras",
+    "Read only fields declared for the action and ignore extras",
+    "Read every submitted field that has an OWNER_FORM_FIELDS row"
+   ],
+   "default_guess": "Read exactly the fields declared for the action and reject any submitted extra field.",
+   "witness": {
+    "initial": "An archive-project form is declared to contain target, revision and confirmation fields only.",
+    "events": [
+     "A caller submits that form with an additional recognized customer field whose name has an OWNER_FORM_FIELDS row.",
+     "owner_interface invokes owner_form_values."
+    ],
+    "outcomes": [
+     "The extra field is rejected or ignored because it is not a field of the archive action.",
+     "The extra field is placed into OwnerValues because every recognized submitted field is read."
+    ],
+    "observer": "The caller and operations, which receive different values or a different refusal."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "repeated and unknown submitted form fields",
+   "kind": "missing_cardinality_rule",
+   "text": "How a field's name is matched to a row and its text placed at its path.",
+   "question": "When a submitted form contains an unknown field name or more than one value for a field whose OWNER_FORM_FIELDS row is singular, must the reading reject the form, ignore values, take the first, or take the last?",
+   "options": [
+    "Reject unknown fields and every duplicate occurrence",
+    "Ignore unknown fields and reject duplicates",
+    "Ignore unknown fields and take the first duplicate",
+    "Ignore unknown fields and take the last duplicate"
+   ],
+   "default_guess": "Reject unknown fields and duplicate occurrences so the submitted form has one unambiguous value per declared field.",
+   "witness": {
+    "initial": "A correction form contains two occurrences of the singular `name` field, one with `Old` and one with `New`.",
+    "events": [
+     "The owner or another HTTP client submits the form.",
+     "owner_form_values matches the occurrences to the one OWNER_FORM_FIELDS row."
+    ],
+    "outcomes": [
+     "The form is unreadable and produces no request or values.",
+     "The field is accepted as `Old` or `New`, depending on first-value or last-value handling."
+    ],
+    "observer": "The owner, who sees either a refusal or a correction using one of two different names."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface use of form-row models",
+   "kind": "overlapping_responsibility",
+   "text": "`OwnerFormCarrier` and `FormValueKind`, by whose members it reads a form field's row;",
+   "question": "After introducing `owner_form_values` as the owner of the one reading emitted from `form_reading_backend`, does `owner_interface` still directly interpret `OwnerFormCarrier` and `FormValueKind`, or must that knowledge move exclusively to `owner_form_values`?",
+   "options": [
+    "Only owner_form_values interprets both enums; remove their direct use from owner_interface",
+    "owner_interface interprets them for rendering and owner_form_values interprets them for submissions, with those two readings distinguished",
+    "Both modules may perform the same form-row reading"
+   ],
+   "default_guess": "owner_interface may use the enums only for rendering, while owner_form_values alone interprets them to read submissions; state that split explicitly.",
+   "witness": {
+    "initial": "A release changes a field row from text carried in OwnerValues to a whole number carried in OwnerRequest.",
+    "events": [
+     "owner_interface renders and receives the form.",
+     "The submitted field is processed."
+    ],
+    "outcomes": [
+     "owner_form_values alone applies the changed carrier and conversion.",
+     "owner_interface also applies them, potentially constructing or converting the field independently before calling owner_form_values."
+    ],
+    "observer": "The owner or operations if the two interpretations disagree, and the dependency projector because the modules require different direct model imports."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner_interface dependency on OWNER_ACTION_FIELDS\",\"kind\":\"missing_dependency\",\"text\":\"the fields an action's form holds and whether the owner or the page gives each as `owner_form_fields` answers them (owner, 2026-11-29)\",\"question\":\"Must `owner_interface` directly know and follow data_provider's `OWNER_ACTION_FIELDS`, as the carried obligation requires, or may it know only `owner_form_fields` and receive the result indirectly?\",\"options\":[\"Declare `OWNER_ACTION_FIELDS` as a direct `data_provider` dependency of `owner_interface` and have the page follow its rows\",\"Make `owner_form_fields` the sole reader of `OWNER_ACTION_FIELDS` and revise the carried obligation\",\"Require both dependencies and state which decisions each supplies\"],\"default_guess\":\"Declare and directly use `OWNER_ACTION_FIELDS` in `owner_interface`, while using `owner_form_fields` only to interpret its rows.\",\"witness\":{\"initial\":\"The release's OWNER_ACTION_FIELDS rows say that action A contains fields X and Y.\",\"events\":[\"The owner opens the page for action A.\",\"owner_interface renders the action's control and later receives its submission.\"],\"outcomes\":[\"An implementation following OWNER_ACTION_FIELDS directly renders and accepts X and Y.\",\"An implementation treating owner_form_fields as the only authority renders whatever that helper returns, which may omit or add a field without owner_interface detecting disagreement with the release table.\"],\"observer\":\"The owner, who sees different fields or a different submission result.\"}},{\"subject\":\"OwnerRequest and OwnerValues construction\",\"kind\":\"two_owners\",\"text\":\"and the request and values made of them, or none when the form cannot be read.\",\"question\":\"Does `owner_form_values` construct `OwnerRequest` and `OwnerValues`, or does `owner_interface` construct them after `owner_form_values` returns converted field values?\",\"options\":[\"owner_form_values constructs and returns OwnerRequest and OwnerValues\",\"owner_form_values returns converted path/value data and owner_interface constructs the models\",\"The two modules construct separate portions, with the exact boundary stated\"],\"default_guess\":\"Have `owner_form_values` construct both models and have `owner_interface` only consume its result.\",\"witness\":{\"initial\":\"A submitted create-project form contains valid fields belonging partly to the request and partly to its values.\",\"events\":[\"owner_interface decodes the form.\",\"owner_form_values maps the submitted fields using OWNER_FORM_FIELDS.\"],\"outcomes\":[\"owner_form_values returns completed OwnerRequest and OwnerValues objects.\",\"owner_form_values returns converted components and owner_interface decides how to assemble the two objects.\"],\"observer\":\"The later contract and module-import authors, who must assign model construction and validation dependencies differently.\"}},{\"subject\":\"form-reading boundary between owner_interface and owner_form_values\",\"kind\":\"unclear_ownership_boundary\",\"text\":\"How a request's body or query is decoded, its target, its CSRF value, or any check of a value: `owner_interface`'s and `operations`'.\",\"question\":\"What exact representation does `owner_interface` hand to `owner_form_values`, and which failures count as decoding failures owned by `owner_interface` versus field-reading failures owned by `owner_form_values`?\",\"options\":[\"owner_interface supplies a fully decoded multimap and owner_form_values only converts declared field texts\",\"owner_form_values receives the raw body and performs form decoding despite this prohibition\",\"owner_interface decodes framing while owner_form_values decodes field encoding, with the split specified\"],\"default_guess\":\"owner_interface supplies a fully decoded name-to-list-of-text-values multimap; owner_form_values performs only table-directed conversion and path placement.\",\"witness\":{\"initial\":\"A form has valid multipart or URL-encoded framing but one field's bytes or text cannot be converted according to its FormValueKind.\",\"events\":[\"owner_interface reads the request body and CSRF value.\",\"The remaining fields are handed toward owner_form_values.\"],\"outcomes\":[\"owner_interface classifies the whole form as undecodable and hands on no values.\",\"owner_form_values receives the decoded field and classifies the form reading as failed during value conversion.\"],\"observer\":\"The owner, if the two failure classes produce different refusal details, and the module authors, who place the failure logic in different modules.\"}},{\"subject\":\"selection of fields read by owner_form_values\",\"kind\":\"underspecified_input_set\",\"text\":\"for the fields a form submits, each read as the row of the data provider's `OWNER_FORM_FIELDS` that names it\",\"question\":\"Does `owner_form_values` read every recognized field present in the submission, only the fields declared for the action by `OWNER_ACTION_FIELDS`, or reject fields not declared for that action?\",\"options\":[\"Read only fields declared for the action and reject submitted extras\",\"Read only fields declared for the action and ignore extras\",\"Read every submitted field that has an OWNER_FORM_FIELDS row\"],\"default_guess\":\"Read exactly the fields declared for the action and reject any submitted extra field.\",\"witness\":{\"initial\":\"An archive-project form is declared to contain target, revision and confirmation fields only.\",\"events\":[\"A caller submits that form with an additional recognized customer field whose name has an OWNER_FORM_FIELDS row.\",\"owner_interface invokes owner_form_values.\"],\"outcomes\":[\"The extra field is rejected or ignored because it is not a field of the archive action.\",\"The extra field is placed into OwnerValues because every recognized submitted field is read.\"],\"observer\":\"The caller and operations, which receive different values or a different refusal.\"}},{\"subject\":\"repeated and unknown submitted form fields\",\"kind\":\"missing_cardinality_rule\",\"text\":\"How a field's name is matched to a row and its text placed at its path.\",\"question\":\"When a submitted form contains an unknown field name or more than one value for a field whose OWNER_FORM_FIELDS row is singular, must the reading reject the form, ignore values, take the first, or take the last?\",\"options\":[\"Reject unknown fields and every duplicate occurrence\",\"Ignore unknown fields and reject duplicates\",\"Ignore unknown fields and take the first duplicate\",\"Ignore unknown fields and take the last duplicate\"],\"default_guess\":\"Reject unknown fields and duplicate occurrences so the submitted form has one unambiguous value per declared field.\",\"witness\":{\"initial\":\"A correction form contains two occurrences of the singular `name` field, one with `Old` and one with `New`.\",\"events\":[\"The owner or another HTTP client submits the form.\",\"owner_form_values matches the occurrences to the one OWNER_FORM_FIELDS row.\"],\"outcomes\":[\"The form is unreadable and produces no request or values.\",\"The field is accepted as `Old` or `New`, depending on first-value or last-value handling.\"],\"observer\":\"The owner, who sees either a refusal or a correction using one of two different names.\"}},{\"subject\":\"owner_interface use of form-row models\",\"kind\":\"overlapping_responsibility\",\"text\":\"`OwnerFormCarrier` and `FormValueKind`, by whose members it reads a form field's row;\",\"question\":\"After introducing `owner_form_values` as the owner of the one reading emitted from `form_reading_backend`, does `owner_interface` still directly interpret `OwnerFormCarrier` and `FormValueKind`, or must that knowledge move exclusively to `owner_form_values`?\",\"options\":[\"Only owner_form_values interprets both enums; remove their direct use from owner_interface\",\"owner_interface interprets them for rendering and owner_form_values interprets them for submissions, with those two readings distinguished\",\"Both modules may perform the same form-row reading\"],\"default_guess\":\"owner_interface may use the enums only for rendering, while owner_form_values alone interprets them to read submissions; state that split explicitly.\",\"witness\":{\"initial\":\"A release changes a field row from text carried in OwnerValues to a whole number carried in OwnerRequest.\",\"events\":[\"owner_interface renders and receives the form.\",\"The submitted field is processed.\"],\"outcomes\":[\"owner_form_values alone applies the changed carrier and conversion.\",\"owner_interface also applies them, potentially constructing or converting the field independently before calling owner_form_values.\"],\"observer\":\"The owner or operations if the two interpretations disagree, and the dependency projector because the modules require different direct model imports.\"}}]}",
+ "set_aside": []
+}

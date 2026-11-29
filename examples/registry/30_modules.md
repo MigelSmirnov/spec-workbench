@@ -760,7 +760,8 @@ A02, A03, A13 or A16, whose values `operations` checks.
 
 ### Knows
 
-`models`, for the types its one contract names; `data_provider`, for
+`models`, for the types its one contract names and for `OwnerFormCarrier`
+and `FormValueKind`, by whose members it reads a row; `data_provider`, for
 `OWNER_FORM_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and
 `OWNER_FORM_POSITION_MARK`; `given_values`, for `read_digits_text`.
 
@@ -1588,8 +1589,8 @@ surface takes and answers, `OwnerRequest`, `OwnerValues`, `OwnerAdmission`
 and `OwnerAction`, which it reads, builds and matches; `OwnerControlKind`,
 by whose members it offers an action as a link or a form; `OwnerFormSource`,
 by whose members it offers a field for the owner to give or writes it
-itself; `OwnerFormCarrier`
-and `FormValueKind`, by whose members it reads a form field's row; `OperationAnswer`,
+itself; `FormValueKind`, by whose members it offers a field to type
+or to pick; `OperationAnswer`,
 which it renders by its fields, and of its variants the three it checks
 by name: `RefusedAnswer`, rendered with its code's status, `SignedInAnswer`,
 whose session it sets as the cookie, and `NewestBackupAnswer`, each of whose
