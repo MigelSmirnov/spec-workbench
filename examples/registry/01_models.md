@@ -61,6 +61,10 @@ taxonomy"), so their rows have the records M30–M34 (owner, 2026-11-27).
 Like M22–M29 they are the shapes of rows of tables the data provider holds
 for the release (SPEC_STANDARD §6.10), not reference tables of the
 specification, which never reach the running service (§5, §15.2).
+On 2026-11-29 the owner gave the fields of each owner action's form, and
+who gives each, a table of their own, since which fields the owner gives
+from a page is a fact of the product, so its row has the record M35 (owner,
+2026-11-29).
 
 Clarified on 2026-11-27 by the owner, for Registry; what was decided on
 2026-11-25 above stays as it was and is the history of M22–M34. A row of a
@@ -98,24 +102,6 @@ it, so every action has exactly one control kind. Its rows are values of
 the release the data provider holds (70_data_provider_closure.json), written
 by the author with the release and none made at run time, and its identity
 is `value`, as `ConfirmedOwnerAction`'s is. It has no model number here.
-`OwnerActionField`, the row of the data provider's `OWNER_ACTION_FIELDS`,
-is a third (owner, 2026-11-29): its three fields name the owner action
-(M27), the name of an owner form field (M29) and the owner form source
-("Declared vocabularies"), and the rules the table serves — the owner
-gives every editable fact of a project or a Customer to make or correct it
-(A03 rule 1), the names, aliases and Customer values of an import's picks
-(A16 rule 1), a relationship's end date (R0-84) and the date before which
-audit entries go (A15), while a create carries a request id Registry mints
-(A01 rule 1) and a confirmation step carries what it showed (A13 rule 6) —
-are fixed by State 2. A row says that the action's form holds that field and
-who gives its value: the owner, who types or picks it, or the page, which
-writes the value of what it shows. The table is keyed by the action and the
-field, so no action names a field twice, and is not total: an action whose
-operation reads no value has no row, and a field no row names for an action
-is no field of that action's form. Its rows are values of the release the
-data provider holds (70_data_provider_closure.json), none made at run time,
-and its identity is `value`, as `OwnerActionControl`'s is. It has no model
-number here.
 
 Every State 1 question the owner must answer is under a model's
 `Open questions`; a `BLOCK:` question stops State 2 until answered.
@@ -1592,8 +1578,9 @@ shows — as the owner interface names it on the page and reads it back
 (owner, 2026-11-25): its name, whether it belongs to the owner's request
 itself or to the values the request carries, and how its text is read: as
 text, as a whole number, as yes or no, or as one of a closed list. One row
-per field. Which fields an action's form holds, and whether the owner or the
-page gives each, is `OwnerActionField`'s (owner, 2026-11-29).
+per field: no two rows share a name, so a name selects one row. Which
+fields an action's form holds, and whether the owner or the page gives
+each, is M35's (owner, 2026-11-29).
 
 Facts: the field's name; whether it belongs to the request or to its values;
 how its text is read.
@@ -1858,6 +1845,71 @@ Not persisted; a constant of the release.
 
 None.
 
+## Model M35 — OwnerActionField
+
+### Meaning
+
+A row of the owner action field table: that a field of the owner's pages
+(M29) is a field of an owner action's form or link (M27), and who gives its
+value — the owner, who types or picks it, or the page, which writes the
+value of what it shows (owner, 2026-11-29). The owner gives from the page
+itself every editable fact of a project or a Customer to make or correct it
+(A03 rule 1), the names, aliases and Customer values of an import's picks
+(A16 rule 1), a relationship's end date (R0-84), the date before which audit
+entries go (A15), the project granted to an agent session and the answer to
+its access request. The page gives a request id Registry mints for a create
+(A01 rule 1), the item or member a control is offered for — a Customer's
+transition, a granted project, a project of the import file, a v1 value, a
+list choice — and every value a confirmation step carries (A13 rule 6).
+
+The rows follow from the owner operations: one row for each field of the
+values an owner action's operation reads, and one for the sign-in's
+credential; the page gives exactly the values named above as the page's,
+and the owner every other. An action offered by a link has only rows the
+page gives, written into the link; a field the owner gives is a field of a
+form. An action whose operation reads no value has no row, and a field no
+row names for an action is no field of that action's form or link. The
+release's author writes the rows with the release by that rule; none is
+made at run time.
+
+Facts: the owner action; the field, by its M29 name; who gives its value.
+
+Candidate fields:
+
+- `action: OwnerAction`
+- `field: str`
+- `source: OwnerFormSource`
+
+These are all its fields, none optional; their exact names and types are
+State 6's, as every field's is (State 0, "Carried to later states"), and
+State 6 declares exactly these.
+
+### Identity
+
+value
+
+### Identity evidence
+
+Substitution: two rows with equal facts are the same fact of the table; an
+action names a field in one row at most.
+Continuity: none; changed only with a new release.
+
+### Source of truth
+
+The release: the owner action field table the data provider holds.
+
+### Lifecycle candidate
+
+None.
+
+### Persistence candidate
+
+Not persisted; a constant of the release.
+
+### Open questions
+
+None.
+
 ## Declared vocabularies
 
 These are closed sets the specification declares; in State 6 they become
@@ -1900,7 +1952,7 @@ These are closed sets the specification declares; in State 6 they become
   2026-11-28).
 - Owner form source: `owner`, `page` — who gives the value of a field of
   an owner action's form: the owner, who types or picks it, or the page,
-  which writes the value of what it shows (M29; owner, 2026-11-29).
+  which writes the value of what it shows (M35; owner, 2026-11-29).
 
 ## Projections and answers
 

@@ -238,20 +238,19 @@ later line, and modules on one line do not know each other.
 
 ### Owns
 
-The models M01–M34 as the domain's vocabulary — among them the forms of a
+The models M01–M35 as the domain's vocabulary — among them the forms of a
 pointer's publisher and an audit entry's subject (M13–M19), the owner
 session's pending confirmation and uploaded file (M20, M21) and the row
-shapes of thirteen of the data provider's sixteen tables (M22–M34), whose
-rows are `data_provider`'s, and `ConfirmedOwnerAction`,
-`OwnerActionControl` and `OwnerActionField`, the row shapes of the other
-three, `CONFIRMED_OWNER_ACTIONS` (a confirmed action and the owner action that
-carries it), `OWNER_ACTION_CONTROLS` (an owner action and the kind of
-control a page offers it by) and `OWNER_ACTION_FIELDS` (an owner action, a
-field of its form and who gives its value), declared with the contracts alone and no
+shapes of fourteen of the data provider's sixteen tables (M22–M35), whose
+rows are `data_provider`'s, and `ConfirmedOwnerAction` and
+`OwnerActionControl`, the row shapes of the other two,
+`CONFIRMED_OWNER_ACTIONS` (a confirmed action and the owner action that
+carries it) and `OWNER_ACTION_CONTROLS` (an owner action and the kind of
+control a page offers it by), declared with the contracts alone and no
 State 1 record of their own, as State 1's clarification of 2026-11-27
 allows for a row of a constant table whose fields name facts State 1 lists,
-the rules they serve being A13 rule 6 and `ConfirmedAction`, A13 rules
-4, 5 and 7, and A03 rule 1, A16 rule 1, A01 rule 1 and A13 rule 6 — and the declared vocabularies of
+the rules they serve being A13 rule 6 and `ConfirmedAction`, and A13 rules
+4, 5 and 7 — and the declared vocabularies of
 State 1 as enumerations — for the artifact types only the shape of a type
 with its owner service (M22), whose rows are `data_provider`'s, so a stored
 pointer of a type a later release removed still reads (A22 rule 4) — and the disclosure class
