@@ -247,16 +247,25 @@ def _late_step(sequence, project, project_text, previous):
                       summary=projection["summary"], findings=projection["findings"])
     binding = factory_binding.describe()
     if binding["status"] != "bound":
-        return result("state8_assembly", True,
-                      "Select the intended Factory checkout before verifying assembly; unbound is not rejected.",
-                      "tools/design_assembly.py", [project_text, "--json"], factory=binding)
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="state8_assembly", blocked=True,
+                       reason="Select the intended Factory checkout before verifying assembly; unbound is not rejected.",
+                       action=None, factory=binding)
     factory = Path(binding["root"])
-    assembly = assembly_verify(project, factory_root=factory)
+    try:
+        assembly = assembly_verify(project, factory_root=factory)
+    except (ValueError, OSError, RuntimeError) as exc:
+        return result("state8_assembly", True, f"Assembly could not be verified: {exc}",
+                      "tools/design_assembly.py", [project_text, "--factory-root", str(factory), "--json"])
     if not assembly["ready"]:
         return result("state8_assembly", True, "Current assembly checks are not ready.",
-                      "tools/design_assembly.py", [project_text, "--json"],
+                      "tools/design_assembly.py", [project_text, "--factory-root", str(factory), "--json"],
                       summary=assembly["summary"], assembly_checks=assembly["checks"])
-    review = _review_check(project)
+    try:
+        review = _review_check(project)
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError) as exc:
+        return result("stage8_1_module_review", True, f"Review ledger could not be verified: {exc}",
+                      "tools/design_module_review.py", [project_text, "--list"])
     if review.status != "PASS":
         evidence = review.evidence
         modules = evidence.get("changed_modules") or evidence.get("not_passed") or []
@@ -278,8 +287,12 @@ def _late_step(sequence, project, project_text, previous):
     import authoring_pipeline
     root = authoring_pipeline.find_repo_root(project)
     args = [project_text, "--project", target, "--factory-root", str(factory), "--json"]
-    report = admission_check(workbench_root=root, source=project / "global_spec.json",
-                             project=target, factory_root=factory, case_root=project)
+    try:
+        report = admission_check(workbench_root=root, source=project / "global_spec.json",
+                                 project=target, factory_root=factory, case_root=project)
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError) as exc:
+        return result("stage9_factory_admission", True, f"Admission could not be verified: {exc}",
+                      "tools/design_factory_admission.py", args, factory=binding)
     if not report["ready"]:
         return result("stage9_factory_admission", True, "Factory admission is blocked on the selected checkout.",
                       "tools/design_factory_admission.py", args, summary=report["summary"],
@@ -292,7 +305,7 @@ def _late_step(sequence, project, project_text, previous):
                        action=None, factory=binding, admission=report["summary"])
     # Export is never executed here. The author sees and runs the command.
     relative = project.relative_to(root)
-    if relative.parts != ("examples", project.name):
+    if relative.parts != ("examples", project.name) or not Path(project_text).is_absolute():
         return _result(sequence=sequence, project=project, project_text=project_text,
                        phase="stage9_factory_admission", blocked=False,
                        reason="Admission is ready; export requires the canonical examples/<case> checkout.",
@@ -406,8 +419,7 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
         ]
         if not status.get("needs_round") and status.get("awaiting_disposition"):
             # one round per change: the text did not change, the author disposes of the topics
-            command = ["python", "tools/design_questions.py", "dispose", project_text, "--state", str(state),
-                       "--topic", "<id>", "--fixed|--carried|--accepted", "..."]
+            command = ["python", "tools/design_questions.py", "status", project_text, "--state", str(state), "--json"]
         result = _result(
             sequence=sequence, project=project, project_text=project_text,
             phase=phase["id"], blocked=True,
