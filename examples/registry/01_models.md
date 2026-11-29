@@ -1876,7 +1876,9 @@ value
 
 ### Identity evidence
 
-Substitution: two rows with equal facts are the same fact of the table.
+Substitution: two rows with equal facts are the same fact of the table; an
+action names a field in one row at most, so a field of an action has one
+source.
 Continuity: none; changed only with a new release.
 
 ### Source of truth
