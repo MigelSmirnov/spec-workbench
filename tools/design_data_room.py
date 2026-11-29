@@ -87,12 +87,16 @@ def _table(constants, symbol):
     if table.get("value_type") != "record_tuple":
         raise DataRoomError(f"{symbol}: expected record_tuple")
     rows = table.get("value")
-    key = table.get("key")
-    if (not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows)
-            or not isinstance(key, list) or not key
-            or not all(isinstance(x, str) and x for x in key)
-            or len(set(key)) != len(key)):
-        raise DataRoomError(f"{symbol}: malformed record_tuple rows or key")
+    if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
+        raise DataRoomError(f"{symbol}: malformed record_tuple rows")
+    # §6.10: key is optional (v1 tables have no key). A declared but
+    # malformed key is different from an absent key.
+    if "key" in table:
+        key = table["key"]
+        if (not isinstance(key, list) or not key
+                or not all(isinstance(x, str) and x for x in key)
+                or len(set(key)) != len(key)):
+            raise DataRoomError(f"{symbol}: malformed record_tuple key")
     _text(table.get("row_model"), symbol + ".row_model")
     return table
 
@@ -106,13 +110,23 @@ def list_tables(project: Path):
     doc, ir, status = _backend(project, PROVIDER)
     result = {**_base(project), "status": status, "tables": []}
     if ir is not None:
-        result["tables"] = [
-            {"symbol": symbol, "row_model": table["row_model"], "key": table["key"],
-             "row_count": len(table["value"]), "total": table.get("total")}
-            for symbol, value in sorted(_constants(ir).items())
-            if isinstance(value, dict) and value.get("value_type") == "record_tuple"
-            for table in [_table(_constants(ir), symbol)]
-        ]
+        constants = _constants(ir)
+        for symbol, value in sorted(constants.items()):
+            if not isinstance(value, dict) or value.get("value_type") != "record_tuple":
+                continue
+            try:
+                table = _table(constants, symbol)
+            except DataRoomError as exc:
+                result["tables"].append({"symbol": symbol, "status": "invalid",
+                                         "error": str(exc)})
+                continue
+            result["tables"].append({
+                "symbol": symbol, "status": "listed", "row_model": table["row_model"],
+                "key": table.get("key"),
+                "key_status": "declared" if "key" in table else "absent",
+                "row_count": len(table["value"]), "total": table.get("total")})
+        if any(t["status"] == "invalid" for t in result["tables"]):
+            result["status"] = "partial"
     return result
 
 
@@ -155,8 +169,8 @@ def _resolve_ref(ref, catalog):
 def _source_refs(doc, catalog, artifact):
     refs = doc.get("source_refs")
     if not isinstance(refs, list):
-        return {"artifact": artifact, "status": "not_judged", "references": []}
-    return {"artifact": artifact, "status": "listed",
+        return {"artifact": artifact, "status": "not_judged", "scope": "closure", "references": []}
+    return {"artifact": artifact, "status": "listed", "scope": "closure",
             "references": [_resolve_ref(ref, catalog) for ref in refs]}
 
 
@@ -220,6 +234,7 @@ def open_table(project: Path, symbol: str):
     address = "rules.data_provider_backend.constants." + symbol
     return {**_base(project), "status": "listed", "symbol": symbol,
             "address": address, "provider": supplier, "table": table,
+            "key_status": "declared" if "key" in table else "absent",
             "row_model": model_data, "source_refs": refs,
             "consumers": consumers, "notes_mentions": mentions,
             "coverage": {"imports": import_status, "field_projection": fp_status,
@@ -236,7 +251,9 @@ def reconcile_tables(project: Path):
     result = {**_base(project), "lens": "field_projection_table_reconciliation",
               "status": "not_applicable" if status == "absent" else "not_judged",
               "reason": "field_projection closure " + status, "findings": [],
-              "consumer_coverage": "not_judged", "composition_coverage": "not_judged"}
+              "consumer_coverage": "not_judged", "composition_coverage": "not_judged",
+              "enum_membership": "not_judged",
+              "enum_membership_owner": "State 6 data check"}
     if ir is None:
         return result
     _, provider, provider_status = _backend(project, PROVIDER)
@@ -259,7 +276,7 @@ def reconcile_tables(project: Path):
     if len({c_pattern, carrier, reads_as}) != 3 or len({a_pattern, a_action, source}) != 3:
         raise DataRoomError("projection roles must refer to distinct columns")
     ct, at = _table(constants, c_symbol), _table(constants, a_symbol)
-    if ct["key"] != [c_pattern] or len(at["key"]) != 2 or set(at["key"]) != {a_action, a_pattern}:
+    if ct.get("key") != [c_pattern] or set(at.get("key", [])) != {a_action, a_pattern}:
         raise DataRoomError("unsupported field projection table keys")
     roots = _object(ir.get("roots"), "field_projection.roots")
     if not roots:
@@ -303,7 +320,7 @@ def reconcile_tables(project: Path):
                 "address": address(c_symbol), "row_key": {c_pattern: pattern},
                 "disposition": "unresolved"})
     result.update(status="findings" if findings else "no_structural_findings",
-                  reason="table membership only; not a proof of input coverage",
+                  reason="table membership only; enum membership belongs to State 6 data check; not a proof of input coverage",
                   tables={"codecs": c_symbol, "action_fields": a_symbol},
                   counts={"codec_rows": len(by_pattern), "action_rows": len(pairs),
                           "resolved_action_references": matched,
