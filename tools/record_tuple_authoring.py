@@ -145,17 +145,21 @@ def _projection_impact(case, before, after, symbol):
             return {"status": "invalid", "error": str(exc), "findings": []}
 
     previous, proposed = report(before), report(after)
+    comparable = previous["status"] != "invalid" and proposed["status"] != "invalid"
     old = {_digest(f): f for f in previous["findings"]}
     new = {_digest(f): f for f in proposed["findings"]}
-    added = [f for k, f in new.items() if k not in old]
-    removed = [f for k, f in old.items() if k not in new]
-    # A missing counterpart in the old declaration may be precisely what
-    # create repairs. Never present that invalid baseline as a clean result.
-    blocked = proposed["status"] == "invalid" or (
-        any(f["code"] == "action_field_without_codec" for f in added))
+    added = [f for k, f in new.items() if k not in old] if comparable else []
+    removed = [f for k, f in old.items() if k not in new] if comparable else []
+    # When a missing table is restored, there is no valid baseline. Do not
+    # describe the existing unresolved observations as newly introduced.
+    # Still refuse a missing codec in the proposed state: it cannot be
+    # established as pre-existing when comparison is unavailable.
+    blocked = proposed["status"] == "invalid" or any(
+        f["code"] == "action_field_without_codec"
+        for f in (added if comparable else proposed["findings"]))
     return {"status": "blocked" if blocked else "checked",
             "before": previous, "after": proposed, "added_findings": added,
-            "removed_findings": removed, "baseline_comparable": previous["status"] != "invalid"}
+            "removed_findings": removed, "baseline_comparable": comparable}
 
 
 def _plan(case, form):
