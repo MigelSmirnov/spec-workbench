@@ -1,0 +1,133 @@
+{
+ "open_points": [
+  {
+   "subject": "40_flows.md:`flow:create_and_correct_project` — owner form reading",
+   "kind": "missing call sites",
+   "text": "`module:owner_form_values` reads the values a form's fields give (M29).",
+   "question": "Which caller invokes `capability:owner_form_values.owner_form_values`, and at what point, for each owner submission in this flow: create, correct, and add a room?",
+   "options": [
+    "`module:owner_interface` invokes it before `perform_owner_operation` for every submission",
+    "`module:operations` invokes it after admission",
+    "Only create uses it; correction and adding a room obtain their values another way"
+   ],
+   "default_guess": "Have `module:owner_interface` invoke it before `perform_owner_operation` for every submitted form.",
+   "witness": {
+    "initial": "A project card is rendered with revision 3 and an owner add-room form is also available.",
+    "events": [
+     "The owner submits a correction with changed object values.",
+     "Later the owner submits an add-room form."
+    ],
+    "outcomes": [
+     "Both submissions are read through `owner_form_values` and passed to their named project capabilities.",
+     "Only the create step uses `owner_form_values`; correction and add-room are implemented with another implicit reader or cannot obtain their values."
+    ],
+    "observer": "The owner, through whether the correction and room creation use the submitted values"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:create_and_correct_project` — unreadable form outcome",
+   "kind": "unstated failure outcome",
+   "text": "`capability:owner_form_values.owner_form_values` reads the form's values (M29)",
+   "question": "When `owner_form_values` answers none because the create, correction, or add-room form cannot be read, which stage, refusal, and field failures does this flow produce?",
+   "options": [
+    "Hand no values to `operations`, which reports the applicable missing-value failures at stage (4)",
+    "Return a form-reading refusal before the project operation is attempted",
+    "Preserve field-level parse failures so `operations` can report every malformed or missing value at stage (4)"
+   ],
+   "default_guess": "Preserve field-level failures and have `operations` return them at stage (4).",
+   "witness": {
+    "initial": "An authenticated owner session has a valid CSRF value and a rendered project form.",
+    "events": [
+     "The owner submits the form with a field whose text cannot be read in its declared form."
+    ],
+    "outcomes": [
+     "The response names that field's stage-(4) form failure.",
+     "The whole form becomes none and the response instead reports fields as missing, or reports a generic unreadable-form refusal."
+    ],
+    "observer": "The owner"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:import_from_vps` — mapping form reading",
+   "kind": "operation ordered too late",
+   "text": "The mapping's and the step's forms hold the fields `capability:owner_form_fields.owner_form_fields` gives for their actions (M35), read back by `capability:owner_form_values.owner_form_values` (M29).",
+   "question": "Is `owner_form_values` called before step 2's `read_import_mapping` consumes the picks, names, aliases and Customer values, and who calls it?",
+   "options": [
+    "`owner_interface` calls it before every mapping request reaches `operations`",
+    "`operations` calls it before `read_import_mapping`",
+    "The call occurs only in step 3, after step 2 has already obtained the values by another mechanism"
+   ],
+   "default_guess": "Have `owner_interface` call it before the step-2 mapping operation.",
+   "witness": {
+    "initial": "A valid upload is kept in the owner's session.",
+    "events": [
+     "The owner submits picks, replacement names, aliases and Customer values.",
+     "`read_import_mapping` builds the mapping.",
+     "The confirmation step is requested."
+    ],
+    "outcomes": [
+     "The submitted fields are read by `owner_form_values` before the mapping is built, so the mapping reflects them.",
+     "The mapping is built before the only stated read-back in step 3, so another implicit reader supplies the values or the mapping lacks them."
+    ],
+    "observer": "The owner, in the mapping shown"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:import_from_vps` — confirmation form reading",
+   "kind": "missing call and handoff",
+   "text": "the binding the one the submitted form carries",
+   "question": "Who reads the confirmation form through `owner_form_values`, and how are its confirmation value, bound upload number and digest, picks, names, aliases and Customer values handed to `take_confirmation` and `confirm_import` before they are checked?",
+   "options": [
+    "`owner_interface` reads the submitted form and hands the constructed request and values to `operations`",
+    "`operations` invokes `owner_form_values` before `take_confirmation`",
+    "The confirmation reuses server-side values from the shown step and reads only the confirmation value from the submission"
+   ],
+   "default_guess": "Have `owner_interface` read the complete submitted form and pass it to `operations` before `take_confirmation`.",
+   "witness": {
+    "initial": "A clean mapping has produced a pending confirmation bound to upload number 1 and a set of picks.",
+    "events": [
+     "The owner submits the confirmation form carrying the pending value but changes one pick.",
+     "The confirmation binding is checked."
+    ],
+    "outcomes": [
+     "The changed pick is read from the form, the binding mismatch is detected, and the value is used up.",
+     "The submitted values are not read at the confirmation call site, so the stored binding is reused and the import is accepted."
+    ],
+    "observer": "The owner and the resulting store"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context — `owner_form_values` parsing contract",
+   "kind": "validation information loss",
+   "text": "each read as the row of the data provider's `OWNER_FORM_FIELDS` that names it, at the positions it writes, into the owner's request or its values as the row's carrier says, and the request and values made of them, or none when the form cannot be read",
+   "question": "How does `owner_form_values` represent an individual field whose text cannot be read as its `FormValueKind`, so that `operations` can still perform A02's field-specific checks and name every failure instead of confusing malformed, missing, and optional-absent values?",
+   "options": [
+    "Return a structured result containing the constructed values plus field-level read failures",
+    "Keep raw field text in the request until `operations` validates it",
+    "Return none for the whole form and define the exact refusal produced from that result"
+   ],
+   "default_guess": "Return the constructed request together with field-level read failures for `operations` to report at stage (4).",
+   "witness": {
+    "initial": "A project form has valid required fields and an optional whole-number field.",
+    "events": [
+     "The owner submits non-digit text in that optional whole-number field.",
+     "`owner_form_values` attempts to make the typed values.",
+     "`operations` performs the value checks."
+    ],
+    "outcomes": [
+     "The field is reported as outside its form at stage (4).",
+     "The unreadable field becomes absent, or the whole form becomes none, so the malformed optional value is silently cleared or produces unrelated missing-field failures."
+    ],
+    "observer": "The owner and, if accepted, the stored project"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"40_flows.md:`flow:create_and_correct_project` — owner form reading\",\"kind\":\"missing call sites\",\"text\":\"`module:owner_form_values` reads the values a form's fields give (M29).\",\"question\":\"Which caller invokes `capability:owner_form_values.owner_form_values`, and at what point, for each owner submission in this flow: create, correct, and add a room?\",\"options\":[\"`module:owner_interface` invokes it before `perform_owner_operation` for every submission\",\"`module:operations` invokes it after admission\",\"Only create uses it; correction and adding a room obtain their values another way\"],\"default_guess\":\"Have `module:owner_interface` invoke it before `perform_owner_operation` for every submitted form.\",\"witness\":{\"initial\":\"A project card is rendered with revision 3 and an owner add-room form is also available.\",\"events\":[\"The owner submits a correction with changed object values.\",\"Later the owner submits an add-room form.\"],\"outcomes\":[\"Both submissions are read through `owner_form_values` and passed to their named project capabilities.\",\"Only the create step uses `owner_form_values`; correction and add-room are implemented with another implicit reader or cannot obtain their values.\"],\"observer\":\"The owner, through whether the correction and room creation use the submitted values\"}},{\"subject\":\"40_flows.md:`flow:create_and_correct_project` — unreadable form outcome\",\"kind\":\"unstated failure outcome\",\"text\":\"`capability:owner_form_values.owner_form_values` reads the form's values (M29)\",\"question\":\"When `owner_form_values` answers none because the create, correction, or add-room form cannot be read, which stage, refusal, and field failures does this flow produce?\",\"options\":[\"Hand no values to `operations`, which reports the applicable missing-value failures at stage (4)\",\"Return a form-reading refusal before the project operation is attempted\",\"Preserve field-level parse failures so `operations` can report every malformed or missing value at stage (4)\"],\"default_guess\":\"Preserve field-level failures and have `operations` return them at stage (4).\",\"witness\":{\"initial\":\"An authenticated owner session has a valid CSRF value and a rendered project form.\",\"events\":[\"The owner submits the form with a field whose text cannot be read in its declared form.\"],\"outcomes\":[\"The response names that field's stage-(4) form failure.\",\"The whole form becomes none and the response instead reports fields as missing, or reports a generic unreadable-form refusal.\"],\"observer\":\"The owner\"}},{\"subject\":\"40_flows.md:`flow:import_from_vps` — mapping form reading\",\"kind\":\"operation ordered too late\",\"text\":\"The mapping's and the step's forms hold the fields `capability:owner_form_fields.owner_form_fields` gives for their actions (M35), read back by `capability:owner_form_values.owner_form_values` (M29).\",\"question\":\"Is `owner_form_values` called before step 2's `read_import_mapping` consumes the picks, names, aliases and Customer values, and who calls it?\",\"options\":[\"`owner_interface` calls it before every mapping request reaches `operations`\",\"`operations` calls it before `read_import_mapping`\",\"The call occurs only in step 3, after step 2 has already obtained the values by another mechanism\"],\"default_guess\":\"Have `owner_interface` call it before the step-2 mapping operation.\",\"witness\":{\"initial\":\"A valid upload is kept in the owner's session.\",\"events\":[\"The owner submits picks, replacement names, aliases and Customer values.\",\"`read_import_mapping` builds the mapping.\",\"The confirmation step is requested.\"],\"outcomes\":[\"The submitted fields are read by `owner_form_values` before the mapping is built, so the mapping reflects them.\",\"The mapping is built before the only stated read-back in step 3, so another implicit reader supplies the values or the mapping lacks them.\"],\"observer\":\"The owner, in the mapping shown\"}},{\"subject\":\"40_flows.md:`flow:import_from_vps` — confirmation form reading\",\"kind\":\"missing call and handoff\",\"text\":\"the binding the one the submitted form carries\",\"question\":\"Who reads the confirmation form through `owner_form_values`, and how are its confirmation value, bound upload number and digest, picks, names, aliases and Customer values handed to `take_confirmation` and `confirm_import` before they are checked?\",\"options\":[\"`owner_interface` reads the submitted form and hands the constructed request and values to `operations`\",\"`operations` invokes `owner_form_values` before `take_confirmation`\",\"The confirmation reuses server-side values from the shown step and reads only the confirmation value from the submission\"],\"default_guess\":\"Have `owner_interface` read the complete submitted form and pass it to `operations` before `take_confirmation`.\",\"witness\":{\"initial\":\"A clean mapping has produced a pending confirmation bound to upload number 1 and a set of picks.\",\"events\":[\"The owner submits the confirmation form carrying the pending value but changes one pick.\",\"The confirmation binding is checked.\"],\"outcomes\":[\"The changed pick is read from the form, the binding mismatch is detected, and the value is used up.\",\"The submitted values are not read at the confirmation call site, so the stored binding is reused and the import is accepted.\"],\"observer\":\"The owner and the resulting store\"}},{\"subject\":\"context — `owner_form_values` parsing contract\",\"kind\":\"validation information loss\",\"text\":\"each read as the row of the data provider's `OWNER_FORM_FIELDS` that names it, at the positions it writes, into the owner's request or its values as the row's carrier says, and the request and values made of them, or none when the form cannot be read\",\"question\":\"How does `owner_form_values` represent an individual field whose text cannot be read as its `FormValueKind`, so that `operations` can still perform A02's field-specific checks and name every failure instead of confusing malformed, missing, and optional-absent values?\",\"options\":[\"Return a structured result containing the constructed values plus field-level read failures\",\"Keep raw field text in the request until `operations` validates it\",\"Return none for the whole form and define the exact refusal produced from that result\"],\"default_guess\":\"Return the constructed request together with field-level read failures for `operations` to report at stage (4).\",\"witness\":{\"initial\":\"A project form has valid required fields and an optional whole-number field.\",\"events\":[\"The owner submits non-digit text in that optional whole-number field.\",\"`owner_form_values` attempts to make the typed values.\",\"`operations` performs the value checks.\"],\"outcomes\":[\"The field is reported as outside its form at stage (4).\",\"The unreadable field becomes absent, or the whole form becomes none, so the malformed optional value is silently cleared or produces unrelated missing-field failures.\"],\"observer\":\"The owner and, if accepted, the stored project\"}}]}",
+ "set_aside": []
+}

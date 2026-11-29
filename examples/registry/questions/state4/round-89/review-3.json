@@ -1,0 +1,132 @@
+{
+ "open_points": [
+  {
+   "unit": "40_flows.md:`flow:create_and_correct_project`",
+   "subject": "steps 4 and 5 form-value reading",
+   "kind": "missing operation",
+   "text": "`module:owner_form_values` reads the values a form's fields give (M29).",
+   "question": "For the correction form and the owner's add-room form, when and by which named capability are their submitted fields read and handed to `correct_project` or `add_room`?",
+   "options": [
+    "`capability:owner_form_values.owner_form_values` runs before each operation, as it does for Create",
+    "Only Create uses `owner_form_values`; the owner interface or operations reconstructs the other values itself",
+    "The correction and add-room steps receive already-built values through an unstated mechanism"
+   ],
+   "default_guess": "Call `capability:owner_form_values.owner_form_values` before both owner operations and pass its request and values onward.",
+   "witness": {
+    "initial": "An active project exists and the owner has a valid session, a correction form, and an add-room form.",
+    "events": [
+     "The owner submits a correction with a changed display name.",
+     "The owner submits the add-room form with a valid room name and request id."
+    ],
+    "outcomes": [
+     "An implementation applies `owner_form_values` to both forms, so the correction and room creation are attempted with the submitted values.",
+     "An implementation follows the enumerated steps literally, where only Create names `owner_form_values`, so the later operations receive no reconstructed form values or reconstruct them independently."
+    ],
+    "observer": "The owner sees accepted changes in one implementation and refusals or differently interpreted values in the other."
+   }
+  },
+  {
+   "unit": "40_flows.md:`flow:create_and_correct_project`",
+   "subject": "create form reading failure",
+   "kind": "unstated failure outcome",
+   "text": "`capability:owner_form_values.owner_form_values` reads the form's values (M29); `capability:operations.perform_owner_operation` admits the request",
+   "question": "What happens when `owner_form_values` answers none because the create form cannot be read: is the operation called, which request and values does it receive, and what refusal or answer results?",
+   "options": [
+    "Call `perform_owner_operation` with no values and let the ordinary stage checks report missing values",
+    "Refuse immediately as an unreadable form with a specified stage and failure",
+    "Do not call `perform_owner_operation` and let the owner interface produce a transport-level answer"
+   ],
+   "default_guess": "Call `perform_owner_operation` with the routed action but no request values, and let the normal staged checks produce the applicable missing-value failures.",
+   "witness": {
+    "initial": "The owner has a valid session and submits a create form whose decoded fields cannot be assembled into the request and values expected by `owner_form_values`.",
+    "events": [
+     "`owner_form_values` returns none.",
+     "The owner interface must answer the submission."
+    ],
+    "outcomes": [
+     "The request continues to `operations` with no values and is refused by ordinary value checks.",
+     "The form-reading failure stops the flow before `operations`, producing a distinct unreadable-form refusal or interface answer."
+    ],
+    "observer": "The owner sees a different refusal, stage, and set of failures."
+   }
+  },
+  {
+   "unit": "40_flows.md:`flow:import_from_vps`",
+   "subject": "upload form value reading",
+   "kind": "missing operation",
+   "text": "`module:owner_interface` serves the upload, the mapping and the confirmation pages, each form's fields those `module:owner_form_fields` gives (M35) and their values those `module:owner_form_values` reads (M29).",
+   "question": "Which fields of the multipart upload form are read by `owner_form_values`, when is that capability called, and how are its result and `upload_framing`'s CSRF/file result combined before `perform_owner_operation`?",
+   "options": [
+    "`owner_form_values` reads only the M29/M35 fields after `upload_framing` extracts the CSRF value and file stream",
+    "`owner_form_values` also reads the CSRF field from the multipart head",
+    "The upload has no M29/M35 fields, so the new statement is vacuous for Upload and only `upload_framing` runs"
+   ],
+   "default_guess": "Treat CSRF and the file stream as owned exclusively by `upload_framing`; call `owner_form_values` only if the upload action has additional M29/M35 fields.",
+   "witness": {
+    "initial": "The owner submits a valid multipart upload containing the CSRF part and file part.",
+    "events": [
+     "`upload_framing.read_upload_head` extracts the CSRF value and frames the file stream.",
+     "The upload step must construct the owner request passed to `perform_owner_operation`."
+    ],
+    "outcomes": [
+     "One implementation treats the upload as having no generic owner-form values and proceeds using only the framing result.",
+     "Another implementation requires `owner_form_values` to read the upload form as the new Boundary sentence says, and refuses or duplicates interpretation when it cannot read the multipart-owned fields."
+    ],
+    "observer": "The owner sees the same upload accepted in one implementation and refused in the other."
+   }
+  },
+  {
+   "unit": "40_flows.md:`flow:import_from_vps`",
+   "subject": "mapping form reading order and failure",
+   "kind": "unstated failure outcome",
+   "text": "The mapping's and the step's forms hold the fields `capability:owner_form_fields.owner_form_fields` gives for their actions (M35), read back by `capability:owner_form_values.owner_form_values` (M29).",
+   "question": "Before `read_import_mapping` processes picks, names, aliases and Customer values, what happens if `owner_form_values` cannot assemble the mapping form and answers none?",
+   "options": [
+    "Call `read_import_mapping` with no values and return a mapping that reports the resulting missing values",
+    "Refuse the mapping request as an unreadable form",
+    "Keep or reuse values from the previously shown mapping"
+   ],
+   "default_guess": "Pass no values to the normal mapping operation, which should answer a mapping showing every applicable missing value and no confirmation step.",
+   "witness": {
+    "initial": "A file is kept in the owner's valid session, and the owner submits a mapping form whose fields cannot be assembled by `owner_form_values`.",
+    "events": [
+     "`owner_form_values` returns none.",
+     "The flow must either call or skip `read_import_mapping`."
+    ],
+    "outcomes": [
+     "The mapping operation runs with absent inputs and answers a mapping showing missing values, without making a confirmation value.",
+     "The request is refused before mapping, or previous mapping values are reused."
+    ],
+    "observer": "The owner sees either a mapping page, a refusal, or stale values."
+   }
+  },
+  {
+   "unit": "40_flows.md:`flow:import_from_vps`",
+   "subject": "confirmation form reading failure",
+   "kind": "unstated failure outcome",
+   "text": "the step's forms hold the fields `capability:owner_form_fields.owner_form_fields` gives for their actions (M35), read back by `capability:owner_form_values.owner_form_values` (M29).",
+   "question": "If the submitted confirmation form cannot be read and `owner_form_values` returns none, does the request reach `take_confirmation`, is the pending confirmation consumed or preserved, and which failure is answered?",
+   "options": [
+    "Treat the confirmation value as absent; `take_confirmation` refuses it and preserves a still-valid pending value",
+    "Treat the form as unreadable before `take_confirmation`; preserve the pending value and return a distinct refusal",
+    "Treat the submission as carrying the pending value but missing bound inputs; consume it as a binding mismatch"
+   ],
+   "default_guess": "Treat all unreadable fields as absent; the submission does not carry an equal confirmation value, so it is refused at stage 1 and the still-valid pending confirmation remains.",
+   "witness": {
+    "initial": "The owner has a kept upload and a valid pending import confirmation.",
+    "events": [
+     "The owner submits a form that routes to Confirm but cannot be assembled by `owner_form_values`.",
+     "The session still holds the pending confirmation before the submission is interpreted."
+    ],
+    "outcomes": [
+     "The confirmation is treated as absent or different, so the request is refused and the pending value remains usable.",
+     "The routing or multipart decoder has already exposed the confirmation value, so it is treated as carried, consumed, and the submission is refused for missing or mismatched bound inputs."
+    ],
+    "observer": "The owner sees whether the same confirmation step can be submitted again or must be shown again."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"40_flows.md:`flow:create_and_correct_project`\",\"subject\":\"steps 4 and 5 form-value reading\",\"kind\":\"missing operation\",\"text\":\"`module:owner_form_values` reads the values a form's fields give (M29).\",\"question\":\"For the correction form and the owner's add-room form, when and by which named capability are their submitted fields read and handed to `correct_project` or `add_room`?\",\"options\":[\"`capability:owner_form_values.owner_form_values` runs before each operation, as it does for Create\",\"Only Create uses `owner_form_values`; the owner interface or operations reconstructs the other values itself\",\"The correction and add-room steps receive already-built values through an unstated mechanism\"],\"default_guess\":\"Call `capability:owner_form_values.owner_form_values` before both owner operations and pass its request and values onward.\",\"witness\":{\"initial\":\"An active project exists and the owner has a valid session, a correction form, and an add-room form.\",\"events\":[\"The owner submits a correction with a changed display name.\",\"The owner submits the add-room form with a valid room name and request id.\"],\"outcomes\":[\"An implementation applies `owner_form_values` to both forms, so the correction and room creation are attempted with the submitted values.\",\"An implementation follows the enumerated steps literally, where only Create names `owner_form_values`, so the later operations receive no reconstructed form values or reconstruct them independently.\"],\"observer\":\"The owner sees accepted changes in one implementation and refusals or differently interpreted values in the other.\"}},{\"unit\":\"40_flows.md:`flow:create_and_correct_project`\",\"subject\":\"create form reading failure\",\"kind\":\"unstated failure outcome\",\"text\":\"`capability:owner_form_values.owner_form_values` reads the form's values (M29); `capability:operations.perform_owner_operation` admits the request\",\"question\":\"What happens when `owner_form_values` answers none because the create form cannot be read: is the operation called, which request and values does it receive, and what refusal or answer results?\",\"options\":[\"Call `perform_owner_operation` with no values and let the ordinary stage checks report missing values\",\"Refuse immediately as an unreadable form with a specified stage and failure\",\"Do not call `perform_owner_operation` and let the owner interface produce a transport-level answer\"],\"default_guess\":\"Call `perform_owner_operation` with the routed action but no request values, and let the normal staged checks produce the applicable missing-value failures.\",\"witness\":{\"initial\":\"The owner has a valid session and submits a create form whose decoded fields cannot be assembled into the request and values expected by `owner_form_values`.\",\"events\":[\"`owner_form_values` returns none.\",\"The owner interface must answer the submission.\"],\"outcomes\":[\"The request continues to `operations` with no values and is refused by ordinary value checks.\",\"The form-reading failure stops the flow before `operations`, producing a distinct unreadable-form refusal or interface answer.\"],\"observer\":\"The owner sees a different refusal, stage, and set of failures.\"}},{\"unit\":\"40_flows.md:`flow:import_from_vps`\",\"subject\":\"upload form value reading\",\"kind\":\"missing operation\",\"text\":\"`module:owner_interface` serves the upload, the mapping and the confirmation pages, each form's fields those `module:owner_form_fields` gives (M35) and their values those `module:owner_form_values` reads (M29).\",\"question\":\"Which fields of the multipart upload form are read by `owner_form_values`, when is that capability called, and how are its result and `upload_framing`'s CSRF/file result combined before `perform_owner_operation`?\",\"options\":[\"`owner_form_values` reads only the M29/M35 fields after `upload_framing` extracts the CSRF value and file stream\",\"`owner_form_values` also reads the CSRF field from the multipart head\",\"The upload has no M29/M35 fields, so the new statement is vacuous for Upload and only `upload_framing` runs\"],\"default_guess\":\"Treat CSRF and the file stream as owned exclusively by `upload_framing`; call `owner_form_values` only if the upload action has additional M29/M35 fields.\",\"witness\":{\"initial\":\"The owner submits a valid multipart upload containing the CSRF part and file part.\",\"events\":[\"`upload_framing.read_upload_head` extracts the CSRF value and frames the file stream.\",\"The upload step must construct the owner request passed to `perform_owner_operation`.\"],\"outcomes\":[\"One implementation treats the upload as having no generic owner-form values and proceeds using only the framing result.\",\"Another implementation requires `owner_form_values` to read the upload form as the new Boundary sentence says, and refuses or duplicates interpretation when it cannot read the multipart-owned fields.\"],\"observer\":\"The owner sees the same upload accepted in one implementation and refused in the other.\"}},{\"unit\":\"40_flows.md:`flow:import_from_vps`\",\"subject\":\"mapping form reading order and failure\",\"kind\":\"unstated failure outcome\",\"text\":\"The mapping's and the step's forms hold the fields `capability:owner_form_fields.owner_form_fields` gives for their actions (M35), read back by `capability:owner_form_values.owner_form_values` (M29).\",\"question\":\"Before `read_import_mapping` processes picks, names, aliases and Customer values, what happens if `owner_form_values` cannot assemble the mapping form and answers none?\",\"options\":[\"Call `read_import_mapping` with no values and return a mapping that reports the resulting missing values\",\"Refuse the mapping request as an unreadable form\",\"Keep or reuse values from the previously shown mapping\"],\"default_guess\":\"Pass no values to the normal mapping operation, which should answer a mapping showing every applicable missing value and no confirmation step.\",\"witness\":{\"initial\":\"A file is kept in the owner's valid session, and the owner submits a mapping form whose fields cannot be assembled by `owner_form_values`.\",\"events\":[\"`owner_form_values` returns none.\",\"The flow must either call or skip `read_import_mapping`.\"],\"outcomes\":[\"The mapping operation runs with absent inputs and answers a mapping showing missing values, without making a confirmation value.\",\"The request is refused before mapping, or previous mapping values are reused.\"],\"observer\":\"The owner sees either a mapping page, a refusal, or stale values.\"}},{\"unit\":\"40_flows.md:`flow:import_from_vps`\",\"subject\":\"confirmation form reading failure\",\"kind\":\"unstated failure outcome\",\"text\":\"the step's forms hold the fields `capability:owner_form_fields.owner_form_fields` gives for their actions (M35), read back by `capability:owner_form_values.owner_form_values` (M29).\",\"question\":\"If the submitted confirmation form cannot be read and `owner_form_values` returns none, does the request reach `take_confirmation`, is the pending confirmation consumed or preserved, and which failure is answered?\",\"options\":[\"Treat the confirmation value as absent; `take_confirmation` refuses it and preserves a still-valid pending value\",\"Treat the form as unreadable before `take_confirmation`; preserve the pending value and return a distinct refusal\",\"Treat the submission as carrying the pending value but missing bound inputs; consume it as a binding mismatch\"],\"default_guess\":\"Treat all unreadable fields as absent; the submission does not carry an equal confirmation value, so it is refused at stage 1 and the still-valid pending confirmation remains.\",\"witness\":{\"initial\":\"The owner has a kept upload and a valid pending import confirmation.\",\"events\":[\"The owner submits a form that routes to Confirm but cannot be assembled by `owner_form_values`.\",\"The session still holds the pending confirmation before the submission is interpreted.\"],\"outcomes\":[\"The confirmation is treated as absent or different, so the request is refused and the pending value remains usable.\",\"The routing or multipart decoder has already exposed the confirmation value, so it is treated as carried, consumed, and the submission is refused for missing or mismatched bound inputs.\"],\"observer\":\"The owner sees whether the same confirmation step can be submitted again or must be shown again.\"}}]}",
+ "set_aside": []
+}

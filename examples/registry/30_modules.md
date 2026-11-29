@@ -678,9 +678,9 @@ classes; for A13 rule 6, the fields of a confirmation's inputs in their
 declared order, which `owner_sessions` binds; for A19 rule 1, the fields of
 each model whose values `owner_interface` renders. It serves in the same way
 the walks of two State 3 decisions that no State 2 decision states:
-`service_api`'s wire format (owner, 2026-11-17) and `owner_interface`'s
-reading of a request by the paths of the owner form table (owner,
-2026-11-25); it owns no rule of either.
+`service_api`'s wire format (owner, 2026-11-17) and `owner_form_fields`'
+walk of a form's values by the paths of the owner form table (owner,
+2026-11-29); it owns no rule of either.
 
 ### Knows
 
@@ -1605,7 +1605,7 @@ member it renders as the sign-in page;
 each control's form holds; `owner_form_values`, for `owner_form_values`, the
 request and values a form's fields give; `random_values`, for `mint_identity`, a create
 form's request id; `model_fields`, for `model_items`, by which it reads a
-model's fields when it renders a page or builds a request's values; `given_values`; `upload_framing`, for `read_upload_head` and
+model's fields when it renders a page; `given_values`; `upload_framing`, for `read_upload_head` and
 `MultipartFileBody`; `owner_sessions`, for `give_session_csrf`;
 `operations`, for `perform_owner_operation`.
 
