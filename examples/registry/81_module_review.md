@@ -1369,6 +1369,20 @@ values: a GrantAnswer with empty project_id and make_active false, for the
 owner to give; owner_interface creates GrantAnswer (65_imports). Rounds 49
 (imports) and 50 clear. Packet re-read: owner_interface, one clause, PASS.
 
+## 2026-11-29: owner_form_values reads the owner's forms
+
+Route B 20261129_214309 failed 105 checks: the generated _read_owner_request
+took every given request field as a repeat and refused every sign-in. The
+form's reading moved to owner_form_values, emitted by the Factory's
+form_reading emitter (code-factory #287, spec-workbench #228) from
+70_form_reading_closure.json; _read_owner_request decodes the body or query
+and hands the fields to it. Rounds: State 3 117–121, State 4 89–91, State 5
+92–93, State 7 51. Packets re-read: owner_interface (request notes, Knows),
+given_values (read_digits_text callers), models (FormPair, OwnerFormRequest,
+OwnerFormReading), PASS; the others re-hashed, their own text unchanged
+(the module order line and two flows changed). owner_form_values is emitted
+and has no packet, as owner_form_fields.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
