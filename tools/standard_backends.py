@@ -322,6 +322,16 @@ STANDARD_BACKENDS = (
         rule_key="record_construction_backend",
         scope_mapping_path=("constructions",),
     ),
+    # a form's fields for an action, walked over two declared tables (Factory
+    # tools/generate_field_projection_draft.py): the module owns exactly the
+    # one projection function it is wired to, which is emitted
+    StandardBackend(
+        id="field_projection",
+        closure_file="70_field_projection_closure.json",
+        closure_schema="spec_workbench_field_projection_backend_closure.v1",
+        rule_key="field_projection_backend",
+        function_wiring_key="function",
+    ),
     # the unit of work over the persistence_backend repositories (§6.12): its
     # classes and every contract they declare are emitted, in up to two modules
     StandardBackend(

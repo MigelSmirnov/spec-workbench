@@ -644,3 +644,39 @@ def test_standard_612_form_equals_the_factory_generator_constants() -> None:
     assert frozen("BOOTSTRAP_KEYS") == set(form["bootstrap_store"])
     assert literal("UNIT_OF_WORK_TRANSACTION") == form["transaction"]
     assert literal("BOOTSTRAP_TRANSACTION") == form["bootstrap_store"]["transaction"]
+
+
+_FIELD_PROJECTION = {
+    "kind": "field_projection_backend",
+    "schema_version": 1,
+    "backend": {"emitter": "python_field_projection_v1"},
+    "wiring": {"module": "form_fields", "function": "form_fields", "models_module": "app.models",
+               "data_provider_module": "app.data_provider",
+               "record_items": {"module": "app.model_fields", "function": "model_items"}},
+    "codecs": {"constant": "CODECS", "pattern": "name", "carrier": "carrier", "reads_as": "reads_as"},
+    "action_fields": {"constant": "ACTION_FIELDS", "action": "action", "pattern": "field", "source": "source"},
+    "path": {"separator": "SEPARATOR", "marker": "MARK"},
+    "roots": {"values": "values", "request": "request"},
+    "result": "FormFieldValue",
+}
+
+
+def test_field_projection_owns_its_one_function(tmp_path: Path) -> None:
+    project = tmp_path / "forms"
+    project.mkdir()
+    (project / "70_field_projection_closure.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_field_projection_backend_closure.v1",
+        "status": "closed",
+        "backend_ir": _FIELD_PROJECTION,
+    }), encoding="utf-8")
+    (project / "global_spec.json").write_text(
+        json.dumps({"rules": {"field_projection_backend": _FIELD_PROJECTION}}), encoding="utf-8"
+    )
+    backend = next(item for item in deterministic_backends(project) if item.id == "field_projection")
+    assert backend.deterministic_method_scopes(project) == {"form_fields"}
+    assert backend.module_slice(project, "form_fields") == {
+        "enabled": True,
+        "backend_ir": _FIELD_PROJECTION,
+        "deterministic_method_scopes": ["form_fields"],
+    }
+    assert backend.module_slice(project, "owner_interface") is None
