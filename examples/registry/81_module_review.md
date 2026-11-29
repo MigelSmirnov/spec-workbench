@@ -1257,6 +1257,39 @@ re-read, PASS (`_confirmation_inputs` already reads `import_choices` and
 `erase_before` from the values); `owner_interface` by the names and the
 note, re-read, PASS. No other packet changed.
 
+## 2026-11-29: an owner action's form holds the fields OWNER_ACTION_FIELDS names
+
+The release of 9cb7ef1d (OTK 20261129_104335 PASS) offered the owner no field
+to give but the sign-in credential and a room's name: `_render_owner_page`'s
+notes said which controls a page offers and that a form carries what it
+renders, and nothing said which fields of `OwnerValues` an action's form holds
+or who gives each, so the candidate carried every value it wrote and offered
+none. M35 `OwnerActionField` and the data provider's `OWNER_ACTION_FIELDS`
+(68 rows keyed by action and field, equal to the pairs the owner operations'
+orchestration notes read, plus the sign-in credential) now say it, with
+`OwnerFormSource` (owner, page) (b35162a9, 14da0bd8, 8b0a9916, e6429457);
+`_render_owner_page` writes each control's fields by the table, an owner's
+field as one the owner types or picks and a page's as one it does not change,
+takes a shown value by a FIELD_PROJECTION note (the ProjectCard and its
+object_facts, the CustomerDetail, the mapping's project or customer at the
+field's position), offers the import's take-all, take-one and drop-a-pick
+controls so a tuple never has a gap, and a TEST_EVIDENCE note walks Customer,
+project, correction and a two-project import through the pages (975aa157).
+Rounds closed: State 1 r77, 2 r153, 3 r114, 4 r87, 5 r88, 7 r41 (no topic).
+
+Packets changed: `models` by OwnerFormSource and OwnerActionField, emitted by
+the models producer, re-read, PASS; `data_provider` by OWNER_ACTION_FIELDS,
+emitted, re-read, PASS; `owner_interface` by the table, the enum and the
+notes, re-read, PASS: every name the notes use is in its packet
+(OWNER_ACTION_FIELDS, OwnerFormSource, FormValueKind, CONFIRMED_OWNER_ACTIONS,
+ProjectCard.object_facts, Object.floor_area_m2, CustomerDetail,
+ImportMappingAnswer), the row model reaching it through data_provider's
+dependency as OwnerActionControl's does. Twelve packets — upload_framing,
+store_persistence, store, audit_log, owner_sessions, customers, projects,
+artifact_pointers, agent_sessions, migration_import, operations,
+instance_lifecycle — differ from their slices of 404ad825 by State 1 line
+numbers and assembled note indices alone, compared field by field; re-hashed.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
