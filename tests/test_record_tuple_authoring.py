@@ -188,3 +188,104 @@ def test_cli_single_entry(case, tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["status"] == "applied"
     assert cli.main([str(case), "open", "ROUTES"]) == 0
     assert json.loads(capsys.readouterr().out)["table"]["value"] == [row()]
+
+
+PINNED = Path(__file__).parent / "fixtures" / "data_room" / "pinned_tables.json"
+
+
+def registry_fixture(tmp_path, name):
+    data = json.loads(PINNED.read_text(encoding="utf-8"))["snapshots"][name]
+    root = tmp_path / name
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    provider = data["provider"]
+    provider["backend_ir"]["backend"] = {"emitter": "python_constant_data_v1"}
+    write(root / tables.DATA_PROVIDER_CLOSURE, provider)
+    write(root / "70_field_projection_closure.json", data["projection"])
+    write(root / "60_model_closure_domain.json", {
+        "schema_version": "spec_workbench_model_closure.v1", "status": "closed",
+        "models": data["models"]})
+    (root / "01_models.md").write_text(data["model_source_excerpt"], encoding="utf-8")
+    return root
+
+
+def registry_add(root, row):
+    form = author.template(root, author.ADD, "OWNER_ACTION_FIELDS")
+    form.update(rows=[row], source_refs=["01_models.md M35"], basis="M35 supplies this row.")
+    return form
+
+
+def test_real_registry_fix_and_missing_codec_refusal(tmp_path):
+    root = registry_fixture(tmp_path, "registry_before")
+    original = contents(root)
+    invalid = registry_add(root, {"action": "sign_out", "field": "not_a_codec", "source": "page"})
+    preview = author.preview(root, invalid)
+    assert preview["status"] == "blocked"
+    assert "approval_digest" not in preview
+    assert [f["code"] for f in preview["projection_reconciliation"]["added_findings"]] == [
+        "action_field_without_codec"]
+    with pytest.raises(ValueError, match="blocked by projection reconciliation"):
+        author.apply(root, invalid, "anything")
+    assert contents(root) == original
+    form = registry_add(root, {"action": "show_confirmation", "field": "confirm_action", "source": "page"})
+    preview = author.preview(root, form)
+    impact = preview["projection_reconciliation"]
+    assert impact["status"] == "checked" and not impact["added_findings"]
+    assert [f["pattern"] for f in impact["removed_findings"]] == ["confirm_action"]
+    assert preview["row_order"] == "append_only"
+    assert author.apply(root, form, preview["approval_digest"])["status"] == "applied"
+    after = cli.open_table(root, "OWNER_ACTION_FIELDS")["table"]
+    expected = json.loads(PINNED.read_text())["snapshots"]["registry_after"]["provider"]["backend_ir"]["constants"]["OWNER_ACTION_FIELDS"]
+    assert after["key"] == expected["key"]
+    assert sorted(after["value"], key=lambda row: (row["action"], row["field"])) == sorted(
+        expected["value"], key=lambda row: (row["action"], row["field"]))
+    assert after["value"][-1] == form["rows"][0]
+    assert {f["pattern"] for f in cli.reconcile_tables(root)["findings"]} == {
+        "stated_version", "confirmation_value"}
+
+
+def test_real_registry_create_round_trip(tmp_path):
+    root = registry_fixture(tmp_path, "registry_after")
+    path = root / tables.DATA_PROVIDER_CLOSURE
+    provider = tables.read(path)
+    expected = provider["backend_ir"]["constants"].pop("OWNER_ACTION_FIELDS")
+    write(path, provider)
+    form = author.template(root, author.CREATE, "OWNER_ACTION_FIELDS",
+                           row_model=expected["row_model"], key=expected["key"])
+    form.update(rows=expected["value"], source_refs=["01_models.md M35"], basis="M35 table.")
+    preview = author.preview(root, form)
+    assert preview["status"] == "preview"
+    assert preview["projection_reconciliation"]["before"]["status"] == "invalid"
+    assert preview["projection_reconciliation"]["baseline_comparable"] is False
+    assert author.apply(root, form, preview["approval_digest"])["status"] == "applied"
+    assert tables.read(path)["backend_ir"]["constants"]["OWNER_ACTION_FIELDS"] == expected
+
+
+def test_existing_unsupported_source_requires_attestation(case):
+    p = case / tables.DATA_PROVIDER_CLOSURE
+    doc = tables.read(p)
+    ref = "owner: accepted routing rule"
+    doc["source_refs"].append(ref)
+    write(p, doc)
+    form = {**create_form(case), "source_refs": [ref]}
+    with pytest.raises(ValueError, match="source_refs"):
+        author.preview(case, form)
+    form["source_attestations"] = {ref: "I checked the accepted owner rule."}
+    report = author.preview(case, form)
+    assert report["source_refs"][0]["status"] == "unsupported"
+    assert report["source_refs"][0]["evidence_status"] == "author_attested_not_machine_resolved"
+    for bad_ref in ("decision:A99", "owner: invented reference"):
+        bad = {**form, "source_refs": [bad_ref], "source_attestations": {bad_ref: "Claimed"}}
+        with pytest.raises(ValueError, match="source_refs"):
+            author.preview(case, bad)
+    assert author.apply(case, form, report["approval_digest"])["status"] == "applied"
+
+
+def test_same_basis_is_not_appended_again(case):
+    form = create_form(case)
+    perform(case, form)
+    path = case / tables.DATA_PROVIDER_CLOSURE
+    rationale = tables.read(path)["rationale"]
+    extra = add_form(case, [row("read", "new")])
+    extra["basis"] = form["basis"]
+    assert perform(case, extra)["status"] == "applied"
+    assert tables.read(path)["rationale"] == rationale
