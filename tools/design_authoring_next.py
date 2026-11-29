@@ -322,7 +322,7 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             # one round per change: the text did not change, the author disposes of the topics
             command = ["python", "tools/design_questions.py", "dispose", project_text, "--state", str(state),
                        "--topic", "<id>", "--fixed|--carried|--accepted", "..."]
-        return _result(
+        result = _result(
             sequence=sequence, project=project, project_text=project_text,
             phase=phase["id"], blocked=True,
             reason=(f"State {state} is not closed by its question rounds on its current texts: {status['reason']}. "
@@ -340,6 +340,8 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             },
             question_round=shlex.join(command),
         )
+        result["action"] = {"tool": command[1], "args": command[2:], "command": shlex.join(command)}
+        return result
     return None
 
 
