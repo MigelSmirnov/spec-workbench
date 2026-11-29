@@ -256,6 +256,9 @@ def test_real_registry_create_round_trip(tmp_path):
     assert preview["status"] == "preview"
     assert preview["projection_reconciliation"]["before"]["status"] == "invalid"
     assert preview["projection_reconciliation"]["baseline_comparable"] is False
+    assert preview["projection_reconciliation"]["added_findings"] == []
+    assert preview["projection_reconciliation"]["removed_findings"] == []
+    assert {f["pattern"] for f in preview["projection_reconciliation"]["after"]["findings"]} == {"stated_version", "confirmation_value"}
     assert author.apply(root, form, preview["approval_digest"])["status"] == "applied"
     assert tables.read(path)["backend_ir"]["constants"]["OWNER_ACTION_FIELDS"] == expected
 
