@@ -363,9 +363,9 @@ def main(argv=None):
         parser.error("row-model, key and total are specified only for create")
     if args.operation == "apply":
         if not args.approve:
-            parser.error("apply requires --approve with the preview digest")
+            parser.error("apply requires --preview-digest (or --approve) with the preview digest")
     elif args.approve:
-        parser.error("--approve is for apply only")
+        parser.error("--preview-digest (or --approve) is for apply only")
     try:
         if args.operation == "list":
             report = list_tables(args.project)
