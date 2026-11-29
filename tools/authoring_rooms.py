@@ -235,7 +235,8 @@ def run_local(worktree, project, action, argv, origin=None):
     elif action == "next":
         if argv:
             raise LocalRoomError("next takes no arguments")
-        payload = {"workspace": workspace.describe(), "authoring": local_next(workspace)}
+        payload = {"workspace": workspace.describe(), "authoring": local_next(workspace),
+                   "rooms": _command(workspace, "rooms")}
     elif action == "context":
         if len(argv) != 1:
             raise LocalRoomError("context requires PATH:LINE")
