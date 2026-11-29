@@ -163,7 +163,8 @@ def _plan(case, form):
         combined = rows
         noop = old is not None
     else:
-        if (not isinstance(expected, dict) or expected.get("value_type") != "record_tuple"
+        if (not isinstance(expected, dict) or set(expected) - {"value_type", "row_model", "key", "total", "value"}
+                or expected.get("value_type") != "record_tuple"
                 or expected.get("row_model") != row_model or expected.get("key") != key
                 or expected.get("total", False) is not total
                 or "total" in expected and expected["total"] is not True
