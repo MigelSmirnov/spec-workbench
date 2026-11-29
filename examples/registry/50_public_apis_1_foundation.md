@@ -306,6 +306,50 @@ answered, none in part.
 
 Pure; touches no record.
 
+## `public_op:owner_form_values.owner_form_values`
+
+### Owner
+
+`module:owner_form_values`. The request and values the fields of an owner's
+form give (M29; owner, 2026-11-29).
+
+### Callers
+
+`module:owner_interface`.
+
+### Inputs
+
+The fields a form submits, each a name and its text, in the order they came.
+
+### Outputs
+
+The owner's request and its values read from every field a row of the
+imported `OWNER_FORM_FIELDS` constant names, a row with a tuple on its path
+naming the field at each position written into it, into the request or the
+values as the row's carrier says; each text read as the row's reads_as says;
+a field no row names left unread; a field not given, and a tuple none of
+whose positions is given, absent. None when the form cannot be read: two
+fields at one path, a text its row cannot read, a gap in a tuple's
+positions, or values their models refuse.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+A form gives the owner's request the values its fields name and nothing
+partly read (M29).
+
+### Errors
+
+A field that is not a name and a text makes the whole call fail as a fault
+of the caller. A form that cannot be read is answered None, not an error.
+
+### State impact
+
+Pure; touches no record.
+
 ## `public_op:given_values.check_request_id_form`
 
 ### Owner

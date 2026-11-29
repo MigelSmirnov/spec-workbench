@@ -69,7 +69,7 @@ which only `store` calls, over that connection (below). The dependency direction
 models
 data_provider
 clock, random_values, given_values, upload_framing, model_fields
-runtime_settings, owner_form_fields
+runtime_settings, owner_form_fields, owner_form_values
 configuration
 store_persistence
 store
@@ -745,6 +745,44 @@ owner_form_fields
 
 - kind: deep
 - hidden mechanism: the one walk from an action's declared fields to a form's concrete fields
+
+## `owner_form_values`
+
+### Owns
+
+The values a form's fields give (M29, owner 2026-11-29): for the fields a
+form submits, each read as the row of the data provider's
+`OWNER_FORM_FIELDS` that names it, at the positions it writes, into the
+owner's request or its values as the row's carrier says, and the request
+and values made of them, or none when the form cannot be read. It owns that
+one reading, emitted from its `form_reading_backend` IR, and no rule of
+A02, A03, A13 or A16, whose values `operations` checks.
+
+### Knows
+
+`models`, for the types its one contract names; `data_provider`, for
+`OWNER_FORM_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and
+`OWNER_FORM_POSITION_MARK`; `given_values`, for `read_digits_text`.
+
+### Must not own
+
+How a request's body or query is decoded, its target, its CSRF value, or
+any check of a value: `owner_interface`'s and `operations`'.
+
+### Hides
+
+How a field's name is matched to a row and its text placed at its path.
+
+### Candidate public capabilities
+
+```text
+owner_form_values
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: the one reading from a form's fields to the request and values they give
 
 ## `runtime_settings`
 
@@ -1532,7 +1570,9 @@ of `OWNER_FORM_FIELDS` (owner, 2026-11-25), the session cookie's name
 `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, the kind of control a page offers
 each action by the rows of `OWNER_ACTION_CONTROLS` (owner, 2026-11-28),
 the fields an action's form holds and whether the owner or the page gives
-each as `owner_form_fields` answers them (owner, 2026-11-29),
+each as `owner_form_fields` answers them (owner, 2026-11-29), the
+request and values a form's fields give as `owner_form_values` reads them
+(owner, 2026-11-29),
 and a page's HTTP status the service API's
 `SERVICE_ANSWER_STATUS` and `REFUSAL_HTTP_STATUSES` (owner, 2026-11-24). A
 request it cannot read — a body or a head that fails, a form that cannot be
@@ -1561,7 +1601,8 @@ member it renders as the sign-in page;
 `OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,
 `OWNER_ACTION_CONTROLS`, `SERVICE_ANSWER_STATUS` and
 `REFUSAL_HTTP_STATUSES`; `owner_form_fields`, for `owner_form_fields`, the fields
-each control's form holds; `random_values`, for `mint_identity`, a create
+each control's form holds; `owner_form_values`, for `owner_form_values`, the
+request and values a form's fields give; `random_values`, for `mint_identity`, a create
 form's request id; `model_fields`, for `model_items`, by which it reads a
 model's fields when it renders a page or builds a request's values; `given_values`; `upload_framing`, for `read_upload_head` and
 `MultipartFileBody`; `owner_sessions`, for `give_session_csrf`;

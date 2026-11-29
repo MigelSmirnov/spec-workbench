@@ -320,6 +320,7 @@ the correction as a whole (A03), the revision (A04), the lifecycle checks.
 6). `module:customers` answers whether a Customer may be newly named (A03 rule
 5). `module:audit_log` appends the entry `module:operations` hands it.
 `module:owner_form_fields` gives the fields each form holds (M35).
+`module:owner_form_values` reads the values a form's fields give (M29).
 
 Crossing models: the form's values enter `module:projects` as the given
 display name, alias, customer reference and object, with the request id or
@@ -334,7 +335,8 @@ reached by its `customer_ref` only; no contact value crosses into a project.
    `capability:random_values.mint_identity` and the session's CSRF value,
    its fields those `capability:owner_form_fields.owner_form_fields` gives
    for the action (M35).
-2. **Create.** `capability:operations.perform_owner_operation` admits the
+2. **Create.** `capability:owner_form_values.owner_form_values` reads the
+   form's values (M29); `capability:operations.perform_owner_operation` admits the
    request through `capability:owner_sessions.admit_owner_request`, opens the
    transaction with `capability:store.run_in_transaction` on the store
    `capability:store.opened_store` gives, reads the instant
@@ -926,7 +928,8 @@ file (R0-79), confirming the mapping Registry shows (A16).
 ### Boundary
 
 `module:owner_interface` serves the upload, the mapping and the confirmation
-pages, each form's fields those `module:owner_form_fields` gives (M35). `module:upload_framing` reads an upload's multipart head — its first
+pages, each form's fields those `module:owner_form_fields` gives (M35) and their
+values those `module:owner_form_values` reads (M29). `module:upload_framing` reads an upload's multipart head — its first
 part the CSRF field, then the file part's headers — and frames the file part
 as a stream that ends where the part ends (owner, 2026-11-17).
 `module:owner_sessions` keeps the uploaded file in the session's
@@ -988,7 +991,8 @@ minted `customer_ref`.
    takes the inputs' fields from `capability:model_fields.model_items` in
    their declared order. The mapping's and the step's forms hold the fields
    `capability:owner_form_fields.owner_form_fields` gives for their actions
-   (M35). A mapping or
+   (M35), read back by `capability:owner_form_values.owner_form_values`
+   (M29). A mapping or
    a step asked for while no file is kept is refused (`file_not_kept`) by
    `capability:migration_import.read_import_mapping`, after the closure.
 4. **Confirm.** Under the import lock and the session's lock,
