@@ -249,6 +249,15 @@ def open_table(project: Path, symbol: str):
 def reconcile_tables(project: Path):
     """Join two declared tables by IR roles; report facts, not semantic repairs."""
     _, ir, status = _backend(project, PROJECTION)
+    if ir is None:
+        return reconcile_ir(project, None, None, projection_status=status)
+    _, provider, provider_status = _backend(project, PROVIDER)
+    return reconcile_ir(project, provider, ir, provider_status=provider_status)
+
+
+def reconcile_ir(project: Path, provider, ir, *, projection_status="closed", provider_status="closed"):
+    """The same read-only join over current or proposed in-memory declarations."""
+    status = projection_status
     result = {**_base(project), "lens": "field_projection_table_reconciliation",
               "status": "not_applicable" if status == "absent" else "not_judged",
               "reason": "field_projection closure " + status, "findings": [],
@@ -257,7 +266,6 @@ def reconcile_tables(project: Path):
               "enum_membership_owner": "State 6 data check"}
     if ir is None:
         return result
-    _, provider, provider_status = _backend(project, PROVIDER)
     if provider is None:
         result.update(status="not_judged", reason="data provider " + provider_status)
         return result
@@ -341,7 +349,8 @@ def main(argv=None):
     parser.add_argument("--row-model")
     parser.add_argument("--key", nargs="+")
     parser.add_argument("--total", action="store_true")
-    parser.add_argument("--approve", help="digest from the exact author-approved preview")
+    parser.add_argument("--approve", "--preview-digest", dest="approve",
+                        help="exact preview digest (integrity only, not independent authorization)")
     args = parser.parse_args(argv)
     if not args.project.is_dir():
         parser.error("project directory does not exist")
