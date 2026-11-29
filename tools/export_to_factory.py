@@ -25,6 +25,7 @@ from typing import Any
 from factory_admission_workbench import check as check_factory_admission
 from notes_workbench import propagation as notes_propagation
 import semantic_test_subject
+import factory_binding
 
 HANDOFF_SCHEMA = "spec_workbench_handoff.v1"
 SEMANTIC_EXPORT_SCHEMA = "spec_workbench_semantic_test_export.v1"
@@ -541,7 +542,7 @@ def main() -> int:
     source_group.add_argument("--case", help="Case name under examples/")
     source_group.add_argument("--spec", type=Path, help="Explicit global_spec.json path")
     parser.add_argument("--project", required=True, help="Target project under Factory projects/")
-    parser.add_argument("--factory-root", type=Path, default=workbench_root.parent / "code_factory", help="Sibling Code Factory checkout")
+    parser.add_argument("--factory-root", type=Path, help="Explicit Code Factory checkout (or SPEC_WORKBENCH_FACTORY_ROOT)")
     parser.add_argument("--update-existing", action="store_true", help="Explicitly replace an existing project's canonical specification and differing semantic tests")
     parser.add_argument("--allow-dirty-source", action="store_true", help="Allow a non-reproducible export from a dirty Workbench checkout")
     parser.add_argument("--check", action="store_true", help="Run the Stage 9 admission gate without modifying Factory")
@@ -550,7 +551,10 @@ def main() -> int:
     if not PROJECT_RE.fullmatch(args.project):
         raise SystemExit("project must contain only letters, numbers, underscores, or hyphens")
 
-    factory_root = args.factory_root.resolve()
+    try:
+        factory_root = factory_binding.require(args.factory_root)
+    except (ValueError, OSError) as exc:
+        raise SystemExit(str(exc)) from exc
     required = require_factory(factory_root)
     source = resolve_spec(workbench_root, args.case, args.spec)
     semantic_plan = semantic_export_plan(source, args.case)
