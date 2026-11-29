@@ -257,6 +257,50 @@ None; a value that is no model is answered as such.
 
 Pure; touches no record.
 
+## `public_op:owner_form_fields.owner_form_fields`
+
+### Owner
+
+`module:owner_form_fields`. The fields an owner action's form holds, each
+with its text and who gives it (M35; owner, 2026-11-29).
+
+### Callers
+
+`module:owner_interface`.
+
+### Inputs
+
+An owner action, the values a form of it carries and the owner's request.
+
+### Outputs
+
+For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is
+the given one, in the table's order, the fields its owner form field names:
+one for a field without a tuple on its path, one for each position of each
+tuple on it otherwise, none when such a tuple is empty or absent. Each holds
+its name as the owner's form names it, its value as the text the owner's
+form reads back and whether the value was there, its carrier, how it is
+read and who gives it.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+A form offers the owner exactly the fields its action's rows name, with
+their positions written in, and no field of another action (M35, A03 rule 1,
+A16 rule 1).
+
+### Errors
+
+A value whose shape does not fit a field's path, or that has no form text,
+is refused as a fault of the caller, never answered as a field.
+
+### State impact
+
+Pure; touches no record.
+
 ## `public_op:given_values.check_request_id_form`
 
 ### Owner

@@ -1315,6 +1315,30 @@ clear on given_values, round-44 clear on owner_interface).
 Packets changed: `given_values` by that note, re-read, PASS;
 `owner_interface` by its field note, re-read, PASS. No other packet changed.
 
+## 2026-11-29: owner_form_fields, emitted; owner_interface takes its forms' fields from it
+
+Ten samples of owner_interface walked the owner form's field paths right three
+times (experiments/registry/owner_forms_microscope_20261129); notes that
+described the walk moved the guessing to its neighbours (a step's date, the
+request id). The walk is now emitted: Code Factory's field_projection emitter
+(code-factory #286) lowers 70_field_projection_closure.json into the module
+owner_form_fields, one function from an action and the values and request a
+form carries to the form's fields, each with its text and who gives it
+(OWNER_ACTION_FIELDS over OWNER_FORM_FIELDS' paths, positions written in).
+The Workbench places it after model_fields (spec-workbench #219, #220).
+owner_interface's field note now writes the fields owner_form_fields answers
+and its FIELD_PROJECTION note names the values a control carries.
+
+Packets: `owner_form_fields` new, emitted, read, PASS (one contract, no note;
+its imports are the IR's: data_provider's two tables and two path constants,
+model_fields' model_items); `models` by OwnerFormFieldValue, re-read, PASS;
+`owner_interface` by its two field notes and its dependency, re-read, PASS.
+Eleven packets — data_provider, given_values, upload_framing, audit_log,
+owner_sessions, customers, projects, artifact_pointers, agent_sessions,
+migration_import, operations — differ by the two flows that now name
+owner_form_fields, their obligations unchanged; the rest by State 3 line
+numbers alone; re-hashed.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
