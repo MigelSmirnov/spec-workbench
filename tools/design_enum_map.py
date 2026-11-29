@@ -1,51 +1,26 @@
 #!/usr/bin/env python3
 """Author a State 7 enum-to-enum lookup in its provider and model closures (§6.10)."""
 import argparse
-import difflib
 import json
-import keyword
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 import authoring_form as forms
 from design_stage6_data import DATA_PROVIDER_CLOSURE
-from identity_workbench.service import state6_closure, verify
 from identity_workbench.sources import load_state1
 from imports_workbench import service as imports
 from notes_authoring.index import enum_member_names
+from record_tuple_workbench import (IDENTITY_SOURCES, unique_object, read, identifier,
+    identity_findings, identity_trial, render_edit, declare_record_tuple, prepare_patch, apply_patch)
 
 IDENTITIES = ("value", "entity")
-# Everything the identity check reads; the trial copy holds exactly these.
-IDENTITY_SOURCES = ("01_models*.md", "60_model_closure_*.json", "60_contracts.json",
-                    DATA_PROVIDER_CLOSURE, "global_spec.json")
 QUESTION = ("If this row were replaced by another row holding the same pair of values, would anything "
             "change for the product? No: value. Yes, the row itself is followed through changes: entity. "
             "Answer in row_identity and say why in row_identity_reason (SPEC_STANDARD §15.1.1).")
 ENTITY_QUESTION = ("{row} is declared entity, yet a row of a constant table never changes state. Say in "
                    "row_identity_reason why this table may reuse it, or name another row model.")
-
-
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate key {key!r}")
-        result[key] = value
-    return result
-
-
-def read(path):
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
-
-
-def identifier(name):
-    if not isinstance(name, str) or not name.isidentifier() or keyword.iskeyword(name):
-        raise ValueError(f"invalid identifier: {name!r}")
-    return name
 
 
 def column(spec):
@@ -214,75 +189,6 @@ def readers(case, backend, symbol):
     return lines
 
 
-def identity_findings(project):
-    reports = [state6_closure(project)]
-    if (project / "global_spec.json").is_file():
-        reports.append(verify(project))
-    return {(f["code"], f.get("model"), f["message"]) for report in reports for f in report["findings"]}
-
-
-def identity_trial(case, changed):
-    """Run the identity check on the files it reads, with the patch applied to a copy."""
-    with tempfile.TemporaryDirectory() as tmp:
-        trial = Path(tmp) / case.name
-        trial.mkdir()
-        for pattern in IDENTITY_SOURCES:
-            for path in case.glob(pattern):
-                shutil.copyfile(path, trial / path.name)
-        for path, text in changed.items():
-            (trial / path.name).write_bytes(text.encode("utf-8"))
-        return identity_findings(trial)
-
-
-def render_edit(text, before, after):
-    """Keep untouched JSON (including formatting) byte-for-byte in the patch."""
-    decoder = json.JSONDecoder()
-
-    def space(pos):
-        while pos < len(text) and text[pos].isspace():
-            pos += 1
-        return pos
-
-    def encode(value, pos):
-        start = text.rfind("\n", 0, pos) + 1
-        indent = re.match(r"[ \t]*", text[start:pos]).group()
-        newline = "\r\n" if "\r\n" in text else "\n"
-        return json.dumps(value, ensure_ascii=False, indent=2).replace("\n", newline + indent)
-
-    def edits(pos, old, new):
-        if old == new:
-            return []
-        if not isinstance(old, dict) or not isinstance(new, dict) or old.keys() != new.keys():
-            # Append a new entry to an existing object without rewriting its siblings.
-            if isinstance(old, dict) and old and isinstance(new, dict) and old.keys() < new.keys() and all(
-                old[k] == new[k] for k in old
-            ):
-                cursor = space(pos + 1)
-                for item in old:
-                    key_pos = cursor
-                    _, end = decoder.raw_decode(text, cursor)
-                    _, end = decoder.raw_decode(text, space(space(end) + 1))
-                    cursor = space(space(end) + 1)
-                prefix = text[pos + 1 : space(pos + 1)]
-                entries = [json.dumps(k) + ": " + encode(new[k], key_pos) for k in new if k not in old]
-                return [(end, end, "," + prefix + ("," + prefix).join(entries))]
-            _, end = decoder.raw_decode(text, pos)
-            return [(pos, end, encode(new, pos))]
-        result = []
-        cursor = space(pos + 1)
-        for key in old:
-            _, end = decoder.raw_decode(text, cursor)
-            start = space(space(end) + 1)
-            result.extend(edits(start, old[key], new[key]))
-            _, end = decoder.raw_decode(text, start)
-            cursor = space(space(end) + 1)
-        return result
-
-    for start, end, replacement in reversed(edits(space(0), before, after)):
-        text = text[:start] + replacement + text[end:]
-    return text
-
-
 def run(args):
     case = args.case.resolve()
     if args.command == "template":
@@ -319,29 +225,10 @@ def run(args):
         docs[owner]["models"][row] = {"identity": identity, "fields": fields}
     elif "identity" not in docs[owner]["models"][row]:
         docs[owner]["models"][row]["identity"] = identity
-    constant = {"value_type": "record_tuple", "row_model": row, "key": [key]}
-    if op["total"]:
-        constant["total"] = True
-    backend["schema_version"] = 2
-    backend["constants"][op["symbol"]] = {**constant, "value": records}
-    located = subprocess.run(["git", "-C", str(case), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    if located.returncode:
-        raise ValueError(f"{case} is not inside a git checkout; the patch is applied with git, so open the case "
-                         "in its spec-workbench checkout")
-    root = Path(located.stdout.strip())
-    diff = []
-    changed = {}
-    for path, raw in originals.items():
-        before = raw.decode("utf-8")
-        if json.loads(before) == docs[path]:
-            continue
-        if path.is_symlink():
-            raise ValueError(f"refusing to replace symlink {path}")
-        rel = path.relative_to(root).as_posix()
-        after = changed[path] = render_edit(before, json.loads(before), docs[path])
-        for line in difflib.unified_diff(before.splitlines(True), after.splitlines(True), f"a/{rel}", f"b/{rel}"):
-            diff.append(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n")
-    if not diff:
+    models = {name: model for doc in docs.values() for name, model in doc.get("models", {}).items()}
+    declare_record_tuple(backend, models, op["symbol"], row, [key], records, op["total"])
+    root, patch, changed = prepare_patch(case, originals, docs)
+    if not patch:
         print("Already matches the requested mapping.")
         return
     forms.require_current(form.get("read_set"), current["read_set"], current["return_to"]["reopen"])
@@ -368,7 +255,6 @@ def run(args):
     weakened = "coverage_change" in current or any(line[2] != "+" for line in summary)
     if weakened:
         print("\n".join(readers(case, backend, op["symbol"])))
-    patch = "".join(diff)
     print(forms.will_write(case, {path.relative_to(case).as_posix():
                                   "enum table " + op["symbol"] if path.name == DATA_PROVIDER_CLOSURE
                                   else "row model " + row for path in changed}))
@@ -384,7 +270,7 @@ def run(args):
         if blocked:
             raise ValueError(blocked + " Nothing was written.")
         return
-    subprocess.run(["git", "apply", "--whitespace=nowarn", "-"], cwd=root, input=patch.encode(), check=True)
+    apply_patch(root, patch, originals, changed)
     left = sorted(identity_findings(case) - known, key=str)
     if left:
         raise ValueError(f"applied, but the identity check now reports {left}; inspect with design_identity_closure.py")
