@@ -1110,3 +1110,78 @@ def test_v3_table_repositories_import_their_codec_models() -> None:
 
 def test_v2_persistence_projects_no_codec_edges() -> None:
     assert _codec_specs(2) == {}
+
+
+# ── field_projection: the module is placed from its IR, after its providers ──
+
+def _projection_backend(**wiring):
+    return {
+        "kind": "field_projection_backend", "schema_version": 1,
+        "backend": {"emitter": "python_field_projection_v1"},
+        "wiring": {"module": "form_fields", "function": "form_fields", "models_module": "core.models",
+                   "data_provider_module": "core.data_provider",
+                   "record_items": {"module": "domain.policy", "function": "items_of"}, **wiring},
+        "codecs": {"constant": "ZETA_LIMIT", "pattern": "name", "carrier": "carrier", "reads_as": "reads_as"},
+        "action_fields": {"constant": "ALPHA_PREFIX", "action": "action", "pattern": "field", "source": "source"},
+        "path": {"separator": "ALPHA_PREFIX", "marker": "ZETA_LIMIT"},
+        "roots": {"values": "values"},
+        "result": "FormField",
+    }
+
+
+def _projection_case(tmp_path, monkeypatch, *, order=("models", "policy", "alpha"), edges=None):
+    project = _project(tmp_path)
+    current = json.loads((project / "global_spec.json").read_text(encoding="utf-8"))
+    current["module_order"] = list(order)
+    current["module_paths"] = {"models": "core/models", "policy": "domain/policy", "alpha": "application/alpha"}
+    current["module_functions"]["policy"] = ["items_of"]
+    if edges is not None:
+        current["imports"]["module_internal"] = edges
+    (project / "global_spec.json").write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")
+    _patch_ready_sources(monkeypatch)
+    contracts = {
+        "new": {"module": "module:alpha", "signature": "() -> str"},
+        "items_of": {"module": "module:policy", "signature": "(value: object) -> tuple[tuple[str, object], ...] | None"},
+        "form_fields": {"module": "module:form_fields", "signature": "(action: Step, values: object) -> tuple[FormField, ...]"},
+    }
+    monkeypatch.setattr(service.design_stage6_contracts, "handoff", lambda project: {
+        "ready": True, "summary": {"errors": 0, "plan_closed": True}, "contracts": contracts})
+    _write_data_provider(project)
+    (project / "70_field_projection_closure.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_field_projection_backend_closure.v1",
+        "status": "closed", "backend_ir": _projection_backend(),
+    }), encoding="utf-8")
+    return project
+
+
+def test_field_projection_module_is_placed_after_its_last_provider(tmp_path, monkeypatch) -> None:
+    project = _projection_case(tmp_path, monkeypatch)
+
+    _, projected, findings, _ = service._project(project)
+
+    assert findings == []
+    assert projected["module_order"] == ["models", "data_provider", "policy", "form_fields", "alpha"]
+    assert projected["module_paths"]["form_fields"] == "core/form_fields"
+    assert projected["module_functions"]["form_fields"] == ["form_fields"]
+    assert projected["imports"]["internal"]["form_fields"] == ["form_fields"]
+    assert projected["imports"]["module_internal"]["form_fields"] == {
+        "data_provider": ["ALPHA_PREFIX", "ZETA_LIMIT"], "policy": ["items_of"]}
+
+
+def test_field_projection_after_a_consumer_blocks(tmp_path, monkeypatch) -> None:
+    project = _projection_case(tmp_path, monkeypatch, order=("models", "alpha", "policy"),
+                               edges={"alpha": {"form_fields": ["form_fields"]}})
+
+    plan = service.build_plan(project)
+
+    assert plan["ready_to_apply"] is False
+    assert "field_projection_module_unplaceable" in [row["code"] for row in plan["findings"]]
+
+
+def test_field_projection_projection_is_idempotent(tmp_path, monkeypatch) -> None:
+    project = _projection_case(tmp_path, monkeypatch)
+    service.apply(project)
+    first = (project / "global_spec.json").read_text(encoding="utf-8")
+    assert service.verify(project)["in_sync"] is True
+    service.apply(project)
+    assert (project / "global_spec.json").read_text(encoding="utf-8") == first
