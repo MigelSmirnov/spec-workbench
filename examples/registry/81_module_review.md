@@ -1339,6 +1339,18 @@ migration_import, operations — differ by the two flows that now name
 owner_form_fields, their obligations unchanged; the rest by State 3 line
 numbers alone; re-hashed.
 
+## 2026-11-29: after the rounds on owner_form_fields
+
+State 3 round-115/116, State 5 round-89/90/91 and State 7 round-45/46/47 made
+owner_form_fields' State 3 and State 5 texts precise (it owns the walk; absent
+values, combinations of positions, a whole-call fault), took
+OWNER_ACTION_FIELDS out of owner_interface's knowledge, added the row
+(show_confirmation, confirm_action, page) and had a confirmation step's
+control write its own action's fields, then its confirmed action's. Packets
+re-read: owner_interface (two clauses of its field and test notes), PASS;
+owner_form_fields and data_provider (one row), PASS; the others by evidence
+text alone, re-hashed.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
