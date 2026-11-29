@@ -278,9 +278,10 @@ For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is
 the given one, in the table's order, the fields its owner form field names:
 one for a field without a tuple on its path, and otherwise one for each
 combination of positions of the tuples on it, in their order; none when such
-a tuple is empty or absent. A field whose value is absent, or absent at an
-earlier step of its path, is answered with the empty text and that its value
-was not there. Each holds its name as the owner's form names it, its value
+a tuple is empty or absent, whatever follows it on the path. A field
+answered whose value is absent, or absent at an earlier step of its path
+that names a field and not a tuple's positions, is answered with the empty
+text and that its value was not there. Each holds its name as the owner's form names it, its value
 as the text the owner's form reads back and whether the value was there,
 its carrier, how it is read and who gives it.
 
