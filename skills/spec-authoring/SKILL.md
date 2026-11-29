@@ -12,7 +12,7 @@ normative. The method reaches you one phase at a time, from the pipeline — do 
 
 1. Resolve the project: `python tools/workbench.py list`, then `python tools/workbench.py show <project>`.
 2. Ask what comes next: `python tools/authoring.py next <project>`. It returns the phase, its **purpose**,
-   the **gate** to run, what to **Read** (file and section) and what to **Ask**.
+   the **gate** to run, what to **Read** (file and section) and what to **Ask**. For local editing, see [authoring rooms](../../tools/AUTHORING_ROOMS.md).
 3. Read only what `Read:` names. Those are the sections of the standard and the procedures that bind in
    this phase.
 4. Answer every `Ask:` question in the state document. They are the judgement no gate can make.
@@ -29,11 +29,6 @@ normative. The method reaches you one phase at a time, from the pipeline — do 
    a later edit reopened.
 7. Before export, `python tools/design_factory_slices.py examples/<case> --factory-root <factory> --project <name>`
    asks the Factory what it will cut, refuse and resolve — every stop at once, without a run.
-
-For author forms in an actual canonical local checkout, `python tools/authoring.py local <project> rooms`
-opens the data and State 2 rooms. Use `local <project> next` for the phase of that working copy (including
-uncommitted changes); the original `next <project>` reports the canonical committed view. The local room
-entry does not close a phase or change its obligations. See [local room usage](../../tools/AUTHORING_ROOMS.md).
 
 ## What holds in every phase
 
