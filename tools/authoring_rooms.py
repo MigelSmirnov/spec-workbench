@@ -19,6 +19,7 @@ import authoring_pipeline
 import design_authoring_next
 import design_index
 import project_navigation
+import factory_binding
 
 
 class LocalRoomError(ValueError):
@@ -226,22 +227,29 @@ def run_room(workspace, room_name, argv, *, origin=None):
     return 0
 
 
-def run_local(worktree, project, action, argv, origin=None):
+def run_local(worktree, project, action, argv, origin=None, factory_root=None):
     workspace = open_workspace(worktree, project)
+    factory = factory_binding.describe(factory_root)
     if action == "rooms":
         if argv:
             raise LocalRoomError("rooms takes no arguments")
         payload = room_catalog(workspace)
+        payload["factory"] = factory
     elif action == "next":
         if argv:
             raise LocalRoomError("next takes no arguments")
-        payload = {"workspace": workspace.describe(), "authoring": local_next(workspace),
+        with factory_binding.local_selection(factory):
+            step = local_next(workspace)
+        payload = {"workspace": workspace.describe(), "factory": factory, "authoring": step,
                    "rooms": _command(workspace, "rooms")}
+        if factory["status"] != "bound":
+            payload["factory_guidance"] = "Select --factory-root or SPEC_WORKBENCH_FACTORY_ROOT; no sibling checkout was used."
     elif action == "context":
         if len(argv) != 1:
             raise LocalRoomError("context requires PATH:LINE")
         payload = {"workspace": workspace.describe(), "context": source_context(workspace, argv[0])}
     else:
-        return run_room(workspace, action, argv, origin=origin)
+        with factory_binding.local_selection(factory):
+            return run_room(workspace, action, argv, origin=origin)
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 1 if action == "next" and payload["authoring"].get("blocked") else 0
