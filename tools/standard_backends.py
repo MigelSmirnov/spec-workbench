@@ -332,6 +332,16 @@ STANDARD_BACKENDS = (
         rule_key="field_projection_backend",
         function_wiring_key="function",
     ),
+    # a form's fields read back into the values they write, walked over one
+    # declared table (Factory tools/generate_form_reading_draft.py): the module
+    # owns exactly the one reading function it is wired to, which is emitted
+    StandardBackend(
+        id="form_reading",
+        closure_file="70_form_reading_closure.json",
+        closure_schema="spec_workbench_form_reading_backend_closure.v1",
+        rule_key="form_reading_backend",
+        function_wiring_key="function",
+    ),
     # the unit of work over the persistence_backend repositories (§6.12): its
     # classes and every contract they declare are emitted, in up to two modules
     StandardBackend(

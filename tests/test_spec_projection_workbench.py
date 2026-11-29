@@ -1185,3 +1185,70 @@ def test_field_projection_projection_is_idempotent(tmp_path, monkeypatch) -> Non
     assert service.verify(project)["in_sync"] is True
     service.apply(project)
     assert (project / "global_spec.json").read_text(encoding="utf-8") == first
+
+
+# ── form_reading: placed from its IR like field_projection, with its own edges ──
+
+def _reading_backend():
+    return {
+        "kind": "form_reading_backend", "schema_version": 1,
+        "backend": {"emitter": "python_form_reading_v1"},
+        "wiring": {"module": "form_values", "function": "form_values", "models_module": "core.models",
+                   "data_provider_module": "core.data_provider",
+                   "integer_text": {"module": "domain.policy", "function": "items_of"}},
+        "codecs": {"constant": "ZETA_LIMIT", "pattern": "name", "carrier": "carrier", "reads_as": "reads_as"},
+        "path": {"separator": "ALPHA_PREFIX", "marker": "ZETA_LIMIT"},
+        "reads_as": {"text": "text", "integer": "integer", "boolean": "boolean", "member": "member"},
+        "pair": {"model": "FieldPair", "name": "name", "text": "text"},
+        "result": "FormReading",
+    }
+
+
+def _reading_case(tmp_path, monkeypatch, *, order=("models", "policy", "alpha"), edges=None):
+    project = _projection_case(tmp_path, monkeypatch, order=order, edges=edges)
+    (project / "70_field_projection_closure.json").unlink()
+    contracts = {
+        "new": {"module": "module:alpha", "signature": "() -> str"},
+        "items_of": {"module": "module:policy", "signature": "(value: object) -> tuple[tuple[str, object], ...] | None"},
+        "form_values": {"module": "module:form_values", "signature": "(pairs: tuple[FieldPair, ...]) -> FormReading | None"},
+    }
+    monkeypatch.setattr(service.design_stage6_contracts, "handoff", lambda project: {
+        "ready": True, "summary": {"errors": 0, "plan_closed": True}, "contracts": contracts})
+    (project / "70_form_reading_closure.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_form_reading_backend_closure.v1",
+        "status": "closed", "backend_ir": _reading_backend(),
+    }), encoding="utf-8")
+    return project
+
+
+def test_form_reading_module_is_placed_after_its_last_provider(tmp_path, monkeypatch) -> None:
+    project = _reading_case(tmp_path, monkeypatch)
+
+    _, projected, findings, _ = service._project(project)
+
+    assert findings == []
+    assert projected["module_order"] == ["models", "data_provider", "policy", "form_values", "alpha"]
+    assert projected["module_paths"]["form_values"] == "core/form_values"
+    assert projected["module_functions"]["form_values"] == ["form_values"]
+    assert projected["imports"]["internal"]["form_values"] == ["form_values"]
+    assert projected["imports"]["module_internal"]["form_values"] == {
+        "data_provider": ["ALPHA_PREFIX", "ZETA_LIMIT"], "policy": ["items_of"]}
+
+
+def test_form_reading_after_a_consumer_blocks(tmp_path, monkeypatch) -> None:
+    project = _reading_case(tmp_path, monkeypatch, order=("models", "alpha", "policy"),
+                            edges={"alpha": {"form_values": ["form_values"]}})
+
+    plan = service.build_plan(project)
+
+    assert plan["ready_to_apply"] is False
+    assert "form_reading_module_unplaceable" in [row["code"] for row in plan["findings"]]
+
+
+def test_form_reading_projection_is_idempotent(tmp_path, monkeypatch) -> None:
+    project = _reading_case(tmp_path, monkeypatch)
+    service.apply(project)
+    first = (project / "global_spec.json").read_text(encoding="utf-8")
+    assert service.verify(project)["in_sync"] is True
+    service.apply(project)
+    assert (project / "global_spec.json").read_text(encoding="utf-8") == first
