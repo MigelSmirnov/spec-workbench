@@ -1299,6 +1299,22 @@ not carry: the TEST_EVIDENCE note of 975aa157 said "records a Customer". The
 note now says "a customer" (d0973095; State 7 round-42 clear). Packet changed:
 `owner_interface` by those three words, re-read, PASS. No other packet changed.
 
+## 2026-11-29: a whole number may be negative; a confirmation step's form carries its inputs
+
+Verification 20261129_144852 of Route B on accepted spec 5a84caff failed two
+witnesses. A02: the regenerated `given_values` read "no minus sign before a
+lone zero" as no minus sign at all and refused floor -1; the note now states
+the integer form once, a negative integer included. A19: the import's
+confirmation step form held no pick, empty upload number and file digest and
+no confirmation value; `_render_owner_page`'s field note now names a step's
+page field as the step's inputs at its path through model_items and writes the
+request's own fields (CSRF value, stated revision or access version,
+confirmation value) beside the rows' (917dba60, 00b63ec9; State 7 round-43
+clear on given_values, round-44 clear on owner_interface).
+
+Packets changed: `given_values` by that note, re-read, PASS;
+`owner_interface` by its field note, re-read, PASS. No other packet changed.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
