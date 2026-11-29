@@ -30,6 +30,11 @@ normative. The method reaches you one phase at a time, from the pipeline — do 
 7. Before export, `python tools/design_factory_slices.py examples/<case> --factory-root <factory> --project <name>`
    asks the Factory what it will cut, refuse and resolve — every stop at once, without a run.
 
+For author forms in an actual canonical local checkout, `python tools/authoring.py local <project> rooms`
+opens the data and State 2 rooms. Use `local <project> next` for the phase of that working copy (including
+uncommitted changes); the original `next <project>` reports the canonical committed view. The local room
+entry does not close a phase or change its obligations. See [local room usage](../../tools/AUTHORING_ROOMS.md).
+
 ## What holds in every phase
 
 - Do not design the next layer while the current one hides an undecided thing behind a generic name, a
