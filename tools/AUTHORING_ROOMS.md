@@ -11,9 +11,9 @@ python tools/authoring.py local --worktree /path/to/registry-worktree registry r
 python tools/authoring.py local --worktree /path/to/registry-worktree registry next
 ```
 
-If the current checkout already contains the tools and is the project's canonical branch, omit `--worktree`. The local entry resolves the indexed project (including aliases) using the existing project navigation service, verifies the local branch is the canonical branch, and reads the actual case directory, including uncommitted files. It does not fetch, switch branches, materialize a temporary case, commit or push. It reports the path, branch, HEAD and case dirty state. The original `authoring.py next PROJECT` still uses its canonical committed view; it does not report uncommitted local edits.
+If the current checkout already contains the tools and is the project's canonical branch, omit `--worktree`. The local entry resolves the indexed project (including aliases) using the existing project navigation service, verifies the local branch is the canonical branch, and reads the actual case directory, including uncommitted files. The branch name must exactly match the indexed canonical ref: side branches descended from it and detached HEAD are refused, even if they contain identical files. It does not fetch, switch branches, materialize a temporary case, commit or push. It reports the path, branch, HEAD and case dirty state. The original `authoring.py next PROJECT` still uses its canonical committed view; it does not report uncommitted local edits.
 
-All options for the local workspace (`--worktree`, `--from`) go before the project name. Room-specific options follow the operation. To discover commands, use `rooms`, then `data` or `state2` without an operation.
+All options for the local workspace (`--worktree`, `--from`) go before the project name. Room-specific options follow the operation. To discover commands, use `rooms` (also exposed as a command in `local ... next`), then `data` or `state2` without an operation.
 
 ## Data room
 
