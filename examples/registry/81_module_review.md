@@ -1502,3 +1502,11 @@ Packets (`design_module_review.py --slice`) compared with the slices of
   nothing reads them. Re-read, PASS.
 - every other module: only the decision texts it is shown (A16, A19) or
   line and note indices changed; re-hashed.
+
+## Owner-page HTTP representation, 2026-12-01
+
+- `data_provider`: The release emits the single fixed HTML media type as a string constant.
+- `owner_interface`: Every accepted or refused owner response declares its HTML media type exactly once. The unauthenticated page is covered before any session fixture sign-in.
+- `store`: The packet carries the revised A19 text. Its store contract still binds data as query parameters.
+- `migration_import`: The packet carries the revised A19 text. Uploaded data is parsed under the existing import contract.
+- `instance_lifecycle`: The public API section moved by two lines. The listener writes the surface response headers.
