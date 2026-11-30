@@ -1,0 +1,208 @@
+{
+ "open_points": [
+  {
+   "unit": "A19",
+   "subject": "A19-1 rendering domain",
+   "kind": "quantifier_ambiguity",
+   "text": "render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;\nrender(v) = escape(v) for every other stored value v   -- A19-1",
+   "question": "Does A19-1 apply only when a stored value is selected for display, or does it require every stored value—including session secrets, CSRF values and uploaded-file bytes—to be rendered somewhere? The Required tests use the narrower phrase \"every stored value a page of the owner interface shows\", so they do not establish the literal invariant.",
+   "options": [
+    "Make the invariant conditional: whenever a page shows v, it renders escape(label_V(v)) or escape(v).",
+    "Require every stored value to be shown, and specify which page exposes each one.",
+    "Define an explicit set of displayable stored values and quantify only over that set."
+   ],
+   "default_guess": "Make the invariant conditional on the value already being selected for display.",
+   "witness": {
+    "initial": "An owner session holds a CSRF value and an uploaded import file.",
+    "events": [
+     "The owner opens a page while the session and upload still exist."
+    ],
+    "outcomes": [
+     "The page does not expose either value; any value it does show is escaped.",
+     "The literal invariant is followed and the page renders the CSRF value and uploaded bytes as escaped text."
+    ],
+    "observer": "The owner and anyone able to view the page"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "unlabelled stored-value presentation",
+   "kind": "representation_undefined",
+   "text": "Every other stored value, an identifier and a service's or a person's name among them, is shown as it is.",
+   "question": "What textual representation must be used for stored values that are not already text and do not use a label table, such as UTC instants, ordinals, booleans or absent optional values?",
+   "options": [
+    "Use one canonical machine representation, such as RFC 3339 UTC instants and decimal ordinals.",
+    "Use localized Russian presentation text.",
+    "Choose a representation separately for each field or page."
+   ],
+   "default_guess": "Use a single canonical representation, with RFC 3339 UTC instants and decimal ordinals.",
+   "witness": {
+    "initial": "An audit entry contains a UTC instant with time zone.",
+    "events": [
+     "The owner opens the audit page."
+    ],
+    "outcomes": [
+     "The page shows `2026-12-01T10:15:30Z`.",
+     "The page shows a localized Russian date and time."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "security-header uniqueness and conflicts",
+   "kind": "constraint_missing",
+   "text": "Every response Registry gives — each owner page, a refusal and the sign-in page among them, and each service answer — carries the header fields of the imported `RESPONSE_SECURITY_HEADERS` constant",
+   "question": "May a response carry another occurrence or another policy value for one of these header names, and if so which value governs when it conflicts with the imported constant? Only Content-Type is explicitly required to occur exactly once.",
+   "options": [
+    "Each security-header name occurs exactly once, with exactly the imported value.",
+    "Additional occurrences are allowed only when they cannot weaken the imported policy.",
+    "Any additional headers are allowed as long as the imported field is also present."
+   ],
+   "default_guess": "Require exactly one occurrence of every security-header name, with the imported value.",
+   "witness": {
+    "initial": "An owner page carries `Referrer-Policy: no-referrer`.",
+    "events": [
+     "A later response component also adds `Referrer-Policy: unsafe-url`.",
+     "The owner follows a link from the page."
+    ],
+    "outcomes": [
+     "The response is invalid or the conflicting field is removed, so no referrer is sent.",
+     "Both fields are emitted and the browser may apply the weakening value and send a referrer."
+    ],
+    "observer": "The browser and the destination receiving the request"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "A19-4 required-test coverage",
+   "kind": "invariant_test_gap",
+   "text": "A19-4: every owner page — a project list and a project's card, a refusal, the sign-in page — and every service answer, accepted or refused, carries each header field of `RESPONSE_SECURITY_HEADERS` with its value, and every owner page's content security policy holds `frame-ancestors 'none'` beside forbidding every script.",
+   "question": "Must the witness check enumerate every owner route and every accepted and refused service response, or are the four named owner pages merely samples? As written, the item does not say how it shows the universal A19-4 invariant for customer, audit, import, session and other owner pages.",
+   "options": [
+    "Enumerate and exercise every response-producing route and relevant outcome.",
+    "Require a structural check proving that one mandatory response boundary adds the headers to every response.",
+    "Narrow A19-4 to only the response kinds explicitly exercised."
+   ],
+   "default_guess": "Require a structural check of the common response boundary plus representative runtime checks.",
+   "witness": {
+    "initial": "The project list, project card, refusal and sign-in page have all required headers, but the customer page omits CSP.",
+    "events": [
+     "The required test exercises only the four pages named between the dashes.",
+     "The owner opens the customer page."
+    ],
+    "outcomes": [
+     "The test passes even though A19-4 is false for the customer page.",
+     "The test is required to cover or structurally prove the customer page too and fails."
+    ],
+    "observer": "The owner and the factory accepting the release"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "shared renderer as proof of A19-1",
+   "kind": "proof_obligation_undefined",
+   "text": "Every page is made by one renderer, so this shows it for every stored value, whoever wrote it and whichever way it came in, the import file's included.",
+   "question": "Is use of one renderer a required invariant that the witness must establish, or only an unstated implementation assumption? If it is not required and checked, examples from a few contexts do not prove A19-1 for every page and value source.",
+   "options": [
+    "Add a formal invariant and Required test that every owner page and value insertion uses the one contextual renderer.",
+    "Remove reliance on renderer structure and require exhaustive checks at every display sink.",
+    "Leave renderer selection to generation but require a factory check that every sink applies the required context-specific escaping."
+   ],
+   "default_guess": "Leave the mechanism to generation and require a factory check covering every display sink.",
+   "witness": {
+    "initial": "Most pages use the common renderer, but one import-preview page concatenates a stored value directly.",
+    "events": [
+     "The runtime examples in test 5 exercise only pages using the common renderer.",
+     "The owner previews an import containing markup."
+    ],
+    "outcomes": [
+     "The release passes the stated examples and the preview interprets the value as markup.",
+     "A required structural check finds the bypass and rejects the release."
+    ],
+    "observer": "The owner and the factory accepting the release"
+   }
+  },
+  {
+   "unit": "A21",
+   "subject": "injection_interpreted_input review conclusion",
+   "kind": "scope_ambiguity",
+   "text": "Under injection_interpreted_input\nall stored values still undergo contextual escaping, and callers cannot supply\nthe response media type.",
+   "question": "Does \"all stored values\" mean only values inserted into owner-page HTML, or also values returned by service APIs and used in non-HTML contexts? The latter reading could require HTML escaping service data and change its value.",
+   "options": [
+    "Limit contextual escaping to values inserted into an interpreted output context, with the escaping appropriate to that context.",
+    "Require HTML escaping for every stored value in every response.",
+    "List each interpreted context—HTML content, HTML attributes, URL queries and store statements—and state its required encoding or value binding."
+   ],
+   "default_guess": "Limit escaping to interpreted output contexts and preserve original values in service results.",
+   "witness": {
+    "initial": "A room name stored as `<north & south>` is read through the service API.",
+    "events": [
+     "An authenticated service requests the room list."
+    ],
+    "outcomes": [
+     "The JSON result contains the original value, escaped only as JSON serialization requires.",
+     "The result contains HTML entities because every stored value is read as requiring contextual HTML escaping."
+    ],
+    "observer": "The authenticated service"
+   }
+  },
+  {
+   "unit": "A21",
+   "subject": "new security-review claims and their evidence",
+   "kind": "required_test_missing",
+   "text": "Under browser_boundary the fixed\nmedia type makes the browser render the owner page, including sign-in and\nrefusals, under its script and framing policy. Under injection_interpreted_input\nall stored values still undergo contextual escaping, and callers cannot supply\nthe response media type. Under files_artifacts the header applies only to the\nrendered page and cannot cause an uploaded file to be served.",
+   "question": "Which Required tests must show the newly relied-on guarantees that caller input cannot affect the response media type, that every owner refusal is governed by the page CSP and framing policy, and that no uploaded file can be reached as a response? The current A19 tests do not expressly require adversarial caller media-type input or an attempted retrieval of an uploaded file.",
+   "options": [
+    "Add Required tests for all three claims and bind them to witness checks.",
+    "State that existing checks prove each claim and identify the exact check for each.",
+    "Remove claims that are not required guarantees of the first release."
+   ],
+   "default_guess": "Add explicit Required tests for caller-independent media type, owner-refusal CSP coverage and upload non-retrievability.",
+   "witness": {
+    "initial": "An import file is held in an owner session and an owner refusal page exists.",
+    "events": [
+     "A caller supplies a media-type-like input and probes a guessed upload URL.",
+     "The current header test requests ordinary pages only."
+    ],
+    "outcomes": [
+     "The ordinary checks pass even if the caller changes a response type or the upload is accidentally reachable.",
+     "Adversarial checks demonstrate that the response type remains fixed and every upload retrieval attempt is refused without serving bytes."
+    ],
+    "observer": "The caller, browser and factory accepting the release"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "store query and command lowering",
+   "kind": "later_layer_choice",
+   "text": "How the store's\n   backend lowers this is the backend's.",
+   "question": "Which backend mechanism will ensure that caller values occupy value positions only and cannot become identifiers, operators or syntax?",
+   "decision_owner": "generation",
+   "options": [
+    "Prepared statements with bound parameters.",
+    "A query builder that emits fixed structure and binds values.",
+    "Fixed stored procedures or equivalent backend commands with typed value parameters."
+   ],
+   "consequences": [
+    "Prepared statements make the value/structure boundary direct but require every statement path to bind correctly.",
+    "A query builder centralizes construction but requires verification that no raw-expression escape hatch accepts caller values.",
+    "Stored procedures move more structure into the backend and require deployment and versioning support."
+   ],
+   "requirement": "A value a caller gives only ever fills a value place of a query or command\n   whose structure the release fixes; it never becomes an identifier, an\n   operator or syntax.",
+   "default_guess": "Use prepared statements with bound parameters throughout."
+  },
+  {
+   "unit": "A19",
+   "subject": "label-table constant references",
+   "kind": "standard_violation",
+   "text": "one\n   of the sixteen the code that renders the page imports from the data\n   provider (SPEC_STANDARD §15.3.1), `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`",
+   "rule": "Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление\nназывается адресом, константа поставщика — `the imported X constant`,\nнастройка — полем объекта настроек.",
+   "section": "15.3.1",
+   "question": "The passage must name each provider table in the required constant form, for example `the imported PROJECT_STATUS_LABELS constant`, rather than give a bare symbol list after a general statement that the code imports them."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A19\",\"subject\":\"A19-1 rendering domain\",\"kind\":\"quantifier_ambiguity\",\"text\":\"render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;\\nrender(v) = escape(v) for every other stored value v   -- A19-1\",\"question\":\"Does A19-1 apply only when a stored value is selected for display, or does it require every stored value—including session secrets, CSRF values and uploaded-file bytes—to be rendered somewhere? The Required tests use the narrower phrase \\\"every stored value a page of the owner interface shows\\\", so they do not establish the literal invariant.\",\"options\":[\"Make the invariant conditional: whenever a page shows v, it renders escape(label_V(v)) or escape(v).\",\"Require every stored value to be shown, and specify which page exposes each one.\",\"Define an explicit set of displayable stored values and quantify only over that set.\"],\"default_guess\":\"Make the invariant conditional on the value already being selected for display.\",\"witness\":{\"initial\":\"An owner session holds a CSRF value and an uploaded import file.\",\"events\":[\"The owner opens a page while the session and upload still exist.\"],\"outcomes\":[\"The page does not expose either value; any value it does show is escaped.\",\"The literal invariant is followed and the page renders the CSRF value and uploaded bytes as escaped text.\"],\"observer\":\"The owner and anyone able to view the page\"}},{\"unit\":\"A19\",\"subject\":\"unlabelled stored-value presentation\",\"kind\":\"representation_undefined\",\"text\":\"Every other stored value, an identifier and a service's or a person's name among them, is shown as it is.\",\"question\":\"What textual representation must be used for stored values that are not already text and do not use a label table, such as UTC instants, ordinals, booleans or absent optional values?\",\"options\":[\"Use one canonical machine representation, such as RFC 3339 UTC instants and decimal ordinals.\",\"Use localized Russian presentation text.\",\"Choose a representation separately for each field or page.\"],\"default_guess\":\"Use a single canonical representation, with RFC 3339 UTC instants and decimal ordinals.\",\"witness\":{\"initial\":\"An audit entry contains a UTC instant with time zone.\",\"events\":[\"The owner opens the audit page.\"],\"outcomes\":[\"The page shows `2026-12-01T10:15:30Z`.\",\"The page shows a localized Russian date and time.\"],\"observer\":\"The owner\"}},{\"unit\":\"A19\",\"subject\":\"security-header uniqueness and conflicts\",\"kind\":\"constraint_missing\",\"text\":\"Every response Registry gives — each owner page, a refusal and the sign-in page among them, and each service answer — carries the header fields of the imported `RESPONSE_SECURITY_HEADERS` constant\",\"question\":\"May a response carry another occurrence or another policy value for one of these header names, and if so which value governs when it conflicts with the imported constant? Only Content-Type is explicitly required to occur exactly once.\",\"options\":[\"Each security-header name occurs exactly once, with exactly the imported value.\",\"Additional occurrences are allowed only when they cannot weaken the imported policy.\",\"Any additional headers are allowed as long as the imported field is also present.\"],\"default_guess\":\"Require exactly one occurrence of every security-header name, with the imported value.\",\"witness\":{\"initial\":\"An owner page carries `Referrer-Policy: no-referrer`.\",\"events\":[\"A later response component also adds `Referrer-Policy: unsafe-url`.\",\"The owner follows a link from the page.\"],\"outcomes\":[\"The response is invalid or the conflicting field is removed, so no referrer is sent.\",\"Both fields are emitted and the browser may apply the weakening value and send a referrer.\"],\"observer\":\"The browser and the destination receiving the request\"}},{\"unit\":\"A19\",\"subject\":\"A19-4 required-test coverage\",\"kind\":\"invariant_test_gap\",\"text\":\"A19-4: every owner page — a project list and a project's card, a refusal, the sign-in page — and every service answer, accepted or refused, carries each header field of `RESPONSE_SECURITY_HEADERS` with its value, and every owner page's content security policy holds `frame-ancestors 'none'` beside forbidding every script.\",\"question\":\"Must the witness check enumerate every owner route and every accepted and refused service response, or are the four named owner pages merely samples? As written, the item does not say how it shows the universal A19-4 invariant for customer, audit, import, session and other owner pages.\",\"options\":[\"Enumerate and exercise every response-producing route and relevant outcome.\",\"Require a structural check proving that one mandatory response boundary adds the headers to every response.\",\"Narrow A19-4 to only the response kinds explicitly exercised.\"],\"default_guess\":\"Require a structural check of the common response boundary plus representative runtime checks.\",\"witness\":{\"initial\":\"The project list, project card, refusal and sign-in page have all required headers, but the customer page omits CSP.\",\"events\":[\"The required test exercises only the four pages named between the dashes.\",\"The owner opens the customer page.\"],\"outcomes\":[\"The test passes even though A19-4 is false for the customer page.\",\"The test is required to cover or structurally prove the customer page too and fails.\"],\"observer\":\"The owner and the factory accepting the release\"}},{\"unit\":\"A19\",\"subject\":\"shared renderer as proof of A19-1\",\"kind\":\"proof_obligation_undefined\",\"text\":\"Every page is made by one renderer, so this shows it for every stored value, whoever wrote it and whichever way it came in, the import file's included.\",\"question\":\"Is use of one renderer a required invariant that the witness must establish, or only an unstated implementation assumption? If it is not required and checked, examples from a few contexts do not prove A19-1 for every page and value source.\",\"options\":[\"Add a formal invariant and Required test that every owner page and value insertion uses the one contextual renderer.\",\"Remove reliance on renderer structure and require exhaustive checks at every display sink.\",\"Leave renderer selection to generation but require a factory check that every sink applies the required context-specific escaping.\"],\"default_guess\":\"Leave the mechanism to generation and require a factory check covering every display sink.\",\"witness\":{\"initial\":\"Most pages use the common renderer, but one import-preview page concatenates a stored value directly.\",\"events\":[\"The runtime examples in test 5 exercise only pages using the common renderer.\",\"The owner previews an import containing markup.\"],\"outcomes\":[\"The release passes the stated examples and the preview interprets the value as markup.\",\"A required structural check finds the bypass and rejects the release.\"],\"observer\":\"The owner and the factory accepting the release\"}},{\"unit\":\"A21\",\"subject\":\"injection_interpreted_input review conclusion\",\"kind\":\"scope_ambiguity\",\"text\":\"Under injection_interpreted_input\\nall stored values still undergo contextual escaping, and callers cannot supply\\nthe response media type.\",\"question\":\"Does \\\"all stored values\\\" mean only values inserted into owner-page HTML, or also values returned by service APIs and used in non-HTML contexts? The latter reading could require HTML escaping service data and change its value.\",\"options\":[\"Limit contextual escaping to values inserted into an interpreted output context, with the escaping appropriate to that context.\",\"Require HTML escaping for every stored value in every response.\",\"List each interpreted context—HTML content, HTML attributes, URL queries and store statements—and state its required encoding or value binding.\"],\"default_guess\":\"Limit escaping to interpreted output contexts and preserve original values in service results.\",\"witness\":{\"initial\":\"A room name stored as `<north & south>` is read through the service API.\",\"events\":[\"An authenticated service requests the room list.\"],\"outcomes\":[\"The JSON result contains the original value, escaped only as JSON serialization requires.\",\"The result contains HTML entities because every stored value is read as requiring contextual HTML escaping.\"],\"observer\":\"The authenticated service\"}},{\"unit\":\"A21\",\"subject\":\"new security-review claims and their evidence\",\"kind\":\"required_test_missing\",\"text\":\"Under browser_boundary the fixed\\nmedia type makes the browser render the owner page, including sign-in and\\nrefusals, under its script and framing policy. Under injection_interpreted_input\\nall stored values still undergo contextual escaping, and callers cannot supply\\nthe response media type. Under files_artifacts the header applies only to the\\nrendered page and cannot cause an uploaded file to be served.\",\"question\":\"Which Required tests must show the newly relied-on guarantees that caller input cannot affect the response media type, that every owner refusal is governed by the page CSP and framing policy, and that no uploaded file can be reached as a response? The current A19 tests do not expressly require adversarial caller media-type input or an attempted retrieval of an uploaded file.\",\"options\":[\"Add Required tests for all three claims and bind them to witness checks.\",\"State that existing checks prove each claim and identify the exact check for each.\",\"Remove claims that are not required guarantees of the first release.\"],\"default_guess\":\"Add explicit Required tests for caller-independent media type, owner-refusal CSP coverage and upload non-retrievability.\",\"witness\":{\"initial\":\"An import file is held in an owner session and an owner refusal page exists.\",\"events\":[\"A caller supplies a media-type-like input and probes a guessed upload URL.\",\"The current header test requests ordinary pages only.\"],\"outcomes\":[\"The ordinary checks pass even if the caller changes a response type or the upload is accidentally reachable.\",\"Adversarial checks demonstrate that the response type remains fixed and every upload retrieval attempt is refused without serving bytes.\"],\"observer\":\"The caller, browser and factory accepting the release\"}},{\"unit\":\"A19\",\"subject\":\"store query and command lowering\",\"kind\":\"later_layer_choice\",\"text\":\"How the store's\\n   backend lowers this is the backend's.\",\"question\":\"Which backend mechanism will ensure that caller values occupy value positions only and cannot become identifiers, operators or syntax?\",\"decision_owner\":\"generation\",\"options\":[\"Prepared statements with bound parameters.\",\"A query builder that emits fixed structure and binds values.\",\"Fixed stored procedures or equivalent backend commands with typed value parameters.\"],\"consequences\":[\"Prepared statements make the value/structure boundary direct but require every statement path to bind correctly.\",\"A query builder centralizes construction but requires verification that no raw-expression escape hatch accepts caller values.\",\"Stored procedures move more structure into the backend and require deployment and versioning support.\"],\"requirement\":\"A value a caller gives only ever fills a value place of a query or command\\n   whose structure the release fixes; it never becomes an identifier, an\\n   operator or syntax.\",\"default_guess\":\"Use prepared statements with bound parameters throughout.\"},{\"unit\":\"A19\",\"subject\":\"label-table constant references\",\"kind\":\"standard_violation\",\"text\":\"one\\n   of the sixteen the code that renders the page imports from the data\\n   provider (SPEC_STANDARD §15.3.1), `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`\",\"rule\":\"Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление\\nназывается адресом, константа поставщика — `the imported X constant`,\\nнастройка — полем объекта настроек.\",\"section\":\"15.3.1\",\"question\":\"The passage must name each provider table in the required constant form, for example `the imported PROJECT_STATUS_LABELS constant`, rather than give a bare symbol list after a general statement that the code imports them.\"}]}",
+ "set_aside": []
+}

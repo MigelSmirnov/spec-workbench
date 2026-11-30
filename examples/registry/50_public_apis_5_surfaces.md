@@ -187,7 +187,7 @@ ending in `Z`, dates ISO 8601 dates, decimals JSON strings in the stored form
 answer and, for a refusal, its code's in the imported
 `REFUSAL_HTTP_STATUSES` — v1's: `not_found` 404, `internal_error` 500, every
 other code 422. Every answer, accepted or refused, carries each header field
-of the imported `RESPONSE_SECURITY_HEADERS` constant (A19 rule 2).
+of the imported `RESPONSE_SECURITY_HEADERS` constant exactly once with its declared value (A19 rule 2).
 Every failure the design names is answered by it — a request's as its
 refusal, a store's as `internal_error` (A04 rule 4); any other exception
 is a wiring fault of the release, which this operation does not catch: it
@@ -356,7 +356,7 @@ Every owner response, including the sign-in page and every refusal, carries
 request, the answer or refusal and the session's CSRF value, under a
 content security policy forbidding any script and any frame around the
 page, with each header field of the imported `RESPONSE_SECURITY_HEADERS`
-constant (A19 rule 2) — the sign-in page for a request without a valid
+constant exactly once with its declared value (A19 rule 2) — the sign-in page for a request without a valid
 session.
 Every failure the design names is answered by it — a request's as its
 refusal, a store's as `internal_error` (A04 rule 4); any other exception

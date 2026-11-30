@@ -648,7 +648,8 @@ request text (M08) — and the import reads a file from outside.
    'none'`). Every
    response Registry gives — each owner page, a refusal and the sign-in
    page among them, and each service answer — carries the header fields
-   of the imported `RESPONSE_SECURITY_HEADERS` constant: `Cache-Control:
+   of the imported `RESPONSE_SECURITY_HEADERS` constant exactly once per
+   case-insensitive field name, with the value fixed by its row: `Cache-Control:
    no-store`, which asks every browser and HTTP cache not to store the
    answer — Registry guarantees that it is sent; what a browser keeps
    otherwise, a back-forward cache or a restored session, is the
@@ -703,7 +704,7 @@ request text (M08) — and the import reads a file from outside.
 render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;
 render(v) = escape(v) for every other stored value v   -- A19-1
 no stored value is ever evaluated or executed   -- A19-2
-headers(r) ⊇ RESPONSE_SECURITY_HEADERS for every response r; frame-ancestors 'none' in CSP(p) and headers(p)[CONTENT_TYPE_HEADER] = [OWNER_PAGE_CONTENT_TYPE] for every owner page p   -- A19-4
+for every response r and every (name, value) in RESPONSE_SECURITY_HEADERS: all field values of r named name (case-insensitive) = [value]; frame-ancestors 'none' in CSP(p) and headers(p)[CONTENT_TYPE_HEADER] = [OWNER_PAGE_CONTENT_TYPE] for every owner page p   -- A19-4
 keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
 ```
 
@@ -777,7 +778,8 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
 10. A19-4: every owner page — a project list and a project's card, a
    refusal, the sign-in page — and every service answer, accepted or
    refused, carries each header field of `RESPONSE_SECURITY_HEADERS`
-   with its value, and every owner page's content security policy holds
+   exactly once under case-insensitive name matching with its specified value,
+   and every owner page's content security policy holds
    `frame-ancestors 'none'` beside forbidding every script. Each owner page
    carries exactly one Content-Type with value `text/html; charset=utf-8`.
    [witness: verification:registry_a19_responses_carry_security_headers]
@@ -909,7 +911,9 @@ APPLICABLE c => references(c) are decisions of States 0-2   -- A21-2
 
 Security review: PERFORMED
 
-Reviewed on 2026-12-01 for A19 rule 2. Under browser_boundary the fixed
+Reviewed on 2026-12-01 for A19 rule 2. Each of the four security fields
+occurs exactly once on both surfaces, preventing a second occurrence
+from changing the effective policy (owner decision). Under browser_boundary the fixed
 media type makes the browser render the owner page, including sign-in and
 refusals, under its script and framing policy. Under injection_interpreted_input
 all stored values still undergo contextual escaping, and callers cannot supply
