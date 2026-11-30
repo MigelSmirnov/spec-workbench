@@ -198,10 +198,11 @@ then makes requests in the session, signs out, or leaves it to expire.
 
 ### Boundary
 
-`module:owner_interface` renders the sign-in form and every page, sets and
-reads the session cookie and carries the CSRF value in every form of a
-change, never in a read's GET form or the sign-in form; it decides
-nothing (A13 rules 1, 5, 7). `module:operations` hands each request to
+`module:owner_interface` answers every request with a page whose body
+`module:owner_pages` renders, the sign-in form among them; it sets and
+reads the session cookie, and `module:owner_pages` carries the CSRF value
+in every form of a change, never in a read's GET form or the sign-in form;
+neither decides anything (A13 rules 1, 5, 7). `module:operations` hands each request to
 `module:owner_sessions`, which owns all of A13: the credential check, the
 count and the lockout, the session, its limits, its locks, its CSRF value and
 its pending confirmation. None of it is stored: a sign-in, a sign-out and the
@@ -310,17 +311,19 @@ is granted (A09 rule 2).
 
 ### Boundary
 
-`module:owner_interface` makes a create form's request id when it renders the
-form (A01 rule 1) and sends the revision of the card it rendered with every
-correction (A04's consequence). `module:operations` runs stages (1) and (2),
+`module:owner_pages` makes a create form's request id when it renders the
+form (A01 rule 1) and writes the revision of the card it rendered into every
+correction (A04's consequence); `module:owner_interface` serves the page. `module:operations` runs stages (1) and (2),
 opens the transaction and appends the entry. `module:projects` owns every rule
 of the project and its rooms: the request id and its repeat (A01), the values,
 the correction as a whole (A03), the revision (A04), the lifecycle checks.
 `module:given_values` reads and compares every given value (A02, A01 rules 1,
 6). `module:customers` answers whether a Customer may be newly named (A03 rule
 5). `module:audit_log` appends the entry `module:operations` hands it.
-`module:owner_form_fields` gives the fields each form holds (M35).
-`module:owner_form_values` reads the values a form's fields give (M29).
+`module:owner_pages`' templates write the fields each form holds (M35), the
+ones `module:owner_form_fields` gives for its action, which the template
+test checks (owner, 2026-11-30). `module:owner_form_values` reads the values
+a form's fields give (M29).
 
 Crossing models: the form's values enter `module:projects` as the given
 display name, alias, customer reference and object, with the request id or
@@ -331,10 +334,10 @@ reached by its `customer_ref` only; no contact value crosses into a project.
 ### Steps
 
 1. **Render a create form.** `capability:owner_interface.serve_owner_request`
-   renders the form with a request id from
-   `capability:random_values.mint_identity` and the session's CSRF value,
-   its fields those `capability:owner_form_fields.owner_form_fields` gives
-   for the action (M35).
+   answers with the page `capability:owner_pages.render_owner_page` renders:
+   the form with a request id from `capability:random_values.mint_identity`
+   and the session's CSRF value, its fields those the action's rows of M35
+   name.
 2. **Create.** `capability:owner_form_values.owner_form_values` reads the
    form's values (M29); `capability:operations.perform_owner_operation` admits the
    request through `capability:owner_sessions.admit_owner_request`, opens the
@@ -928,8 +931,9 @@ file (R0-79), confirming the mapping Registry shows (A16).
 ### Boundary
 
 `module:owner_interface` serves the upload, the mapping and the confirmation
-pages, each form's fields those `module:owner_form_fields` gives (M35) and their
-values those `module:owner_form_values` reads (M29). `module:upload_framing` reads an upload's multipart head — its first
+pages, whose bodies `module:owner_pages` renders, each form's fields those
+the action's rows of M35 name and their values those
+`module:owner_form_values` reads (M29). `module:upload_framing` reads an upload's multipart head — its first
 part the CSRF field, then the file part's headers — and frames the file part
 as a stream that ends where the part ends (owner, 2026-11-17).
 `module:owner_sessions` keeps the uploaded file in the session's
@@ -989,10 +993,10 @@ minted `customer_ref`.
    file's digest and the picks, names, aliases and Customer values (A13
    rule 6), which the step's form carries (owner, 2026-11-24); the digest
    takes the inputs' fields from `capability:model_fields.model_items` in
-   their declared order. The mapping's and the step's forms hold the fields
-   `capability:owner_form_fields.owner_form_fields` gives for their actions
-   (M35), read back by `capability:owner_form_values.owner_form_values`
-   (M29). A mapping or
+   their declared order. The mapping's and the step's forms, which
+   `capability:owner_pages.render_owner_page` renders, hold the fields the
+   rows of M35 name for their actions, read back by
+   `capability:owner_form_values.owner_form_values` (M29). A mapping or
    a step asked for while no file is kept is refused (`file_not_kept`) by
    `capability:migration_import.read_import_mapping`, after the closure.
 4. **Confirm.** Under the import lock and the session's lock,
