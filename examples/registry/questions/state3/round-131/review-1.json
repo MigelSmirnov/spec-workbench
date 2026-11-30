@@ -1,0 +1,204 @@
+{
+ "open_points": [
+  {
+   "subject": "HTTP request framing acceptance",
+   "kind": "undefined malformed framing",
+   "text": "a request whose `Content-Length` or `Transfer-Encoding` header is malformed",
+   "question": "What exact grammar and normalization rules decide whether these headers are malformed, including repeated fields, comma-separated values, optional whitespace, signs, overflow, unsupported transfer codings, and requests carrying both headers?",
+   "options": [
+    "Reject every repeated `Content-Length` and every request containing both headers.",
+    "Accept identical repeated or comma-joined `Content-Length` values but reject conflicting values and every `Content-Length` plus `Transfer-Encoding` combination.",
+    "Apply RFC 9112 parsing and precedence exactly, including accepting combinations it permits."
+   ],
+   "default_guess": "Follow RFC 9112 but reject every request containing both `Content-Length` and `Transfer-Encoding`, and reject non-identical repeated lengths.",
+   "witness": {
+    "initial": "Both listeners are running and no request has yet reached a surface.",
+    "events": [
+     "A client sends a request with `Content-Length: 5, 5` and a five-byte body.",
+     "The listener parses the headers."
+    ],
+    "outcomes": [
+     "The listener treats the header as malformed, closes the connection without a response, and the surface sees nothing.",
+     "The listener normalizes the identical lengths, hands a five-byte stream to the surface, and the surface answers."
+    ],
+    "observer": "The client and the selected surface"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "security-header enforcement",
+   "kind": "unclear owner",
+   "text": "so every response Registry writes is a surface's, carrying the header fields of `RESPONSE_SECURITY_HEADERS` (A19 rule 2)",
+   "question": "Which module owns attaching and enforcing `RESPONSE_SECURITY_HEADERS`: `instance_lifecycle` as the common response writer, or `owner_interface` and `service_api` independently?",
+   "options": [
+    "`instance_lifecycle` wraps every surface response and attaches the fields at the final write boundary.",
+    "Each surface attaches the fields to every response it creates.",
+    "A separate response-adapter module owns the policy and both surfaces use it."
+   ],
+   "default_guess": "Make `instance_lifecycle` enforce the fields at the final common write boundary.",
+   "witness": {
+    "initial": "A service handler constructs a valid response but omits one security header.",
+    "events": [
+     "The handler returns the response to the HTTP serving layer.",
+     "Registry writes the response."
+    ],
+    "outcomes": [
+     "A common lifecycle writer adds the missing header and the client receives a compliant response.",
+     "The surfaces own the headers, so the omitted header reaches the client unless that surface detects its own mistake."
+    ],
+    "observer": "The service client and the module dependency graph"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "`RESPONSE_SECURITY_HEADERS` dependency",
+   "kind": "unclear dependency direction",
+   "text": "carrying the header fields of `RESPONSE_SECURITY_HEADERS` (A19 rule 2)",
+   "question": "Which consumer imports `RESPONSE_SECURITY_HEADERS` from `data_provider`, and must `instance_lifecycle` name it directly or merely delegate to surfaces that import it?",
+   "options": [
+    "Declare `instance_lifecycle` → `data_provider` for `RESPONSE_SECURITY_HEADERS`.",
+    "Declare both surface modules → `data_provider` and remove the constant name from `instance_lifecycle`'s implementation responsibility.",
+    "Introduce a response-policy provider imported by the lifecycle and both surfaces."
+   ],
+   "default_guess": "Declare `instance_lifecycle` as the direct consumer because it is the only module able to guarantee the rule for both surfaces.",
+   "unit": "?"
+  },
+  {
+   "subject": "HTTP-generated responses",
+   "kind": "unowned protocol action",
+   "text": "every response Registry writes is a surface's",
+   "question": "May the listener itself write protocol responses such as `100 Continue`, an HTTP-version refusal, or a header-size refusal, and if so which surface owns them and attaches the security headers?",
+   "options": [
+    "The listener never writes any response of its own; it closes connections for every failure before dispatch and does not emit `100 Continue`.",
+    "The listener may write protocol responses, which are classified as responses of the selected surface and receive the security headers.",
+    "Protocol responses are listener-owned exceptions to the surface-only statement."
+   ],
+   "default_guess": "The listener writes no autonomous protocol response, including `100 Continue`; all written final responses originate at a surface.",
+   "witness": {
+    "initial": "The owner listener is running and a client has not sent the request body.",
+    "events": [
+     "The client sends valid headers containing `Expect: 100-continue` and a valid `Content-Length`.",
+     "The client waits for an interim response before sending the body."
+    ],
+    "outcomes": [
+     "The listener emits `100 Continue`, creating a response that no surface produced.",
+     "The listener emits nothing and waits for the body, while the client continues waiting."
+    ],
+    "observer": "The HTTP client"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "malformed pipelined request",
+   "kind": "ambiguous response scope",
+   "text": "connection closed without any response written",
+   "question": "Does “without any response written” mean no response for the malformed request, or no further bytes on the connection even when a preceding valid pipelined request already has a response pending?",
+   "options": [
+    "Complete any response for an earlier valid request, then close without answering the malformed request.",
+    "Once malformed framing is detected, write nothing further, even suppressing an earlier response not yet written.",
+    "Do not parse the next request until the preceding response has been completely written, making the two interpretations observationally identical."
+   ],
+   "default_guess": "Process requests sequentially and finish the preceding response before parsing the next request; never answer the malformed request.",
+   "witness": {
+    "initial": "One connection contains a valid request followed immediately by a request with malformed `Content-Length`; the first surface response is ready but not yet written.",
+    "events": [
+     "The listener detects the second request's malformed header.",
+     "The response writer handles the first request's ready response."
+    ],
+    "outcomes": [
+     "The first response is written with security headers, then the connection closes without a response to the second request.",
+     "The connection closes immediately and the first response is never written."
+    ],
+    "observer": "The pipelining client"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "malformed framed body",
+   "kind": "unspecified failure outcome",
+   "text": "whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "question": "When a surface encounters this stream failure, must it write a surface refusal with `RESPONSE_SECURITY_HEADERS`, or close the connection without any response?",
+   "options": [
+    "The surface converts the stream failure into its normal refusal response and the common writer adds the security headers.",
+    "The listener closes the connection without writing a response once body framing fails.",
+    "A response is allowed only if no response bytes have yet been written; otherwise the connection is aborted."
+   ],
+   "default_guess": "If no response has begun, let the surface return a security-header-bearing unreadable-body refusal; otherwise abort the connection.",
+   "witness": {
+    "initial": "A valid chunked request has reached a surface and no response has begun.",
+    "events": [
+     "The surface reads the request stream.",
+     "The client sends an invalid chunk-size line."
+    ],
+    "outcomes": [
+     "The stream failure becomes a surface refusal response carrying all security headers.",
+     "The listener closes the connection and the client receives no response."
+    ],
+    "observer": "The client"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "connection termination after malformed headers",
+   "kind": "unspecified close semantics",
+   "text": "its connection closed without any response written",
+   "question": "Must the listener perform an orderly FIN close, abort with a reset, or use the staged drain used for an unread body, and how must already-buffered request bytes affect that choice?",
+   "options": [
+    "Close immediately and allow the operating system's ordinary close semantics.",
+    "Abort with a reset so no further request bytes are accepted.",
+    "Use the staged drain limits before the final close, while still writing no response."
+   ],
+   "default_guess": "Close immediately without the staged drain, using an orderly shutdown when possible and an abort only on transport failure.",
+   "witness": {
+    "initial": "A client sends malformed framing headers followed by a large body in the same TCP flight.",
+    "events": [
+     "The listener rejects the request from the headers.",
+     "The listener terminates the connection without writing an HTTP response."
+    ],
+    "outcomes": [
+     "The client observes an orderly EOF.",
+     "The client observes a connection reset while sending or reading."
+    ],
+    "observer": "The client and network diagnostics"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "security-header collision handling",
+   "kind": "unspecified composition",
+   "text": "carrying the header fields of `RESPONSE_SECURITY_HEADERS`",
+   "question": "If a surface response already contains one of these field names with a different value or casing, does the final writer replace it, reject the response, or emit another field?",
+   "options": [
+    "Replace any surface-provided occurrence with the release constant's single canonical value.",
+    "Reject the internally invalid response and close the connection.",
+    "Append the constant field even when this produces duplicate field names."
+   ],
+   "default_guess": "Replace all occurrences case-insensitively with exactly one field carrying the constant's value.",
+   "witness": {
+    "initial": "A surface constructs a response containing `Cache-Control: public`.",
+    "events": [
+     "The response reaches the component responsible for `RESPONSE_SECURITY_HEADERS`.",
+     "That component serializes the HTTP response."
+    ],
+    "outcomes": [
+     "The client receives only `Cache-Control: no-store`.",
+     "The client receives both `Cache-Control: public` and `Cache-Control: no-store`, whose effective meaning depends on its HTTP implementation."
+    ],
+    "observer": "The client and any intermediary cache"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "`instance_lifecycle` note",
+   "kind": "standard_violation",
+   "text": "so every response Registry writes is a surface's, carrying the header\nfields of `RESPONSE_SECURITY_HEADERS` (A19 rule 2);",
+   "rule": "Каждый такой символ, не объявленный в `module_internal`, отчёт проектора\n  (`python -m tools.slicer report --spec <base spec>`) называет находкой\n  `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в\n  `module_internal` или убирают потребность в нём",
+   "section": "7",
+   "question": "Declare the exact consumer-to-`data_provider` import of `RESPONSE_SECURITY_HEADERS` in `module_internal`, or rewrite this note so `instance_lifecycle` does not name or require that foreign export.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"HTTP request framing acceptance\",\"kind\":\"undefined malformed framing\",\"text\":\"a request whose `Content-Length` or `Transfer-Encoding` header is malformed\",\"question\":\"What exact grammar and normalization rules decide whether these headers are malformed, including repeated fields, comma-separated values, optional whitespace, signs, overflow, unsupported transfer codings, and requests carrying both headers?\",\"options\":[\"Reject every repeated `Content-Length` and every request containing both headers.\",\"Accept identical repeated or comma-joined `Content-Length` values but reject conflicting values and every `Content-Length` plus `Transfer-Encoding` combination.\",\"Apply RFC 9112 parsing and precedence exactly, including accepting combinations it permits.\"],\"default_guess\":\"Follow RFC 9112 but reject every request containing both `Content-Length` and `Transfer-Encoding`, and reject non-identical repeated lengths.\",\"witness\":{\"initial\":\"Both listeners are running and no request has yet reached a surface.\",\"events\":[\"A client sends a request with `Content-Length: 5, 5` and a five-byte body.\",\"The listener parses the headers.\"],\"outcomes\":[\"The listener treats the header as malformed, closes the connection without a response, and the surface sees nothing.\",\"The listener normalizes the identical lengths, hands a five-byte stream to the surface, and the surface answers.\"],\"observer\":\"The client and the selected surface\"}},{\"subject\":\"security-header enforcement\",\"kind\":\"unclear owner\",\"text\":\"so every response Registry writes is a surface's, carrying the header fields of `RESPONSE_SECURITY_HEADERS` (A19 rule 2)\",\"question\":\"Which module owns attaching and enforcing `RESPONSE_SECURITY_HEADERS`: `instance_lifecycle` as the common response writer, or `owner_interface` and `service_api` independently?\",\"options\":[\"`instance_lifecycle` wraps every surface response and attaches the fields at the final write boundary.\",\"Each surface attaches the fields to every response it creates.\",\"A separate response-adapter module owns the policy and both surfaces use it.\"],\"default_guess\":\"Make `instance_lifecycle` enforce the fields at the final common write boundary.\",\"witness\":{\"initial\":\"A service handler constructs a valid response but omits one security header.\",\"events\":[\"The handler returns the response to the HTTP serving layer.\",\"Registry writes the response.\"],\"outcomes\":[\"A common lifecycle writer adds the missing header and the client receives a compliant response.\",\"The surfaces own the headers, so the omitted header reaches the client unless that surface detects its own mistake.\"],\"observer\":\"The service client and the module dependency graph\"}},{\"subject\":\"`RESPONSE_SECURITY_HEADERS` dependency\",\"kind\":\"unclear dependency direction\",\"text\":\"carrying the header fields of `RESPONSE_SECURITY_HEADERS` (A19 rule 2)\",\"question\":\"Which consumer imports `RESPONSE_SECURITY_HEADERS` from `data_provider`, and must `instance_lifecycle` name it directly or merely delegate to surfaces that import it?\",\"options\":[\"Declare `instance_lifecycle` → `data_provider` for `RESPONSE_SECURITY_HEADERS`.\",\"Declare both surface modules → `data_provider` and remove the constant name from `instance_lifecycle`'s implementation responsibility.\",\"Introduce a response-policy provider imported by the lifecycle and both surfaces.\"],\"default_guess\":\"Declare `instance_lifecycle` as the direct consumer because it is the only module able to guarantee the rule for both surfaces.\"},{\"subject\":\"HTTP-generated responses\",\"kind\":\"unowned protocol action\",\"text\":\"every response Registry writes is a surface's\",\"question\":\"May the listener itself write protocol responses such as `100 Continue`, an HTTP-version refusal, or a header-size refusal, and if so which surface owns them and attaches the security headers?\",\"options\":[\"The listener never writes any response of its own; it closes connections for every failure before dispatch and does not emit `100 Continue`.\",\"The listener may write protocol responses, which are classified as responses of the selected surface and receive the security headers.\",\"Protocol responses are listener-owned exceptions to the surface-only statement.\"],\"default_guess\":\"The listener writes no autonomous protocol response, including `100 Continue`; all written final responses originate at a surface.\",\"witness\":{\"initial\":\"The owner listener is running and a client has not sent the request body.\",\"events\":[\"The client sends valid headers containing `Expect: 100-continue` and a valid `Content-Length`.\",\"The client waits for an interim response before sending the body.\"],\"outcomes\":[\"The listener emits `100 Continue`, creating a response that no surface produced.\",\"The listener emits nothing and waits for the body, while the client continues waiting.\"],\"observer\":\"The HTTP client\"}},{\"subject\":\"malformed pipelined request\",\"kind\":\"ambiguous response scope\",\"text\":\"connection closed without any response written\",\"question\":\"Does “without any response written” mean no response for the malformed request, or no further bytes on the connection even when a preceding valid pipelined request already has a response pending?\",\"options\":[\"Complete any response for an earlier valid request, then close without answering the malformed request.\",\"Once malformed framing is detected, write nothing further, even suppressing an earlier response not yet written.\",\"Do not parse the next request until the preceding response has been completely written, making the two interpretations observationally identical.\"],\"default_guess\":\"Process requests sequentially and finish the preceding response before parsing the next request; never answer the malformed request.\",\"witness\":{\"initial\":\"One connection contains a valid request followed immediately by a request with malformed `Content-Length`; the first surface response is ready but not yet written.\",\"events\":[\"The listener detects the second request's malformed header.\",\"The response writer handles the first request's ready response.\"],\"outcomes\":[\"The first response is written with security headers, then the connection closes without a response to the second request.\",\"The connection closes immediately and the first response is never written.\"],\"observer\":\"The pipelining client\"}},{\"subject\":\"malformed framed body\",\"kind\":\"unspecified failure outcome\",\"text\":\"whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"question\":\"When a surface encounters this stream failure, must it write a surface refusal with `RESPONSE_SECURITY_HEADERS`, or close the connection without any response?\",\"options\":[\"The surface converts the stream failure into its normal refusal response and the common writer adds the security headers.\",\"The listener closes the connection without writing a response once body framing fails.\",\"A response is allowed only if no response bytes have yet been written; otherwise the connection is aborted.\"],\"default_guess\":\"If no response has begun, let the surface return a security-header-bearing unreadable-body refusal; otherwise abort the connection.\",\"witness\":{\"initial\":\"A valid chunked request has reached a surface and no response has begun.\",\"events\":[\"The surface reads the request stream.\",\"The client sends an invalid chunk-size line.\"],\"outcomes\":[\"The stream failure becomes a surface refusal response carrying all security headers.\",\"The listener closes the connection and the client receives no response.\"],\"observer\":\"The client\"}},{\"subject\":\"connection termination after malformed headers\",\"kind\":\"unspecified close semantics\",\"text\":\"its connection closed without any response written\",\"question\":\"Must the listener perform an orderly FIN close, abort with a reset, or use the staged drain used for an unread body, and how must already-buffered request bytes affect that choice?\",\"options\":[\"Close immediately and allow the operating system's ordinary close semantics.\",\"Abort with a reset so no further request bytes are accepted.\",\"Use the staged drain limits before the final close, while still writing no response.\"],\"default_guess\":\"Close immediately without the staged drain, using an orderly shutdown when possible and an abort only on transport failure.\",\"witness\":{\"initial\":\"A client sends malformed framing headers followed by a large body in the same TCP flight.\",\"events\":[\"The listener rejects the request from the headers.\",\"The listener terminates the connection without writing an HTTP response.\"],\"outcomes\":[\"The client observes an orderly EOF.\",\"The client observes a connection reset while sending or reading.\"],\"observer\":\"The client and network diagnostics\"}},{\"subject\":\"security-header collision handling\",\"kind\":\"unspecified composition\",\"text\":\"carrying the header fields of `RESPONSE_SECURITY_HEADERS`\",\"question\":\"If a surface response already contains one of these field names with a different value or casing, does the final writer replace it, reject the response, or emit another field?\",\"options\":[\"Replace any surface-provided occurrence with the release constant's single canonical value.\",\"Reject the internally invalid response and close the connection.\",\"Append the constant field even when this produces duplicate field names.\"],\"default_guess\":\"Replace all occurrences case-insensitively with exactly one field carrying the constant's value.\",\"witness\":{\"initial\":\"A surface constructs a response containing `Cache-Control: public`.\",\"events\":[\"The response reaches the component responsible for `RESPONSE_SECURITY_HEADERS`.\",\"That component serializes the HTTP response.\"],\"outcomes\":[\"The client receives only `Cache-Control: no-store`.\",\"The client receives both `Cache-Control: public` and `Cache-Control: no-store`, whose effective meaning depends on its HTTP implementation.\"],\"observer\":\"The client and any intermediary cache\"}},{\"subject\":\"`instance_lifecycle` note\",\"kind\":\"standard_violation\",\"text\":\"so every response Registry writes is a surface's, carrying the header\\nfields of `RESPONSE_SECURITY_HEADERS` (A19 rule 2);\",\"rule\":\"Каждый такой символ, не объявленный в `module_internal`, отчёт проектора\\n  (`python -m tools.slicer report --spec <base spec>`) называет находкой\\n  `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в\\n  `module_internal` или убирают потребность в нём\",\"section\":\"7\",\"question\":\"Declare the exact consumer-to-`data_provider` import of `RESPONSE_SECURITY_HEADERS` in `module_internal`, or rewrite this note so `instance_lifecycle` does not name or require that foreign export.\"}]}",
+ "set_aside": []
+}
