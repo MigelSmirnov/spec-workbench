@@ -1,0 +1,134 @@
+{
+ "open_points": [
+  {
+   "subject": "ownership boundary between instance_lifecycle and the surface modules",
+   "kind": "overlapping_ownership",
+   "text": "the two surfaces, the owner interface's listener opened first",
+   "question": "Does `instance_lifecycle` own only the listeners and HTTP framing, or the complete owner and service surfaces, including their responses, which the later phrase assigns to `owner_interface` and `service_api`?",
+   "options": [
+    "`instance_lifecycle` owns transport and framing only; `owner_interface` and `service_api` own response construction.",
+    "`instance_lifecycle` owns each complete surface and the interface modules merely supply application results.",
+    "Split ownership by an explicitly defined response-building boundary."
+   ],
+   "default_guess": "Treat `instance_lifecycle` as owning only transport, framing and writing; each interface module owns its responses.",
+   "witness": {
+    "initial": "Registry has started both listeners and receives a valid framed request.",
+    "events": [
+     "`instance_lifecycle` accepts and frames the request.",
+     "The applicable interface handles it and produces an answer.",
+     "The answer is written to the connection."
+    ],
+    "outcomes": [
+     "The interface module owns the response, while `instance_lifecycle` only serializes and writes it.",
+     "`instance_lifecycle` owns the surface response, while the interface module supplies only application data."
+    ],
+    "observer": "The agents defining module contracts, dependencies and tests see different owners and APIs."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "response handoff from owner_interface and service_api to instance_lifecycle",
+   "kind": "undefined_module_contract",
+   "text": "every response Registry writes is a surface's, whose security header fields `owner_interface` or `service_api` gives it",
+   "question": "What exactly does a surface give the listener: a complete serialized HTTP response, a structured response containing final headers, or an application result that another component turns into a response?",
+   "options": [
+    "A structured response with status, final headers and body.",
+    "A fully serialized HTTP response.",
+    "An application result plus header fields, with `instance_lifecycle` assembling the response."
+   ],
+   "default_guess": "Have each surface return a structured response with its final header map; `instance_lifecycle` performs framing and byte I/O without changing the headers.",
+   "witness": {
+    "initial": "The service API has produced a successful JSON answer.",
+    "events": [
+     "`service_api` supplies its result and security headers.",
+     "`instance_lifecycle` sends the HTTP response."
+    ],
+    "outcomes": [
+     "`service_api` returns a complete response object that the listener serializes.",
+     "`service_api` returns application data and separate headers that the listener combines into a response."
+    ],
+    "observer": "The agents writing the handler signatures and listener implementation produce incompatible interfaces."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "direct dependencies for response security constants",
+   "kind": "unclear_dependency",
+   "text": "whose security header fields `owner_interface` or `service_api` gives it",
+   "question": "Which modules directly import the release-owned security-header constants needed to give those fields, and what are the corresponding consumer-to-provider dependency edges?",
+   "options": [
+    "Both `owner_interface` and `service_api` directly import `RESPONSE_SECURITY_HEADERS` from `data_provider`; `owner_interface` also imports the CSP constants.",
+    "A shared response component imports the constants and both surfaces depend on it.",
+    "`instance_lifecycle` imports the constants and supplies them to the surfaces, despite the listener adding none."
+   ],
+   "default_guess": "Declare direct `owner_interface` → `data_provider` and `service_api` → `data_provider` dependencies for the constants each surface directly names; keep `instance_lifecycle` out of header policy.",
+   "witness": {
+    "initial": "A later state generates strict internal imports for both surface modules.",
+    "events": [
+     "The generated `owner_interface` constructs a sign-in response.",
+     "The generated `service_api` constructs an authenticated service answer.",
+     "Each must attach the release-defined security fields."
+    ],
+    "outcomes": [
+     "Each surface imports the constants directly from `data_provider`.",
+     "A common or lifecycle-owned component imports the constants and the surfaces call or receive them through that component."
+    ],
+    "observer": "The strict import projector and module implementers see different dependency graphs."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ownership of refusals and errors produced before an operation handler",
+   "kind": "unassigned_response_owner",
+   "text": "every response Registry writes is a surface's",
+   "question": "Which surface module owns and decorates responses for failures detected after HTTP framing but before an operation or page handler runs, such as authentication, routing, method or request-decoding failures?",
+   "options": [
+    "The listener classifies the endpoint and delegates every response-producing failure to that endpoint's surface module.",
+    "Shared checking or routing code creates a response that the selected surface module finalizes with its headers.",
+    "Such failures close the connection without a response, like malformed framing."
+   ],
+   "default_guess": "Select the surface from the listener endpoint first, then require that surface to finalize every response-producing success or failure with its required headers.",
+   "witness": {
+    "initial": "A correctly framed request reaches the service API listener with an unknown token.",
+    "events": [
+     "The token check refuses the request before a business operation runs.",
+     "Registry sends a refusal response."
+    ],
+    "outcomes": [
+     "`service_api` owns and finalizes the refusal with its security headers.",
+     "A shared authentication or routing component creates the refusal and `service_api` merely decorates it before the listener writes it."
+    ],
+    "observer": "The caller sees the same refusal, but the agents implementing authentication, response construction and imports assign the work to different modules."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "conflicting or duplicate security header fields",
+   "kind": "undefined_merge_policy",
+   "text": "whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none",
+   "question": "When a response being finalized already contains one of the required security-header field names with a different value or more than once, must the surface overwrite it, reject the response construction, or treat the condition as impossible by contract?",
+   "options": [
+    "Overwrite or canonicalize to exactly the release-defined value.",
+    "Reject the conflicting response and produce a separately secured internal-error response.",
+    "Make conflicts impossible through the response type or constructor contract."
+   ],
+   "default_guess": "Use a surface-owned response constructor that makes conflicts impossible and emits exactly one release-defined value for each required field.",
+   "witness": {
+    "initial": "An owner-page handler supplies `Cache-Control: public` in its response-specific headers.",
+    "events": [
+     "`owner_interface` applies the required security fields.",
+     "`instance_lifecycle` writes the resulting response without adding headers."
+    ],
+    "outcomes": [
+     "The surface replaces the value with `no-store` and serves the page.",
+     "The surface rejects the conflict and serves a secured error response."
+    ],
+    "observer": "The owner sees either the requested page or an error response."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"ownership boundary between instance_lifecycle and the surface modules\",\"kind\":\"overlapping_ownership\",\"text\":\"the two surfaces, the owner interface's listener opened first\",\"question\":\"Does `instance_lifecycle` own only the listeners and HTTP framing, or the complete owner and service surfaces, including their responses, which the later phrase assigns to `owner_interface` and `service_api`?\",\"options\":[\"`instance_lifecycle` owns transport and framing only; `owner_interface` and `service_api` own response construction.\",\"`instance_lifecycle` owns each complete surface and the interface modules merely supply application results.\",\"Split ownership by an explicitly defined response-building boundary.\"],\"default_guess\":\"Treat `instance_lifecycle` as owning only transport, framing and writing; each interface module owns its responses.\",\"witness\":{\"initial\":\"Registry has started both listeners and receives a valid framed request.\",\"events\":[\"`instance_lifecycle` accepts and frames the request.\",\"The applicable interface handles it and produces an answer.\",\"The answer is written to the connection.\"],\"outcomes\":[\"The interface module owns the response, while `instance_lifecycle` only serializes and writes it.\",\"`instance_lifecycle` owns the surface response, while the interface module supplies only application data.\"],\"observer\":\"The agents defining module contracts, dependencies and tests see different owners and APIs.\"}},{\"subject\":\"response handoff from owner_interface and service_api to instance_lifecycle\",\"kind\":\"undefined_module_contract\",\"text\":\"every response Registry writes is a surface's, whose security header fields `owner_interface` or `service_api` gives it\",\"question\":\"What exactly does a surface give the listener: a complete serialized HTTP response, a structured response containing final headers, or an application result that another component turns into a response?\",\"options\":[\"A structured response with status, final headers and body.\",\"A fully serialized HTTP response.\",\"An application result plus header fields, with `instance_lifecycle` assembling the response.\"],\"default_guess\":\"Have each surface return a structured response with its final header map; `instance_lifecycle` performs framing and byte I/O without changing the headers.\",\"witness\":{\"initial\":\"The service API has produced a successful JSON answer.\",\"events\":[\"`service_api` supplies its result and security headers.\",\"`instance_lifecycle` sends the HTTP response.\"],\"outcomes\":[\"`service_api` returns a complete response object that the listener serializes.\",\"`service_api` returns application data and separate headers that the listener combines into a response.\"],\"observer\":\"The agents writing the handler signatures and listener implementation produce incompatible interfaces.\"}},{\"subject\":\"direct dependencies for response security constants\",\"kind\":\"unclear_dependency\",\"text\":\"whose security header fields `owner_interface` or `service_api` gives it\",\"question\":\"Which modules directly import the release-owned security-header constants needed to give those fields, and what are the corresponding consumer-to-provider dependency edges?\",\"options\":[\"Both `owner_interface` and `service_api` directly import `RESPONSE_SECURITY_HEADERS` from `data_provider`; `owner_interface` also imports the CSP constants.\",\"A shared response component imports the constants and both surfaces depend on it.\",\"`instance_lifecycle` imports the constants and supplies them to the surfaces, despite the listener adding none.\"],\"default_guess\":\"Declare direct `owner_interface` → `data_provider` and `service_api` → `data_provider` dependencies for the constants each surface directly names; keep `instance_lifecycle` out of header policy.\",\"witness\":{\"initial\":\"A later state generates strict internal imports for both surface modules.\",\"events\":[\"The generated `owner_interface` constructs a sign-in response.\",\"The generated `service_api` constructs an authenticated service answer.\",\"Each must attach the release-defined security fields.\"],\"outcomes\":[\"Each surface imports the constants directly from `data_provider`.\",\"A common or lifecycle-owned component imports the constants and the surfaces call or receive them through that component.\"],\"observer\":\"The strict import projector and module implementers see different dependency graphs.\"}},{\"subject\":\"ownership of refusals and errors produced before an operation handler\",\"kind\":\"unassigned_response_owner\",\"text\":\"every response Registry writes is a surface's\",\"question\":\"Which surface module owns and decorates responses for failures detected after HTTP framing but before an operation or page handler runs, such as authentication, routing, method or request-decoding failures?\",\"options\":[\"The listener classifies the endpoint and delegates every response-producing failure to that endpoint's surface module.\",\"Shared checking or routing code creates a response that the selected surface module finalizes with its headers.\",\"Such failures close the connection without a response, like malformed framing.\"],\"default_guess\":\"Select the surface from the listener endpoint first, then require that surface to finalize every response-producing success or failure with its required headers.\",\"witness\":{\"initial\":\"A correctly framed request reaches the service API listener with an unknown token.\",\"events\":[\"The token check refuses the request before a business operation runs.\",\"Registry sends a refusal response.\"],\"outcomes\":[\"`service_api` owns and finalizes the refusal with its security headers.\",\"A shared authentication or routing component creates the refusal and `service_api` merely decorates it before the listener writes it.\"],\"observer\":\"The caller sees the same refusal, but the agents implementing authentication, response construction and imports assign the work to different modules.\"}},{\"subject\":\"conflicting or duplicate security header fields\",\"kind\":\"undefined_merge_policy\",\"text\":\"whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none\",\"question\":\"When a response being finalized already contains one of the required security-header field names with a different value or more than once, must the surface overwrite it, reject the response construction, or treat the condition as impossible by contract?\",\"options\":[\"Overwrite or canonicalize to exactly the release-defined value.\",\"Reject the conflicting response and produce a separately secured internal-error response.\",\"Make conflicts impossible through the response type or constructor contract.\"],\"default_guess\":\"Use a surface-owned response constructor that makes conflicts impossible and emits exactly one release-defined value for each required field.\",\"witness\":{\"initial\":\"An owner-page handler supplies `Cache-Control: public` in its response-specific headers.\",\"events\":[\"`owner_interface` applies the required security fields.\",\"`instance_lifecycle` writes the resulting response without adding headers.\"],\"outcomes\":[\"The surface replaces the value with `no-store` and serves the page.\",\"The surface rejects the conflict and serves a secured error response.\"],\"observer\":\"The owner sees either the requested page or an error response.\"}}]}",
+ "set_aside": []
+}

@@ -1,0 +1,72 @@
+{
+ "open_points": [
+  {
+   "subject": "security-header application ownership and imports",
+   "kind": "unclear ownership and dependency",
+   "text": "whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none",
+   "question": "Must `owner_interface` and `service_api` each directly import and apply `RESPONSE_SECURITY_HEADERS`, or does a separately owned shared response component apply them on behalf of both; what are the corresponding `module_internal` edges?",
+   "options": [
+    "Each surface module imports `RESPONSE_SECURITY_HEADERS` from `data_provider` and applies it to every response it produces.",
+    "Both surface modules call a shared response/header component, which alone imports `RESPONSE_SECURITY_HEADERS` from `data_provider`.",
+    "Each surface uses its own response builder, with another explicitly named module owning the common header policy."
+   ],
+   "default_guess": "Make each surface module directly import `RESPONSE_SECURITY_HEADERS` from `data_provider` and apply it at its response boundary.",
+   "unit": "?"
+  },
+  {
+   "subject": "security-header field collision",
+   "kind": "undefined precedence",
+   "text": "whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none",
+   "question": "When a response already contains a field named by `RESPONSE_SECURITY_HEADERS`, must the surface replace it, reject the response, or preserve it alongside the required value?",
+   "options": [
+    "Replace any existing value with the release constant's value.",
+    "Reject or convert the response to an internal-error response when a conflicting value exists.",
+    "Append the required value while preserving the existing value.",
+    "Apply the required field only when it is absent."
+   ],
+   "default_guess": "Replace any existing value so the final response has exactly the required security value.",
+   "witness": {
+    "initial": "A service operation has produced a response whose local response metadata already contains `Cache-Control: public`.",
+    "events": [
+     "The service API surface applies the release's `RESPONSE_SECURITY_HEADERS`.",
+     "Registry writes the resulting response to the client."
+    ],
+    "outcomes": [
+     "The surface replaces the field, and the client receives only `Cache-Control: no-store`.",
+     "The surface preserves or appends fields, and the client receives `Cache-Control: public` as well as, or instead of, `no-store`."
+    ],
+    "observer": "The calling client, browser or intervening HTTP cache."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "surface failure before a response exists",
+   "kind": "missing failure ownership",
+   "text": "so every response Registry writes is a surface's, whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none",
+   "question": "If `owner_interface` or `service_api` fails unexpectedly before producing a response, must that surface catch the failure and create a security-header-bearing error response, or must the listener close the connection without a response?",
+   "options": [
+    "Each surface owns a top-level failure boundary that creates an error response and adds all required headers.",
+    "The listener closes the connection without writing a response when a surface produces none.",
+    "A separately named component converts the failure into a response attributed to the surface."
+   ],
+   "default_guess": "Give each surface a top-level failure boundary that emits a generic error response with all required security headers.",
+   "witness": {
+    "initial": "Registry is running and receives a well-framed request that reaches its intended surface, but an unexpected internal failure occurs before the surface returns a response.",
+    "events": [
+     "A client sends the request.",
+     "The selected surface begins handling it and fails before constructing its response.",
+     "The listener handles the absence of a returned response."
+    ],
+    "outcomes": [
+     "The surface boundary converts the failure into a generic error response carrying the required security headers.",
+     "The listener closes the connection without writing a response because it adds no headers and no surface response exists."
+    ],
+    "observer": "The client sees either a complete error response or a connection close with no response."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"security-header application ownership and imports\",\"kind\":\"unclear ownership and dependency\",\"text\":\"whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none\",\"question\":\"Must `owner_interface` and `service_api` each directly import and apply `RESPONSE_SECURITY_HEADERS`, or does a separately owned shared response component apply them on behalf of both; what are the corresponding `module_internal` edges?\",\"options\":[\"Each surface module imports `RESPONSE_SECURITY_HEADERS` from `data_provider` and applies it to every response it produces.\",\"Both surface modules call a shared response/header component, which alone imports `RESPONSE_SECURITY_HEADERS` from `data_provider`.\",\"Each surface uses its own response builder, with another explicitly named module owning the common header policy.\"],\"default_guess\":\"Make each surface module directly import `RESPONSE_SECURITY_HEADERS` from `data_provider` and apply it at its response boundary.\"},{\"subject\":\"security-header field collision\",\"kind\":\"undefined precedence\",\"text\":\"whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none\",\"question\":\"When a response already contains a field named by `RESPONSE_SECURITY_HEADERS`, must the surface replace it, reject the response, or preserve it alongside the required value?\",\"options\":[\"Replace any existing value with the release constant's value.\",\"Reject or convert the response to an internal-error response when a conflicting value exists.\",\"Append the required value while preserving the existing value.\",\"Apply the required field only when it is absent.\"],\"default_guess\":\"Replace any existing value so the final response has exactly the required security value.\",\"witness\":{\"initial\":\"A service operation has produced a response whose local response metadata already contains `Cache-Control: public`.\",\"events\":[\"The service API surface applies the release's `RESPONSE_SECURITY_HEADERS`.\",\"Registry writes the resulting response to the client.\"],\"outcomes\":[\"The surface replaces the field, and the client receives only `Cache-Control: no-store`.\",\"The surface preserves or appends fields, and the client receives `Cache-Control: public` as well as, or instead of, `no-store`.\"],\"observer\":\"The calling client, browser or intervening HTTP cache.\"}},{\"subject\":\"surface failure before a response exists\",\"kind\":\"missing failure ownership\",\"text\":\"so every response Registry writes is a surface's, whose security header fields `owner_interface` or `service_api` gives it (A19 rule 2), and the listener adds none\",\"question\":\"If `owner_interface` or `service_api` fails unexpectedly before producing a response, must that surface catch the failure and create a security-header-bearing error response, or must the listener close the connection without a response?\",\"options\":[\"Each surface owns a top-level failure boundary that creates an error response and adds all required headers.\",\"The listener closes the connection without writing a response when a surface produces none.\",\"A separately named component converts the failure into a response attributed to the surface.\"],\"default_guess\":\"Give each surface a top-level failure boundary that emits a generic error response with all required security headers.\",\"witness\":{\"initial\":\"Registry is running and receives a well-framed request that reaches its intended surface, but an unexpected internal failure occurs before the surface returns a response.\",\"events\":[\"A client sends the request.\",\"The selected surface begins handling it and fails before constructing its response.\",\"The listener handles the absence of a returned response.\"],\"outcomes\":[\"The surface boundary converts the failure into a generic error response carrying the required security headers.\",\"The listener closes the connection without writing a response because it adds no headers and no surface response exists.\"],\"observer\":\"The client sees either a complete error response or a connection close with no response.\"}}]}",
+ "set_aside": []
+}
