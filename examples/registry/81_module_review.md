@@ -1460,3 +1460,24 @@ slices of 6238b9ff:
   imported data-provider constant (`OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER`,
   …) as absent in 0/5 candidates. Every candidate imports and uses them, so
   the lens does not see constants read inside a function.
+
+## 2026-11-30: security headers and the listener's own responses
+
+Packets compared with the slices of 706d5fdf:
+
+- data_provider: RESPONSE_SECURITY_HEADERS (four HeaderField rows) added;
+  OWNER_CONTENT_SECURITY_POLICY is . The Factory cut (normalize_spec, build_call_graph,
+  build_local_spec) and generate_data_provider_draft emit both; the draft
+  compiles. PASS.
+- service_api: a SECURITY_BOUNDARY note of _write_service_answer gives
+  every answer and refusal the four header fields in order; the
+  surface answers only what that function gives. Re-read, PASS.
+- owner_interface: _render_owner_page, the one writer of every owner
+  response, adds the four header fields in order beside the policy. Re-read,
+  PASS.
+- instance_lifecycle: the listener writes no response of its own; a raise
+  of a surface (a wiring fault) closes the connection staged, with one
+  line naming the surface and the exception's class. The line's words may
+  vary; nothing reads them. Re-read, PASS.
+- every other module: only the decision texts it is shown (A16, A19) or
+  line and note indices changed; re-hashed.
