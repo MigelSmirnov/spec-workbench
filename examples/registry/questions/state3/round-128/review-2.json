@@ -1,0 +1,126 @@
+{
+ "open_points": [
+  {
+   "subject": "HeaderField model",
+   "kind": "unowned_model",
+   "text": "`HeaderField` (a header's\nname and value) for `RESPONSE_SECURITY_HEADERS`",
+   "question": "Which earlier-state model owns and defines `HeaderField`, including the types and constraints of its name and value, so `data_provider` can construct the thirty-second table?",
+   "options": [
+    "Add and export a `HeaderField` value model in `models`.",
+    "Represent the constant with an already defined row model.",
+    "Make `RESPONSE_SECURITY_HEADERS` a scalar or mapping that needs no row model."
+   ],
+   "default_guess": "Add an immutable `HeaderField(name: str, value: str)` value model in `models`, and make `RESPONSE_SECURITY_HEADERS` a collection of exactly the four declared rows.",
+   "witness": {
+    "initial": "State 6 must declare the type of `RESPONSE_SECURITY_HEADERS`, but `models` has no `HeaderField` model.",
+    "events": [
+     "One implementer introduces a `HeaderField` model with name and value fields.",
+     "Another implementer treats the constant as a mapping from strings to strings."
+    ],
+    "outcomes": [
+     "Consumers iterate row objects and access row fields.",
+     "Consumers iterate mapping entries and no `HeaderField` exists."
+    ],
+    "observer": "The generated `data_provider`, `owner_interface`, and service-response code."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "data_provider public export surface",
+   "kind": "incomplete_export_surface",
+   "text": "The list names groups; the data closure names each constant,\nand every one is exported.",
+   "question": "Must `RESPONSE_SECURITY_HEADERS` be added to `data_provider`'s Candidate public capabilities, where it is currently absent despite being owned, declared exported, and imported by `owner_interface`?",
+   "options": [
+    "Add `RESPONSE_SECURITY_HEADERS` to the public capabilities.",
+    "Treat the Candidate public capabilities block as non-exhaustive and export it implicitly.",
+    "Do not export it and move the header values to another provider."
+   ],
+   "default_guess": "Add `RESPONSE_SECURITY_HEADERS` to `data_provider`'s public capabilities.",
+   "unit": "?"
+  },
+  {
+   "subject": "A19 response-header consumer mapping",
+   "kind": "missing_consumer",
+   "text": "| A19 | `owner_pages` | `data_provider`, `store`, `migration_import`, `model_fields`, `owner_interface` |",
+   "question": "Which module owns applying `RESPONSE_SECURITY_HEADERS` to service API responses, and why is `service_api` not an A19 consumer even though A19 requires every accepted and refused service answer to carry them?",
+   "options": [
+    "Add `service_api` as an A19 consumer and have it import and apply `RESPONSE_SECURITY_HEADERS`.",
+    "Introduce an earlier shared HTTP-response finalizer used by both interfaces.",
+    "Make `owner_interface` wrap service API responses too."
+   ],
+   "default_guess": "Add `service_api` as an A19 consumer; each surface module applies the common constant to the responses it creates.",
+   "witness": {
+    "initial": "Registry is serving both the owner interface and the service API.",
+    "events": [
+     "A service calls an allowed operation and receives an accepted answer.",
+     "The implementation constructs the service HTTP response."
+    ],
+    "outcomes": [
+     "`service_api` imports and applies `RESPONSE_SECURITY_HEADERS`, so all four fields are present.",
+     "Only `owner_interface` was updated, so the service answer lacks one or all four fields."
+    ],
+    "observer": "The service caller and any HTTP cache between it and Registry."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface response-header responsibility",
+   "kind": "ownership_gap",
+   "text": "A19 rule 2: a content security\npolicy forbidding every script, on every page's response.",
+   "question": "Does `owner_interface` own adding all four fields of `RESPONSE_SECURITY_HEADERS` to every owner response, including sign-in and refusals, or does another module finalize those responses?",
+   "options": [
+    "Extend `owner_interface`'s Owns section to cover all owner-response security headers.",
+    "Assign response finalization to a shared lower-level HTTP module.",
+    "Treat importing the constant and hiding security headers as sufficient implicit ownership."
+   ],
+   "default_guess": "State explicitly that `owner_interface` adds the four constant fields, plus the CSP field, to every owner response.",
+   "witness": {
+    "initial": "An owner request produces a refusal page before any domain operation succeeds.",
+    "events": [
+     "`owner_pages` renders the refusal body.",
+     "The HTTP response is assembled and returned."
+    ],
+    "outcomes": [
+     "`owner_interface` applies the common headers to the refusal response.",
+     "A later implementer reads its Owns clause as covering only CSP and omits the four common headers."
+    ],
+    "observer": "The owner's browser and an HTTP cache."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages ownership versus HTTP headers",
+   "kind": "no_admissible_owner",
+   "text": "The HTTP response — its status, headers, the session cookie and the content\nsecurity policy header — or reading a request: `owner_interface`'s.",
+   "question": "How must the A19 primary-owner assignment be narrowed so that `owner_pages` is not made responsible for A19's response-header obligation that its own Must not own clause assigns away, especially for service responses?",
+   "options": [
+    "Split A19 ownership: `owner_pages` owns rendering and no-script bodies, while `owner_interface` and `service_api` own their HTTP headers.",
+    "Change A19's primary owner to a shared HTTP-response module and keep `owner_pages` as a rendering consumer.",
+    "Let `owner_pages` own HTTP headers despite its Must not own clause."
+   ],
+   "default_guess": "Split the rule by mechanism: `owner_pages` owns body rendering; `owner_interface` and `service_api` own headers on their respective surfaces.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface imports of CSP constants",
+   "kind": "standard_violation",
+   "text": "`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES` and\n`RESPONSE_SECURITY_HEADERS`;",
+   "rule": "- `module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации. Само наличие символа в `models`, `imports.internal` или\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\n  сгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "Add `OWNER_CONTENT_SECURITY_POLICY` and `OWNER_CONTENT_SECURITY_POLICY_HEADER` to `owner_interface`'s direct imports, or rewrite the responsibility so its code does not name those constants.",
+   "unit": "?"
+  },
+  {
+   "subject": "HeaderField provider membership",
+   "kind": "standard_violation",
+   "text": "`HeaderField` (a header's\nname and value) for `RESPONSE_SECURITY_HEADERS`",
+   "rule": "- `module_internal` — явный граф зависимостей: consumer → provider → список\n  импортируемых символов. Имена consumer/provider — логические ключи из\n  `module_functions`; каждый символ обязан принадлежать provider. Это\n  **единственный авторитетный источник** внутренних импортов consumer-а:\n  объявленные символы входят в его локальную спеку всегда",
+   "section": "7",
+   "question": "Define and export `HeaderField` from `models` before declaring it as a symbol `data_provider` knows, or replace it with a model that already belongs to `models`.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"HeaderField model\",\"kind\":\"unowned_model\",\"text\":\"`HeaderField` (a header's\\nname and value) for `RESPONSE_SECURITY_HEADERS`\",\"question\":\"Which earlier-state model owns and defines `HeaderField`, including the types and constraints of its name and value, so `data_provider` can construct the thirty-second table?\",\"options\":[\"Add and export a `HeaderField` value model in `models`.\",\"Represent the constant with an already defined row model.\",\"Make `RESPONSE_SECURITY_HEADERS` a scalar or mapping that needs no row model.\"],\"default_guess\":\"Add an immutable `HeaderField(name: str, value: str)` value model in `models`, and make `RESPONSE_SECURITY_HEADERS` a collection of exactly the four declared rows.\",\"witness\":{\"initial\":\"State 6 must declare the type of `RESPONSE_SECURITY_HEADERS`, but `models` has no `HeaderField` model.\",\"events\":[\"One implementer introduces a `HeaderField` model with name and value fields.\",\"Another implementer treats the constant as a mapping from strings to strings.\"],\"outcomes\":[\"Consumers iterate row objects and access row fields.\",\"Consumers iterate mapping entries and no `HeaderField` exists.\"],\"observer\":\"The generated `data_provider`, `owner_interface`, and service-response code.\"}},{\"subject\":\"data_provider public export surface\",\"kind\":\"incomplete_export_surface\",\"text\":\"The list names groups; the data closure names each constant,\\nand every one is exported.\",\"question\":\"Must `RESPONSE_SECURITY_HEADERS` be added to `data_provider`'s Candidate public capabilities, where it is currently absent despite being owned, declared exported, and imported by `owner_interface`?\",\"options\":[\"Add `RESPONSE_SECURITY_HEADERS` to the public capabilities.\",\"Treat the Candidate public capabilities block as non-exhaustive and export it implicitly.\",\"Do not export it and move the header values to another provider.\"],\"default_guess\":\"Add `RESPONSE_SECURITY_HEADERS` to `data_provider`'s public capabilities.\"},{\"subject\":\"A19 response-header consumer mapping\",\"kind\":\"missing_consumer\",\"text\":\"| A19 | `owner_pages` | `data_provider`, `store`, `migration_import`, `model_fields`, `owner_interface` |\",\"question\":\"Which module owns applying `RESPONSE_SECURITY_HEADERS` to service API responses, and why is `service_api` not an A19 consumer even though A19 requires every accepted and refused service answer to carry them?\",\"options\":[\"Add `service_api` as an A19 consumer and have it import and apply `RESPONSE_SECURITY_HEADERS`.\",\"Introduce an earlier shared HTTP-response finalizer used by both interfaces.\",\"Make `owner_interface` wrap service API responses too.\"],\"default_guess\":\"Add `service_api` as an A19 consumer; each surface module applies the common constant to the responses it creates.\",\"witness\":{\"initial\":\"Registry is serving both the owner interface and the service API.\",\"events\":[\"A service calls an allowed operation and receives an accepted answer.\",\"The implementation constructs the service HTTP response.\"],\"outcomes\":[\"`service_api` imports and applies `RESPONSE_SECURITY_HEADERS`, so all four fields are present.\",\"Only `owner_interface` was updated, so the service answer lacks one or all four fields.\"],\"observer\":\"The service caller and any HTTP cache between it and Registry.\"}},{\"subject\":\"owner_interface response-header responsibility\",\"kind\":\"ownership_gap\",\"text\":\"A19 rule 2: a content security\\npolicy forbidding every script, on every page's response.\",\"question\":\"Does `owner_interface` own adding all four fields of `RESPONSE_SECURITY_HEADERS` to every owner response, including sign-in and refusals, or does another module finalize those responses?\",\"options\":[\"Extend `owner_interface`'s Owns section to cover all owner-response security headers.\",\"Assign response finalization to a shared lower-level HTTP module.\",\"Treat importing the constant and hiding security headers as sufficient implicit ownership.\"],\"default_guess\":\"State explicitly that `owner_interface` adds the four constant fields, plus the CSP field, to every owner response.\",\"witness\":{\"initial\":\"An owner request produces a refusal page before any domain operation succeeds.\",\"events\":[\"`owner_pages` renders the refusal body.\",\"The HTTP response is assembled and returned.\"],\"outcomes\":[\"`owner_interface` applies the common headers to the refusal response.\",\"A later implementer reads its Owns clause as covering only CSP and omits the four common headers.\"],\"observer\":\"The owner's browser and an HTTP cache.\"}},{\"subject\":\"owner_pages ownership versus HTTP headers\",\"kind\":\"no_admissible_owner\",\"text\":\"The HTTP response — its status, headers, the session cookie and the content\\nsecurity policy header — or reading a request: `owner_interface`'s.\",\"question\":\"How must the A19 primary-owner assignment be narrowed so that `owner_pages` is not made responsible for A19's response-header obligation that its own Must not own clause assigns away, especially for service responses?\",\"options\":[\"Split A19 ownership: `owner_pages` owns rendering and no-script bodies, while `owner_interface` and `service_api` own their HTTP headers.\",\"Change A19's primary owner to a shared HTTP-response module and keep `owner_pages` as a rendering consumer.\",\"Let `owner_pages` own HTTP headers despite its Must not own clause.\"],\"default_guess\":\"Split the rule by mechanism: `owner_pages` owns body rendering; `owner_interface` and `service_api` own headers on their respective surfaces.\"},{\"subject\":\"owner_interface imports of CSP constants\",\"kind\":\"standard_violation\",\"text\":\"`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES` and\\n`RESPONSE_SECURITY_HEADERS`;\",\"rule\":\"- `module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации. Само наличие символа в `models`, `imports.internal` или\\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\\n  сгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"Add `OWNER_CONTENT_SECURITY_POLICY` and `OWNER_CONTENT_SECURITY_POLICY_HEADER` to `owner_interface`'s direct imports, or rewrite the responsibility so its code does not name those constants.\"},{\"subject\":\"HeaderField provider membership\",\"kind\":\"standard_violation\",\"text\":\"`HeaderField` (a header's\\nname and value) for `RESPONSE_SECURITY_HEADERS`\",\"rule\":\"- `module_internal` — явный граф зависимостей: consumer → provider → список\\n  импортируемых символов. Имена consumer/provider — логические ключи из\\n  `module_functions`; каждый символ обязан принадлежать provider. Это\\n  **единственный авторитетный источник** внутренних импортов consumer-а:\\n  объявленные символы входят в его локальную спеку всегда\",\"section\":\"7\",\"question\":\"Define and export `HeaderField` from `models` before declaring it as a symbol `data_provider` knows, or replace it with a model that already belongs to `models`.\"}]}",
+ "set_aside": []
+}
