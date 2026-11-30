@@ -1,0 +1,158 @@
+{
+ "open_points": [
+  {
+   "subject": "instance_lifecycle after a per-request wiring fault",
+   "kind": "missing runtime obligation",
+   "text": "such a connection is then closed without a response",
+   "question": "After closing the affected connection and writing its diagnostic, must the listener and the rest of the running instance continue serving subsequent requests, or does the fault stop a listener or the instance?",
+   "options": [
+    "Continue both listeners and both passes; only the affected connection ends.",
+    "Stop only the affected surface's listener.",
+    "Stop the whole instance."
+   ],
+   "consequences": [
+    "A release defect is isolated to one request and later clients remain served.",
+    "One surface becomes unavailable while the other surface and passes remain alive.",
+    "All service stops and recovery requires a restart."
+   ],
+   "default_guess": "Continue the running instance and isolate the fault to the affected connection.",
+   "witness": {
+    "initial": "Registry is running with both listeners open.",
+    "events": [
+     "A client sends a request whose surface processing raises an exception not named as a design failure.",
+     "The listener closes that connection and writes the required diagnostic.",
+     "A second client sends a valid request to the same surface."
+    ],
+    "outcomes": [
+     "The second request is served normally.",
+     "The second request cannot be served because the listener or instance stopped."
+    ],
+    "observer": "The second client and the host operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "scope of exceptions treated as surface wiring faults",
+   "kind": "missing failure boundary",
+   "text": "any exception other than the failures the design names",
+   "question": "Does this include exceptions while serializing or writing the response and peer-caused I/O exceptions, or only exceptions raised while interpreting the request and calling operations?",
+   "options": [
+    "Every exception arising inside the surface operation, including response serialization and writes, is a wiring fault unless it is a named design failure.",
+    "Only request and domain-processing exceptions use this rule; response-write and peer-disconnect errors are ordinary transport closures.",
+    "Serialization errors are wiring faults, but peer disconnects and socket-write failures are ordinary transport closures."
+   ],
+   "consequences": [
+    "Client disconnects may create host diagnostics and be classified as release defects.",
+    "Transport failures remain quiet, but State 5 must mark the exact boundary where surface processing ends.",
+    "Defects in response construction are reported while expected network failures are not."
+   ],
+   "default_guess": "Treat response-construction failures as wiring faults, but treat peer disconnects and socket-write failures as ordinary transport failures.",
+   "witness": {
+    "initial": "A request has been accepted and its operation has produced a valid answer.",
+    "events": [
+     "The client closes its receive side before Registry writes the response.",
+     "Writing the response raises an I/O exception."
+    ],
+    "outcomes": [
+     "Registry emits the wiring-fault diagnostic naming the surface.",
+     "Registry closes the connection without a wiring-fault diagnostic."
+    ],
+    "observer": "The host operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "connection shutdown for a wiring fault",
+   "kind": "missing boundary effect",
+   "text": "such a connection is then closed without a response, as one whose body was not read to its framed end",
+   "question": "Must a wiring-fault connection use the later-described staged shutdown and bounded drain, or is an immediate close required or permitted; and what applies when the body was already read to its framed end?",
+   "options": [
+    "Always use the staged write shutdown and bounded drain for a wiring fault.",
+    "Use staged shutdown only when unread framed-body bytes remain; otherwise close immediately.",
+    "Close immediately for every wiring fault."
+   ],
+   "consequences": [
+    "One uniform path limits unread-body interference but holds resources during the drain window even after a fully read request.",
+    "The close behavior depends on whether framing reached its end and requires that fact to cross the surface/listener boundary.",
+    "Immediate close is simpler but can produce a reset while a client is still sending and differs observably from the staged-close behavior."
+   ],
+   "default_guess": "Use staged shutdown only while unread framed-body bytes remain, and otherwise close immediately.",
+   "witness": {
+    "initial": "A client is slowly sending a correctly framed request body.",
+    "events": [
+     "The surface encounters an unnamed exception before reading the body to its framed end.",
+     "Registry closes the connection without a response."
+    ],
+    "outcomes": [
+     "Registry shuts down its writing side, drains up to the declared time and byte limits, then closes.",
+     "Registry closes immediately and the client observes an early reset or failed send."
+    ],
+    "observer": "The requesting client"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "representation of named failures across operations and surfaces",
+   "kind": "later contract form",
+   "text": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch",
+   "question": "What State 6 contract form distinguishes named request and store failures from exceptions that must propagate as wiring faults?",
+   "options": [
+    "Operations return a typed answer-or-refusal union; only unexpected exceptions are raised.",
+    "Operations raise declared typed failure exceptions that the surface converts to refusals, while all other exceptions propagate.",
+    "Request failures return typed refusals, while store failures use a separate declared exception converted to `internal_error`."
+   ],
+   "default_guess": "Use a typed answer-or-refusal result for all named failures and reserve raised exceptions for wiring faults.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "The surface branches on an explicit result and unexpected exceptions naturally propagate.",
+    "The surface needs a complete, closed exception taxonomy and must catch exactly those declared types.",
+    "The distinction between request and store failures is explicit but uses two failure channels."
+   ],
+   "requirement": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch",
+   "unit": "?"
+  },
+  {
+   "subject": "preventing a partial response before a wiring fault",
+   "kind": "later hidden procedure",
+   "text": "it raises, and the listener closes the connection with no response written",
+   "question": "How must later layers ensure that an exception cannot occur after headers or part of a body have already been written?",
+   "options": [
+    "Construct and serialize the complete response before performing any socket write.",
+    "Have the surface return a complete response value and let the listener write it only after the call succeeds.",
+    "Permit streaming only through a commit barrier that performs no write until all fallible response construction has completed."
+   ],
+   "default_guess": "Have each surface return a complete response value that the listener writes only after successful return.",
+   "decision_owner": "State 7",
+   "consequences": [
+    "Full buffering directly preserves the guarantee but consumes memory proportional to the response.",
+    "A response-value boundary makes failure atomicity clear but requires the listener to perform the eventual transport write.",
+    "A commit abstraction can support large responses but adds machinery and must prove that nothing fallible remains after commitment."
+   ],
+   "requirement": "it raises, and the listener closes the connection with no response written",
+   "unit": "?"
+  },
+  {
+   "subject": "wiring-fault diagnostic vocabulary",
+   "kind": "later serialization choice",
+   "text": "one diagnostic naming the surface, never a value, goes to the host",
+   "question": "What stable diagnostic information identifies the wiring fault while ensuring that exception messages, request values, paths containing values, and secrets are never emitted?",
+   "options": [
+    "Emit a fixed generic wiring-fault code and the surface name only.",
+    "Emit the surface name and a closed, release-declared fault category.",
+    "Emit the surface name and a sanitized exception class name, never the exception message."
+   ],
+   "default_guess": "Emit a fixed wiring-fault code and the surface name only.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "The smallest diagnostic surface gives the strongest non-disclosure guarantee but little fault discrimination.",
+    "A closed category improves diagnosis and requires a declared vocabulary and mapping.",
+    "An exception class helps developers but makes diagnostics depend on implementation types and may expose unintended names."
+   ],
+   "requirement": "one diagnostic naming the surface, never a value, goes to the host",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"instance_lifecycle after a per-request wiring fault\",\"kind\":\"missing runtime obligation\",\"text\":\"such a connection is then closed without a response\",\"question\":\"After closing the affected connection and writing its diagnostic, must the listener and the rest of the running instance continue serving subsequent requests, or does the fault stop a listener or the instance?\",\"options\":[\"Continue both listeners and both passes; only the affected connection ends.\",\"Stop only the affected surface's listener.\",\"Stop the whole instance.\"],\"consequences\":[\"A release defect is isolated to one request and later clients remain served.\",\"One surface becomes unavailable while the other surface and passes remain alive.\",\"All service stops and recovery requires a restart.\"],\"default_guess\":\"Continue the running instance and isolate the fault to the affected connection.\",\"witness\":{\"initial\":\"Registry is running with both listeners open.\",\"events\":[\"A client sends a request whose surface processing raises an exception not named as a design failure.\",\"The listener closes that connection and writes the required diagnostic.\",\"A second client sends a valid request to the same surface.\"],\"outcomes\":[\"The second request is served normally.\",\"The second request cannot be served because the listener or instance stopped.\"],\"observer\":\"The second client and the host operator\"}},{\"subject\":\"scope of exceptions treated as surface wiring faults\",\"kind\":\"missing failure boundary\",\"text\":\"any exception other than the failures the design names\",\"question\":\"Does this include exceptions while serializing or writing the response and peer-caused I/O exceptions, or only exceptions raised while interpreting the request and calling operations?\",\"options\":[\"Every exception arising inside the surface operation, including response serialization and writes, is a wiring fault unless it is a named design failure.\",\"Only request and domain-processing exceptions use this rule; response-write and peer-disconnect errors are ordinary transport closures.\",\"Serialization errors are wiring faults, but peer disconnects and socket-write failures are ordinary transport closures.\"],\"consequences\":[\"Client disconnects may create host diagnostics and be classified as release defects.\",\"Transport failures remain quiet, but State 5 must mark the exact boundary where surface processing ends.\",\"Defects in response construction are reported while expected network failures are not.\"],\"default_guess\":\"Treat response-construction failures as wiring faults, but treat peer disconnects and socket-write failures as ordinary transport failures.\",\"witness\":{\"initial\":\"A request has been accepted and its operation has produced a valid answer.\",\"events\":[\"The client closes its receive side before Registry writes the response.\",\"Writing the response raises an I/O exception.\"],\"outcomes\":[\"Registry emits the wiring-fault diagnostic naming the surface.\",\"Registry closes the connection without a wiring-fault diagnostic.\"],\"observer\":\"The host operator\"}},{\"subject\":\"connection shutdown for a wiring fault\",\"kind\":\"missing boundary effect\",\"text\":\"such a connection is then closed without a response, as one whose body was not read to its framed end\",\"question\":\"Must a wiring-fault connection use the later-described staged shutdown and bounded drain, or is an immediate close required or permitted; and what applies when the body was already read to its framed end?\",\"options\":[\"Always use the staged write shutdown and bounded drain for a wiring fault.\",\"Use staged shutdown only when unread framed-body bytes remain; otherwise close immediately.\",\"Close immediately for every wiring fault.\"],\"consequences\":[\"One uniform path limits unread-body interference but holds resources during the drain window even after a fully read request.\",\"The close behavior depends on whether framing reached its end and requires that fact to cross the surface/listener boundary.\",\"Immediate close is simpler but can produce a reset while a client is still sending and differs observably from the staged-close behavior.\"],\"default_guess\":\"Use staged shutdown only while unread framed-body bytes remain, and otherwise close immediately.\",\"witness\":{\"initial\":\"A client is slowly sending a correctly framed request body.\",\"events\":[\"The surface encounters an unnamed exception before reading the body to its framed end.\",\"Registry closes the connection without a response.\"],\"outcomes\":[\"Registry shuts down its writing side, drains up to the declared time and byte limits, then closes.\",\"Registry closes immediately and the client observes an early reset or failed send.\"],\"observer\":\"The requesting client\"}},{\"subject\":\"representation of named failures across operations and surfaces\",\"kind\":\"later contract form\",\"text\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch\",\"question\":\"What State 6 contract form distinguishes named request and store failures from exceptions that must propagate as wiring faults?\",\"options\":[\"Operations return a typed answer-or-refusal union; only unexpected exceptions are raised.\",\"Operations raise declared typed failure exceptions that the surface converts to refusals, while all other exceptions propagate.\",\"Request failures return typed refusals, while store failures use a separate declared exception converted to `internal_error`.\"],\"default_guess\":\"Use a typed answer-or-refusal result for all named failures and reserve raised exceptions for wiring faults.\",\"decision_owner\":\"State 6\",\"consequences\":[\"The surface branches on an explicit result and unexpected exceptions naturally propagate.\",\"The surface needs a complete, closed exception taxonomy and must catch exactly those declared types.\",\"The distinction between request and store failures is explicit but uses two failure channels.\"],\"requirement\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch\"},{\"subject\":\"preventing a partial response before a wiring fault\",\"kind\":\"later hidden procedure\",\"text\":\"it raises, and the listener closes the connection with no response written\",\"question\":\"How must later layers ensure that an exception cannot occur after headers or part of a body have already been written?\",\"options\":[\"Construct and serialize the complete response before performing any socket write.\",\"Have the surface return a complete response value and let the listener write it only after the call succeeds.\",\"Permit streaming only through a commit barrier that performs no write until all fallible response construction has completed.\"],\"default_guess\":\"Have each surface return a complete response value that the listener writes only after successful return.\",\"decision_owner\":\"State 7\",\"consequences\":[\"Full buffering directly preserves the guarantee but consumes memory proportional to the response.\",\"A response-value boundary makes failure atomicity clear but requires the listener to perform the eventual transport write.\",\"A commit abstraction can support large responses but adds machinery and must prove that nothing fallible remains after commitment.\"],\"requirement\":\"it raises, and the listener closes the connection with no response written\"},{\"subject\":\"wiring-fault diagnostic vocabulary\",\"kind\":\"later serialization choice\",\"text\":\"one diagnostic naming the surface, never a value, goes to the host\",\"question\":\"What stable diagnostic information identifies the wiring fault while ensuring that exception messages, request values, paths containing values, and secrets are never emitted?\",\"options\":[\"Emit a fixed generic wiring-fault code and the surface name only.\",\"Emit the surface name and a closed, release-declared fault category.\",\"Emit the surface name and a sanitized exception class name, never the exception message.\"],\"default_guess\":\"Emit a fixed wiring-fault code and the surface name only.\",\"decision_owner\":\"State 6\",\"consequences\":[\"The smallest diagnostic surface gives the strongest non-disclosure guarantee but little fault discrimination.\",\"A closed category improves diagnosis and requires a declared vocabulary and mapping.\",\"An exception class helps developers but makes diagnostics depend on implementation types and may expose unintended names.\"],\"requirement\":\"one diagnostic naming the surface, never a value, goes to the host\"}]}",
+ "set_aside": []
+}

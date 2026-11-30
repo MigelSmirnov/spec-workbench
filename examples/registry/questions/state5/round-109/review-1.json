@@ -1,0 +1,99 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "service_api.serve_service_request and owner_interface.serve_owner_request",
+   "kind": "missing_effect_guarantee",
+   "text": "So this output is owed for every request but one met by such a fault.",
+   "question": "When a wiring fault closes the connection without a response, may the requested operation already have committed, or must every domain, audit, confirmation and session effect of that request be rolled back?",
+   "options": [
+    "The operation may already have committed; the caller must determine the result through its replay or read contract.",
+    "A wiring fault guarantees that the operation and all associated effects did not commit.",
+    "The guarantee depends on whether the fault occurred before or after the operation committed, and the public contract states both cases."
+   ],
+   "consequences": [
+    "This matches ordinary commit-before-response handling, but a caller can lose the successful answer and a withdrawal retry is then refused as already withdrawn.",
+    "This gives callers simple failure semantics but requires the transaction to remain reversible until response production has succeeded.",
+    "This exposes the unavoidable commit boundary explicitly and lets callers rely on operation-specific recovery without promising rollback after commit."
+   ],
+   "default_guess": "Allow an operation committed before response production to remain committed, and state that a no-response wiring fault does not imply rollback.",
+   "witness": {
+    "initial": "A published artifact pointer exists on an active project, and Kernel's session may withdraw it.",
+    "events": [
+     "Cabinet Kernel sends an authorized withdrawal request.",
+     "The withdrawal transaction reaches the point at which it can commit.",
+     "A wiring fault occurs while the request is being completed, and the listener closes the connection without a response.",
+     "Kernel retries the withdrawal or reads the pointer."
+    ],
+    "outcomes": [
+     "The transaction committed before the fault: the pointer is withdrawn and the retry is refused as already withdrawn.",
+     "The fault rolls back or precedes the commit: the pointer remains published and the retry can withdraw it successfully."
+    ],
+    "observer": "Cabinet Kernel, and later any caller reading the pointer"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "surface failure representation",
+   "kind": "later_contract_form",
+   "text": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises",
+   "question": "How will State 6 make the boundary between a named failure and every other exception mechanically unambiguous?",
+   "decision_owner": "6",
+   "options": [
+    "Called operations return a discriminated answer-or-refusal result; only unexpected exceptions escape.",
+    "Named failures use a closed family of typed exceptions that the surface converts to refusals; every other exception escapes.",
+    "Request failures return refusal results while store failures use one separately declared typed failure converted to `internal_error`."
+   ],
+   "consequences": [
+    "The distinction is explicit in every called contract but adds result branching to callers.",
+    "The distinction follows exception types but requires a closed, collision-free exception family and exact catch boundaries.",
+    "The split mirrors the two promised mappings but gives callers two failure mechanisms to handle."
+   ],
+   "requirement": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises",
+   "default_guess": "Use explicit answer-or-refusal results for request failures and one declared store-failure type for `internal_error`; let all undeclared exceptions escape."
+  },
+  {
+   "unit": "context",
+   "subject": "listener response emission after a wiring fault",
+   "kind": "later_procedure",
+   "text": "it raises, and the listener closes the connection with no response written",
+   "question": "What later-layer response-production procedure will ensure that a wiring fault cannot occur after headers or body bytes have already been written?",
+   "decision_owner": "7",
+   "options": [
+    "Fully render and serialize the response in memory before the listener writes its first byte.",
+    "Perform a complete validation/render pass before a deterministic second pass writes the response.",
+    "Have each surface return a complete immutable response value, with the listener as the only component that writes bytes."
+   ],
+   "consequences": [
+    "This directly preserves the promise but consumes memory proportional to the complete response.",
+    "This can reduce retained memory but must guarantee that the two passes cannot diverge or encounter new faults.",
+    "This cleanly assigns byte emission to the listener, but the complete response representation and its size limits must be fixed."
+   ],
+   "requirement": "it raises, and the listener closes the connection with no response written",
+   "default_guess": "Have the surface construct a complete response value and finish all rendering and serialization before the listener writes any byte."
+  },
+  {
+   "unit": "context",
+   "subject": "wiring-fault diagnostic",
+   "kind": "later_serialization",
+   "text": "one diagnostic naming the surface, never a value, goes to the host",
+   "question": "What exact diagnostic vocabulary and format will State 7 use while naming the surface and failure without copying exception messages or request values?",
+   "decision_owner": "7",
+   "options": [
+    "Emit one fixed diagnostic code for each surface.",
+    "Emit a fixed wiring-fault code plus the surface's declared name.",
+    "Emit the surface name plus an allowlisted fault-category code, never the exception text."
+   ],
+   "consequences": [
+    "This minimizes disclosure but gives the host little information for diagnosis.",
+    "This distinguishes the affected surface with a small fixed vocabulary.",
+    "This improves diagnosis but requires a closed category list and checks that categories contain no runtime values."
+   ],
+   "requirement": "one diagnostic naming the surface, never a value, goes to the host",
+   "default_guess": "Emit a fixed wiring-fault code and the declared surface name, with no exception message, request data or dynamically constructed text."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"service_api.serve_service_request and owner_interface.serve_owner_request\",\"kind\":\"missing_effect_guarantee\",\"text\":\"So this output is owed for every request but one met by such a fault.\",\"question\":\"When a wiring fault closes the connection without a response, may the requested operation already have committed, or must every domain, audit, confirmation and session effect of that request be rolled back?\",\"options\":[\"The operation may already have committed; the caller must determine the result through its replay or read contract.\",\"A wiring fault guarantees that the operation and all associated effects did not commit.\",\"The guarantee depends on whether the fault occurred before or after the operation committed, and the public contract states both cases.\"],\"consequences\":[\"This matches ordinary commit-before-response handling, but a caller can lose the successful answer and a withdrawal retry is then refused as already withdrawn.\",\"This gives callers simple failure semantics but requires the transaction to remain reversible until response production has succeeded.\",\"This exposes the unavoidable commit boundary explicitly and lets callers rely on operation-specific recovery without promising rollback after commit.\"],\"default_guess\":\"Allow an operation committed before response production to remain committed, and state that a no-response wiring fault does not imply rollback.\",\"witness\":{\"initial\":\"A published artifact pointer exists on an active project, and Kernel's session may withdraw it.\",\"events\":[\"Cabinet Kernel sends an authorized withdrawal request.\",\"The withdrawal transaction reaches the point at which it can commit.\",\"A wiring fault occurs while the request is being completed, and the listener closes the connection without a response.\",\"Kernel retries the withdrawal or reads the pointer.\"],\"outcomes\":[\"The transaction committed before the fault: the pointer is withdrawn and the retry is refused as already withdrawn.\",\"The fault rolls back or precedes the commit: the pointer remains published and the retry can withdraw it successfully.\"],\"observer\":\"Cabinet Kernel, and later any caller reading the pointer\"}},{\"unit\":\"context\",\"subject\":\"surface failure representation\",\"kind\":\"later_contract_form\",\"text\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises\",\"question\":\"How will State 6 make the boundary between a named failure and every other exception mechanically unambiguous?\",\"decision_owner\":\"6\",\"options\":[\"Called operations return a discriminated answer-or-refusal result; only unexpected exceptions escape.\",\"Named failures use a closed family of typed exceptions that the surface converts to refusals; every other exception escapes.\",\"Request failures return refusal results while store failures use one separately declared typed failure converted to `internal_error`.\"],\"consequences\":[\"The distinction is explicit in every called contract but adds result branching to callers.\",\"The distinction follows exception types but requires a closed, collision-free exception family and exact catch boundaries.\",\"The split mirrors the two promised mappings but gives callers two failure mechanisms to handle.\"],\"requirement\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises\",\"default_guess\":\"Use explicit answer-or-refusal results for request failures and one declared store-failure type for `internal_error`; let all undeclared exceptions escape.\"},{\"unit\":\"context\",\"subject\":\"listener response emission after a wiring fault\",\"kind\":\"later_procedure\",\"text\":\"it raises, and the listener closes the connection with no response written\",\"question\":\"What later-layer response-production procedure will ensure that a wiring fault cannot occur after headers or body bytes have already been written?\",\"decision_owner\":\"7\",\"options\":[\"Fully render and serialize the response in memory before the listener writes its first byte.\",\"Perform a complete validation/render pass before a deterministic second pass writes the response.\",\"Have each surface return a complete immutable response value, with the listener as the only component that writes bytes.\"],\"consequences\":[\"This directly preserves the promise but consumes memory proportional to the complete response.\",\"This can reduce retained memory but must guarantee that the two passes cannot diverge or encounter new faults.\",\"This cleanly assigns byte emission to the listener, but the complete response representation and its size limits must be fixed.\"],\"requirement\":\"it raises, and the listener closes the connection with no response written\",\"default_guess\":\"Have the surface construct a complete response value and finish all rendering and serialization before the listener writes any byte.\"},{\"unit\":\"context\",\"subject\":\"wiring-fault diagnostic\",\"kind\":\"later_serialization\",\"text\":\"one diagnostic naming the surface, never a value, goes to the host\",\"question\":\"What exact diagnostic vocabulary and format will State 7 use while naming the surface and failure without copying exception messages or request values?\",\"decision_owner\":\"7\",\"options\":[\"Emit one fixed diagnostic code for each surface.\",\"Emit a fixed wiring-fault code plus the surface's declared name.\",\"Emit the surface name plus an allowlisted fault-category code, never the exception text.\"],\"consequences\":[\"This minimizes disclosure but gives the host little information for diagnosis.\",\"This distinguishes the affected surface with a small fixed vocabulary.\",\"This improves diagnosis but requires a closed category list and checks that categories contain no runtime values.\"],\"requirement\":\"one diagnostic naming the surface, never a value, goes to the host\",\"default_guess\":\"Emit a fixed wiring-fault code and the declared surface name, with no exception message, request data or dynamically constructed text.\"}]}",
+ "set_aside": []
+}
