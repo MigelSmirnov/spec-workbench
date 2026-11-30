@@ -1,0 +1,128 @@
+{
+ "open_points": [
+  {
+   "subject": "owner_pages.render_owner_page and random_values.mint_identity",
+   "kind": "contradictory_call_ownership",
+   "text": "A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).",
+   "question": "Which module calls `random_values.mint_identity` when a create form is rendered: `owner_pages`, as this operation requires, or `owner_interface`, as `random_values.mint_identity` still declares in its Callers and Enforces sections?",
+   "options": [
+    "`owner_pages` calls it; update `random_values.mint_identity`'s caller obligation and dependency.",
+    "`owner_interface` calls it and supplies the request id to `render_owner_page`; add that accepted boundary input and remove minting from `owner_pages`."
+   ],
+   "default_guess": "`owner_pages` calls it because it owns the rendered form and the changed State 3 ownership assigns A01's rendering obligation to it.",
+   "witness": {
+    "initial": "A valid owner session requests a page containing a create form.",
+    "events": [
+     "`owner_interface` obtains the operation answer and invokes `owner_pages.render_owner_page`.",
+     "The create form must receive a newly minted request id."
+    ],
+    "outcomes": [
+     "`owner_pages` calls `random_values.mint_identity`, satisfying its rendering contract but violating that operation's declared caller set.",
+     "`owner_interface` calls `random_values.mint_identity`, satisfying the declared caller set, but `render_owner_page` has no input through which that id is supplied and no longer fulfills its stated minting obligation."
+    ],
+    "observer": "The generated dependency graph and the owner receiving the create form."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "model_fields.model_items renderer consumer",
+   "kind": "contradictory_call_ownership",
+   "text": "Every generic walk of a model takes its fields here and nowhere else: `operations` classing an answer at any depth (A09 rule 4), `owner_sessions` binding a confirmation to its inputs in their declared order (A13 rule 6), `service_api` writing an answer and `owner_interface` rendering a page (A19 rule 1).",
+   "question": "Must `owner_pages` or `owner_interface` call `model_fields.model_items` while rendering pages now that `owner_pages` owns HTML and escaping?",
+   "options": [
+    "`owner_pages` calls `model_items`; replace `owner_interface` with `owner_pages` in the operation's caller and enforcement obligations.",
+    "`owner_interface` performs the model walk and supplies a rendering projection to `owner_pages`; add that projection to the accepted boundary and redefine the renderer's inputs."
+   ],
+   "default_guess": "`owner_pages` calls `model_items`, matching the changed State 3 ownership and keeping HTML traversal hidden in the renderer.",
+   "witness": {
+    "initial": "An operation answer contains a nested model whose fields must be rendered.",
+    "events": [
+     "`owner_interface` receives the answer.",
+     "`owner_pages.render_owner_page` is invoked to produce the HTML body."
+    ],
+    "outcomes": [
+     "`owner_pages` walks the nested model, satisfying its ownership of rendering but violating `model_items`' declared caller set.",
+     "`owner_interface` walks the model, satisfying `model_items`' caller set but retaining rendering traversal that the new `owner_pages` boundary says it hides."
+    ],
+    "observer": "The generated module dependency graph and Factory import checks."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "render_owner_page CSRF input after concurrent session end",
+   "kind": "missing_boundary_behavior",
+   "text": "The owner's request a page answers, the answer an operation gave it — a refusal among them — and the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one.",
+   "question": "What page must `render_owner_page` return when an admitted request completed but `give_session_csrf` returns none because that session ended before rendering?",
+   "options": [
+    "Render the completed answer but omit every change control and form that requires CSRF.",
+    "Render the completed answer with read-only navigation and an explicit sign-in control.",
+    "Replace the completed answer page with the sign-in page.",
+    "Preserve a CSRF snapshot from admission and supply it despite the later session end."
+   ],
+   "default_guess": "Render the completed answer read-only, omitting every change form, because the request must complete but no form may carry a missing or ended session's CSRF value.",
+   "witness": {
+    "initial": "Session S is valid; request A is admitted and its operation completes, but its response has not yet been rendered.",
+    "events": [
+     "A concurrent sign-out marks S signed out at admission.",
+     "Request A calls `owner_sessions.give_session_csrf` after the sign-out.",
+     "`give_session_csrf` returns none because S is ended.",
+     "`owner_interface` calls `render_owner_page` for A's completed answer."
+    ],
+    "outcomes": [
+     "The renderer preserves A's answer but suppresses change forms.",
+     "The renderer substitutes the sign-in page or otherwise removes A's completed answer."
+    ],
+    "observer": "The owner receives visibly different pages for request A."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages data_provider import surface",
+   "kind": "standard_violation",
+   "text": "A form's fields are exactly those the rows of the imported `OWNER_ACTION_FIELDS` constant name for its action, at every position a tuple of its values holds, named as the imported `OWNER_FORM_FIELDS` constant reads them back, so `owner_form_values` reads the form into the values it was rendered to carry (M29, M35); an action is addressed by its row of the imported `OWNER_ACTIONS` constant and its target by the query parameter the imported `OWNER_TARGET_PARAMETER` constant names.",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации.",
+   "section": "7",
+   "question": "Declare `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS` and `OWNER_TARGET_PARAMETER` in `module_internal[\"owner_pages\"][\"data_provider\"]`, or rewrite the contract so `owner_pages` does not directly name or use them.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages CSRF constant import surface",
+   "kind": "standard_violation",
+   "text": "Every form of an action whose `OWNER_ACTIONS` row is a change carries the CSRF value it is given in the field the imported `OWNER_CSRF_FIELD` constant names, and every other form, a read's GET form and the sign-in form among them, none (A13 rules 4, 5, 7).",
+   "rule": "Недостающий символ — такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже) сгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "Add `OWNER_ACTIONS` and `OWNER_CSRF_FIELD` to `module_internal[\"owner_pages\"][\"data_provider\"]`, or remove the direct runtime dependency from `owner_pages` and state which declared input supplies the already-decided information.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages dependency on random_values",
+   "kind": "standard_violation",
+   "text": "A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).",
+   "rule": "**Вывод импортов из текста — подсказка, а не источник.** Проектор локальной спеки находит кандидатов в импорт по тексту: имя чужого экспорта, встреченное **целым словом** в позитивном тексте notes или в тексте contracts consumer-а, и модели context closure. Каждый такой символ, не объявленный в `module_internal`, отчёт проектора (`python -m tools.slicer report --spec <base spec>`) называет находкой `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в `module_internal` или убирают потребность в нём",
+   "section": "7",
+   "question": "Declare `module_internal[\"owner_pages\"][\"random_values\"]` with `mint_identity`, or move minting behind another explicitly declared boundary and change this contract accordingly.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface dependency on owner_pages",
+   "kind": "standard_violation",
+   "text": "One HTML page: the one `owner_pages.render_owner_page` renders for the request, the answer or refusal and the session's CSRF value, under a content security policy forbidding any script — the sign-in page for a request without a valid session.",
+   "rule": "`module_internal` — явный граф зависимостей: consumer → provider → список импортируемых символов. Имена consumer/provider — логические ключи из `module_functions`; каждый символ обязан принадлежать provider. Это **единственный авторитетный источник** внутренних импортов consumer-а: объявленные символы входят в его локальную спеку всегда",
+   "section": "7",
+   "question": "Declare `module_internal[\"owner_interface\"][\"owner_pages\"]` with `render_owner_page` as the new direct dependency.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface stale model_fields import",
+   "kind": "standard_violation",
+   "text": "`module_internal[\"operations\"][\"model_fields\"]`, `module_internal[\"owner_sessions\"][\"model_fields\"]`, `module_internal[\"service_api\"][\"model_fields\"]`, `module_internal[\"owner_interface\"][\"model_fields\"]` and `module_internal[\"configuration\"][\"model_fields\"]` each hold `model_items` alone, and `imports.internal[\"model_fields\"]` exports it.",
+   "rule": "Запрещено заполнять `module_internal` широким переносом всего `imports.internal[provider]`, всего реестра `models` или wildcard-семантикой «может понадобиться». Лишний символ реально раздувает dependency graph, affected-set и prompt context; это ошибка спеки, а не безвредная избыточность",
+   "section": "7",
+   "question": "Remove `model_items` from `module_internal[\"owner_interface\"][\"model_fields\"]` and declare it for `owner_pages`, unless the public boundary is changed to make `owner_interface` perform the model walk explicitly.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner_pages.render_owner_page and random_values.mint_identity\",\"kind\":\"contradictory_call_ownership\",\"text\":\"A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).\",\"question\":\"Which module calls `random_values.mint_identity` when a create form is rendered: `owner_pages`, as this operation requires, or `owner_interface`, as `random_values.mint_identity` still declares in its Callers and Enforces sections?\",\"options\":[\"`owner_pages` calls it; update `random_values.mint_identity`'s caller obligation and dependency.\",\"`owner_interface` calls it and supplies the request id to `render_owner_page`; add that accepted boundary input and remove minting from `owner_pages`.\"],\"default_guess\":\"`owner_pages` calls it because it owns the rendered form and the changed State 3 ownership assigns A01's rendering obligation to it.\",\"witness\":{\"initial\":\"A valid owner session requests a page containing a create form.\",\"events\":[\"`owner_interface` obtains the operation answer and invokes `owner_pages.render_owner_page`.\",\"The create form must receive a newly minted request id.\"],\"outcomes\":[\"`owner_pages` calls `random_values.mint_identity`, satisfying its rendering contract but violating that operation's declared caller set.\",\"`owner_interface` calls `random_values.mint_identity`, satisfying the declared caller set, but `render_owner_page` has no input through which that id is supplied and no longer fulfills its stated minting obligation.\"],\"observer\":\"The generated dependency graph and the owner receiving the create form.\"}},{\"subject\":\"model_fields.model_items renderer consumer\",\"kind\":\"contradictory_call_ownership\",\"text\":\"Every generic walk of a model takes its fields here and nowhere else: `operations` classing an answer at any depth (A09 rule 4), `owner_sessions` binding a confirmation to its inputs in their declared order (A13 rule 6), `service_api` writing an answer and `owner_interface` rendering a page (A19 rule 1).\",\"question\":\"Must `owner_pages` or `owner_interface` call `model_fields.model_items` while rendering pages now that `owner_pages` owns HTML and escaping?\",\"options\":[\"`owner_pages` calls `model_items`; replace `owner_interface` with `owner_pages` in the operation's caller and enforcement obligations.\",\"`owner_interface` performs the model walk and supplies a rendering projection to `owner_pages`; add that projection to the accepted boundary and redefine the renderer's inputs.\"],\"default_guess\":\"`owner_pages` calls `model_items`, matching the changed State 3 ownership and keeping HTML traversal hidden in the renderer.\",\"witness\":{\"initial\":\"An operation answer contains a nested model whose fields must be rendered.\",\"events\":[\"`owner_interface` receives the answer.\",\"`owner_pages.render_owner_page` is invoked to produce the HTML body.\"],\"outcomes\":[\"`owner_pages` walks the nested model, satisfying its ownership of rendering but violating `model_items`' declared caller set.\",\"`owner_interface` walks the model, satisfying `model_items`' caller set but retaining rendering traversal that the new `owner_pages` boundary says it hides.\"],\"observer\":\"The generated module dependency graph and Factory import checks.\"}},{\"subject\":\"render_owner_page CSRF input after concurrent session end\",\"kind\":\"missing_boundary_behavior\",\"text\":\"The owner's request a page answers, the answer an operation gave it — a refusal among them — and the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one.\",\"question\":\"What page must `render_owner_page` return when an admitted request completed but `give_session_csrf` returns none because that session ended before rendering?\",\"options\":[\"Render the completed answer but omit every change control and form that requires CSRF.\",\"Render the completed answer with read-only navigation and an explicit sign-in control.\",\"Replace the completed answer page with the sign-in page.\",\"Preserve a CSRF snapshot from admission and supply it despite the later session end.\"],\"default_guess\":\"Render the completed answer read-only, omitting every change form, because the request must complete but no form may carry a missing or ended session's CSRF value.\",\"witness\":{\"initial\":\"Session S is valid; request A is admitted and its operation completes, but its response has not yet been rendered.\",\"events\":[\"A concurrent sign-out marks S signed out at admission.\",\"Request A calls `owner_sessions.give_session_csrf` after the sign-out.\",\"`give_session_csrf` returns none because S is ended.\",\"`owner_interface` calls `render_owner_page` for A's completed answer.\"],\"outcomes\":[\"The renderer preserves A's answer but suppresses change forms.\",\"The renderer substitutes the sign-in page or otherwise removes A's completed answer.\"],\"observer\":\"The owner receives visibly different pages for request A.\"}},{\"subject\":\"owner_pages data_provider import surface\",\"kind\":\"standard_violation\",\"text\":\"A form's fields are exactly those the rows of the imported `OWNER_ACTION_FIELDS` constant name for its action, at every position a tuple of its values holds, named as the imported `OWNER_FORM_FIELDS` constant reads them back, so `owner_form_values` reads the form into the values it was rendered to carry (M29, M35); an action is addressed by its row of the imported `OWNER_ACTIONS` constant and its target by the query parameter the imported `OWNER_TARGET_PARAMETER` constant names.\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации.\",\"section\":\"7\",\"question\":\"Declare `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS` and `OWNER_TARGET_PARAMETER` in `module_internal[\\\"owner_pages\\\"][\\\"data_provider\\\"]`, or rewrite the contract so `owner_pages` does not directly name or use them.\"},{\"subject\":\"owner_pages CSRF constant import surface\",\"kind\":\"standard_violation\",\"text\":\"Every form of an action whose `OWNER_ACTIONS` row is a change carries the CSRF value it is given in the field the imported `OWNER_CSRF_FIELD` constant names, and every other form, a read's GET form and the sign-in form among them, none (A13 rules 4, 5, 7).\",\"rule\":\"Недостающий символ — такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже) сгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"Add `OWNER_ACTIONS` and `OWNER_CSRF_FIELD` to `module_internal[\\\"owner_pages\\\"][\\\"data_provider\\\"]`, or remove the direct runtime dependency from `owner_pages` and state which declared input supplies the already-decided information.\"},{\"subject\":\"owner_pages dependency on random_values\",\"kind\":\"standard_violation\",\"text\":\"A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).\",\"rule\":\"**Вывод импортов из текста — подсказка, а не источник.** Проектор локальной спеки находит кандидатов в импорт по тексту: имя чужого экспорта, встреченное **целым словом** в позитивном тексте notes или в тексте contracts consumer-а, и модели context closure. Каждый такой символ, не объявленный в `module_internal`, отчёт проектора (`python -m tools.slicer report --spec <base spec>`) называет находкой `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в `module_internal` или убирают потребность в нём\",\"section\":\"7\",\"question\":\"Declare `module_internal[\\\"owner_pages\\\"][\\\"random_values\\\"]` with `mint_identity`, or move minting behind another explicitly declared boundary and change this contract accordingly.\"},{\"subject\":\"owner_interface dependency on owner_pages\",\"kind\":\"standard_violation\",\"text\":\"One HTML page: the one `owner_pages.render_owner_page` renders for the request, the answer or refusal and the session's CSRF value, under a content security policy forbidding any script — the sign-in page for a request without a valid session.\",\"rule\":\"`module_internal` — явный граф зависимостей: consumer → provider → список импортируемых символов. Имена consumer/provider — логические ключи из `module_functions`; каждый символ обязан принадлежать provider. Это **единственный авторитетный источник** внутренних импортов consumer-а: объявленные символы входят в его локальную спеку всегда\",\"section\":\"7\",\"question\":\"Declare `module_internal[\\\"owner_interface\\\"][\\\"owner_pages\\\"]` with `render_owner_page` as the new direct dependency.\"},{\"subject\":\"owner_interface stale model_fields import\",\"kind\":\"standard_violation\",\"text\":\"`module_internal[\\\"operations\\\"][\\\"model_fields\\\"]`, `module_internal[\\\"owner_sessions\\\"][\\\"model_fields\\\"]`, `module_internal[\\\"service_api\\\"][\\\"model_fields\\\"]`, `module_internal[\\\"owner_interface\\\"][\\\"model_fields\\\"]` and `module_internal[\\\"configuration\\\"][\\\"model_fields\\\"]` each hold `model_items` alone, and `imports.internal[\\\"model_fields\\\"]` exports it.\",\"rule\":\"Запрещено заполнять `module_internal` широким переносом всего `imports.internal[provider]`, всего реестра `models` или wildcard-семантикой «может понадобиться». Лишний символ реально раздувает dependency graph, affected-set и prompt context; это ошибка спеки, а не безвредная избыточность\",\"section\":\"7\",\"question\":\"Remove `model_items` from `module_internal[\\\"owner_interface\\\"][\\\"model_fields\\\"]` and declare it for `owner_pages`, unless the public boundary is changed to make `owner_interface` perform the model walk explicitly.\"}]}",
+ "set_aside": []
+}

@@ -1,0 +1,174 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "owner_pages.render_owner_page state impact",
+   "kind": "contradiction",
+   "text": "Pure; touches no record; makes a request id when a create form is rendered.",
+   "question": "Is rendering a create page a pure operation, or may it read the operating system's random source through random_values.mint_identity to make a fresh request id?",
+   "options": [
+    "Remove \"Pure\" and declare the random-source read while retaining no record mutation.",
+    "Keep the operation pure and require the request id to be supplied by the caller.",
+    "Move request-id minting back to owner_interface and add it to render_owner_page's inputs."
+   ],
+   "default_guess": "Remove \"Pure\" and declare that rendering a create form reads randomness but touches no record.",
+   "witness": {
+    "initial": "A valid owner session requests a page containing a create form.",
+    "events": [
+     "owner_interface calls owner_pages.render_owner_page with the request, answer and CSRF value.",
+     "owner_pages renders the create form."
+    ],
+    "outcomes": [
+     "Obeying \"Pure\" and the pure-operation convention, owner_pages reads no environment and cannot mint the required random request id.",
+     "Obeying the request-id obligation, owner_pages calls random_values.mint_identity and reads the operating system's random source."
+    ],
+    "observer": "The owner sees whether the form has a freshly minted request id, and Factory verification sees whether a supposedly pure operation reads randomness."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "rendering a page after its session ends",
+   "kind": "missing boundary behaviour",
+   "text": "the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one.",
+   "question": "When a request was admitted but give_session_csrf later returns none because the session ended before rendering, which controls and forms must render_owner_page return?",
+   "options": [
+    "Render the answer but omit every change form and other control needing CSRF.",
+    "Replace the answer page with the sign-in page.",
+    "Fail the rendering call.",
+    "Render only read links and forms, with no change controls."
+   ],
+   "default_guess": "Render the answer and read-only navigation, omitting every form or control that requires CSRF.",
+   "witness": {
+    "initial": "A valid session has a read request in progress, and the answer normally offers at least one change action.",
+    "events": [
+     "owner_sessions admits the read request.",
+     "A concurrent sign-out ends the session before the response is rendered.",
+     "owner_interface calls give_session_csrf and receives none.",
+     "owner_interface calls render_owner_page with the read answer and no CSRF value."
+    ],
+    "outcomes": [
+     "A careful implementation omits all change forms and still returns the read answer.",
+     "A careful implementation replaces the page with sign-in, fails rendering, or emits the usual controls without a usable CSRF value."
+    ],
+    "observer": "The owner's browser sees different pages and different available actions for the same admitted request."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "caller of random_values.mint_identity",
+   "kind": "incompatible caller contract",
+   "text": "A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).",
+   "question": "Must random_values.mint_identity name owner_pages, rather than owner_interface, as the caller that mints create-form request ids?",
+   "options": [
+    "Replace owner_interface with owner_pages in mint_identity's callers and declare the owner_pages-to-random_values dependency.",
+    "Keep owner_interface as caller, add the minted request id to render_owner_page's inputs, and remove minting from owner_pages.",
+    "Permit both modules to mint request ids and state which one does so for each page."
+   ],
+   "default_guess": "Replace owner_interface with owner_pages and declare the corresponding dependency.",
+   "witness": {
+    "initial": "The owner requests a create page.",
+    "events": [
+     "owner_interface calls render_owner_page without a request-id input.",
+     "owner_pages must render a request id as required by its Enforces section."
+    ],
+    "outcomes": [
+     "Following render_owner_page's contract, owner_pages calls mint_identity, despite not being an admitted caller in mint_identity's Callers section.",
+     "Following mint_identity's Callers section, only owner_interface calls it, but render_owner_page has no input through which that id can be supplied."
+    ],
+    "observer": "The generated modules or strict import/caller checks see either an undeclared call or a render contract that cannot be fulfilled."
+   }
+  },
+  {
+   "unit": "50_public_apis_0_conventions.md:Constants each module imports",
+   "subject": "owner_pages data_provider import surface",
+   "kind": "standard_violation",
+   "text": "A form's fields are\nexactly those the rows of the imported `OWNER_ACTION_FIELDS` constant name\nfor its action, at every position a tuple of its values holds, named as\nthe imported `OWNER_FORM_FIELDS` constant reads them back, so\n`owner_form_values` reads the form into the values it was rendered to carry\n(M29, M35); an action is addressed by its row of the imported\n`OWNER_ACTIONS` constant and its target by the query parameter the\nimported `OWNER_TARGET_PARAMETER` constant names.",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации.",
+   "section": "7",
+   "question": "The passage must either add OWNER_ACTION_FIELDS, OWNER_FORM_FIELDS, OWNER_ACTIONS and OWNER_TARGET_PARAMETER to owner_pages' declared data_provider import surface, or stop promising that owner_pages runtime-imports and directly uses them."
+  },
+  {
+   "unit": "50_public_apis_0_conventions.md:Constants each module imports",
+   "subject": "owner_pages CSRF-field import",
+   "kind": "standard_violation",
+   "text": "Every form of an action whose `OWNER_ACTIONS` row is\na change carries the CSRF value it is given in the field the imported\n`OWNER_CSRF_FIELD` constant names, and every other form, a read's GET form\nand the sign-in form among them, none (A13 rules 4, 5, 7).",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации.",
+   "section": "7",
+   "question": "The passage must add OWNER_ACTIONS and OWNER_CSRF_FIELD to owner_pages' declared data_provider import surface, or describe a later generated/template input that removes those runtime imports."
+  },
+  {
+   "unit": "50_public_apis_0_conventions.md:Constants each module imports",
+   "subject": "owner_pages random_values import",
+   "kind": "standard_violation",
+   "text": "A create form\ncarries a request id from `random_values.mint_identity` made when it is\nrendered (A01 rule 1).",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации.",
+   "section": "7",
+   "question": "The passage must declare module_internal[\"owner_pages\"][\"random_values\"] with mint_identity, or move minting behind an explicitly declared caller boundary."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"owner_pages.render_owner_page state impact\",\"kind\":\"contradiction\",\"text\":\"Pure; touches no record; makes a request id when a create form is rendered.\",\"question\":\"Is rendering a create page a pure operation, or may it read the operating system's random source through random_values.mint_identity to make a fresh request id?\",\"options\":[\"Remove \\\"Pure\\\" and declare the random-source read while retaining no record mutation.\",\"Keep the operation pure and require the request id to be supplied by the caller.\",\"Move request-id minting back to owner_interface and add it to render_owner_page's inputs.\"],\"default_guess\":\"Remove \\\"Pure\\\" and declare that rendering a create form reads randomness but touches no record.\",\"witness\":{\"initial\":\"A valid owner session requests a page containing a create form.\",\"events\":[\"owner_interface calls owner_pages.render_owner_page with the request, answer and CSRF value.\",\"owner_pages renders the create form.\"],\"outcomes\":[\"Obeying \\\"Pure\\\" and the pure-operation convention, owner_pages reads no environment and cannot mint the required random request id.\",\"Obeying the request-id obligation, owner_pages calls random_values.mint_identity and reads the operating system's random source.\"],\"observer\":\"The owner sees whether the form has a freshly minted request id, and Factory verification sees whether a supposedly pure operation reads randomness.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"rendering a page after its session ends\",\"kind\":\"missing boundary behaviour\",\"text\":\"the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one.\",\"question\":\"When a request was admitted but give_session_csrf later returns none because the session ended before rendering, which controls and forms must render_owner_page return?\",\"options\":[\"Render the answer but omit every change form and other control needing CSRF.\",\"Replace the answer page with the sign-in page.\",\"Fail the rendering call.\",\"Render only read links and forms, with no change controls.\"],\"default_guess\":\"Render the answer and read-only navigation, omitting every form or control that requires CSRF.\",\"witness\":{\"initial\":\"A valid session has a read request in progress, and the answer normally offers at least one change action.\",\"events\":[\"owner_sessions admits the read request.\",\"A concurrent sign-out ends the session before the response is rendered.\",\"owner_interface calls give_session_csrf and receives none.\",\"owner_interface calls render_owner_page with the read answer and no CSRF value.\"],\"outcomes\":[\"A careful implementation omits all change forms and still returns the read answer.\",\"A careful implementation replaces the page with sign-in, fails rendering, or emits the usual controls without a usable CSRF value.\"],\"observer\":\"The owner's browser sees different pages and different available actions for the same admitted request.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"caller of random_values.mint_identity\",\"kind\":\"incompatible caller contract\",\"text\":\"A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).\",\"question\":\"Must random_values.mint_identity name owner_pages, rather than owner_interface, as the caller that mints create-form request ids?\",\"options\":[\"Replace owner_interface with owner_pages in mint_identity's callers and declare the owner_pages-to-random_values dependency.\",\"Keep owner_interface as caller, add the minted request id to render_owner_page's inputs, and remove minting from owner_pages.\",\"Permit both modules to mint request ids and state which one does so for each page.\"],\"default_guess\":\"Replace owner_interface with owner_pages and declare the corresponding dependency.\",\"witness\":{\"initial\":\"The owner requests a create page.\",\"events\":[\"owner_interface calls render_owner_page without a request-id input.\",\"owner_pages must render a request id as required by its Enforces section.\"],\"outcomes\":[\"Following render_owner_page's contract, owner_pages calls mint_identity, despite not being an admitted caller in mint_identity's Callers section.\",\"Following mint_identity's Callers section, only owner_interface calls it, but render_owner_page has no input through which that id can be supplied.\"],\"observer\":\"The generated modules or strict import/caller checks see either an undeclared call or a render contract that cannot be fulfilled.\"}},{\"unit\":\"context: agreement of the earlier states' texts with this state\",\"subject\":\"model_fields.model_items rendering caller\",\"kind\":\"incompatible caller contract\",\"text\":\"`module:operations`, `module:owner_sessions`, `module:service_api`, `module:owner_interface`.\",\"question\":\"Now that owner_pages owns rendering, must model_fields.model_items replace owner_interface with owner_pages in its Callers and rendering guarantees?\",\"options\":[\"Replace owner_interface with owner_pages as the rendering caller.\",\"Keep owner_interface as the caller and define a boundary result it passes to owner_pages.\",\"Allow both callers and state which traversal each performs.\"],\"default_guess\":\"Replace owner_interface with owner_pages; owner_interface should treat the rendered body as opaque text.\",\"witness\":{\"initial\":\"An operation answer contains nested model values that a page must render.\",\"events\":[\"owner_interface receives the operation answer.\",\"owner_interface passes the unchanged answer to owner_pages.render_owner_page.\",\"The renderer must traverse its declared fields.\"],\"outcomes\":[\"Following the new ownership, owner_pages calls model_items to traverse the answer.\",\"Following model_items' Callers section, owner_interface performs the traversal, although render_owner_page accepts only the original request, answer and CSRF value and has no input for a precomputed traversal.\"],\"observer\":\"Strict dependency generation sees a different module call model_items, and the owner may see an incomplete page if neither module performs the traversal.\"}},{\"unit\":\"context: agreement of the earlier states' texts with this state\",\"subject\":\"data_provider label-table export surface\",\"kind\":\"missing export declaration\",\"text\":\"The list names groups; the data closure names each constant,\\nand every one is exported.\",\"question\":\"Where are the sixteen label-table constants added to data_provider's explicit public capability/export surface so owner_pages can legally import them?\",\"options\":[\"Add all sixteen constants to data_provider's Candidate public capabilities and later imports.internal/module_functions entries.\",\"Declare that the Candidate public capabilities block is non-exhaustive and name another exhaustive export list.\",\"Do not runtime-import the tables; compile their values into owner_pages during generation and remove the import promises.\"],\"default_guess\":\"Add all sixteen label-table constants to data_provider's explicit public capability and generated export surfaces.\",\"witness\":{\"initial\":\"State 6 is generated from the reviewed module ownership and public-capability text.\",\"events\":[\"The generator creates data_provider's export surface.\",\"It creates owner_pages' imports for the sixteen label tables.\"],\"outcomes\":[\"Treating \\\"every one is exported\\\" as authoritative, the generator silently adds the sixteen omitted constants and the imports resolve.\",\"Treating Candidate public capabilities as the explicit list, the constants are not exported and owner_pages' imports fail validation or generation.\"],\"observer\":\"State 6 generation and strict import validation see the difference.\"}},{\"unit\":\"50_public_apis_0_conventions.md:Constants each module imports\",\"subject\":\"owner_pages data_provider import surface\",\"kind\":\"standard_violation\",\"text\":\"A form's fields are\\nexactly those the rows of the imported `OWNER_ACTION_FIELDS` constant name\\nfor its action, at every position a tuple of its values holds, named as\\nthe imported `OWNER_FORM_FIELDS` constant reads them back, so\\n`owner_form_values` reads the form into the values it was rendered to carry\\n(M29, M35); an action is addressed by its row of the imported\\n`OWNER_ACTIONS` constant and its target by the query parameter the\\nimported `OWNER_TARGET_PARAMETER` constant names.\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации.\",\"section\":\"7\",\"question\":\"The passage must either add OWNER_ACTION_FIELDS, OWNER_FORM_FIELDS, OWNER_ACTIONS and OWNER_TARGET_PARAMETER to owner_pages' declared data_provider import surface, or stop promising that owner_pages runtime-imports and directly uses them.\"},{\"unit\":\"50_public_apis_0_conventions.md:Constants each module imports\",\"subject\":\"owner_pages CSRF-field import\",\"kind\":\"standard_violation\",\"text\":\"Every form of an action whose `OWNER_ACTIONS` row is\\na change carries the CSRF value it is given in the field the imported\\n`OWNER_CSRF_FIELD` constant names, and every other form, a read's GET form\\nand the sign-in form among them, none (A13 rules 4, 5, 7).\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации.\",\"section\":\"7\",\"question\":\"The passage must add OWNER_ACTIONS and OWNER_CSRF_FIELD to owner_pages' declared data_provider import surface, or describe a later generated/template input that removes those runtime imports.\"},{\"unit\":\"50_public_apis_0_conventions.md:Constants each module imports\",\"subject\":\"owner_pages random_values import\",\"kind\":\"standard_violation\",\"text\":\"A create form\\ncarries a request id from `random_values.mint_identity` made when it is\\nrendered (A01 rule 1).\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации.\",\"section\":\"7\",\"question\":\"The passage must declare module_internal[\\\"owner_pages\\\"][\\\"random_values\\\"] with mint_identity, or move minting behind an explicitly declared caller boundary.\"},{\"unit\":\"50_public_apis_0_conventions.md:Constants each module imports\",\"subject\":\"owner_interface model_fields import\",\"kind\":\"standard_violation\",\"text\":\"`module_internal[\\\"owner_interface\\\"][\\\"model_fields\\\"]`\",\"rule\":\"Недостающий символ —\\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\\n  сгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"The passage must remove owner_interface's model_items dependency now that owner_pages renders model values, or restore and state a direct owner_interface use that makes the import necessary.\"}]}",
+ "set_aside": [
+  {
+   "unit": "context: agreement of the earlier states' texts with this state",
+   "subject": "model_fields.model_items rendering caller",
+   "kind": "incompatible caller contract",
+   "text": "`module:operations`, `module:owner_sessions`, `module:service_api`, `module:owner_interface`.",
+   "question": "Now that owner_pages owns rendering, must model_fields.model_items replace owner_interface with owner_pages in its Callers and rendering guarantees?",
+   "options": [
+    "Replace owner_interface with owner_pages as the rendering caller.",
+    "Keep owner_interface as the caller and define a boundary result it passes to owner_pages.",
+    "Allow both callers and state which traversal each performs."
+   ],
+   "default_guess": "Replace owner_interface with owner_pages; owner_interface should treat the rendered body as opaque text.",
+   "witness": {
+    "initial": "An operation answer contains nested model values that a page must render.",
+    "events": [
+     "owner_interface receives the operation answer.",
+     "owner_interface passes the unchanged answer to owner_pages.render_owner_page.",
+     "The renderer must traverse its declared fields."
+    ],
+    "outcomes": [
+     "Following the new ownership, owner_pages calls model_items to traverse the answer.",
+     "Following model_items' Callers section, owner_interface performs the traversal, although render_owner_page accepts only the original request, answer and CSRF value and has no input for a precomputed traversal."
+    ],
+    "observer": "Strict dependency generation sees a different module call model_items, and the owner may see an incomplete page if neither module performs the traversal."
+   }
+  },
+  {
+   "unit": "context: agreement of the earlier states' texts with this state",
+   "subject": "data_provider label-table export surface",
+   "kind": "missing export declaration",
+   "text": "The list names groups; the data closure names each constant,\nand every one is exported.",
+   "question": "Where are the sixteen label-table constants added to data_provider's explicit public capability/export surface so owner_pages can legally import them?",
+   "options": [
+    "Add all sixteen constants to data_provider's Candidate public capabilities and later imports.internal/module_functions entries.",
+    "Declare that the Candidate public capabilities block is non-exhaustive and name another exhaustive export list.",
+    "Do not runtime-import the tables; compile their values into owner_pages during generation and remove the import promises."
+   ],
+   "default_guess": "Add all sixteen label-table constants to data_provider's explicit public capability and generated export surfaces.",
+   "witness": {
+    "initial": "State 6 is generated from the reviewed module ownership and public-capability text.",
+    "events": [
+     "The generator creates data_provider's export surface.",
+     "It creates owner_pages' imports for the sixteen label tables."
+    ],
+    "outcomes": [
+     "Treating \"every one is exported\" as authoritative, the generator silently adds the sixteen omitted constants and the imports resolve.",
+     "Treating Candidate public capabilities as the explicit list, the constants are not exported and owner_pages' imports fail validation or generation."
+    ],
+    "observer": "State 6 generation and strict import validation see the difference."
+   }
+  },
+  {
+   "unit": "50_public_apis_0_conventions.md:Constants each module imports",
+   "subject": "owner_interface model_fields import",
+   "kind": "standard_violation",
+   "text": "`module_internal[\"owner_interface\"][\"model_fields\"]`",
+   "rule": "Недостающий символ —\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\n  сгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "The passage must remove owner_interface's model_items dependency now that owner_pages renders model values, or restore and state a direct owner_interface use that makes the import necessary.",
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
