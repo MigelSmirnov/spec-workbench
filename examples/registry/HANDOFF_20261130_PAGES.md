@@ -49,6 +49,23 @@ lineage (323314a2, 63685391); neither is for the owner.
    this Customer" link need answers to carry more (State 5). That comes
    after the page works.
 
+6. **Security headers on every response** (owner, 2026-11-30 — all four,
+   though Registry is used locally, since it holds customers' personal
+   data). A19 rule 2: each owner page, refusal, sign-in page and service
+   answer carries `RESPONSE_SECURITY_HEADERS` (`Cache-Control: no-store`,
+   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`,
+   `X-Content-Type-Options: nosniff`); `OWNER_CONTENT_SECURITY_POLICY` is
+   `script-src 'none'; frame-ancestors 'none'`. Registry serves no static
+   resource, so nothing is exempt. No-store is guaranteed sent; what a
+   browser keeps otherwise (back-forward cache) is the browser's. A19-4,
+   Required test 10, witness `registry_a19_responses_carry_security_headers`.
+   So that no response escapes the headers, the listener writes none of its
+   own: malformed framing (RFC 9112 §6) and a surface raising on a wiring
+   fault both close the connection with no response, the latter with one
+   value-free line on standard error.
+7. **The import mapping is asked for by POST** (R0-29, A16 rule 1): its
+   values never appear in a URL.
+
 ## State on 2026-11-30, end of day
 
 The case is ready to export: States 1-7 closed by their rounds, Stage 8.1
