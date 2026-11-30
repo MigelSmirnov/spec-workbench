@@ -1,0 +1,196 @@
+{
+ "open_points": [
+  {
+   "unit": "A19",
+   "subject": "A19-3 and Required test 8",
+   "kind": "contradiction",
+   "text": "A release that takes a value out of a vocabulary while a kept record still holds it keeps that value's row, so the record is shown by the words it was shown by before (rule 1).\nA19-1, A19-3: every label table holds exactly one row for each value of its vocabulary and no other key;",
+   "question": "When a kept record holds a removed vocabulary value, must its retained label row be treated as an allowed historical key, and must Required test 8 explicitly test that case instead of requiring no key outside the current vocabulary?",
+   "options": [
+    "Retain one row for every current or held-removed value and change test 8 to allow and test held-removed keys",
+    "Delete every removed value's row to satisfy test 8, abandoning the historical rendering guarantee",
+    "Define a label table's vocabulary to include held-removed values and state that definition consistently in the rule, invariant and test"
+   ],
+   "default_guess": "Retain exactly one row for values(V) ∪ held_removed(V), and make test 8 exercise a removed value still held by a record.",
+   "witness": {
+    "initial": "Release R1 has vocabulary V={active,legacy}, a kept record whose value is legacy, and one label row for each value.",
+    "events": [
+     "The release author builds R2, removes legacy from V, and keeps the record.",
+     "A rule-5 implementer retains the legacy row; a test-8 implementer enforces one row per current vocabulary value and no other key."
+    ],
+    "outcomes": [
+     "R2 retains the legacy row and renders the kept record with its prior label, satisfying rule 5 and A19-3 but failing Required test 8's «no other key».",
+     "R2 deletes or rejects the legacy row, satisfying Required test 8 but breaking rule 5 and A19-3."
+    ],
+    "observer": "The release gate and the owner viewing the kept record"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "label text for held-removed vocabulary values",
+   "kind": "missing invariant detail",
+   "text": "A release that takes a value out of a vocabulary while a kept record still holds it keeps that value's row, so the record is shown by the words it was shown by before (rule 1).",
+   "question": "How is the promise to use the same words as before enforced across releases: must the retained row's text remain byte-for-byte unchanged, and where is the previous accepted text obtained for comparison?",
+   "options": [
+    "Freeze a label's text forever once any stored record has used its key",
+    "Permit ordinary label changes but freeze the text only when the value leaves the vocabulary",
+    "Let each release rewrite the retained label, weakening «the words it was shown by before» to the current release's words"
+   ],
+   "default_guess": "Freeze the last accepted label text when the value is removed and require the new release to preserve it exactly.",
+   "witness": {
+    "initial": "Release R1 labels value legacy as «Старый» and stores a record with that value.",
+    "events": [
+     "R2 removes legacy from the vocabulary but retains a row for it.",
+     "One release author copies «Старый»; another keeps the key but changes its text to «Устаревший»."
+    ],
+    "outcomes": [
+     "The record continues to be shown as «Старый».",
+     "The record is shown as «Устаревший», even though its row was kept."
+    ],
+    "observer": "The owner viewing the same record before and after upgrading"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "held_removed(V) across backup restoration",
+   "kind": "scope ambiguity",
+   "text": "keys(T_V) = values(V) ∪ held_removed(V), each key in one row, for every label table T_V   -- A19-3",
+   "question": "Does held_removed(V) include removed values present only in a kept, restorable backup, or only values present in the store inspected while building or admitting the release?",
+   "options": [
+    "Retain labels for every removed value that any supported backup may restore",
+    "Retain labels only for removed values in the current live store and refuse restoration of an older unsupported vocabulary",
+    "Retain every historical vocabulary label indefinitely so restoration never needs store-dependent release data"
+   ],
+   "default_guess": "Retain every historical label needed by any backup the deployment is allowed to restore.",
+   "witness": {
+    "initial": "The live store no longer contains value legacy, but a kept backup does; the installed release no longer includes legacy in V.",
+    "events": [
+     "A new release is admitted while examining only the live store and omits the legacy label row.",
+     "The live store is lost and the owner restores the kept backup as R0-89 permits.",
+     "Registry starts on the restored store."
+    ],
+    "outcomes": [
+     "If backups count as held records, release admission retained the row and the restored record is rendered with its label.",
+     "If only the live store counts, the restored record has no label and Registry must fail, show it raw, or invent fallback text."
+    ],
+    "observer": "The owner after disaster recovery"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "Required test coverage for A19-1",
+   "kind": "invariant_test_gap",
+   "text": "A19-1, A19-3: every label table holds exactly one row for each value of its vocabulary and no other key; a page showing a project's status, an object's kind, a Customer's kind or language, a refusal's code and kind or an audit entry's action shows that value's label and no raw value, and the form that sends such a value sends the value, not its label.",
+   "question": "What must the Required tests show for every other labelled vocabulary named by M36, including pointer status, service, principal kind, mapping field, import defect, project erasure, Customer transition, confirmed action and import record kind?",
+   "options": [
+    "Require a rendering and form-submission assertion for every labelled vocabulary the owner interface displays",
+    "State that the listed examples are representative and identify a shared check that proves the renderer rule for all label tables",
+    "Narrow A19-1 and rule 5 to only the vocabularies enumerated by test 8"
+   ],
+   "default_guess": "Require the test to cover every labelled vocabulary, directly or through a clearly stated exhaustive shared-renderer argument.",
+   "witness": {
+    "initial": "The label tables are structurally complete; a page displays an ArtifactPointer status, which M36 assigns a label table.",
+    "events": [
+     "One implementer applies the label renderer to pointer status.",
+     "Another implements labels only for the page values explicitly enumerated in Required test 8 and prints the pointer status key."
+    ],
+    "outcomes": [
+     "The page shows the Russian pointer-status label.",
+     "The page shows the raw stored pointer-status value; all assertions explicitly described by test 8 still pass."
+    ],
+    "observer": "The owner viewing the artifact page"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "Russian-only interface scope",
+   "kind": "scope ambiguity",
+   "text": "(owner, 2026-11-30: the page is rendered from declared templates, its words Russian only). A label is text of the release, not markup: it is escaped as a stored value is. Every other stored value, an identifier and a service's or a person's name among them, is shown as it is.",
+   "question": "Does «its words Russian only» constrain only release-authored template and label text, or every visible string including stored names, identifiers, codes, URLs, abbreviations and other user data?",
+   "options": [
+    "Apply Russian-only to release-authored prose and labels only; stored values remain verbatim",
+    "Require every visible value to be Russian, refusing or translating non-Russian stored values",
+    "Define explicit exempt classes such as stored data, identifiers, codes, URLs, abbreviations and proper names"
+   ],
+   "default_guess": "Apply Russian-only to release-authored template prose and labels, while showing stored values verbatim as the following sentence requires.",
+   "witness": {
+    "initial": "A stored Customer has the person's name «John Smith», and an owner page displays that Customer.",
+    "events": [
+     "An implementer treats «its words Russian only» as applying only to declared template and label text.",
+     "Another treats it as applying to every visible word."
+    ],
+    "outcomes": [
+     "The page displays «John Smith» unchanged beside Russian interface prose.",
+     "The page translates, transliterates, refuses, or suppresses «John Smith» to keep every visible word Russian."
+    ],
+    "observer": "The owner viewing the Customer page"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "Russian PageLabel copy",
+   "kind": "later_layer_choice",
+   "text": "A stored value of a vocabulary a label table labels (M36) is shown to the owner by its label, the table's text for it, escaped as every other text;",
+   "question": "What exact Russian text does each PageLabel row contain?",
+   "options": [
+    "Use short noun or adjective labels chosen during generation",
+    "Use longer explanatory Russian phrases",
+    "Adopt a separately approved terminology table before generation"
+   ],
+   "default_guess": "Use concise, consistent Russian labels and submit the complete table for product review.",
+   "decision_owner": "generation",
+   "consequences": [
+    "Different choices change the exact user-visible terminology and may make screenshots, documentation and acceptance expectations disagree.",
+    "Long explanatory labels improve clarity but consume more interface space; short labels are compact but may be ambiguous.",
+    "Once a value is removed while records retain it, A19's historical-wording guarantee may make the chosen text costly to change."
+   ],
+   "requirement": "A label is text of the release, not markup: it is escaped as a stored value is."
+  },
+  {
+   "unit": "A21",
+   "subject": "security review after the A19 change",
+   "kind": "required review outcome missing",
+   "text": "A change to a decision a category names reopens this review.",
+   "question": "What is the reopened review's outcome for every category that names A19, particularly injection_interpreted_input, browser_boundary and files_artifacts, after labels and label tables were added?",
+   "options": [
+    "Record a new review concluding that all affected category outcomes and references remain unchanged",
+    "Update one or more outcomes, references or affected subjects to cover PageLabel and label-table guarantees",
+    "Declare that the existing PERFORMED result remains valid despite rule 2, and amend rule 2 accordingly"
+   ],
+   "default_guess": "Perform and record the reopened review; likely retain the three APPLICABLE outcomes while explicitly covering release-authored labels, escaping and table completeness.",
+   "witness": {
+    "initial": "A21 is marked PERFORMED through 2026-11-27, and A19 is then changed on 2026-11-30.",
+    "events": [
+     "One implementer treats the earlier PERFORMED result as sufficient and proceeds.",
+     "Another applies A21 rule 2 and blocks closure until the A19-dependent categories are reviewed again."
+    ],
+    "outcomes": [
+     "State 2 closes with no post-change security-review result.",
+     "State 2 remains reopened until injection_interpreted_input, browser_boundary and files_artifacts receive recorded outcomes."
+    ],
+    "observer": "The State 2 gate and the release owner"
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "A19 rule 1 label-table value path",
+   "kind": "standard_violation",
+   "text": "A stored value of a vocabulary a label table labels (M36) is shown to the owner by its label, the table's text for it, escaped as every other text;",
+   "rule": "Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление называется адресом, константа поставщика — `the imported X constant`, настройка — полем объекта настроек.",
+   "section": "15.3.1",
+   "question": "The passage must name the data-provider label-table constant or constants in the required `the imported X constant` form, rather than referring only to an unnamed label table."
+  },
+  {
+   "unit": "A19",
+   "subject": "A19 rule 5 label-table value path",
+   "kind": "standard_violation",
+   "text": "A label table labels every value of its vocabulary in exactly one row and holds no other key, so no value the owner interface shows is unlabelled, labelled twice or shown raw.",
+   "rule": "Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление называется адресом, константа поставщика — `the imported X constant`, настройка — полем объекта настроек.",
+   "section": "15.3.1",
+   "question": "The passage must identify the imported data-provider constant or constants whose rows and keys generated code reads, using the required constant-reference form."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A19\",\"subject\":\"A19-3 and Required test 8\",\"kind\":\"contradiction\",\"text\":\"A release that takes a value out of a vocabulary while a kept record still holds it keeps that value's row, so the record is shown by the words it was shown by before (rule 1).\\nA19-1, A19-3: every label table holds exactly one row for each value of its vocabulary and no other key;\",\"question\":\"When a kept record holds a removed vocabulary value, must its retained label row be treated as an allowed historical key, and must Required test 8 explicitly test that case instead of requiring no key outside the current vocabulary?\",\"options\":[\"Retain one row for every current or held-removed value and change test 8 to allow and test held-removed keys\",\"Delete every removed value's row to satisfy test 8, abandoning the historical rendering guarantee\",\"Define a label table's vocabulary to include held-removed values and state that definition consistently in the rule, invariant and test\"],\"default_guess\":\"Retain exactly one row for values(V) ∪ held_removed(V), and make test 8 exercise a removed value still held by a record.\",\"witness\":{\"initial\":\"Release R1 has vocabulary V={active,legacy}, a kept record whose value is legacy, and one label row for each value.\",\"events\":[\"The release author builds R2, removes legacy from V, and keeps the record.\",\"A rule-5 implementer retains the legacy row; a test-8 implementer enforces one row per current vocabulary value and no other key.\"],\"outcomes\":[\"R2 retains the legacy row and renders the kept record with its prior label, satisfying rule 5 and A19-3 but failing Required test 8's «no other key».\",\"R2 deletes or rejects the legacy row, satisfying Required test 8 but breaking rule 5 and A19-3.\"],\"observer\":\"The release gate and the owner viewing the kept record\"}},{\"unit\":\"A19\",\"subject\":\"label text for held-removed vocabulary values\",\"kind\":\"missing invariant detail\",\"text\":\"A release that takes a value out of a vocabulary while a kept record still holds it keeps that value's row, so the record is shown by the words it was shown by before (rule 1).\",\"question\":\"How is the promise to use the same words as before enforced across releases: must the retained row's text remain byte-for-byte unchanged, and where is the previous accepted text obtained for comparison?\",\"options\":[\"Freeze a label's text forever once any stored record has used its key\",\"Permit ordinary label changes but freeze the text only when the value leaves the vocabulary\",\"Let each release rewrite the retained label, weakening «the words it was shown by before» to the current release's words\"],\"default_guess\":\"Freeze the last accepted label text when the value is removed and require the new release to preserve it exactly.\",\"witness\":{\"initial\":\"Release R1 labels value legacy as «Старый» and stores a record with that value.\",\"events\":[\"R2 removes legacy from the vocabulary but retains a row for it.\",\"One release author copies «Старый»; another keeps the key but changes its text to «Устаревший».\"],\"outcomes\":[\"The record continues to be shown as «Старый».\",\"The record is shown as «Устаревший», even though its row was kept.\"],\"observer\":\"The owner viewing the same record before and after upgrading\"}},{\"unit\":\"A19\",\"subject\":\"held_removed(V) across backup restoration\",\"kind\":\"scope ambiguity\",\"text\":\"keys(T_V) = values(V) ∪ held_removed(V), each key in one row, for every label table T_V   -- A19-3\",\"question\":\"Does held_removed(V) include removed values present only in a kept, restorable backup, or only values present in the store inspected while building or admitting the release?\",\"options\":[\"Retain labels for every removed value that any supported backup may restore\",\"Retain labels only for removed values in the current live store and refuse restoration of an older unsupported vocabulary\",\"Retain every historical vocabulary label indefinitely so restoration never needs store-dependent release data\"],\"default_guess\":\"Retain every historical label needed by any backup the deployment is allowed to restore.\",\"witness\":{\"initial\":\"The live store no longer contains value legacy, but a kept backup does; the installed release no longer includes legacy in V.\",\"events\":[\"A new release is admitted while examining only the live store and omits the legacy label row.\",\"The live store is lost and the owner restores the kept backup as R0-89 permits.\",\"Registry starts on the restored store.\"],\"outcomes\":[\"If backups count as held records, release admission retained the row and the restored record is rendered with its label.\",\"If only the live store counts, the restored record has no label and Registry must fail, show it raw, or invent fallback text.\"],\"observer\":\"The owner after disaster recovery\"}},{\"unit\":\"A19\",\"subject\":\"Required test coverage for A19-1\",\"kind\":\"invariant_test_gap\",\"text\":\"A19-1, A19-3: every label table holds exactly one row for each value of its vocabulary and no other key; a page showing a project's status, an object's kind, a Customer's kind or language, a refusal's code and kind or an audit entry's action shows that value's label and no raw value, and the form that sends such a value sends the value, not its label.\",\"question\":\"What must the Required tests show for every other labelled vocabulary named by M36, including pointer status, service, principal kind, mapping field, import defect, project erasure, Customer transition, confirmed action and import record kind?\",\"options\":[\"Require a rendering and form-submission assertion for every labelled vocabulary the owner interface displays\",\"State that the listed examples are representative and identify a shared check that proves the renderer rule for all label tables\",\"Narrow A19-1 and rule 5 to only the vocabularies enumerated by test 8\"],\"default_guess\":\"Require the test to cover every labelled vocabulary, directly or through a clearly stated exhaustive shared-renderer argument.\",\"witness\":{\"initial\":\"The label tables are structurally complete; a page displays an ArtifactPointer status, which M36 assigns a label table.\",\"events\":[\"One implementer applies the label renderer to pointer status.\",\"Another implements labels only for the page values explicitly enumerated in Required test 8 and prints the pointer status key.\"],\"outcomes\":[\"The page shows the Russian pointer-status label.\",\"The page shows the raw stored pointer-status value; all assertions explicitly described by test 8 still pass.\"],\"observer\":\"The owner viewing the artifact page\"}},{\"unit\":\"A19\",\"subject\":\"Russian-only interface scope\",\"kind\":\"scope ambiguity\",\"text\":\"(owner, 2026-11-30: the page is rendered from declared templates, its words Russian only). A label is text of the release, not markup: it is escaped as a stored value is. Every other stored value, an identifier and a service's or a person's name among them, is shown as it is.\",\"question\":\"Does «its words Russian only» constrain only release-authored template and label text, or every visible string including stored names, identifiers, codes, URLs, abbreviations and other user data?\",\"options\":[\"Apply Russian-only to release-authored prose and labels only; stored values remain verbatim\",\"Require every visible value to be Russian, refusing or translating non-Russian stored values\",\"Define explicit exempt classes such as stored data, identifiers, codes, URLs, abbreviations and proper names\"],\"default_guess\":\"Apply Russian-only to release-authored template prose and labels, while showing stored values verbatim as the following sentence requires.\",\"witness\":{\"initial\":\"A stored Customer has the person's name «John Smith», and an owner page displays that Customer.\",\"events\":[\"An implementer treats «its words Russian only» as applying only to declared template and label text.\",\"Another treats it as applying to every visible word.\"],\"outcomes\":[\"The page displays «John Smith» unchanged beside Russian interface prose.\",\"The page translates, transliterates, refuses, or suppresses «John Smith» to keep every visible word Russian.\"],\"observer\":\"The owner viewing the Customer page\"}},{\"unit\":\"A19\",\"subject\":\"Russian PageLabel copy\",\"kind\":\"later_layer_choice\",\"text\":\"A stored value of a vocabulary a label table labels (M36) is shown to the owner by its label, the table's text for it, escaped as every other text;\",\"question\":\"What exact Russian text does each PageLabel row contain?\",\"options\":[\"Use short noun or adjective labels chosen during generation\",\"Use longer explanatory Russian phrases\",\"Adopt a separately approved terminology table before generation\"],\"default_guess\":\"Use concise, consistent Russian labels and submit the complete table for product review.\",\"decision_owner\":\"generation\",\"consequences\":[\"Different choices change the exact user-visible terminology and may make screenshots, documentation and acceptance expectations disagree.\",\"Long explanatory labels improve clarity but consume more interface space; short labels are compact but may be ambiguous.\",\"Once a value is removed while records retain it, A19's historical-wording guarantee may make the chosen text costly to change.\"],\"requirement\":\"A label is text of the release, not markup: it is escaped as a stored value is.\"},{\"unit\":\"A21\",\"subject\":\"security review after the A19 change\",\"kind\":\"required review outcome missing\",\"text\":\"A change to a decision a category names reopens this review.\",\"question\":\"What is the reopened review's outcome for every category that names A19, particularly injection_interpreted_input, browser_boundary and files_artifacts, after labels and label tables were added?\",\"options\":[\"Record a new review concluding that all affected category outcomes and references remain unchanged\",\"Update one or more outcomes, references or affected subjects to cover PageLabel and label-table guarantees\",\"Declare that the existing PERFORMED result remains valid despite rule 2, and amend rule 2 accordingly\"],\"default_guess\":\"Perform and record the reopened review; likely retain the three APPLICABLE outcomes while explicitly covering release-authored labels, escaping and table completeness.\",\"witness\":{\"initial\":\"A21 is marked PERFORMED through 2026-11-27, and A19 is then changed on 2026-11-30.\",\"events\":[\"One implementer treats the earlier PERFORMED result as sufficient and proceeds.\",\"Another applies A21 rule 2 and blocks closure until the A19-dependent categories are reviewed again.\"],\"outcomes\":[\"State 2 closes with no post-change security-review result.\",\"State 2 remains reopened until injection_interpreted_input, browser_boundary and files_artifacts receive recorded outcomes.\"],\"observer\":\"The State 2 gate and the release owner\"}},{\"unit\":\"A19\",\"subject\":\"A19 rule 1 label-table value path\",\"kind\":\"standard_violation\",\"text\":\"A stored value of a vocabulary a label table labels (M36) is shown to the owner by its label, the table's text for it, escaped as every other text;\",\"rule\":\"Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление называется адресом, константа поставщика — `the imported X constant`, настройка — полем объекта настроек.\",\"section\":\"15.3.1\",\"question\":\"The passage must name the data-provider label-table constant or constants in the required `the imported X constant` form, rather than referring only to an unnamed label table.\"},{\"unit\":\"A19\",\"subject\":\"A19 rule 5 label-table value path\",\"kind\":\"standard_violation\",\"text\":\"A label table labels every value of its vocabulary in exactly one row and holds no other key, so no value the owner interface shows is unlabelled, labelled twice or shown raw.\",\"rule\":\"Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление называется адресом, константа поставщика — `the imported X constant`, настройка — полем объекта настроек.\",\"section\":\"15.3.1\",\"question\":\"The passage must identify the imported data-provider constant or constants whose rows and keys generated code reads, using the required constant-reference form.\"}]}",
+ "set_aside": []
+}
