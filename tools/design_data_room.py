@@ -25,6 +25,10 @@ from standard_backends import standard_backends
 SCHEMA = "spec_workbench_data_room.v1"
 PROVIDER = "data_provider"
 PROJECTION = "field_projection"
+# The IR versions each backend's emitter accepts (code-factory
+# tools/generate_*_draft.py). Field projection v2 adds `choices`: the members
+# a field read as an enumeration member may take, resolved at emission.
+IR_VERSIONS = {PROVIDER: (1, 2), PROJECTION: (1, 2)}
 
 
 class DataRoomError(ValueError):
@@ -72,7 +76,7 @@ def _backend(project, kind):
     if ir.get("kind") != entry.rule_key:
         raise DataRoomError(f"{path.name}: unexpected backend kind")
     version = ir.get("schema_version")
-    if type(version) is not int or version not in ((1, 2) if kind == PROVIDER else (1,)):
+    if type(version) is not int or version not in IR_VERSIONS.get(kind, (1,)):
         raise DataRoomError(f"{path.name}: unsupported backend IR version")
     if kind == PROJECTION and ir.get("backend") != {"emitter": "python_field_projection_v1"}:
         raise DataRoomError(f"{path.name}: unsupported field projection emitter")
@@ -334,8 +338,26 @@ def reconcile_ir(project: Path, provider, ir, *, projection_status="closed", pro
                   counts={"codec_rows": len(by_pattern), "action_rows": len(pairs),
                           "resolved_action_references": matched,
                           "unreferenced_codecs": sum(p not in used for p in by_pattern)},
+                  choices=_choices(ir, by_pattern, reads_as, roots),
                   findings=findings)
     return result
+
+
+def _choices(ir, by_pattern, reads_as, roots):
+    """v2's `choices` as declared: which codecs hold them. Their members are the emitter's to resolve."""
+    if ir.get("schema_version") != 2:
+        return {"status": "not_applicable", "reason": "field projection v1 declares no choices"}
+    section = _object(ir.get("choices"), "field_projection.choices")
+    if set(section) != {"field", "member", "types"}:
+        raise DataRoomError("field_projection.choices must hold exactly field, member and types")
+    field = _text(section["field"], "field_projection.choices.field")
+    member = _text(section["member"], "field_projection.choices.member")
+    types = _object(section["types"], "field_projection.choices.types")
+    if set(types) != set(roots) or not all(isinstance(v, str) and v for v in types.values()):
+        raise DataRoomError("field_projection.choices.types must name one root model for each carrier")
+    return {"status": "declared", "field": field, "member": member, "types": types,
+            "member_codecs": sorted(p for p, row in by_pattern.items() if row[reads_as] == member),
+            "members": "not_judged", "members_owner": "the field_projection emitter, at emission"}
 
 
 def main(argv=None):
