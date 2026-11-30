@@ -218,6 +218,62 @@ def test_reconciliation_requires_declared_keys(tmp_path, symbol):
         room.reconcile_tables(root)
 
 
+def projection_v2(root, choices=None):
+    path = root / "70_field_projection_closure.json"
+    doc = json.loads(path.read_text())
+    doc["backend_ir"]["schema_version"] = 2
+    doc["backend_ir"]["choices"] = choices if choices is not None else {
+        "field": "choices", "member": "member",
+        "types": {"values": "OwnerValues", "request": "OwnerRequest"}}
+    write(path, doc)
+    return path
+
+
+def test_field_projection_v2_is_read(tmp_path):
+    # registry's spec moved to v2 (spec-workbench #229, code-factory #289):
+    # every operation of the room failed on it as an unsupported IR version.
+    root = materialize(tmp_path, "registry_after")
+    v1 = room.reconcile_tables(root)
+    assert v1["choices"]["status"] == "not_applicable"
+    projection_v2(root)
+    previous = contents(root)
+    report = room.reconcile_tables(root)
+    assert report["counts"] == v1["counts"]
+    assert unused(report) == unused(v1)
+    choices = report["choices"]
+    assert choices["status"] == "declared"
+    assert choices["field"] == "choices" and choices["member"] == "member"
+    codecs = room._constants(json.loads((root / "70_data_provider_closure.json").read_text())["backend_ir"])
+    assert choices["member_codecs"] == sorted(
+        row["name"] for row in codecs["OWNER_FORM_FIELDS"]["value"] if row["reads_as"] == "member")
+    assert choices["members"] == "not_judged"
+    card = room.open_table(root, "OWNER_ACTION_FIELDS")
+    assert any(e["kind"] == "backend_ir" for e in card["consumers"])
+    assert previous == contents(root)
+
+
+@pytest.mark.parametrize("choices, message", [
+    ({"field": "choices", "member": "member"}, "exactly field, member and types"),
+    ({"field": "choices", "member": "member", "types": {"values": "OwnerValues"}}, "one root model for each carrier"),
+    ({"field": "", "member": "member", "types": {"values": "V", "request": "R"}}, "choices.field"),
+])
+def test_field_projection_v2_choices_must_be_whole(tmp_path, choices, message):
+    root = materialize(tmp_path, "registry_after")
+    projection_v2(root, choices)
+    with pytest.raises(room.DataRoomError, match=message):
+        room.reconcile_tables(root)
+
+
+def test_unknown_field_projection_version_is_invalid(tmp_path):
+    root = materialize(tmp_path, "registry_after")
+    path = projection_v2(root)
+    doc = json.loads(path.read_text())
+    doc["backend_ir"]["schema_version"] = 3
+    write(path, doc)
+    with pytest.raises(room.DataRoomError, match="unsupported backend IR version"):
+        room.reconcile_tables(root)
+
+
 def test_live_canonical_flow_card():
     root = canonical_case("cabinet-flow")
     card = room.open_table(root, "AUTHENTICATION_FAILURE_DELAYS")

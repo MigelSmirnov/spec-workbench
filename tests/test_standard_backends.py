@@ -716,3 +716,39 @@ def test_form_reading_owns_its_one_function(tmp_path: Path) -> None:
         "deterministic_method_scopes": ["form_values"],
     }
     assert backend.module_slice(project, "owner_interface") is None
+
+
+_HTML_PAGES = {
+    "kind": "html_pages_backend",
+    "schema_version": 1,
+    "backend": {"emitter": "python_html_pages_v1"},
+    "wiring": {"module": "pages", "function": "render_page", "models_module": "app.models",
+               "data_provider_module": "app.data_provider",
+               "record_items": {"module": "app.fields", "function": "model_items"}},
+    "entry": "page",
+    "templates": {"page": "<p>{{ answer.kind }}</p>"},
+    "ports": {},
+    "labels": {},
+    "formats": {"date": "%d.%m.%Y", "datetime": "%d.%m.%Y %H:%M", "timezone": "Europe/Madrid"},
+}
+
+
+def test_html_pages_owns_its_one_function(tmp_path: Path) -> None:
+    project = tmp_path / "pages"
+    project.mkdir()
+    (project / "70_html_pages_closure.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_html_pages_backend_closure.v1",
+        "status": "closed",
+        "backend_ir": _HTML_PAGES,
+    }), encoding="utf-8")
+    (project / "global_spec.json").write_text(
+        json.dumps({"rules": {"html_pages_backend": _HTML_PAGES}}), encoding="utf-8"
+    )
+    backend = next(item for item in deterministic_backends(project) if item.id == "html_pages")
+    assert backend.deterministic_method_scopes(project) == {"render_page"}
+    assert backend.module_slice(project, "pages") == {
+        "enabled": True,
+        "backend_ir": _HTML_PAGES,
+        "deterministic_method_scopes": ["render_page"],
+    }
+    assert backend.module_slice(project, "owner_interface") is None
