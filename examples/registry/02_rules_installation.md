@@ -624,7 +624,15 @@ request text (M08) — and the import reads a file from outside.
 ### Normative rules
 
 1. The owner interface renders every stored value as text: escaped for the
-   place it appears in, never as markup or script, whoever wrote it.
+   place it appears in, never as markup or script, whoever wrote it. A
+   stored value of a vocabulary a label table labels (M36) is shown to the
+   owner by its label, the table's text for it, escaped as every other
+   text; a form sends the value itself, never its label, so what the owner
+   picks or confirms is what Registry reads (owner, 2026-11-30: the page is
+   rendered from declared templates, its words Russian only). A label is
+   text of the release, not markup: it is escaped as a stored value is.
+   Every other stored value, an identifier and a service's or a person's
+   name among them, is shown as it is.
 2. The owner interface sends no script of its own (R0-29) and forbids the
    browser to run any, by its content security policy.
 3. A value a caller gives only ever fills a value place of a query or command
@@ -653,12 +661,19 @@ request text (M08) — and the import reads a file from outside.
    `IMPORT_FILE_MAX_BYTES` = 52428800, which the code that receives the
    upload imports (SPEC_STANDARD §15.3.1); no other place holds it, and it
    is not configuration (A17 rule 1).
+5. A label table labels every value of its vocabulary in exactly one row
+   and holds no other key, so no value the owner interface shows is
+   unlabelled, labelled twice or shown raw. A release that takes a value out
+   of a vocabulary while a kept record still holds it keeps that value's row,
+   so the record is shown by the words it was shown by before (rule 1).
 
 ### Formal invariants
 
 ```text
-render(v) = escape(v) for every stored value v   -- A19-1
+render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;
+render(v) = escape(v) for every other stored value v   -- A19-1
 no stored value is ever evaluated or executed   -- A19-2
+keys(T_V) = values(V) ∪ held_removed(V), each key in one row, for every label table T_V   -- A19-3
 ```
 
 ### Required tests
@@ -709,6 +724,11 @@ no stored value is ever evaluated or executed   -- A19-2
    those same values as text, unchanged, and nothing in it is executed or
    evaluated (rule 4).
    [witness: verification:registry_a19_import_values_read_as_text_not_evaluated]
+8. A19-1, A19-3: every label table holds exactly one row for each value of
+   its vocabulary and no other key; a page showing a project's status, an
+   object's kind, a Customer's kind or language, a refusal's code and kind
+   or an audit entry's action shows that value's label and no raw value, and
+   the form that sends such a value sends the value, not its label.
 
 ### Consequence
 
