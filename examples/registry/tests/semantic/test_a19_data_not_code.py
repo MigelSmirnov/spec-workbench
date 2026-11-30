@@ -118,8 +118,12 @@ class _Page(HTMLParser):
     def attribute_values(self):
         return [v for _, _, v in self.attributes if v is not None]
 
-    def input_values(self, name):
-        return [attrs.get("value") for attrs in self.inputs if attrs.get("name") == name]
+    def input_values(self, name, kind=None):
+        return [
+            attrs.get("value") for attrs in self.inputs
+            if attrs.get("name") == name
+            and (kind is None or attrs.get("type", "text").lower() == kind)
+        ]
 
 
 def _csp_forbids_script(headers):
@@ -510,6 +514,8 @@ def test_every_shown_value_escaped_csp_forbids_script(semantic_runtime):
     for name, expected in pick.items():
         values = page.input_values(name)
         assert values and all(value == expected for value in values), (name, values)
+        if name.endswith((".display_name", ".alias")):
+            assert page.input_values(name, "text") == [expected], name
     status, html, headers = rt.owner_http(
         "POST",
         "/show_confirmation",
@@ -525,6 +531,7 @@ def test_every_shown_value_escaped_csp_forbids_script(semantic_runtime):
     page = _assert_page_safe(status, html, headers)
     for name, expected in pick.items():
         assert page.input_values(name) == [expected], name
+        assert page.input_values(name, "hidden") == [expected], name
 
     # Every page forbids every script: a refusal's page and the sign-in page
     # too (A19 rule 2, State 5 serve_owner_request Outputs).
