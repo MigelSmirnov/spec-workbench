@@ -287,7 +287,11 @@ its carrier, how it is read and who gives it, and, for a field read as one
 of a closed list, the texts it may take: the members of the enumeration its
 path reaches in the models, in their declared order, none for any other
 field (owner, 2026-11-30: a page offers that pick from the field, never from
-a guess at its type).
+a guess at its type). These texts are fixed when the release is made, from
+the table's rows and the models: a release in which such a field's path
+does not end at exactly one enumeration of the models is refused when it is
+made, so no call meets one and none answers such a field with no texts or
+with texts of another type.
 
 ### Observable effect
 
