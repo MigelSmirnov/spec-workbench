@@ -649,8 +649,10 @@ request text (M08) — and the import reads a file from outside.
    response Registry gives — each owner page, a refusal and the sign-in
    page among them, and each service answer — carries the header fields
    of the imported `RESPONSE_SECURITY_HEADERS` constant: `Cache-Control:
-   no-store`, so no browser or HTTP cache that honours it stores a
-   confidential answer;
+   no-store`, which asks every browser and HTTP cache not to store the
+   answer — Registry guarantees that it is sent; what a browser keeps
+   otherwise, a back-forward cache or a restored session, is the
+   browser's;
    `Referrer-Policy: no-referrer`; `X-Frame-Options: DENY`; and
    `X-Content-Type-Options: nosniff` (owner, 2026-11-30: all four,
    though Registry is used locally, since it holds customers' personal
