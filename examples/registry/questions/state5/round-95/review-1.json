@@ -1,0 +1,159 @@
+{
+ "open_points": [
+  {
+   "subject": "public_op:owner_form_fields.owner_form_fields release validation scope",
+   "kind": "ambiguous validation scope",
+   "text": "These texts are fixed when the release is made, from the table's rows and the models",
+   "question": "Which rows are checked when deciding whether to refuse the release: every closed-list row of OWNER_FORM_FIELDS, only fields referenced by OWNER_ACTION_FIELDS, or each action-field occurrence formed by joining both tables?",
+   "options": [
+    "Check every closed-list OWNER_FORM_FIELDS row, including unused fields.",
+    "Check only fields referenced by at least one OWNER_ACTION_FIELDS row.",
+    "Check each joined action-field occurrence, allowing validity to depend on the action's request and values models."
+   ],
+   "consequences": [
+    "Checking every form-field row rejects a release for an unreachable bad declaration.",
+    "Checking only referenced fields permits unused incomplete declarations but rejects them once an action starts using them.",
+    "Checking occurrences handles action-dependent paths but can accept one use of a field and reject another."
+   ],
+   "default_guess": "Check each field referenced by OWNER_ACTION_FIELDS, resolving its path from the carrier declared by OWNER_FORM_FIELDS.",
+   "witness": {
+    "initial": "The release contains a closed-list OWNER_FORM_FIELDS row whose model path reaches no enumeration, and no OWNER_ACTION_FIELDS row references that field.",
+    "events": [
+     "The release process evaluates the tables and models.",
+     "The release author asks for the release to be made."
+    ],
+    "outcomes": [
+     "The release is refused because every closed-list form-field row is checked.",
+     "The release is made because only fields reachable from an owner action are checked."
+    ],
+    "observer": "The release author and every deployment waiting for the release."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_form_fields.owner_form_fields empty enumeration",
+   "kind": "incomplete refusal condition",
+   "text": "a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made, so no call meets one and none answers such a field with no texts",
+   "question": "Must a release also be refused when the path ends at exactly one enumeration that declares no members?",
+   "options": [
+    "Refuse an empty enumeration, so every closed-list field has at least one permitted text.",
+    "Allow an empty enumeration and let the operation answer an empty permitted-text list.",
+    "Declare that model enumerations are necessarily non-empty and identify the earlier guarantee that enforces it."
+   ],
+   "consequences": [
+    "Refusal preserves the stated guarantee that no closed-list field is answered with no texts.",
+    "Allowing it contradicts the stated no-empty-texts outcome.",
+    "Relying on a model invariant is sufficient only if that invariant is explicitly guaranteed and checked."
+   ],
+   "default_guess": "Refuse the release when the reached enumeration has no members.",
+   "witness": {
+    "initial": "A referenced field is read as a closed list, and its path ends at one model enumeration with zero declared members.",
+    "events": [
+     "The release process evaluates the path.",
+     "A caller later requests the fields for the action containing that field."
+    ],
+    "outcomes": [
+     "The release is accepted because the path ends at exactly one enumeration, and the call answers the field with no texts.",
+     "The release is refused because accepting it would violate the promise that no call answers a closed-list field with no texts."
+    ],
+    "observer": "The release author first, and the owner interface caller if the release is accepted."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_form_fields.owner_form_fields model-path uniqueness",
+   "kind": "undefined exactly-one semantics",
+   "text": "such a field's path does not end at exactly one enumeration of the models",
+   "question": "How is “exactly one enumeration” decided when a path crosses an optional, union, or discriminated model branch: must the path be unbranched, may all branches converge on the same enumeration, or is any branch without that enumeration enough to refuse the release?",
+   "options": [
+    "Require one unbranched static path ending at an enumeration.",
+    "Allow branching when every reachable branch ends at the same enumeration.",
+    "Allow branching and combine members when branches end at different enumerations.",
+    "Refuse whenever any reachable branch is absent, non-enumerated, or ends at a different enumeration."
+   ],
+   "consequences": [
+    "The unbranched rule is simple but rejects models whose alternatives have an identical closed vocabulary.",
+    "Convergence preserves one vocabulary while supporting alternative model shapes.",
+    "Combining vocabularies weakens the promise that the path reaches exactly one enumeration.",
+    "Strict all-branch validation prevents runtime-dependent choices but rejects partially applicable fields."
+   ],
+   "default_guess": "Allow optional wrappers and converging branches only when every reachable non-absent branch resolves to the same enumeration; otherwise refuse the release.",
+   "witness": {
+    "initial": "A closed-list field's declared path crosses two model variants, and both variants end at the same enumeration.",
+    "events": [
+     "The release checker resolves the path through both variants.",
+     "The release is submitted for creation."
+    ],
+    "outcomes": [
+     "The release is accepted because there is one distinct reached enumeration.",
+     "The release is refused because the path has more than one structural branch and therefore does not end at exactly one enumeration."
+    ],
+    "observer": "The release author."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "release refusal for invalid owner form fields",
+   "kind": "later-layer gate ownership",
+   "text": "a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made",
+   "question": "Which later component must enforce this refusal, and at which release-making gate must it occur?",
+   "options": [
+    "Generation validates the joined tables and models and produces no release artifact on failure.",
+    "factory_checks validates the generated release and refuses admission.",
+    "Both generation and factory_checks validate it, with factory_checks authoritative."
+   ],
+   "consequences": [
+    "Generation-only validation gives early feedback but leaves admission dependent on trusting the generator.",
+    "Factory-only validation permits generation of an invalid candidate but prevents it becoming a release.",
+    "Checking at both layers gives early feedback and an independent admission guarantee but duplicates the validation rule."
+   ],
+   "default_guess": "Use factory_checks as the authoritative refusal, with generation optionally reporting the same defect earlier.",
+   "decision_owner": "factory_checks",
+   "requirement": "a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made",
+   "unit": "?"
+  },
+  {
+   "subject": "closed-list permitted-text representation",
+   "kind": "later serialization choice",
+   "text": "the texts it may take: the members of the enumeration its path reaches in the models, in their declared order",
+   "question": "What text does each enumeration member contribute to the public result: its declared identifier, its declared serialized value, or another State 6 representation?",
+   "options": [
+    "Return enumeration member identifiers as text.",
+    "Return each member's declared serialized string value.",
+    "Have State 6 declare a separate display/form text for each member."
+   ],
+   "consequences": [
+    "Identifiers couple forms to model symbol names.",
+    "Serialized values align forms with request parsing but require every member to have an unambiguous textual value.",
+    "Separate form texts support presentation-specific labels but add another release-fixed mapping that must remain consistent with accepted inputs."
+   ],
+   "default_guess": "Return each enumeration member's declared serialized string value.",
+   "decision_owner": "State 6",
+   "requirement": "the texts it may take: the members of the enumeration its path reaches in the models, in their declared order",
+   "unit": "?"
+  },
+  {
+   "subject": "invalid-release diagnostic for owner form fields",
+   "kind": "later failure reporting choice",
+   "text": "a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made",
+   "question": "What failure information must the release-making check expose when it refuses the release?",
+   "options": [
+    "Report only that owner-form enumeration validation failed.",
+    "Identify the action and field whose path failed.",
+    "Identify the action, field, carrier, resolved path and the enumerations or non-enumerated endpoints found."
+   ],
+   "consequences": [
+    "A generic failure is simplest but gives the release author no direct repair location.",
+    "Naming the action and field makes the declaration repairable without exposing checker internals.",
+    "Reporting the resolution gives deterministic diagnostics and helps distinguish missing, ambiguous and wrong-type endpoints, but fixes a larger diagnostic contract."
+   ],
+   "default_guess": "Identify at least the action and field, with a reason distinguishing no enumeration, multiple enumerations and an empty enumeration.",
+   "decision_owner": "factory_checks",
+   "requirement": "a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"public_op:owner_form_fields.owner_form_fields release validation scope\",\"kind\":\"ambiguous validation scope\",\"text\":\"These texts are fixed when the release is made, from the table's rows and the models\",\"question\":\"Which rows are checked when deciding whether to refuse the release: every closed-list row of OWNER_FORM_FIELDS, only fields referenced by OWNER_ACTION_FIELDS, or each action-field occurrence formed by joining both tables?\",\"options\":[\"Check every closed-list OWNER_FORM_FIELDS row, including unused fields.\",\"Check only fields referenced by at least one OWNER_ACTION_FIELDS row.\",\"Check each joined action-field occurrence, allowing validity to depend on the action's request and values models.\"],\"consequences\":[\"Checking every form-field row rejects a release for an unreachable bad declaration.\",\"Checking only referenced fields permits unused incomplete declarations but rejects them once an action starts using them.\",\"Checking occurrences handles action-dependent paths but can accept one use of a field and reject another.\"],\"default_guess\":\"Check each field referenced by OWNER_ACTION_FIELDS, resolving its path from the carrier declared by OWNER_FORM_FIELDS.\",\"witness\":{\"initial\":\"The release contains a closed-list OWNER_FORM_FIELDS row whose model path reaches no enumeration, and no OWNER_ACTION_FIELDS row references that field.\",\"events\":[\"The release process evaluates the tables and models.\",\"The release author asks for the release to be made.\"],\"outcomes\":[\"The release is refused because every closed-list form-field row is checked.\",\"The release is made because only fields reachable from an owner action are checked.\"],\"observer\":\"The release author and every deployment waiting for the release.\"}},{\"subject\":\"public_op:owner_form_fields.owner_form_fields empty enumeration\",\"kind\":\"incomplete refusal condition\",\"text\":\"a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made, so no call meets one and none answers such a field with no texts\",\"question\":\"Must a release also be refused when the path ends at exactly one enumeration that declares no members?\",\"options\":[\"Refuse an empty enumeration, so every closed-list field has at least one permitted text.\",\"Allow an empty enumeration and let the operation answer an empty permitted-text list.\",\"Declare that model enumerations are necessarily non-empty and identify the earlier guarantee that enforces it.\"],\"consequences\":[\"Refusal preserves the stated guarantee that no closed-list field is answered with no texts.\",\"Allowing it contradicts the stated no-empty-texts outcome.\",\"Relying on a model invariant is sufficient only if that invariant is explicitly guaranteed and checked.\"],\"default_guess\":\"Refuse the release when the reached enumeration has no members.\",\"witness\":{\"initial\":\"A referenced field is read as a closed list, and its path ends at one model enumeration with zero declared members.\",\"events\":[\"The release process evaluates the path.\",\"A caller later requests the fields for the action containing that field.\"],\"outcomes\":[\"The release is accepted because the path ends at exactly one enumeration, and the call answers the field with no texts.\",\"The release is refused because accepting it would violate the promise that no call answers a closed-list field with no texts.\"],\"observer\":\"The release author first, and the owner interface caller if the release is accepted.\"}},{\"subject\":\"public_op:owner_form_fields.owner_form_fields model-path uniqueness\",\"kind\":\"undefined exactly-one semantics\",\"text\":\"such a field's path does not end at exactly one enumeration of the models\",\"question\":\"How is “exactly one enumeration” decided when a path crosses an optional, union, or discriminated model branch: must the path be unbranched, may all branches converge on the same enumeration, or is any branch without that enumeration enough to refuse the release?\",\"options\":[\"Require one unbranched static path ending at an enumeration.\",\"Allow branching when every reachable branch ends at the same enumeration.\",\"Allow branching and combine members when branches end at different enumerations.\",\"Refuse whenever any reachable branch is absent, non-enumerated, or ends at a different enumeration.\"],\"consequences\":[\"The unbranched rule is simple but rejects models whose alternatives have an identical closed vocabulary.\",\"Convergence preserves one vocabulary while supporting alternative model shapes.\",\"Combining vocabularies weakens the promise that the path reaches exactly one enumeration.\",\"Strict all-branch validation prevents runtime-dependent choices but rejects partially applicable fields.\"],\"default_guess\":\"Allow optional wrappers and converging branches only when every reachable non-absent branch resolves to the same enumeration; otherwise refuse the release.\",\"witness\":{\"initial\":\"A closed-list field's declared path crosses two model variants, and both variants end at the same enumeration.\",\"events\":[\"The release checker resolves the path through both variants.\",\"The release is submitted for creation.\"],\"outcomes\":[\"The release is accepted because there is one distinct reached enumeration.\",\"The release is refused because the path has more than one structural branch and therefore does not end at exactly one enumeration.\"],\"observer\":\"The release author.\"}},{\"subject\":\"release refusal for invalid owner form fields\",\"kind\":\"later-layer gate ownership\",\"text\":\"a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made\",\"question\":\"Which later component must enforce this refusal, and at which release-making gate must it occur?\",\"options\":[\"Generation validates the joined tables and models and produces no release artifact on failure.\",\"factory_checks validates the generated release and refuses admission.\",\"Both generation and factory_checks validate it, with factory_checks authoritative.\"],\"consequences\":[\"Generation-only validation gives early feedback but leaves admission dependent on trusting the generator.\",\"Factory-only validation permits generation of an invalid candidate but prevents it becoming a release.\",\"Checking at both layers gives early feedback and an independent admission guarantee but duplicates the validation rule.\"],\"default_guess\":\"Use factory_checks as the authoritative refusal, with generation optionally reporting the same defect earlier.\",\"decision_owner\":\"factory_checks\",\"requirement\":\"a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made\"},{\"subject\":\"closed-list permitted-text representation\",\"kind\":\"later serialization choice\",\"text\":\"the texts it may take: the members of the enumeration its path reaches in the models, in their declared order\",\"question\":\"What text does each enumeration member contribute to the public result: its declared identifier, its declared serialized value, or another State 6 representation?\",\"options\":[\"Return enumeration member identifiers as text.\",\"Return each member's declared serialized string value.\",\"Have State 6 declare a separate display/form text for each member.\"],\"consequences\":[\"Identifiers couple forms to model symbol names.\",\"Serialized values align forms with request parsing but require every member to have an unambiguous textual value.\",\"Separate form texts support presentation-specific labels but add another release-fixed mapping that must remain consistent with accepted inputs.\"],\"default_guess\":\"Return each enumeration member's declared serialized string value.\",\"decision_owner\":\"State 6\",\"requirement\":\"the texts it may take: the members of the enumeration its path reaches in the models, in their declared order\"},{\"subject\":\"invalid-release diagnostic for owner form fields\",\"kind\":\"later failure reporting choice\",\"text\":\"a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made\",\"question\":\"What failure information must the release-making check expose when it refuses the release?\",\"options\":[\"Report only that owner-form enumeration validation failed.\",\"Identify the action and field whose path failed.\",\"Identify the action, field, carrier, resolved path and the enumerations or non-enumerated endpoints found.\"],\"consequences\":[\"A generic failure is simplest but gives the release author no direct repair location.\",\"Naming the action and field makes the declaration repairable without exposing checker internals.\",\"Reporting the resolution gives deterministic diagnostics and helps distinguish missing, ambiguous and wrong-type endpoints, but fixes a larger diagnostic contract.\"],\"default_guess\":\"Identify at least the action and field, with a reason distinguishing no enumeration, multiple enumerations and an empty enumeration.\",\"decision_owner\":\"factory_checks\",\"requirement\":\"a release in which such a field's path does not end at exactly one enumeration of the models is refused when it is made\"}]}",
+ "set_aside": []
+}
