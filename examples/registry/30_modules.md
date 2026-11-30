@@ -721,7 +721,11 @@ action and the values and request a form carries, each field the rows of
 the data provider's `OWNER_ACTION_FIELDS` name for that action, at every
 position of a tuple the values hold, with its text and who gives it. It
 owns that one walk, emitted from its `field_projection_backend` IR, and no
-rule of A03, A13, A16 or A19, whose values it walks for `owner_interface`.
+rule of A03, A13, A16 or A19. Since the owner page is rendered from
+declared templates that write their forms' fields themselves (owner,
+2026-11-30), it is the reference those forms are checked against: the
+owner page's template test asks it for every form a page holds and finds
+the same fields; no module calls it when Registry serves a request.
 
 ### Knows
 
@@ -732,7 +736,7 @@ rule of A03, A13, A16 or A19, whose values it walks for `owner_interface`.
 ### Must not own
 
 How a field is rendered on a page, what values a control carries, a request
-id, or any check of a value: `owner_interface`'s and `operations`'.
+id, or any check of a value: `owner_pages`' and `operations`'.
 
 ### Hides
 
@@ -748,6 +752,56 @@ owner_form_fields
 
 - kind: deep
 - hidden mechanism: the one walk from an action's declared fields to a form's concrete fields
+
+## `owner_pages`
+
+### Owns
+
+The body of every page of the owner interface (R0-29; owner, 2026-11-30):
+for the owner's request, the answer an operation gave it and the page's
+CSRF value, one HTML page rendered from the templates of its
+`html_pages_backend` IR, compiled when it is emitted — a page for each
+kind of owner answer, its controls and every form's fields written by the
+templates themselves, as the approved mockup lays them out. It owns, for
+the pages: A19 rule 1, every value written as text escaped for its place
+and a labelled value shown by its label from the data provider's label
+tables, the form sending the value itself (A19 rule 5); A19 rule 2's half
+that is the page's, no script in it; A01 rule 1's request id, made by
+`mint_identity` when a create form is rendered; A04's and A12 rule 3's
+stated version, the revision or access version of what a form acts on,
+and a confirmation step's value (A13 rule 6); A13 rule 5's CSRF value in
+the form of every change and in no other; no personal value or secret in
+a URL (R0-29). Its templates' words are Russian (owner, 2026-11-30).
+
+### Knows
+
+`models`, for the answers, views and enumerations its templates read and
+test; `data_provider`, for the sixteen label tables `PROJECT_STATUS_LABELS`
+to `REFUSAL_KIND_LABELS`; `model_fields`, for `model_items`, by which its
+templates read a model's fields; `random_values`, for `mint_identity`, a
+create form's request id.
+
+### Must not own
+
+The HTTP response — its status, headers, the session cookie and the content
+security policy header — or reading a request: `owner_interface`'s. Any
+check of a value: `operations`'.
+
+### Hides
+
+HTML, escaping for each place, the forms and their hidden fields, the
+labels' lookup.
+
+### Candidate public capabilities
+
+```text
+render_owner_page
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: the owner pages' layout and forms, compiled from declared templates
 
 ## `owner_form_values`
 
@@ -1541,15 +1595,12 @@ serve_service_request
 
 ### Owns
 
-R0-29's server-rendered forms over the owner's operations. A19 rules 1 and 2:
-every stored value rendered as text escaped for its place, no script of its
-own, a content security policy forbidding any. A01 rule 1: a request id made
-when a create form is rendered. A04's consequence: every form sends the
-revision of the card it rendered, or none for one that shows none; A12 rule
-3's access version likewise. The session cookie and the CSRF value in its
-forms (A13 rules 1, 5, 7), no personal value or secret in a URL (R0-29). The
-newest backup's instant on its page (A18 rule 1). A16's upload, mapping and
-confirmation pages. An upload form sends its CSRF field as the first part
+R0-29's server-rendered interface over the owner's operations, as HTTP: it
+reads the owner's request and answers it with a page whose body
+`owner_pages` renders (owner, 2026-11-30). A19 rule 2: a content security
+policy forbidding every script, on every page's response. The session
+cookie (A13 rules 1, 7) and the CSRF value `owner_sessions` gives, which it
+hands `owner_pages` for the page's forms (A13 rule 5). An upload form sends its CSRF field as the first part
 of its multipart body (owner, 2026-11-17): `owner_interface` has
 `upload_framing` read that head alone and hands the file part on as its
 declared length, which `upload_framing` derives, and an unread stream that
@@ -1559,22 +1610,15 @@ is always HTTPS-only (A13 rule 1, owner, 2026-11-17): from another machine
 the interface is reached only through HTTPS (R0-29); whether a browser on
 Registry's own machine sends it over plain HTTP to a loopback address is
 that browser's, and where it does not, HTTPS there too is the host's
-(Explicit exclusions). Every
-form of a change carries the CSRF value `owner_sessions` gives for the
-page's session (A13 rule 5); a read's GET form, which would put it in a URL
-(A13 rule 7), and the sign-in form, made without a session (A13 rule 4),
-carry none. Which action a request names, by its
+(Explicit exclusions). Which action a request names, by its
 method and path, and whether it is a change or touches an uploaded file, are
 the rows of the data provider's `OWNER_ACTIONS`; its target is the query
 parameter `OWNER_TARGET_PARAMETER` names, its CSRF value the form field
-`OWNER_CSRF_FIELD` names, every other field it reads or a page writes a row
-of `OWNER_FORM_FIELDS` (owner, 2026-11-25), the session cookie's name
+`OWNER_CSRF_FIELD` names, every other field it reads a row of
+`OWNER_FORM_FIELDS` (owner, 2026-11-25), the session cookie's name
 `OWNER_SESSION_COOKIE_NAME`, its attributes
 `OWNER_SESSION_COOKIE_ATTRIBUTES` and the text before each,
-`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, the kind of control a page offers
-each action by the rows of `OWNER_ACTION_CONTROLS` (owner, 2026-11-28),
-the fields an action's form holds and whether the owner or the page gives
-each as `owner_form_fields` answers them (owner, 2026-11-29), the
+`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, the
 request and values a form's fields give as `owner_form_values` reads them
 (owner, 2026-11-29),
 and a page's HTTP status the service API's
@@ -1589,26 +1633,17 @@ carried to State 7).
 
 `models`, for `HttpRequest`, `ByteStream` and `HttpResponse`, which its
 surface takes and answers, `OwnerRequest`, `OwnerValues`, `OwnerAdmission`
-and `OwnerAction`, which it reads, builds and matches; `OwnerControlKind`,
-by whose members it offers an action as a link or a form; `OwnerFormSource`,
-by whose members it offers a field for the owner to give or writes it
-itself; `FormValueKind`, by whose members it offers a field to type
-or to pick; `OperationAnswer`,
-which it renders by its fields, and of its variants the three it checks
-by name: `RefusedAnswer`, rendered with its code's status, `SignedInAnswer`,
-whose session it sets as the cookie, and `NewestBackupAnswer`, each of whose
-outcomes it renders as itself; and `RefusalCode`, whose `UNAUTHENTICATED`
-member it renders as the sign-in page;
+and `OwnerAction`, which it reads, builds and matches; `OperationAnswer`,
+whose page it has `owner_pages` render, and of its variants the two it
+checks by name: `RefusedAnswer`, answered with its code's status, and
+`SignedInAnswer`, whose session it sets as the cookie; and `RefusalCode`;
 `data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,
-`OWNER_FORM_POSITION_MARK`, `OWNER_TARGET_PARAMETER`,
-`OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,
+`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,
 `OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,
-`OWNER_ACTION_CONTROLS`, `SERVICE_ANSWER_STATUS` and
-`REFUSAL_HTTP_STATUSES`; `owner_form_fields`, for `owner_form_fields`, the fields
-each control's form holds; `owner_form_values`, for `owner_form_values`, the
-request and values a form's fields give; `random_values`, for `mint_identity`, a create
-form's request id; `model_fields`, for `model_items`, by which it reads a
-model's fields when it renders a page; `given_values`; `upload_framing`, for `read_upload_head` and
+`SERVICE_ANSWER_STATUS` and `REFUSAL_HTTP_STATUSES`; `owner_pages`, for
+`render_owner_page`, the page's body; `owner_form_values`, for
+`owner_form_values`, the request and values a form's fields give;
+`given_values`; `upload_framing`, for `read_upload_head` and
 `MultipartFileBody`; `owner_sessions`, for `give_session_csrf`;
 `operations`, for `perform_owner_operation`.
 
@@ -1618,7 +1653,8 @@ Any check the server makes: the forms carry values, `operations` decides.
 
 ### Hides
 
-HTML, escaping per context, the forms' hidden fields.
+HTTP framing of the owner's requests and pages: routes, the cookie, the
+security headers, reading a form's or an upload's body.
 
 ### Candidate public capabilities
 
@@ -1629,7 +1665,7 @@ serve_owner_request
 ### Depth assessment
 
 - kind: deep
-- hidden mechanism: rendering every value as escaped text in script-free forms
+- hidden mechanism: the owner's HTTP exchange, from a request read to a page answered with its headers
 
 ## `instance_lifecycle`
 
