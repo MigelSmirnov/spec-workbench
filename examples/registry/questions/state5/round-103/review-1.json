@@ -1,0 +1,136 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "mapping POST CSRF classification",
+   "kind": "missing_boundary_obligation",
+   "text": "Every form of an action whose route (M27) is a change carries the CSRF value it is given in the CSRF field, and every other form, a read's GET form and the sign-in form among them, none (A13 rules 4, 5, 7).",
+   "question": "Is the mapping's required POST a non-changing read submitted without CSRF, or is it classified as a change and therefore required to carry CSRF and fail at stage (1) when it does not?",
+   "options": [
+    "Treat the mapping POST as a read: it carries no CSRF but still takes the import and session locks because it reads the uploaded file.",
+    "Treat the mapping POST as a change for admission purposes: it carries CSRF and missing or wrong CSRF is refused at stage (1).",
+    "Define an explicit POST-read category that requires CSRF without otherwise acquiring change semantics."
+   ],
+   "default_guess": "Treat it as a POST read that requires CSRF, while retaining the uploaded-file locking obligations.",
+   "witness": {
+    "initial": "A valid owner session keeps an accepted upload, and the owner has mapping picks, names, aliases and Customer values ready.",
+    "events": [
+     "The browser submits the mapping form by POST with all mapping values in its body but without a CSRF value.",
+     "owner_interface classifies the route and calls operations.perform_owner_operation."
+    ],
+    "outcomes": [
+     "The request is a read, is admitted without CSRF, and returns the mapping.",
+     "The POST is treated as a protected change and is refused at stage (1) with not_permitted/csrf_refused."
+    ],
+    "observer": "The owner sees either the mapping or a CSRF refusal."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "mapping POST body representation",
+   "kind": "later_layer_choice",
+   "text": "The owner asks for the mapping by a form sent by POST, the picks, names, aliases and Customer values in the request's body",
+   "question": "Which State 6 wire representation and form-field structure carries the mapping's nested picks and Customer values, including repeated positions and duplicate picks?",
+   "decision_owner": "State 6",
+   "options": [
+    "Use application/x-www-form-urlencoded fields with indexed paths defined by OWNER_FORM_FIELDS and OWNER_FORM_POSITION_MARK.",
+    "Use multipart/form-data even though this request carries no file.",
+    "Use another explicitly declared form serialization that preserves ordering, duplicates, missing fields and empty-versus-absent values."
+   ],
+   "consequences": [
+    "URL-encoded fields are simple but need exact path, ordering and duplicate-field rules.",
+    "Multipart reuses form parsing concepts but adds framing behavior unrelated to this non-upload request.",
+    "Another serialization requires its media type, decoder and malformed-body behavior to be declared consistently by renderer and interface."
+   ],
+   "requirement": "The owner asks for the mapping by a form sent by POST, the picks, names, aliases and Customer values in the request's body: they are personal values, a v1 value possibly a tax id, and no URL carries one",
+   "default_guess": "Use application/x-www-form-urlencoded fields with the declared owner-form path and position conventions."
+  },
+  {
+   "unit": "context",
+   "subject": "model_fields.model_items caller",
+   "kind": "contradictory_module_boundary",
+   "text": "`owner_interface` rendering a page (A19 rule 1).",
+   "question": "Does owner_pages call model_fields.model_items while rendering, as the declared module_internal edge says, or does owner_interface perform the generic walk before calling owner_pages, as model_items' public contract says?",
+   "options": [
+    "owner_pages calls model_items directly and receives the unwalked operation answer.",
+    "owner_interface calls model_items and passes a prepared rendering structure to owner_pages.",
+    "Both call it for distinct walks, with both caller obligations and import edges declared."
+   ],
+   "default_guess": "owner_pages calls model_items directly; remove owner_interface from model_items' callers unless it has a separately stated use.",
+   "witness": {
+    "initial": "An operation returns a nested model containing a labelled vocabulary value.",
+    "events": [
+     "owner_interface calls owner_pages.render_owner_page with the operation answer.",
+     "The page renderer must walk the model to locate and render its declared fields."
+    ],
+    "outcomes": [
+     "owner_pages calls model_items, matching module_internal[\"owner_pages\"][\"model_fields\"].",
+     "owner_interface calls model_items before render_owner_page, despite no declared owner_interface-to-model_fields import edge or prepared-value input."
+    ],
+    "observer": "The generated modules and the import validator see different required dependency edges."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "random_values.mint_identity caller for create forms",
+   "kind": "contradictory_module_boundary",
+   "text": "A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).",
+   "question": "Does owner_pages mint the request id while rendering a create form, or does owner_interface mint it and supply it to owner_pages?",
+   "options": [
+    "owner_pages calls mint_identity during rendering, matching its declared module_internal edge and stated state impact.",
+    "owner_interface calls mint_identity and passes the request id as an explicit render input.",
+    "owner_interface supplies a minting callback to owner_pages, with the callback obligation declared explicitly."
+   ],
+   "default_guess": "owner_pages calls mint_identity during rendering; change mint_identity's Callers list from owner_interface to owner_pages.",
+   "witness": {
+    "initial": "A valid owner request needs a page containing a create form.",
+    "events": [
+     "owner_interface asks owner_pages.render_owner_page to render the answer.",
+     "The form needs a newly minted request id."
+    ],
+    "outcomes": [
+     "owner_pages calls mint_identity, as its rendering contract and import edge say.",
+     "owner_interface calls mint_identity, as mint_identity's Callers section says, but render_owner_page has no input for that value."
+    ],
+    "observer": "The generated caller, dependency graph and tests of two renderings differ."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "unauthenticated refusal rendering",
+   "kind": "malformed_contract_reference",
+   "text": "for a refusal the refusal, and the sign-in form when its code is the UNAUTHENTICATED member of `= models.RefusalCode`.",
+   "question": "Must render_owner_page compare the refusal code with the semantic `unauthenticated` value and render the sign-in form, or is another model symbol or condition intended by the malformed `= models.RefusalCode` expression?",
+   "options": [
+    "Compare with models.RefusalCode.UNAUTHENTICATED.",
+    "Compare with the wire/string value `unauthenticated` without directly naming the enum.",
+    "Select the sign-in page from a distinct page or answer kind supplied by owner_interface."
+   ],
+   "default_guess": "Compare with models.RefusalCode.UNAUTHENTICATED and render the sign-in form.",
+   "witness": {
+    "initial": "An owner request has no valid session and operations returns unauthenticated/no_owner_session.",
+    "events": [
+     "owner_interface passes the refusal to render_owner_page.",
+     "render_owner_page chooses the page kind."
+    ],
+    "outcomes": [
+     "The refusal code is recognized and the browser receives the sign-in form.",
+     "The malformed reference cannot be generated or evaluated, so rendering fails instead of returning the sign-in page."
+    ],
+    "observer": "The unauthenticated owner browser."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "owner_pages direct RefusalCode dependency",
+   "kind": "standard_violation",
+   "text": "for a refusal the refusal, and the sign-in form when its code is the UNAUTHENTICATED member of `= models.RefusalCode`.",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации.",
+   "section": "7",
+   "question": "Either declare RefusalCode in module_internal[\"owner_pages\"][\"models\"] because owner_pages checks its enum member directly, or rewrite the boundary guarantee so owner_pages does not directly name or check that model symbol."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"mapping POST CSRF classification\",\"kind\":\"missing_boundary_obligation\",\"text\":\"Every form of an action whose route (M27) is a change carries the CSRF value it is given in the CSRF field, and every other form, a read's GET form and the sign-in form among them, none (A13 rules 4, 5, 7).\",\"question\":\"Is the mapping's required POST a non-changing read submitted without CSRF, or is it classified as a change and therefore required to carry CSRF and fail at stage (1) when it does not?\",\"options\":[\"Treat the mapping POST as a read: it carries no CSRF but still takes the import and session locks because it reads the uploaded file.\",\"Treat the mapping POST as a change for admission purposes: it carries CSRF and missing or wrong CSRF is refused at stage (1).\",\"Define an explicit POST-read category that requires CSRF without otherwise acquiring change semantics.\"],\"default_guess\":\"Treat it as a POST read that requires CSRF, while retaining the uploaded-file locking obligations.\",\"witness\":{\"initial\":\"A valid owner session keeps an accepted upload, and the owner has mapping picks, names, aliases and Customer values ready.\",\"events\":[\"The browser submits the mapping form by POST with all mapping values in its body but without a CSRF value.\",\"owner_interface classifies the route and calls operations.perform_owner_operation.\"],\"outcomes\":[\"The request is a read, is admitted without CSRF, and returns the mapping.\",\"The POST is treated as a protected change and is refused at stage (1) with not_permitted/csrf_refused.\"],\"observer\":\"The owner sees either the mapping or a CSRF refusal.\"}},{\"unit\":\"context\",\"subject\":\"mapping POST body representation\",\"kind\":\"later_layer_choice\",\"text\":\"The owner asks for the mapping by a form sent by POST, the picks, names, aliases and Customer values in the request's body\",\"question\":\"Which State 6 wire representation and form-field structure carries the mapping's nested picks and Customer values, including repeated positions and duplicate picks?\",\"decision_owner\":\"State 6\",\"options\":[\"Use application/x-www-form-urlencoded fields with indexed paths defined by OWNER_FORM_FIELDS and OWNER_FORM_POSITION_MARK.\",\"Use multipart/form-data even though this request carries no file.\",\"Use another explicitly declared form serialization that preserves ordering, duplicates, missing fields and empty-versus-absent values.\"],\"consequences\":[\"URL-encoded fields are simple but need exact path, ordering and duplicate-field rules.\",\"Multipart reuses form parsing concepts but adds framing behavior unrelated to this non-upload request.\",\"Another serialization requires its media type, decoder and malformed-body behavior to be declared consistently by renderer and interface.\"],\"requirement\":\"The owner asks for the mapping by a form sent by POST, the picks, names, aliases and Customer values in the request's body: they are personal values, a v1 value possibly a tax id, and no URL carries one\",\"default_guess\":\"Use application/x-www-form-urlencoded fields with the declared owner-form path and position conventions.\"},{\"unit\":\"context\",\"subject\":\"model_fields.model_items caller\",\"kind\":\"contradictory_module_boundary\",\"text\":\"`owner_interface` rendering a page (A19 rule 1).\",\"question\":\"Does owner_pages call model_fields.model_items while rendering, as the declared module_internal edge says, or does owner_interface perform the generic walk before calling owner_pages, as model_items' public contract says?\",\"options\":[\"owner_pages calls model_items directly and receives the unwalked operation answer.\",\"owner_interface calls model_items and passes a prepared rendering structure to owner_pages.\",\"Both call it for distinct walks, with both caller obligations and import edges declared.\"],\"default_guess\":\"owner_pages calls model_items directly; remove owner_interface from model_items' callers unless it has a separately stated use.\",\"witness\":{\"initial\":\"An operation returns a nested model containing a labelled vocabulary value.\",\"events\":[\"owner_interface calls owner_pages.render_owner_page with the operation answer.\",\"The page renderer must walk the model to locate and render its declared fields.\"],\"outcomes\":[\"owner_pages calls model_items, matching module_internal[\\\"owner_pages\\\"][\\\"model_fields\\\"].\",\"owner_interface calls model_items before render_owner_page, despite no declared owner_interface-to-model_fields import edge or prepared-value input.\"],\"observer\":\"The generated modules and the import validator see different required dependency edges.\"}},{\"unit\":\"context\",\"subject\":\"random_values.mint_identity caller for create forms\",\"kind\":\"contradictory_module_boundary\",\"text\":\"A create form carries a request id from `random_values.mint_identity` made when it is rendered (A01 rule 1).\",\"question\":\"Does owner_pages mint the request id while rendering a create form, or does owner_interface mint it and supply it to owner_pages?\",\"options\":[\"owner_pages calls mint_identity during rendering, matching its declared module_internal edge and stated state impact.\",\"owner_interface calls mint_identity and passes the request id as an explicit render input.\",\"owner_interface supplies a minting callback to owner_pages, with the callback obligation declared explicitly.\"],\"default_guess\":\"owner_pages calls mint_identity during rendering; change mint_identity's Callers list from owner_interface to owner_pages.\",\"witness\":{\"initial\":\"A valid owner request needs a page containing a create form.\",\"events\":[\"owner_interface asks owner_pages.render_owner_page to render the answer.\",\"The form needs a newly minted request id.\"],\"outcomes\":[\"owner_pages calls mint_identity, as its rendering contract and import edge say.\",\"owner_interface calls mint_identity, as mint_identity's Callers section says, but render_owner_page has no input for that value.\"],\"observer\":\"The generated caller, dependency graph and tests of two renderings differ.\"}},{\"unit\":\"context\",\"subject\":\"unauthenticated refusal rendering\",\"kind\":\"malformed_contract_reference\",\"text\":\"for a refusal the refusal, and the sign-in form when its code is the UNAUTHENTICATED member of `= models.RefusalCode`.\",\"question\":\"Must render_owner_page compare the refusal code with the semantic `unauthenticated` value and render the sign-in form, or is another model symbol or condition intended by the malformed `= models.RefusalCode` expression?\",\"options\":[\"Compare with models.RefusalCode.UNAUTHENTICATED.\",\"Compare with the wire/string value `unauthenticated` without directly naming the enum.\",\"Select the sign-in page from a distinct page or answer kind supplied by owner_interface.\"],\"default_guess\":\"Compare with models.RefusalCode.UNAUTHENTICATED and render the sign-in form.\",\"witness\":{\"initial\":\"An owner request has no valid session and operations returns unauthenticated/no_owner_session.\",\"events\":[\"owner_interface passes the refusal to render_owner_page.\",\"render_owner_page chooses the page kind.\"],\"outcomes\":[\"The refusal code is recognized and the browser receives the sign-in form.\",\"The malformed reference cannot be generated or evaluated, so rendering fails instead of returning the sign-in page.\"],\"observer\":\"The unauthenticated owner browser.\"}},{\"unit\":\"context\",\"subject\":\"owner_pages direct RefusalCode dependency\",\"kind\":\"standard_violation\",\"text\":\"for a refusal the refusal, and the sign-in form when its code is the UNAUTHENTICATED member of `= models.RefusalCode`.\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой runtime import surface consumer-модуля, а не копия публичного API provider-а: ровно те символы, которые код consumer-а называет напрямую — вызывает, конструирует, проверяет (членство в enum, тип), пишет в аннотации.\",\"section\":\"7\",\"question\":\"Either declare RefusalCode in module_internal[\\\"owner_pages\\\"][\\\"models\\\"] because owner_pages checks its enum member directly, or rewrite the boundary guarantee so owner_pages does not directly name or check that model symbol.\"}]}",
+ "set_aside": []
+}
