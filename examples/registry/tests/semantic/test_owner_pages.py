@@ -205,10 +205,48 @@ def test_owner_walks_every_change_through_page_forms(semantic_runtime):
     customer_ref = _record_customer(browser, "Clienta Prova")
     page, project_id = _create_project(browser, "Piso Prova", customer_ref)
 
-    # The project's correction: its other fields arrive holding the card's facts.
-    page = _ok(browser.submit(_one(page.forms_to("/correct_project"), "correct_project"),
-                              {"project.alias": "prova"}) and browser, "correct the project")
-    assert "prova" in page.text() and "Piso Prova" in page.text() and "Carrer de Prova 1" in page.text()
+    # Open the card through the page's own links, then correct only its alias.
+    # The card shows the editable facts as input/select values, not text nodes.
+    listing = _ok(browser.get(page.link_to("/")[0]) and browser, "project list")
+    card_link = _one([
+        href for href in listing.link_to("/read_project")
+        if dict(parse_qsl(urlsplit(href).query)).get("target") == project_id
+    ], "the project's card link")
+    page = _ok(browser.get(card_link) and browser, "the project's card")
+
+    def correction_fields(card):
+        form = _one(card.forms_to("/correct_project"), "correct_project")
+        assert form["method"] == "POST"
+        assert _target(form) == project_id
+        fields = {field["name"]: field["value"] for field in form["fields"]}
+        assert len(fields) == len(form["fields"]), "duplicate correction fields"
+        facts = {name: value for name, value in fields.items() if name.startswith("project.")}
+        return form, facts, int(fields["stated_version"])
+
+    form, before, version = correction_fields(page)
+    assert before == {
+        "project.display_name": "Piso Prova",
+        "project.alias": "",
+        "project.customer_ref": customer_ref,
+        "project.address": "Carrer de Prova 1",
+        "project.object_kind": "apartment",
+        "project.floor_area": "",
+        "project.rooms_count": "",
+        "project.floor": "",
+    }
+    page = _ok(browser.submit(form, {"project.alias": "prova"}) and browser, "correct the project")
+    assert "Изменения сохранены." in page.texts
+    expected = {**before, "project.alias": "prova"}
+    _, after, changed_version = correction_fields(page)
+    assert after == expected
+    assert changed_version == version + 1
+    assert "Piso Prova" in page.texts
+
+    page = _ok(browser.get(card_link) and browser, "read the corrected project again")
+    _, saved, saved_version = correction_fields(page)
+    assert saved == expected
+    assert saved_version == changed_version
+    assert "Piso Prova" in page.texts
 
     # The Customer's correction, reached from the project's card.
     page = _ok(browser.get(browser.page.link_to("/read_customer")[0]) and browser, "the Customer's card")
@@ -297,8 +335,9 @@ def test_labels_shown_escaped(semantic_runtime):
                                                 {"key": "archived", "text": "В архиве"}])
     assert rt.start() is None
     rt.sign_in()
-    page = _Browser(rt).get("/?list_choice=")
-    assert HOSTILE in page.text()
+    browser = _Browser(rt)
+    page = _ok(browser.get("/?list_choice=") and browser, "project list on the label test release")
+    assert HOSTILE in page.texts
     assert HOSTILE_TAG not in [tag for tag, _ in page.elements]
     assert all(HOSTILE_TAG not in attrs for _, attrs in page.elements)
-    assert any(attrs.get("title") == HOSTILE for _, attrs in page.elements)
+    assert any(tag == "span" and attrs.get("title") == HOSTILE for tag, attrs in page.elements)
