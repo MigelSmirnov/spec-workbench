@@ -49,6 +49,30 @@ lineage (323314a2, 63685391); neither is for the owner.
    this Customer" link need answers to carry more (State 5). That comes
    after the page works.
 
+## State on 2026-11-30, end of day
+
+The case is ready to export: States 1-7 closed by their rounds, Stage 8.1
+recorded (706d5fdf), Stage 9 admission passes every check but FA007 (the
+update itself) against a Factory with #290 and #291. What changed beyond
+the decisions above:
+
+- `OWNER_ACTION_FIELDS` and its neighbours are not a test's reference but
+  the html_pages emitter's: IR schema version 2 (`forms`) holds every form
+  and link of the templates against `OWNER_ACTIONS`, `OWNER_ACTION_FIELDS`,
+  `OWNER_ACTION_CONTROLS`, `CONFIRMED_OWNER_ACTIONS` and
+  `OWNER_NAVIGATION_ACTIONS` at emission (owner: the check belongs to the
+  emitter, not to a Registry gate). A test note could not name them: State 7
+  refused it, as owner_interface never imports them.
+- M31 and `PROJECT_STATUS_CONFIRMATIONS` were retired (owner): only the
+  generated page read them.
+- `_read_form_path` and `_write_form_path` were removed with the page code
+  that called them.
+- The templates' source is `experiments/registry/owner_pages/templates.py`;
+  write the closure from it, never edit the JSON by hand. `check.py`
+  renders all 30 answer kinds on a stand.
+- The workbench projector does not retire a module, model or rule; those
+  entries were removed from `global_spec.json` by hand (a tool gap).
+
 ## Tools this needs (open PRs, the owner merges)
 
 - spec-workbench #230: the data room reads `field_projection` v2.
@@ -57,26 +81,18 @@ lineage (323314a2, 63685391); neither is for the owner.
   ports.
 - code-factory #290: `{% for position, name in expr %}` binds an item's
   position from zero; the import forms name `import_choices.picks.0.…`.
+- code-factory #291 (stacked on #290): html_pages v2, forms checked
+  against declared tables at emission.
 
-After they merge: merge `origin/main` into `agent/registry` (spec-workbench)
-and into `registry-line` (code-factory), then run the steps below.
+## Next, in this order
 
-## Order of work
-
-1. State 1: M36 `PageLabel`; data provider: the label tables (data room
-   `create` / `add_rows`, preview, apply).
-2. State 3: module `owner_pages` (owns the page body's layout; knows models,
-   data_provider, model_fields for `model_items`, random_values for
-   `mint_identity`); `owner_interface` knows `owner_pages`. State 4 flows
-   name it where they name the owner page. State 5:
-   `public_op:owner_pages.render_owner_page`. State 6: its contract
-   `(request: OwnerRequest, answer: OperationAnswer, csrf_value: str | None) -> str`
-   and `70_html_pages_closure.json`.
-3. State 7: `_render_owner_page`'s notes about controls, fields and forms
-   are replaced by one note: the body is what `render_owner_page` answers.
-   The security note keeps headers and the cookie.
-4. The template test (decision 3) as a semantic test; also the walk through
-   the page's forms that the TEST_EVIDENCE note already describes, which
-   the current test does not do.
-5. Rounds on every changed state, imports, Stage 8.1, export, Route B, and
-   the browser walk of the 2026-11-30 handoff (step 8).
+1. After the PRs merge: merge `origin/main` into `agent/registry`
+   (spec-workbench) and into `registry-line` (code-factory).
+2. In `registry-line`, `verification/configs/registry.yaml` needs a
+   focused check for the new module `owner_pages` (Route B's preflight
+   requires one for every changed module); drop `owner_form_fields`'.
+3. Export with `--update-existing`, then the Route B command `route_b_plan`
+   gives.
+4. Walk the release in a browser (handoff of 2026-11-30, step 8).
+5. Then the State 5 work on answers: Customer names beside projects, the
+   Customer pick, a "project for this Customer" link.
