@@ -29,11 +29,17 @@ lineage (323314a2, 63685391); neither is for the owner.
    the new-project form, project card, Customer card, erasure confirmation.
    Every other owner answer kind follows the same style. The page text is
    Russian only.
-3. **`owner_form_fields` and `OWNER_ACTION_FIELDS` stay as the reference.** No
-   runtime code calls them. A test renders every template on every answer
-   kind and checks that each form's field names and texts are exactly the
-   ones `owner_form_fields` answers for that form's action and values. This
-   is the check that was missing.
+3. **`OWNER_ACTION_FIELDS` is the reference; `owner_form_fields` leaves the
+   design** (a542ff42). The owner first chose to keep the module as the
+   test's reference. But State 5 admits no public operation without a
+   caller module, and SPEC_STANDARD §15.3.1 gives data that no module reads
+   only two homes: a data-provider constant, or a `rules` policy a Factory
+   gate reads. So the table stays, and the module, its contract and
+   `70_field_projection_closure.json` go. A test renders every template on
+   every answer kind and checks two things: each form's field names are
+   exactly the table's rows for its action, and `owner_form_values` reads
+   the form back into the values it was rendered to carry. This is the
+   check that was missing.
 4. **Label tables only for values of closed vocabularies**: project status,
    object kind, Customer kind, language, refusal code and kind, audit action,
    pointer status, service name, principal kind, mapping field, import
