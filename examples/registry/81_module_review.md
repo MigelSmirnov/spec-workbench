@@ -1481,3 +1481,24 @@ Packets compared with the slices of 706d5fdf:
   vary; nothing reads them. Re-read, PASS.
 - every other module: only the decision texts it is shown (A16, A19) or
   line and note indices changed; re-hashed.
+
+## 2026-11-30: security headers and the listener's own responses
+
+Packets (`design_module_review.py --slice`) compared with the slices of
+706d5fdf:
+
+- data_provider: RESPONSE_SECURITY_HEADERS (four HeaderField rows) added;
+  OWNER_CONTENT_SECURITY_POLICY is `script-src 'none'; frame-ancestors
+  'none'`. Re-read from its packet, PASS; its emission is checked by Route B.
+- service_api: a SECURITY_BOUNDARY note of _write_service_answer gives
+  every answer and refusal the four header fields in order; the surface
+  answers only what that function gives. Re-read, PASS.
+- owner_interface: _render_owner_page, the one writer of every owner
+  response, adds the four header fields in order beside the policy.
+  Re-read, PASS.
+- instance_lifecycle: the listener writes no response of its own; a raise
+  of a surface (a wiring fault) closes the connection staged, with one line
+  naming the surface and the exception's class. The line's words may vary;
+  nothing reads them. Re-read, PASS.
+- every other module: only the decision texts it is shown (A16, A19) or
+  line and note indices changed; re-hashed.
