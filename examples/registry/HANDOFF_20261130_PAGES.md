@@ -90,26 +90,34 @@ the decisions above:
 - The workbench projector does not retire a module, model or rule; those
   entries were removed from `global_spec.json` by hand (a tool gap).
 
-## Tools this needs (open PRs, the owner merges)
+## Release of 2026-11-30 (end of day)
 
-- spec-workbench #230: the data room reads `field_projection` v2.
-- spec-workbench #231: `html_pages_backend` is a standard backend; the
-  projector places its module and derives its imports from label tables and
-  ports.
-- code-factory #290: `{% for position, name in expr %}` binds an item's
-  position from zero; the import forms name `import_choices.picks.0.…`.
-- code-factory #291 (stacked on #290): html_pages v2, forms checked
-  against declared tables at emission.
+Route B ran on accepted spec 0398d843 (spec-workbench agent/registry
+6d58792f). Verification 20261130_234202 PASS (117 checks, 0 failed),
+OTK audit ok, lineage equivalence proven; promoted in code-factory
+`agent/registry` cf3f664c. A19 tests 8-10 (labels, totality, security
+headers) and the walk through the page's own forms passed in that run.
+
+On the way:
+
+- merged: spec-workbench #230, #231, #232; code-factory #290, #291, #292,
+  #293. GitHub CI did not start (the account's payments), so each was
+  checked by its suites run locally against main: the failures are the
+  same on both (41).
+- #292: Route B's planner had taken a retired module (owner_form_fields)
+  for an unknown changed one.
+- the first export left test_owner_pages.py behind; it is now declared in
+  71_semantic_test_export.json (decision A19).
+- verification run 20261130_230932 blocked on three test defects, not on
+  the product; #232 and #293 fixed them, and labels may be changed on a
+  test release (`configure_release(PROJECT_STATUS_LABELS=…)`).
 
 ## Next, in this order
 
-1. After the PRs merge: merge `origin/main` into `agent/registry`
-   (spec-workbench) and into `registry-line` (code-factory).
-2. In `registry-line`, `verification/configs/registry.yaml` needs a
-   focused check for the new module `owner_pages` (Route B's preflight
-   requires one for every changed module); drop `owner_form_fields`'.
-3. Export with `--update-existing`, then the Route B command `route_b_plan`
-   gives.
-4. Walk the release in a browser (handoff of 2026-11-30, step 8).
-5. Then the State 5 work on answers: Customer names beside projects, the
+1. Walk the release in a browser (handoff of 2026-11-30, step 8): every
+   owner action from the pages, and the four security headers in the
+   browser's own view of a response.
+2. Bring the release to the home server: `platform/home_server/release.py
+   build`, then `install.py` as `cabinet` (not done).
+3. Then the State 5 work on answers: Customer names beside projects, the
    Customer pick, a "project for this Customer" link.
