@@ -1659,7 +1659,9 @@ sends only after an answer, and no byte of another request is read as the
 body's — HTTP's framing of every request of both surfaces, one
 implementation: a request whose `Content-Length` or `Transfer-Encoding`
 header is malformed is refused by the listener from its headers alone, its
-connection closed, and reaches no surface; the body itself is never read
+connection closed without any response written, and reaches no surface —
+so every response Registry writes is a surface's, carrying the header
+fields of `RESPONSE_SECURITY_HEADERS` (A19 rule 2); the body itself is never read
 ahead by the listener, so a body that ends before its framing says, or
 whose chunks are malformed, is a failure of the stream its reader sees
 while reading it; a request answered before its body was read to its end
