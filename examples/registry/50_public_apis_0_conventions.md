@@ -40,8 +40,11 @@ types and Python signatures are State 6's.
   minting again when it does; a collision never refuses an action. A
   confirmation id is not checked ("Minted identities"). A create form's
   request id is minted by `owner_pages` with `random_values.mint_identity`
-  when it renders the form (A01 rule 1); it is no record's identity and is
-  not checked there.
+  when it renders the form (A01 rule 1): it is unique for every create the
+  form means as new as A01 rule 1 makes it, by being made from at least 16
+  random bytes, not by a check; it is no record's identity, and the
+  project, Customer, room or pointer its create writes is minted and
+  checked as above.
 - **Stages.** An operation that checks stages (3) to (6) of A04 rule 6 checks
   them in that order and answers the first failing stage with every failure
   of that stage (A04 rule 6): one entry for each failing field of the

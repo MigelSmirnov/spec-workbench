@@ -1,0 +1,173 @@
+{
+ "open_points": [
+  {
+   "subject": "50_public_apis_0_conventions.md:Conventions every operation follows",
+   "kind": "incompatible_obligation",
+   "text": "A create form's request id is minted by `owner_pages` with `random_values.mint_identity` when it renders the form (A01 rule 1); it is no record's identity and is not checked there.",
+   "question": "How does `owner_pages` satisfy A01's obligation that every newly intended create receive a unique request id when `mint_identity` may collide and this passage forbids checking the minted value?",
+   "options": [
+    "Strengthen `random_values.mint_identity` to guarantee that request-id calls never repeat within the relevant history.",
+    "Give `owner_pages` a collision-checking boundary and remint on collision.",
+    "Treat random UUID uniqueness as an assumed guarantee and explicitly exclude collisions.",
+    "Allow a collision to reach the create operation and weaken A01's uniqueness obligation."
+   ],
+   "default_guess": "Treat request-id minting as a uniqueness guarantee supplied by `random_values`, while preserving the rule that `owner_pages` does not inspect records.",
+   "witness": {
+    "initial": "A project already stores request id `k`, and the owner opens a form intending to create a different project.",
+    "events": [
+     "`owner_pages` calls `random_values.mint_identity`.",
+     "The random source returns `k`.",
+     "The owner submits the form with facts different from the existing project's facts."
+    ],
+    "outcomes": [
+     "Under the quoted State 5 passage, the unchecked value `k` is rendered and submission is refused as a conflicting reuse.",
+     "Under A01's caller obligation, the newly intended create must carry a unique request id and therefore cannot be rendered with `k`."
+    ],
+    "observer": "The owner sees either a spurious conflict refusal or a usable create form."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_pages.render_owner_page state impact",
+   "kind": "contradiction",
+   "text": "Pure; touches no record; makes a request id when a create form is rendered.",
+   "question": "Is `render_owner_page` pure, or is rendering a create form an explicitly effectful/nondeterministic operation allowed to read the operating-system random source through `random_values.mint_identity`?",
+   "options": [
+    "Remove `Pure` and classify random request-id minting as the operation's effect.",
+    "Keep the operation pure by supplying the already-minted request id as an input.",
+    "Redefine the State 5 pure-operation convention to permit delegated randomness."
+   ],
+   "default_guess": "Remove `Pure` and declare request-id minting as its only non-record effect.",
+   "witness": {
+    "initial": "Two create pages are rendered from equal request, answer and CSRF inputs.",
+    "events": [
+     "Each call must obtain a request id through `random_values.mint_identity`.",
+     "`random_values` reads its operating-system random source."
+    ],
+    "outcomes": [
+     "The minting obligation permits the calls to read the environment and return different page text.",
+     "The pure-operation convention requires the operation to read no environment and touch nothing."
+    ],
+    "observer": "Factory verification and callers comparing the two rendered results see the difference."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_pages.render_owner_page controls and navigation",
+   "kind": "missing_boundary_result",
+   "text": "The text of one HTML page: for each kind of owner answer its own page, the controls of the actions the owner can take from it and every form's fields, written by the templates;",
+   "question": "Which controls and navigation links must each answer page contain, and are `OWNER_ACTION_CONTROLS` and `OWNER_NAVIGATION_ACTIONS` authoritative for that public result?",
+   "options": [
+    "Require every template's controls and navigation to match those two tables.",
+    "Declare the complete controls and navigation per answer kind directly in this State 5 contract.",
+    "Make the approved templates themselves authoritative and state that the two tables do not constrain their controls or navigation."
+   ],
+   "default_guess": "Require the templates to match `OWNER_ACTION_CONTROLS` and `OWNER_NAVIGATION_ACTIONS`, checked without runtime imports.",
+   "witness": {
+    "initial": "The owner opens an active project's card.",
+    "events": [
+     "`owner_pages` selects the project-card template.",
+     "The text does not enumerate whether the archive control is present or identify an authoritative control row."
+    ],
+    "outcomes": [
+     "One careful implementation renders an archive control.",
+     "Another careful implementation omits it while still rendering a project-card page and some available controls."
+    ],
+    "observer": "The owner can archive the project in one interface but not the other."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_pages.render_owner_page CSRF input",
+   "kind": "missing_caller_obligation",
+   "text": "The owner's request a page answers, the answer an operation gave it — a refusal among them — and the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one.",
+   "question": "May a caller supply no CSRF value with an answer whose page normally offers a change, and if not, what input relation must `owner_interface` guarantee?",
+   "options": [
+    "Forbid that combination as a caller-contract violation or release fault.",
+    "Suppress every change control when the CSRF value is absent.",
+    "Render the controls without a CSRF value and let their submissions be refused."
+   ],
+   "default_guess": "Forbid the combination: a page without a session may be only a sign-in or signed-out page and must offer no change control.",
+   "witness": {
+    "initial": "`owner_interface` has no valid owner session but passes a project-card answer to `render_owner_page` with no CSRF value.",
+    "events": [
+     "`render_owner_page` selects a page that normally offers correction and archive forms.",
+     "It must also obey the rule that every change form carries the CSRF value it is given."
+    ],
+    "outcomes": [
+     "The renderer suppresses the change forms.",
+     "The renderer fails the call because the required CSRF input is absent.",
+     "The renderer emits unusable change forms without CSRF."
+    ],
+    "observer": "The owner sees different controls or an error page."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_pages.render_owner_page errors",
+   "kind": "contradiction",
+   "text": "None: every answer has its page. A value that is no member of its vocabulary, or a label table without its row, cannot be rendered and fails the call as a fault of the release (A19 rule 5).",
+   "question": "Does `render_owner_page` have no failures, or does it expose a release-fault failure when a vocabulary value or label row is invalid, and what may `owner_interface` rely on receiving in that case?",
+   "options": [
+    "Declare a release-fault failure in the public contract and require `owner_interface` to turn it into the internal-error response.",
+    "Declare such invalid releases inadmissible and remove the runtime failure promise.",
+    "Declare that the rendering fault terminates the request without an HTTP response."
+   ],
+   "default_guess": "Declare a release-fault failure that `owner_interface` converts to the ordinary internal-error response.",
+   "witness": {
+    "initial": "A release's label table lacks the row for a vocabulary value contained in an otherwise valid operation answer.",
+    "events": [
+     "`owner_interface` calls `render_owner_page` with that answer.",
+     "The renderer attempts to show the labelled value."
+    ],
+    "outcomes": [
+     "The statement `None: every answer has its page` requires a page result.",
+     "The following sentence requires the call to fail as a release fault."
+    ],
+    "observer": "`owner_interface` and the owner see either an HTML response or a failed request."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_pages.render_owner_page template materialization",
+   "kind": "later_layer_choice",
+   "text": "The page is emitted from the templates of `rules.html_pages_backend`, which write every form's field names, every action's method and path, the target parameter and the CSRF field's name as their own text (owner, 2026-11-30); no code of `owner_pages` reads `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER` or `OWNER_CSRF_FIELD`.",
+   "question": "How will the later generator materialize table-controlled names and routes as template text without making them runtime imports of `owner_pages`?",
+   "options": [
+    "Generate literal templates from the tables during generation.",
+    "Keep independently authored literal templates and reject generation when a structural comparison with the tables fails.",
+    "Generate a checked template manifest first, then compile that manifest into literal templates."
+   ],
+   "default_guess": "Generate literal templates from the tables and retain an independent structural factory check.",
+   "decision_owner": "generation",
+   "consequences": [
+    "Direct generation prevents drift but couples template generation to the data closure.",
+    "Independent templates preserve author control but make the completeness of the structural check critical.",
+    "An intermediate manifest gives a reviewable artifact but adds another generated representation."
+   ],
+   "requirement": "no code of `owner_pages` reads `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER` or `OWNER_CSRF_FIELD`. Those texts are the ones these tables hold: a form's fields are exactly those the rows of `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of its values holds, named as `OWNER_FORM_FIELDS` reads them back, so `owner_form_values` reads the form into the values it was rendered to carry (M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its target by the parameter `OWNER_TARGET_PARAMETER` names; the template test checks every template against them.",
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_pages.render_owner_page outputs",
+   "kind": "standard_violation",
+   "text": "no code of `owner_pages` reads `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER` or `OWNER_CSRF_FIELD`. Those texts are the ones these tables hold: a form's fields are exactly those the rows of `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of its values holds, named as `OWNER_FORM_FIELDS` reads them back, so `owner_form_values` reads the form into the values it was rendered to carry (M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its target by the parameter `OWNER_TARGET_PARAMETER` names; the template test checks every template against them.",
+   "rule": "**Вывод импортов из текста — подсказка, а не источник.** Проектор локальной спеки находит кандидатов в импорт по тексту: имя чужого экспорта, встреченное **целым словом** в позитивном тексте notes или в тексте contracts consumer-а, и модели context closure. Каждый такой символ, не объявленный в `module_internal`, отчёт проектора (`python -m tools.slicer report --spec <base spec>`) называет находкой `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в `module_internal` или убирают потребность в нём",
+   "section": "7",
+   "question": "Rewrite the contract so it preserves the template-to-table guarantee without naming undeclared foreign exports as whole words in `owner_pages`' contract, or declare only the symbols that runtime `owner_pages` actually uses without violating the minimal import-surface rule.",
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_pages.render_owner_page enforces",
+   "kind": "standard_violation",
+   "text": "Every form of an action whose `OWNER_ACTIONS` row is a change carries the CSRF value it is given in the CSRF field, and every other form, a read's GET form and the sign-in form among them, none (A13 rules 4, 5, 7).",
+   "rule": "**Вывод импортов из текста — подсказка, а не источник.** Проектор локальной спеки находит кандидатов в импорт по тексту: имя чужого экспорта, встреченное **целым словом** в позитивном тексте notes или в тексте contracts consumer-а, и модели context closure. Каждый такой символ, не объявленный в `module_internal`, отчёт проектора (`python -m tools.slicer report --spec <base spec>`) называет находкой `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в `module_internal` или убирают потребность в нём",
+   "section": "7",
+   "question": "State the CSRF guarantee without naming the undeclared `OWNER_ACTIONS` export in `owner_pages`' contract, or revise the module boundary so the symbol is a genuine minimal runtime dependency.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"50_public_apis_0_conventions.md:Conventions every operation follows\",\"kind\":\"incompatible_obligation\",\"text\":\"A create form's request id is minted by `owner_pages` with `random_values.mint_identity` when it renders the form (A01 rule 1); it is no record's identity and is not checked there.\",\"question\":\"How does `owner_pages` satisfy A01's obligation that every newly intended create receive a unique request id when `mint_identity` may collide and this passage forbids checking the minted value?\",\"options\":[\"Strengthen `random_values.mint_identity` to guarantee that request-id calls never repeat within the relevant history.\",\"Give `owner_pages` a collision-checking boundary and remint on collision.\",\"Treat random UUID uniqueness as an assumed guarantee and explicitly exclude collisions.\",\"Allow a collision to reach the create operation and weaken A01's uniqueness obligation.\"],\"default_guess\":\"Treat request-id minting as a uniqueness guarantee supplied by `random_values`, while preserving the rule that `owner_pages` does not inspect records.\",\"witness\":{\"initial\":\"A project already stores request id `k`, and the owner opens a form intending to create a different project.\",\"events\":[\"`owner_pages` calls `random_values.mint_identity`.\",\"The random source returns `k`.\",\"The owner submits the form with facts different from the existing project's facts.\"],\"outcomes\":[\"Under the quoted State 5 passage, the unchecked value `k` is rendered and submission is refused as a conflicting reuse.\",\"Under A01's caller obligation, the newly intended create must carry a unique request id and therefore cannot be rendered with `k`.\"],\"observer\":\"The owner sees either a spurious conflict refusal or a usable create form.\"}},{\"subject\":\"public_op:owner_pages.render_owner_page state impact\",\"kind\":\"contradiction\",\"text\":\"Pure; touches no record; makes a request id when a create form is rendered.\",\"question\":\"Is `render_owner_page` pure, or is rendering a create form an explicitly effectful/nondeterministic operation allowed to read the operating-system random source through `random_values.mint_identity`?\",\"options\":[\"Remove `Pure` and classify random request-id minting as the operation's effect.\",\"Keep the operation pure by supplying the already-minted request id as an input.\",\"Redefine the State 5 pure-operation convention to permit delegated randomness.\"],\"default_guess\":\"Remove `Pure` and declare request-id minting as its only non-record effect.\",\"witness\":{\"initial\":\"Two create pages are rendered from equal request, answer and CSRF inputs.\",\"events\":[\"Each call must obtain a request id through `random_values.mint_identity`.\",\"`random_values` reads its operating-system random source.\"],\"outcomes\":[\"The minting obligation permits the calls to read the environment and return different page text.\",\"The pure-operation convention requires the operation to read no environment and touch nothing.\"],\"observer\":\"Factory verification and callers comparing the two rendered results see the difference.\"}},{\"subject\":\"public_op:owner_pages.render_owner_page controls and navigation\",\"kind\":\"missing_boundary_result\",\"text\":\"The text of one HTML page: for each kind of owner answer its own page, the controls of the actions the owner can take from it and every form's fields, written by the templates;\",\"question\":\"Which controls and navigation links must each answer page contain, and are `OWNER_ACTION_CONTROLS` and `OWNER_NAVIGATION_ACTIONS` authoritative for that public result?\",\"options\":[\"Require every template's controls and navigation to match those two tables.\",\"Declare the complete controls and navigation per answer kind directly in this State 5 contract.\",\"Make the approved templates themselves authoritative and state that the two tables do not constrain their controls or navigation.\"],\"default_guess\":\"Require the templates to match `OWNER_ACTION_CONTROLS` and `OWNER_NAVIGATION_ACTIONS`, checked without runtime imports.\",\"witness\":{\"initial\":\"The owner opens an active project's card.\",\"events\":[\"`owner_pages` selects the project-card template.\",\"The text does not enumerate whether the archive control is present or identify an authoritative control row.\"],\"outcomes\":[\"One careful implementation renders an archive control.\",\"Another careful implementation omits it while still rendering a project-card page and some available controls.\"],\"observer\":\"The owner can archive the project in one interface but not the other.\"}},{\"subject\":\"public_op:owner_pages.render_owner_page CSRF input\",\"kind\":\"missing_caller_obligation\",\"text\":\"The owner's request a page answers, the answer an operation gave it — a refusal among them — and the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one.\",\"question\":\"May a caller supply no CSRF value with an answer whose page normally offers a change, and if not, what input relation must `owner_interface` guarantee?\",\"options\":[\"Forbid that combination as a caller-contract violation or release fault.\",\"Suppress every change control when the CSRF value is absent.\",\"Render the controls without a CSRF value and let their submissions be refused.\"],\"default_guess\":\"Forbid the combination: a page without a session may be only a sign-in or signed-out page and must offer no change control.\",\"witness\":{\"initial\":\"`owner_interface` has no valid owner session but passes a project-card answer to `render_owner_page` with no CSRF value.\",\"events\":[\"`render_owner_page` selects a page that normally offers correction and archive forms.\",\"It must also obey the rule that every change form carries the CSRF value it is given.\"],\"outcomes\":[\"The renderer suppresses the change forms.\",\"The renderer fails the call because the required CSRF input is absent.\",\"The renderer emits unusable change forms without CSRF.\"],\"observer\":\"The owner sees different controls or an error page.\"}},{\"subject\":\"public_op:owner_pages.render_owner_page errors\",\"kind\":\"contradiction\",\"text\":\"None: every answer has its page. A value that is no member of its vocabulary, or a label table without its row, cannot be rendered and fails the call as a fault of the release (A19 rule 5).\",\"question\":\"Does `render_owner_page` have no failures, or does it expose a release-fault failure when a vocabulary value or label row is invalid, and what may `owner_interface` rely on receiving in that case?\",\"options\":[\"Declare a release-fault failure in the public contract and require `owner_interface` to turn it into the internal-error response.\",\"Declare such invalid releases inadmissible and remove the runtime failure promise.\",\"Declare that the rendering fault terminates the request without an HTTP response.\"],\"default_guess\":\"Declare a release-fault failure that `owner_interface` converts to the ordinary internal-error response.\",\"witness\":{\"initial\":\"A release's label table lacks the row for a vocabulary value contained in an otherwise valid operation answer.\",\"events\":[\"`owner_interface` calls `render_owner_page` with that answer.\",\"The renderer attempts to show the labelled value.\"],\"outcomes\":[\"The statement `None: every answer has its page` requires a page result.\",\"The following sentence requires the call to fail as a release fault.\"],\"observer\":\"`owner_interface` and the owner see either an HTML response or a failed request.\"}},{\"subject\":\"public_op:owner_pages.render_owner_page template materialization\",\"kind\":\"later_layer_choice\",\"text\":\"The page is emitted from the templates of `rules.html_pages_backend`, which write every form's field names, every action's method and path, the target parameter and the CSRF field's name as their own text (owner, 2026-11-30); no code of `owner_pages` reads `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER` or `OWNER_CSRF_FIELD`.\",\"question\":\"How will the later generator materialize table-controlled names and routes as template text without making them runtime imports of `owner_pages`?\",\"options\":[\"Generate literal templates from the tables during generation.\",\"Keep independently authored literal templates and reject generation when a structural comparison with the tables fails.\",\"Generate a checked template manifest first, then compile that manifest into literal templates.\"],\"default_guess\":\"Generate literal templates from the tables and retain an independent structural factory check.\",\"decision_owner\":\"generation\",\"consequences\":[\"Direct generation prevents drift but couples template generation to the data closure.\",\"Independent templates preserve author control but make the completeness of the structural check critical.\",\"An intermediate manifest gives a reviewable artifact but adds another generated representation.\"],\"requirement\":\"no code of `owner_pages` reads `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER` or `OWNER_CSRF_FIELD`. Those texts are the ones these tables hold: a form's fields are exactly those the rows of `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of its values holds, named as `OWNER_FORM_FIELDS` reads them back, so `owner_form_values` reads the form into the values it was rendered to carry (M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its target by the parameter `OWNER_TARGET_PARAMETER` names; the template test checks every template against them.\"},{\"subject\":\"public_op:owner_pages.render_owner_page outputs\",\"kind\":\"standard_violation\",\"text\":\"no code of `owner_pages` reads `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`, `OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER` or `OWNER_CSRF_FIELD`. Those texts are the ones these tables hold: a form's fields are exactly those the rows of `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of its values holds, named as `OWNER_FORM_FIELDS` reads them back, so `owner_form_values` reads the form into the values it was rendered to carry (M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its target by the parameter `OWNER_TARGET_PARAMETER` names; the template test checks every template against them.\",\"rule\":\"**Вывод импортов из текста — подсказка, а не источник.** Проектор локальной спеки находит кандидатов в импорт по тексту: имя чужого экспорта, встреченное **целым словом** в позитивном тексте notes или в тексте contracts consumer-а, и модели context closure. Каждый такой символ, не объявленный в `module_internal`, отчёт проектора (`python -m tools.slicer report --spec <base spec>`) называет находкой `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в `module_internal` или убирают потребность в нём\",\"section\":\"7\",\"question\":\"Rewrite the contract so it preserves the template-to-table guarantee without naming undeclared foreign exports as whole words in `owner_pages`' contract, or declare only the symbols that runtime `owner_pages` actually uses without violating the minimal import-surface rule.\"},{\"subject\":\"public_op:owner_pages.render_owner_page enforces\",\"kind\":\"standard_violation\",\"text\":\"Every form of an action whose `OWNER_ACTIONS` row is a change carries the CSRF value it is given in the CSRF field, and every other form, a read's GET form and the sign-in form among them, none (A13 rules 4, 5, 7).\",\"rule\":\"**Вывод импортов из текста — подсказка, а не источник.** Проектор локальной спеки находит кандидатов в импорт по тексту: имя чужого экспорта, встреченное **целым словом** в позитивном тексте notes или в тексте contracts consumer-а, и модели context closure. Каждый такой символ, не объявленный в `module_internal`, отчёт проектора (`python -m tools.slicer report --spec <base spec>`) называет находкой `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в `module_internal` или убирают потребность в нём\",\"section\":\"7\",\"question\":\"State the CSRF guarantee without naming the undeclared `OWNER_ACTIONS` export in `owner_pages`' contract, or revise the module boundary so the symbol is a genuine minimal runtime dependency.\"}]}",
+ "set_aside": []
+}

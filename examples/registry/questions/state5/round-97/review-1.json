@@ -1,0 +1,169 @@
+{
+ "open_points": [
+  {
+   "subject": "owner_pages.render_owner_page purity and request-id minting",
+   "kind": "contradiction",
+   "text": "Pure; touches no record; makes a request id when a create form is rendered.",
+   "question": "How can render_owner_page be pure under the convention that a pure operation reads no environment while it must call random_values.mint_identity, whose result comes from randomness?",
+   "options": [
+    "Classify rendering as nondeterministic with no persistent effect, rather than pure.",
+    "Have owner_interface mint and supply each request id, leaving owner_pages pure.",
+    "Change the definition of pure to permit calls to random_values."
+   ],
+   "default_guess": "Classify rendering as nondeterministic with no persistent effect, rather than pure.",
+   "witness": {
+    "initial": "A valid owner session requests a page containing a create form.",
+    "events": [
+     "owner_interface calls owner_pages.render_owner_page.",
+     "owner_pages calls random_values.mint_identity to populate the form.",
+     "The same request and operation answer are rendered again."
+    ],
+    "outcomes": [
+     "The Pure obligation forbids the environmental randomness read, so the renderer cannot mint the required request id.",
+     "The create-form obligation requires minting, and the two pages may contain different request ids."
+    ],
+    "observer": "owner_interface and the owner, who can compare the returned HTML"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages.render_owner_page dependency failure",
+   "kind": "missing failure contract",
+   "text": "Errors\n\nNone: every answer has its page.",
+   "question": "What must render_owner_page do when random_values.mint_identity cannot return a request id for a create form?",
+   "options": [
+    "Fail the call with an internal or release fault and emit no page.",
+    "Propagate a named failure from random_values to owner_interface.",
+    "Render the page without the create form.",
+    "Render the create form without a request id."
+   ],
+   "default_guess": "Fail the call as an internal fault and emit no page, because a create form without its request id would violate A01 rule 1.",
+   "witness": {
+    "initial": "The requested page must contain a create form, and the randomness provider cannot mint an identity.",
+    "events": [
+     "owner_interface calls render_owner_page.",
+     "render_owner_page asks random_values.mint_identity for the form's request id.",
+     "The minting call fails."
+    ],
+    "outcomes": [
+     "The whole rendering call fails and owner_interface handles an internal fault.",
+     "A page is returned with the create control omitted or with no valid request id."
+    ],
+    "observer": "The owner and owner_interface"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages.render_owner_page CSRF input precondition",
+   "kind": "missing boundary behaviour",
+   "text": "the page's CSRF value, which `owner_sessions`\ngives for the page's session, or none for a page made without one.",
+   "question": "What is the boundary result when the supplied CSRF value is inconsistent with the requested page—for example, none is supplied for a session page whose templates contain change forms?",
+   "options": [
+    "Treat the mismatch as a caller-contract fault and return no page.",
+    "Return a page but omit every change form.",
+    "Return a page with change forms whose CSRF field is empty.",
+    "Make render_owner_page validate the request/session relation and return a typed failure."
+   ],
+   "default_guess": "Treat the mismatch as a caller-contract fault and return no page; never emit a change form without the required CSRF value.",
+   "witness": {
+    "initial": "A valid-session project page offers correction and archive actions, but owner_interface supplies no CSRF value.",
+    "events": [
+     "owner_interface calls render_owner_page with the project answer and CSRF value none.",
+     "owner_pages renders the page's action controls."
+    ],
+    "outcomes": [
+     "Rendering fails because the caller violated the input precondition.",
+     "Rendering succeeds with omitted controls or unusable CSRF fields."
+    ],
+    "observer": "The owner, who either receives no page or receives a page with different available controls"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages page controls and navigation",
+   "kind": "vague output obligation",
+   "text": "the controls of the actions the owner can take from it",
+   "question": "For each kind of owner answer and record state, exactly which action controls and navigation actions must the page offer?",
+   "options": [
+    "Enumerate the controls and navigation for every answer kind in State 5.",
+    "Bind each answer kind to rows of OWNER_ACTION_CONTROLS and OWNER_NAVIGATION_ACTIONS.",
+    "Declare rules.html_pages_backend to be the accepted exhaustive mapping and include that mapping in the reviewed input.",
+    "Allow each template author to choose context-appropriate controls."
+   ],
+   "default_guess": "Bind every answer kind and state to an exhaustive declared control/navigation mapping; template authors should not choose silently.",
+   "witness": {
+    "initial": "The owner opens the card of an active project.",
+    "events": [
+     "owner_pages selects the project-card template.",
+     "The template renders the controls it considers available."
+    ],
+    "outcomes": [
+     "The page offers correction, room creation and archive confirmation controls.",
+     "The page offers only correction and navigation, leaving archive or room creation reachable elsewhere or not at all."
+    ],
+    "observer": "The owner"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages label-table release fault",
+   "kind": "missing failure result",
+   "text": "A value that is no member of its\nvocabulary, or a label table without its row, cannot be rendered and fails\nthe call as a fault of the release (A19 rule 5).",
+   "question": "What result or failure may owner_interface rely on when rendering fails as a release fault?",
+   "options": [
+    "render_owner_page raises a distinguished release-fault failure that owner_interface converts to an internal-error HTTP response.",
+    "render_owner_page returns a typed internal-error answer or page.",
+    "The fault terminates the request without an HTTP response.",
+    "The fault stops the instance because its release is invalid."
+   ],
+   "default_guess": "Raise a distinguished release fault that owner_interface converts to the normal internal-error HTTP response without exposing the value.",
+   "witness": {
+    "initial": "A stored vocabulary value has no row in its label table.",
+    "events": [
+     "owner_interface asks owner_pages to render an answer containing that value.",
+     "owner_pages attempts the label lookup."
+    ],
+    "outcomes": [
+     "The request receives a controlled internal-error response.",
+     "The connection closes, the process stops, or another unspecified failure escapes."
+    ],
+    "observer": "owner_interface and the owner HTTP client"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "html_pages_backend template conformance check",
+   "kind": "later-layer choice",
+   "text": "the template test\nchecks every template against them.",
+   "question": "What verification mechanism proves that embedded template field names, methods, paths, target parameters and CSRF field names agree with the declared tables, and what artifact is rejected on a mismatch?",
+   "options": [
+    "Generate structural tests that parse every rendered form and compare it with the table rows.",
+    "Validate the template IR directly before code generation.",
+    "Use rendered-page snapshots checked against generated expectations.",
+    "Generate the embedded template literals from the tables while keeping owner_pages free of runtime imports."
+   ],
+   "default_guess": "Validate the template IR structurally and also test representative rendered pages; any mismatch rejects the generated release.",
+   "decision_owner": "factory_checks",
+   "consequences": [
+    "Rendered-form tests verify observable HTML but require exhaustive fixtures for every template branch.",
+    "IR validation is exhaustive over declarations but may miss escaping or rendering defects.",
+    "Snapshots are simple but can accept an incorrect expectation updated with the template.",
+    "Generation from tables removes literal drift but changes how the promise that templates write their own text is realized."
+   ],
+   "requirement": "Those texts\nare the ones these tables hold: a form's fields are exactly those the rows\nof `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of\nits values holds, named as `OWNER_FORM_FIELDS` reads them back, so\n`owner_form_values` reads the form into the values it was rendered to carry\n(M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its\ntarget by the parameter `OWNER_TARGET_PARAMETER` names; the template test\nchecks every template against them.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_pages undeclared data_provider imports",
+   "kind": "standard_violation",
+   "text": "Those texts\nare the ones these tables hold: a form's fields are exactly those the rows\nof `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of\nits values holds, named as `OWNER_FORM_FIELDS` reads them back, so\n`owner_form_values` reads the form into the values it was rendered to carry\n(M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its\ntarget by the parameter `OWNER_TARGET_PARAMETER` names; the template test\nchecks every template against them.",
+   "rule": "Каждый такой символ, не объявленный в `module_internal`, отчёт проектора\n  (`python -m tools.slicer report --spec <base spec>`) называет находкой\n  `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в\n  `module_internal` или убирают потребность в нём",
+   "section": "7",
+   "question": "Rewrite the passage so owner_pages does not name the undeclared exports OWNER_ACTION_FIELDS, OWNER_FORM_FIELDS, OWNER_ACTIONS and OWNER_TARGET_PARAMETER as dependencies, or declare the direct symbols it actually uses in module_internal; if only factory checks use them, name that later owner without creating an owner_pages runtime dependency.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner_pages.render_owner_page purity and request-id minting\",\"kind\":\"contradiction\",\"text\":\"Pure; touches no record; makes a request id when a create form is rendered.\",\"question\":\"How can render_owner_page be pure under the convention that a pure operation reads no environment while it must call random_values.mint_identity, whose result comes from randomness?\",\"options\":[\"Classify rendering as nondeterministic with no persistent effect, rather than pure.\",\"Have owner_interface mint and supply each request id, leaving owner_pages pure.\",\"Change the definition of pure to permit calls to random_values.\"],\"default_guess\":\"Classify rendering as nondeterministic with no persistent effect, rather than pure.\",\"witness\":{\"initial\":\"A valid owner session requests a page containing a create form.\",\"events\":[\"owner_interface calls owner_pages.render_owner_page.\",\"owner_pages calls random_values.mint_identity to populate the form.\",\"The same request and operation answer are rendered again.\"],\"outcomes\":[\"The Pure obligation forbids the environmental randomness read, so the renderer cannot mint the required request id.\",\"The create-form obligation requires minting, and the two pages may contain different request ids.\"],\"observer\":\"owner_interface and the owner, who can compare the returned HTML\"}},{\"subject\":\"owner_pages.render_owner_page dependency failure\",\"kind\":\"missing failure contract\",\"text\":\"Errors\\n\\nNone: every answer has its page.\",\"question\":\"What must render_owner_page do when random_values.mint_identity cannot return a request id for a create form?\",\"options\":[\"Fail the call with an internal or release fault and emit no page.\",\"Propagate a named failure from random_values to owner_interface.\",\"Render the page without the create form.\",\"Render the create form without a request id.\"],\"default_guess\":\"Fail the call as an internal fault and emit no page, because a create form without its request id would violate A01 rule 1.\",\"witness\":{\"initial\":\"The requested page must contain a create form, and the randomness provider cannot mint an identity.\",\"events\":[\"owner_interface calls render_owner_page.\",\"render_owner_page asks random_values.mint_identity for the form's request id.\",\"The minting call fails.\"],\"outcomes\":[\"The whole rendering call fails and owner_interface handles an internal fault.\",\"A page is returned with the create control omitted or with no valid request id.\"],\"observer\":\"The owner and owner_interface\"}},{\"subject\":\"owner_pages.render_owner_page CSRF input precondition\",\"kind\":\"missing boundary behaviour\",\"text\":\"the page's CSRF value, which `owner_sessions`\\ngives for the page's session, or none for a page made without one.\",\"question\":\"What is the boundary result when the supplied CSRF value is inconsistent with the requested page—for example, none is supplied for a session page whose templates contain change forms?\",\"options\":[\"Treat the mismatch as a caller-contract fault and return no page.\",\"Return a page but omit every change form.\",\"Return a page with change forms whose CSRF field is empty.\",\"Make render_owner_page validate the request/session relation and return a typed failure.\"],\"default_guess\":\"Treat the mismatch as a caller-contract fault and return no page; never emit a change form without the required CSRF value.\",\"witness\":{\"initial\":\"A valid-session project page offers correction and archive actions, but owner_interface supplies no CSRF value.\",\"events\":[\"owner_interface calls render_owner_page with the project answer and CSRF value none.\",\"owner_pages renders the page's action controls.\"],\"outcomes\":[\"Rendering fails because the caller violated the input precondition.\",\"Rendering succeeds with omitted controls or unusable CSRF fields.\"],\"observer\":\"The owner, who either receives no page or receives a page with different available controls\"}},{\"subject\":\"owner_pages page controls and navigation\",\"kind\":\"vague output obligation\",\"text\":\"the controls of the actions the owner can take from it\",\"question\":\"For each kind of owner answer and record state, exactly which action controls and navigation actions must the page offer?\",\"options\":[\"Enumerate the controls and navigation for every answer kind in State 5.\",\"Bind each answer kind to rows of OWNER_ACTION_CONTROLS and OWNER_NAVIGATION_ACTIONS.\",\"Declare rules.html_pages_backend to be the accepted exhaustive mapping and include that mapping in the reviewed input.\",\"Allow each template author to choose context-appropriate controls.\"],\"default_guess\":\"Bind every answer kind and state to an exhaustive declared control/navigation mapping; template authors should not choose silently.\",\"witness\":{\"initial\":\"The owner opens the card of an active project.\",\"events\":[\"owner_pages selects the project-card template.\",\"The template renders the controls it considers available.\"],\"outcomes\":[\"The page offers correction, room creation and archive confirmation controls.\",\"The page offers only correction and navigation, leaving archive or room creation reachable elsewhere or not at all.\"],\"observer\":\"The owner\"}},{\"subject\":\"owner_pages label-table release fault\",\"kind\":\"missing failure result\",\"text\":\"A value that is no member of its\\nvocabulary, or a label table without its row, cannot be rendered and fails\\nthe call as a fault of the release (A19 rule 5).\",\"question\":\"What result or failure may owner_interface rely on when rendering fails as a release fault?\",\"options\":[\"render_owner_page raises a distinguished release-fault failure that owner_interface converts to an internal-error HTTP response.\",\"render_owner_page returns a typed internal-error answer or page.\",\"The fault terminates the request without an HTTP response.\",\"The fault stops the instance because its release is invalid.\"],\"default_guess\":\"Raise a distinguished release fault that owner_interface converts to the normal internal-error HTTP response without exposing the value.\",\"witness\":{\"initial\":\"A stored vocabulary value has no row in its label table.\",\"events\":[\"owner_interface asks owner_pages to render an answer containing that value.\",\"owner_pages attempts the label lookup.\"],\"outcomes\":[\"The request receives a controlled internal-error response.\",\"The connection closes, the process stops, or another unspecified failure escapes.\"],\"observer\":\"owner_interface and the owner HTTP client\"}},{\"subject\":\"html_pages_backend template conformance check\",\"kind\":\"later-layer choice\",\"text\":\"the template test\\nchecks every template against them.\",\"question\":\"What verification mechanism proves that embedded template field names, methods, paths, target parameters and CSRF field names agree with the declared tables, and what artifact is rejected on a mismatch?\",\"options\":[\"Generate structural tests that parse every rendered form and compare it with the table rows.\",\"Validate the template IR directly before code generation.\",\"Use rendered-page snapshots checked against generated expectations.\",\"Generate the embedded template literals from the tables while keeping owner_pages free of runtime imports.\"],\"default_guess\":\"Validate the template IR structurally and also test representative rendered pages; any mismatch rejects the generated release.\",\"decision_owner\":\"factory_checks\",\"consequences\":[\"Rendered-form tests verify observable HTML but require exhaustive fixtures for every template branch.\",\"IR validation is exhaustive over declarations but may miss escaping or rendering defects.\",\"Snapshots are simple but can accept an incorrect expectation updated with the template.\",\"Generation from tables removes literal drift but changes how the promise that templates write their own text is realized.\"],\"requirement\":\"Those texts\\nare the ones these tables hold: a form's fields are exactly those the rows\\nof `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of\\nits values holds, named as `OWNER_FORM_FIELDS` reads them back, so\\n`owner_form_values` reads the form into the values it was rendered to carry\\n(M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its\\ntarget by the parameter `OWNER_TARGET_PARAMETER` names; the template test\\nchecks every template against them.\"},{\"subject\":\"owner_pages undeclared data_provider imports\",\"kind\":\"standard_violation\",\"text\":\"Those texts\\nare the ones these tables hold: a form's fields are exactly those the rows\\nof `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of\\nits values holds, named as `OWNER_FORM_FIELDS` reads them back, so\\n`owner_form_values` reads the form into the values it was rendered to carry\\n(M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its\\ntarget by the parameter `OWNER_TARGET_PARAMETER` names; the template test\\nchecks every template against them.\",\"rule\":\"Каждый такой символ, не объявленный в `module_internal`, отчёт проектора\\n  (`python -m tools.slicer report --spec <base spec>`) называет находкой\\n  `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в\\n  `module_internal` или убирают потребность в нём\",\"section\":\"7\",\"question\":\"Rewrite the passage so owner_pages does not name the undeclared exports OWNER_ACTION_FIELDS, OWNER_FORM_FIELDS, OWNER_ACTIONS and OWNER_TARGET_PARAMETER as dependencies, or declare the direct symbols it actually uses in module_internal; if only factory checks use them, name that later owner without creating an owner_pages runtime dependency.\"}]}",
+ "set_aside": []
+}
