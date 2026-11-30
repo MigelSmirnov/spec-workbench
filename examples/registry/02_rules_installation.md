@@ -626,7 +626,9 @@ request text (M08) — and the import reads a file from outside.
 1. The owner interface renders every stored value as text: escaped for the
    place it appears in, never as markup or script, whoever wrote it. A
    stored value of a vocabulary a label table labels (M36) is shown to the
-   owner by its label, the table's text for it, escaped as every other
+   owner by its label: the text of its row in that vocabulary's table, one
+   of the sixteen the code that renders the page imports from the data
+   provider (SPEC_STANDARD §15.3.1), `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`; escaped as every other
    text; a form sends the value itself, never its label, so what the owner
    picks or confirms is what Registry reads (owner, 2026-11-30: the page is
    rendered from declared templates, its words Russian only). A label is
@@ -661,11 +663,12 @@ request text (M08) — and the import reads a file from outside.
    `IMPORT_FILE_MAX_BYTES` = 52428800, which the code that receives the
    upload imports (SPEC_STANDARD §15.3.1); no other place holds it, and it
    is not configuration (A17 rule 1).
-5. A label table labels every value of its vocabulary in exactly one row
-   and holds no other key, so no value the owner interface shows is
-   unlabelled, labelled twice or shown raw. A release that takes a value out
-   of a vocabulary while a kept record still holds it keeps that value's row,
-   so the record is shown by the words it was shown by before (rule 1).
+5. Each of those sixteen tables labels every value of its vocabulary in
+   exactly one row and holds no other key, so no value the owner interface
+   shows is unlabelled, labelled twice or shown raw. The labelled
+   vocabularies are enumerations of the models, and a stored record holds
+   only a value of its enumeration, so every value a page shows has its
+   row.
 
 ### Formal invariants
 
@@ -673,7 +676,7 @@ request text (M08) — and the import reads a file from outside.
 render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;
 render(v) = escape(v) for every other stored value v   -- A19-1
 no stored value is ever evaluated or executed   -- A19-2
-keys(T_V) = values(V) ∪ held_removed(V), each key in one row, for every label table T_V   -- A19-3
+keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
 ```
 
 ### Required tests
@@ -724,11 +727,13 @@ keys(T_V) = values(V) ∪ held_removed(V), each key in one row, for every label 
    those same values as text, unchanged, and nothing in it is executed or
    evaluated (rule 4).
    [witness: verification:registry_a19_import_values_read_as_text_not_evaluated]
-8. A19-1, A19-3: every label table holds exactly one row for each value of
-   its vocabulary and no other key; a page showing a project's status, an
-   object's kind, a Customer's kind or language, a refusal's code and kind
-   or an audit entry's action shows that value's label and no raw value, and
-   the form that sends such a value sends the value, not its label.
+8. A19-1, A19-3: each of the sixteen label tables holds exactly one row
+   for each value of its vocabulary and no other key; for every value of
+   each of the sixteen vocabularies, a page that shows it shows its label and
+   not the value, and a form that sends a value of one of them — an
+   object's kind, a Customer's kind or language, a project's erasure, a
+   Customer's transition, a confirmed action — sends the value, not its
+   label.
 
 ### Consequence
 
@@ -996,6 +1001,18 @@ files_artifacts (A07, A08, A16, A18, A19, A22) and concurrency (A01, A04,
 A07, A14, A16, A17, A18): no right, limit, class, check or answer moved — A10
 rule 3's path now names an input, never an id, which tells the agent less,
 not more — and no outcome changed.
+
+Performed again on 2026-11-30, after that day's change to A19 reopened it
+(rule 2): the owner page shows a value of sixteen vocabularies by its
+label from the data provider's label tables (rules 1 and 5, A19-1, A19-3),
+the owner having decided that day that the page is rendered from declared
+templates with Russian words only. Reviewed under
+injection_interpreted_input (A19): a label is text of the release, escaped
+as a stored value is, and a form still sends the value Registry checks
+against its closed list (rule 3), never the label; browser_boundary (A19):
+no label is markup and the page's script policy is unchanged (rule 2);
+files_artifacts (A19): the import's limit and reading are unchanged (rule
+4). No outcome changed.
 
 Performed again on 2026-11-25, after the State 2 round-120 reopened A02,
 A09, A13, A16, A17 and A18 (rule 2). A13 rule 1 now holds the owner
