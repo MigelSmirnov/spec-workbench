@@ -1404,6 +1404,18 @@ of 80ebcde7, the last ledger state:
   audit_log, service_access: only the source line numbers of their slices
   moved; re-hashed, their own text unchanged.
 
+## 2026-11-30: a page's forms state the version of what they act on
+
+The browser walk of release f80dfa4d (OTK 20261130_123025) still found
+every correction refused as stale and every confirmation refused as another
+value: the field note handed owner_form_fields the page's own request, whose
+stated_version and confirmation_value are empty on a GET of a card or a
+step, so the page rows of #229 wrote empty text. 22790462 gives it the
+version of what the control acts on (a ProjectCard's or CustomerDetail's
+revision, a SessionAccess's access_version, a step's shown_version) and a
+step's confirmation_value, None otherwise; this carries out A04, A12 and
+the addressing note. State 7 round-55 clear. owner_interface re-read: PASS.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
