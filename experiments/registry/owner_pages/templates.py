@@ -140,8 +140,8 @@ PROJECT_LIST = """<main><h1>Проекты</h1>
 {% for p in answer.items %}<tr><td><a href="/read_project?target={{ p.project_id | url }}"><strong>{{ p.display_name }}</strong></a></td>\
 <td>{% if p.alias %}{{ p.alias }}{% else %}—{% endif %}</td>\
 <td>{% if p.customer_ref %}<a href="/read_customer?target={{ p.customer_ref | url }}">открыть</a>{% else %}<span class="muted">не указан</span>{% endif %}</td>\
-<td>{% if p.status == ProjectStatus.archived %}<span class="badge grey">{{ p.status | label:project_status }}{% if p.archived_on %} с {{ p.archived_on | date }}{% endif %}</span>\
-{% else %}<span class="badge">{{ p.status | label:project_status }}</span>{% endif %}</td>\
+<td>{% if p.status == ProjectStatus.archived %}<span class="badge grey" title="{{ p.status | label:project_status }}">{{ p.status | label:project_status }}{% if p.archived_on %} с {{ p.archived_on | date }}{% endif %}</span>\
+{% else %}<span class="badge" title="{{ p.status | label:project_status }}">{{ p.status | label:project_status }}</span>{% endif %}</td>\
 <td class="muted">{{ p.last_changed_at | datetime }}</td></tr>
 {% else %}<tr><td colspan="5" class="muted">Проектов пока нет.</td></tr>{% endfor %}
 </tbody></table></section>
@@ -171,8 +171,8 @@ PROJECT_CARD = """<main>{% if answer.changed %}<p class="ok" role="status">Из�
 {% if answer.card is ProjectCard %}
 <div><a href="/?list_choice=">← Все проекты</a>
 <div class="row"><h1>{{ card.display_name }}</h1>\
-{% if card.status == ProjectStatus.archived %}<span class="badge grey">{{ card.status | label:project_status }}{% if card.archived_on %} с {{ card.archived_on | date }}{% endif %}</span>\
-{% else %}<span class="badge">{{ card.status | label:project_status }}</span>{% endif %}</div>
+{% if card.status == ProjectStatus.archived %}<span class="badge grey" title="{{ card.status | label:project_status }}">{{ card.status | label:project_status }}{% if card.archived_on %} с {{ card.archived_on | date }}{% endif %}</span>\
+{% else %}<span class="badge" title="{{ card.status | label:project_status }}">{{ card.status | label:project_status }}</span>{% endif %}</div>
 <p class="meta">Номер {{ card.project_id }} · версия {{ card.revision }} · создан {{ card.created_at | datetime }} · изменён {{ card.last_changed_at | datetime }}</p></div>
 <div class="cols"><div class="main">
 <section class="card" aria-labelledby="edit-project"><h2 id="edit-project">Данные проекта</h2>

@@ -251,7 +251,9 @@ templates' texts are these is checked against the release's tables by
 the Factory's checks of the release, not by this operation. A value of a labelled
 vocabulary is shown by its label, the text of its row in one of the
 imported constants `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`, and sent by a form as the value itself (A19
-rules 1 and 5). Its words are Russian (owner, 2026-11-30).
+rules 1 and 5). A project's status is shown by its label both in its badge's
+content and in the badge's title attribute, the one place a label stands
+in an attribute. Its words are Russian (owner, 2026-11-30).
 
 ### Observable effect
 
