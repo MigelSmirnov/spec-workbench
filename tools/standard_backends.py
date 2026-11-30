@@ -342,6 +342,16 @@ STANDARD_BACKENDS = (
         rule_key="form_reading_backend",
         function_wiring_key="function",
     ),
+    # pages rendered from declared templates compiled at emission (Factory
+    # tools/generate_html_pages_draft.py): the module owns exactly the one page
+    # function it is wired to, which is emitted
+    StandardBackend(
+        id="html_pages",
+        closure_file="70_html_pages_closure.json",
+        closure_schema="spec_workbench_html_pages_backend_closure.v1",
+        rule_key="html_pages_backend",
+        function_wiring_key="function",
+    ),
     # the unit of work over the persistence_backend repositories (§6.12): its
     # classes and every contract they declare are emitted, in up to two modules
     StandardBackend(
