@@ -92,6 +92,7 @@ class _Page(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.tags = []
         self.attributes = []  # (tag, name, value)
+        self.inputs = []  # decoded attributes, grouped by input element
         self.texts = []
         self.urls = []  # (tag, url)
         self.feed(html)
@@ -99,6 +100,8 @@ class _Page(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         self.tags.append(tag)
+        if tag == "input":
+            self.inputs.append(dict(attrs))
         for name, value in attrs:
             self.attributes.append((tag, name, value))
             if (tag, name) in (("a", "href"), ("form", "action")) and value is not None:
@@ -114,6 +117,13 @@ class _Page(HTMLParser):
 
     def attribute_values(self):
         return [v for _, _, v in self.attributes if v is not None]
+
+    def input_values(self, name, kind=None):
+        return [
+            attrs.get("value") for attrs in self.inputs
+            if attrs.get("name") == name
+            and (kind is None or attrs.get("type", "text").lower() == kind)
+        ]
 
 
 def _csp_forbids_script(headers):
@@ -494,9 +504,18 @@ def test_every_shown_value_escaped_csp_forbids_script(semantic_runtime):
         "import_choices.picks.0.display_name": HOSTILE,
         "import_choices.picks.0.alias": HOSTILE,
     }
-    status, page, _ = _get(rt, "/show_import_mapping", pick)
+    # The accepted OWNER_ACTIONS table makes mapping a POST with is_change
+    # false. The mapping template shows the picks in the inputs' value
+    # attributes, not in text nodes. Check every occurrence (visible fields
+    # and, when the mapping is clean, the hidden confirmation fields).
+    status, html, headers = rt.owner_http("POST", "/show_import_mapping", form=pick)
     assert status == 200
-    assert HOSTILE in page.text()
+    page = _assert_page_safe(status, html, headers)
+    for name, expected in pick.items():
+        values = page.input_values(name)
+        assert values and all(value == expected for value in values), (name, values)
+        if name.endswith((".display_name", ".alias")):
+            assert page.input_values(name, "text") == [expected], name
     status, html, headers = rt.owner_http(
         "POST",
         "/show_confirmation",
@@ -510,7 +529,9 @@ def test_every_shown_value_escaped_csp_forbids_script(semantic_runtime):
     )
     assert status == 200
     page = _assert_page_safe(status, html, headers)
-    assert HOSTILE in page.attribute_values()
+    for name, expected in pick.items():
+        assert page.input_values(name) == [expected], name
+        assert page.input_values(name, "hidden") == [expected], name
 
     # Every page forbids every script: a refusal's page and the sign-in page
     # too (A19 rule 2, State 5 serve_owner_request Outputs).
