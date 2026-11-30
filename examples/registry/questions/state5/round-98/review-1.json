@@ -1,0 +1,228 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis_0_conventions.md:Conventions every operation follows",
+   "subject": "create-form request-id uniqueness",
+   "kind": "contradictory_guarantee",
+   "text": "it is unique for every create the form means as new as A01 rule 1 makes it, by being made from at least 16 random bytes, not by a check",
+   "question": "When random generation returns a request id already used for another intended create, must owner_pages retry or may it emit the collision? The promise of uniqueness requires preventing the collision, while “not by a check” leaves it possible.",
+   "options": [
+    "Guarantee uniqueness by detecting a collision and minting again.",
+    "Treat uniqueness as a caller obligation and allow the probabilistic collision.",
+    "Remove the absolute uniqueness promise and promise only generation from at least 16 random bytes."
+   ],
+   "default_guess": "Remove the absolute uniqueness claim and retain the probabilistic generation guarantee.",
+   "witness": {
+    "initial": "Two create forms are rendered, and the random source can return the same value twice.",
+    "events": [
+     "owner_pages renders the first create form and receives request id K from random_values.mint_identity.",
+     "owner_pages renders a second create form intended as new and random_values.mint_identity again returns K."
+    ],
+    "outcomes": [
+     "The second rendering checks or retries, preserving the promised uniqueness but violating “not by a check”.",
+     "The second rendering emits K, obeying the no-check procedure but violating the promised uniqueness and making the later create look like a repeat or conflict."
+    ],
+    "observer": "The owner submitting the second form and the create operation that interprets K."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "fields of change forms",
+   "kind": "incompatible_output_promises",
+   "text": "a form's fields are exactly the owner action fields of its action (M35)",
+   "question": "Does “exactly” exclude transport and protection fields such as the CSRF field, or must those fields also be rows of M35? The same contract separately requires every change form to carry a CSRF field.",
+   "options": [
+    "Define M35 fields as the action-specific fields and permit separately required control fields such as CSRF.",
+    "Require CSRF and every other form field to be represented in M35.",
+    "Drop “exactly” and state the complete composition of action fields and control fields."
+   ],
+   "default_guess": "Treat M35 as action-specific fields and explicitly add the independently required CSRF and other control fields.",
+   "witness": {
+    "initial": "A valid owner session has CSRF value X and a page offers a create action whose M27 route is a change.",
+    "events": [
+     "owner_interface calls render_owner_page with X.",
+     "owner_pages renders the create form."
+    ],
+    "outcomes": [
+     "Following the exact-M35 promise, the form contains only its M35 fields and omits CSRF unless CSRF happens to be an M35 row.",
+     "Following the Enforces promise, the form additionally contains the CSRF field carrying X, so its fields are not exactly the M35 fields."
+    ],
+    "observer": "The browser and owner_sessions when the form is submitted."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "request-id minting failure",
+   "kind": "missing_failure_contract",
+   "text": "rendering a create form takes a request id from `random_values.mint_identity`, which reads Registry's random source",
+   "question": "If random_values.mint_identity cannot obtain randomness or otherwise fails, what failure may render_owner_page expose to owner_interface, and must it guarantee that no partial page is returned?",
+   "options": [
+    "Propagate a distinguished internal randomness fault and return no page.",
+    "Retry according to a public retry obligation.",
+    "Treat mint_identity as infallible and state that as a provider guarantee."
+   ],
+   "default_guess": "Propagate an internal fault and return no partial page, unless random_values explicitly guarantees infallibility.",
+   "witness": {
+    "initial": "A create page is requested while the operating-system random source fails.",
+    "events": [
+     "owner_pages begins rendering the declared template.",
+     "owner_pages calls random_values.mint_identity for the create form."
+    ],
+    "outcomes": [
+     "The operation propagates a defined internal failure and emits no page.",
+     "The implementation retries, substitutes a value, or emits a page without the request id according to an undeclared policy."
+    ],
+    "observer": "owner_interface and the owner awaiting the page."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "verification of template text against release tables",
+   "kind": "later_layer_choice",
+   "text": "That the templates' texts are these is checked against the release's tables by the Factory's checks of the release, not by this operation.",
+   "question": "What Factory check proves that every declared template's methods, paths, action fields, target parameter and CSRF field agree with the release tables for every rendered form?",
+   "decision_owner": "factory_checks",
+   "options": [
+    "Statically inspect the declared template representation against the tables.",
+    "Render every page/action variant with sentinel values and compare the resulting forms with the tables.",
+    "Generate templates from the tables and separately check that no undeclared form or field exists."
+   ],
+   "consequences": [
+    "Static inspection is direct but requires a structured, inspectable template representation.",
+    "Render-matrix checking covers emitted HTML but requires complete fixtures for every page and action variant.",
+    "Generation from tables reduces drift but couples template generation to the release tables and still needs a completeness check."
+   ],
+   "requirement": "That the templates' texts are these is checked against the release's tables by the Factory's checks of the release, not by this operation.",
+   "default_guess": "Use structured static validation plus rendered sentinel cases for escaping and placement."
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "representation and compilation of declared templates",
+   "kind": "later_layer_choice",
+   "text": "The page is emitted from declared templates, which write every form's field names, every action's method and path, the target's parameter and the CSRF field's name as their own text",
+   "question": "How are the declared templates represented and compiled into owner_pages while preserving their literal release-controlled text?",
+   "decision_owner": "generation",
+   "options": [
+    "Compile repository template files into the generated module.",
+    "Generate renderer code from a structured template IR.",
+    "Embed immutable template strings directly in owner_pages."
+   ],
+   "consequences": [
+    "Template files are easy to review but require packaging and compile-time validation.",
+    "A structured IR makes Factory inspection precise but adds a template schema and generator.",
+    "Embedded strings simplify deployment but make layout and completeness checks harder to maintain."
+   ],
+   "requirement": "The page is emitted from declared templates, which write every form's field names, every action's method and path, the target's parameter and the CSRF field's name as their own text",
+   "default_guess": "Use a structured template IR compiled during generation, with no runtime table lookup."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis_0_conventions.md:Conventions every operation follows\",\"subject\":\"create-form request-id uniqueness\",\"kind\":\"contradictory_guarantee\",\"text\":\"it is unique for every create the form means as new as A01 rule 1 makes it, by being made from at least 16 random bytes, not by a check\",\"question\":\"When random generation returns a request id already used for another intended create, must owner_pages retry or may it emit the collision? The promise of uniqueness requires preventing the collision, while “not by a check” leaves it possible.\",\"options\":[\"Guarantee uniqueness by detecting a collision and minting again.\",\"Treat uniqueness as a caller obligation and allow the probabilistic collision.\",\"Remove the absolute uniqueness promise and promise only generation from at least 16 random bytes.\"],\"default_guess\":\"Remove the absolute uniqueness claim and retain the probabilistic generation guarantee.\",\"witness\":{\"initial\":\"Two create forms are rendered, and the random source can return the same value twice.\",\"events\":[\"owner_pages renders the first create form and receives request id K from random_values.mint_identity.\",\"owner_pages renders a second create form intended as new and random_values.mint_identity again returns K.\"],\"outcomes\":[\"The second rendering checks or retries, preserving the promised uniqueness but violating “not by a check”.\",\"The second rendering emits K, obeying the no-check procedure but violating the promised uniqueness and making the later create look like a repeat or conflict.\"],\"observer\":\"The owner submitting the second form and the create operation that interprets K.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"fields of change forms\",\"kind\":\"incompatible_output_promises\",\"text\":\"a form's fields are exactly the owner action fields of its action (M35)\",\"question\":\"Does “exactly” exclude transport and protection fields such as the CSRF field, or must those fields also be rows of M35? The same contract separately requires every change form to carry a CSRF field.\",\"options\":[\"Define M35 fields as the action-specific fields and permit separately required control fields such as CSRF.\",\"Require CSRF and every other form field to be represented in M35.\",\"Drop “exactly” and state the complete composition of action fields and control fields.\"],\"default_guess\":\"Treat M35 as action-specific fields and explicitly add the independently required CSRF and other control fields.\",\"witness\":{\"initial\":\"A valid owner session has CSRF value X and a page offers a create action whose M27 route is a change.\",\"events\":[\"owner_interface calls render_owner_page with X.\",\"owner_pages renders the create form.\"],\"outcomes\":[\"Following the exact-M35 promise, the form contains only its M35 fields and omits CSRF unless CSRF happens to be an M35 row.\",\"Following the Enforces promise, the form additionally contains the CSRF field carrying X, so its fields are not exactly the M35 fields.\"],\"observer\":\"The browser and owner_sessions when the form is submitted.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"request and operation-answer consistency\",\"kind\":\"missing_precondition\",\"text\":\"The owner's request a page answers, the answer an operation gave it\",\"question\":\"What must render_owner_page do when the request and answer do not describe the same owner action or page—for example, a create request paired with a project-list answer? Which input selects the page and its controls, or is such a pair rejected as a caller fault?\",\"options\":[\"Require a consistent request/answer pair and fail the call when they disagree.\",\"Let the answer variant select the page; use the request only for contextual values.\",\"Let the request select the page; embed the supplied answer where applicable.\"],\"default_guess\":\"Make consistency a caller precondition checked as an internal fault, with the answer variant selecting only within the matching request.\",\"witness\":{\"initial\":\"owner_interface has a create-project OwnerRequest and, because of a caller defect, a ProjectListAnswer.\",\"events\":[\"owner_interface supplies both values to render_owner_page.\",\"owner_pages must choose a declared template and decide whether to mint a create request id.\"],\"outcomes\":[\"The request selects the create page, so a create form and newly minted request id appear.\",\"The answer selects the project-list page, so the project list and its controls appear.\"],\"observer\":\"The owner viewing the returned page.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"missing CSRF input for a page offering changes\",\"kind\":\"missing_boundary_failure\",\"text\":\"the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one\",\"question\":\"If the selected page would offer a change action but the caller supplies no CSRF value, must rendering fail, suppress all change controls, or render a form without a usable CSRF value?\",\"options\":[\"Fail the call as a caller fault.\",\"Render the page but omit every change control.\",\"Permit none only for page kinds that cannot contain a change form, making that a public precondition.\"],\"default_guess\":\"Permit none only for sign-in and signed-out pages and fail any inconsistent call.\",\"witness\":{\"initial\":\"A project-card answer normally offers correction and archive forms, but the caller supplies no CSRF value.\",\"events\":[\"owner_interface calls render_owner_page with the project-card answer and CSRF none.\",\"owner_pages renders the page.\"],\"outcomes\":[\"The call fails because a required boundary input is absent.\",\"The page is returned without change controls.\",\"The page contains change forms with no valid CSRF value and every submission is refused.\"],\"observer\":\"The owner and owner_interface.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"UNAUTHENTICATED refusal page classification\",\"kind\":\"ambiguous_result\",\"text\":\"for a refusal the refusal, and the sign-in form when its code is the UNAUTHENTICATED member of `= models.RefusalCode`. Every page offers the navigation of the owner interface but the sign-in page and the signed-out page.\",\"question\":\"Is a refusal page containing the sign-in form the “sign-in page” and therefore without navigation, or is it a refusal page that also contains the normal navigation?\",\"options\":[\"Treat every UNAUTHENTICATED refusal page as the sign-in page and omit navigation.\",\"Treat it as a refusal page with a sign-in form and retain navigation.\",\"Declare separate unauthenticated-refusal and ordinary sign-in page variants.\"],\"default_guess\":\"Treat an UNAUTHENTICATED refusal as the sign-in page and omit navigation.\",\"witness\":{\"initial\":\"An expired owner session causes an operation to answer an UNAUTHENTICATED refusal.\",\"events\":[\"owner_interface asks render_owner_page to render that refusal.\",\"owner_pages adds the required sign-in form.\"],\"outcomes\":[\"The result is classified as the sign-in page and has no navigation.\",\"The result remains a refusal page and has the owner-interface navigation.\"],\"observer\":\"The signed-out owner.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"release-data rendering faults\",\"kind\":\"missing_failure_contract\",\"text\":\"None: every answer has its page. A value that is no member of its vocabulary, or a label table without its row, cannot be rendered and fails the call as a fault of the release (A19 rule 5).\",\"question\":\"What boundary outcome may owner_interface rely on when this release fault occurs: a returned fault value, a raised internal fault, an HTTP error produced by the caller, or process termination? “Fails the call” does not define the public failure obligation.\",\"options\":[\"Raise a distinguished release-fault failure for owner_interface to convert to an internal-error response.\",\"Return a typed rendering-fault result distinct from a refusal.\",\"Treat the condition as an unrecoverable release defect that stops serving.\"],\"default_guess\":\"Raise a distinguished internal release fault; never turn it into a domain refusal or a partially rendered page.\",\"witness\":{\"initial\":\"A ProjectStatus value exists but PROJECT_STATUS_LABELS lacks its row.\",\"events\":[\"owner_interface calls render_owner_page for a page showing that status.\",\"owner_pages attempts the label lookup.\"],\"outcomes\":[\"render_owner_page returns a typed fault that owner_interface can convert to a response.\",\"render_owner_page raises or aborts with no declared result, leaving owner_interface to choose its own behavior.\"],\"observer\":\"owner_interface and the HTTP client.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"request-id minting failure\",\"kind\":\"missing_failure_contract\",\"text\":\"rendering a create form takes a request id from `random_values.mint_identity`, which reads Registry's random source\",\"question\":\"If random_values.mint_identity cannot obtain randomness or otherwise fails, what failure may render_owner_page expose to owner_interface, and must it guarantee that no partial page is returned?\",\"options\":[\"Propagate a distinguished internal randomness fault and return no page.\",\"Retry according to a public retry obligation.\",\"Treat mint_identity as infallible and state that as a provider guarantee.\"],\"default_guess\":\"Propagate an internal fault and return no partial page, unless random_values explicitly guarantees infallibility.\",\"witness\":{\"initial\":\"A create page is requested while the operating-system random source fails.\",\"events\":[\"owner_pages begins rendering the declared template.\",\"owner_pages calls random_values.mint_identity for the create form.\"],\"outcomes\":[\"The operation propagates a defined internal failure and emits no page.\",\"The implementation retries, substitutes a value, or emits a page without the request id according to an undeclared policy.\"],\"observer\":\"owner_interface and the owner awaiting the page.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"verification of template text against release tables\",\"kind\":\"later_layer_choice\",\"text\":\"That the templates' texts are these is checked against the release's tables by the Factory's checks of the release, not by this operation.\",\"question\":\"What Factory check proves that every declared template's methods, paths, action fields, target parameter and CSRF field agree with the release tables for every rendered form?\",\"decision_owner\":\"factory_checks\",\"options\":[\"Statically inspect the declared template representation against the tables.\",\"Render every page/action variant with sentinel values and compare the resulting forms with the tables.\",\"Generate templates from the tables and separately check that no undeclared form or field exists.\"],\"consequences\":[\"Static inspection is direct but requires a structured, inspectable template representation.\",\"Render-matrix checking covers emitted HTML but requires complete fixtures for every page and action variant.\",\"Generation from tables reduces drift but couples template generation to the release tables and still needs a completeness check.\"],\"requirement\":\"That the templates' texts are these is checked against the release's tables by the Factory's checks of the release, not by this operation.\",\"default_guess\":\"Use structured static validation plus rendered sentinel cases for escaping and placement.\"},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`\",\"subject\":\"representation and compilation of declared templates\",\"kind\":\"later_layer_choice\",\"text\":\"The page is emitted from declared templates, which write every form's field names, every action's method and path, the target's parameter and the CSRF field's name as their own text\",\"question\":\"How are the declared templates represented and compiled into owner_pages while preserving their literal release-controlled text?\",\"decision_owner\":\"generation\",\"options\":[\"Compile repository template files into the generated module.\",\"Generate renderer code from a structured template IR.\",\"Embed immutable template strings directly in owner_pages.\"],\"consequences\":[\"Template files are easy to review but require packaging and compile-time validation.\",\"A structured IR makes Factory inspection precise but adds a template schema and generator.\",\"Embedded strings simplify deployment but make layout and completeness checks harder to maintain.\"],\"requirement\":\"The page is emitted from declared templates, which write every form's field names, every action's method and path, the target's parameter and the CSRF field's name as their own text\",\"default_guess\":\"Use a structured template IR compiled during generation, with no runtime table lookup.\"}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "request and operation-answer consistency",
+   "kind": "missing_precondition",
+   "text": "The owner's request a page answers, the answer an operation gave it",
+   "question": "What must render_owner_page do when the request and answer do not describe the same owner action or page—for example, a create request paired with a project-list answer? Which input selects the page and its controls, or is such a pair rejected as a caller fault?",
+   "options": [
+    "Require a consistent request/answer pair and fail the call when they disagree.",
+    "Let the answer variant select the page; use the request only for contextual values.",
+    "Let the request select the page; embed the supplied answer where applicable."
+   ],
+   "default_guess": "Make consistency a caller precondition checked as an internal fault, with the answer variant selecting only within the matching request.",
+   "witness": {
+    "initial": "owner_interface has a create-project OwnerRequest and, because of a caller defect, a ProjectListAnswer.",
+    "events": [
+     "owner_interface supplies both values to render_owner_page.",
+     "owner_pages must choose a declared template and decide whether to mint a create request id."
+    ],
+    "outcomes": [
+     "The request selects the create page, so a create form and newly minted request id appear.",
+     "The answer selects the project-list page, so the project list and its controls appear."
+    ],
+    "observer": "The owner viewing the returned page."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "missing CSRF input for a page offering changes",
+   "kind": "missing_boundary_failure",
+   "text": "the page's CSRF value, which `owner_sessions` gives for the page's session, or none for a page made without one",
+   "question": "If the selected page would offer a change action but the caller supplies no CSRF value, must rendering fail, suppress all change controls, or render a form without a usable CSRF value?",
+   "options": [
+    "Fail the call as a caller fault.",
+    "Render the page but omit every change control.",
+    "Permit none only for page kinds that cannot contain a change form, making that a public precondition."
+   ],
+   "default_guess": "Permit none only for sign-in and signed-out pages and fail any inconsistent call.",
+   "witness": {
+    "initial": "A project-card answer normally offers correction and archive forms, but the caller supplies no CSRF value.",
+    "events": [
+     "owner_interface calls render_owner_page with the project-card answer and CSRF none.",
+     "owner_pages renders the page."
+    ],
+    "outcomes": [
+     "The call fails because a required boundary input is absent.",
+     "The page is returned without change controls.",
+     "The page contains change forms with no valid CSRF value and every submission is refused."
+    ],
+    "observer": "The owner and owner_interface."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "UNAUTHENTICATED refusal page classification",
+   "kind": "ambiguous_result",
+   "text": "for a refusal the refusal, and the sign-in form when its code is the UNAUTHENTICATED member of `= models.RefusalCode`. Every page offers the navigation of the owner interface but the sign-in page and the signed-out page.",
+   "question": "Is a refusal page containing the sign-in form the “sign-in page” and therefore without navigation, or is it a refusal page that also contains the normal navigation?",
+   "options": [
+    "Treat every UNAUTHENTICATED refusal page as the sign-in page and omit navigation.",
+    "Treat it as a refusal page with a sign-in form and retain navigation.",
+    "Declare separate unauthenticated-refusal and ordinary sign-in page variants."
+   ],
+   "default_guess": "Treat an UNAUTHENTICATED refusal as the sign-in page and omit navigation.",
+   "witness": {
+    "initial": "An expired owner session causes an operation to answer an UNAUTHENTICATED refusal.",
+    "events": [
+     "owner_interface asks render_owner_page to render that refusal.",
+     "owner_pages adds the required sign-in form."
+    ],
+    "outcomes": [
+     "The result is classified as the sign-in page and has no navigation.",
+     "The result remains a refusal page and has the owner-interface navigation."
+    ],
+    "observer": "The signed-out owner."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_pages.render_owner_page`",
+   "subject": "release-data rendering faults",
+   "kind": "missing_failure_contract",
+   "text": "None: every answer has its page. A value that is no member of its vocabulary, or a label table without its row, cannot be rendered and fails the call as a fault of the release (A19 rule 5).",
+   "question": "What boundary outcome may owner_interface rely on when this release fault occurs: a returned fault value, a raised internal fault, an HTTP error produced by the caller, or process termination? “Fails the call” does not define the public failure obligation.",
+   "options": [
+    "Raise a distinguished release-fault failure for owner_interface to convert to an internal-error response.",
+    "Return a typed rendering-fault result distinct from a refusal.",
+    "Treat the condition as an unrecoverable release defect that stops serving."
+   ],
+   "default_guess": "Raise a distinguished internal release fault; never turn it into a domain refusal or a partially rendered page.",
+   "witness": {
+    "initial": "A ProjectStatus value exists but PROJECT_STATUS_LABELS lacks its row.",
+    "events": [
+     "owner_interface calls render_owner_page for a page showing that status.",
+     "owner_pages attempts the label lookup."
+    ],
+    "outcomes": [
+     "render_owner_page returns a typed fault that owner_interface can convert to a response.",
+     "render_owner_page raises or aborts with no declared result, leaving owner_interface to choose its own behavior."
+    ],
+    "observer": "owner_interface and the HTTP client."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
