@@ -666,9 +666,11 @@ request text (M08) — and the import reads a file from outside.
 5. Each of those sixteen tables labels every value of its vocabulary in
    exactly one row and holds no other key, so no value the owner interface
    shows is unlabelled, labelled twice or shown raw; each label, with its
-   leading and trailing spaces left out, is non-empty and differs from every
-   other label of its table so taken, so two choices the owner picks between
-   never read alike. The labelled
+   leading and trailing white space left out, is non-empty and differs, as a
+   sequence of Unicode code points, from every other label of its table so
+   taken, so no two values of a table share a label. The labels are the
+   release author's words, reviewed with the release; this rule asks no
+   more of them than that. The labelled
    vocabularies are enumerations of the models, and a stored record holds
    only a value of its enumeration, so every value a page shows has its
    row.
