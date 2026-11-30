@@ -656,7 +656,11 @@ request text (M08) — and the import reads a file from outside.
    `Referrer-Policy: no-referrer`; `X-Frame-Options: DENY`; and
    `X-Content-Type-Options: nosniff` (owner, 2026-11-30: all four,
    though Registry is used locally, since it holds customers' personal
-   data). Registry serves no static resource: a page's styles are in the
+   data). Each owner page, including a refusal or the sign-in page, declares its
+   UTF-8 HTML representation with exactly one header field named by the
+   imported CONTENT_TYPE_HEADER constant, with the value of the imported
+   OWNER_PAGE_CONTENT_TYPE constant (`text/html; charset=utf-8`).
+   Registry serves no static resource: a page's styles are in the
    page itself, so no response is exempt from `no-store`.
 3. A value a caller gives only ever fills a value place of a query or command
    whose structure the release fixes; it never becomes an identifier, an
@@ -699,7 +703,7 @@ request text (M08) — and the import reads a file from outside.
 render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;
 render(v) = escape(v) for every other stored value v   -- A19-1
 no stored value is ever evaluated or executed   -- A19-2
-headers(r) ⊇ RESPONSE_SECURITY_HEADERS for every response r; frame-ancestors 'none' in CSP(p) for every owner page p   -- A19-4
+headers(r) ⊇ RESPONSE_SECURITY_HEADERS for every response r; frame-ancestors 'none' in CSP(p) and headers(p)[CONTENT_TYPE_HEADER] = [OWNER_PAGE_CONTENT_TYPE] for every owner page p   -- A19-4
 keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
 ```
 
@@ -774,7 +778,8 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
    refusal, the sign-in page — and every service answer, accepted or
    refused, carries each header field of `RESPONSE_SECURITY_HEADERS`
    with its value, and every owner page's content security policy holds
-   `frame-ancestors 'none'` beside forbidding every script.
+   `frame-ancestors 'none'` beside forbidding every script. Each owner page
+   carries exactly one Content-Type with value `text/html; charset=utf-8`.
    [witness: verification:registry_a19_responses_carry_security_headers]
 
 ### Consequence
@@ -903,6 +908,14 @@ APPLICABLE c => references(c) are decisions of States 0-2   -- A21-2
 ### Security review
 
 Security review: PERFORMED
+
+Reviewed on 2026-12-01 for A19 rule 2. Under browser_boundary the fixed
+media type makes the browser render the owner page, including sign-in and
+refusals, under its script and framing policy. Under injection_interpreted_input
+all stored values still undergo contextual escaping, and callers cannot supply
+the response media type. Under files_artifacts the header applies only to the
+rendered page and cannot cause an uploaded file to be served. All three
+categories remain APPLICABLE.
 
 - authentication_credential_abuse: APPLICABLE; references: A09, A13, A17; affected: M11, owner credential, service tokens, sign-in, owner session cookie
 - secrets: APPLICABLE; references: A14, A17, A18; affected: owner credential, service tokens, backup key, diagnostics, audit log

@@ -733,6 +733,7 @@ def test_responses_carry_security_headers(semantic_runtime):
         status, html, headers = rt.owner_http("GET", path, query=query, cookie=cookie)
         where = (path, query, cookie is None)
         _carries_security_headers(headers, where)
+        assert _headers_of(headers).get("content-type") == ["text/html; charset=utf-8"], where
         policies = _headers_of(headers).get("content-security-policy", [])
         assert len(policies) == 1, where
         directives = {part.split()[0].lower(): part.split()[1:]

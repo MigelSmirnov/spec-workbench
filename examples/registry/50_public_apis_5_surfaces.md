@@ -350,7 +350,9 @@ question State 4 round-51 and round-55 T3 carried to State 7).
 
 ### Outputs
 
-One HTML page: the one `owner_pages.render_owner_page` renders for the
+Every owner response, including the sign-in page and every refusal, carries
+`Content-Type: text/html; charset=utf-8`. Its body is the HTML page that
+`owner_pages.render_owner_page` renders for the
 request, the answer or refusal and the session's CSRF value, under a
 content security policy forbidding any script and any frame around the
 page, with each header field of the imported `RESPONSE_SECURITY_HEADERS`

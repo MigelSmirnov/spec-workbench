@@ -110,14 +110,16 @@ class _Browser:
         self.rt = rt
         self.status, self.page = None, None
 
-    def _load(self, status, html):
+    def _load(self, status, html, headers):
+        content_types = [value for name, value in headers.items() if name.lower() == "content-type"]
+        assert content_types == ["text/html; charset=utf-8"], content_types
         self.status, self.page = status, _Page(html)
         return self.page
 
     def get(self, href):
         parts = urlsplit(href)
-        status, html, _ = self.rt.owner_http("GET", parts.path, query=dict(parse_qsl(parts.query)) or None)
-        return self._load(status, html)
+        status, html, headers = self.rt.owner_http("GET", parts.path, query=dict(parse_qsl(parts.query)) or None)
+        return self._load(status, html, headers)
 
     def submit(self, form, values=None, file=None):
         """Send a form as the page holds it, changing only fields it offers the owner."""
@@ -150,13 +152,13 @@ class _Browser:
                 for name, value in pairs.items())
             body += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"export.json\"\r\n"
                      "Content-Type: application/json\r\n\r\n").encode() + file + f"\r\n--{boundary}--\r\n".encode()
-            status, html, _ = self.rt.owner_http(form["method"], parts.path, query=query or None, raw_body=body,
+            status, html, headers = self.rt.owner_http(form["method"], parts.path, query=query or None, raw_body=body,
                                                  content_type=f"multipart/form-data; boundary={boundary}")
         elif form["method"] == "GET":
-            status, html, _ = self.rt.owner_http("GET", parts.path, query={**query, **pairs} or None)
+            status, html, headers = self.rt.owner_http("GET", parts.path, query={**query, **pairs} or None)
         else:
-            status, html, _ = self.rt.owner_http("POST", parts.path, query=query or None, form=pairs)
-        return self._load(status, html)
+            status, html, headers = self.rt.owner_http("POST", parts.path, query=query or None, form=pairs)
+        return self._load(status, html, headers)
 
 
 def _ok(browser, what):
@@ -198,8 +200,19 @@ def _create_project(browser, name, customer_ref):
 
 def test_owner_walks_every_change_through_page_forms(semantic_runtime):
     rt = semantic_runtime
-    rt.sign_in()
+    credential = "registry-page-walk-" + uuid.uuid4().hex
+    rt.stop()
+    rt.configure(owner_credential=credential)
+    rt.start()
     browser = _Browser(rt)
+    login = browser.get("/")
+    form = _one(login.forms_to("/sign_in"), "sign-in form")
+    assert any(field["name"] == "presented_credential" and field["type"] == "password"
+               for field in form["fields"])
+    signed_in = browser.submit(form, {"presented_credential": credential})
+    assert browser.status == 200 and signed_in.link_to("/")
+    # The fixture retains a cookie for subsequent requests through sign_in().
+    rt.sign_in()
 
     # A Customer, then a project naming it.
     customer_ref = _record_customer(browser, "Clienta Prova")
