@@ -665,7 +665,9 @@ request text (M08) — and the import reads a file from outside.
    is not configuration (A17 rule 1).
 5. Each of those sixteen tables labels every value of its vocabulary in
    exactly one row and holds no other key, so no value the owner interface
-   shows is unlabelled, labelled twice or shown raw. The labelled
+   shows is unlabelled, labelled twice or shown raw; each label is
+   non-empty and differs from every other label of its table, so two
+   choices the owner picks between never read alike. The labelled
    vocabularies are enumerations of the models, and a stored record holds
    only a value of its enumeration, so every value a page shows has its
    row.
@@ -733,7 +735,10 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
    not the value, and a form that sends a value of one of them — an
    object's kind, a Customer's kind or language, a project's erasure, a
    Customer's transition, a confirmed action — sends the value, not its
-   label.
+   label. With one table's row holding a label of `<`, `>`, `&`, `"` and
+   `'`, a page showing that value shows the label as that text, in an
+   element's content and in an attribute's value, the page holding no
+   element and no attribute made from it.
 
 ### Consequence
 
