@@ -386,13 +386,14 @@ listener's staged close, how long and how many bytes it reads and drops
 after answering a request whose body it did not read to its end; which
 audit action M09 has each accepted owner action write (R0-58) (owner,
 2026-11-24); the words the owner's pages show for each value of sixteen
-vocabularies, one label table each (M36; owner, 2026-11-30).
+vocabularies, one label table each (M36; owner, 2026-11-30); the header
+fields every response of Registry carries (A19 rule 2; owner, 2026-11-30).
 The list names groups; the data closure names each constant,
 and every one is exported.
 
 ### Knows
 
-`models`, for exactly the row models and enumerations of its thirty-one tables:
+`models`, for exactly the row models and enumerations of its thirty-two tables:
 `ArtifactTypeOwner` (a type with its owner service) and `ServiceName` for
 `ARTIFACT_TYPE_OWNERS`; `ServiceRight` (a service and an operation) with
 `ServiceName` and `ServiceOperation` for `SERVICE_RIGHTS`;
@@ -423,7 +424,8 @@ kind of control a page offers it by) with `OwnerAction` and
 `OwnerControlKind` for `OWNER_ACTION_CONTROLS`; `OwnerActionField` (an owner
 action, a field of its form and who gives its value) with `OwnerAction` and
 `OwnerFormSource` for `OWNER_ACTION_FIELDS`; `PageLabel` (a value and its
-label) for each of the sixteen label tables, `PROJECT_STATUS_LABELS` to
+label) for each of the sixteen label tables; `HeaderField` (a header's
+name and value) for `RESPONSE_SECURITY_HEADERS`; `PROJECT_STATUS_LABELS` to
 `REFUSAL_KIND_LABELS`, whose keys are texts and import no enumeration. Its
 other constants are scalars and import nothing.
 
@@ -1611,7 +1613,8 @@ checks by name: `RefusedAnswer`, answered with its code's status, and
 `data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,
 `OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,
 `OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,
-`SERVICE_ANSWER_STATUS` and `REFUSAL_HTTP_STATUSES`; `owner_pages`, for
+`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES` and
+`RESPONSE_SECURITY_HEADERS`; `owner_pages`, for
 `render_owner_page`, the page's body; `owner_form_values`, for
 `owner_form_values`, the request and values a form's fields give;
 `given_values`; `upload_framing`, for `read_upload_head` and

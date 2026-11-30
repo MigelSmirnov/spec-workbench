@@ -641,7 +641,17 @@ request text (M08) — and the import reads a file from outside.
    Every other stored value, an identifier and a service's or a person's
    name among them, is shown as it is.
 2. The owner interface sends no script of its own (R0-29) and forbids the
-   browser to run any, by its content security policy.
+   browser to run any, by its content security policy, which also forbids
+   every page to be shown in a frame (`frame-ancestors 'none'`). Every
+   response Registry gives — each owner page, a refusal and the sign-in
+   page among them, and each service answer — carries the header fields
+   of the imported `RESPONSE_SECURITY_HEADERS` constant: `Cache-Control:
+   no-store`, so no browser or cache keeps a confidential answer;
+   `Referrer-Policy: no-referrer`; `X-Frame-Options: DENY`; and
+   `X-Content-Type-Options: nosniff` (owner, 2026-11-30: all four,
+   though Registry is used locally, since it holds customers' personal
+   data). Registry serves no static resource: a page's styles are in the
+   page itself, so no response is exempt from `no-store`.
 3. A value a caller gives only ever fills a value place of a query or command
    whose structure the release fixes; it never becomes an identifier, an
    operator or syntax. A value that selects among fixed alternatives — a list
@@ -683,6 +693,7 @@ request text (M08) — and the import reads a file from outside.
 render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;
 render(v) = escape(v) for every other stored value v   -- A19-1
 no stored value is ever evaluated or executed   -- A19-2
+headers(r) ⊇ RESPONSE_SECURITY_HEADERS for every response r; frame-ancestors 'none' in CSP(p) for every owner page p   -- A19-4
 keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
 ```
 
@@ -753,6 +764,12 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
    is made: the html_pages emitter holds each of the sixteen tables against
    the vocabulary it names, and the Factory's canonical validator runs it.
    [witness: workbench:factory]
+10. A19-4: every owner page — a project list and a project's card, a
+   refusal, the sign-in page — and every service answer, accepted or
+   refused, carries each header field of `RESPONSE_SECURITY_HEADERS`
+   with its value, and every owner page's content security policy holds
+   `frame-ancestors 'none'` beside forbidding every script.
+   [witness: verification:registry_a19_responses_carry_security_headers]
 
 ### Consequence
 
@@ -1042,7 +1059,12 @@ been asked for by GET since 2026-11-25; under browser_boundary and
 files_artifacts (A16) this keeps personal values out of URLs, and so out
 of browser history and of every log that records a request's target, and
 changes no check of the import; what a proxy might record of a request's
-body is the deployment's (Explicit exclusions). No outcome
+body is the deployment's (Explicit exclusions).
+The same day A19 rule 2 came to give every response the header fields of
+RESPONSE_SECURITY_HEADERS (no-store, no-referrer, DENY, nosniff) and the
+owner pages' policy frame-ancestors 'none' (owner, 2026-11-30); under
+browser_boundary (A19) this narrows what a browser keeps, sends or frames
+and changes no check, right or answer. No outcome changed. No outcome
 changed.
 
 Performed again on 2026-11-25, after the State 2 round-120 reopened A02,

@@ -186,7 +186,8 @@ ending in `Z`, dates ISO 8601 dates, decimals JSON strings in the stored form
 (`"45.00"`). The HTTP status is the imported `SERVICE_ANSWER_STATUS` for an
 answer and, for a refusal, its code's in the imported
 `REFUSAL_HTTP_STATUSES` — v1's: `not_found` 404, `internal_error` 500, every
-other code 422.
+other code 422. Every answer, accepted or refused, carries each header field
+of the imported `RESPONSE_SECURITY_HEADERS` constant (A19 rule 2).
 
 ### Observable effect
 
@@ -345,8 +346,10 @@ question State 4 round-51 and round-55 T3 carried to State 7).
 
 One HTML page: the one `owner_pages.render_owner_page` renders for the
 request, the answer or refusal and the session's CSRF value, under a
-content security policy forbidding any script — the sign-in page for a
-request without a valid session.
+content security policy forbidding any script and any frame around the
+page, with each header field of the imported `RESPONSE_SECURITY_HEADERS`
+constant (A19 rule 2) — the sign-in page for a request without a valid
+session.
 Its HTTP status is the imported `SERVICE_ANSWER_STATUS` constant for an
 answer and, for a refusal, its code's row of the imported
 `REFUSAL_HTTP_STATUSES` constant, as the service API's (owner, 2026-11-24).
@@ -376,7 +379,8 @@ The page's body is the one `owner_pages.render_owner_page` renders, given
 the CSRF value `owner_sessions.give_session_csrf` gives for the page's
 session (A13 rule 5), so the page's forms, request ids, stated versions and
 labels are its (A01, A04, A12, A13, A19 rules 1 and 5); this operation adds
-the content security policy (A19 rule 2) and the session cookie (A13 rules
+the content security policy, the header fields of
+`RESPONSE_SECURITY_HEADERS` (A19 rule 2) and the session cookie (A13 rules
 1, 7). The owner gives from the page every value the owner operations take
 from the owner (A03 rule 1, A16 rule 1, R0-84, A15). Every check is
 `operations`'.

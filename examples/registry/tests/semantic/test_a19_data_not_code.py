@@ -670,3 +670,58 @@ def test_import_values_read_as_text_not_evaluated(semantic_runtime):
             assert all(row in after[table] for row in before[table]), table
     imported_rooms = sorted(r["name"] for r in after["room_rows"] if r["project_id"] == "v1-p1")
     assert imported_rooms == sorted([PROGRAM, TEMPLATE])
+
+
+# --- Required test 10 ----------------------------------------------------------
+
+# The data provider's RESPONSE_SECURITY_HEADERS (70_data_provider_closure.json).
+RESPONSE_SECURITY_HEADERS = {
+    "cache-control": "no-store",
+    "referrer-policy": "no-referrer",
+    "x-frame-options": "DENY",
+    "x-content-type-options": "nosniff",
+}
+
+
+def _headers_of(headers):
+    found = {}
+    for name, value in _header_items(headers):
+        found.setdefault(name.lower(), []).append(value)
+    return found
+
+
+def _carries_security_headers(headers, where):
+    found = _headers_of(headers)
+    for name, value in RESPONSE_SECURITY_HEADERS.items():
+        assert found.get(name) == [value], (where, name, found.get(name))
+
+
+def test_responses_carry_security_headers(semantic_runtime):
+    """A19-4: every owner page and every service answer carries the header
+    fields of RESPONSE_SECURITY_HEADERS, and every owner page's content
+    security policy forbids every frame beside every script (A19 rule 2)."""
+    rt = semantic_runtime
+    project_id = _create_project(rt, "Piso Cabeceras")["project_id"]
+    pages = [
+        ("/", None, ...),
+        ("/read_project", {OWNER_TARGET_PARAMETER: project_id}, ...),
+        ("/read_project", {OWNER_TARGET_PARAMETER: "no-such-project"}, ...),  # a refusal
+        ("/", None, None),  # no session: the sign-in page
+    ]
+    for path, query, cookie in pages:
+        status, html, headers = rt.owner_http("GET", path, query=query, cookie=cookie)
+        where = (path, query, cookie is None)
+        _carries_security_headers(headers, where)
+        policies = _headers_of(headers).get("content-security-policy", [])
+        assert len(policies) == 1, where
+        directives = {part.split()[0].lower(): part.split()[1:]
+                      for part in policies[0].split(";") if part.split()}
+        assert directives.get("frame-ancestors") == ["'none'"], where
+        assert _csp_forbids_script(headers), where
+
+    body = json.dumps({"operation": "validate_project_reference",
+                       "inputs": {"project_id": project_id}}).encode()
+    for token in (rt.service_token("presupro"), "not-a-token"):
+        status, _, headers = rt.service_raw(
+            body, {"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+        _carries_security_headers(headers, ("service", status))
