@@ -1,0 +1,188 @@
+{
+ "open_points": [
+  {
+   "subject": "request body stream",
+   "kind": "unowned_contract",
+   "text": "each request's body handed on as a stream that ends where HTTP's own\nframing ends the body — after its `Content-Length` bytes, or at the last\nchunk of a chunked body",
+   "question": "Which module owns the stream interface consumed by `owner_interface` and `service_api`, what read operations it exposes, and whether chunk framing is removed before the surface reads it, without creating a reverse dependency on `instance_lifecycle`?",
+   "options": [
+    "A neutral HTTP transport model owns a decoded-body stream protocol implemented by `instance_lifecycle` and consumed by both surfaces.",
+    "`instance_lifecycle` owns the stream type and both surfaces depend on it.",
+    "Each surface owns its own reader contract and `instance_lifecycle` adapts to both.",
+    "The surfaces receive the raw framed bytes, including chunk markers."
+   ],
+   "default_guess": "Add a neutral transport contract for an asynchronously readable stream of decoded body bytes, with `instance_lifecycle` implementing it and both surfaces consuming it.",
+   "witness": {
+    "initial": "A valid chunked request has body bytes `4\\r\\nWiki\\r\\n0\\r\\n\\r\\n`.",
+    "events": [
+     "The listener parses the headers and hands the request body stream to a surface.",
+     "The surface reads the stream to obtain the operation input."
+    ],
+    "outcomes": [
+     "The surface reads the decoded bytes `Wiki`.",
+     "The surface reads the raw chunk-size lines, delimiters and terminating chunk and must decode them itself."
+    ],
+    "observer": "The surface implementation and the caller receiving its resulting answer."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "body-framing read failure",
+   "kind": "undefined_outcome",
+   "text": "a body that ends before its framing says, or\nwhose chunks are malformed, is a failure of the stream its reader sees\nwhile reading it",
+   "question": "What exact stream result represents premature EOF or malformed chunks, and which surface response—HTTP status and Registry refusal code, stage, kind and path—must answer that request?",
+   "options": [
+    "The stream raises one declared request-body-framing exception and each surface maps it to one common malformed-request refusal.",
+    "The stream returns a tagged read failure and the surface maps it to its operation-specific unreadable-input refusal.",
+    "Premature EOF and malformed chunks have distinct failure types and distinct surface answers."
+   ],
+   "default_guess": "Use one declared request-caused body-framing exception and map it on both surfaces to a common malformed-request answer.",
+   "witness": {
+    "initial": "A request declares `Content-Length: 10`, has otherwise valid headers and credentials, and sends five body bytes before ending the input stream.",
+    "events": [
+     "The listener gives the request to the selected surface.",
+     "The surface attempts to read all ten framed bytes.",
+     "The body reader discovers the premature end."
+    ],
+    "outcomes": [
+     "The surface answers a common malformed-body refusal.",
+     "The surface treats the missing bytes as missing operation fields and answers its operation-specific validation refusal."
+    ],
+    "observer": "The caller, which receives different status and refusal fields."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "surface failure boundary",
+   "kind": "unclear_ownership",
+   "text": "A surface answers every\nrequest it is given and raises only on a wiring fault — a defect of the\nrelease, never of a request",
+   "question": "Who defines and classifies wiring faults, which concrete failures belong to that class, and what declared exception or result crosses from each surface to `instance_lifecycle`?",
+   "options": [
+    "A shared transport contract declares a single `WiringFault` type and exhaustively lists the release defects that may raise it.",
+    "Each surface owns its own wiring-fault types and `instance_lifecycle` catches a common interface or union.",
+    "Any unexpected exception is treated as a wiring fault.",
+    "Only explicitly raised wiring faults are treated this way; every other exception is converted by the surface into an answer."
+   ],
+   "default_guess": "Declare one shared `WiringFault` type, require surfaces to convert every request or operational failure into an answer, and treat only explicit invariant or assembly defects as wiring faults.",
+   "witness": {
+    "initial": "A valid request reaches a surface, and a store backend unexpectedly reports that a required runtime binding is unavailable.",
+    "events": [
+     "The surface invokes the unavailable dependency while handling the request.",
+     "The failure crosses the surface boundary."
+    ],
+    "outcomes": [
+     "It is classified as a release wiring fault, so the connection closes without a response and a host diagnostic is emitted.",
+     "It is classified as an operational request failure, so the surface returns a refusal or unavailable response."
+    ],
+    "observer": "The caller sees either a response or a silent close, and the host sees different diagnostics."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "connection close after a wiring fault",
+   "kind": "close_semantics",
+   "text": "such a connection is then closed without a\nresponse, as one whose body was not read to its framed end",
+   "question": "When a surface raises before consuming the framed body, is the connection closed immediately or by the later specified staged shutdown-and-drain procedure, and do the drain limits apply when no response is written?",
+   "options": [
+    "Close immediately because there is no response to preserve.",
+    "Shut down the writing side and drain the unread body up to `LISTENER_CLOSE_DRAIN_SECONDS` and `LISTENER_CLOSE_DRAIN_MAX_BYTES`, then close.",
+    "Use staged drain only if response writing had begun; otherwise close immediately."
+   ],
+   "default_guess": "Close immediately without the staged drain, because no response is being protected.",
+   "witness": {
+    "initial": "A client is slowly sending a large framed body when the surface raises a wiring fault before reading it.",
+    "events": [
+     "The listener catches the surface fault.",
+     "No response is written.",
+     "The client continues sending the framed body."
+    ],
+    "outcomes": [
+     "The listener closes immediately and the client promptly observes the failed connection.",
+     "The listener shuts down its writing side and continues reading and dropping bytes until a drain limit is reached."
+    ],
+    "observer": "The client and host observe different connection duration and byte consumption."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "host diagnostic for a wiring fault",
+   "kind": "unowned_diagnostic",
+   "text": "one\ndiagnostic naming the surface, never a value, goes to the host",
+   "question": "Which module or sink owns this diagnostic, what fixed event and surface identifiers it contains, whether exception type or traceback is allowed by “never a value,” and what constitutes exactly one diagnostic?",
+   "options": [
+    "`instance_lifecycle` emits one fixed structured event containing only a fixed fault code and `owner_interface` or `service_api`.",
+    "`instance_lifecycle` writes one fixed line to standard error containing the surface name.",
+    "The surface logs the fault and the listener suppresses any additional diagnostic.",
+    "A host logging adapter receives the surface name plus exception type or traceback."
+   ],
+   "default_guess": "Have `instance_lifecycle` emit one structured host-log event per raised request containing a fixed wiring-fault code and the fixed surface identifier, with no exception message, traceback or runtime value.",
+   "witness": {
+    "initial": "The service API surface raises a wiring fault whose exception message contains a request field value.",
+    "events": [
+     "The listener catches the fault.",
+     "The implementation reports the required diagnostic to the host."
+    ],
+    "outcomes": [
+     "The host receives only a fixed event code and `service_api`.",
+     "The host receives a normal exception log or traceback that includes the exception message and request value."
+    ],
+    "observer": "The host administrator sees different diagnostic content and potentially disclosed data."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "HTTP/1.1 framing acceptance profile",
+   "kind": "framing_policy",
+   "text": "malformed by HTTP/1.1's message framing (RFC 9112 §6, which\nalso refuses a request that carries both)",
+   "question": "Where RFC 9112 §6 permits more than one conforming recipient behavior, which exact acceptance and normalization policy defines “malformed,” including repeated or combined `Content-Length` field values?",
+   "options": [
+    "Use the strict profile: reject every repeated or list-valued `Content-Length`, even when all values are identical.",
+    "Accept identical repeated `Content-Length` values after normalization and reject conflicting ones.",
+    "Adopt the selected HTTP parser library's conforming choice as release behavior."
+   ],
+   "default_guess": "Use a strict release-defined profile that rejects every repeated or list-valued `Content-Length` and every request carrying both framing headers.",
+   "witness": {
+    "initial": "A request contains two `Content-Length` field lines with the same decimal value and a body of exactly that length.",
+    "events": [
+     "The listener parses the headers before reading the body.",
+     "It decides whether the framing is malformed."
+    ],
+    "outcomes": [
+     "The listener accepts the normalized length and gives the request to the surface.",
+     "The listener closes the connection without a response and the request reaches no surface."
+    ],
+    "observer": "The caller and the selected surface see whether the request is processed."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner-session activity on listener refusal",
+   "kind": "cross_rule_ordering",
+   "text": "is refused by the listener from\nits headers alone, its\nconnection closed without any response written, and reaches no surface",
+   "question": "If such a malformed request to the owner interface carries a valid owner-session cookie, does its arrival count as the owner request that refreshes the session's idle time under A13, or is framing rejection performed before any session lookup or mutation?",
+   "options": [
+    "Reject framing before session lookup; the session's last-request reading does not move.",
+    "Validate the cookie from the headers and refresh the session even though the request never reaches the owner surface.",
+    "Validate the session only for diagnostic attribution but do not refresh it."
+   ],
+   "default_guess": "Reject malformed framing before any session lookup, so it neither refreshes nor otherwise changes the owner session.",
+   "witness": {
+    "initial": "An owner session will reach its 30-minute idle limit in one minute.",
+    "events": [
+     "A request to the owner-interface listener arrives with that valid session cookie and malformed `Content-Length`.",
+     "The listener rejects it from its headers and closes the connection.",
+     "Two minutes later the browser sends a well-framed owner request with the same cookie."
+    ],
+    "outcomes": [
+     "The malformed request did not refresh the session, so the later request is refused as expired.",
+     "The malformed request refreshed the session, so the later request is served."
+    ],
+    "observer": "The owner sees either a sign-in request or the requested page."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"request body stream\",\"kind\":\"unowned_contract\",\"text\":\"each request's body handed on as a stream that ends where HTTP's own\\nframing ends the body — after its `Content-Length` bytes, or at the last\\nchunk of a chunked body\",\"question\":\"Which module owns the stream interface consumed by `owner_interface` and `service_api`, what read operations it exposes, and whether chunk framing is removed before the surface reads it, without creating a reverse dependency on `instance_lifecycle`?\",\"options\":[\"A neutral HTTP transport model owns a decoded-body stream protocol implemented by `instance_lifecycle` and consumed by both surfaces.\",\"`instance_lifecycle` owns the stream type and both surfaces depend on it.\",\"Each surface owns its own reader contract and `instance_lifecycle` adapts to both.\",\"The surfaces receive the raw framed bytes, including chunk markers.\"],\"default_guess\":\"Add a neutral transport contract for an asynchronously readable stream of decoded body bytes, with `instance_lifecycle` implementing it and both surfaces consuming it.\",\"witness\":{\"initial\":\"A valid chunked request has body bytes `4\\\\r\\\\nWiki\\\\r\\\\n0\\\\r\\\\n\\\\r\\\\n`.\",\"events\":[\"The listener parses the headers and hands the request body stream to a surface.\",\"The surface reads the stream to obtain the operation input.\"],\"outcomes\":[\"The surface reads the decoded bytes `Wiki`.\",\"The surface reads the raw chunk-size lines, delimiters and terminating chunk and must decode them itself.\"],\"observer\":\"The surface implementation and the caller receiving its resulting answer.\"}},{\"subject\":\"body-framing read failure\",\"kind\":\"undefined_outcome\",\"text\":\"a body that ends before its framing says, or\\nwhose chunks are malformed, is a failure of the stream its reader sees\\nwhile reading it\",\"question\":\"What exact stream result represents premature EOF or malformed chunks, and which surface response—HTTP status and Registry refusal code, stage, kind and path—must answer that request?\",\"options\":[\"The stream raises one declared request-body-framing exception and each surface maps it to one common malformed-request refusal.\",\"The stream returns a tagged read failure and the surface maps it to its operation-specific unreadable-input refusal.\",\"Premature EOF and malformed chunks have distinct failure types and distinct surface answers.\"],\"default_guess\":\"Use one declared request-caused body-framing exception and map it on both surfaces to a common malformed-request answer.\",\"witness\":{\"initial\":\"A request declares `Content-Length: 10`, has otherwise valid headers and credentials, and sends five body bytes before ending the input stream.\",\"events\":[\"The listener gives the request to the selected surface.\",\"The surface attempts to read all ten framed bytes.\",\"The body reader discovers the premature end.\"],\"outcomes\":[\"The surface answers a common malformed-body refusal.\",\"The surface treats the missing bytes as missing operation fields and answers its operation-specific validation refusal.\"],\"observer\":\"The caller, which receives different status and refusal fields.\"}},{\"subject\":\"surface failure boundary\",\"kind\":\"unclear_ownership\",\"text\":\"A surface answers every\\nrequest it is given and raises only on a wiring fault — a defect of the\\nrelease, never of a request\",\"question\":\"Who defines and classifies wiring faults, which concrete failures belong to that class, and what declared exception or result crosses from each surface to `instance_lifecycle`?\",\"options\":[\"A shared transport contract declares a single `WiringFault` type and exhaustively lists the release defects that may raise it.\",\"Each surface owns its own wiring-fault types and `instance_lifecycle` catches a common interface or union.\",\"Any unexpected exception is treated as a wiring fault.\",\"Only explicitly raised wiring faults are treated this way; every other exception is converted by the surface into an answer.\"],\"default_guess\":\"Declare one shared `WiringFault` type, require surfaces to convert every request or operational failure into an answer, and treat only explicit invariant or assembly defects as wiring faults.\",\"witness\":{\"initial\":\"A valid request reaches a surface, and a store backend unexpectedly reports that a required runtime binding is unavailable.\",\"events\":[\"The surface invokes the unavailable dependency while handling the request.\",\"The failure crosses the surface boundary.\"],\"outcomes\":[\"It is classified as a release wiring fault, so the connection closes without a response and a host diagnostic is emitted.\",\"It is classified as an operational request failure, so the surface returns a refusal or unavailable response.\"],\"observer\":\"The caller sees either a response or a silent close, and the host sees different diagnostics.\"}},{\"subject\":\"connection close after a wiring fault\",\"kind\":\"close_semantics\",\"text\":\"such a connection is then closed without a\\nresponse, as one whose body was not read to its framed end\",\"question\":\"When a surface raises before consuming the framed body, is the connection closed immediately or by the later specified staged shutdown-and-drain procedure, and do the drain limits apply when no response is written?\",\"options\":[\"Close immediately because there is no response to preserve.\",\"Shut down the writing side and drain the unread body up to `LISTENER_CLOSE_DRAIN_SECONDS` and `LISTENER_CLOSE_DRAIN_MAX_BYTES`, then close.\",\"Use staged drain only if response writing had begun; otherwise close immediately.\"],\"default_guess\":\"Close immediately without the staged drain, because no response is being protected.\",\"witness\":{\"initial\":\"A client is slowly sending a large framed body when the surface raises a wiring fault before reading it.\",\"events\":[\"The listener catches the surface fault.\",\"No response is written.\",\"The client continues sending the framed body.\"],\"outcomes\":[\"The listener closes immediately and the client promptly observes the failed connection.\",\"The listener shuts down its writing side and continues reading and dropping bytes until a drain limit is reached.\"],\"observer\":\"The client and host observe different connection duration and byte consumption.\"}},{\"subject\":\"host diagnostic for a wiring fault\",\"kind\":\"unowned_diagnostic\",\"text\":\"one\\ndiagnostic naming the surface, never a value, goes to the host\",\"question\":\"Which module or sink owns this diagnostic, what fixed event and surface identifiers it contains, whether exception type or traceback is allowed by “never a value,” and what constitutes exactly one diagnostic?\",\"options\":[\"`instance_lifecycle` emits one fixed structured event containing only a fixed fault code and `owner_interface` or `service_api`.\",\"`instance_lifecycle` writes one fixed line to standard error containing the surface name.\",\"The surface logs the fault and the listener suppresses any additional diagnostic.\",\"A host logging adapter receives the surface name plus exception type or traceback.\"],\"default_guess\":\"Have `instance_lifecycle` emit one structured host-log event per raised request containing a fixed wiring-fault code and the fixed surface identifier, with no exception message, traceback or runtime value.\",\"witness\":{\"initial\":\"The service API surface raises a wiring fault whose exception message contains a request field value.\",\"events\":[\"The listener catches the fault.\",\"The implementation reports the required diagnostic to the host.\"],\"outcomes\":[\"The host receives only a fixed event code and `service_api`.\",\"The host receives a normal exception log or traceback that includes the exception message and request value.\"],\"observer\":\"The host administrator sees different diagnostic content and potentially disclosed data.\"}},{\"subject\":\"HTTP/1.1 framing acceptance profile\",\"kind\":\"framing_policy\",\"text\":\"malformed by HTTP/1.1's message framing (RFC 9112 §6, which\\nalso refuses a request that carries both)\",\"question\":\"Where RFC 9112 §6 permits more than one conforming recipient behavior, which exact acceptance and normalization policy defines “malformed,” including repeated or combined `Content-Length` field values?\",\"options\":[\"Use the strict profile: reject every repeated or list-valued `Content-Length`, even when all values are identical.\",\"Accept identical repeated `Content-Length` values after normalization and reject conflicting ones.\",\"Adopt the selected HTTP parser library's conforming choice as release behavior.\"],\"default_guess\":\"Use a strict release-defined profile that rejects every repeated or list-valued `Content-Length` and every request carrying both framing headers.\",\"witness\":{\"initial\":\"A request contains two `Content-Length` field lines with the same decimal value and a body of exactly that length.\",\"events\":[\"The listener parses the headers before reading the body.\",\"It decides whether the framing is malformed.\"],\"outcomes\":[\"The listener accepts the normalized length and gives the request to the surface.\",\"The listener closes the connection without a response and the request reaches no surface.\"],\"observer\":\"The caller and the selected surface see whether the request is processed.\"}},{\"subject\":\"owner-session activity on listener refusal\",\"kind\":\"cross_rule_ordering\",\"text\":\"is refused by the listener from\\nits headers alone, its\\nconnection closed without any response written, and reaches no surface\",\"question\":\"If such a malformed request to the owner interface carries a valid owner-session cookie, does its arrival count as the owner request that refreshes the session's idle time under A13, or is framing rejection performed before any session lookup or mutation?\",\"options\":[\"Reject framing before session lookup; the session's last-request reading does not move.\",\"Validate the cookie from the headers and refresh the session even though the request never reaches the owner surface.\",\"Validate the session only for diagnostic attribution but do not refresh it.\"],\"default_guess\":\"Reject malformed framing before any session lookup, so it neither refreshes nor otherwise changes the owner session.\",\"witness\":{\"initial\":\"An owner session will reach its 30-minute idle limit in one minute.\",\"events\":[\"A request to the owner-interface listener arrives with that valid session cookie and malformed `Content-Length`.\",\"The listener rejects it from its headers and closes the connection.\",\"Two minutes later the browser sends a well-framed owner request with the same cookie.\"],\"outcomes\":[\"The malformed request did not refresh the session, so the later request is refused as expired.\",\"The malformed request refreshed the session, so the later request is served.\"],\"observer\":\"The owner sees either a sign-in request or the requested page.\"}}]}",
+ "set_aside": []
+}

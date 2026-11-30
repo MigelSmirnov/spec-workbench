@@ -1,0 +1,179 @@
+{
+ "open_points": [
+  {
+   "subject": "HTTP protocol version accepted by instance_lifecycle",
+   "kind": "protocol scope",
+   "text": "HTTP's framing of every request of both surfaces, one implementation: a request whose `Content-Length` or `Transfer-Encoding` header is malformed by HTTP/1.1's message framing (RFC 9112 §6, which also refuses a request that carries both) is refused by the listener from its headers alone",
+   "question": "Does the listener accept only HTTP/1.1, or must it also accept other HTTP versions and apply their respective framing rules?",
+   "options": [
+    "Accept only HTTP/1.1 and close requests using another version without a response.",
+    "Accept HTTP/1.0 as well and frame it by HTTP/1.0 rules.",
+    "Accept other versions but apply the cited HTTP/1.1 framing rules to all of them."
+   ],
+   "default_guess": "Accept only HTTP/1.1 and reject any other version before giving the request to a surface.",
+   "witness": {
+    "initial": "Both listeners are open and otherwise healthy.",
+    "events": [
+     "A client sends a valid HTTP/1.0 request with a Content-Length body."
+    ],
+    "outcomes": [
+     "The listener rejects the protocol version, closes the connection and gives no request to a surface.",
+     "The listener applies HTTP/1.0 framing and gives the request to the selected surface."
+    ],
+    "observer": "The client sees either no response or the surface's response."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "Transfer-Encoding processing",
+   "kind": "framing semantics",
+   "text": "a request whose `Content-Length` or `Transfer-Encoding` header is malformed by HTTP/1.1's message framing (RFC 9112 §6, which also refuses a request that carries both) is refused by the listener from its headers alone",
+   "question": "Which syntactically valid request transfer codings are supported, and does the body stream contain decoded content or merely de-chunked transfer-coded octets?",
+   "options": [
+    "Support only `chunked`; refuse every other transfer coding from the headers.",
+    "Accept a valid coding chain ending in `chunked`, remove chunk framing and leave preceding transfer coding encoded.",
+    "Accept and decode every supported transfer-coding chain before exposing the stream."
+   ],
+   "default_guess": "Support only `chunked` and refuse every other transfer coding before invoking a surface.",
+   "witness": {
+    "initial": "The service API listener is open.",
+    "events": [
+     "A client sends a request with `Transfer-Encoding: gzip, chunked` and a correctly chunked gzip payload."
+    ],
+    "outcomes": [
+     "The listener refuses it as an unsupported transfer coding and closes without a response.",
+     "The listener accepts the framing and gives the surface gzip-coded bytes after removing the chunks."
+    ],
+    "observer": "The client and the service surface see different acceptance and body semantics."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "premature or malformed request body",
+   "kind": "missing owner",
+   "text": "the body itself is never read ahead by the listener, so a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "question": "Which module owns converting this stream failure into an answer, and what answer must each surface return?",
+   "options": [
+    "`owner_interface` and `service_api` each catch the body-stream failure and produce their surface-specific malformed-request refusal.",
+    "`instance_lifecycle` converts it into one common response.",
+    "The failure aborts the connection without a response."
+   ],
+   "default_guess": "A shared request-body error type is owned outside `instance_lifecycle`; each surface catches it and returns its own malformed-request refusal with its required security headers.",
+   "witness": {
+    "initial": "A surface has received a request whose header declares `Content-Length: 10`.",
+    "events": [
+     "The surface reads the body.",
+     "The client sends five bytes and closes its writing side."
+    ],
+    "outcomes": [
+     "The surface catches the short-body failure and sends a malformed-request answer.",
+     "The stream failure escapes and the connection closes without any response."
+    ],
+    "observer": "The client sees either a refusal response or an unexplained close."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "surface request/response and wiring-fault contract",
+   "kind": "dependency ownership",
+   "text": "A surface answers every request it is given and raises only on a wiring fault — a defect of the release, never of a request",
+   "question": "Which module owns the surface interface and the definition or type of a wiring fault, and in which direction do `instance_lifecycle`, `owner_interface` and `service_api` depend on that owner?",
+   "options": [
+    "A shared transport-contract module owns request, response, body-read failure and wiring-fault types; lifecycle and both surfaces depend on it.",
+    "`instance_lifecycle` owns the protocol and fault type; the surface modules depend back on it.",
+    "No explicit type exists; any exception escaping a surface is treated as a wiring fault."
+   ],
+   "default_guess": "Introduce a shared transport-contract owner known by lifecycle and both surfaces, and treat only its explicit wiring-fault signal as the exceptional path.",
+   "witness": {
+    "initial": "A release has a missing route binding in `owner_interface`.",
+    "events": [
+     "The listener gives the owner surface a request that reaches the missing binding."
+    ],
+    "outcomes": [
+     "The surface raises a defined wiring fault; lifecycle closes the connection and emits the specified diagnostic.",
+     "The surface treats the condition as an ordinary internal-error answer, or an arbitrary exception is classified according to implementation convention."
+    ],
+    "observer": "The owner and host administrator see either an HTTP response or a silent close plus diagnostic."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "response commit boundary when a surface fails",
+   "kind": "atomicity gap",
+   "text": "such a connection is then closed without a response",
+   "question": "Must a complete surface response be buffered and committed atomically so that a later wiring fault cannot leave response bytes on the connection?",
+   "options": [
+    "A surface returns a complete response value; no response byte is written until the call succeeds.",
+    "Streaming is allowed, but any bytes already written remain before the connection is closed.",
+    "Streaming is allowed only for operations declared unable to raise a wiring fault after their first byte."
+   ],
+   "default_guess": "Require the surface to return a complete response value and write no bytes until it has returned successfully.",
+   "witness": {
+    "initial": "A surface constructs a response whose production can fail after its first portion.",
+    "events": [
+     "The request is valid.",
+     "Response production emits headers or a first body fragment.",
+     "A wiring fault occurs before production completes."
+    ],
+    "outcomes": [
+     "Buffering causes the client to receive no response bytes before the close.",
+     "Streaming causes the client to receive a partial response before the close."
+    ],
+    "observer": "The client can distinguish an empty close from a truncated HTTP response."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "connection shutdown after a wiring fault",
+   "kind": "close semantics",
+   "text": "such a connection is then closed without a response, as one whose body was not read to its framed end",
+   "question": "Does this path use the later staged shutdown and bounded drain, or close immediately; and what happens when the request body had already been fully read?",
+   "options": [
+    "Always use the same staged writing-side shutdown and bounded drain used for an unread body.",
+    "Use staged drain only while framed body bytes remain; otherwise close immediately.",
+    "Always close immediately because there is no response to preserve."
+   ],
+   "default_guess": "Use the bounded staged drain only when framed body bytes remain, then close; close immediately when the framed body was fully consumed.",
+   "witness": {
+    "initial": "A surface raises a wiring fault before reading a large request body.",
+    "events": [
+     "The client continues sending the framed body after the fault."
+    ],
+    "outcomes": [
+     "Registry shuts down its writing side and drains up to `LISTENER_CLOSE_DRAIN_SECONDS` and `LISTENER_CLOSE_DRAIN_MAX_BYTES` before closing.",
+     "Registry closes the socket immediately without draining."
+    ],
+    "observer": "The client observes different send completion or reset behavior, and the host observes different connection lifetime and byte consumption."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "host diagnostic for a surface wiring fault",
+   "kind": "diagnostic contract",
+   "text": "one diagnostic naming the surface, never a value, goes to the host",
+   "question": "What exact diagnostic event is emitted, which component emits it, which fixed surface names are allowed, and whether exception classes, stack traces or source locations count as forbidden values?",
+   "options": [
+    "`instance_lifecycle` emits one fixed event containing only a fixed surface identifier.",
+    "The failing surface emits the diagnostic before raising.",
+    "`instance_lifecycle` emits a fixed event plus exception class and source location, but no request, configuration or stored values."
+   ],
+   "default_guess": "`instance_lifecycle` emits exactly once per escaped wiring fault, using a fixed event code and one of the fixed identifiers `owner_interface` or `service_api`, with no exception message, traceback, request, configuration or stored value.",
+   "witness": {
+    "initial": "A wiring fault is caused by an exception whose message contains a request-supplied path.",
+    "events": [
+     "The exception escapes the service surface.",
+     "The fault is reported to the host."
+    ],
+    "outcomes": [
+     "The host receives only a fixed event code and `service_api`.",
+     "The host receives the exception message or traceback as well as the surface name."
+    ],
+    "observer": "The host administrator sees either a value-free diagnostic or request-derived data."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"HTTP protocol version accepted by instance_lifecycle\",\"kind\":\"protocol scope\",\"text\":\"HTTP's framing of every request of both surfaces, one implementation: a request whose `Content-Length` or `Transfer-Encoding` header is malformed by HTTP/1.1's message framing (RFC 9112 §6, which also refuses a request that carries both) is refused by the listener from its headers alone\",\"question\":\"Does the listener accept only HTTP/1.1, or must it also accept other HTTP versions and apply their respective framing rules?\",\"options\":[\"Accept only HTTP/1.1 and close requests using another version without a response.\",\"Accept HTTP/1.0 as well and frame it by HTTP/1.0 rules.\",\"Accept other versions but apply the cited HTTP/1.1 framing rules to all of them.\"],\"default_guess\":\"Accept only HTTP/1.1 and reject any other version before giving the request to a surface.\",\"witness\":{\"initial\":\"Both listeners are open and otherwise healthy.\",\"events\":[\"A client sends a valid HTTP/1.0 request with a Content-Length body.\"],\"outcomes\":[\"The listener rejects the protocol version, closes the connection and gives no request to a surface.\",\"The listener applies HTTP/1.0 framing and gives the request to the selected surface.\"],\"observer\":\"The client sees either no response or the surface's response.\"}},{\"subject\":\"Transfer-Encoding processing\",\"kind\":\"framing semantics\",\"text\":\"a request whose `Content-Length` or `Transfer-Encoding` header is malformed by HTTP/1.1's message framing (RFC 9112 §6, which also refuses a request that carries both) is refused by the listener from its headers alone\",\"question\":\"Which syntactically valid request transfer codings are supported, and does the body stream contain decoded content or merely de-chunked transfer-coded octets?\",\"options\":[\"Support only `chunked`; refuse every other transfer coding from the headers.\",\"Accept a valid coding chain ending in `chunked`, remove chunk framing and leave preceding transfer coding encoded.\",\"Accept and decode every supported transfer-coding chain before exposing the stream.\"],\"default_guess\":\"Support only `chunked` and refuse every other transfer coding before invoking a surface.\",\"witness\":{\"initial\":\"The service API listener is open.\",\"events\":[\"A client sends a request with `Transfer-Encoding: gzip, chunked` and a correctly chunked gzip payload.\"],\"outcomes\":[\"The listener refuses it as an unsupported transfer coding and closes without a response.\",\"The listener accepts the framing and gives the surface gzip-coded bytes after removing the chunks.\"],\"observer\":\"The client and the service surface see different acceptance and body semantics.\"}},{\"subject\":\"premature or malformed request body\",\"kind\":\"missing owner\",\"text\":\"the body itself is never read ahead by the listener, so a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"question\":\"Which module owns converting this stream failure into an answer, and what answer must each surface return?\",\"options\":[\"`owner_interface` and `service_api` each catch the body-stream failure and produce their surface-specific malformed-request refusal.\",\"`instance_lifecycle` converts it into one common response.\",\"The failure aborts the connection without a response.\"],\"default_guess\":\"A shared request-body error type is owned outside `instance_lifecycle`; each surface catches it and returns its own malformed-request refusal with its required security headers.\",\"witness\":{\"initial\":\"A surface has received a request whose header declares `Content-Length: 10`.\",\"events\":[\"The surface reads the body.\",\"The client sends five bytes and closes its writing side.\"],\"outcomes\":[\"The surface catches the short-body failure and sends a malformed-request answer.\",\"The stream failure escapes and the connection closes without any response.\"],\"observer\":\"The client sees either a refusal response or an unexplained close.\"}},{\"subject\":\"surface request/response and wiring-fault contract\",\"kind\":\"dependency ownership\",\"text\":\"A surface answers every request it is given and raises only on a wiring fault — a defect of the release, never of a request\",\"question\":\"Which module owns the surface interface and the definition or type of a wiring fault, and in which direction do `instance_lifecycle`, `owner_interface` and `service_api` depend on that owner?\",\"options\":[\"A shared transport-contract module owns request, response, body-read failure and wiring-fault types; lifecycle and both surfaces depend on it.\",\"`instance_lifecycle` owns the protocol and fault type; the surface modules depend back on it.\",\"No explicit type exists; any exception escaping a surface is treated as a wiring fault.\"],\"default_guess\":\"Introduce a shared transport-contract owner known by lifecycle and both surfaces, and treat only its explicit wiring-fault signal as the exceptional path.\",\"witness\":{\"initial\":\"A release has a missing route binding in `owner_interface`.\",\"events\":[\"The listener gives the owner surface a request that reaches the missing binding.\"],\"outcomes\":[\"The surface raises a defined wiring fault; lifecycle closes the connection and emits the specified diagnostic.\",\"The surface treats the condition as an ordinary internal-error answer, or an arbitrary exception is classified according to implementation convention.\"],\"observer\":\"The owner and host administrator see either an HTTP response or a silent close plus diagnostic.\"}},{\"subject\":\"response commit boundary when a surface fails\",\"kind\":\"atomicity gap\",\"text\":\"such a connection is then closed without a response\",\"question\":\"Must a complete surface response be buffered and committed atomically so that a later wiring fault cannot leave response bytes on the connection?\",\"options\":[\"A surface returns a complete response value; no response byte is written until the call succeeds.\",\"Streaming is allowed, but any bytes already written remain before the connection is closed.\",\"Streaming is allowed only for operations declared unable to raise a wiring fault after their first byte.\"],\"default_guess\":\"Require the surface to return a complete response value and write no bytes until it has returned successfully.\",\"witness\":{\"initial\":\"A surface constructs a response whose production can fail after its first portion.\",\"events\":[\"The request is valid.\",\"Response production emits headers or a first body fragment.\",\"A wiring fault occurs before production completes.\"],\"outcomes\":[\"Buffering causes the client to receive no response bytes before the close.\",\"Streaming causes the client to receive a partial response before the close.\"],\"observer\":\"The client can distinguish an empty close from a truncated HTTP response.\"}},{\"subject\":\"connection shutdown after a wiring fault\",\"kind\":\"close semantics\",\"text\":\"such a connection is then closed without a response, as one whose body was not read to its framed end\",\"question\":\"Does this path use the later staged shutdown and bounded drain, or close immediately; and what happens when the request body had already been fully read?\",\"options\":[\"Always use the same staged writing-side shutdown and bounded drain used for an unread body.\",\"Use staged drain only while framed body bytes remain; otherwise close immediately.\",\"Always close immediately because there is no response to preserve.\"],\"default_guess\":\"Use the bounded staged drain only when framed body bytes remain, then close; close immediately when the framed body was fully consumed.\",\"witness\":{\"initial\":\"A surface raises a wiring fault before reading a large request body.\",\"events\":[\"The client continues sending the framed body after the fault.\"],\"outcomes\":[\"Registry shuts down its writing side and drains up to `LISTENER_CLOSE_DRAIN_SECONDS` and `LISTENER_CLOSE_DRAIN_MAX_BYTES` before closing.\",\"Registry closes the socket immediately without draining.\"],\"observer\":\"The client observes different send completion or reset behavior, and the host observes different connection lifetime and byte consumption.\"}},{\"subject\":\"host diagnostic for a surface wiring fault\",\"kind\":\"diagnostic contract\",\"text\":\"one diagnostic naming the surface, never a value, goes to the host\",\"question\":\"What exact diagnostic event is emitted, which component emits it, which fixed surface names are allowed, and whether exception classes, stack traces or source locations count as forbidden values?\",\"options\":[\"`instance_lifecycle` emits one fixed event containing only a fixed surface identifier.\",\"The failing surface emits the diagnostic before raising.\",\"`instance_lifecycle` emits a fixed event plus exception class and source location, but no request, configuration or stored values.\"],\"default_guess\":\"`instance_lifecycle` emits exactly once per escaped wiring fault, using a fixed event code and one of the fixed identifiers `owner_interface` or `service_api`, with no exception message, traceback, request, configuration or stored value.\",\"witness\":{\"initial\":\"A wiring fault is caused by an exception whose message contains a request-supplied path.\",\"events\":[\"The exception escapes the service surface.\",\"The fault is reported to the host.\"],\"outcomes\":[\"The host receives only a fixed event code and `service_api`.\",\"The host receives the exception message or traceback as well as the surface name.\"],\"observer\":\"The host administrator sees either a value-free diagnostic or request-derived data.\"}}]}",
+ "set_aside": []
+}

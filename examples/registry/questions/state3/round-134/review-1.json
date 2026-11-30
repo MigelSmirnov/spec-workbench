@@ -1,0 +1,199 @@
+{
+ "open_points": [
+  {
+   "subject": "HTTP/1.1 duplicate Content-Length handling",
+   "kind": "protocol_case_unspecified",
+   "text": "a request whose `Content-Length` or `Transfer-Encoding`\nheader is malformed by HTTP/1.1's message framing (RFC 9112 §6, which\nalso refuses a request that carries both) is refused by the listener from\nits headers alone",
+   "question": "Are repeated identical `Content-Length` values accepted after normalization or refused as malformed, and which other RFC-permitted receiver choices are fixed for this listener?",
+   "options": [
+    "Accept identical repeated values after normalizing them to one value.",
+    "Refuse every request containing more than one `Content-Length` value.",
+    "Adopt and enumerate another fixed subset of RFC 9112's permitted receiver choices."
+   ],
+   "default_guess": "Accept identical repeated decimal values, refuse differing or invalid values, and explicitly enumerate the rule.",
+   "witness": {
+    "initial": "A client has an open HTTP/1.1 connection to either surface.",
+    "events": [
+     "The client sends one request with two identical `Content-Length: 5` fields followed by a five-byte body.",
+     "The listener parses the headers."
+    ],
+    "outcomes": [
+     "The listener normalizes the identical lengths, gives the request to the surface and returns its answer.",
+     "The listener treats the duplicate fields as malformed, writes no response and closes the connection."
+    ],
+    "observer": "The client sees either a surface response or a connection close without one."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "request-body stream representation",
+   "kind": "stream_contract",
+   "text": "each request's body handed on as a stream that ends where HTTP's own\nframing ends the body — after its `Content-Length` bytes, or at the last\nchunk of a chunked body",
+   "question": "Exactly which bytes does the handed-on stream expose for transfer-coded requests: dechunked payload only, payload after decoding every transfer coding, or raw transfer-coded bytes; and are trailer fields exposed, discarded or rejected?",
+   "options": [
+    "Expose dechunked payload bytes, leave any preceding transfer coding encoded, and discard validated trailers.",
+    "Decode every supported transfer coding and expose the resulting content bytes plus a separate trailer representation.",
+    "Expose raw chunk framing and transfer-coded bytes to the surface.",
+    "Refuse every transfer coding except a sole final `chunked` coding."
+   ],
+   "default_guess": "Support only framing that can be handled deterministically, expose dechunked payload bytes without chunk syntax, validate and discard trailers, and explicitly refuse unsupported transfer codings.",
+   "witness": {
+    "initial": "A service sends a syntactically valid request whose `Transfer-Encoding` is `gzip, chunked` and whose decoded content is a valid request document.",
+    "events": [
+     "The listener parses the chunks and hands the body stream to the service surface.",
+     "The surface reads and parses that stream."
+    ],
+    "outcomes": [
+     "The listener removes both transfer codings, so the surface receives the document and answers it.",
+     "The listener removes only chunk framing, so the surface receives gzip bytes and refuses the document as unreadable."
+    ],
+    "observer": "The service caller sees an accepted answer or a request-format refusal."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "malformed or prematurely ended request body",
+   "kind": "error_ownership",
+   "text": "a body that ends before its framing says, or\nwhose chunks are malformed, is a failure of the stream its reader sees\nwhile reading it",
+   "question": "Which module converts this stream failure into an outcome, and what exact surface answer, status and connection policy apply for each surface?",
+   "options": [
+    "The body stream raises a typed framing failure which the receiving surface converts into its declared refusal response.",
+    "The listener handles the failure and closes the connection without a response.",
+    "The listener generates an HTTP protocol-error response itself.",
+    "The behavior differs by whether the surface has already produced an answer."
+   ],
+   "default_guess": "Have instance_lifecycle expose a typed framing failure; require each surface to convert it into one fixed refusal carrying that surface's security headers when no answer has yet been committed, then close the connection.",
+   "witness": {
+    "initial": "A request has valid headers declaring a ten-byte body and has already been handed to a surface.",
+    "events": [
+     "The surface reads the body.",
+     "The client ends the body after five bytes while retaining the ability to read a response."
+    ],
+    "outcomes": [
+     "The surface catches the framing failure and returns a secured request refusal.",
+     "The listener treats the stream failure as terminal and closes the connection without any response."
+    ],
+    "observer": "The client sees either a refusal response or an unexplained connection close."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "surface exception boundary",
+   "kind": "fault_taxonomy",
+   "text": "A surface answers every\nrequest it is given and raises only on a wiring fault — a defect of the\nrelease, never of a request",
+   "question": "What exact failures count as wiring faults, and which module is authoritative for distinguishing them from request, stream, store and transport failures that must become answers?",
+   "options": [
+    "Only an explicitly declared `WiringFault` type may cross the surface boundary.",
+    "Any unexpected exception is a wiring fault; all expected request and infrastructure failures are translated inside the surface.",
+    "A fixed enumerated set of missing-handler, missing-dependency and impossible-routing failures are wiring faults.",
+    "Each surface chooses independently which exceptions represent wiring faults."
+   ],
+   "default_guess": "Define one shared explicit wiring-fault type for impossible release assembly or routing conditions; require every other declared failure to be translated to a surface answer or a separately specified transport failure.",
+   "witness": {
+    "initial": "A valid request reaches a surface whose configured handler lookup unexpectedly has no entry.",
+    "events": [
+     "The surface attempts to dispatch the request.",
+     "The missing entry raises an exception."
+    ],
+    "outcomes": [
+     "The exception is classified as a wiring fault, so the connection closes without a response and a host diagnostic is emitted.",
+     "The exception is classified as a request-routing failure, so the surface returns a secured refusal response."
+    ],
+    "observer": "The caller sees either a refusal or a connection close, and the host sees a diagnostic only in the first outcome."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "instance behavior after a wiring fault",
+   "kind": "lifecycle_unspecified",
+   "text": "such a connection is then closed without a\nresponse",
+   "question": "After closing the affected connection, does the instance keep both listeners serving, stop only the affected listener, or terminate the process because the release is defective?",
+   "options": [
+    "Keep the instance and both listeners running after recording the diagnostic.",
+    "Stop the affected listener but keep the other surface running.",
+    "Terminate the whole instance after recording the diagnostic."
+   ],
+   "default_guess": "Close only the affected connection and keep both listeners running; make process termination an explicit separate start/runtime policy if desired.",
+   "witness": {
+    "initial": "The instance is serving both surfaces and one request triggers a wiring fault on the owner surface.",
+    "events": [
+     "The faulty connection is closed and its diagnostic is emitted.",
+     "A second client opens a new connection to the service API and sends a valid request."
+    ],
+    "outcomes": [
+     "The instance remains alive and the second request is answered.",
+     "The wiring fault terminates the instance, so the second connection fails."
+    ],
+    "observer": "The second client and the host operator see whether service continued."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "wiring-fault diagnostic",
+   "kind": "diagnostic_contract",
+   "text": "one\ndiagnostic naming the surface, never a value, goes to the host",
+   "question": "Which module emits the diagnostic, through which host-visible sink, what fixed fields and surface identifiers it contains, whether exception classes or messages are allowed, and what event the word `one` counts?",
+   "options": [
+    "instance_lifecycle emits one fixed-code log record per failed request containing only `owner_interface` or `service_api`.",
+    "The surface emits one diagnostic through its own logging path.",
+    "instance_lifecycle emits the surface and a sanitized exception class or stack trace.",
+    "The process supervisor receives a structured fault event rather than a log record."
+   ],
+   "default_guess": "instance_lifecycle emits exactly one structured host log event per wiring-fault request, containing a fixed event code and the logical surface identifier only, with no exception message, request fact, stored fact or secret.",
+   "witness": {
+    "initial": "A request containing a customer value triggers a wiring fault whose exception message embeds that value.",
+    "events": [
+     "The fault crosses the surface boundary.",
+     "The runtime reports the required diagnostic to the host."
+    ],
+    "outcomes": [
+     "The diagnostic contains only a fixed fault code and `owner_interface`, revealing no customer value.",
+     "The diagnostic includes the exception message or traceback and therefore exposes the customer value."
+    ],
+    "observer": "The host operator or log collector sees materially different diagnostic content."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "surface response transport boundary",
+   "kind": "module_boundary",
+   "text": "every response Registry writes is a surface's, whose security header\nfields `owner_interface` or `service_api` gives it (A19 rule 2), and the\nlistener adds none and writes none of its own",
+   "question": "Does a surface return a complete response for instance_lifecycle to serialize and write, or does the surface own the socket writer and write the response itself; and which module owns serialization and response-write failures?",
+   "options": [
+    "Each surface returns a complete response, including all headers, and instance_lifecycle performs byte serialization and socket writes without altering it.",
+    "instance_lifecycle hands a socket writer to the surface, which serializes and writes its own response.",
+    "A shared response writer module serializes surface responses and owns write failures."
+   ],
+   "default_guess": "Each surface constructs and returns the complete response including security headers; instance_lifecycle owns transport serialization and writes those bytes unchanged, while treating write failures as transport failures rather than surface wiring faults.",
+   "unit": "?"
+  },
+  {
+   "subject": "connection shutdown after a wiring fault with an unread body",
+   "kind": "close_policy",
+   "text": "such a connection is then closed without a\nresponse, as one whose body was not read to its framed end",
+   "question": "Does this no-response case use the later staged half-close and bounded drain, close immediately, or choose according to whether unread body bytes remain?",
+   "options": [
+    "Always close immediately after a wiring fault.",
+    "Use the same staged write-side shutdown and bounded drain used when an answer precedes the end of the body.",
+    "Use staged drain only when unread framed body bytes remain; otherwise close normally."
+   ],
+   "default_guess": "When unread framed body bytes remain, use the same bounded staged drain but send no response; when the body is already complete, close normally.",
+   "witness": {
+    "initial": "A client is slowly sending a large correctly framed body when the surface encounters a wiring fault before reading it to the end.",
+    "events": [
+     "The surface raises the wiring fault.",
+     "The listener closes the connection under its chosen policy."
+    ],
+    "outcomes": [
+     "The listener closes immediately, so the client sees an early reset and no bounded drain occurs.",
+     "The listener shuts down its writing side and drains up to `LISTENER_CLOSE_DRAIN_SECONDS` and `LISTENER_CLOSE_DRAIN_MAX_BYTES` before closing."
+    ],
+    "observer": "The client observes different connection timing and reset behavior; the host observes different resource use."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"HTTP/1.1 duplicate Content-Length handling\",\"kind\":\"protocol_case_unspecified\",\"text\":\"a request whose `Content-Length` or `Transfer-Encoding`\\nheader is malformed by HTTP/1.1's message framing (RFC 9112 §6, which\\nalso refuses a request that carries both) is refused by the listener from\\nits headers alone\",\"question\":\"Are repeated identical `Content-Length` values accepted after normalization or refused as malformed, and which other RFC-permitted receiver choices are fixed for this listener?\",\"options\":[\"Accept identical repeated values after normalizing them to one value.\",\"Refuse every request containing more than one `Content-Length` value.\",\"Adopt and enumerate another fixed subset of RFC 9112's permitted receiver choices.\"],\"default_guess\":\"Accept identical repeated decimal values, refuse differing or invalid values, and explicitly enumerate the rule.\",\"witness\":{\"initial\":\"A client has an open HTTP/1.1 connection to either surface.\",\"events\":[\"The client sends one request with two identical `Content-Length: 5` fields followed by a five-byte body.\",\"The listener parses the headers.\"],\"outcomes\":[\"The listener normalizes the identical lengths, gives the request to the surface and returns its answer.\",\"The listener treats the duplicate fields as malformed, writes no response and closes the connection.\"],\"observer\":\"The client sees either a surface response or a connection close without one.\"}},{\"subject\":\"request-body stream representation\",\"kind\":\"stream_contract\",\"text\":\"each request's body handed on as a stream that ends where HTTP's own\\nframing ends the body — after its `Content-Length` bytes, or at the last\\nchunk of a chunked body\",\"question\":\"Exactly which bytes does the handed-on stream expose for transfer-coded requests: dechunked payload only, payload after decoding every transfer coding, or raw transfer-coded bytes; and are trailer fields exposed, discarded or rejected?\",\"options\":[\"Expose dechunked payload bytes, leave any preceding transfer coding encoded, and discard validated trailers.\",\"Decode every supported transfer coding and expose the resulting content bytes plus a separate trailer representation.\",\"Expose raw chunk framing and transfer-coded bytes to the surface.\",\"Refuse every transfer coding except a sole final `chunked` coding.\"],\"default_guess\":\"Support only framing that can be handled deterministically, expose dechunked payload bytes without chunk syntax, validate and discard trailers, and explicitly refuse unsupported transfer codings.\",\"witness\":{\"initial\":\"A service sends a syntactically valid request whose `Transfer-Encoding` is `gzip, chunked` and whose decoded content is a valid request document.\",\"events\":[\"The listener parses the chunks and hands the body stream to the service surface.\",\"The surface reads and parses that stream.\"],\"outcomes\":[\"The listener removes both transfer codings, so the surface receives the document and answers it.\",\"The listener removes only chunk framing, so the surface receives gzip bytes and refuses the document as unreadable.\"],\"observer\":\"The service caller sees an accepted answer or a request-format refusal.\"}},{\"subject\":\"malformed or prematurely ended request body\",\"kind\":\"error_ownership\",\"text\":\"a body that ends before its framing says, or\\nwhose chunks are malformed, is a failure of the stream its reader sees\\nwhile reading it\",\"question\":\"Which module converts this stream failure into an outcome, and what exact surface answer, status and connection policy apply for each surface?\",\"options\":[\"The body stream raises a typed framing failure which the receiving surface converts into its declared refusal response.\",\"The listener handles the failure and closes the connection without a response.\",\"The listener generates an HTTP protocol-error response itself.\",\"The behavior differs by whether the surface has already produced an answer.\"],\"default_guess\":\"Have instance_lifecycle expose a typed framing failure; require each surface to convert it into one fixed refusal carrying that surface's security headers when no answer has yet been committed, then close the connection.\",\"witness\":{\"initial\":\"A request has valid headers declaring a ten-byte body and has already been handed to a surface.\",\"events\":[\"The surface reads the body.\",\"The client ends the body after five bytes while retaining the ability to read a response.\"],\"outcomes\":[\"The surface catches the framing failure and returns a secured request refusal.\",\"The listener treats the stream failure as terminal and closes the connection without any response.\"],\"observer\":\"The client sees either a refusal response or an unexplained connection close.\"}},{\"subject\":\"surface exception boundary\",\"kind\":\"fault_taxonomy\",\"text\":\"A surface answers every\\nrequest it is given and raises only on a wiring fault — a defect of the\\nrelease, never of a request\",\"question\":\"What exact failures count as wiring faults, and which module is authoritative for distinguishing them from request, stream, store and transport failures that must become answers?\",\"options\":[\"Only an explicitly declared `WiringFault` type may cross the surface boundary.\",\"Any unexpected exception is a wiring fault; all expected request and infrastructure failures are translated inside the surface.\",\"A fixed enumerated set of missing-handler, missing-dependency and impossible-routing failures are wiring faults.\",\"Each surface chooses independently which exceptions represent wiring faults.\"],\"default_guess\":\"Define one shared explicit wiring-fault type for impossible release assembly or routing conditions; require every other declared failure to be translated to a surface answer or a separately specified transport failure.\",\"witness\":{\"initial\":\"A valid request reaches a surface whose configured handler lookup unexpectedly has no entry.\",\"events\":[\"The surface attempts to dispatch the request.\",\"The missing entry raises an exception.\"],\"outcomes\":[\"The exception is classified as a wiring fault, so the connection closes without a response and a host diagnostic is emitted.\",\"The exception is classified as a request-routing failure, so the surface returns a secured refusal response.\"],\"observer\":\"The caller sees either a refusal or a connection close, and the host sees a diagnostic only in the first outcome.\"}},{\"subject\":\"instance behavior after a wiring fault\",\"kind\":\"lifecycle_unspecified\",\"text\":\"such a connection is then closed without a\\nresponse\",\"question\":\"After closing the affected connection, does the instance keep both listeners serving, stop only the affected listener, or terminate the process because the release is defective?\",\"options\":[\"Keep the instance and both listeners running after recording the diagnostic.\",\"Stop the affected listener but keep the other surface running.\",\"Terminate the whole instance after recording the diagnostic.\"],\"default_guess\":\"Close only the affected connection and keep both listeners running; make process termination an explicit separate start/runtime policy if desired.\",\"witness\":{\"initial\":\"The instance is serving both surfaces and one request triggers a wiring fault on the owner surface.\",\"events\":[\"The faulty connection is closed and its diagnostic is emitted.\",\"A second client opens a new connection to the service API and sends a valid request.\"],\"outcomes\":[\"The instance remains alive and the second request is answered.\",\"The wiring fault terminates the instance, so the second connection fails.\"],\"observer\":\"The second client and the host operator see whether service continued.\"}},{\"subject\":\"wiring-fault diagnostic\",\"kind\":\"diagnostic_contract\",\"text\":\"one\\ndiagnostic naming the surface, never a value, goes to the host\",\"question\":\"Which module emits the diagnostic, through which host-visible sink, what fixed fields and surface identifiers it contains, whether exception classes or messages are allowed, and what event the word `one` counts?\",\"options\":[\"instance_lifecycle emits one fixed-code log record per failed request containing only `owner_interface` or `service_api`.\",\"The surface emits one diagnostic through its own logging path.\",\"instance_lifecycle emits the surface and a sanitized exception class or stack trace.\",\"The process supervisor receives a structured fault event rather than a log record.\"],\"default_guess\":\"instance_lifecycle emits exactly one structured host log event per wiring-fault request, containing a fixed event code and the logical surface identifier only, with no exception message, request fact, stored fact or secret.\",\"witness\":{\"initial\":\"A request containing a customer value triggers a wiring fault whose exception message embeds that value.\",\"events\":[\"The fault crosses the surface boundary.\",\"The runtime reports the required diagnostic to the host.\"],\"outcomes\":[\"The diagnostic contains only a fixed fault code and `owner_interface`, revealing no customer value.\",\"The diagnostic includes the exception message or traceback and therefore exposes the customer value.\"],\"observer\":\"The host operator or log collector sees materially different diagnostic content.\"}},{\"subject\":\"surface response transport boundary\",\"kind\":\"module_boundary\",\"text\":\"every response Registry writes is a surface's, whose security header\\nfields `owner_interface` or `service_api` gives it (A19 rule 2), and the\\nlistener adds none and writes none of its own\",\"question\":\"Does a surface return a complete response for instance_lifecycle to serialize and write, or does the surface own the socket writer and write the response itself; and which module owns serialization and response-write failures?\",\"options\":[\"Each surface returns a complete response, including all headers, and instance_lifecycle performs byte serialization and socket writes without altering it.\",\"instance_lifecycle hands a socket writer to the surface, which serializes and writes its own response.\",\"A shared response writer module serializes surface responses and owns write failures.\"],\"default_guess\":\"Each surface constructs and returns the complete response including security headers; instance_lifecycle owns transport serialization and writes those bytes unchanged, while treating write failures as transport failures rather than surface wiring faults.\"},{\"subject\":\"connection shutdown after a wiring fault with an unread body\",\"kind\":\"close_policy\",\"text\":\"such a connection is then closed without a\\nresponse, as one whose body was not read to its framed end\",\"question\":\"Does this no-response case use the later staged half-close and bounded drain, close immediately, or choose according to whether unread body bytes remain?\",\"options\":[\"Always close immediately after a wiring fault.\",\"Use the same staged write-side shutdown and bounded drain used when an answer precedes the end of the body.\",\"Use staged drain only when unread framed body bytes remain; otherwise close normally.\"],\"default_guess\":\"When unread framed body bytes remain, use the same bounded staged drain but send no response; when the body is already complete, close normally.\",\"witness\":{\"initial\":\"A client is slowly sending a large correctly framed body when the surface encounters a wiring fault before reading it to the end.\",\"events\":[\"The surface raises the wiring fault.\",\"The listener closes the connection under its chosen policy.\"],\"outcomes\":[\"The listener closes immediately, so the client sees an early reset and no bounded drain occurs.\",\"The listener shuts down its writing side and drains up to `LISTENER_CLOSE_DRAIN_SECONDS` and `LISTENER_CLOSE_DRAIN_MAX_BYTES` before closing.\"],\"observer\":\"The client observes different connection timing and reset behavior; the host observes different resource use.\"}}]}",
+ "set_aside": []
+}
