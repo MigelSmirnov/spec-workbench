@@ -215,6 +215,71 @@ absent, and its module answers it (`missing_value`, A02). Every refusal is
 
 None of its own.
 
+## `public_op:owner_pages.render_owner_page`
+
+### Owner
+
+`module:owner_pages`. The body of the owner's pages, rendered from declared
+templates (R0-29, A19; owner, 2026-11-30).
+
+### Callers
+
+`module:owner_interface`.
+
+### Inputs
+
+The owner's request a page answers, the answer an operation gave it — a
+refusal among them — and the page's CSRF value, which `owner_sessions`
+gives for the page's session, or none for a page made without one.
+
+### Outputs
+
+The text of one HTML page: for each kind of owner answer its own page, the
+controls of the actions the owner can take from it and every form's
+fields, written by the templates; for a refusal the refusal, and the
+sign-in form when its code is the UNAUTHENTICATED member of
+`= models.RefusalCode`. Every page offers the navigation of the owner
+interface but the sign-in page and the signed-out page. A form's fields are
+exactly those the rows of the imported `OWNER_ACTION_FIELDS` constant name
+for its action, at every position a tuple of its values holds, named as
+the imported `OWNER_FORM_FIELDS` constant reads them back, so
+`owner_form_values` reads the form into the values it was rendered to carry
+(M29, M35); an action is addressed by its row of the imported
+`OWNER_ACTIONS` constant and its target by the query parameter the
+imported `OWNER_TARGET_PARAMETER` constant names. A value of a labelled
+vocabulary is shown by its label, the text of its row in one of the
+imported constants `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`, and sent by a form as the value itself (A19
+rules 1 and 5). Its words are Russian (owner, 2026-11-30).
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Every value written as text escaped for its place, no element or attribute
+made from it, and no script in the page (A19 rules 1, 2). A create form
+carries a request id from `random_values.mint_identity` made when it is
+rendered (A01 rule 1). Every form of an action whose `OWNER_ACTIONS` row is
+a change carries the CSRF value it is given in the field the imported
+`OWNER_CSRF_FIELD` constant names, and every other form, a read's GET form
+and the sign-in form among them, none (A13 rules 4, 5, 7). Every form states
+the version of what it acts on — a project's or a Customer's revision, an
+agent session's access version, a confirmation step's shown version — and
+a confirmation step's form its confirmation value (A04, A12 rule 3, A13
+rule 6). No personal value or secret in a URL (R0-29). The newest backup's
+instant on its page (A18 rule 1).
+
+### Errors
+
+None: every answer has its page. A value that is no member of its
+vocabulary, or a label table without its row, cannot be rendered and fails
+the call as a fault of the release (A19 rule 5).
+
+### State impact
+
+Pure; touches no record; makes a request id when a create form is rendered.
+
 ## `public_op:owner_interface.serve_owner_request`
 
 ### Owner
@@ -266,16 +331,14 @@ question State 4 round-51 and round-55 T3 carried to State 7).
 
 ### Outputs
 
-One HTML page: the answer rendered, every stored value escaped as text for
-its place, under a content security policy forbidding any script; or the
-refusal rendered — the sign-in page for a request without a valid session.
+One HTML page: the one `owner_pages.render_owner_page` renders for the
+request, the answer or refusal and the session's CSRF value, under a
+content security policy forbidding any script — the sign-in page for a
+request without a valid session.
 Its HTTP status is the imported `SERVICE_ANSWER_STATUS` constant for an
 answer and, for a refusal, its code's row of the imported
 `REFUSAL_HTTP_STATUSES` constant, as the service API's (owner, 2026-11-24).
-A link or a form addresses its action by that action's row of
-`OWNER_ACTIONS` and its target by `OWNER_TARGET_PARAMETER`; a read is a
-link or a GET form, which carries no CSRF value, and every change a POST
-form carrying it, so no secret is ever in a URL (R0-29).
+What the page holds is `owner_pages.render_owner_page`'s.
 
 ### Observable effect
 
@@ -297,19 +360,14 @@ listeners"); a connection that carried an upload is never reused. A proxy or TLS
 
 ### Enforces
 
-A create form carries a request id from `random_values.mint_identity` made
-when it is rendered (A01 rule 1); every form of an action whose
-`OWNER_ACTIONS` row is a change carries the CSRF value
-`owner_sessions.give_session_csrf` gives for the page's session, and every
-other form, a read's GET form and the sign-in form among them, none (A13
-rules 4, 5, 7); every form carries the revision or access
-version of what it rendered, or none (A04, A12 rule 3); no personal value
-or secret in a URL (R0-29); the newest backup's instant on its page (A18
-rule 1). The owner gives from the page every value the owner operations take
-from the owner (A03 rule 1, A16 rule 1, R0-84, A15); which fields an action's
-form holds, and whether the owner or the page gives each, are those
-`owner_form_fields.owner_form_fields` answers (owner, 2026-11-29). Every
-check is `operations`'.
+The page's body is the one `owner_pages.render_owner_page` renders, given
+the CSRF value `owner_sessions.give_session_csrf` gives for the page's
+session (A13 rule 5), so the page's forms, request ids, stated versions and
+labels are its (A01, A04, A12, A13, A19 rules 1 and 5); this operation adds
+the content security policy (A19 rule 2) and the session cookie (A13 rules
+1, 7). The owner gives from the page every value the owner operations take
+from the owner (A03 rule 1, A16 rule 1, R0-84, A15). Every check is
+`operations`'.
 
 ### Errors
 

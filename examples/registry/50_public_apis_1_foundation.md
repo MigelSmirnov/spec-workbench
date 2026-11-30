@@ -257,63 +257,6 @@ None; a value that is no model is answered as such.
 
 Pure; touches no record.
 
-## `public_op:owner_form_fields.owner_form_fields`
-
-### Owner
-
-`module:owner_form_fields`. The fields an owner action's form holds, each
-with its text and who gives it (M35; owner, 2026-11-29).
-
-### Callers
-
-`module:owner_interface`.
-
-### Inputs
-
-An owner action, the values a form of it carries and the owner's request.
-
-### Outputs
-
-For each row of the imported `OWNER_ACTION_FIELDS` constant whose action is
-the given one, in the table's order, the fields its owner form field names:
-one for a field without a tuple on its path, and otherwise one for each
-combination of positions of the tuples on it, in their order; none when such
-a tuple is empty or absent, whatever follows it on the path. A field
-answered whose value is absent, or absent at an earlier step of its path
-that names a field and not a tuple's positions, is answered with the empty
-text and that its value was not there. Each holds its name as the owner's form names it, its value
-as the text the owner's form reads back and whether the value was there,
-its carrier, how it is read and who gives it, and, for a field read as one
-of a closed list, the texts it may take: the members of the enumeration its
-path reaches in the models, in their declared order, none for any other
-field (owner, 2026-11-30: a page offers that pick from the field, never from
-a guess at its type). These texts are fixed when the release is made, from
-the table's rows and the models: a release in which such a field's path
-does not end at exactly one enumeration of the models is refused when it is
-made, so no call meets one and none answers such a field with no texts or
-with texts of another type.
-
-### Observable effect
-
-None.
-
-### Enforces
-
-A form offers the owner exactly the fields its action's rows name, with
-their positions written in, and no field of another action (M35, A03 rule 1,
-A16 rule 1).
-
-### Errors
-
-A present value whose shape does not fit a field's path (no fields where
-the path names one, no tuple where it names a position), or that has no
-form text, makes the whole call fail as a fault of the caller: no field is
-answered, none in part.
-
-### State impact
-
-Pure; touches no record.
-
 ## `public_op:owner_form_values.owner_form_values`
 
 ### Owner

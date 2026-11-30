@@ -220,7 +220,9 @@ rule 7).
 
 ### Steps
 
-1. **Sign in.** The sign-in form posts the credential;
+1. **Sign in.** The sign-in form, on the page
+   `capability:owner_pages.render_owner_page` renders for a request without
+   a valid session, posts the credential;
    `capability:operations.perform_owner_operation` hands it to
    `capability:owner_sessions.sign_in_owner`, which is the one owner request
    made without a session and checks only the lockout and the credential
@@ -320,9 +322,9 @@ the correction as a whole (A03), the revision (A04), the lifecycle checks.
 `module:given_values` reads and compares every given value (A02, A01 rules 1,
 6). `module:customers` answers whether a Customer may be newly named (A03 rule
 5). `module:audit_log` appends the entry `module:operations` hands it.
-`module:owner_pages`' templates write the fields each form holds (M35), the
-ones `module:owner_form_fields` gives for its action, which the template
-test checks (owner, 2026-11-30). `module:owner_form_values` reads the values
+`module:owner_pages`' templates write the fields each form holds, those the
+action's rows of M35 name, which the template test checks (owner,
+2026-11-30). `module:owner_form_values` reads the values
 a form's fields give (M29).
 
 Crossing models: the form's values enter `module:projects` as the given

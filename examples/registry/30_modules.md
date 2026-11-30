@@ -69,7 +69,7 @@ which only `store` calls, over that connection (below). The dependency direction
 models
 data_provider
 clock, random_values, given_values, upload_framing, model_fields
-runtime_settings, owner_form_fields, owner_form_values, owner_pages
+runtime_settings, owner_form_values, owner_pages
 configuration
 store_persistence
 store
@@ -711,47 +711,6 @@ model_items
 
 - kind: deep
 - hidden mechanism: the one reading of a model's declared fields that every generic walk shares
-
-## `owner_form_fields`
-
-### Owns
-
-The fields an owner action's form holds (M35, owner 2026-11-29): for an
-action and the values and request a form carries, each field the rows of
-the data provider's `OWNER_ACTION_FIELDS` name for that action, at every
-position of a tuple the values hold, with its text and who gives it. It
-owns that one walk, emitted from its `field_projection_backend` IR, and no
-rule of A03, A13, A16 or A19. Since the owner page is rendered from
-declared templates that write their forms' fields themselves (owner,
-2026-11-30), it is the reference those forms are checked against: the
-owner page's template test asks it for every form a page holds and finds
-the same fields; no module calls it when Registry serves a request.
-
-### Knows
-
-`models`, for the types its one contract names; `data_provider`, for
-`OWNER_FORM_FIELDS`, `OWNER_ACTION_FIELDS`, `OWNER_FORM_PATH_SEPARATOR` and
-`OWNER_FORM_POSITION_MARK`; `model_fields`, for `model_items`.
-
-### Must not own
-
-How a field is rendered on a page, what values a control carries, a request
-id, or any check of a value: `owner_pages`' and `operations`'.
-
-### Hides
-
-How a field's path is walked over a value and its positions written.
-
-### Candidate public capabilities
-
-```text
-owner_form_fields
-```
-
-### Depth assessment
-
-- kind: deep
-- hidden mechanism: the one walk from an action's declared fields to a form's concrete fields
 
 ## `owner_pages`
 
