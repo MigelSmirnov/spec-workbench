@@ -665,9 +665,10 @@ request text (M08) — and the import reads a file from outside.
    is not configuration (A17 rule 1).
 5. Each of those sixteen tables labels every value of its vocabulary in
    exactly one row and holds no other key, so no value the owner interface
-   shows is unlabelled, labelled twice or shown raw; each label is
-   non-empty and differs from every other label of its table, so two
-   choices the owner picks between never read alike. The labelled
+   shows is unlabelled, labelled twice or shown raw; each label, with its
+   leading and trailing spaces left out, is non-empty and differs from every
+   other label of its table so taken, so two choices the owner picks between
+   never read alike. The labelled
    vocabularies are enumerations of the models, and a stored record holds
    only a value of its enumeration, so every value a page shows has its
    row.
@@ -678,7 +679,7 @@ request text (M08) — and the import reads a file from outside.
 render(v) = escape(label_V(v)) for every stored value v of a labelled vocabulary V;
 render(v) = escape(v) for every other stored value v   -- A19-1
 no stored value is ever evaluated or executed   -- A19-2
-keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
+keys(T_V) = values(V), each key in one row, and strip(text) non-empty and distinct within T_V, for every label table T_V   -- A19-3
 ```
 
 ### Required tests
@@ -730,7 +731,9 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
    evaluated (rule 4).
    [witness: verification:registry_a19_import_values_read_as_text_not_evaluated]
 8. A19-1, A19-3: each of the sixteen label tables holds exactly one row
-   for each value of its vocabulary and no other key; for every value of
+   for each value of its vocabulary and no other key, every label of it,
+   its leading and trailing spaces left out, non-empty and unlike every
+   other so taken; for every value of
    each of the sixteen vocabularies, a page that shows it shows its label and
    not the value, and a form that sends a value of one of them — an
    object's kind, a Customer's kind or language, a project's erasure, a
