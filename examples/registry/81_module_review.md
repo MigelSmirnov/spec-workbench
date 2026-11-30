@@ -1383,6 +1383,27 @@ OwnerFormReading), PASS; the others re-hashed, their own text unchanged
 (the module order line and two flows changed). owner_form_values is emitted
 and has no packet, as owner_form_fields.
 
+## 2026-11-30: the page states versions and confirmation values; a field holds its choices
+
+The owner's browser walk of release 590b245c found every correction refused
+as stale, archive and erasure stuck at their confirmation, and the erasure
+pick offering the letters of "values" (HANDOFF_20261130.md). spec-workbench
+#229 (c47ad3f0, d34d3985) and code-factory #289. Rounds: State 5 94–95
+(T1 fixed by 5af37db2), State 7 54 (clear). Packets compared with the slices
+of 80ebcde7, the last ledger state:
+
+- models: OwnerFormFieldValue gains `choices: tuple[str, ...]`, the members
+  of the enumeration a member field's path reaches, fixed at emission. PASS.
+- data_provider: OWNER_ACTION_FIELDS gains 17 rows, all given by the page:
+  `stated_version` for 13 actions and `confirmation_value` for the 4 of
+  CONFIRMED_OWNER_ACTIONS; no row removed. PASS.
+- owner_interface: the field note picks among true and false or among the
+  field's choices, which owner_form_fields gives in their order, no longer
+  among "the members of the field's enumeration". PASS.
+- given_values, upload_framing, runtime_settings, configuration, store,
+  audit_log, service_access: only the source line numbers of their slices
+  moved; re-hashed, their own text unchanged.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
