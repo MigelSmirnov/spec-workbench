@@ -1,0 +1,220 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"public_op:service_api.serve_service_request\",\"subject\":\"classification and ownership of service-request failures\",\"kind\":\"missing_boundary_decision\",\"text\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch\",\"question\":\"Which failures from request decoding, `operations.perform_service_operation`, the store, the clock and response encoding belong to each of the three classes, and which module converts each request or store failure into a refusal?\",\"options\":[\"`service_api` converts request-decoding failures, while `operations` converts all store failures and returns refusals.\",\"`service_api` catches and converts both request-decoding and store exceptions raised by `operations`.\",\"Each provider returns a typed request/store failure and `service_api` performs the final refusal mapping; every unclassified exception propagates as a wiring fault.\"],\"default_guess\":\"Treat decoding failures as `service_api`'s request failures, require `operations` to return store failures as `internal_error`, and propagate every exception outside an explicit closed failure set.\",\"witness\":{\"initial\":\"A valid authenticated service request reaches `operations.perform_service_operation`, whose store access fails.\",\"events\":[\"Cabinet Kernel sends the request.\",\"`service_api` calls `operations.perform_service_operation`.\",\"The store reports a failure.\"],\"outcomes\":[\"`operations` converts the failure to an `internal_error` refusal and returns it to `service_api`.\",\"The store exception crosses the `operations` boundary and `service_api` catches and converts it to the same refusal.\"],\"observer\":\"Module contract tests and later generators see different ownership and required call contracts even if the HTTP response is equal.\"}},{\"unit\":\"public_op:service_api.serve_service_request\",\"subject\":\"public refusal fields for a store failure\",\"kind\":\"incomplete_failure_result\",\"text\":\"a store's as `internal_error` (A04 rule 4)\",\"question\":\"What stage, failure kind and failure path must accompany the `internal_error` code, since this surface promises every refusal's code, stage and kinds but a store failure is not assigned to any check stage?\",\"options\":[\"Declare a dedicated internal-error stage, kind and empty path.\",\"Assign the refusal to the operation stage whose store access failed and use that stage's path.\",\"Declare that `internal_error` has no ordinary failure item, expressly excepting it from the otherwise required stage-and-kinds result.\"],\"default_guess\":\"Use one dedicated internal-error refusal independent of the operation's check stages, with a fixed kind and no record-derived path.\",\"witness\":{\"initial\":\"A valid service read passes all six checks and its store read fails.\",\"events\":[\"The caller submits the read.\",\"All request and authorization checks pass.\",\"The store fails before the answer is built.\"],\"outcomes\":[\"The caller receives `internal_error` with a dedicated internal stage and no target path.\",\"The caller receives `internal_error` attributed to stage (3) or (6), with an operation-specific kind and path.\"],\"observer\":\"The service client sees different refusal bodies.\"}},{\"unit\":\"public_op:service_api.serve_service_request\",\"subject\":\"state effects when a store failure is answered as internal_error\",\"kind\":\"missing_effect_guarantee\",\"text\":\"a store's as `internal_error` (A04 rule 4)\",\"question\":\"When a write answers `internal_error` because the store failed, may its transaction nevertheless have committed, or may callers rely on the refusal meaning that no state changed?\",\"decision_owner\":\"State 2\",\"options\":[\"An `internal_error` refusal guarantees that the transaction did not commit and nothing changed.\",\"The commit outcome may be unknown; callers must read state or retry according to the operation's replay contract.\",\"Distinguish a known rollback from an indeterminate commit with separate refusal guarantees.\"],\"consequences\":[\"Rollback-only semantics give callers a simple failure guarantee but require the store boundary to resolve commit outcome before returning the refusal.\",\"An indeterminate outcome models failures around commit but makes every write's recovery and replay behaviour part of its public contract.\",\"Separate outcomes are precise but enlarge the closed refusal vocabulary and every affected client contract.\"],\"requirement\":\"Every action is atomic: it applies all its changes or none.\",\"default_guess\":\"Guarantee that an `internal_error` refusal means the transaction did not commit and no effect occurred.\",\"witness\":{\"initial\":\"A granted active project has no room named `Kitchen`; Kernel submits an add-room request with a fresh request id.\",\"events\":[\"The request passes authentication, session, project and value checks.\",\"The transaction writes the room.\",\"The store reports a failure at or immediately after commit.\",\"`service_api` answers `internal_error`.\"],\"outcomes\":[\"The transaction rolled back and listing rooms does not show `Kitchen`.\",\"The transaction committed and listing rooms shows `Kitchen` despite the refusal.\"],\"observer\":\"Kernel sees the difference on its next list-rooms call.\"}},{\"unit\":\"public_op:service_api.serve_service_request\",\"subject\":\"concrete signalling form for refusals and wiring faults\",\"kind\":\"later_layer_choice\",\"text\":\"any other exception is a wiring fault of the release, which this operation does not catch: it raises\",\"question\":\"How will State 6 represent the required distinction between answered request/store failures and an uncaught wiring fault in the operation's exact contract?\",\"decision_owner\":\"State 6\",\"options\":[\"Return a result union for answers and refusals, while wiring faults use raised exceptions.\",\"Use typed exceptions for request and store failures that `service_api` converts, with all other exceptions propagating.\",\"Use a provider result union internally and a transport result union externally, reserving exceptions only for wiring faults.\"],\"consequences\":[\"A result union makes expected failures explicit but requires every caller to branch on it.\",\"Typed expected exceptions simplify some provider signatures but make the caught exception set part of the exact contract.\",\"Two result layers preserve module separation but add conversion types and boilerplate.\"],\"requirement\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written (`instance_lifecycle`).\",\"default_guess\":\"Use explicit answer/refusal result variants and reserve raised exceptions for wiring faults.\"},{\"unit\":\"public_op:owner_interface.serve_owner_request\",\"subject\":\"classification and ownership of owner-request failures\",\"kind\":\"missing_boundary_decision\",\"text\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch\",\"question\":\"Which failures from form or upload-head reading, session access, `operations.perform_owner_operation`, page rendering, cookie construction and the store belong to each class, and which module converts each request or store failure into a refusal?\",\"options\":[\"`owner_interface` converts transport-reading failures, while `operations` converts all store failures and returns refusals.\",\"`owner_interface` catches and converts both request-reading and store exceptions raised by its providers.\",\"Each provider returns a typed request/store failure and `owner_interface` performs the final refusal mapping; every unclassified exception propagates as a wiring fault.\"],\"default_guess\":\"Treat form and upload-head failures as request failures represented in the request handed to `operations`, require `operations` to return store failures as `internal_error`, and propagate failures from rendering or response construction unless explicitly classified.\",\"witness\":{\"initial\":\"A valid owner request reaches `operations.perform_owner_operation`, whose store access fails.\",\"events\":[\"The browser submits the request.\",\"`owner_interface` calls `operations.perform_owner_operation`.\",\"The store reports a failure.\"],\"outcomes\":[\"`operations` converts the failure to an `internal_error` refusal for `owner_interface` to render.\",\"The store exception crosses the `operations` boundary and `owner_interface` catches it, constructs the refusal and renders it.\"],\"observer\":\"Module contract tests and later generators see different ownership and required imports even if the rendered page is equal.\"}},{\"unit\":\"public_op:owner_interface.serve_owner_request\",\"subject\":\"public refusal fields and page content for a store failure\",\"kind\":\"incomplete_failure_result\",\"text\":\"a store's as `internal_error` (A04 rule 4)\",\"question\":\"What stage, failure kind and failure path must the `internal_error` refusal carry, and what operation/request context must be supplied to `owner_pages.render_owner_page` for that refusal?\",\"options\":[\"Declare one dedicated internal-error stage and kind with no target path, rendered by a common error page.\",\"Assign the failure to the operation stage whose store access failed and render the ordinary operation page with that refusal.\",\"Declare a special internal-error result outside the ordinary refusal-item contract and give it its own page.\"],\"default_guess\":\"Use a common internal-error refusal with a fixed stage and kind, no record-derived path, and a common owner error page.\",\"witness\":{\"initial\":\"A valid owner read passes its checks and its store read fails.\",\"events\":[\"The browser submits the request.\",\"The owner session and CSRF checks pass where applicable.\",\"The store fails before an operation answer is built.\",\"`owner_interface` renders the refusal.\"],\"outcomes\":[\"The browser receives a common internal-error page with a fixed refusal stage and kind.\",\"The browser receives the requested operation's page with an operation-specific stage, kind and path.\"],\"observer\":\"The owner sees different page content and refusal details.\"}},{\"unit\":\"public_op:owner_interface.serve_owner_request\",\"subject\":\"state effects when an owner write receives internal_error\",\"kind\":\"missing_effect_guarantee\",\"text\":\"a store's as `internal_error` (A04 rule 4)\",\"question\":\"When an owner write is rendered as `internal_error` because the store failed, may its transaction nevertheless have committed, or may the owner rely on the refusal meaning that nothing changed?\",\"decision_owner\":\"State 2\",\"options\":[\"An `internal_error` refusal guarantees rollback and no state change.\",\"The commit outcome may be unknown; the next page must reread state before the owner retries.\",\"Distinguish known rollback from indeterminate commit with separate refusal guarantees.\"],\"consequences\":[\"Rollback-only semantics make the rendered refusal reliable but require the persistence boundary to resolve commit outcome.\",\"An indeterminate outcome avoids an impossible guarantee around some commit failures but requires recovery guidance for every owner action.\",\"Separate outcomes are precise but enlarge the refusal vocabulary, page variants and tests.\"],\"requirement\":\"Every action is atomic: it applies all its changes or none.\",\"default_guess\":\"Guarantee that an `internal_error` refusal means the transaction did not commit and no state changed.\",\"witness\":{\"initial\":\"The owner submits an add-room form for an active project with a fresh request id.\",\"events\":[\"The session, CSRF, project and value checks pass.\",\"The transaction writes the room.\",\"The store reports a failure at or immediately after commit.\",\"The interface renders an `internal_error` page.\"],\"outcomes\":[\"The transaction rolled back and the project card does not contain the room.\",\"The transaction committed and the next project card contains the room despite the refusal page.\"],\"observer\":\"The owner sees the difference on the next project-card page.\"}},{\"unit\":\"public_op:owner_interface.serve_owner_request\",\"subject\":\"concrete signalling form for refusals and wiring faults\",\"kind\":\"later_layer_choice\",\"text\":\"any other exception is a wiring fault of the release, which this operation does not catch: it raises\",\"question\":\"How will State 6 represent answered request/store failures versus an uncaught wiring fault across `owner_interface`, `operations`, `owner_pages`, `owner_sessions` and `upload_framing`?\",\"decision_owner\":\"State 6\",\"options\":[\"Providers return typed result variants for expected failures; only wiring faults raise.\",\"Providers raise a closed set of expected exceptions that `owner_interface` converts to refusals; every other exception propagates.\",\"Use result variants for operation failures, explicit unread-request values for parsing failures and exceptions only for wiring faults.\"],\"consequences\":[\"Uniform result variants make expected failures explicit but add branching to every provider call.\",\"Typed expected exceptions make the caught set part of the exact signature and risk accidental over-catching.\",\"Separate unread-request values preserve the existing handoff to ordinary checks but require an explicit model and conversion contract.\"],\"requirement\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written (`instance_lifecycle`).\",\"default_guess\":\"Use result variants for operation failures, an explicit unread-request representation for parsing failures and raised exceptions only for wiring faults.\"}]}",
+ "set_aside": [
+  {
+   "unit": "public_op:service_api.serve_service_request",
+   "subject": "classification and ownership of service-request failures",
+   "kind": "missing_boundary_decision",
+   "text": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch",
+   "question": "Which failures from request decoding, `operations.perform_service_operation`, the store, the clock and response encoding belong to each of the three classes, and which module converts each request or store failure into a refusal?",
+   "options": [
+    "`service_api` converts request-decoding failures, while `operations` converts all store failures and returns refusals.",
+    "`service_api` catches and converts both request-decoding and store exceptions raised by `operations`.",
+    "Each provider returns a typed request/store failure and `service_api` performs the final refusal mapping; every unclassified exception propagates as a wiring fault."
+   ],
+   "default_guess": "Treat decoding failures as `service_api`'s request failures, require `operations` to return store failures as `internal_error`, and propagate every exception outside an explicit closed failure set.",
+   "witness": {
+    "initial": "A valid authenticated service request reaches `operations.perform_service_operation`, whose store access fails.",
+    "events": [
+     "Cabinet Kernel sends the request.",
+     "`service_api` calls `operations.perform_service_operation`.",
+     "The store reports a failure."
+    ],
+    "outcomes": [
+     "`operations` converts the failure to an `internal_error` refusal and returns it to `service_api`.",
+     "The store exception crosses the `operations` boundary and `service_api` catches and converts it to the same refusal."
+    ],
+    "observer": "Module contract tests and later generators see different ownership and required call contracts even if the HTTP response is equal."
+   }
+  },
+  {
+   "unit": "public_op:service_api.serve_service_request",
+   "subject": "public refusal fields for a store failure",
+   "kind": "incomplete_failure_result",
+   "text": "a store's as `internal_error` (A04 rule 4)",
+   "question": "What stage, failure kind and failure path must accompany the `internal_error` code, since this surface promises every refusal's code, stage and kinds but a store failure is not assigned to any check stage?",
+   "options": [
+    "Declare a dedicated internal-error stage, kind and empty path.",
+    "Assign the refusal to the operation stage whose store access failed and use that stage's path.",
+    "Declare that `internal_error` has no ordinary failure item, expressly excepting it from the otherwise required stage-and-kinds result."
+   ],
+   "default_guess": "Use one dedicated internal-error refusal independent of the operation's check stages, with a fixed kind and no record-derived path.",
+   "witness": {
+    "initial": "A valid service read passes all six checks and its store read fails.",
+    "events": [
+     "The caller submits the read.",
+     "All request and authorization checks pass.",
+     "The store fails before the answer is built."
+    ],
+    "outcomes": [
+     "The caller receives `internal_error` with a dedicated internal stage and no target path.",
+     "The caller receives `internal_error` attributed to stage (3) or (6), with an operation-specific kind and path."
+    ],
+    "observer": "The service client sees different refusal bodies."
+   }
+  },
+  {
+   "unit": "public_op:service_api.serve_service_request",
+   "subject": "state effects when a store failure is answered as internal_error",
+   "kind": "missing_effect_guarantee",
+   "text": "a store's as `internal_error` (A04 rule 4)",
+   "question": "When a write answers `internal_error` because the store failed, may its transaction nevertheless have committed, or may callers rely on the refusal meaning that no state changed?",
+   "decision_owner": "State 2",
+   "options": [
+    "An `internal_error` refusal guarantees that the transaction did not commit and nothing changed.",
+    "The commit outcome may be unknown; callers must read state or retry according to the operation's replay contract.",
+    "Distinguish a known rollback from an indeterminate commit with separate refusal guarantees."
+   ],
+   "consequences": [
+    "Rollback-only semantics give callers a simple failure guarantee but require the store boundary to resolve commit outcome before returning the refusal.",
+    "An indeterminate outcome models failures around commit but makes every write's recovery and replay behaviour part of its public contract.",
+    "Separate outcomes are precise but enlarge the closed refusal vocabulary and every affected client contract."
+   ],
+   "requirement": "Every action is atomic: it applies all its changes or none.",
+   "default_guess": "Guarantee that an `internal_error` refusal means the transaction did not commit and no effect occurred.",
+   "witness": {
+    "initial": "A granted active project has no room named `Kitchen`; Kernel submits an add-room request with a fresh request id.",
+    "events": [
+     "The request passes authentication, session, project and value checks.",
+     "The transaction writes the room.",
+     "The store reports a failure at or immediately after commit.",
+     "`service_api` answers `internal_error`."
+    ],
+    "outcomes": [
+     "The transaction rolled back and listing rooms does not show `Kitchen`.",
+     "The transaction committed and listing rooms shows `Kitchen` despite the refusal."
+    ],
+    "observer": "Kernel sees the difference on its next list-rooms call."
+   }
+  },
+  {
+   "unit": "public_op:service_api.serve_service_request",
+   "subject": "concrete signalling form for refusals and wiring faults",
+   "kind": "later_layer_choice",
+   "text": "any other exception is a wiring fault of the release, which this operation does not catch: it raises",
+   "question": "How will State 6 represent the required distinction between answered request/store failures and an uncaught wiring fault in the operation's exact contract?",
+   "decision_owner": "State 6",
+   "options": [
+    "Return a result union for answers and refusals, while wiring faults use raised exceptions.",
+    "Use typed exceptions for request and store failures that `service_api` converts, with all other exceptions propagating.",
+    "Use a provider result union internally and a transport result union externally, reserving exceptions only for wiring faults."
+   ],
+   "consequences": [
+    "A result union makes expected failures explicit but requires every caller to branch on it.",
+    "Typed expected exceptions simplify some provider signatures but make the caught exception set part of the exact contract.",
+    "Two result layers preserve module separation but add conversion types and boilerplate."
+   ],
+   "requirement": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written (`instance_lifecycle`).",
+   "default_guess": "Use explicit answer/refusal result variants and reserve raised exceptions for wiring faults."
+  },
+  {
+   "unit": "public_op:owner_interface.serve_owner_request",
+   "subject": "classification and ownership of owner-request failures",
+   "kind": "missing_boundary_decision",
+   "text": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch",
+   "question": "Which failures from form or upload-head reading, session access, `operations.perform_owner_operation`, page rendering, cookie construction and the store belong to each class, and which module converts each request or store failure into a refusal?",
+   "options": [
+    "`owner_interface` converts transport-reading failures, while `operations` converts all store failures and returns refusals.",
+    "`owner_interface` catches and converts both request-reading and store exceptions raised by its providers.",
+    "Each provider returns a typed request/store failure and `owner_interface` performs the final refusal mapping; every unclassified exception propagates as a wiring fault."
+   ],
+   "default_guess": "Treat form and upload-head failures as request failures represented in the request handed to `operations`, require `operations` to return store failures as `internal_error`, and propagate failures from rendering or response construction unless explicitly classified.",
+   "witness": {
+    "initial": "A valid owner request reaches `operations.perform_owner_operation`, whose store access fails.",
+    "events": [
+     "The browser submits the request.",
+     "`owner_interface` calls `operations.perform_owner_operation`.",
+     "The store reports a failure."
+    ],
+    "outcomes": [
+     "`operations` converts the failure to an `internal_error` refusal for `owner_interface` to render.",
+     "The store exception crosses the `operations` boundary and `owner_interface` catches it, constructs the refusal and renders it."
+    ],
+    "observer": "Module contract tests and later generators see different ownership and required imports even if the rendered page is equal."
+   }
+  },
+  {
+   "unit": "public_op:owner_interface.serve_owner_request",
+   "subject": "public refusal fields and page content for a store failure",
+   "kind": "incomplete_failure_result",
+   "text": "a store's as `internal_error` (A04 rule 4)",
+   "question": "What stage, failure kind and failure path must the `internal_error` refusal carry, and what operation/request context must be supplied to `owner_pages.render_owner_page` for that refusal?",
+   "options": [
+    "Declare one dedicated internal-error stage and kind with no target path, rendered by a common error page.",
+    "Assign the failure to the operation stage whose store access failed and render the ordinary operation page with that refusal.",
+    "Declare a special internal-error result outside the ordinary refusal-item contract and give it its own page."
+   ],
+   "default_guess": "Use a common internal-error refusal with a fixed stage and kind, no record-derived path, and a common owner error page.",
+   "witness": {
+    "initial": "A valid owner read passes its checks and its store read fails.",
+    "events": [
+     "The browser submits the request.",
+     "The owner session and CSRF checks pass where applicable.",
+     "The store fails before an operation answer is built.",
+     "`owner_interface` renders the refusal."
+    ],
+    "outcomes": [
+     "The browser receives a common internal-error page with a fixed refusal stage and kind.",
+     "The browser receives the requested operation's page with an operation-specific stage, kind and path."
+    ],
+    "observer": "The owner sees different page content and refusal details."
+   }
+  },
+  {
+   "unit": "public_op:owner_interface.serve_owner_request",
+   "subject": "state effects when an owner write receives internal_error",
+   "kind": "missing_effect_guarantee",
+   "text": "a store's as `internal_error` (A04 rule 4)",
+   "question": "When an owner write is rendered as `internal_error` because the store failed, may its transaction nevertheless have committed, or may the owner rely on the refusal meaning that nothing changed?",
+   "decision_owner": "State 2",
+   "options": [
+    "An `internal_error` refusal guarantees rollback and no state change.",
+    "The commit outcome may be unknown; the next page must reread state before the owner retries.",
+    "Distinguish known rollback from indeterminate commit with separate refusal guarantees."
+   ],
+   "consequences": [
+    "Rollback-only semantics make the rendered refusal reliable but require the persistence boundary to resolve commit outcome.",
+    "An indeterminate outcome avoids an impossible guarantee around some commit failures but requires recovery guidance for every owner action.",
+    "Separate outcomes are precise but enlarge the refusal vocabulary, page variants and tests."
+   ],
+   "requirement": "Every action is atomic: it applies all its changes or none.",
+   "default_guess": "Guarantee that an `internal_error` refusal means the transaction did not commit and no state changed.",
+   "witness": {
+    "initial": "The owner submits an add-room form for an active project with a fresh request id.",
+    "events": [
+     "The session, CSRF, project and value checks pass.",
+     "The transaction writes the room.",
+     "The store reports a failure at or immediately after commit.",
+     "The interface renders an `internal_error` page."
+    ],
+    "outcomes": [
+     "The transaction rolled back and the project card does not contain the room.",
+     "The transaction committed and the next project card contains the room despite the refusal page."
+    ],
+    "observer": "The owner sees the difference on the next project-card page."
+   }
+  },
+  {
+   "unit": "public_op:owner_interface.serve_owner_request",
+   "subject": "concrete signalling form for refusals and wiring faults",
+   "kind": "later_layer_choice",
+   "text": "any other exception is a wiring fault of the release, which this operation does not catch: it raises",
+   "question": "How will State 6 represent answered request/store failures versus an uncaught wiring fault across `owner_interface`, `operations`, `owner_pages`, `owner_sessions` and `upload_framing`?",
+   "decision_owner": "State 6",
+   "options": [
+    "Providers return typed result variants for expected failures; only wiring faults raise.",
+    "Providers raise a closed set of expected exceptions that `owner_interface` converts to refusals; every other exception propagates.",
+    "Use result variants for operation failures, explicit unread-request values for parsing failures and exceptions only for wiring faults."
+   ],
+   "consequences": [
+    "Uniform result variants make expected failures explicit but add branching to every provider call.",
+    "Typed expected exceptions make the caught set part of the exact signature and risk accidental over-catching.",
+    "Separate unread-request values preserve the existing handoff to ordinary checks but require an explicit model and conversion contract."
+   ],
+   "requirement": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written (`instance_lifecycle`).",
+   "default_guess": "Use result variants for operation failures, an explicit unread-request representation for parsing failures and raised exceptions only for wiring faults."
+  }
+ ]
+}

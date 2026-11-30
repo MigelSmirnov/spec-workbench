@@ -1,0 +1,196 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`",
+   "subject": "service_api failure classification",
+   "kind": "missing_boundary_decision",
+   "text": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release",
+   "question": "Which failures reaching `serve_service_request` are request failures, which are store failures, and which are wiring faults, and which module must classify them before returning or raising?",
+   "options": [
+    "`operations` returns a refusal for every named request failure and a distinguished store-failure result; `service_api` raises only for all other failures.",
+    "`operations` returns request refusals but may raise store exceptions, which `service_api` must translate to `internal_error`.",
+    "Every dependency exposes typed request, store and wiring failures, and `service_api` classifies them.",
+    "Classify any exception originating below `store` as a store failure and every other exception as a wiring fault."
+   ],
+   "default_guess": "Require `operations` to return every request refusal and `internal_error` for every expected store failure; `service_api` raises only for an explicitly distinguished wiring fault.",
+   "witness": {
+    "initial": "A valid service request reaches `operations`, and the store cannot complete its transaction.",
+    "events": [
+     "`module:operations` invokes the store and receives a store-originated exception not otherwise typed by the public contracts.",
+     "`module:service_api` must decide whether to translate it or raise it."
+    ],
+    "outcomes": [
+     "The exception is treated as the store's failure, so the caller receives an `internal_error` response with the required status and headers.",
+     "The exception is treated as an unrecognised exception, so the listener closes the connection without a response."
+    ],
+    "observer": "The service client sees either an HTTP 500 response or a connection close with no response."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`",
+   "subject": "service operation effect when response construction faults",
+   "kind": "missing_effect_guarantee",
+   "text": "So this output is owed for every request but one met by such a fault.",
+   "question": "If `operations.perform_service_operation` has accepted and committed a change, but a wiring fault occurs while `service_api` constructs the response, must the accepted change remain committed, or must the call leave no effect because no response was written?",
+   "options": [
+    "The delegated operation's committed effect remains; a retry follows that operation's replay contract.",
+    "The enclosing service request is atomic through response construction, so the effect is rolled back when no response is written.",
+    "The result depends on whether the fault occurred before or after the operation committed, and the public contract states that boundary."
+   ],
+   "default_guess": "The effect remains once `operations` commits; response construction cannot undo it, and retries use the operation's replay rules.",
+   "witness": {
+    "initial": "A valid publish request has a new request id and passes every operation check.",
+    "events": [
+     "`operations.perform_service_operation` stores the new pointer and commits.",
+     "`service_api` encounters a wiring fault before returning the HTTP response.",
+     "The client retries because it received no response."
+    ],
+    "outcomes": [
+     "The first pointer remains, and the retry returns it under the publish replay contract.",
+     "The first change is rolled back with the failed exchange, and the retry creates the pointer for the first time."
+    ],
+    "observer": "The client and later artifact readers observe whether a pointer existed between the failed exchange and its retry."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`",
+   "subject": "service_api wiring-fault signal",
+   "kind": "later_layer_choice",
+   "text": "which this operation does not catch: it raises",
+   "question": "What exact contract form represents the raised wiring fault to `instance_lifecycle`?",
+   "decision_owner": "State 6",
+   "options": [
+    "A dedicated wiring-fault exception type.",
+    "A declared exception family shared by both HTTP surfaces.",
+    "An error variant that the listener converts into the required no-response close.",
+    "An unrestricted implementation exception constrained only by Factory checks."
+   ],
+   "consequences": [
+    "A dedicated type makes the boundary explicit but adds a shared contract symbol.",
+    "A shared family keeps both surfaces uniform but broadens their common dependency.",
+    "An error variant avoids language exception coupling but makes the listener inspect a returned result.",
+    "An unrestricted exception minimizes contract structure but makes accidental request or store exceptions indistinguishable from wiring faults."
+   ],
+   "requirement": "any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written",
+   "default_guess": "Declare one shared wiring-fault exception type for both surfaces."
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`",
+   "subject": "service response write boundary",
+   "kind": "later_layer_choice",
+   "text": "the listener closes the connection with no response written",
+   "question": "How will generation ensure that a wiring fault cannot occur after any response bytes have been written?",
+   "decision_owner": "generation",
+   "options": [
+    "Construct and serialize the complete response before returning it to the listener.",
+    "Have the listener buffer the complete response before its first socket write.",
+    "Use a response writer whose pre-write phase may fail and whose write phase cannot invoke surface code."
+   ],
+   "consequences": [
+    "Complete construction in the surface makes the no-write boundary simple but may allocate the whole response there.",
+    "Listener buffering centralizes the guarantee but adds memory use to both surfaces.",
+    "A split writer can reduce copying but requires a precisely checked phase boundary."
+   ],
+   "requirement": "the listener closes the connection with no response written",
+   "default_guess": "Return a fully constructed and serialized response to the listener before any socket write."
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`",
+   "subject": "owner_interface failure classification",
+   "kind": "missing_boundary_decision",
+   "text": "Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release",
+   "question": "Which failures reaching `serve_owner_request` are request failures, which are store failures, and which are wiring faults, and which module must classify failures from request reading, `operations`, `owner_pages` and session-cookie construction?",
+   "options": [
+    "Request-reading and operation failures are returned as refusals, store failures as `internal_error`, and rendering or assembly failures are wiring faults.",
+    "Every dependency exposes typed request, store and wiring failures, and `owner_interface` classifies them.",
+    "`operations` must return every request and store failure already translated; any exception from any dependency is a wiring fault.",
+    "Classify failures by the module where they originate, with all `store` failures translated and every other exception treated as wiring."
+   ],
+   "default_guess": "Require request-reading code and `operations` to return named refusals, require expected store failures to arrive as `internal_error`, and treat only explicitly distinguished page or transport assembly defects as wiring faults.",
+   "witness": {
+    "initial": "A valid owner request reaches an operation that needs the store, and the store cannot complete it.",
+    "events": [
+     "The store reports failure through an exception whose category is not fixed by the public contracts.",
+     "`owner_interface` must either render an `internal_error` refusal page or let the exception reach the listener."
+    ],
+    "outcomes": [
+     "The browser receives an `internal_error` page with the required status and security headers.",
+     "The connection closes without a response because the exception is treated as a wiring fault."
+    ],
+    "observer": "The owner sees either a rendered error page or a browser network failure."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`",
+   "subject": "owner operation and session effects when page construction faults",
+   "kind": "missing_effect_guarantee",
+   "text": "So this output is owed for every request but one met by such a fault.",
+   "question": "If the owner operation or sign-in has already changed store or session state, but a wiring fault occurs before the page and cookie are written, which effects must remain and which, if any, must be undone?",
+   "options": [
+    "Every effect already accepted by `operations` or `owner_sessions` remains; the missing response does not roll it back.",
+    "The whole owner exchange, including store and owner-session effects, is rolled back when no response is written.",
+    "Durable operation effects remain, but newly created or changed owner-session state is undone when its cookie or page cannot be delivered.",
+    "The public result depends on the named commit point, which State 5 must state."
+   ],
+   "default_guess": "Retain every accepted durable effect and any session state already created; retries follow the relevant operation or sign-in rules.",
+   "witness": {
+    "initial": "The owner submits a valid confirmed change in a valid session.",
+    "events": [
+     "`operations.perform_owner_operation` commits the change.",
+     "`owner_pages.render_owner_page` or response assembly raises a wiring fault before the listener writes anything.",
+     "The owner reloads the card after reconnecting."
+    ],
+    "outcomes": [
+     "The committed change is present despite the missing response.",
+     "The change was rolled back because the owner exchange produced no response."
+    ],
+    "observer": "The owner sees different record state after reconnecting."
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`",
+   "subject": "owner_interface wiring-fault signal",
+   "kind": "later_layer_choice",
+   "text": "which this operation does not catch: it raises",
+   "question": "What exact contract form represents the raised wiring fault to `instance_lifecycle`?",
+   "decision_owner": "State 6",
+   "options": [
+    "A dedicated wiring-fault exception type.",
+    "A declared exception family shared by both HTTP surfaces.",
+    "An error variant that the listener converts into the required no-response close.",
+    "An unrestricted implementation exception constrained only by Factory checks."
+   ],
+   "consequences": [
+    "A dedicated type makes the boundary explicit but adds a shared contract symbol.",
+    "A shared family keeps both surfaces uniform but broadens their common dependency.",
+    "An error variant avoids language exception coupling but makes the listener inspect a returned result.",
+    "An unrestricted exception minimizes contract structure but can misclassify request-reading, store or rendering failures."
+   ],
+   "requirement": "any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written",
+   "default_guess": "Declare the same shared wiring-fault exception type used by the service API."
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`",
+   "subject": "owner response write boundary",
+   "kind": "later_layer_choice",
+   "text": "the listener closes the connection with no response written",
+   "question": "How will generation ensure that rendering the HTML page, building security headers and constructing the session cookie all finish before any response byte is written?",
+   "decision_owner": "generation",
+   "options": [
+    "Build the complete `HttpResponse`, including body, headers and cookie, before returning to the listener.",
+    "Have the listener buffer the complete response before its first socket write.",
+    "Use a two-phase writer whose preparation may fail but whose write phase invokes no owner-interface code."
+   ],
+   "consequences": [
+    "Complete construction in `owner_interface` gives a clear boundary but holds the whole page in memory.",
+    "Listener buffering centralizes the rule but duplicates buffering for already complete responses.",
+    "A two-phase writer can reduce copying but needs a Factory-checked boundary preventing late rendering or cookie failures."
+   ],
+   "requirement": "the listener closes the connection with no response written",
+   "default_guess": "Build the complete page response, headers and cookie before the listener performs its first write."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`\",\"subject\":\"service_api failure classification\",\"kind\":\"missing_boundary_decision\",\"text\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release\",\"question\":\"Which failures reaching `serve_service_request` are request failures, which are store failures, and which are wiring faults, and which module must classify them before returning or raising?\",\"options\":[\"`operations` returns a refusal for every named request failure and a distinguished store-failure result; `service_api` raises only for all other failures.\",\"`operations` returns request refusals but may raise store exceptions, which `service_api` must translate to `internal_error`.\",\"Every dependency exposes typed request, store and wiring failures, and `service_api` classifies them.\",\"Classify any exception originating below `store` as a store failure and every other exception as a wiring fault.\"],\"default_guess\":\"Require `operations` to return every request refusal and `internal_error` for every expected store failure; `service_api` raises only for an explicitly distinguished wiring fault.\",\"witness\":{\"initial\":\"A valid service request reaches `operations`, and the store cannot complete its transaction.\",\"events\":[\"`module:operations` invokes the store and receives a store-originated exception not otherwise typed by the public contracts.\",\"`module:service_api` must decide whether to translate it or raise it.\"],\"outcomes\":[\"The exception is treated as the store's failure, so the caller receives an `internal_error` response with the required status and headers.\",\"The exception is treated as an unrecognised exception, so the listener closes the connection without a response.\"],\"observer\":\"The service client sees either an HTTP 500 response or a connection close with no response.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`\",\"subject\":\"service operation effect when response construction faults\",\"kind\":\"missing_effect_guarantee\",\"text\":\"So this output is owed for every request but one met by such a fault.\",\"question\":\"If `operations.perform_service_operation` has accepted and committed a change, but a wiring fault occurs while `service_api` constructs the response, must the accepted change remain committed, or must the call leave no effect because no response was written?\",\"options\":[\"The delegated operation's committed effect remains; a retry follows that operation's replay contract.\",\"The enclosing service request is atomic through response construction, so the effect is rolled back when no response is written.\",\"The result depends on whether the fault occurred before or after the operation committed, and the public contract states that boundary.\"],\"default_guess\":\"The effect remains once `operations` commits; response construction cannot undo it, and retries use the operation's replay rules.\",\"witness\":{\"initial\":\"A valid publish request has a new request id and passes every operation check.\",\"events\":[\"`operations.perform_service_operation` stores the new pointer and commits.\",\"`service_api` encounters a wiring fault before returning the HTTP response.\",\"The client retries because it received no response.\"],\"outcomes\":[\"The first pointer remains, and the retry returns it under the publish replay contract.\",\"The first change is rolled back with the failed exchange, and the retry creates the pointer for the first time.\"],\"observer\":\"The client and later artifact readers observe whether a pointer existed between the failed exchange and its retry.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`\",\"subject\":\"service_api wiring-fault signal\",\"kind\":\"later_layer_choice\",\"text\":\"which this operation does not catch: it raises\",\"question\":\"What exact contract form represents the raised wiring fault to `instance_lifecycle`?\",\"decision_owner\":\"State 6\",\"options\":[\"A dedicated wiring-fault exception type.\",\"A declared exception family shared by both HTTP surfaces.\",\"An error variant that the listener converts into the required no-response close.\",\"An unrestricted implementation exception constrained only by Factory checks.\"],\"consequences\":[\"A dedicated type makes the boundary explicit but adds a shared contract symbol.\",\"A shared family keeps both surfaces uniform but broadens their common dependency.\",\"An error variant avoids language exception coupling but makes the listener inspect a returned result.\",\"An unrestricted exception minimizes contract structure but makes accidental request or store exceptions indistinguishable from wiring faults.\"],\"requirement\":\"any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written\",\"default_guess\":\"Declare one shared wiring-fault exception type for both surfaces.\"},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:service_api.serve_service_request`\",\"subject\":\"service response write boundary\",\"kind\":\"later_layer_choice\",\"text\":\"the listener closes the connection with no response written\",\"question\":\"How will generation ensure that a wiring fault cannot occur after any response bytes have been written?\",\"decision_owner\":\"generation\",\"options\":[\"Construct and serialize the complete response before returning it to the listener.\",\"Have the listener buffer the complete response before its first socket write.\",\"Use a response writer whose pre-write phase may fail and whose write phase cannot invoke surface code.\"],\"consequences\":[\"Complete construction in the surface makes the no-write boundary simple but may allocate the whole response there.\",\"Listener buffering centralizes the guarantee but adds memory use to both surfaces.\",\"A split writer can reduce copying but requires a precisely checked phase boundary.\"],\"requirement\":\"the listener closes the connection with no response written\",\"default_guess\":\"Return a fully constructed and serialized response to the listener before any socket write.\"},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`\",\"subject\":\"owner_interface failure classification\",\"kind\":\"missing_boundary_decision\",\"text\":\"Every failure the design names is answered by it — a request's as its refusal, a store's as `internal_error` (A04 rule 4); any other exception is a wiring fault of the release\",\"question\":\"Which failures reaching `serve_owner_request` are request failures, which are store failures, and which are wiring faults, and which module must classify failures from request reading, `operations`, `owner_pages` and session-cookie construction?\",\"options\":[\"Request-reading and operation failures are returned as refusals, store failures as `internal_error`, and rendering or assembly failures are wiring faults.\",\"Every dependency exposes typed request, store and wiring failures, and `owner_interface` classifies them.\",\"`operations` must return every request and store failure already translated; any exception from any dependency is a wiring fault.\",\"Classify failures by the module where they originate, with all `store` failures translated and every other exception treated as wiring.\"],\"default_guess\":\"Require request-reading code and `operations` to return named refusals, require expected store failures to arrive as `internal_error`, and treat only explicitly distinguished page or transport assembly defects as wiring faults.\",\"witness\":{\"initial\":\"A valid owner request reaches an operation that needs the store, and the store cannot complete it.\",\"events\":[\"The store reports failure through an exception whose category is not fixed by the public contracts.\",\"`owner_interface` must either render an `internal_error` refusal page or let the exception reach the listener.\"],\"outcomes\":[\"The browser receives an `internal_error` page with the required status and security headers.\",\"The connection closes without a response because the exception is treated as a wiring fault.\"],\"observer\":\"The owner sees either a rendered error page or a browser network failure.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`\",\"subject\":\"owner operation and session effects when page construction faults\",\"kind\":\"missing_effect_guarantee\",\"text\":\"So this output is owed for every request but one met by such a fault.\",\"question\":\"If the owner operation or sign-in has already changed store or session state, but a wiring fault occurs before the page and cookie are written, which effects must remain and which, if any, must be undone?\",\"options\":[\"Every effect already accepted by `operations` or `owner_sessions` remains; the missing response does not roll it back.\",\"The whole owner exchange, including store and owner-session effects, is rolled back when no response is written.\",\"Durable operation effects remain, but newly created or changed owner-session state is undone when its cookie or page cannot be delivered.\",\"The public result depends on the named commit point, which State 5 must state.\"],\"default_guess\":\"Retain every accepted durable effect and any session state already created; retries follow the relevant operation or sign-in rules.\",\"witness\":{\"initial\":\"The owner submits a valid confirmed change in a valid session.\",\"events\":[\"`operations.perform_owner_operation` commits the change.\",\"`owner_pages.render_owner_page` or response assembly raises a wiring fault before the listener writes anything.\",\"The owner reloads the card after reconnecting.\"],\"outcomes\":[\"The committed change is present despite the missing response.\",\"The change was rolled back because the owner exchange produced no response.\"],\"observer\":\"The owner sees different record state after reconnecting.\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`\",\"subject\":\"owner_interface wiring-fault signal\",\"kind\":\"later_layer_choice\",\"text\":\"which this operation does not catch: it raises\",\"question\":\"What exact contract form represents the raised wiring fault to `instance_lifecycle`?\",\"decision_owner\":\"State 6\",\"options\":[\"A dedicated wiring-fault exception type.\",\"A declared exception family shared by both HTTP surfaces.\",\"An error variant that the listener converts into the required no-response close.\",\"An unrestricted implementation exception constrained only by Factory checks.\"],\"consequences\":[\"A dedicated type makes the boundary explicit but adds a shared contract symbol.\",\"A shared family keeps both surfaces uniform but broadens their common dependency.\",\"An error variant avoids language exception coupling but makes the listener inspect a returned result.\",\"An unrestricted exception minimizes contract structure but can misclassify request-reading, store or rendering failures.\"],\"requirement\":\"any other exception is a wiring fault of the release, which this operation does not catch: it raises, and the listener closes the connection with no response written\",\"default_guess\":\"Declare the same shared wiring-fault exception type used by the service API.\"},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`\",\"subject\":\"owner response write boundary\",\"kind\":\"later_layer_choice\",\"text\":\"the listener closes the connection with no response written\",\"question\":\"How will generation ensure that rendering the HTML page, building security headers and constructing the session cookie all finish before any response byte is written?\",\"decision_owner\":\"generation\",\"options\":[\"Build the complete `HttpResponse`, including body, headers and cookie, before returning to the listener.\",\"Have the listener buffer the complete response before its first socket write.\",\"Use a two-phase writer whose preparation may fail but whose write phase invokes no owner-interface code.\"],\"consequences\":[\"Complete construction in `owner_interface` gives a clear boundary but holds the whole page in memory.\",\"Listener buffering centralizes the rule but duplicates buffering for already complete responses.\",\"A two-phase writer can reduce copying but needs a Factory-checked boundary preventing late rendering or cookie failures.\"],\"requirement\":\"the listener closes the connection with no response written\",\"default_guess\":\"Build the complete page response, headers and cookie before the listener performs its first write.\"}]}",
+ "set_aside": []
+}
