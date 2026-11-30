@@ -1416,6 +1416,29 @@ revision, a SessionAccess's access_version, a step's shown_version) and a
 step's confirmation_value, None otherwise; this carries out A04, A12 and
 the addressing note. State 7 round-55 clear. owner_interface re-read: PASS.
 
+## 2026-11-30: the owner page from declared templates
+
+The owner page is rendered by `owner_pages`, emitted from the templates of
+`70_html_pages_closure.json` (python_html_pages_v1 v2, which also holds
+every form and link against OWNER_ACTIONS, OWNER_ACTION_FIELDS,
+OWNER_ACTION_CONTROLS, CONFIRMED_OWNER_ACTIONS and
+OWNER_NAVIGATION_ACTIONS at emission); `owner_form_fields`,
+`_read_form_path`, `_write_form_path`, M31 and PROJECT_STATUS_CONFIRMATIONS
+left the design (HANDOFF_20261130_PAGES.md). Packets compared with the
+slices of 6238b9ff:
+
+- owner_interface: its notes now give the page's body to render_owner_page
+  and keep the policy header, the cookie and the status; re-read, PASS.
+- models: M36 PageLabel added, M31 ProjectStatusConfirmation and
+  OwnerFormFieldValue gone; re-read, PASS.
+- data_provider: the sixteen label tables added, PROJECT_STATUS_CONFIRMATIONS
+  gone; re-read, PASS.
+- every other module: the decision texts it is shown (A13 rule 6 names its
+  actions by address; A19 shows labelled values by their labels) and the
+  flows naming owner_pages changed, or only line numbers; its own text
+  unchanged; re-hashed.
+- owner_pages is emitted and has no packet, as owner_form_values.
+
 ## Known tooling limits met in the review
 
 - **Union variants.** The review packet does not expand union variants
