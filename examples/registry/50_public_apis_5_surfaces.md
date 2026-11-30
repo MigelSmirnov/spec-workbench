@@ -188,6 +188,12 @@ answer and, for a refusal, its code's in the imported
 `REFUSAL_HTTP_STATUSES` — v1's: `not_found` 404, `internal_error` 500, every
 other code 422. Every answer, accepted or refused, carries each header field
 of the imported `RESPONSE_SECURITY_HEADERS` constant (A19 rule 2).
+Every failure the design names is answered by it — a request's as its
+refusal, a store's as `internal_error` (A04 rule 4); any other exception
+is a wiring fault of the release, which this operation does not catch: it
+raises, and the listener closes the connection with no response written
+(`instance_lifecycle`). So this output is owed for every request but one
+met by such a fault.
 
 ### Observable effect
 
@@ -350,6 +356,12 @@ content security policy forbidding any script and any frame around the
 page, with each header field of the imported `RESPONSE_SECURITY_HEADERS`
 constant (A19 rule 2) — the sign-in page for a request without a valid
 session.
+Every failure the design names is answered by it — a request's as its
+refusal, a store's as `internal_error` (A04 rule 4); any other exception
+is a wiring fault of the release, which this operation does not catch: it
+raises, and the listener closes the connection with no response written
+(`instance_lifecycle`). So this output is owed for every request but one
+met by such a fault.
 Its HTTP status is the imported `SERVICE_ANSWER_STATUS` constant for an
 answer and, for a refusal, its code's row of the imported
 `REFUSAL_HTTP_STATUSES` constant, as the service API's (owner, 2026-11-24).
