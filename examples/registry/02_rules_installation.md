@@ -1018,7 +1018,11 @@ as a stored value is, and a form still sends the value Registry checks
 against its closed list (rule 3), never the label; browser_boundary (A19):
 no label is markup and the page's script policy is unchanged (rule 2);
 files_artifacts (A19): the import's limit and reading are unchanged (rule
-4). No outcome changed.
+4). No outcome changed. The same day A13 rule 6 came to name the actions that ask
+for confirmation by `= models.ConfirmedAction` and the imported
+CONFIRMED_OWNER_ACTIONS constant, where it had named them in prose; under
+authentication_credential_abuse and browser_boundary (A13) the confirmation
+value, its binding and its single use are unchanged. No outcome changed.
 
 Performed again on 2026-11-25, after the State 2 round-120 reopened A02,
 A09, A13, A16, A17 and A18 (rule 2). A13 rule 1 now holds the owner

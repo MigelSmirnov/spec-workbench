@@ -349,7 +349,9 @@ sees every change as a new version.
    interface's host name (rule 1).
 5. Every change in the owner interface carries the CSRF protection bound to
    its session (R0-29); one from another session or none is refused.
-6. An action that asks for confirmation (Identity formats) is submitted with a
+6. An action that asks for confirmation — a member of = models.ConfirmedAction,
+   carried by the owner action its row of the imported CONFIRMED_OWNER_ACTIONS
+   constant names — is submitted with a
    confirmation value Registry made when it showed the step: one-time, kept in
    the owner session, bound to the action, its target, the revision or access
    version the step showed, or that it showed none when the action has

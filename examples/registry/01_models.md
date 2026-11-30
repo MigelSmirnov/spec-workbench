@@ -65,6 +65,11 @@ On 2026-11-29 the owner gave the fields of each owner action's form, and
 who gives each, a table of their own, since which fields the owner gives
 from a page is a fact of the product, so its row has the record M35 (owner,
 2026-11-29).
+On 2026-11-30 the owner page became declared templates (owner,
+2026-11-30): M31's table, which said which confirmation a project's card
+offers and which only the generated page read, was retired with its record,
+the card's choice being the template's; the labels the pages show have the
+record M36.
 
 Clarified on 2026-11-27 by the owner, for Registry; what was decided on
 2026-11-25 above stays as it was and is the history of M22–M34. A row of a
