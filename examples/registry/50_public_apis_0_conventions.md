@@ -38,7 +38,10 @@ types and Python signatures are State 6's.
   Registry mints asks `random_values.mint_identity` and checks, in the
   transaction it was handed, that its model holds no record of that identity,
   minting again when it does; a collision never refuses an action. A
-  confirmation id is not checked ("Minted identities").
+  confirmation id is not checked ("Minted identities"). A create form's
+  request id is minted by `owner_pages` with `random_values.mint_identity`
+  when it renders the form (A01 rule 1); it is no record's identity and is
+  not checked there.
 - **Stages.** An operation that checks stages (3) to (6) of A04 rule 6 checks
   them in that order and answers the first failing stage with every failure
   of that stage (A04 rule 6): one entry for each failing field of the
@@ -182,7 +185,9 @@ a secret, is asked the same way (owner, 2026-11-17):
 same way: `module_internal["operations"]["store"]` holds `opened_store`
 beside `run_in_transaction` and `read_in_transaction`;
 `module_internal["owner_interface"]["owner_sessions"]` holds
-`give_session_csrf`; and `module_internal["owner_interface"]["upload_framing"]`
+`give_session_csrf`; `module_internal["owner_interface"]["owner_pages"]`
+holds `render_owner_page`; `module_internal["owner_pages"]["random_values"]`
+holds `mint_identity`; and `module_internal["owner_interface"]["upload_framing"]`
 holds `read_upload_head` and the class `MultipartFileBody`; the provider's
 side matches: `imports.internal["upload_framing"]` exports both, and
 `module_functions["upload_framing"]` lists `read_upload_head` and the class
@@ -191,7 +196,7 @@ a model is declared the same way (owner, 2026-11-26):
 `module_internal["operations"]["model_fields"]`,
 `module_internal["owner_sessions"]["model_fields"]`,
 `module_internal["service_api"]["model_fields"]`,
-`module_internal["owner_interface"]["model_fields"]` and
+`module_internal["owner_pages"]["model_fields"]` and
 `module_internal["configuration"]["model_fields"]` each hold
 `model_items` alone, and `imports.internal["model_fields"]` exports it.
 Every text form is read the same way, in `given_values` (owner,

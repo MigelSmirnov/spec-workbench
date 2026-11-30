@@ -239,14 +239,19 @@ controls of the actions the owner can take from it and every form's
 fields, written by the templates; for a refusal the refusal, and the
 sign-in form when its code is the UNAUTHENTICATED member of
 `= models.RefusalCode`. Every page offers the navigation of the owner
-interface but the sign-in page and the signed-out page. A form's fields are
-exactly those the rows of the imported `OWNER_ACTION_FIELDS` constant name
-for its action, at every position a tuple of its values holds, named as
-the imported `OWNER_FORM_FIELDS` constant reads them back, so
+interface but the sign-in page and the signed-out page. The page is
+emitted from the templates of `rules.html_pages_backend`, which write
+every form's field names, every action's method and path, the target
+parameter and the CSRF field's name as their own text (owner, 2026-11-30);
+no code of `owner_pages` reads `OWNER_ACTION_FIELDS`, `OWNER_FORM_FIELDS`,
+`OWNER_ACTIONS`, `OWNER_TARGET_PARAMETER` or `OWNER_CSRF_FIELD`. Those texts
+are the ones these tables hold: a form's fields are exactly those the rows
+of `OWNER_ACTION_FIELDS` name for its action, at every position a tuple of
+its values holds, named as `OWNER_FORM_FIELDS` reads them back, so
 `owner_form_values` reads the form into the values it was rendered to carry
-(M29, M35); an action is addressed by its row of the imported
-`OWNER_ACTIONS` constant and its target by the query parameter the
-imported `OWNER_TARGET_PARAMETER` constant names. A value of a labelled
+(M29, M35); an action is addressed by its row of `OWNER_ACTIONS` and its
+target by the parameter `OWNER_TARGET_PARAMETER` names; the template test
+checks every template against them. A value of a labelled
 vocabulary is shown by its label, the text of its row in one of the
 imported constants `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`, and sent by a form as the value itself (A19
 rules 1 and 5). Its words are Russian (owner, 2026-11-30).
@@ -261,8 +266,8 @@ Every value written as text escaped for its place, no element or attribute
 made from it, and no script in the page (A19 rules 1, 2). A create form
 carries a request id from `random_values.mint_identity` made when it is
 rendered (A01 rule 1). Every form of an action whose `OWNER_ACTIONS` row is
-a change carries the CSRF value it is given in the field the imported
-`OWNER_CSRF_FIELD` constant names, and every other form, a read's GET form
+a change carries the CSRF value it is given in the CSRF field, and every
+other form, a read's GET form
 and the sign-in form among them, none (A13 rules 4, 5, 7). Every form states
 the version of what it acts on — a project's or a Customer's revision, an
 agent session's access version, a confirmation step's shown version — and
