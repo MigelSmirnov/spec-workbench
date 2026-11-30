@@ -641,12 +641,16 @@ request text (M08) — and the import reads a file from outside.
    Every other stored value, an identifier and a service's or a person's
    name among them, is shown as it is.
 2. The owner interface sends no script of its own (R0-29) and forbids the
-   browser to run any, by its content security policy, which also forbids
-   every page to be shown in a frame (`frame-ancestors 'none'`). Every
+   browser to run any, by its content security policy — the imported
+   `OWNER_CONTENT_SECURITY_POLICY` constant, sent in the header field the
+   imported `OWNER_CONTENT_SECURITY_POLICY_HEADER` constant names — which
+   also forbids every page to be shown in a frame (`frame-ancestors
+   'none'`). Every
    response Registry gives — each owner page, a refusal and the sign-in
    page among them, and each service answer — carries the header fields
    of the imported `RESPONSE_SECURITY_HEADERS` constant: `Cache-Control:
-   no-store`, so no browser or cache keeps a confidential answer;
+   no-store`, so no browser or HTTP cache that honours it stores a
+   confidential answer;
    `Referrer-Policy: no-referrer`; `X-Frame-Options: DENY`; and
    `X-Content-Type-Options: nosniff` (owner, 2026-11-30: all four,
    though Registry is used locally, since it holds customers' personal
