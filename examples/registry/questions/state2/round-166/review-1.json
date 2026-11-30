@@ -1,0 +1,159 @@
+{
+ "open_points": [
+  {
+   "unit": "A19",
+   "subject": "responses covered by A19-4",
+   "kind": "scope_ambiguity",
+   "text": "Every response Registry gives — each owner page, a refusal and the sign-in page among them, and each service answer — carries the header fields of the imported `RESPONSE_SECURITY_HEADERS` constant",
+   "question": "Which responses count as responses Registry gives: only completed owner pages and service-operation answers, or also redirects, 404/405 answers, malformed-request refusals, framework-generated errors and unhandled-failure answers?",
+   "options": [
+    "Only owner pages and declared service-operation answers carry the headers.",
+    "Every HTTP response emitted on either Registry surface carries the headers, including routing, parsing and failure responses.",
+    "A stated subset of infrastructure-generated responses is exempt."
+   ],
+   "default_guess": "Require the headers on every HTTP response emitted by the Registry application, including refusals and errors.",
+   "witness": {
+    "initial": "Registry is running and receives a request with an unsupported method on an existing owner route.",
+    "events": [
+     "A client sends the request.",
+     "One implementation lets the framework produce its default 405 response; another applies the Registry response policy to that response."
+    ],
+    "outcomes": [
+     "The 405 response lacks `RESPONSE_SECURITY_HEADERS`.",
+     "The 405 response carries every field of `RESPONSE_SECURITY_HEADERS`."
+    ],
+    "observer": "The client, browser or intervening cache sees the difference."
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "conflicting or duplicate security-header fields",
+   "kind": "header_conflict",
+   "text": "carries each header field of `RESPONSE_SECURITY_HEADERS` with its value",
+   "question": "Must each named field have exactly the constant's effective value with every pre-existing or duplicate value replaced, or is merely adding the required field-value pair sufficient even when another layer supplies a conflicting value?",
+   "options": [
+    "Replace every existing occurrence and emit one canonical value per named field.",
+    "Permit duplicate fields provided one occurrence has the required value.",
+    "Refuse to emit a response when an upstream layer supplied a conflicting value."
+   ],
+   "default_guess": "Emit one canonical effective value per named field, replacing conflicts.",
+   "witness": {
+    "initial": "A framework or proxy has already attached `Cache-Control: public` to an answer.",
+    "events": [
+     "Registry applies A19-4 before returning the answer.",
+     "One implementation appends `Cache-Control: no-store`; another replaces the existing field."
+    ],
+    "outcomes": [
+     "The response contains conflicting cache-control field values.",
+     "The response contains only the required no-store policy."
+    ],
+    "observer": "A browser or intermediary cache can interpret the responses differently."
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "meaning of the no-store safety guarantee",
+   "kind": "guarantee_scope",
+   "text": "`Cache-Control: no-store`, so no browser or cache keeps a confidential answer",
+   "question": "Is the required guarantee limited to prohibiting storage by conforming HTTP caches, or does “keeps” also cover browser history, back-forward cache, in-memory page state, crash recovery and other browser retention?",
+   "options": [
+    "Guarantee only the HTTP caching semantics of `Cache-Control: no-store`.",
+    "Guarantee that no browser feature or cache retains any confidential answer.",
+    "Name an explicit set of browser-retention mechanisms that must be prevented."
+   ],
+   "default_guess": "Limit the guarantee to conforming HTTP-cache storage and avoid claiming that the header prevents every form of browser retention.",
+   "witness": {
+    "initial": "The owner opens a confidential Registry page and then navigates away.",
+    "events": [
+     "The response carries `Cache-Control: no-store`.",
+     "One browser excludes it from its HTTP cache but retains a live history or back-forward-cache representation; another discards it completely."
+    ],
+    "outcomes": [
+     "The answer remains recoverable through a browser feature despite no HTTP-cache entry.",
+     "The answer is no longer recoverable after navigation."
+    ],
+    "observer": "The owner or someone later using the browser sees the difference."
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "Required test for formal invariant A19-4",
+   "kind": "invariant_test_gap",
+   "text": "A19-4: every owner page — a project list and a project's card, a refusal, the sign-in page — and every service answer, accepted or refused, carries each header field of `RESPONSE_SECURITY_HEADERS` with its value, and every owner page's content security policy holds `frame-ancestors 'none'` beside forbidding every script.",
+   "question": "Must the required test show A19-4 for every possible Registry response, including owner pages not listed here and non-page or framework-generated responses, or are the listed pages and service answers the complete required coverage?",
+   "options": [
+    "Show the invariant for every response class covered by the normative rule.",
+    "Treat the four listed owner-page examples plus accepted and refused service answers as sufficient representatives.",
+    "Narrow the invariant itself to exactly the response classes the test names."
+   ],
+   "default_guess": "Require evidence covering every response class in the normative rule; the later factory_checks layer may choose the mechanism used to establish that coverage.",
+   "witness": {
+    "initial": "Registry has a customer page, an import-mapping page and a redirect response in addition to the four examples named by test 10.",
+    "events": [
+     "Factory checks are generated from the Required tests item.",
+     "One generator checks only the named examples; another treats “every owner page” as exhaustive and checks the additional response classes."
+    ],
+    "outcomes": [
+     "A missing header on the import-mapping page or redirect is not detected.",
+     "The missing header is detected."
+    ],
+    "observer": "The release gate and users of the untested response see the difference."
+   }
+  },
+  {
+   "unit": "A21",
+   "subject": "A21 review of the A19 response-header change",
+   "kind": "ambiguous_consistency_claim",
+   "text": "changes no check, right or answer.",
+   "question": "Does “answer” exclude HTTP response headers and mean only the prior body, status and domain result, or is A21 incorrectly claiming that the newly required headers do not change an answer?",
+   "options": [
+    "State explicitly that no domain result, status or body changed, while every answer's headers changed.",
+    "Treat headers as part of an answer and remove the claim that no answer changed.",
+    "Withdraw the A19 header addition so that answers remain unchanged."
+   ],
+   "default_guess": "Clarify that the domain result, status and body are unchanged but the HTTP headers are intentionally changed.",
+   "witness": {
+    "initial": "The same accepted service operation is called before and after the A19 change.",
+    "events": [
+     "Registry returns the operation's result.",
+     "A caller records the complete HTTP response, including headers."
+    ],
+    "outcomes": [
+     "Under A19 the later response includes the four required security headers.",
+     "Under the unqualified A21 claim the answer is unchanged."
+    ],
+    "observer": "The caller comparing the complete responses sees the difference."
+   }
+  },
+  {
+   "unit": "A19",
+   "subject": "A19 normative rule 2",
+   "kind": "standard_violation",
+   "text": "which also forbids every page to be shown in a frame (`frame-ancestors 'none'`).",
+   "rule": "У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).",
+   "section": "15.3.1",
+   "question": "The literal CSP policy value must be given one permitted path to generated code, such as a named imported data-provider constant, while preserving the requirement that owner pages cannot be framed."
+  },
+  {
+   "unit": "A19",
+   "subject": "formal invariant A19-4",
+   "kind": "standard_violation",
+   "text": "headers(r) ⊇ RESPONSE_SECURITY_HEADERS for every response r; frame-ancestors 'none' in CSP(p) for every owner page p   -- A19-4",
+   "rule": "У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).",
+   "section": "15.3.1",
+   "question": "The invariant must refer to the permitted code path for the decided CSP policy value rather than supplying the generated code with an unowned literal."
+  },
+  {
+   "unit": "A19",
+   "subject": "Required test 10",
+   "kind": "standard_violation",
+   "text": "and every owner page's content security policy holds `frame-ancestors 'none'` beside forbidding every script.",
+   "rule": "У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).",
+   "section": "15.3.1",
+   "question": "The required result must identify the permitted source of the CSP policy value that the generated implementation and its test use, rather than repeating an otherwise unrouted literal."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A19\",\"subject\":\"responses covered by A19-4\",\"kind\":\"scope_ambiguity\",\"text\":\"Every response Registry gives — each owner page, a refusal and the sign-in page among them, and each service answer — carries the header fields of the imported `RESPONSE_SECURITY_HEADERS` constant\",\"question\":\"Which responses count as responses Registry gives: only completed owner pages and service-operation answers, or also redirects, 404/405 answers, malformed-request refusals, framework-generated errors and unhandled-failure answers?\",\"options\":[\"Only owner pages and declared service-operation answers carry the headers.\",\"Every HTTP response emitted on either Registry surface carries the headers, including routing, parsing and failure responses.\",\"A stated subset of infrastructure-generated responses is exempt.\"],\"default_guess\":\"Require the headers on every HTTP response emitted by the Registry application, including refusals and errors.\",\"witness\":{\"initial\":\"Registry is running and receives a request with an unsupported method on an existing owner route.\",\"events\":[\"A client sends the request.\",\"One implementation lets the framework produce its default 405 response; another applies the Registry response policy to that response.\"],\"outcomes\":[\"The 405 response lacks `RESPONSE_SECURITY_HEADERS`.\",\"The 405 response carries every field of `RESPONSE_SECURITY_HEADERS`.\"],\"observer\":\"The client, browser or intervening cache sees the difference.\"}},{\"unit\":\"A19\",\"subject\":\"conflicting or duplicate security-header fields\",\"kind\":\"header_conflict\",\"text\":\"carries each header field of `RESPONSE_SECURITY_HEADERS` with its value\",\"question\":\"Must each named field have exactly the constant's effective value with every pre-existing or duplicate value replaced, or is merely adding the required field-value pair sufficient even when another layer supplies a conflicting value?\",\"options\":[\"Replace every existing occurrence and emit one canonical value per named field.\",\"Permit duplicate fields provided one occurrence has the required value.\",\"Refuse to emit a response when an upstream layer supplied a conflicting value.\"],\"default_guess\":\"Emit one canonical effective value per named field, replacing conflicts.\",\"witness\":{\"initial\":\"A framework or proxy has already attached `Cache-Control: public` to an answer.\",\"events\":[\"Registry applies A19-4 before returning the answer.\",\"One implementation appends `Cache-Control: no-store`; another replaces the existing field.\"],\"outcomes\":[\"The response contains conflicting cache-control field values.\",\"The response contains only the required no-store policy.\"],\"observer\":\"A browser or intermediary cache can interpret the responses differently.\"}},{\"unit\":\"A19\",\"subject\":\"meaning of the no-store safety guarantee\",\"kind\":\"guarantee_scope\",\"text\":\"`Cache-Control: no-store`, so no browser or cache keeps a confidential answer\",\"question\":\"Is the required guarantee limited to prohibiting storage by conforming HTTP caches, or does “keeps” also cover browser history, back-forward cache, in-memory page state, crash recovery and other browser retention?\",\"options\":[\"Guarantee only the HTTP caching semantics of `Cache-Control: no-store`.\",\"Guarantee that no browser feature or cache retains any confidential answer.\",\"Name an explicit set of browser-retention mechanisms that must be prevented.\"],\"default_guess\":\"Limit the guarantee to conforming HTTP-cache storage and avoid claiming that the header prevents every form of browser retention.\",\"witness\":{\"initial\":\"The owner opens a confidential Registry page and then navigates away.\",\"events\":[\"The response carries `Cache-Control: no-store`.\",\"One browser excludes it from its HTTP cache but retains a live history or back-forward-cache representation; another discards it completely.\"],\"outcomes\":[\"The answer remains recoverable through a browser feature despite no HTTP-cache entry.\",\"The answer is no longer recoverable after navigation.\"],\"observer\":\"The owner or someone later using the browser sees the difference.\"}},{\"unit\":\"A19\",\"subject\":\"Required test for formal invariant A19-4\",\"kind\":\"invariant_test_gap\",\"text\":\"A19-4: every owner page — a project list and a project's card, a refusal, the sign-in page — and every service answer, accepted or refused, carries each header field of `RESPONSE_SECURITY_HEADERS` with its value, and every owner page's content security policy holds `frame-ancestors 'none'` beside forbidding every script.\",\"question\":\"Must the required test show A19-4 for every possible Registry response, including owner pages not listed here and non-page or framework-generated responses, or are the listed pages and service answers the complete required coverage?\",\"options\":[\"Show the invariant for every response class covered by the normative rule.\",\"Treat the four listed owner-page examples plus accepted and refused service answers as sufficient representatives.\",\"Narrow the invariant itself to exactly the response classes the test names.\"],\"default_guess\":\"Require evidence covering every response class in the normative rule; the later factory_checks layer may choose the mechanism used to establish that coverage.\",\"witness\":{\"initial\":\"Registry has a customer page, an import-mapping page and a redirect response in addition to the four examples named by test 10.\",\"events\":[\"Factory checks are generated from the Required tests item.\",\"One generator checks only the named examples; another treats “every owner page” as exhaustive and checks the additional response classes.\"],\"outcomes\":[\"A missing header on the import-mapping page or redirect is not detected.\",\"The missing header is detected.\"],\"observer\":\"The release gate and users of the untested response see the difference.\"}},{\"unit\":\"A21\",\"subject\":\"A21 review of the A19 response-header change\",\"kind\":\"ambiguous_consistency_claim\",\"text\":\"changes no check, right or answer.\",\"question\":\"Does “answer” exclude HTTP response headers and mean only the prior body, status and domain result, or is A21 incorrectly claiming that the newly required headers do not change an answer?\",\"options\":[\"State explicitly that no domain result, status or body changed, while every answer's headers changed.\",\"Treat headers as part of an answer and remove the claim that no answer changed.\",\"Withdraw the A19 header addition so that answers remain unchanged.\"],\"default_guess\":\"Clarify that the domain result, status and body are unchanged but the HTTP headers are intentionally changed.\",\"witness\":{\"initial\":\"The same accepted service operation is called before and after the A19 change.\",\"events\":[\"Registry returns the operation's result.\",\"A caller records the complete HTTP response, including headers.\"],\"outcomes\":[\"Under A19 the later response includes the four required security headers.\",\"Under the unqualified A21 claim the answer is unchanged.\"],\"observer\":\"The caller comparing the complete responses sees the difference.\"}},{\"unit\":\"A19\",\"subject\":\"A19 normative rule 2\",\"kind\":\"standard_violation\",\"text\":\"which also forbids every page to be shown in a frame (`frame-ancestors 'none'`).\",\"rule\":\"У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).\",\"section\":\"15.3.1\",\"question\":\"The literal CSP policy value must be given one permitted path to generated code, such as a named imported data-provider constant, while preserving the requirement that owner pages cannot be framed.\"},{\"unit\":\"A19\",\"subject\":\"formal invariant A19-4\",\"kind\":\"standard_violation\",\"text\":\"headers(r) ⊇ RESPONSE_SECURITY_HEADERS for every response r; frame-ancestors 'none' in CSP(p) for every owner page p   -- A19-4\",\"rule\":\"У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).\",\"section\":\"15.3.1\",\"question\":\"The invariant must refer to the permitted code path for the decided CSP policy value rather than supplying the generated code with an unowned literal.\"},{\"unit\":\"A19\",\"subject\":\"Required test 10\",\"kind\":\"standard_violation\",\"text\":\"and every owner page's content security policy holds `frame-ancestors 'none'` beside forbidding every script.\",\"rule\":\"У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).\",\"section\":\"15.3.1\",\"question\":\"The required result must identify the permitted source of the CSP policy value that the generated implementation and its test use, rather than repeating an otherwise unrouted literal.\"}]}",
+ "set_aside": []
+}
