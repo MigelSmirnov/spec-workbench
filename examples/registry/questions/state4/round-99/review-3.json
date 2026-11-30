@@ -1,0 +1,82 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "listener framing acceptance",
+   "kind": "unnamed capability",
+   "text": "Every request of a caller whose framing headers the listener accepted",
+   "question": "Which module capability performs the HTTP/1.1 framing-header check and closes a malformed request without a response before either surface is called?",
+   "options": [
+    "Treat framing validation and rejection as an internal step of capability:instance_lifecycle.start_instance's running listener",
+    "Add an instance_lifecycle capability for accepting and framing each request",
+    "Make each surface's serve capability validate framing headers"
+   ],
+   "default_guess": "Treat it as an internal step of capability:instance_lifecycle.start_instance's running listener."
+  },
+  {
+   "unit": "context",
+   "subject": "request-body stream failure",
+   "kind": "missing failure outcome",
+   "text": "a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "question": "Which capability converts this stream failure into which request failure, and does the surface write a response before the connection is closed?",
+   "options": [
+    "The receiving surface answers with a malformed-or-unreadable-request failure and the listener then closes the connection",
+    "operations answers that the action failed",
+    "The listener closes the connection without a response, as it does for malformed framing headers"
+   ],
+   "default_guess": "Have the receiving surface answer with an unreadable-request failure, then close the connection because the body did not reach its framed end.",
+   "witness": {
+    "initial": "A connection sends framing headers the listener accepts, so the request and its body stream reach a surface.",
+    "events": [
+     "The caller sends a chunked body whose next chunk is malformed.",
+     "The surface's body reader reports the stream failure before the request can be handed to operations."
+    ],
+    "outcomes": [
+     "The surface writes an unreadable-request refusal and the listener performs the staged close.",
+     "The listener closes the connection without writing a response."
+    ],
+    "observer": "The caller sees either a refusal response or an unanswered closed connection."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "surface wiring fault",
+   "kind": "vague failure boundary",
+   "text": "raises only on a wiring fault — a defect of the release, never of a request",
+   "question": "What exact typed condition counts as a wiring fault, so implementations distinguish it from malformed input and other request failures consistently?",
+   "options": [
+    "Only a dedicated internal wiring-fault result or exception emitted when a required delegate is absent or misconnected",
+    "Any unexpected exception raised by a surface",
+    "No runtime condition; release validation must make wiring faults unreachable"
+   ],
+   "default_guess": "Define a dedicated internal wiring-fault exception limited to missing or misconnected release delegates.",
+   "witness": {
+    "initial": "The instance is serving and a surface receives a request with valid framing and valid request data.",
+    "events": [
+     "The surface attempts to call a required route delegate that is absent because the release was wired incorrectly."
+    ],
+    "outcomes": [
+     "The condition is classified as a wiring fault: no response is written, the connection closes, and the host receives the surface diagnostic.",
+     "The condition is classified as a request failure: the surface writes a refusal response with security headers."
+    ],
+    "observer": "The caller sees response versus connection close, and the host sees whether a wiring diagnostic is emitted."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "host wiring-fault diagnostic",
+   "kind": "missing operation",
+   "text": "one diagnostic naming the surface, never a value, goes to the host",
+   "question": "Which named capability catches the surface's wiring fault and emits this diagnostic to the host?",
+   "options": [
+    "The running listener inside capability:instance_lifecycle.start_instance catches and emits it",
+    "Add an instance_lifecycle capability for reporting a failed served request",
+    "Each surface emits its own diagnostic before raising"
+   ],
+   "default_guess": "Make the running listener inside capability:instance_lifecycle.start_instance catch the fault, close the connection, and emit the single diagnostic."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"listener framing acceptance\",\"kind\":\"unnamed capability\",\"text\":\"Every request of a caller whose framing headers the listener accepted\",\"question\":\"Which module capability performs the HTTP/1.1 framing-header check and closes a malformed request without a response before either surface is called?\",\"options\":[\"Treat framing validation and rejection as an internal step of capability:instance_lifecycle.start_instance's running listener\",\"Add an instance_lifecycle capability for accepting and framing each request\",\"Make each surface's serve capability validate framing headers\"],\"default_guess\":\"Treat it as an internal step of capability:instance_lifecycle.start_instance's running listener.\"},{\"unit\":\"context\",\"subject\":\"request-body stream failure\",\"kind\":\"missing failure outcome\",\"text\":\"a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"question\":\"Which capability converts this stream failure into which request failure, and does the surface write a response before the connection is closed?\",\"options\":[\"The receiving surface answers with a malformed-or-unreadable-request failure and the listener then closes the connection\",\"operations answers that the action failed\",\"The listener closes the connection without a response, as it does for malformed framing headers\"],\"default_guess\":\"Have the receiving surface answer with an unreadable-request failure, then close the connection because the body did not reach its framed end.\",\"witness\":{\"initial\":\"A connection sends framing headers the listener accepts, so the request and its body stream reach a surface.\",\"events\":[\"The caller sends a chunked body whose next chunk is malformed.\",\"The surface's body reader reports the stream failure before the request can be handed to operations.\"],\"outcomes\":[\"The surface writes an unreadable-request refusal and the listener performs the staged close.\",\"The listener closes the connection without writing a response.\"],\"observer\":\"The caller sees either a refusal response or an unanswered closed connection.\"}},{\"unit\":\"context\",\"subject\":\"surface wiring fault\",\"kind\":\"vague failure boundary\",\"text\":\"raises only on a wiring fault — a defect of the release, never of a request\",\"question\":\"What exact typed condition counts as a wiring fault, so implementations distinguish it from malformed input and other request failures consistently?\",\"options\":[\"Only a dedicated internal wiring-fault result or exception emitted when a required delegate is absent or misconnected\",\"Any unexpected exception raised by a surface\",\"No runtime condition; release validation must make wiring faults unreachable\"],\"default_guess\":\"Define a dedicated internal wiring-fault exception limited to missing or misconnected release delegates.\",\"witness\":{\"initial\":\"The instance is serving and a surface receives a request with valid framing and valid request data.\",\"events\":[\"The surface attempts to call a required route delegate that is absent because the release was wired incorrectly.\"],\"outcomes\":[\"The condition is classified as a wiring fault: no response is written, the connection closes, and the host receives the surface diagnostic.\",\"The condition is classified as a request failure: the surface writes a refusal response with security headers.\"],\"observer\":\"The caller sees response versus connection close, and the host sees whether a wiring diagnostic is emitted.\"}},{\"unit\":\"context\",\"subject\":\"host wiring-fault diagnostic\",\"kind\":\"missing operation\",\"text\":\"one diagnostic naming the surface, never a value, goes to the host\",\"question\":\"Which named capability catches the surface's wiring fault and emits this diagnostic to the host?\",\"options\":[\"The running listener inside capability:instance_lifecycle.start_instance catches and emits it\",\"Add an instance_lifecycle capability for reporting a failed served request\",\"Each surface emits its own diagnostic before raising\"],\"default_guess\":\"Make the running listener inside capability:instance_lifecycle.start_instance catch the fault, close the connection, and emit the single diagnostic.\"}]}",
+ "set_aside": []
+}
