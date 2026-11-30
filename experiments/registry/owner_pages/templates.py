@@ -494,8 +494,17 @@ TEMPLATES = {
 }
 TEMPLATES = {name: _whole_options(_dealias(name, text)) for name, text in TEMPLATES.items()}
 
+VOCABULARIES = {
+    "project_status": "ProjectStatus", "object_kind": "ObjectKind", "customer_kind": "CustomerKind",
+    "customer_language": "CustomerLanguage", "project_erasure": "ProjectErasure",
+    "customer_transition": "CustomerTransition", "confirmed_action": "ConfirmedAction",
+    "pointer_status": "PointerStatus", "service_name": "ServiceName", "principal_kind": "PrincipalKind",
+    "record_kind": "RecordKind", "mapping_field": "MappingField", "refusal_code": "RefusalCode",
+    "audit_action": "AuditAction", "import_defect": "ImportDefect", "refusal_kind": "RefusalKind",
+}
+
 LABELS = {
-    name: {"constant": constant, "key": "key", "text": "text", "positions": None}
+    name: {"constant": constant, "key": "key", "text": "text", "positions": None, "vocabulary": VOCABULARIES[name]}
     for name, constant in {
         "project_status": "PROJECT_STATUS_LABELS", "object_kind": "OBJECT_KIND_LABELS",
         "customer_kind": "CUSTOMER_KIND_LABELS", "customer_language": "CUSTOMER_LANGUAGE_LABELS",

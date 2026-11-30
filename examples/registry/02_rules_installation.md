@@ -734,17 +734,22 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
    those same values as text, unchanged, and nothing in it is executed or
    evaluated (rule 4).
    [witness: verification:registry_a19_import_values_read_as_text_not_evaluated]
-8. A19-1, A19-3: each of the sixteen label tables holds exactly one row
-   for each value of its vocabulary and no other key; for every value of
-   each of the sixteen vocabularies, a page that shows it shows its label and
-   not the value, and a form that sends a value of one of them — an
+8. A19-1: for a value of each labelled vocabulary a page shows — a
+   project's status, an object's kind, a Customer's kind and language, a
+   refusal's code and kind, an audit entry's action — the page shows its
+   label and not the value, and the form that sends such a value — an
    object's kind, a Customer's kind or language, a project's erasure, a
    Customer's transition, a confirmed action — sends the value, not its
    label. With one table's row holding a label of `<`, `>`, `&`, `"` and
    `'`, a page showing that value shows the label as that text, in an
    element's content and in an attribute's value, the page holding no
    element and no attribute made from it.
-   [witness: note:_render_owner_page]
+   [witness: verification:registry_a19_labels_shown_escaped]
+9. A19-3: a release whose label table misses a value of its vocabulary,
+   labels one twice or holds a key no value of it has is refused when it
+   is made: the html_pages emitter holds each of the sixteen tables against
+   the vocabulary it names, and the Factory's canonical validator runs it.
+   [witness: workbench:factory]
 
 ### Consequence
 
