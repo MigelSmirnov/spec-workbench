@@ -1,0 +1,80 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "accepted request body framing failure",
+   "kind": "unstated failure outcome",
+   "text": "a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "question": "When a surface encounters this stream failure, must it answer a defined refusal with its security headers, or raise so that the connection closes without a response?",
+   "options": [
+    "The surface answers a malformed-body refusal with all required security headers.",
+    "The surface raises and the listener closes the connection without a response."
+   ],
+   "default_guess": "Treat the incomplete or malformed body as a surface refusal and answer it with the surface's security headers.",
+   "witness": {
+    "initial": "A running instance has accepted an authenticated request's framing headers, but the declared body is incomplete or has malformed chunks.",
+    "events": [
+     "The caller sends the accepted headers and a malformed or prematurely ended body.",
+     "The surface reads the request or form stream and receives its failure."
+    ],
+    "outcomes": [
+     "The surface catches the failure and returns a refusal response carrying its security headers.",
+     "The surface propagates the failure; the listener closes the connection without writing a response."
+    ],
+    "observer": "The caller sees either an HTTP refusal or an unanswered closed connection."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "connection closure after a surface raises",
+   "kind": "ambiguous close procedure",
+   "text": "a surface that raises instead of answering has its connection closed without a response",
+   "question": "Does this closure happen immediately, or does it use the staged drain procedure used when an answer is produced before the request body ends?",
+   "options": [
+    "Close immediately without reading or draining more request-body bytes.",
+    "Shut down the writing side, drain up to LISTENER_CLOSE_DRAIN_SECONDS and LISTENER_CLOSE_DRAIN_MAX_BYTES, then close."
+   ],
+   "default_guess": "Close immediately because no answer is being delivered.",
+   "witness": {
+    "initial": "A surface raises while the caller is still transmitting a correctly framed request body.",
+    "events": [
+     "The surface raises before answering.",
+     "The caller continues sending the remaining body bytes."
+    ],
+    "outcomes": [
+     "The listener closes immediately and accepts no more body bytes.",
+     "The listener performs the bounded staged drain before closing, despite having no response."
+    ],
+    "observer": "The caller and the host network observe different connection lifetime and accepted-byte behavior."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "response emission when a surface raises",
+   "kind": "unspecified response atomicity",
+   "text": "a surface that raises instead of answering has its connection closed without a response",
+   "question": "Must a surface finish constructing its entire response, including security headers, before any response byte is written, and what happens if it raises after output has begun?",
+   "options": [
+    "Responses are buffered or otherwise committed atomically; a pre-commit raise writes zero bytes.",
+    "Responses may stream; a raise after emission begins leaves a partial HTTP response before the connection closes.",
+    "A raise after response emission begins is a distinct transport failure with a separately stated outcome."
+   ],
+   "default_guess": "Require complete response construction before emission so a surface raise writes zero response bytes.",
+   "witness": {
+    "initial": "A surface has prepared a status and some headers but fails while producing the remainder of the response.",
+    "events": [
+     "The surface begins handling an accepted request.",
+     "An exception occurs after a streaming implementation could have emitted initial response bytes."
+    ],
+    "outcomes": [
+     "A buffered implementation emits nothing and closes the connection.",
+     "A streaming implementation leaves a partial response on the wire and then closes the connection."
+    ],
+    "observer": "The caller sees either no HTTP response or a truncated response."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"accepted request body framing failure\",\"kind\":\"unstated failure outcome\",\"text\":\"a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"question\":\"When a surface encounters this stream failure, must it answer a defined refusal with its security headers, or raise so that the connection closes without a response?\",\"options\":[\"The surface answers a malformed-body refusal with all required security headers.\",\"The surface raises and the listener closes the connection without a response.\"],\"default_guess\":\"Treat the incomplete or malformed body as a surface refusal and answer it with the surface's security headers.\",\"witness\":{\"initial\":\"A running instance has accepted an authenticated request's framing headers, but the declared body is incomplete or has malformed chunks.\",\"events\":[\"The caller sends the accepted headers and a malformed or prematurely ended body.\",\"The surface reads the request or form stream and receives its failure.\"],\"outcomes\":[\"The surface catches the failure and returns a refusal response carrying its security headers.\",\"The surface propagates the failure; the listener closes the connection without writing a response.\"],\"observer\":\"The caller sees either an HTTP refusal or an unanswered closed connection.\"}},{\"unit\":\"context\",\"subject\":\"connection closure after a surface raises\",\"kind\":\"ambiguous close procedure\",\"text\":\"a surface that raises instead of answering has its connection closed without a response\",\"question\":\"Does this closure happen immediately, or does it use the staged drain procedure used when an answer is produced before the request body ends?\",\"options\":[\"Close immediately without reading or draining more request-body bytes.\",\"Shut down the writing side, drain up to LISTENER_CLOSE_DRAIN_SECONDS and LISTENER_CLOSE_DRAIN_MAX_BYTES, then close.\"],\"default_guess\":\"Close immediately because no answer is being delivered.\",\"witness\":{\"initial\":\"A surface raises while the caller is still transmitting a correctly framed request body.\",\"events\":[\"The surface raises before answering.\",\"The caller continues sending the remaining body bytes.\"],\"outcomes\":[\"The listener closes immediately and accepts no more body bytes.\",\"The listener performs the bounded staged drain before closing, despite having no response.\"],\"observer\":\"The caller and the host network observe different connection lifetime and accepted-byte behavior.\"}},{\"unit\":\"context\",\"subject\":\"response emission when a surface raises\",\"kind\":\"unspecified response atomicity\",\"text\":\"a surface that raises instead of answering has its connection closed without a response\",\"question\":\"Must a surface finish constructing its entire response, including security headers, before any response byte is written, and what happens if it raises after output has begun?\",\"options\":[\"Responses are buffered or otherwise committed atomically; a pre-commit raise writes zero bytes.\",\"Responses may stream; a raise after emission begins leaves a partial HTTP response before the connection closes.\",\"A raise after response emission begins is a distinct transport failure with a separately stated outcome.\"],\"default_guess\":\"Require complete response construction before emission so a surface raise writes zero response bytes.\",\"witness\":{\"initial\":\"A surface has prepared a status and some headers but fails while producing the remainder of the response.\",\"events\":[\"The surface begins handling an accepted request.\",\"An exception occurs after a streaming implementation could have emitted initial response bytes.\"],\"outcomes\":[\"A buffered implementation emits nothing and closes the connection.\",\"A streaming implementation leaves a partial response on the wire and then closes the connection.\"],\"observer\":\"The caller sees either no HTTP response or a truncated response.\"}}]}",
+ "set_aside": []
+}

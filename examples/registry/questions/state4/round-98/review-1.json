@@ -1,0 +1,82 @@
+{
+ "open_points": [
+  {
+   "subject": "context",
+   "kind": "missing flow operation",
+   "text": "“a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone, its connection closed without any response written, and reaches no surface” is not represented by any step or named capability in `flow:start_instance`; step 5 names only `capability:service_api.serve_service_request` and `capability:owner_interface.serve_owner_request`, which this request never reaches",
+   "question": "Which named operation executes the header-framing check and closes a malformed request’s connection, and what calls that operation after the listeners begin serving?",
+   "options": [
+    "Make it an internal operation of `capability:instance_lifecycle.start_instance`’s running listener",
+    "Name a separate `instance_lifecycle` listener/framing capability called for every accepted connection",
+    "Make each surface capability perform framing before dispatch"
+   ],
+   "default_guess": "Treat it as an internal operation of the running listener established by `capability:instance_lifecycle.start_instance`.",
+   "witness": {
+    "initial": "The instance is running and both listeners are open.",
+    "events": [
+     "A client sends a request with a malformed `Content-Length` header to the service API listener.",
+     "The listener detects the malformed header before reading the body."
+    ],
+    "outcomes": [
+     "The long-lived `start_instance` operation performs the rejection and closes the connection.",
+     "A separately implemented per-connection framing operation performs the rejection and closes the connection."
+    ],
+    "observer": "The implementer or contract author deciding which module operation owns and tests the rejection"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "unnamed failure executor",
+   "text": "“a surface that raises instead of answering has its connection closed without a response” does not name who performs that close or the capability through which it is performed",
+   "question": "When `serve_service_request` or `serve_owner_request` raises, does the surface close its own connection, does the `instance_lifecycle` listener catch the raise and close it, or is another operation responsible?",
+   "options": [
+    "The `instance_lifecycle` listener catches every uncaught surface failure and closes the connection",
+    "Each surface catches its own failure and closes the connection",
+    "A named shared connection-abort operation performs the close"
+   ],
+   "default_guess": "Have the `instance_lifecycle` listener catch an uncaught surface failure and close the connection.",
+   "witness": {
+    "initial": "A validly framed request has reached the owner-interface surface.",
+    "events": [
+     "`capability:owner_interface.serve_owner_request` raises before producing an answer."
+    ],
+    "outcomes": [
+     "The listener catches the failure and closes the connection.",
+     "The surface catches or owns the failure and closes the connection itself."
+    ],
+    "observer": "The module implementers deciding where exception handling and connection ownership live"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "ambiguous response atomicity",
+   "text": "“a surface that raises instead of answering has its connection closed without a response” does not say what happens if the surface raises after it has begun writing response bytes",
+   "question": "Must a surface construct or buffer its complete response before writing anything, or may it stream a response whose partial bytes remain observable if it later raises?",
+   "options": [
+    "Buffer the complete response and headers; on any raise write zero response bytes and close",
+    "Permit streaming; if a raise occurs after writing starts, leave the partial response on the wire and close",
+    "Forbid raises after the first response byte by converting all later failures into a completed error response"
+   ],
+   "default_guess": "Buffer the complete response before writing so the stated no-response outcome remains possible for every surface raise.",
+   "witness": {
+    "initial": "A valid owner request is accepted and the surface is preparing a 200 response.",
+    "events": [
+     "The surface prepares the required security headers.",
+     "It begins rendering a page containing stored values.",
+     "Rendering fails after some response data could have been produced."
+    ],
+    "outcomes": [
+     "A buffered implementation sends no bytes and closes the connection.",
+     "A streaming implementation sends headers or a partial body and then closes the connection."
+    ],
+    "observer": "The requesting browser or HTTP client"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context\",\"kind\":\"missing flow operation\",\"text\":\"“a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone, its connection closed without any response written, and reaches no surface” is not represented by any step or named capability in `flow:start_instance`; step 5 names only `capability:service_api.serve_service_request` and `capability:owner_interface.serve_owner_request`, which this request never reaches\",\"question\":\"Which named operation executes the header-framing check and closes a malformed request’s connection, and what calls that operation after the listeners begin serving?\",\"options\":[\"Make it an internal operation of `capability:instance_lifecycle.start_instance`’s running listener\",\"Name a separate `instance_lifecycle` listener/framing capability called for every accepted connection\",\"Make each surface capability perform framing before dispatch\"],\"default_guess\":\"Treat it as an internal operation of the running listener established by `capability:instance_lifecycle.start_instance`.\",\"witness\":{\"initial\":\"The instance is running and both listeners are open.\",\"events\":[\"A client sends a request with a malformed `Content-Length` header to the service API listener.\",\"The listener detects the malformed header before reading the body.\"],\"outcomes\":[\"The long-lived `start_instance` operation performs the rejection and closes the connection.\",\"A separately implemented per-connection framing operation performs the rejection and closes the connection.\"],\"observer\":\"The implementer or contract author deciding which module operation owns and tests the rejection\"}},{\"subject\":\"context\",\"kind\":\"unnamed failure executor\",\"text\":\"“a surface that raises instead of answering has its connection closed without a response” does not name who performs that close or the capability through which it is performed\",\"question\":\"When `serve_service_request` or `serve_owner_request` raises, does the surface close its own connection, does the `instance_lifecycle` listener catch the raise and close it, or is another operation responsible?\",\"options\":[\"The `instance_lifecycle` listener catches every uncaught surface failure and closes the connection\",\"Each surface catches its own failure and closes the connection\",\"A named shared connection-abort operation performs the close\"],\"default_guess\":\"Have the `instance_lifecycle` listener catch an uncaught surface failure and close the connection.\",\"witness\":{\"initial\":\"A validly framed request has reached the owner-interface surface.\",\"events\":[\"`capability:owner_interface.serve_owner_request` raises before producing an answer.\"],\"outcomes\":[\"The listener catches the failure and closes the connection.\",\"The surface catches or owns the failure and closes the connection itself.\"],\"observer\":\"The module implementers deciding where exception handling and connection ownership live\"}},{\"subject\":\"context\",\"kind\":\"ambiguous response atomicity\",\"text\":\"“a surface that raises instead of answering has its connection closed without a response” does not say what happens if the surface raises after it has begun writing response bytes\",\"question\":\"Must a surface construct or buffer its complete response before writing anything, or may it stream a response whose partial bytes remain observable if it later raises?\",\"options\":[\"Buffer the complete response and headers; on any raise write zero response bytes and close\",\"Permit streaming; if a raise occurs after writing starts, leave the partial response on the wire and close\",\"Forbid raises after the first response byte by converting all later failures into a completed error response\"],\"default_guess\":\"Buffer the complete response before writing so the stated no-response outcome remains possible for every surface raise.\",\"witness\":{\"initial\":\"A valid owner request is accepted and the surface is preparing a 200 response.\",\"events\":[\"The surface prepares the required security headers.\",\"It begins rendering a page containing stored values.\",\"Rendering fails after some response data could have been produced.\"],\"outcomes\":[\"A buffered implementation sends no bytes and closes the connection.\",\"A streaming implementation sends headers or a partial body and then closes the connection.\"],\"observer\":\"The requesting browser or HTTP client\"}}]}",
+ "set_aside": []
+}
