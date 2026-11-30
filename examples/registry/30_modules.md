@@ -18,10 +18,10 @@ which no module owns. The table is the one mapping; `30_trace.json` records the 
 
 | decision | primary owner | consumers |
 |---|---|---|
-| A01 | `projects` | `given_values`, `data_provider`, `customers`, `artifact_pointers`, `store`, `owner_interface` |
+| A01 | `projects` | `data_provider`, `given_values`, `customers`, `artifact_pointers`, `store`, `owner_pages` |
 | A02 | `given_values` | `data_provider`, `projects`, `customers`, `artifact_pointers`, `agent_sessions`, `migration_import` |
 | A03 | `projects` | `customers` |
-| A04 | `operations` | `projects`, `customers`, `agent_sessions`, `owner_interface` |
+| A04 | `operations` | `projects`, `customers`, `agent_sessions`, `owner_pages` |
 | A05 | `projects` | `customers`, `artifact_pointers`, `agent_sessions`, `operations` |
 | A06 | `store` | `projects`, `customers`, `artifact_pointers`, `agent_sessions`, `audit_log`, `migration_import` |
 | A07 | `artifact_pointers` | `store` |
@@ -29,14 +29,14 @@ which no module owns. The table is the one mapping; `30_trace.json` records the 
 | A09 | `service_access` | `data_provider`, `operations`, `model_fields` |
 | A10 | `agent_sessions` | `operations` |
 | A11 | `agent_sessions` | `operations`, `owner_interface` |
-| A12 | `agent_sessions` | `owner_interface` |
-| A13 | `owner_sessions` | `data_provider`, `clock`, `random_values`, `upload_framing`, `owner_interface`, `operations`, `model_fields` |
+| A12 | `agent_sessions` | `owner_pages` |
+| A13 | `owner_sessions` | `data_provider`, `clock`, `random_values`, `upload_framing`, `owner_interface`, `operations`, `model_fields`, `owner_pages` |
 | A14 | `audit_log` | `operations` |
 | A15 | `audit_log` | `store`, `backups` |
-| A16 | `migration_import` | `owner_sessions`, `owner_interface`, `projects`, `customers`, `artifact_pointers` |
+| A16 | `migration_import` | `owner_sessions`, `owner_interface`, `projects`, `customers`, `artifact_pointers`, `owner_pages` |
 | A17 | `configuration` | `runtime_settings`, `data_provider`, `store`, `backups`, `service_access`, `owner_sessions`, `instance_lifecycle` |
-| A18 | `backups` | `data_provider`, `store`, `clock`, `instance_lifecycle`, `owner_interface` |
-| A19 | `owner_interface` | `data_provider`, `store`, `migration_import`, `model_fields` |
+| A18 | `backups` | `data_provider`, `store`, `clock`, `instance_lifecycle`, `owner_pages` |
+| A19 | `owner_pages` | `data_provider`, `store`, `migration_import`, `model_fields`, `owner_interface` |
 | A22 | `artifact_pointers` | `data_provider`, `migration_import` |
 
 A20 and A21 have no runtime owner. A20 is a property of the release — which
@@ -69,7 +69,7 @@ which only `store` calls, over that connection (below). The dependency direction
 models
 data_provider
 clock, random_values, given_values, upload_framing, model_fields
-runtime_settings, owner_form_fields, owner_form_values
+runtime_settings, owner_form_fields, owner_form_values, owner_pages
 configuration
 store_persistence
 store
@@ -204,8 +204,8 @@ later line, and modules on one line do not know each other.
 - **Secrets never leave.** No module puts a secret, a confirmation value, a
   CSRF value or an owner session's identity into a record, a log line, a diagnostic,
   an audit entry, a URL or the data of an answer Registry gives a service or
-  the owner (A13 rule 7, A17 rule 6) — but for the forms `owner_interface`
-  serves, which carry their session's own CSRF value and the pending
+  the owner (A13 rule 7, A17 rule 6) — but for the forms `owner_pages`
+  renders for `owner_interface`, which carry their session's own CSRF value and the pending
   confirmation value, and the cookie, which carries the session's identity,
   as below. An answer in A13 rule 7 and A17 rule 6 is what Registry gives a
   caller outside it (R0-23, R0-37); a value one module returns to another
@@ -214,7 +214,7 @@ later line, and modules on one line do not know each other.
   An agent session's identity, which Kernel names (R0-53), is not one of them:
   M06, M07 and M09 record it. The owner session's identity travels only in its
   cookie, the CSRF and confirmation
-  values only in the forms `owner_interface` serves (A13 rule 7).
+  values only in the forms `owner_pages` renders (A13 rule 7).
   `configuration` holds the secrets and hands each only to the module that
   uses it, which asks for it: the service tokens to `service_access`, the
   owner credential to `owner_sessions`, the backup key to `backups`.
@@ -224,7 +224,7 @@ later line, and modules on one line do not know each other.
   generically — `operations` classing an answer at any depth (A09 rule 4),
   `owner_sessions` binding a confirmation to every field of its inputs in
   their declared order (A13 rule 6), `service_api` writing an answer in its
-  wire format, `owner_interface` rendering a page's values (A19 rule 1) — takes a model's
+  wire format, `owner_pages` rendering a page's values (A19 rule 1) — takes a model's
   fields only from `model_fields`, and tells a model from any other value
   by `model_fields`' answer alone (owner, 2026-11-26). Each caller keeps its
   own traversal: what it does with a field's value, how deep it goes, a
@@ -775,9 +775,23 @@ a URL (R0-29). Its templates' words are Russian (owner, 2026-11-30).
 
 ### Knows
 
-`models`, for the answers, views and enumerations its templates read and
-test; `data_provider`, for the sixteen label tables `PROJECT_STATUS_LABELS`
-to `REFUSAL_KIND_LABELS`; `model_fields`, for `model_items`, by which its
+`models`, for `OwnerRequest` and `OperationAnswer`, which its one contract
+takes; the answer variants its templates tell apart — `ProjectListAnswer`,
+`ProjectCardAnswer`, `ProjectErasedAnswer`, `RoomAnswer`, `PointersAnswer`,
+`PointerAnswer`, `CustomerListAnswer`, `CustomerAnswer`,
+`SessionListAnswer`, `SessionAccessAnswer`, `SessionEndedAnswer`,
+`AuditViewAnswer`, `AuditErasedAnswer`, `ImportUploadAnswer`,
+`ImportMappingAnswer`, `ImportAcceptedAnswer`, `ConfirmationStepAnswer`,
+`SignedInAnswer`, `SignedOutAnswer`, `NewestBackupAnswer` and
+`RefusedAnswer`; the forms of their views it tells apart — `ProjectCard`,
+`AnonymisedProject`, `CustomerDetail`, `ErasedCustomer`, `ListedCustomer`,
+`NewestBackupFound`, `NoBackup`, `BackupsUnlisted`, `NoConfirmationInputs`,
+`ErasureInputs`, `ImportInputs`, `AuditErasureInputs`, `PrincipalPublisher`
+and `ImportPublisher`; and of the enumerations the members its templates
+compare: `RefusalCode`, `ProjectStatus`, `ConfirmedAction`,
+`CustomerTransition`, `ProjectErasure`, `ObjectKind`, `CustomerKind` and
+`CustomerLanguage`; `data_provider`, for the sixteen label tables
+`PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`; `model_fields`, for `model_items`, by which its
 templates read a model's fields; `random_values`, for `mint_identity`, a
 create form's request id.
 
