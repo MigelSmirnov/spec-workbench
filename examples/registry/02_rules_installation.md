@@ -743,7 +743,10 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
    label. With one table's row holding a label of `<`, `>`, `&`, `"` and
    `'`, a page showing that value shows the label as that text, in an
    element's content and in an attribute's value, the page holding no
-   element and no attribute made from it.
+   element and no attribute made from it. Every page is made by one
+   renderer, and every labelled value it shows reaches the page through its
+   one lookup of the value's label table, so this shows A19-1 for every
+   value of the sixteen vocabularies, each table being whole (test 9).
    [witness: verification:registry_a19_labels_shown_escaped]
 9. A19-3: a release whose label table misses a value of its vocabulary,
    labels one twice or holds a key no value of it has is refused when it
@@ -1036,8 +1039,10 @@ value, its binding and its single use are unchanged. No outcome changed.
 The same day A16 rule 1 came to send the mapping's picks, names, aliases
 and Customer values by POST, never in a URL (R0-29), where the mapping had
 been asked for by GET since 2026-11-25; under browser_boundary and
-files_artifacts (A16) this removes personal values from URLs, browser
-history and proxy logs and changes no check of the import. No outcome
+files_artifacts (A16) this keeps personal values out of URLs, and so out
+of browser history and of every log that records a request's target, and
+changes no check of the import; what a proxy might record of a request's
+body is the deployment's (Explicit exclusions). No outcome
 changed.
 
 Performed again on 2026-11-25, after the State 2 round-120 reopened A02,
