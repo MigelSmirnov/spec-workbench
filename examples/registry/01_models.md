@@ -1898,6 +1898,62 @@ Not persisted; a constant of the release.
 
 None.
 
+## Model M36 — PageLabel
+
+### Meaning
+
+A row of a label table of the owner's pages: the words the owner reads for
+one value of a declared vocabulary — a project's status, an object's kind, a
+Customer's kind or language, a refusal's code or kind, an audit entry's
+action, a pointer's status, a service, a principal's kind, a mapping's field,
+an import record's defect, a project's erasure, a Customer's transition, a
+confirmed action or an import record's kind (owner, 2026-11-30: the page is
+rendered from declared templates, its text Russian only). Each vocabulary has
+its own table, since one value may stand in two vocabularies (`active` is a
+project status and a refusal kind). A label never changes what a value is:
+the page writes the label where it shows the value to the owner, and the
+value itself wherever a form sends it.
+
+Facts: the value, as the text the vocabulary declares it by; the label.
+
+Candidate fields:
+
+- `key: str`
+- `text: str`
+
+These are all its fields, none optional; their exact names and types are
+State 6's, as every field's is (State 0, "Carried to later states"), and
+State 6 declares exactly these.
+
+### Identity
+
+value
+
+### Identity evidence
+
+Substitution: two rows with equal facts are the same fact of the table; a
+table labels each value of its vocabulary in one row, so a value has one
+label.
+Continuity: none; changed only with a new release.
+
+### Source of truth
+
+The release: the label tables the data provider holds, one for each
+vocabulary the pages show, whose rows the release's author writes, one for
+every value of the vocabulary; none is made at run time.
+
+### Lifecycle candidate
+
+None.
+
+### Persistence candidate
+
+Not persisted; a constant of the release.
+
+### Open questions
+
+None.
+
 ## Declared vocabularies
 
 These are closed sets the specification declares; in State 6 they become

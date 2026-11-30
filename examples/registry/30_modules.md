@@ -237,11 +237,12 @@ later line, and modules on one line do not know each other.
 
 ### Owns
 
-The models M01–M35 as the domain's vocabulary — among them the forms of a
+The models M01–M36 as the domain's vocabulary — among them the forms of a
 pointer's publisher and an audit entry's subject (M13–M19), the owner
-session's pending confirmation and uploaded file (M20, M21) and the row
-shapes of fourteen of the data provider's sixteen tables (M22–M35), whose
-rows are `data_provider`'s, and `ConfirmedOwnerAction` and
+session's pending confirmation and uploaded file (M20, M21), the row
+shapes of fourteen of the data provider's other tables (M22–M35) and the
+row shape of its sixteen label tables (M36), whose rows are
+`data_provider`'s, and `ConfirmedOwnerAction` and
 `OwnerActionControl`, the row shapes of the other two,
 `CONFIRMED_OWNER_ACTIONS` (a confirmed action and the owner action that
 carries it) and `OWNER_ACTION_CONTROLS` (an owner action and the kind of
@@ -383,13 +384,14 @@ bytes before it closes the connection (State 2 round-90 T8); the bounds of a
 listener's staged close, how long and how many bytes it reads and drops
 after answering a request whose body it did not read to its end; which
 audit action M09 has each accepted owner action write (R0-58) (owner,
-2026-11-24).
+2026-11-24); the words the owner's pages show for each value of sixteen
+vocabularies, one label table each (M36; owner, 2026-11-30).
 The list names groups; the data closure names each constant,
 and every one is exported.
 
 ### Knows
 
-`models`, for exactly the row models and enumerations of its sixteen tables:
+`models`, for exactly the row models and enumerations of its thirty-two tables:
 `ArtifactTypeOwner` (a type with its owner service) and `ServiceName` for
 `ARTIFACT_TYPE_OWNERS`; `ServiceRight` (a service and an operation) with
 `ServiceName` and `ServiceOperation` for `SERVICE_RIGHTS`;
@@ -421,8 +423,10 @@ action that carries it) with `ConfirmedAction` and `OwnerAction` for
 kind of control a page offers it by) with `OwnerAction` and
 `OwnerControlKind` for `OWNER_ACTION_CONTROLS`; `OwnerActionField` (an owner
 action, a field of its form and who gives its value) with `OwnerAction` and
-`OwnerFormSource` for `OWNER_ACTION_FIELDS`. Its other constants are
-scalars and import nothing.
+`OwnerFormSource` for `OWNER_ACTION_FIELDS`; `PageLabel` (a value and its
+label) for each of the sixteen label tables, `PROJECT_STATUS_LABELS` to
+`REFUSAL_KIND_LABELS`, whose keys are texts and import no enumeration. Its
+other constants are scalars and import nothing.
 
 ### Must not own
 
