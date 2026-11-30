@@ -1510,3 +1510,11 @@ Packets (`design_module_review.py --slice`) compared with the slices of
 - `store`: The packet carries the revised A19 text. Its store contract still binds data as query parameters.
 - `migration_import`: The packet carries the revised A19 text. Uploaded data is parsed under the existing import contract.
 - `instance_lifecycle`: The public API section moved by two lines. The listener writes the surface response headers.
+
+## Single occurrence of security headers on both HTTP surfaces
+
+- `data_provider`: The four configured security field names are distinct ignoring case and each has a fixed value.
+- `store`: The revised A19 text changes HTTP output only. The store handles no response fields.
+- `migration_import`: The revised A19 text changes HTTP output only. Imported values have no route to response field names.
+- `service_api`: The response note covers both answers and refusals and guarantees one occurrence per case-insensitive field name. The witness rejects a conflicting second occurrence on the wire.
+- `owner_interface`: The owner-page response uses exactly one of each security field and declares the UTF-8 HTML media type. Its wire-level witness rejects an identical repeated field.
