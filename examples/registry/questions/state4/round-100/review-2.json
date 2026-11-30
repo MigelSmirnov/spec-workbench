@@ -1,0 +1,160 @@
+{
+ "open_points": [
+  {
+   "subject": "context",
+   "kind": "failure classification",
+   "text": "“any exception other than the failures the design names”",
+   "question": "Which exact failures are “the failures the design names,” and is that set fixed by State 4 or may States 5 and 6 classify additional exceptions as refusals?",
+   "options": [
+    "Only failures explicitly named in the supplied States 0–4 are refusals; every other exception is a wiring fault.",
+    "Any failure later represented by a State 5 or State 6 refusal contract is a named failure.",
+    "Each surface decides which implementation exceptions correspond to named semantic failures."
+   ],
+   "default_guess": "Fix the semantic failure set in State 4; later states may encode it but may not add to it.",
+   "witness": {
+    "initial": "A running instance receives a valid owner correction request.",
+    "events": [
+     "operations opens the transaction and the store backend raises an I/O exception while writing.",
+     "The owner interface must classify the exception before deciding whether to answer."
+    ],
+    "outcomes": [
+     "Treat it as the named transaction failure and answer that the action failed.",
+     "Treat the implementation exception as an unnamed wiring fault, close without an answer and emit the host diagnostic."
+    ],
+    "observer": "The owner and the host administrator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "truncated-body outcome",
+   "text": "“a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it”",
+   "question": "When a non-upload surface request encounters this stream failure, must the surface answer a malformed-request refusal or raise it as a wiring fault and produce no response?",
+   "options": [
+    "Every premature end or malformed chunk is a named request refusal on both surfaces.",
+    "Only the upload case explicitly described by A19 is an unreadable-input refusal; other routes raise a wiring fault.",
+    "The outcome is route-specific and must be listed for every body-reading step."
+   ],
+   "default_guess": "Make it a named malformed-request refusal for every route that reads a body.",
+   "witness": {
+    "initial": "The owner has a valid session and sends a project-correction request with syntactically accepted framing headers.",
+    "events": [
+     "The listener gives the request to the owner interface.",
+     "The client ends the body before the declared Content-Length.",
+     "The owner interface encounters the stream failure while reading the form."
+    ],
+    "outcomes": [
+     "The owner receives a malformed-request refusal with the required security headers.",
+     "The connection closes without a response and the host receives a diagnostic naming the owner interface."
+    ],
+    "observer": "The owner and the host administrator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "response atomicity",
+   "text": "“such a connection is closed without a response”",
+   "question": "How is “without a response” guaranteed if the unexpected exception occurs after the surface has written response headers or part of the body, and which module operation provides any required buffering?",
+   "options": [
+    "A surface must construct and buffer the complete response before any socket byte is written.",
+    "Partial response bytes are allowed; “without a response” means without a complete response.",
+    "Exceptions after response writing begins have a separate transport-failure outcome."
+   ],
+   "default_guess": "Require complete response construction before writing, while treating a socket failure during the eventual write as a transport failure that may expose a truncated response.",
+   "witness": {
+    "initial": "A valid service read has produced an answer.",
+    "events": [
+     "The service API begins emitting the HTTP response.",
+     "An exception occurs after headers or part of the body has reached the connection.",
+     "The listener closes the connection."
+    ],
+    "outcomes": [
+     "No response bytes were permitted to reach the caller because the answer was buffered first.",
+     "The caller receives a syntactically partial response before the close."
+    ],
+    "observer": "The calling service"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "failure-versus-refusal",
+   "text": "“the failures the design names, which it answers as refusals”",
+   "question": "Is the earlier outcome “the caller is answered that the action failed” a refusal, and if so which refusal category carries a transaction or storage failure?",
+   "options": [
+    "Every answered failure, including a failed transaction, is a refusal.",
+    "Refusals cover rejected requests only; an execution failure is a distinct answered failure.",
+    "A transaction exception is a wiring fault and therefore has no answer."
+   ],
+   "default_guess": "Keep execution failure distinct from rejection but represent both as surface answers with separate contract variants.",
+   "witness": {
+    "initial": "An authenticated, valid change request passes all six checks.",
+    "events": [
+     "operations opens the transaction.",
+     "The record write fails and the transaction changes nothing.",
+     "The surface prepares the request outcome."
+    ],
+    "outcomes": [
+     "Return the action-failed result required by State 4.",
+     "Return a refusal because the changed passage says named failures are answered as refusals."
+    ],
+    "observer": "The caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "exception scope",
+   "text": "“any exception other than the failures the design names”",
+   "question": "Does “any exception” include cancellation, process-shutdown signals, memory exhaustion and other runtime-fatal conditions, or only ordinary recoverable handler exceptions?",
+   "options": [
+    "Catch every throwable and reduce it to a connection-local wiring fault.",
+    "Catch only ordinary recoverable application exceptions; fatal conditions propagate and may stop the process.",
+    "Declare an explicit list of caught and uncaught exception categories."
+   ],
+   "default_guess": "Catch ordinary recoverable exceptions only and allow cancellation, shutdown and runtime-fatal conditions to propagate.",
+   "witness": {
+    "initial": "The instance is serving several connections.",
+    "events": [
+     "One surface handler encounters a runtime-fatal condition while serving a request.",
+     "The listener applies its interpretation of “any exception.”"
+    ],
+    "outcomes": [
+     "Only that connection closes; one diagnostic is emitted and the instance continues serving.",
+     "The condition propagates and the process stops, ending all connections and runtime sessions."
+    ],
+    "observer": "The host administrator and other connected callers"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "diagnostic content",
+   "text": "“one diagnostic naming the surface, never a value, goes to the host”",
+   "question": "For the newly broadened set of arbitrary exceptions, may the diagnostic contain an exception type, stack trace, source location or exception message, and what exactly counts as a forbidden “value”?",
+   "options": [
+    "Emit a fixed diagnostic containing only the surface name.",
+    "Include exception type and source location but never the exception message or request data.",
+    "Include a sanitized stack trace under a specified redaction rule."
+   ],
+   "default_guess": "Emit a fixed diagnostic with the surface name and a stable wiring-fault kind, excluding exception messages and stack traces.",
+   "witness": {
+    "initial": "A request contains a personal value and triggers an unexpected parser exception whose message embeds the offending text.",
+    "events": [
+     "The surface raises the exception.",
+     "The listener emits its one host diagnostic."
+    ],
+    "outcomes": [
+     "The diagnostic contains only the surface and a fixed fault kind.",
+     "The diagnostic includes the exception message or trace and thereby exposes the request value."
+    ],
+    "observer": "The host administrator and anyone with access to host diagnostics"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context\",\"kind\":\"failure classification\",\"text\":\"“any exception other than the failures the design names”\",\"question\":\"Which exact failures are “the failures the design names,” and is that set fixed by State 4 or may States 5 and 6 classify additional exceptions as refusals?\",\"options\":[\"Only failures explicitly named in the supplied States 0–4 are refusals; every other exception is a wiring fault.\",\"Any failure later represented by a State 5 or State 6 refusal contract is a named failure.\",\"Each surface decides which implementation exceptions correspond to named semantic failures.\"],\"default_guess\":\"Fix the semantic failure set in State 4; later states may encode it but may not add to it.\",\"witness\":{\"initial\":\"A running instance receives a valid owner correction request.\",\"events\":[\"operations opens the transaction and the store backend raises an I/O exception while writing.\",\"The owner interface must classify the exception before deciding whether to answer.\"],\"outcomes\":[\"Treat it as the named transaction failure and answer that the action failed.\",\"Treat the implementation exception as an unnamed wiring fault, close without an answer and emit the host diagnostic.\"],\"observer\":\"The owner and the host administrator\"}},{\"subject\":\"context\",\"kind\":\"truncated-body outcome\",\"text\":\"“a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it”\",\"question\":\"When a non-upload surface request encounters this stream failure, must the surface answer a malformed-request refusal or raise it as a wiring fault and produce no response?\",\"options\":[\"Every premature end or malformed chunk is a named request refusal on both surfaces.\",\"Only the upload case explicitly described by A19 is an unreadable-input refusal; other routes raise a wiring fault.\",\"The outcome is route-specific and must be listed for every body-reading step.\"],\"default_guess\":\"Make it a named malformed-request refusal for every route that reads a body.\",\"witness\":{\"initial\":\"The owner has a valid session and sends a project-correction request with syntactically accepted framing headers.\",\"events\":[\"The listener gives the request to the owner interface.\",\"The client ends the body before the declared Content-Length.\",\"The owner interface encounters the stream failure while reading the form.\"],\"outcomes\":[\"The owner receives a malformed-request refusal with the required security headers.\",\"The connection closes without a response and the host receives a diagnostic naming the owner interface.\"],\"observer\":\"The owner and the host administrator\"}},{\"subject\":\"context\",\"kind\":\"response atomicity\",\"text\":\"“such a connection is closed without a response”\",\"question\":\"How is “without a response” guaranteed if the unexpected exception occurs after the surface has written response headers or part of the body, and which module operation provides any required buffering?\",\"options\":[\"A surface must construct and buffer the complete response before any socket byte is written.\",\"Partial response bytes are allowed; “without a response” means without a complete response.\",\"Exceptions after response writing begins have a separate transport-failure outcome.\"],\"default_guess\":\"Require complete response construction before writing, while treating a socket failure during the eventual write as a transport failure that may expose a truncated response.\",\"witness\":{\"initial\":\"A valid service read has produced an answer.\",\"events\":[\"The service API begins emitting the HTTP response.\",\"An exception occurs after headers or part of the body has reached the connection.\",\"The listener closes the connection.\"],\"outcomes\":[\"No response bytes were permitted to reach the caller because the answer was buffered first.\",\"The caller receives a syntactically partial response before the close.\"],\"observer\":\"The calling service\"}},{\"subject\":\"context\",\"kind\":\"failure-versus-refusal\",\"text\":\"“the failures the design names, which it answers as refusals”\",\"question\":\"Is the earlier outcome “the caller is answered that the action failed” a refusal, and if so which refusal category carries a transaction or storage failure?\",\"options\":[\"Every answered failure, including a failed transaction, is a refusal.\",\"Refusals cover rejected requests only; an execution failure is a distinct answered failure.\",\"A transaction exception is a wiring fault and therefore has no answer.\"],\"default_guess\":\"Keep execution failure distinct from rejection but represent both as surface answers with separate contract variants.\",\"witness\":{\"initial\":\"An authenticated, valid change request passes all six checks.\",\"events\":[\"operations opens the transaction.\",\"The record write fails and the transaction changes nothing.\",\"The surface prepares the request outcome.\"],\"outcomes\":[\"Return the action-failed result required by State 4.\",\"Return a refusal because the changed passage says named failures are answered as refusals.\"],\"observer\":\"The caller\"}},{\"subject\":\"context\",\"kind\":\"exception scope\",\"text\":\"“any exception other than the failures the design names”\",\"question\":\"Does “any exception” include cancellation, process-shutdown signals, memory exhaustion and other runtime-fatal conditions, or only ordinary recoverable handler exceptions?\",\"options\":[\"Catch every throwable and reduce it to a connection-local wiring fault.\",\"Catch only ordinary recoverable application exceptions; fatal conditions propagate and may stop the process.\",\"Declare an explicit list of caught and uncaught exception categories.\"],\"default_guess\":\"Catch ordinary recoverable exceptions only and allow cancellation, shutdown and runtime-fatal conditions to propagate.\",\"witness\":{\"initial\":\"The instance is serving several connections.\",\"events\":[\"One surface handler encounters a runtime-fatal condition while serving a request.\",\"The listener applies its interpretation of “any exception.”\"],\"outcomes\":[\"Only that connection closes; one diagnostic is emitted and the instance continues serving.\",\"The condition propagates and the process stops, ending all connections and runtime sessions.\"],\"observer\":\"The host administrator and other connected callers\"}},{\"subject\":\"context\",\"kind\":\"diagnostic content\",\"text\":\"“one diagnostic naming the surface, never a value, goes to the host”\",\"question\":\"For the newly broadened set of arbitrary exceptions, may the diagnostic contain an exception type, stack trace, source location or exception message, and what exactly counts as a forbidden “value”?\",\"options\":[\"Emit a fixed diagnostic containing only the surface name.\",\"Include exception type and source location but never the exception message or request data.\",\"Include a sanitized stack trace under a specified redaction rule.\"],\"default_guess\":\"Emit a fixed diagnostic with the surface name and a stable wiring-fault kind, excluding exception messages and stack traces.\",\"witness\":{\"initial\":\"A request contains a personal value and triggers an unexpected parser exception whose message embeds the offending text.\",\"events\":[\"The surface raises the exception.\",\"The listener emits its one host diagnostic.\"],\"outcomes\":[\"The diagnostic contains only the surface and a fixed fault kind.\",\"The diagnostic includes the exception message or trace and thereby exposes the request value.\"],\"observer\":\"The host administrator and anyone with access to host diagnostics\"}}]}",
+ "set_aside": []
+}

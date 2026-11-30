@@ -1,0 +1,82 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "classification of request-body stream failures",
+   "kind": "vague failure boundary",
+   "text": "any exception other than the failures the design names, which it answers as refusals",
+   "question": "Does a premature end of a framed body or malformed chunk count as a named request failure that the surface answers with a refusal, or as a wiring fault that closes the connection without a response?",
+   "options": [
+    "Answer a defined unreadable-request refusal with the surface's security headers",
+    "Treat the stream exception as a wiring fault, close without a response and write the host diagnostic",
+    "Distinguish failures by route, so an upload may be refused while the same framing failure on another route is a wiring fault"
+   ],
+   "default_guess": "Treat malformed multipart content within valid HTTP framing as a refusal, but treat premature EOF or malformed chunk framing as a wiring fault with no response.",
+   "witness": {
+    "initial": "The instance is serving, and a client sends headers with valid framing that a listener accepts.",
+    "events": [
+     "The client begins a request body and either closes before its Content-Length bytes arrive or sends a malformed later chunk.",
+     "The listener hands the body stream to the surface, and the surface's reader encounters the stream failure."
+    ],
+    "outcomes": [
+     "The surface treats the expressly mentioned stream failure as a failure the design names and returns a refusal.",
+     "The surface treats it as an exception outside the named refusal set, raises, and the connection closes without a response while the host receives a diagnostic."
+    ],
+    "observer": "The client sees a refusal or no response, and the host sees a diagnostic only in the second outcome."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "wiring fault after response writing begins",
+   "kind": "incompatible outcome",
+   "text": "any exception other than the failures the design names ... then raises; such a connection is closed without a response",
+   "question": "Are exceptions during response rendering or socket writing wiring faults covered by this rule, and if so what is required when response bytes have already been sent?",
+   "options": [
+    "Build and buffer the complete response before sending so a rendering exception can still produce no response",
+    "Allow a partial response followed by connection close when an exception occurs after writing starts",
+    "Limit this wiring-fault rule to exceptions occurring before the first response byte and define a separate outcome for write failures"
+   ],
+   "default_guess": "Limit the no-response guarantee to faults before the first response byte; after writing begins, close the connection and permit a truncated response.",
+   "witness": {
+    "initial": "A surface has accepted a valid request and produced an answer whose body is being rendered or written.",
+    "events": [
+     "The surface writes the response status or some body bytes to the client.",
+     "An unnamed encoder, template, or socket exception occurs and the surface raises it."
+    ],
+    "outcomes": [
+     "Applying the stated wiring-fault outcome literally closes the connection without any response, requiring the implementation to have withheld all bytes.",
+     "An implementation that streams the response closes after the exception but has already exposed a partial response."
+    ],
+    "observer": "The client sees either no response bytes or a partial response."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "host diagnostic for a wiring fault",
+   "kind": "vague diagnostic content",
+   "text": "one diagnostic naming the surface, never a value, goes to the host",
+   "question": "Besides the surface name, may the diagnostic contain the exception type, fault category, traceback, route or other context, and what precisely counts as a forbidden value?",
+   "options": [
+    "Emit only a fixed diagnostic containing the surface name",
+    "Include a fixed fault category and exception type but no exception message, traceback, route or request-derived text",
+    "Include ordinary exception details after attempting to redact request and stored values"
+   ],
+   "default_guess": "Emit a fixed diagnostic containing the surface name and a fixed wiring-fault category, excluding exception messages, tracebacks, routes and request-derived data.",
+   "witness": {
+    "initial": "A service request contains a record id, and an unnamed exception is raised while the surface handles it.",
+    "events": [
+     "The surface raises the exception as a wiring fault.",
+     "The fault handler produces the required host diagnostic."
+    ],
+    "outcomes": [
+     "The diagnostic contains only fixed text and the surface name.",
+     "The diagnostic also contains the exception message or traceback, which may embed the request's id while an implementer reads “value” more narrowly."
+    ],
+    "observer": "The host administrator sees materially different diagnostic content and may see a request value in the second outcome."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"classification of request-body stream failures\",\"kind\":\"vague failure boundary\",\"text\":\"any exception other than the failures the design names, which it answers as refusals\",\"question\":\"Does a premature end of a framed body or malformed chunk count as a named request failure that the surface answers with a refusal, or as a wiring fault that closes the connection without a response?\",\"options\":[\"Answer a defined unreadable-request refusal with the surface's security headers\",\"Treat the stream exception as a wiring fault, close without a response and write the host diagnostic\",\"Distinguish failures by route, so an upload may be refused while the same framing failure on another route is a wiring fault\"],\"default_guess\":\"Treat malformed multipart content within valid HTTP framing as a refusal, but treat premature EOF or malformed chunk framing as a wiring fault with no response.\",\"witness\":{\"initial\":\"The instance is serving, and a client sends headers with valid framing that a listener accepts.\",\"events\":[\"The client begins a request body and either closes before its Content-Length bytes arrive or sends a malformed later chunk.\",\"The listener hands the body stream to the surface, and the surface's reader encounters the stream failure.\"],\"outcomes\":[\"The surface treats the expressly mentioned stream failure as a failure the design names and returns a refusal.\",\"The surface treats it as an exception outside the named refusal set, raises, and the connection closes without a response while the host receives a diagnostic.\"],\"observer\":\"The client sees a refusal or no response, and the host sees a diagnostic only in the second outcome.\"}},{\"unit\":\"context\",\"subject\":\"wiring fault after response writing begins\",\"kind\":\"incompatible outcome\",\"text\":\"any exception other than the failures the design names ... then raises; such a connection is closed without a response\",\"question\":\"Are exceptions during response rendering or socket writing wiring faults covered by this rule, and if so what is required when response bytes have already been sent?\",\"options\":[\"Build and buffer the complete response before sending so a rendering exception can still produce no response\",\"Allow a partial response followed by connection close when an exception occurs after writing starts\",\"Limit this wiring-fault rule to exceptions occurring before the first response byte and define a separate outcome for write failures\"],\"default_guess\":\"Limit the no-response guarantee to faults before the first response byte; after writing begins, close the connection and permit a truncated response.\",\"witness\":{\"initial\":\"A surface has accepted a valid request and produced an answer whose body is being rendered or written.\",\"events\":[\"The surface writes the response status or some body bytes to the client.\",\"An unnamed encoder, template, or socket exception occurs and the surface raises it.\"],\"outcomes\":[\"Applying the stated wiring-fault outcome literally closes the connection without any response, requiring the implementation to have withheld all bytes.\",\"An implementation that streams the response closes after the exception but has already exposed a partial response.\"],\"observer\":\"The client sees either no response bytes or a partial response.\"}},{\"unit\":\"context\",\"subject\":\"host diagnostic for a wiring fault\",\"kind\":\"vague diagnostic content\",\"text\":\"one diagnostic naming the surface, never a value, goes to the host\",\"question\":\"Besides the surface name, may the diagnostic contain the exception type, fault category, traceback, route or other context, and what precisely counts as a forbidden value?\",\"options\":[\"Emit only a fixed diagnostic containing the surface name\",\"Include a fixed fault category and exception type but no exception message, traceback, route or request-derived text\",\"Include ordinary exception details after attempting to redact request and stored values\"],\"default_guess\":\"Emit a fixed diagnostic containing the surface name and a fixed wiring-fault category, excluding exception messages, tracebacks, routes and request-derived data.\",\"witness\":{\"initial\":\"A service request contains a record id, and an unnamed exception is raised while the surface handles it.\",\"events\":[\"The surface raises the exception as a wiring fault.\",\"The fault handler produces the required host diagnostic.\"],\"outcomes\":[\"The diagnostic contains only fixed text and the surface name.\",\"The diagnostic also contains the exception message or traceback, which may embed the request's id while an implementer reads “value” more narrowly.\"],\"observer\":\"The host administrator sees materially different diagnostic content and may see a request value in the second outcome.\"}}]}",
+ "set_aside": []
+}
