@@ -283,7 +283,11 @@ answered whose value is absent, or absent at an earlier step of its path
 that names a field and not a tuple's positions, is answered with the empty
 text and that its value was not there. Each holds its name as the owner's form names it, its value
 as the text the owner's form reads back and whether the value was there,
-its carrier, how it is read and who gives it.
+its carrier, how it is read and who gives it, and, for a field read as one
+of a closed list, the texts it may take: the members of the enumeration its
+path reaches in the models, in their declared order, none for any other
+field (owner, 2026-11-30: a page offers that pick from the field, never from
+a guess at its type).
 
 ### Observable effect
 
