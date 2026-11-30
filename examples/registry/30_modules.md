@@ -1662,7 +1662,8 @@ header is malformed is refused by the listener from its headers alone, its
 connection closed without any response written, and reaches no surface —
 so every response Registry writes is a surface's, whose security header
 fields `owner_interface` or `service_api` gives it (A19 rule 2), and the
-listener adds none; the body itself is never read
+listener adds none and writes none of its own: a surface that raises
+instead of answering has its connection closed without a response; the body itself is never read
 ahead by the listener, so a body that ends before its framing says, or
 whose chunks are malformed, is a failure of the stream its reader sees
 while reading it; a request answered before its body was read to its end
