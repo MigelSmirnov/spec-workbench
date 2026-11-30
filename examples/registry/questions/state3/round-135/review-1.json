@@ -1,0 +1,116 @@
+{
+ "open_points": [
+  {
+   "subject": "instance_lifecycle wiring-fault classification",
+   "kind": "unowned_decision",
+   "text": "a wiring fault — any exception other than the failures the design names, which it answers as refusals",
+   "question": "Which exact failures are excluded from wiring faults, how are they represented, and which module owns the authoritative classification that instance_lifecycle and both surfaces use?",
+   "options": [
+    "Named failures are returned refusal results and every exception escaping a surface is a wiring fault.",
+    "Named failures are typed exceptions owned by a shared provider and instance_lifecycle distinguishes them from wiring-fault exceptions.",
+    "Each surface owns its own exception-to-refusal classification and instance_lifecycle treats only an explicitly declared residual type as a wiring fault."
+   ],
+   "default_guess": "Require each surface to convert every named failure to a refusal result; treat every exception escaping the surface as a wiring fault owned and handled by instance_lifecycle.",
+   "witness": {
+    "initial": "A valid request reaches service_api and its operation detects an unknown project through an internal exception.",
+    "events": [
+     "service_api raises the exception instead of first constructing a refusal.",
+     "instance_lifecycle receives the exception."
+    ],
+    "outcomes": [
+     "The exception denotes a named not-found failure, so it is answered as a refusal.",
+     "Any exception escaping the surface is a wiring fault, so the connection closes without a response and the host receives a diagnostic."
+    ],
+    "observer": "The caller sees either a refusal or no response, and the host sees a diagnostic only in the second outcome."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "instance_lifecycle handling of body-stream framing failures",
+   "kind": "unclear_failure_class",
+   "text": "the body itself is never read ahead by the listener, so a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "question": "When this explicitly named stream failure reaches a surface reader, must the surface answer a refusal, or is the raised stream error a wiring fault that produces no response?",
+   "options": [
+    "It is a named request failure and the surface answers a refusal.",
+    "It is an exception escaping the surface and therefore a wiring fault with no response.",
+    "It has a separate transport-failure outcome distinct from both refusals and wiring faults."
+   ],
+   "default_guess": "Treat malformed or prematurely ended body framing as a named request failure and require the surface to answer the corresponding refusal.",
+   "witness": {
+    "initial": "A request has syntactically valid chunked headers and reaches owner_interface, but its body contains a malformed later chunk.",
+    "events": [
+     "owner_interface reads the body stream.",
+     "The stream raises its framing failure before the operation completes."
+    ],
+    "outcomes": [
+     "owner_interface converts the named stream failure into a refusal response.",
+     "instance_lifecycle classifies the raised failure as a wiring fault, closes without a response and emits a diagnostic."
+    ],
+    "observer": "The owner receives either a refusal page or a closed connection; the host sees a diagnostic only in the second outcome."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "instance_lifecycle response commitment on a wiring fault",
+   "kind": "unclear_atomicity",
+   "text": "such a connection is closed without a response",
+   "question": "What guarantees that no response bytes have already been written when a surface encounters a wiring fault, and which module owns buffering or committing the surface response?",
+   "options": [
+    "A surface returns a complete response value and the listener writes nothing until that return succeeds.",
+    "The listener buffers the complete response before committing any bytes.",
+    "Streaming responses are allowed, in which case the text must define the outcome when a fault occurs after headers or body bytes were sent."
+   ],
+   "default_guess": "Make surfaces return complete response values and let instance_lifecycle commit them only after the surface returns successfully.",
+   "witness": {
+    "initial": "A surface begins producing a successful response for a valid request.",
+    "events": [
+     "Response headers and part of the body are made available to the listener.",
+     "The surface then raises an unexpected exception."
+    ],
+    "outcomes": [
+     "The response is transactionally buffered, so the client receives no response as required.",
+     "The listener writes incrementally, so the client receives a partial response before the connection closes."
+    ],
+    "observer": "The client can distinguish an empty close from a partial HTTP response."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "instance_lifecycle transport-versus-surface fault boundary",
+   "kind": "unclear_ownership",
+   "text": "A surface answers every request it is given, save one met by a wiring fault — any exception other than the failures the design names",
+   "question": "Does the wiring-fault rule cover only exceptions raised while executing service_api or owner_interface, or also listener exceptions while reading the stream, writing the returned response, or reacting to a client disconnect; and which module emits the single diagnostic in each case?",
+   "options": [
+    "Only exceptions escaping a surface invocation are wiring faults; listener I/O failures have their own transport handling.",
+    "Every unexpected exception after dispatch, including listener read/write failures, is the request's wiring fault.",
+    "Surface and listener faults are separate categories, but both close without a response and produce one lifecycle-owned diagnostic."
+   ],
+   "default_guess": "Limit this rule to exceptions escaping a surface invocation; keep listener transport failures separately owned by instance_lifecycle and specify their diagnostic behavior independently.",
+   "witness": {
+    "initial": "service_api returns a complete response, then the client disconnects while the listener writes it.",
+    "events": [
+     "The listener's write raises an I/O exception.",
+     "instance_lifecycle handles the closed connection."
+    ],
+    "outcomes": [
+     "The failure is outside the surface call, so it is an ordinary transport close with no wiring-fault diagnostic.",
+     "The failure is an unexpected exception associated with the dispatched request, so it is a wiring fault and produces the required diagnostic."
+    ],
+    "observer": "The host operator sees a diagnostic in only the second implementation."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "instance_lifecycle dependencies",
+   "kind": "standard_violation",
+   "text": "### Knows\n\n`models`, `clock`, `data_provider`, `configuration`, `store`,\n`owner_sessions`, `backups`, `service_api`, `owner_interface`.",
+   "rule": "`module_internal` — явный граф зависимостей: consumer → provider → список\n  импортируемых символов. Имена consumer/provider — логические ключи из\n  `module_functions`; каждый символ обязан принадлежать provider. Это\n  **единственный авторитетный источник** внутренних импортов consumer-а:\n  объявленные символы входят в его локальную спеку всегда",
+   "section": "7",
+   "question": "Replace the module-only Knows list with an authoritative `module_internal` entry for consumer `instance_lifecycle` that names each provider and the exact symbols imported from it, including whatever response or failure contract resolves the new wiring-fault behavior.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"instance_lifecycle wiring-fault classification\",\"kind\":\"unowned_decision\",\"text\":\"a wiring fault — any exception other than the failures the design names, which it answers as refusals\",\"question\":\"Which exact failures are excluded from wiring faults, how are they represented, and which module owns the authoritative classification that instance_lifecycle and both surfaces use?\",\"options\":[\"Named failures are returned refusal results and every exception escaping a surface is a wiring fault.\",\"Named failures are typed exceptions owned by a shared provider and instance_lifecycle distinguishes them from wiring-fault exceptions.\",\"Each surface owns its own exception-to-refusal classification and instance_lifecycle treats only an explicitly declared residual type as a wiring fault.\"],\"default_guess\":\"Require each surface to convert every named failure to a refusal result; treat every exception escaping the surface as a wiring fault owned and handled by instance_lifecycle.\",\"witness\":{\"initial\":\"A valid request reaches service_api and its operation detects an unknown project through an internal exception.\",\"events\":[\"service_api raises the exception instead of first constructing a refusal.\",\"instance_lifecycle receives the exception.\"],\"outcomes\":[\"The exception denotes a named not-found failure, so it is answered as a refusal.\",\"Any exception escaping the surface is a wiring fault, so the connection closes without a response and the host receives a diagnostic.\"],\"observer\":\"The caller sees either a refusal or no response, and the host sees a diagnostic only in the second outcome.\"}},{\"subject\":\"instance_lifecycle handling of body-stream framing failures\",\"kind\":\"unclear_failure_class\",\"text\":\"the body itself is never read ahead by the listener, so a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"question\":\"When this explicitly named stream failure reaches a surface reader, must the surface answer a refusal, or is the raised stream error a wiring fault that produces no response?\",\"options\":[\"It is a named request failure and the surface answers a refusal.\",\"It is an exception escaping the surface and therefore a wiring fault with no response.\",\"It has a separate transport-failure outcome distinct from both refusals and wiring faults.\"],\"default_guess\":\"Treat malformed or prematurely ended body framing as a named request failure and require the surface to answer the corresponding refusal.\",\"witness\":{\"initial\":\"A request has syntactically valid chunked headers and reaches owner_interface, but its body contains a malformed later chunk.\",\"events\":[\"owner_interface reads the body stream.\",\"The stream raises its framing failure before the operation completes.\"],\"outcomes\":[\"owner_interface converts the named stream failure into a refusal response.\",\"instance_lifecycle classifies the raised failure as a wiring fault, closes without a response and emits a diagnostic.\"],\"observer\":\"The owner receives either a refusal page or a closed connection; the host sees a diagnostic only in the second outcome.\"}},{\"subject\":\"instance_lifecycle response commitment on a wiring fault\",\"kind\":\"unclear_atomicity\",\"text\":\"such a connection is closed without a response\",\"question\":\"What guarantees that no response bytes have already been written when a surface encounters a wiring fault, and which module owns buffering or committing the surface response?\",\"options\":[\"A surface returns a complete response value and the listener writes nothing until that return succeeds.\",\"The listener buffers the complete response before committing any bytes.\",\"Streaming responses are allowed, in which case the text must define the outcome when a fault occurs after headers or body bytes were sent.\"],\"default_guess\":\"Make surfaces return complete response values and let instance_lifecycle commit them only after the surface returns successfully.\",\"witness\":{\"initial\":\"A surface begins producing a successful response for a valid request.\",\"events\":[\"Response headers and part of the body are made available to the listener.\",\"The surface then raises an unexpected exception.\"],\"outcomes\":[\"The response is transactionally buffered, so the client receives no response as required.\",\"The listener writes incrementally, so the client receives a partial response before the connection closes.\"],\"observer\":\"The client can distinguish an empty close from a partial HTTP response.\"}},{\"subject\":\"instance_lifecycle transport-versus-surface fault boundary\",\"kind\":\"unclear_ownership\",\"text\":\"A surface answers every request it is given, save one met by a wiring fault — any exception other than the failures the design names\",\"question\":\"Does the wiring-fault rule cover only exceptions raised while executing service_api or owner_interface, or also listener exceptions while reading the stream, writing the returned response, or reacting to a client disconnect; and which module emits the single diagnostic in each case?\",\"options\":[\"Only exceptions escaping a surface invocation are wiring faults; listener I/O failures have their own transport handling.\",\"Every unexpected exception after dispatch, including listener read/write failures, is the request's wiring fault.\",\"Surface and listener faults are separate categories, but both close without a response and produce one lifecycle-owned diagnostic.\"],\"default_guess\":\"Limit this rule to exceptions escaping a surface invocation; keep listener transport failures separately owned by instance_lifecycle and specify their diagnostic behavior independently.\",\"witness\":{\"initial\":\"service_api returns a complete response, then the client disconnects while the listener writes it.\",\"events\":[\"The listener's write raises an I/O exception.\",\"instance_lifecycle handles the closed connection.\"],\"outcomes\":[\"The failure is outside the surface call, so it is an ordinary transport close with no wiring-fault diagnostic.\",\"The failure is an unexpected exception associated with the dispatched request, so it is a wiring fault and produces the required diagnostic.\"],\"observer\":\"The host operator sees a diagnostic in only the second implementation.\"}},{\"subject\":\"instance_lifecycle dependencies\",\"kind\":\"standard_violation\",\"text\":\"### Knows\\n\\n`models`, `clock`, `data_provider`, `configuration`, `store`,\\n`owner_sessions`, `backups`, `service_api`, `owner_interface`.\",\"rule\":\"`module_internal` — явный граф зависимостей: consumer → provider → список\\n  импортируемых символов. Имена consumer/provider — логические ключи из\\n  `module_functions`; каждый символ обязан принадлежать provider. Это\\n  **единственный авторитетный источник** внутренних импортов consumer-а:\\n  объявленные символы входят в его локальную спеку всегда\",\"section\":\"7\",\"question\":\"Replace the module-only Knows list with an authoritative `module_internal` entry for consumer `instance_lifecycle` that names each provider and the exact symbols imported from it, including whatever response or failure contract resolves the new wiring-fault behavior.\"}]}",
+ "set_aside": []
+}

@@ -1,0 +1,183 @@
+{
+ "open_points": [
+  {
+   "subject": "wiring-fault classification",
+   "kind": "undefined_failure_boundary",
+   "text": "any exception other than the failures the design names, which it answers as refusals",
+   "question": "Which exact failures are the design-named failures, how are they represented, and which module owns the exhaustive classification that separates them from wiring faults?",
+   "options": [
+    "Typed domain failures owned by each surface and converted there to refusals; every exception escaping a surface is a wiring fault.",
+    "A shared failure taxonomy owned by models or data_provider and used by both surfaces and instance_lifecycle.",
+    "Classification by exception class or origin inside instance_lifecycle."
+   ],
+   "default_guess": "Each surface owns conversion of its typed domain failures to refusals; instance_lifecycle treats every ordinary exception escaping the surface as a wiring fault.",
+   "witness": {
+    "initial": "A valid request reaches a surface and a store or body reader reports a failure that the design discusses but whose runtime representation is not specified.",
+    "events": [
+     "The surface operation encounters the failure.",
+     "One implementation recognizes it as a named failure and constructs a refusal.",
+     "Another implementation lets its exception escape as a wiring fault."
+    ],
+    "outcomes": [
+     "The client receives a refusal response.",
+     "The connection closes without a response and the host receives a diagnostic."
+    ],
+    "observer": "The client and the host operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "framed request-body stream failure",
+   "kind": "ambiguous_failure_outcome",
+   "text": "a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "question": "Is this stream failure one of the design-named failures that the surface must answer as a refusal, or an exception treated as a wiring fault with no response?",
+   "options": [
+    "The surface answers a refusal, then the connection closes because the body did not reach its framed end.",
+    "The stream exception is a wiring fault, so the connection closes without a response and a diagnostic is emitted.",
+    "Premature end and malformed chunks have different outcomes."
+   ],
+   "default_guess": "Treat both as named request failures answered by a refusal, then close the connection without reuse.",
+   "witness": {
+    "initial": "A request with valid headers declares a chunked body and reaches the service surface.",
+    "events": [
+     "The surface reads the request stream.",
+     "The client sends a malformed chunk boundary."
+    ],
+    "outcomes": [
+     "The surface returns a refusal response and the listener closes the connection.",
+     "The exception escapes as a wiring fault; no response is sent and the host receives a diagnostic."
+    ],
+    "observer": "The client and the host operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exception catch boundary",
+   "kind": "unclear_dependency_direction",
+   "text": "A surface answers every request it is given, save one met by a wiring fault — any exception other than the failures the design names, which it answers as refusals — and then raises",
+   "question": "At what boundary is the exception caught, and which component calls which: does service_api or owner_interface raise to instance_lifecycle, which catches it, or does the surface itself catch, diagnose and close the connection?",
+   "options": [
+    "The surface converts named failures to refusals and raises every other exception to instance_lifecycle; instance_lifecycle catches it and controls the connection.",
+    "Each surface catches and handles its own wiring faults, including the diagnostic and close.",
+    "A shared transport wrapper outside both the surfaces and instance_lifecycle owns the catch."
+   ],
+   "default_guess": "service_api and owner_interface raise unexpected exceptions to instance_lifecycle, which owns the listener, catches once, emits one diagnostic and closes the connection.",
+   "witness": {
+    "initial": "A service_api request causes an unexpected exception.",
+    "events": [
+     "service_api raises while processing the request.",
+     "Both service_api and instance_lifecycle are plausible handlers under the text."
+    ],
+    "outcomes": [
+     "Only instance_lifecycle catches, logs once and closes.",
+     "service_api catches and logs, while instance_lifecycle may also catch or receives no exception."
+    ],
+    "observer": "The host operator, who may see one diagnostic, two diagnostics or none"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exceptions covered by wiring faults",
+   "kind": "exception_scope",
+   "text": "any exception other than the failures the design names",
+   "question": "Does “any exception” mean ordinary operation exceptions only, or also cancellation, process-exit, keyboard-interrupt and other control-flow/base exceptions?",
+   "options": [
+    "Catch ordinary runtime exceptions only; cancellation and process-control exceptions propagate according to the host runtime.",
+    "Catch every throwable, including cancellation and process-control exceptions, and turn each into a per-connection wiring fault.",
+    "Name an explicit allowlist or denylist of exception categories."
+   ],
+   "default_guess": "Catch ordinary runtime exceptions from request handling, but do not intercept cancellation or process-control exceptions.",
+   "witness": {
+    "initial": "Registry is serving a request when the host begins shutdown and request execution receives a cancellation exception.",
+    "events": [
+     "The cancellation reaches the surface.",
+     "One implementation treats it as an exception covered by the passage; another treats it as process control."
+    ],
+    "outcomes": [
+     "The request becomes a wiring fault, producing a diagnostic before its connection closes.",
+     "Cancellation propagates to shutdown handling without the wiring-fault diagnostic guarantee."
+    ],
+    "observer": "The host operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "response commitment on a wiring fault",
+   "kind": "response_atomicity_gap",
+   "text": "such a connection is closed without a response",
+   "question": "What prevents a surface from having written response headers or body bytes before a later exception, and must responses be buffered or otherwise committed atomically so a wiring fault always yields no response for that request?",
+   "options": [
+    "A surface returns a complete response value; the listener writes nothing until the call succeeds.",
+    "A surface may stream a response, so a wiring fault can leave a partial response despite this sentence.",
+    "The listener buffers only headers or up to a stated limit, with separately defined behavior after commitment."
+   ],
+   "default_guess": "Require surfaces to return a complete response value and let the listener begin writing only after successful return.",
+   "witness": {
+    "initial": "A surface constructs a large successful answer for a valid request.",
+    "events": [
+     "It produces the headers and part of the body.",
+     "Serialization of a later value raises an unexpected exception."
+    ],
+    "outcomes": [
+     "A streaming implementation has already exposed a partial response before closing.",
+     "A buffered implementation exposes no response and closes the connection."
+    ],
+    "observer": "The client"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "connection close after a wiring fault with unread body",
+   "kind": "close_policy_ambiguity",
+   "text": "such a connection is closed without a response, as one whose body was not read to its framed end",
+   "question": "When a wiring fault leaves request-body bytes unread, is the connection closed immediately or through the later staged drain using LISTENER_CLOSE_DRAIN_SECONDS and LISTENER_CLOSE_DRAIN_MAX_BYTES?",
+   "options": [
+    "Use the staged drain for every close caused by an unread framed body, including a wiring fault with no response.",
+    "Close immediately on a wiring fault; staged drain applies only when a response was successfully answered early.",
+    "Attempt staged drain only if no response bytes were written and the stream remains usable."
+   ],
+   "default_guess": "Close immediately on a wiring fault; reserve staged drain for a successfully produced early response.",
+   "witness": {
+    "initial": "A client is slowly sending a large framed body when the surface raises an unexpected exception before reading it all.",
+    "events": [
+     "instance_lifecycle catches the exception.",
+     "The connection still has body bytes arriving."
+    ],
+    "outcomes": [
+     "The listener shuts the connection immediately.",
+     "The listener drains until the configured time or byte limit and then closes."
+    ],
+    "observer": "The client and the host operator through connection duration and resource use"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "wiring-fault diagnostic",
+   "kind": "missing_owner_and_shape",
+   "text": "one diagnostic naming the surface, never a value, goes to the host",
+   "question": "Which module exclusively emits this diagnostic, and may it contain the exception class, traceback or code location in addition to the surface name while still satisfying “never a value”?",
+   "options": [
+    "instance_lifecycle emits exactly one fixed diagnostic containing only the surface identifier.",
+    "instance_lifecycle emits the surface identifier plus exception class and traceback, with exception messages and request values excluded.",
+    "Each surface emits its own fixed diagnostic and instance_lifecycle emits none."
+   ],
+   "default_guess": "instance_lifecycle alone emits one fixed diagnostic containing the surface identifier and a non-value exception class, but no exception message, request data or stored value.",
+   "witness": {
+    "initial": "An unexpected ValueError whose message embeds a submitted display name escapes owner_interface.",
+    "events": [
+     "The wiring-fault handler prepares the host diagnostic.",
+     "One implementation logs only a fixed surface identifier; another logs the normal exception traceback and message."
+    ],
+    "outcomes": [
+     "The host sees a value-free diagnostic.",
+     "The host sees the submitted display name inside the exception message despite the prohibition on values."
+    ],
+    "observer": "The host operator"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"wiring-fault classification\",\"kind\":\"undefined_failure_boundary\",\"text\":\"any exception other than the failures the design names, which it answers as refusals\",\"question\":\"Which exact failures are the design-named failures, how are they represented, and which module owns the exhaustive classification that separates them from wiring faults?\",\"options\":[\"Typed domain failures owned by each surface and converted there to refusals; every exception escaping a surface is a wiring fault.\",\"A shared failure taxonomy owned by models or data_provider and used by both surfaces and instance_lifecycle.\",\"Classification by exception class or origin inside instance_lifecycle.\"],\"default_guess\":\"Each surface owns conversion of its typed domain failures to refusals; instance_lifecycle treats every ordinary exception escaping the surface as a wiring fault.\",\"witness\":{\"initial\":\"A valid request reaches a surface and a store or body reader reports a failure that the design discusses but whose runtime representation is not specified.\",\"events\":[\"The surface operation encounters the failure.\",\"One implementation recognizes it as a named failure and constructs a refusal.\",\"Another implementation lets its exception escape as a wiring fault.\"],\"outcomes\":[\"The client receives a refusal response.\",\"The connection closes without a response and the host receives a diagnostic.\"],\"observer\":\"The client and the host operator\"}},{\"subject\":\"framed request-body stream failure\",\"kind\":\"ambiguous_failure_outcome\",\"text\":\"a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"question\":\"Is this stream failure one of the design-named failures that the surface must answer as a refusal, or an exception treated as a wiring fault with no response?\",\"options\":[\"The surface answers a refusal, then the connection closes because the body did not reach its framed end.\",\"The stream exception is a wiring fault, so the connection closes without a response and a diagnostic is emitted.\",\"Premature end and malformed chunks have different outcomes.\"],\"default_guess\":\"Treat both as named request failures answered by a refusal, then close the connection without reuse.\",\"witness\":{\"initial\":\"A request with valid headers declares a chunked body and reaches the service surface.\",\"events\":[\"The surface reads the request stream.\",\"The client sends a malformed chunk boundary.\"],\"outcomes\":[\"The surface returns a refusal response and the listener closes the connection.\",\"The exception escapes as a wiring fault; no response is sent and the host receives a diagnostic.\"],\"observer\":\"The client and the host operator\"}},{\"subject\":\"exception catch boundary\",\"kind\":\"unclear_dependency_direction\",\"text\":\"A surface answers every request it is given, save one met by a wiring fault — any exception other than the failures the design names, which it answers as refusals — and then raises\",\"question\":\"At what boundary is the exception caught, and which component calls which: does service_api or owner_interface raise to instance_lifecycle, which catches it, or does the surface itself catch, diagnose and close the connection?\",\"options\":[\"The surface converts named failures to refusals and raises every other exception to instance_lifecycle; instance_lifecycle catches it and controls the connection.\",\"Each surface catches and handles its own wiring faults, including the diagnostic and close.\",\"A shared transport wrapper outside both the surfaces and instance_lifecycle owns the catch.\"],\"default_guess\":\"service_api and owner_interface raise unexpected exceptions to instance_lifecycle, which owns the listener, catches once, emits one diagnostic and closes the connection.\",\"witness\":{\"initial\":\"A service_api request causes an unexpected exception.\",\"events\":[\"service_api raises while processing the request.\",\"Both service_api and instance_lifecycle are plausible handlers under the text.\"],\"outcomes\":[\"Only instance_lifecycle catches, logs once and closes.\",\"service_api catches and logs, while instance_lifecycle may also catch or receives no exception.\"],\"observer\":\"The host operator, who may see one diagnostic, two diagnostics or none\"}},{\"subject\":\"exceptions covered by wiring faults\",\"kind\":\"exception_scope\",\"text\":\"any exception other than the failures the design names\",\"question\":\"Does “any exception” mean ordinary operation exceptions only, or also cancellation, process-exit, keyboard-interrupt and other control-flow/base exceptions?\",\"options\":[\"Catch ordinary runtime exceptions only; cancellation and process-control exceptions propagate according to the host runtime.\",\"Catch every throwable, including cancellation and process-control exceptions, and turn each into a per-connection wiring fault.\",\"Name an explicit allowlist or denylist of exception categories.\"],\"default_guess\":\"Catch ordinary runtime exceptions from request handling, but do not intercept cancellation or process-control exceptions.\",\"witness\":{\"initial\":\"Registry is serving a request when the host begins shutdown and request execution receives a cancellation exception.\",\"events\":[\"The cancellation reaches the surface.\",\"One implementation treats it as an exception covered by the passage; another treats it as process control.\"],\"outcomes\":[\"The request becomes a wiring fault, producing a diagnostic before its connection closes.\",\"Cancellation propagates to shutdown handling without the wiring-fault diagnostic guarantee.\"],\"observer\":\"The host operator\"}},{\"subject\":\"response commitment on a wiring fault\",\"kind\":\"response_atomicity_gap\",\"text\":\"such a connection is closed without a response\",\"question\":\"What prevents a surface from having written response headers or body bytes before a later exception, and must responses be buffered or otherwise committed atomically so a wiring fault always yields no response for that request?\",\"options\":[\"A surface returns a complete response value; the listener writes nothing until the call succeeds.\",\"A surface may stream a response, so a wiring fault can leave a partial response despite this sentence.\",\"The listener buffers only headers or up to a stated limit, with separately defined behavior after commitment.\"],\"default_guess\":\"Require surfaces to return a complete response value and let the listener begin writing only after successful return.\",\"witness\":{\"initial\":\"A surface constructs a large successful answer for a valid request.\",\"events\":[\"It produces the headers and part of the body.\",\"Serialization of a later value raises an unexpected exception.\"],\"outcomes\":[\"A streaming implementation has already exposed a partial response before closing.\",\"A buffered implementation exposes no response and closes the connection.\"],\"observer\":\"The client\"}},{\"subject\":\"connection close after a wiring fault with unread body\",\"kind\":\"close_policy_ambiguity\",\"text\":\"such a connection is closed without a response, as one whose body was not read to its framed end\",\"question\":\"When a wiring fault leaves request-body bytes unread, is the connection closed immediately or through the later staged drain using LISTENER_CLOSE_DRAIN_SECONDS and LISTENER_CLOSE_DRAIN_MAX_BYTES?\",\"options\":[\"Use the staged drain for every close caused by an unread framed body, including a wiring fault with no response.\",\"Close immediately on a wiring fault; staged drain applies only when a response was successfully answered early.\",\"Attempt staged drain only if no response bytes were written and the stream remains usable.\"],\"default_guess\":\"Close immediately on a wiring fault; reserve staged drain for a successfully produced early response.\",\"witness\":{\"initial\":\"A client is slowly sending a large framed body when the surface raises an unexpected exception before reading it all.\",\"events\":[\"instance_lifecycle catches the exception.\",\"The connection still has body bytes arriving.\"],\"outcomes\":[\"The listener shuts the connection immediately.\",\"The listener drains until the configured time or byte limit and then closes.\"],\"observer\":\"The client and the host operator through connection duration and resource use\"}},{\"subject\":\"wiring-fault diagnostic\",\"kind\":\"missing_owner_and_shape\",\"text\":\"one diagnostic naming the surface, never a value, goes to the host\",\"question\":\"Which module exclusively emits this diagnostic, and may it contain the exception class, traceback or code location in addition to the surface name while still satisfying “never a value”?\",\"options\":[\"instance_lifecycle emits exactly one fixed diagnostic containing only the surface identifier.\",\"instance_lifecycle emits the surface identifier plus exception class and traceback, with exception messages and request values excluded.\",\"Each surface emits its own fixed diagnostic and instance_lifecycle emits none.\"],\"default_guess\":\"instance_lifecycle alone emits one fixed diagnostic containing the surface identifier and a non-value exception class, but no exception message, request data or stored value.\",\"witness\":{\"initial\":\"An unexpected ValueError whose message embeds a submitted display name escapes owner_interface.\",\"events\":[\"The wiring-fault handler prepares the host diagnostic.\",\"One implementation logs only a fixed surface identifier; another logs the normal exception traceback and message.\"],\"outcomes\":[\"The host sees a value-free diagnostic.\",\"The host sees the submitted display name inside the exception message despite the prohibition on values.\"],\"observer\":\"The host operator\"}}]}",
+ "set_aside": []
+}

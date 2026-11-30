@@ -1,0 +1,256 @@
+{
+ "open_points": [
+  {
+   "subject": "surface ownership",
+   "kind": "dual_ownership",
+   "text": "the two surfaces, the owner interface's listener opened first",
+   "question": "Does `instance_lifecycle` own only the listeners and dispatch, while `owner_interface` and `service_api` own their surfaces and request handling, or does it own the two surfaces themselves?",
+   "options": [
+    "`instance_lifecycle` owns listeners, framing, dispatch and connection teardown; `owner_interface` and `service_api` each own request handling and responses.",
+    "`instance_lifecycle` owns both surfaces, with `owner_interface` and `service_api` supplying delegated handlers.",
+    "Each surface module owns its listener as well as its handler, and `instance_lifecycle` only starts them."
+   ],
+   "default_guess": "`instance_lifecycle` owns listeners, framing, dispatch and connection teardown; each surface module owns its request handling and responses.",
+   "witness": {
+    "initial": "The instance has passed startup checks and both listeners are open.",
+    "events": [
+     "A request arrives on the owner-interface address.",
+     "`instance_lifecycle` dispatches it to `owner_interface`."
+    ],
+    "outcomes": [
+     "`owner_interface` owns the surface behavior and returns a response to a lifecycle-owned listener.",
+     "`instance_lifecycle` owns the surface behavior and merely calls `owner_interface` as a helper."
+    ],
+    "observer": "A later module author deciding where routing, refusal conversion and response construction belong."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "wiring-fault classification",
+   "kind": "undefined_taxonomy",
+   "text": "a wiring fault — any exception other than the failures the design names, which it answers as refusals —",
+   "question": "What exact set of failures is excluded from wiring faults, and how does code determine that an exception is a named failure rather than a wiring fault?",
+   "options": [
+    "Only explicitly enumerated domain/refusal exception types are named failures; every other exception is a wiring fault.",
+    "Any failure for which an operation contract declares a refusal is a named failure, regardless of exception type.",
+    "Named failures are returned values rather than exceptions; every raised exception is a wiring fault."
+   ],
+   "default_guess": "Use explicitly enumerated typed failures for declared refusals; treat every other raised exception as a wiring fault.",
+   "witness": {
+    "initial": "A surface calls a provider while handling a valid request.",
+    "events": [
+     "The provider raises an exception indicating an unknown project.",
+     "The operation contract names an unknown-project refusal but the text does not say whether this provider exception is the named failure."
+    ],
+    "outcomes": [
+     "The surface converts it to the declared refusal response.",
+     "The listener treats it as a wiring fault, closes the connection without a response and emits a diagnostic."
+    ],
+    "observer": "The caller, which either receives a refusal or receives no HTTP response."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner of failure-to-refusal mapping",
+   "kind": "missing_owner",
+   "text": "the failures the design names, which it answers as refusals",
+   "question": "Which module owns the catalogue that maps named failures to refusal answers: each surface, the operation/provider modules, or `instance_lifecycle`?",
+   "options": [
+    "Each surface owns conversion of declared operation failures into its wire refusal format.",
+    "Each provider owns fully formed refusal results and surfaces only serialize them.",
+    "`instance_lifecycle` owns a shared exception-to-refusal mapper for both surfaces."
+   ],
+   "default_guess": "Each surface owns conversion to its own refusal response, using typed failures owned by the operation/provider that detects them.",
+   "witness": {
+    "initial": "The same declared authorization failure can arise in an owner-interface action and a service-API operation.",
+    "events": [
+     "The relevant provider reports the failure.",
+     "The receiving surface must turn it into a refusal."
+    ],
+    "outcomes": [
+     "Each surface maps the failure and supplies its own response representation and headers.",
+     "A shared lifecycle mapper catches it and constructs both surfaces' refusals."
+    ],
+    "observer": "Module authors, dependency graph generation and tests locating the mapping."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exception boundary",
+   "kind": "unclear_scope",
+   "text": "any exception other than the failures the design names",
+   "question": "Which raised exceptions are inside this rule: only exceptions from a surface handler, or also body-stream reads, store and provider calls, response serialization, socket writes and client disconnects?",
+   "options": [
+    "Every exception escaping the surface handler before it returns a response is covered; listener I/O failures use a separate listener policy.",
+    "Exceptions from the handler and all dependencies it calls are covered, including body-stream reads, but response-writing and socket failures are not.",
+    "Every exception during the whole connection request/response cycle is covered."
+   ],
+   "default_guess": "Cover every exception escaping the surface handler before it returns a response, including dependency and body-stream exceptions; handle listener and socket I/O separately.",
+   "witness": {
+    "initial": "A valid request reaches a surface and its body stream is correctly framed.",
+    "events": [
+     "The client disconnects while Registry is writing the returned response."
+    ],
+    "outcomes": [
+     "The disconnect is listener I/O and produces no surface wiring-fault diagnostic.",
+     "The disconnect is an exception other than a named failure and therefore produces the one surface wiring-fault diagnostic."
+    ],
+    "observer": "The host operator reading diagnostics."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "response already started when a wiring fault occurs",
+   "kind": "undefined_atomicity",
+   "text": "such a connection is closed without a response",
+   "question": "Must a surface finish constructing its complete response before the listener writes any part, or what happens if a wiring fault occurs after response bytes have already been written?",
+   "options": [
+    "Responses are buffered completely; no response byte is written until the surface returns successfully.",
+    "Streaming is allowed; already-written bytes remain and the connection closes with a truncated response.",
+    "Streaming is allowed only for explicitly named response types with their own failure rule."
+   ],
+   "default_guess": "Require complete response construction before any response byte is written, so a wiring fault can close the connection with zero response bytes.",
+   "witness": {
+    "initial": "A surface has selected a successful response with a large body.",
+    "events": [
+     "The listener writes the status and some body bytes.",
+     "Response generation then raises an unexpected exception."
+    ],
+    "outcomes": [
+     "No bytes could have been written because responses are completed before writing; the client receives no response.",
+     "The client receives a partial HTTP response before the connection closes."
+    ],
+    "observer": "The client, which sees either no response or a truncated response."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "propagation and process survival",
+   "kind": "unclear_control_flow",
+   "text": "and then raises; such a connection is closed without a response",
+   "question": "To whom does the surface raise, who catches the exception, and does the instance continue serving later connections after the diagnostic?",
+   "options": [
+    "The surface raises to the lifecycle-owned connection boundary, which catches it, emits one diagnostic, closes only that connection and continues serving.",
+    "The exception escapes the connection task and the server runtime decides whether serving continues.",
+    "The exception terminates the instance because a wiring fault is a release defect."
+   ],
+   "default_guess": "Raise to a lifecycle-owned per-connection boundary that catches it, closes only that connection, emits one diagnostic and keeps both listeners serving.",
+   "witness": {
+    "initial": "Both listeners are serving and one service-API request encounters a wiring fault.",
+    "events": [
+     "The surface raises the unexpected exception.",
+     "The current connection is closed."
+    ],
+    "outcomes": [
+     "The instance remains running and a later owner-interface request is answered.",
+     "The unhandled exception terminates a serving task or the whole instance, so the later request cannot be answered."
+    ],
+    "observer": "A later caller and the host operator."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "wiring-fault diagnostic",
+   "kind": "missing_owner",
+   "text": "one diagnostic naming the surface, never a value, goes to the host",
+   "question": "Which module emits the single diagnostic, what stable surface identity does it name, and how are duplicate diagnostics from the surface, listener or runtime prevented?",
+   "options": [
+    "The lifecycle connection boundary alone emits it, naming `owner_interface` or `service_api`; lower layers do not log the exception.",
+    "Each surface emits its own diagnostic and marks the exception as reported before re-raising.",
+    "The host runtime emits it from the uncaught exception; Registry emits none."
+   ],
+   "default_guess": "The lifecycle connection boundary alone emits exactly one sanitized diagnostic naming `owner_interface` or `service_api`, without exception messages or request values.",
+   "witness": {
+    "initial": "A provider raises an unexpected exception whose message contains a project display name.",
+    "events": [
+     "The surface re-raises it.",
+     "The listener catches it and the runtime can also report task failures."
+    ],
+    "outcomes": [
+     "Exactly one lifecycle diagnostic names only `service_api`.",
+     "The surface, listener and runtime each log the exception, potentially including its message and project value."
+    ],
+    "observer": "The host operator and anyone with access to host diagnostics."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "meaning of never a value",
+   "kind": "vague_redaction",
+   "text": "never a value",
+   "question": "Does “value” forbid only request and stored domain values, or also exception messages, identifiers, operation names, exception types, addresses and stack traces?",
+   "options": [
+    "Only a fixed diagnostic code and the surface name may appear.",
+    "Exception type and fixed operation name may appear, but no exception message, identifier, request value, stored value, secret or address may appear.",
+    "Any non-personal, non-secret diagnostic detail may appear."
+   ],
+   "default_guess": "Allow only a fixed diagnostic code, the surface name and a stack location or exception type known not to embed values; never include exception messages or runtime representations.",
+   "witness": {
+    "initial": "A wiring exception is raised as `ValueError(\"bad project Reforma Pedreres 35\")`.",
+    "events": [
+     "The connection boundary constructs its host diagnostic."
+    ],
+    "outcomes": [
+     "The diagnostic contains only a fixed code and `owner_interface`.",
+     "The diagnostic includes the exception type and message, exposing the project display name."
+    ],
+    "observer": "The host operator sees materially different diagnostic content."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "body consumption and close mode after a wiring fault",
+   "kind": "unclear_connection_rule",
+   "text": "such a connection is closed without a response, as one whose body was not read to its framed end",
+   "question": "Is a wiring-fault connection always closed immediately without the staged drain, even when the request body was fully read, or is its close mode selected by whether the framed body remains unread?",
+   "options": [
+    "Every wiring fault closes immediately without a response or drain, regardless of body consumption.",
+    "A wiring fault before the framed end closes immediately; one after the framed end uses the normal keep-alive or close policy.",
+    "Every close with unread body uses the staged drain, including a wiring-fault close."
+   ],
+   "default_guess": "Every wiring fault closes the current connection immediately without a response or staged drain; the unread-body comparison explains why reuse is forbidden, not a condition on the rule.",
+   "witness": {
+    "initial": "A request body is read completely and the operation then encounters an unexpected provider exception.",
+    "events": [
+     "The surface raises the wiring fault.",
+     "The listener chooses how to finish the connection."
+    ],
+    "outcomes": [
+     "It closes immediately without a response because all wiring faults force closure.",
+     "Because the body reached its framed end, it applies the ordinary post-request connection policy rather than the unread-body rule."
+    ],
+    "observer": "The client, which sees whether the connection is immediately closed or remains reusable."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "state change before wiring-fault response loss",
+   "kind": "undefined_commit_outcome",
+   "text": "such a connection is closed without a response",
+   "question": "If an unexpected exception occurs after a state transaction commits but before the response is returned, does the accepted change remain committed, and what retry outcome is required for actions that are not create operations?",
+   "options": [
+    "A surface completes and commits the operation before constructing its response; a post-commit wiring fault leaves the change committed and retries follow ordinary stale/no-op rules.",
+    "The response is constructed before commit and any wiring fault rolls the transaction back.",
+    "The transaction boundary varies by operation and must be stated by each operation."
+   ],
+   "default_guess": "Each operation's transaction remains authoritative once committed; a later wiring fault cannot roll it back, and a retry is processed against the committed state under the operation's existing replay or stale-state rules.",
+   "witness": {
+    "initial": "The owner submits a valid project correction at revision 3.",
+    "events": [
+     "The store commits revision 4 and its audit entry.",
+     "An unexpected exception occurs while constructing the response, so the connection closes without a response.",
+     "The owner retries the original revision-3 submission."
+    ],
+    "outcomes": [
+     "The first correction remains committed and the retry is refused as stale.",
+     "The first correction was rolled back with the response failure and the retry is accepted."
+    ],
+    "observer": "The owner sees either the corrected project plus a stale refusal or one newly accepted correction."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"surface ownership\",\"kind\":\"dual_ownership\",\"text\":\"the two surfaces, the owner interface's listener opened first\",\"question\":\"Does `instance_lifecycle` own only the listeners and dispatch, while `owner_interface` and `service_api` own their surfaces and request handling, or does it own the two surfaces themselves?\",\"options\":[\"`instance_lifecycle` owns listeners, framing, dispatch and connection teardown; `owner_interface` and `service_api` each own request handling and responses.\",\"`instance_lifecycle` owns both surfaces, with `owner_interface` and `service_api` supplying delegated handlers.\",\"Each surface module owns its listener as well as its handler, and `instance_lifecycle` only starts them.\"],\"default_guess\":\"`instance_lifecycle` owns listeners, framing, dispatch and connection teardown; each surface module owns its request handling and responses.\",\"witness\":{\"initial\":\"The instance has passed startup checks and both listeners are open.\",\"events\":[\"A request arrives on the owner-interface address.\",\"`instance_lifecycle` dispatches it to `owner_interface`.\"],\"outcomes\":[\"`owner_interface` owns the surface behavior and returns a response to a lifecycle-owned listener.\",\"`instance_lifecycle` owns the surface behavior and merely calls `owner_interface` as a helper.\"],\"observer\":\"A later module author deciding where routing, refusal conversion and response construction belong.\"}},{\"subject\":\"wiring-fault classification\",\"kind\":\"undefined_taxonomy\",\"text\":\"a wiring fault — any exception other than the failures the design names, which it answers as refusals —\",\"question\":\"What exact set of failures is excluded from wiring faults, and how does code determine that an exception is a named failure rather than a wiring fault?\",\"options\":[\"Only explicitly enumerated domain/refusal exception types are named failures; every other exception is a wiring fault.\",\"Any failure for which an operation contract declares a refusal is a named failure, regardless of exception type.\",\"Named failures are returned values rather than exceptions; every raised exception is a wiring fault.\"],\"default_guess\":\"Use explicitly enumerated typed failures for declared refusals; treat every other raised exception as a wiring fault.\",\"witness\":{\"initial\":\"A surface calls a provider while handling a valid request.\",\"events\":[\"The provider raises an exception indicating an unknown project.\",\"The operation contract names an unknown-project refusal but the text does not say whether this provider exception is the named failure.\"],\"outcomes\":[\"The surface converts it to the declared refusal response.\",\"The listener treats it as a wiring fault, closes the connection without a response and emits a diagnostic.\"],\"observer\":\"The caller, which either receives a refusal or receives no HTTP response.\"}},{\"subject\":\"owner of failure-to-refusal mapping\",\"kind\":\"missing_owner\",\"text\":\"the failures the design names, which it answers as refusals\",\"question\":\"Which module owns the catalogue that maps named failures to refusal answers: each surface, the operation/provider modules, or `instance_lifecycle`?\",\"options\":[\"Each surface owns conversion of declared operation failures into its wire refusal format.\",\"Each provider owns fully formed refusal results and surfaces only serialize them.\",\"`instance_lifecycle` owns a shared exception-to-refusal mapper for both surfaces.\"],\"default_guess\":\"Each surface owns conversion to its own refusal response, using typed failures owned by the operation/provider that detects them.\",\"witness\":{\"initial\":\"The same declared authorization failure can arise in an owner-interface action and a service-API operation.\",\"events\":[\"The relevant provider reports the failure.\",\"The receiving surface must turn it into a refusal.\"],\"outcomes\":[\"Each surface maps the failure and supplies its own response representation and headers.\",\"A shared lifecycle mapper catches it and constructs both surfaces' refusals.\"],\"observer\":\"Module authors, dependency graph generation and tests locating the mapping.\"}},{\"subject\":\"exception boundary\",\"kind\":\"unclear_scope\",\"text\":\"any exception other than the failures the design names\",\"question\":\"Which raised exceptions are inside this rule: only exceptions from a surface handler, or also body-stream reads, store and provider calls, response serialization, socket writes and client disconnects?\",\"options\":[\"Every exception escaping the surface handler before it returns a response is covered; listener I/O failures use a separate listener policy.\",\"Exceptions from the handler and all dependencies it calls are covered, including body-stream reads, but response-writing and socket failures are not.\",\"Every exception during the whole connection request/response cycle is covered.\"],\"default_guess\":\"Cover every exception escaping the surface handler before it returns a response, including dependency and body-stream exceptions; handle listener and socket I/O separately.\",\"witness\":{\"initial\":\"A valid request reaches a surface and its body stream is correctly framed.\",\"events\":[\"The client disconnects while Registry is writing the returned response.\"],\"outcomes\":[\"The disconnect is listener I/O and produces no surface wiring-fault diagnostic.\",\"The disconnect is an exception other than a named failure and therefore produces the one surface wiring-fault diagnostic.\"],\"observer\":\"The host operator reading diagnostics.\"}},{\"subject\":\"response already started when a wiring fault occurs\",\"kind\":\"undefined_atomicity\",\"text\":\"such a connection is closed without a response\",\"question\":\"Must a surface finish constructing its complete response before the listener writes any part, or what happens if a wiring fault occurs after response bytes have already been written?\",\"options\":[\"Responses are buffered completely; no response byte is written until the surface returns successfully.\",\"Streaming is allowed; already-written bytes remain and the connection closes with a truncated response.\",\"Streaming is allowed only for explicitly named response types with their own failure rule.\"],\"default_guess\":\"Require complete response construction before any response byte is written, so a wiring fault can close the connection with zero response bytes.\",\"witness\":{\"initial\":\"A surface has selected a successful response with a large body.\",\"events\":[\"The listener writes the status and some body bytes.\",\"Response generation then raises an unexpected exception.\"],\"outcomes\":[\"No bytes could have been written because responses are completed before writing; the client receives no response.\",\"The client receives a partial HTTP response before the connection closes.\"],\"observer\":\"The client, which sees either no response or a truncated response.\"}},{\"subject\":\"propagation and process survival\",\"kind\":\"unclear_control_flow\",\"text\":\"and then raises; such a connection is closed without a response\",\"question\":\"To whom does the surface raise, who catches the exception, and does the instance continue serving later connections after the diagnostic?\",\"options\":[\"The surface raises to the lifecycle-owned connection boundary, which catches it, emits one diagnostic, closes only that connection and continues serving.\",\"The exception escapes the connection task and the server runtime decides whether serving continues.\",\"The exception terminates the instance because a wiring fault is a release defect.\"],\"default_guess\":\"Raise to a lifecycle-owned per-connection boundary that catches it, closes only that connection, emits one diagnostic and keeps both listeners serving.\",\"witness\":{\"initial\":\"Both listeners are serving and one service-API request encounters a wiring fault.\",\"events\":[\"The surface raises the unexpected exception.\",\"The current connection is closed.\"],\"outcomes\":[\"The instance remains running and a later owner-interface request is answered.\",\"The unhandled exception terminates a serving task or the whole instance, so the later request cannot be answered.\"],\"observer\":\"A later caller and the host operator.\"}},{\"subject\":\"wiring-fault diagnostic\",\"kind\":\"missing_owner\",\"text\":\"one diagnostic naming the surface, never a value, goes to the host\",\"question\":\"Which module emits the single diagnostic, what stable surface identity does it name, and how are duplicate diagnostics from the surface, listener or runtime prevented?\",\"options\":[\"The lifecycle connection boundary alone emits it, naming `owner_interface` or `service_api`; lower layers do not log the exception.\",\"Each surface emits its own diagnostic and marks the exception as reported before re-raising.\",\"The host runtime emits it from the uncaught exception; Registry emits none.\"],\"default_guess\":\"The lifecycle connection boundary alone emits exactly one sanitized diagnostic naming `owner_interface` or `service_api`, without exception messages or request values.\",\"witness\":{\"initial\":\"A provider raises an unexpected exception whose message contains a project display name.\",\"events\":[\"The surface re-raises it.\",\"The listener catches it and the runtime can also report task failures.\"],\"outcomes\":[\"Exactly one lifecycle diagnostic names only `service_api`.\",\"The surface, listener and runtime each log the exception, potentially including its message and project value.\"],\"observer\":\"The host operator and anyone with access to host diagnostics.\"}},{\"subject\":\"meaning of never a value\",\"kind\":\"vague_redaction\",\"text\":\"never a value\",\"question\":\"Does “value” forbid only request and stored domain values, or also exception messages, identifiers, operation names, exception types, addresses and stack traces?\",\"options\":[\"Only a fixed diagnostic code and the surface name may appear.\",\"Exception type and fixed operation name may appear, but no exception message, identifier, request value, stored value, secret or address may appear.\",\"Any non-personal, non-secret diagnostic detail may appear.\"],\"default_guess\":\"Allow only a fixed diagnostic code, the surface name and a stack location or exception type known not to embed values; never include exception messages or runtime representations.\",\"witness\":{\"initial\":\"A wiring exception is raised as `ValueError(\\\"bad project Reforma Pedreres 35\\\")`.\",\"events\":[\"The connection boundary constructs its host diagnostic.\"],\"outcomes\":[\"The diagnostic contains only a fixed code and `owner_interface`.\",\"The diagnostic includes the exception type and message, exposing the project display name.\"],\"observer\":\"The host operator sees materially different diagnostic content.\"}},{\"subject\":\"body consumption and close mode after a wiring fault\",\"kind\":\"unclear_connection_rule\",\"text\":\"such a connection is closed without a response, as one whose body was not read to its framed end\",\"question\":\"Is a wiring-fault connection always closed immediately without the staged drain, even when the request body was fully read, or is its close mode selected by whether the framed body remains unread?\",\"options\":[\"Every wiring fault closes immediately without a response or drain, regardless of body consumption.\",\"A wiring fault before the framed end closes immediately; one after the framed end uses the normal keep-alive or close policy.\",\"Every close with unread body uses the staged drain, including a wiring-fault close.\"],\"default_guess\":\"Every wiring fault closes the current connection immediately without a response or staged drain; the unread-body comparison explains why reuse is forbidden, not a condition on the rule.\",\"witness\":{\"initial\":\"A request body is read completely and the operation then encounters an unexpected provider exception.\",\"events\":[\"The surface raises the wiring fault.\",\"The listener chooses how to finish the connection.\"],\"outcomes\":[\"It closes immediately without a response because all wiring faults force closure.\",\"Because the body reached its framed end, it applies the ordinary post-request connection policy rather than the unread-body rule.\"],\"observer\":\"The client, which sees whether the connection is immediately closed or remains reusable.\"}},{\"subject\":\"state change before wiring-fault response loss\",\"kind\":\"undefined_commit_outcome\",\"text\":\"such a connection is closed without a response\",\"question\":\"If an unexpected exception occurs after a state transaction commits but before the response is returned, does the accepted change remain committed, and what retry outcome is required for actions that are not create operations?\",\"options\":[\"A surface completes and commits the operation before constructing its response; a post-commit wiring fault leaves the change committed and retries follow ordinary stale/no-op rules.\",\"The response is constructed before commit and any wiring fault rolls the transaction back.\",\"The transaction boundary varies by operation and must be stated by each operation.\"],\"default_guess\":\"Each operation's transaction remains authoritative once committed; a later wiring fault cannot roll it back, and a retry is processed against the committed state under the operation's existing replay or stale-state rules.\",\"witness\":{\"initial\":\"The owner submits a valid project correction at revision 3.\",\"events\":[\"The store commits revision 4 and its audit entry.\",\"An unexpected exception occurs while constructing the response, so the connection closes without a response.\",\"The owner retries the original revision-3 submission.\"],\"outcomes\":[\"The first correction remains committed and the retry is refused as stale.\",\"The first correction was rolled back with the response failure and the retry is accepted.\"],\"observer\":\"The owner sees either the corrected project plus a stale refusal or one newly accepted correction.\"}}]}",
+ "set_aside": []
+}
