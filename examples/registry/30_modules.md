@@ -424,8 +424,10 @@ kind of control a page offers it by) with `OwnerAction` and
 `OwnerControlKind` for `OWNER_ACTION_CONTROLS`; `OwnerActionField` (an owner
 action, a field of its form and who gives its value) with `OwnerAction` and
 `OwnerFormSource` for `OWNER_ACTION_FIELDS`; `PageLabel` (a value and its
-label) for each of the sixteen label tables; `HeaderField` (a header's
-name and value) for `RESPONSE_SECURITY_HEADERS`; `PROJECT_STATUS_LABELS` to
+label) for each of the sixteen label tables; `HeaderField` for
+`RESPONSE_SECURITY_HEADERS` — the value model, owned by `models` from
+State 6's model closure, by which `HttpRequest` and `HttpResponse` hold
+their header fields: `name: str` and `value: str`; `PROJECT_STATUS_LABELS` to
 `REFUSAL_KIND_LABELS`, whose keys are texts and import no enumeration. Its
 other constants are scalars and import nothing.
 
