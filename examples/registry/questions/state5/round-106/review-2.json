@@ -1,0 +1,122 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "instance_lifecycle.start_instance listener boundary",
+   "kind": "missing_boundary_obligation",
+   "text": "Opens the store and the listeners; starts the passes.",
+   "question": "Where does State 5 carry the accepted public guarantee that malformed HTTP framing is rejected by instance_lifecycle's listener, produces no response, and never invokes either surface?",
+   "options": [
+    "Add the guarantee to start_instance's running-instance obligations.",
+    "Define a separate public listener operation owned by instance_lifecycle and put the guarantee there.",
+    "Explicitly incorporate the State 3 listener contract by reference into start_instance."
+   ],
+   "default_guess": "Add the guarantee to start_instance's Enforces section.",
+   "witness": {
+    "initial": "Registry is running and a client is connected to one of its listeners.",
+    "events": [
+     "The client sends a request with a malformed Content-Length header.",
+     "The listener receives the headers."
+    ],
+    "outcomes": [
+     "The listener closes the connection without a response and does not call either surface.",
+     "The request is passed to the surface and receives an invalid-request response with security headers."
+    ],
+    "observer": "The client sees whether a response arrives, and the surface or operations layer sees whether it was invoked."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "HTTP request-framing acceptance",
+   "kind": "vague_failure_classification",
+   "text": "a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone",
+   "question": "Exactly which header states count as malformed for this public refusal—especially both headers being present, repeated Content-Length fields, conflicting or equal repeated lengths, unsupported transfer codings, and a coding sequence whose final coding is not chunked?",
+   "options": [
+    "Reject every request containing both Content-Length and Transfer-Encoding and every repeated Content-Length field.",
+    "Reject both headers together and conflicting repeated lengths, but accept identical repeated Content-Length values.",
+    "Follow RFC framing precedence, allowing Transfer-Encoding to override Content-Length where the RFC permits it.",
+    "Declare a precise closed set of accepted framing forms and reject every other form."
+   ],
+   "default_guess": "Declare a closed set: either one valid Content-Length or a supported Transfer-Encoding ending in chunked, never both; reject conflicting or ambiguous repetitions.",
+   "witness": {
+    "initial": "Registry is running with an empty store and a client can call a writing operation.",
+    "events": [
+     "The client sends syntactically valid `Content-Length: 0` and `Transfer-Encoding: chunked` headers together.",
+     "The bytes after the headers contain a valid chunked body requesting a change."
+    ],
+    "outcomes": [
+     "The listener treats the combination as malformed, closes without a response, and no change occurs.",
+     "The listener gives Transfer-Encoding precedence, dispatches the chunked body, and the operation may change state."
+    ],
+    "observer": "The client and later readers of the store see whether the request was processed."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "surface failure boundary",
+   "kind": "missing_failure_contract",
+   "text": "a surface that raises instead of answering has its connection closed without a response",
+   "question": "Which failures may escape a surface and therefore close the connection, and which must be converted into the surface's declared answer or refusal—particularly unexpected operation, rendering, serialization, and response-construction failures?",
+   "options": [
+    "Only explicitly designated fatal failures may escape; every other failure becomes an `internal_error` refusal with the surface's security headers.",
+    "Any unexpected exception may escape and close the connection without a response.",
+    "Each surface declares a closed set of translated failures and a closed set of connection-closing failures."
+   ],
+   "default_guess": "Require each surface to translate all non-fatal request-processing failures into `internal_error`; reserve connection closure for failures that make a response impossible.",
+   "witness": {
+    "initial": "A well-framed, authenticated request has reached a surface.",
+    "events": [
+     "The delegated operation or response renderer fails unexpectedly before a response is completed."
+    ],
+    "outcomes": [
+     "The surface returns an `internal_error` response carrying its required security headers.",
+     "The exception escapes and the listener closes the connection without any response."
+    ],
+    "observer": "The calling service or owner browser sees a 500 response in one implementation and a connection failure in the other."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "listener body-stream failure representation",
+   "kind": "later_layer_choice",
+   "text": "a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "question": "How will the listener represent this already-required stream failure to service_api or owner_interface?",
+   "decision_owner": "State 6",
+   "options": [
+    "The stream read raises a typed framing exception.",
+    "The stream read returns a typed failure result distinct from end-of-body.",
+    "The request supplies a reader interface whose read operation has an explicit framing-failure alternative."
+   ],
+   "consequences": [
+    "An exception keeps ordinary reads compact but requires both surfaces to catch the exact type.",
+    "A result value makes the failure branch explicit at every read but makes streaming code more verbose.",
+    "A dedicated reader interface makes the contract structural but adds a public boundary type."
+   ],
+   "requirement": "a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it",
+   "default_guess": "Use a typed framing exception that both surfaces must translate according to their existing unreadable-body obligations."
+  },
+  {
+   "unit": "context",
+   "subject": "connection closure after malformed headers or an escaped surface failure",
+   "kind": "later_layer_choice",
+   "text": "connection closed without any response written",
+   "question": "What socket-level closure procedure implements this guarantee: an orderly close, a write-side shutdown followed by bounded draining, or an abortive reset?",
+   "decision_owner": "State 7",
+   "options": [
+    "Close orderly without writing response bytes.",
+    "Shut down the writing side and perform the existing bounded drain before closing.",
+    "Use an abortive close that produces a connection reset."
+   ],
+   "consequences": [
+    "An orderly close commonly appears as EOF to the client but may leave unread inbound data to the platform.",
+    "Bounded draining reuses the staged-close policy but consumes additional time and bytes.",
+    "An abortive close is immediate and conspicuous to the client but may produce a reset instead of EOF."
+   ],
+   "requirement": "connection closed without any response written",
+   "default_guess": "Use the existing bounded staged-close procedure while guaranteeing that no response bytes are written."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"instance_lifecycle.start_instance listener boundary\",\"kind\":\"missing_boundary_obligation\",\"text\":\"Opens the store and the listeners; starts the passes.\",\"question\":\"Where does State 5 carry the accepted public guarantee that malformed HTTP framing is rejected by instance_lifecycle's listener, produces no response, and never invokes either surface?\",\"options\":[\"Add the guarantee to start_instance's running-instance obligations.\",\"Define a separate public listener operation owned by instance_lifecycle and put the guarantee there.\",\"Explicitly incorporate the State 3 listener contract by reference into start_instance.\"],\"default_guess\":\"Add the guarantee to start_instance's Enforces section.\",\"witness\":{\"initial\":\"Registry is running and a client is connected to one of its listeners.\",\"events\":[\"The client sends a request with a malformed Content-Length header.\",\"The listener receives the headers.\"],\"outcomes\":[\"The listener closes the connection without a response and does not call either surface.\",\"The request is passed to the surface and receives an invalid-request response with security headers.\"],\"observer\":\"The client sees whether a response arrives, and the surface or operations layer sees whether it was invoked.\"}},{\"unit\":\"context\",\"subject\":\"HTTP request-framing acceptance\",\"kind\":\"vague_failure_classification\",\"text\":\"a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone\",\"question\":\"Exactly which header states count as malformed for this public refusal—especially both headers being present, repeated Content-Length fields, conflicting or equal repeated lengths, unsupported transfer codings, and a coding sequence whose final coding is not chunked?\",\"options\":[\"Reject every request containing both Content-Length and Transfer-Encoding and every repeated Content-Length field.\",\"Reject both headers together and conflicting repeated lengths, but accept identical repeated Content-Length values.\",\"Follow RFC framing precedence, allowing Transfer-Encoding to override Content-Length where the RFC permits it.\",\"Declare a precise closed set of accepted framing forms and reject every other form.\"],\"default_guess\":\"Declare a closed set: either one valid Content-Length or a supported Transfer-Encoding ending in chunked, never both; reject conflicting or ambiguous repetitions.\",\"witness\":{\"initial\":\"Registry is running with an empty store and a client can call a writing operation.\",\"events\":[\"The client sends syntactically valid `Content-Length: 0` and `Transfer-Encoding: chunked` headers together.\",\"The bytes after the headers contain a valid chunked body requesting a change.\"],\"outcomes\":[\"The listener treats the combination as malformed, closes without a response, and no change occurs.\",\"The listener gives Transfer-Encoding precedence, dispatches the chunked body, and the operation may change state.\"],\"observer\":\"The client and later readers of the store see whether the request was processed.\"}},{\"unit\":\"context\",\"subject\":\"surface failure boundary\",\"kind\":\"missing_failure_contract\",\"text\":\"a surface that raises instead of answering has its connection closed without a response\",\"question\":\"Which failures may escape a surface and therefore close the connection, and which must be converted into the surface's declared answer or refusal—particularly unexpected operation, rendering, serialization, and response-construction failures?\",\"options\":[\"Only explicitly designated fatal failures may escape; every other failure becomes an `internal_error` refusal with the surface's security headers.\",\"Any unexpected exception may escape and close the connection without a response.\",\"Each surface declares a closed set of translated failures and a closed set of connection-closing failures.\"],\"default_guess\":\"Require each surface to translate all non-fatal request-processing failures into `internal_error`; reserve connection closure for failures that make a response impossible.\",\"witness\":{\"initial\":\"A well-framed, authenticated request has reached a surface.\",\"events\":[\"The delegated operation or response renderer fails unexpectedly before a response is completed.\"],\"outcomes\":[\"The surface returns an `internal_error` response carrying its required security headers.\",\"The exception escapes and the listener closes the connection without any response.\"],\"observer\":\"The calling service or owner browser sees a 500 response in one implementation and a connection failure in the other.\"}},{\"unit\":\"context\",\"subject\":\"listener body-stream failure representation\",\"kind\":\"later_layer_choice\",\"text\":\"a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"question\":\"How will the listener represent this already-required stream failure to service_api or owner_interface?\",\"decision_owner\":\"State 6\",\"options\":[\"The stream read raises a typed framing exception.\",\"The stream read returns a typed failure result distinct from end-of-body.\",\"The request supplies a reader interface whose read operation has an explicit framing-failure alternative.\"],\"consequences\":[\"An exception keeps ordinary reads compact but requires both surfaces to catch the exact type.\",\"A result value makes the failure branch explicit at every read but makes streaming code more verbose.\",\"A dedicated reader interface makes the contract structural but adds a public boundary type.\"],\"requirement\":\"a body that ends before its framing says, or whose chunks are malformed, is a failure of the stream its reader sees while reading it\",\"default_guess\":\"Use a typed framing exception that both surfaces must translate according to their existing unreadable-body obligations.\"},{\"unit\":\"context\",\"subject\":\"connection closure after malformed headers or an escaped surface failure\",\"kind\":\"later_layer_choice\",\"text\":\"connection closed without any response written\",\"question\":\"What socket-level closure procedure implements this guarantee: an orderly close, a write-side shutdown followed by bounded draining, or an abortive reset?\",\"decision_owner\":\"State 7\",\"options\":[\"Close orderly without writing response bytes.\",\"Shut down the writing side and perform the existing bounded drain before closing.\",\"Use an abortive close that produces a connection reset.\"],\"consequences\":[\"An orderly close commonly appears as EOF to the client but may leave unread inbound data to the platform.\",\"Bounded draining reuses the staged-close policy but consumes additional time and bytes.\",\"An abortive close is immediate and conspicuous to the client but may produce a reset instead of EOF.\"],\"requirement\":\"connection closed without any response written\",\"default_guess\":\"Use the existing bounded staged-close procedure while guaranteeing that no response bytes are written.\"}]}",
+ "set_aside": []
+}

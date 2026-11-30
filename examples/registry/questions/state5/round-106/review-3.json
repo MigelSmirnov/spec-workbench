@@ -1,0 +1,136 @@
+{
+ "open_points": [
+  {
+   "subject": "owner_interface.serve_owner_request unreadable requests",
+   "kind": "contradiction",
+   "text": "“a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone, its connection closed without any response written, and reaches no surface” conflicts with “a request it cannot read is answered by `operations` as any other, never by a closed connection instead of an answer”",
+   "question": "Does the promise that an unreadable owner request is always answered exclude requests rejected by the listener for malformed HTTP framing, or must malformed framing also produce an owner-interface response?",
+   "options": [
+    "Limit the owner-interface promise to requests whose framing was accepted and whose body, upload head or form later cannot be read.",
+    "Require the listener to pass malformed-framing requests to the owner interface for an answered refusal.",
+    "Remove the no-closed-connection promise and enumerate every transport failure that may close without an answer."
+   ],
+   "default_guess": "Limit the owner-interface promise to requests whose HTTP framing the listener accepted.",
+   "witness": {
+    "initial": "Registry is serving the owner interface and the browser has a connection to its listener.",
+    "events": [
+     "The browser sends an owner-interface request with a malformed `Content-Length` header.",
+     "The listener examines the headers before reading the body."
+    ],
+    "outcomes": [
+     "The listener closes the connection without writing a response and the request reaches no surface.",
+     "The unreadable request is handed to `operations` and an owner page answering the ordinary refusal is written."
+    ],
+    "observer": "The owner’s browser sees either a closed connection with no response or an HTTP refusal page."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "service_api and owner_interface exception boundary",
+   "kind": "missing_failure_contract",
+   "text": "“a surface that raises instead of answering has its connection closed without a response”",
+   "question": "Which failures may escape either surface as a raise, instead of being converted into the response each public operation promises?",
+   "options": [
+    "Only unexpected implementation defects may escape; every declared transport, authentication, validation, operation and rendering failure must be answered.",
+    "A closed set of named surface failures may escape and close the connection.",
+    "Any exception from a surface or a module it calls may escape and close the connection."
+   ],
+   "default_guess": "Only unexpected implementation defects may escape; every specified failure is converted into the surface’s promised answer.",
+   "unit": "?"
+  },
+  {
+   "subject": "instance_lifecycle after a surface raises",
+   "kind": "missing_effect_contract",
+   "text": "“a surface that raises instead of answering has its connection closed without a response”",
+   "question": "After closing that request’s connection, does the listener continue serving subsequent connections, stop that listener, or stop the whole instance?",
+   "options": [
+    "Close only the affected connection and continue both listeners and both passes.",
+    "Stop the affected listener but leave the rest of the instance running.",
+    "Stop the whole instance."
+   ],
+   "default_guess": "Close only the affected connection and continue serving.",
+   "witness": {
+    "initial": "Both listeners are open and Registry is serving normally.",
+    "events": [
+     "One service request reaches `service_api`, which raises instead of answering.",
+     "The listener closes that request’s connection.",
+     "A second client connects and sends a valid request."
+    ],
+    "outcomes": [
+     "The second request is served normally because only the first connection ended.",
+     "The second request cannot be served because the listener or instance stopped."
+    ],
+    "observer": "The second client sees either a normal response or a connection failure."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "request-time surface exception diagnostics",
+   "kind": "missing_observable_effect",
+   "text": "“a surface that raises instead of answering has its connection closed without a response”",
+   "question": "Does such a raise produce a host-visible diagnostic, and if so what value-free fact must it name?",
+   "options": [
+    "Write one value-free diagnostic naming the surface failure.",
+    "Close silently and write no diagnostic.",
+    "Let only selected named exception kinds produce diagnostics."
+   ],
+   "default_guess": "Write one value-free diagnostic naming the failed surface and no request value, credential, secret or personal value.",
+   "witness": {
+    "initial": "Registry is serving and the host keeps standard error.",
+    "events": [
+     "A surface raises while handling a request.",
+     "The listener closes the connection without a response."
+    ],
+    "outcomes": [
+     "Standard error receives one value-free diagnostic naming the surface failure.",
+     "Standard error receives nothing."
+    ],
+    "observer": "The host administrator sees either a diagnostic or no record of the failure."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "HTTP framing rejection set",
+   "kind": "later_layer_choice",
+   "text": "“whose `Content-Length` or `Transfer-Encoding` header is malformed”",
+   "question": "Which exact header forms count as malformed, including duplicate or conflicting `Content-Length`, simultaneous `Content-Length` and `Transfer-Encoding`, unsupported transfer codings, invalid numeric syntax and overflow?",
+   "options": [
+    "Adopt RFC 9112 framing rejection rules as a closed set.",
+    "Declare a stricter closed subset accepted by Registry and reject every other form.",
+    "Define each accepted and rejected header combination explicitly without incorporating the RFC wholesale."
+   ],
+   "default_guess": "Adopt RFC 9112’s request-framing rules and explicitly enumerate the security-relevant ambiguous cases.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "RFC rules minimize protocol surprises but require the generated framing contract to identify the applicable RFC cases precisely.",
+    "A stricter subset is simpler and safer to implement but rejects some otherwise valid clients.",
+    "A fully explicit table is deterministic but adds substantial serialization detail."
+   ],
+   "requirement": "a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone, its connection closed without any response written, and reaches no surface",
+   "unit": "?"
+  },
+  {
+   "subject": "connection shutdown after a surface raises",
+   "kind": "later_layer_choice",
+   "text": "“a surface that raises instead of answering has its connection closed without a response”",
+   "question": "What hidden connection-closing procedure is used when a surface raises: immediate close, write-side shutdown followed by bounded drain, or another procedure?",
+   "options": [
+    "Close immediately without draining the unread body.",
+    "Use the same bounded staged drain used after an early response, but write no response.",
+    "Choose the close procedure according to whether any body bytes remain unread."
+   ],
+   "default_guess": "Close immediately because no response must be delivered and the staged drain’s stated purpose is to let an early answer reach a client still sending.",
+   "decision_owner": "State 7",
+   "consequences": [
+    "Immediate close is simple but the client may observe a reset while still sending.",
+    "A bounded drain gives a cleaner transport shutdown but consumes time and bytes after an unhandled surface failure.",
+    "Conditional handling may improve transport behaviour but introduces another branch that must be verified."
+   ],
+   "requirement": "a surface that raises instead of answering has its connection closed without a response",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner_interface.serve_owner_request unreadable requests\",\"kind\":\"contradiction\",\"text\":\"“a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone, its connection closed without any response written, and reaches no surface” conflicts with “a request it cannot read is answered by `operations` as any other, never by a closed connection instead of an answer”\",\"question\":\"Does the promise that an unreadable owner request is always answered exclude requests rejected by the listener for malformed HTTP framing, or must malformed framing also produce an owner-interface response?\",\"options\":[\"Limit the owner-interface promise to requests whose framing was accepted and whose body, upload head or form later cannot be read.\",\"Require the listener to pass malformed-framing requests to the owner interface for an answered refusal.\",\"Remove the no-closed-connection promise and enumerate every transport failure that may close without an answer.\"],\"default_guess\":\"Limit the owner-interface promise to requests whose HTTP framing the listener accepted.\",\"witness\":{\"initial\":\"Registry is serving the owner interface and the browser has a connection to its listener.\",\"events\":[\"The browser sends an owner-interface request with a malformed `Content-Length` header.\",\"The listener examines the headers before reading the body.\"],\"outcomes\":[\"The listener closes the connection without writing a response and the request reaches no surface.\",\"The unreadable request is handed to `operations` and an owner page answering the ordinary refusal is written.\"],\"observer\":\"The owner’s browser sees either a closed connection with no response or an HTTP refusal page.\"}},{\"subject\":\"service_api and owner_interface exception boundary\",\"kind\":\"missing_failure_contract\",\"text\":\"“a surface that raises instead of answering has its connection closed without a response”\",\"question\":\"Which failures may escape either surface as a raise, instead of being converted into the response each public operation promises?\",\"options\":[\"Only unexpected implementation defects may escape; every declared transport, authentication, validation, operation and rendering failure must be answered.\",\"A closed set of named surface failures may escape and close the connection.\",\"Any exception from a surface or a module it calls may escape and close the connection.\"],\"default_guess\":\"Only unexpected implementation defects may escape; every specified failure is converted into the surface’s promised answer.\"},{\"subject\":\"instance_lifecycle after a surface raises\",\"kind\":\"missing_effect_contract\",\"text\":\"“a surface that raises instead of answering has its connection closed without a response”\",\"question\":\"After closing that request’s connection, does the listener continue serving subsequent connections, stop that listener, or stop the whole instance?\",\"options\":[\"Close only the affected connection and continue both listeners and both passes.\",\"Stop the affected listener but leave the rest of the instance running.\",\"Stop the whole instance.\"],\"default_guess\":\"Close only the affected connection and continue serving.\" ,\"witness\":{\"initial\":\"Both listeners are open and Registry is serving normally.\",\"events\":[\"One service request reaches `service_api`, which raises instead of answering.\",\"The listener closes that request’s connection.\",\"A second client connects and sends a valid request.\"],\"outcomes\":[\"The second request is served normally because only the first connection ended.\",\"The second request cannot be served because the listener or instance stopped.\"],\"observer\":\"The second client sees either a normal response or a connection failure.\"}},{\"subject\":\"request-time surface exception diagnostics\",\"kind\":\"missing_observable_effect\",\"text\":\"“a surface that raises instead of answering has its connection closed without a response”\",\"question\":\"Does such a raise produce a host-visible diagnostic, and if so what value-free fact must it name?\",\"options\":[\"Write one value-free diagnostic naming the surface failure.\",\"Close silently and write no diagnostic.\",\"Let only selected named exception kinds produce diagnostics.\"],\"default_guess\":\"Write one value-free diagnostic naming the failed surface and no request value, credential, secret or personal value.\",\"witness\":{\"initial\":\"Registry is serving and the host keeps standard error.\",\"events\":[\"A surface raises while handling a request.\",\"The listener closes the connection without a response.\"],\"outcomes\":[\"Standard error receives one value-free diagnostic naming the surface failure.\",\"Standard error receives nothing.\"],\"observer\":\"The host administrator sees either a diagnostic or no record of the failure.\"}},{\"subject\":\"HTTP framing rejection set\",\"kind\":\"later_layer_choice\",\"text\":\"“whose `Content-Length` or `Transfer-Encoding` header is malformed”\",\"question\":\"Which exact header forms count as malformed, including duplicate or conflicting `Content-Length`, simultaneous `Content-Length` and `Transfer-Encoding`, unsupported transfer codings, invalid numeric syntax and overflow?\",\"options\":[\"Adopt RFC 9112 framing rejection rules as a closed set.\",\"Declare a stricter closed subset accepted by Registry and reject every other form.\",\"Define each accepted and rejected header combination explicitly without incorporating the RFC wholesale.\"],\"default_guess\":\"Adopt RFC 9112’s request-framing rules and explicitly enumerate the security-relevant ambiguous cases.\",\"decision_owner\":\"State 6\",\"consequences\":[\"RFC rules minimize protocol surprises but require the generated framing contract to identify the applicable RFC cases precisely.\",\"A stricter subset is simpler and safer to implement but rejects some otherwise valid clients.\",\"A fully explicit table is deterministic but adds substantial serialization detail.\"],\"requirement\":\"a request whose `Content-Length` or `Transfer-Encoding` header is malformed is refused by the listener from its headers alone, its connection closed without any response written, and reaches no surface\"},{\"subject\":\"connection shutdown after a surface raises\",\"kind\":\"later_layer_choice\",\"text\":\"“a surface that raises instead of answering has its connection closed without a response”\",\"question\":\"What hidden connection-closing procedure is used when a surface raises: immediate close, write-side shutdown followed by bounded drain, or another procedure?\",\"options\":[\"Close immediately without draining the unread body.\",\"Use the same bounded staged drain used after an early response, but write no response.\",\"Choose the close procedure according to whether any body bytes remain unread.\"],\"default_guess\":\"Close immediately because no response must be delivered and the staged drain’s stated purpose is to let an early answer reach a client still sending.\",\"decision_owner\":\"State 7\",\"consequences\":[\"Immediate close is simple but the client may observe a reset while still sending.\",\"A bounded drain gives a cleaner transport shutdown but consumes time and bytes after an unhandled surface failure.\",\"Conditional handling may improve transport behaviour but introduces another branch that must be verified.\"],\"requirement\":\"a surface that raises instead of answering has its connection closed without a response\"}]}",
+ "set_aside": []
+}
