@@ -320,6 +320,11 @@ has given more than the limit, the answer is `file_too_large`, whatever
 follows. Only a file whose bytes end, within the limit, before its closing
 delimiter is refused as `file_unreadable` (A19 rule 4 and Required test 4,
 restated 2026-11-24).
+The import's mapping is asked for by a POST whose picks, names, aliases and
+Customer values are in its `application/x-www-form-urlencoded` body, never
+in its URL (A16 rule 1, R0-29): its `OWNER_ACTIONS` row is not a change, so
+the request carries no CSRF value, and it touches the uploaded file the
+session keeps.
 The action is the row of the imported `OWNER_ACTIONS` constant whose method
 and path are the request's, and that row says whether the request is a
 change and whether it touches an uploaded file — the confirmation step
