@@ -1,0 +1,160 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "service_api.serve_service_request failure boundary",
+   "kind": "missing_failure_contract",
+   "text": "None of its own: it refuses nothing.",
+   "question": "When a release wiring fault occurs while service_api is handling a request, must serve_service_request raise it to instance_lifecycle, and exactly which failures count as wiring faults rather than request refusals or internal_error responses?",
+   "options": [
+    "Every unexpected dependency, dispatch or rendering failure raises as a wiring fault.",
+    "Only an enumerated set of dependency or dispatch invariant failures raises; other failures become operations refusals.",
+    "The surface never raises and converts every runtime failure into an internal_error response, requiring the changed instance_lifecycle obligation to be revised."
+   ],
+   "default_guess": "Enumerate release-invariant failures as wiring faults and require them to propagate; keep request-caused failures as answered refusals.",
+   "witness": {
+    "initial": "Registry is running and the service API receives a well-framed, authenticated request, but its configured operations dependency is missing or incompatible.",
+    "events": [
+     "instance_lifecycle gives the request to service_api.serve_service_request.",
+     "service_api reaches the defective dependency while dispatching the request."
+    ],
+    "outcomes": [
+     "The surface treats the defect as a wiring fault, raises, and the listener closes the connection without a response.",
+     "The surface treats the defect as an operation failure and writes an internal_error response."
+    ],
+    "observer": "The service client sees a response in one implementation and a closed connection in the other; the host sees the wiring diagnostic only in the latter."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "owner_interface.serve_owner_request failure boundary",
+   "kind": "missing_failure_contract",
+   "text": "Renders every refusal of the closed set. Refuses nothing itself: a request it cannot read is answered by `operations` as any other, never by a closed connection instead of an answer (owner, 2026-11-24).",
+   "question": "Which owner-interface failures are release wiring faults that escape to instance_lifecycle, rather than unreadable-request cases that must be answered, and must the Errors contract explicitly promise that exception?",
+   "options": [
+    "Only failures proving defective release wiring, such as a missing or incompatible required provider, escape; every request-caused parsing or stream failure is answered.",
+    "Every unexpected exception, including an unexpected parser or renderer exception, escapes as a wiring fault.",
+    "All failures are converted to rendered internal_error pages, requiring the changed instance_lifecycle obligation to be revised."
+   ],
+   "default_guess": "Only defective dependency wiring or an impossible release invariant escapes; malformed or prematurely ended request data remains an answered request failure.",
+   "witness": {
+    "initial": "Registry is running, an owner request is well framed, and owner_pages.render_owner_page is absent or incompatible in the assembled release.",
+    "events": [
+     "instance_lifecycle gives the request to owner_interface.serve_owner_request.",
+     "The interface finishes ordinary request checks and attempts to render the page."
+    ],
+    "outcomes": [
+     "The incompatibility is a wiring fault: serve_owner_request raises and the connection closes without a response.",
+     "The incompatibility is handled as an internal_error refusal and an HTML page is returned."
+    ],
+    "observer": "The owner browser sees either a closed connection or an HTML error page."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "meaning and force of wiring fault",
+   "kind": "ambiguous_obligation",
+   "text": "A surface answers every request it is given and raises only on a wiring fault — a defect of the release, never of a request;",
+   "question": "Does a wiring fault necessarily make the surface raise, or does this phrase merely restrict which failures may raise, allowing a wiring fault to be converted into an answer? What closed criterion distinguishes a release wiring fault from a request or operational failure?",
+   "options": [
+    "Every wiring fault necessarily raises, and wiring faults are a closed set of violated assembly/dependency invariants.",
+    "Every wiring fault necessarily raises, and any unexpected exception is classified as one.",
+    "A wiring fault may either raise or be converted into internal_error, at the surface's discretion."
+   ],
+   "default_guess": "Make raising mandatory for a closed set of assembly and dependency invariant failures; do not classify request-derived failures as wiring faults.",
+   "witness": {
+    "initial": "A surface has accepted a request and encounters a defect that can plausibly be classified as defective release wiring.",
+    "events": [
+     "The surface detects the defect before producing its response."
+    ],
+    "outcomes": [
+     "Reading “raises only on” as mandatory, the surface raises and the listener closes without a response.",
+     "Reading it only as a restriction, the surface catches the fault and answers internal_error."
+    ],
+    "observer": "The requesting client and the host observe different response and diagnostic behavior."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "instance_lifecycle.start_instance runtime listener effects",
+   "kind": "missing_public_effect",
+   "text": "The diagnostic of the first failed step; the start stops.",
+   "question": "How must start_instance's public contract state the post-start effect now required when a surface raises: connection closure without a response and one host diagnostic naming the surface?",
+   "options": [
+    "Add the runtime surface-fault behavior to start_instance's Observable effect and Errors sections.",
+    "Put the behavior in a shared listener convention and explicitly make start_instance rely on that convention.",
+    "Treat runtime surface faults as outside start_instance's public contract, leaving generators to infer the behavior from State 3."
+   ],
+   "default_guess": "Add the behavior to start_instance's Observable effect and reference a shared listener convention for its detailed wording.",
+   "witness": {
+    "initial": "start_instance has completed successfully and both listeners are serving.",
+    "events": [
+     "A surface raises because of a release wiring fault.",
+     "The listener handles the raised failure."
+    ],
+    "outcomes": [
+     "An implementation following the changed State 3 passage closes the connection without a response and writes exactly one host diagnostic.",
+     "An implementation generated only from start_instance's stated public effects has no runtime-failure obligation and may terminate the process, suppress the diagnostic, or return an error response."
+    ],
+    "observer": "The requesting client and host administrator see the difference."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "close procedure after a surface raises",
+   "kind": "later_layer_choice",
+   "text": "such a connection is then closed without a response, as one whose body was not read to its framed end,",
+   "question": "Must a connection whose surface raised use the listener's staged drain, or close immediately after shutting its writing side?",
+   "decision_owner": "6",
+   "options": [
+    "Use the same bounded staged close used when an answered request leaves body bytes unread.",
+    "Close immediately without draining any remaining body bytes.",
+    "Use staged close only when the surface had not consumed the framed body; close immediately when it had."
+   ],
+   "consequences": [
+    "A uniform bounded drain may let a still-sending client finish and avoids reset behavior, but consumes bounded time and input.",
+    "Immediate close releases resources sooner but may reset the connection while the client is still sending.",
+    "Conditional handling avoids unnecessary draining but requires the listener to know whether the framed body reached its end."
+   ],
+   "requirement": "such a connection is then closed without a response, as one whose body was not read to its framed end,",
+   "default_guess": "Use the existing bounded staged close whenever the framed body was not consumed; otherwise close immediately after suppressing any response.",
+   "witness": {
+    "initial": "A client is still sending a well-framed request body when the surface raises a wiring fault.",
+    "events": [
+     "The listener catches the raised fault and emits the required diagnostic.",
+     "The listener closes the connection while unread framed body bytes remain."
+    ],
+    "outcomes": [
+     "The listener performs the bounded staged drain before closing.",
+     "The listener closes immediately and reads none of the remaining body."
+    ],
+    "observer": "The client and host observe different connection timing and resource use, although neither receives a response."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "representation of a surface wiring fault",
+   "kind": "later_layer_choice",
+   "text": "raises only on a wiring fault — a defect of the release, never of a request;",
+   "question": "Once State 5 defines the semantic boundary, what contract form identifies a wiring fault so instance_lifecycle can distinguish it from request failures?",
+   "decision_owner": "6",
+   "options": [
+    "Declare a dedicated shared WiringFault exception type used by both surfaces.",
+    "Declare separate surface-specific wiring-fault exception types.",
+    "Use an existing invariant or assembly exception type with a documented cause classification.",
+    "Treat every exception escaping a surface as a wiring fault, with request failures required to be fully converted before escape."
+   ],
+   "consequences": [
+    "A shared type gives the listener one explicit catch boundary but adds a shared exported symbol.",
+    "Surface-specific types preserve provider ownership but widen the listener's import and catch surface.",
+    "Reusing an existing type avoids a new symbol but risks conflating unrelated invariant failures.",
+    "Catching every escaped exception is simple but can misclassify programming defects and makes correct request-failure containment essential."
+   ],
+   "requirement": "A surface answers every request it is given and raises only on a wiring fault — a defect of the release, never of a request;",
+   "default_guess": "Use one dedicated shared wiring-fault type after State 5 fixes the closed semantic classification."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"service_api.serve_service_request failure boundary\",\"kind\":\"missing_failure_contract\",\"text\":\"None of its own: it refuses nothing.\",\"question\":\"When a release wiring fault occurs while service_api is handling a request, must serve_service_request raise it to instance_lifecycle, and exactly which failures count as wiring faults rather than request refusals or internal_error responses?\",\"options\":[\"Every unexpected dependency, dispatch or rendering failure raises as a wiring fault.\",\"Only an enumerated set of dependency or dispatch invariant failures raises; other failures become operations refusals.\",\"The surface never raises and converts every runtime failure into an internal_error response, requiring the changed instance_lifecycle obligation to be revised.\"],\"default_guess\":\"Enumerate release-invariant failures as wiring faults and require them to propagate; keep request-caused failures as answered refusals.\",\"witness\":{\"initial\":\"Registry is running and the service API receives a well-framed, authenticated request, but its configured operations dependency is missing or incompatible.\",\"events\":[\"instance_lifecycle gives the request to service_api.serve_service_request.\",\"service_api reaches the defective dependency while dispatching the request.\"],\"outcomes\":[\"The surface treats the defect as a wiring fault, raises, and the listener closes the connection without a response.\",\"The surface treats the defect as an operation failure and writes an internal_error response.\"],\"observer\":\"The service client sees a response in one implementation and a closed connection in the other; the host sees the wiring diagnostic only in the latter.\"}},{\"unit\":\"context\",\"subject\":\"owner_interface.serve_owner_request failure boundary\",\"kind\":\"missing_failure_contract\",\"text\":\"Renders every refusal of the closed set. Refuses nothing itself: a request it cannot read is answered by `operations` as any other, never by a closed connection instead of an answer (owner, 2026-11-24).\",\"question\":\"Which owner-interface failures are release wiring faults that escape to instance_lifecycle, rather than unreadable-request cases that must be answered, and must the Errors contract explicitly promise that exception?\",\"options\":[\"Only failures proving defective release wiring, such as a missing or incompatible required provider, escape; every request-caused parsing or stream failure is answered.\",\"Every unexpected exception, including an unexpected parser or renderer exception, escapes as a wiring fault.\",\"All failures are converted to rendered internal_error pages, requiring the changed instance_lifecycle obligation to be revised.\"],\"default_guess\":\"Only defective dependency wiring or an impossible release invariant escapes; malformed or prematurely ended request data remains an answered request failure.\",\"witness\":{\"initial\":\"Registry is running, an owner request is well framed, and owner_pages.render_owner_page is absent or incompatible in the assembled release.\",\"events\":[\"instance_lifecycle gives the request to owner_interface.serve_owner_request.\",\"The interface finishes ordinary request checks and attempts to render the page.\"],\"outcomes\":[\"The incompatibility is a wiring fault: serve_owner_request raises and the connection closes without a response.\",\"The incompatibility is handled as an internal_error refusal and an HTML page is returned.\"],\"observer\":\"The owner browser sees either a closed connection or an HTML error page.\"}},{\"unit\":\"context\",\"subject\":\"meaning and force of wiring fault\",\"kind\":\"ambiguous_obligation\",\"text\":\"A surface answers every request it is given and raises only on a wiring fault — a defect of the release, never of a request;\",\"question\":\"Does a wiring fault necessarily make the surface raise, or does this phrase merely restrict which failures may raise, allowing a wiring fault to be converted into an answer? What closed criterion distinguishes a release wiring fault from a request or operational failure?\",\"options\":[\"Every wiring fault necessarily raises, and wiring faults are a closed set of violated assembly/dependency invariants.\",\"Every wiring fault necessarily raises, and any unexpected exception is classified as one.\",\"A wiring fault may either raise or be converted into internal_error, at the surface's discretion.\"],\"default_guess\":\"Make raising mandatory for a closed set of assembly and dependency invariant failures; do not classify request-derived failures as wiring faults.\",\"witness\":{\"initial\":\"A surface has accepted a request and encounters a defect that can plausibly be classified as defective release wiring.\",\"events\":[\"The surface detects the defect before producing its response.\"],\"outcomes\":[\"Reading “raises only on” as mandatory, the surface raises and the listener closes without a response.\",\"Reading it only as a restriction, the surface catches the fault and answers internal_error.\"],\"observer\":\"The requesting client and the host observe different response and diagnostic behavior.\"}},{\"unit\":\"context\",\"subject\":\"instance_lifecycle.start_instance runtime listener effects\",\"kind\":\"missing_public_effect\",\"text\":\"The diagnostic of the first failed step; the start stops.\",\"question\":\"How must start_instance's public contract state the post-start effect now required when a surface raises: connection closure without a response and one host diagnostic naming the surface?\",\"options\":[\"Add the runtime surface-fault behavior to start_instance's Observable effect and Errors sections.\",\"Put the behavior in a shared listener convention and explicitly make start_instance rely on that convention.\",\"Treat runtime surface faults as outside start_instance's public contract, leaving generators to infer the behavior from State 3.\"],\"default_guess\":\"Add the behavior to start_instance's Observable effect and reference a shared listener convention for its detailed wording.\",\"witness\":{\"initial\":\"start_instance has completed successfully and both listeners are serving.\",\"events\":[\"A surface raises because of a release wiring fault.\",\"The listener handles the raised failure.\"],\"outcomes\":[\"An implementation following the changed State 3 passage closes the connection without a response and writes exactly one host diagnostic.\",\"An implementation generated only from start_instance's stated public effects has no runtime-failure obligation and may terminate the process, suppress the diagnostic, or return an error response.\"],\"observer\":\"The requesting client and host administrator see the difference.\"}},{\"unit\":\"context\",\"subject\":\"close procedure after a surface raises\",\"kind\":\"later_layer_choice\",\"text\":\"such a connection is then closed without a response, as one whose body was not read to its framed end,\",\"question\":\"Must a connection whose surface raised use the listener's staged drain, or close immediately after shutting its writing side?\",\"decision_owner\":\"6\",\"options\":[\"Use the same bounded staged close used when an answered request leaves body bytes unread.\",\"Close immediately without draining any remaining body bytes.\",\"Use staged close only when the surface had not consumed the framed body; close immediately when it had.\"],\"consequences\":[\"A uniform bounded drain may let a still-sending client finish and avoids reset behavior, but consumes bounded time and input.\",\"Immediate close releases resources sooner but may reset the connection while the client is still sending.\",\"Conditional handling avoids unnecessary draining but requires the listener to know whether the framed body reached its end.\"],\"requirement\":\"such a connection is then closed without a response, as one whose body was not read to its framed end,\",\"default_guess\":\"Use the existing bounded staged close whenever the framed body was not consumed; otherwise close immediately after suppressing any response.\",\"witness\":{\"initial\":\"A client is still sending a well-framed request body when the surface raises a wiring fault.\",\"events\":[\"The listener catches the raised fault and emits the required diagnostic.\",\"The listener closes the connection while unread framed body bytes remain.\"],\"outcomes\":[\"The listener performs the bounded staged drain before closing.\",\"The listener closes immediately and reads none of the remaining body.\"],\"observer\":\"The client and host observe different connection timing and resource use, although neither receives a response.\"}},{\"unit\":\"context\",\"subject\":\"representation of a surface wiring fault\",\"kind\":\"later_layer_choice\",\"text\":\"raises only on a wiring fault — a defect of the release, never of a request;\",\"question\":\"Once State 5 defines the semantic boundary, what contract form identifies a wiring fault so instance_lifecycle can distinguish it from request failures?\",\"decision_owner\":\"6\",\"options\":[\"Declare a dedicated shared WiringFault exception type used by both surfaces.\",\"Declare separate surface-specific wiring-fault exception types.\",\"Use an existing invariant or assembly exception type with a documented cause classification.\",\"Treat every exception escaping a surface as a wiring fault, with request failures required to be fully converted before escape.\"],\"consequences\":[\"A shared type gives the listener one explicit catch boundary but adds a shared exported symbol.\",\"Surface-specific types preserve provider ownership but widen the listener's import and catch surface.\",\"Reusing an existing type avoids a new symbol but risks conflating unrelated invariant failures.\",\"Catching every escaped exception is simple but can misclassify programming defects and makes correct request-failure containment essential.\"],\"requirement\":\"A surface answers every request it is given and raises only on a wiring fault — a defect of the release, never of a request;\",\"default_guess\":\"Use one dedicated shared wiring-fault type after State 5 fixes the closed semantic classification.\"}]}",
+ "set_aside": []
+}
