@@ -1665,8 +1665,9 @@ connection closed without any response written, and reaches no surface —
 so every response Registry writes is a surface's, whose security header
 fields `owner_interface` or `service_api` gives it (A19 rule 2), and the
 listener adds none and writes none of its own. A surface answers every
-request it is given and raises only on a wiring fault — a defect of the
-release, never of a request; such a connection is then closed without a
+request it is given, save one met by a wiring fault — any exception other
+than the failures the design names, which it answers as refusals — and
+then raises; such a connection is closed without a
 response, as one whose body was not read to its framed end, and one
 diagnostic naming the surface, never a value, goes to the host; the body itself is never read
 ahead by the listener, so a body that ends before its framing says, or
