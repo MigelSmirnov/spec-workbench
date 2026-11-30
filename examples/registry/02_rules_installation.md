@@ -25,7 +25,12 @@ security review of States 0–2.
    which is all the file says of a customer (State 1 M04) — with the projects
    each will link (R0-80); and every malformed record of the picks and every id that
    conflicts with one production holds. For each Customer it will make, the
-   owner gives its name and kind and says whether the v1 value is its tax id;
+   owner gives its name and kind and says whether the v1 value is its tax id.
+   The owner asks for the mapping by a form sent by POST, the picks, names,
+   aliases and Customer values in the request's body: they are personal
+   values, a v1 value possibly a tax id, and no URL carries one (R0-29;
+   owner, 2026-11-30, after the mapping had been a GET whose query held them
+   since 2026-11-25);
    confirmation is refused while any of these is missing (A02), or while a
    name or alias the owner gives breaks A02 — an alias longer than 40
    characters included. While the
@@ -1023,6 +1028,12 @@ for confirmation by `= models.ConfirmedAction` and the imported
 CONFIRMED_OWNER_ACTIONS constant, where it had named them in prose; under
 authentication_credential_abuse and browser_boundary (A13) the confirmation
 value, its binding and its single use are unchanged. No outcome changed.
+The same day A16 rule 1 came to send the mapping's picks, names, aliases
+and Customer values by POST, never in a URL (R0-29), where the mapping had
+been asked for by GET since 2026-11-25; under browser_boundary and
+files_artifacts (A16) this removes personal values from URLs, browser
+history and proxy logs and changes no check of the import. No outcome
+changed.
 
 Performed again on 2026-11-25, after the State 2 round-120 reopened A02,
 A09, A13, A16, A17 and A18 (rule 2). A13 rule 1 now holds the owner

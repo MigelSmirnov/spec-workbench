@@ -233,7 +233,9 @@ readings, so an action's today is `operations`' (`_today_of`).
   `operations` refuses the request after stage (1) as `invalid_request`
   (`outside_closed_list`) at stage (4). The target is the query parameter
   `OWNER_TARGET_PARAMETER` (`target`) names, an identity and never a
-  personal value (R0-29). A `GET` request's other fields are its query's, a
+  personal value (R0-29). A request whose fields may hold a personal value is
+  a `POST` even when it changes nothing — `show_import_mapping`, whose picks,
+  names and Customer values are personal (A16 rule 1). A `GET` request's other fields are its query's, a
   `POST` request's the fields of its `application/x-www-form-urlencoded`
   body, or of the upload's multipart head. Every other field is a row of the
   data provider's `OWNER_FORM_FIELDS` (`OwnerFormField`). A row's `name` is

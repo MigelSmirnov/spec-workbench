@@ -382,11 +382,11 @@ CUSTOMERS_FIELDS = """{% for i, c in CUSTOMERS %}<fieldset><legend>Клиент 
 
 IMPORT_UPLOAD = """<main><h1>Импорт с VPS</h1><p class="meta">Файл {{ answer.file_digest }} · загрузка №{{ answer.upload_number }}</p>
 <section class="card"><h2>Все проекты файла</h2>
-<form method="get" action="/show_import_mapping" class="stack">""" \
+<form method="post" action="/show_import_mapping" class="stack">""" \
     + PICKS_FIELDS.replace("PICKS", "answer.projects").replace("value=\"{{ p.display_name }}\"", "value=\"\"").replace("value=\"{{ p.alias }}\"", "value=\"\"") \
     + """<div><button type="submit" class="primary">Показать сопоставление</button></div></form></section>
 <section class="card"><h2>По одному проекту</h2><ul class="plain">{% for p in answer.projects %}<li><span>{{ p.project_id }} · {{ p.status }}</span>\
-<form method="get" action="/show_import_mapping"><input type="hidden" name="import_choices.picks.0.project_id" value="{{ p.project_id }}">\
+<form method="post" action="/show_import_mapping"><input type="hidden" name="import_choices.picks.0.project_id" value="{{ p.project_id }}">\
 <input type="hidden" name="import_choices.picks.0.display_name" value=""><input type="hidden" name="import_choices.picks.0.alias" value="">\
 <button type="submit" class="secondary">Только этот</button></form></li>{% endfor %}</ul></section></main>"""
 
@@ -398,7 +398,7 @@ IMPORT_MAPPING = """<main><h1>Сопоставление импорта</h1><p c
 {% for x in m.missing %}<li>{{ x.subject }}: нет значения «{{ x.field | label:mapping_field }}»</li>{% endfor %}\
 {% for x in m.form_failures %}<li>{{ x.subject }}, {{ x.field | label:mapping_field }}: {{ x.kind | label:refusal_kind }}</li>{% endfor %}</ul></section>{% endif %}
 <section class="card"><h2>Проекты и клиенты</h2>
-<form method="get" action="/show_import_mapping" class="stack">""" \
+<form method="post" action="/show_import_mapping" class="stack">""" \
     + PICKS_FIELDS.replace("PICKS", "m.projects") + CUSTOMERS_FIELDS.replace("CUSTOMERS", "m.customers") + """\
 <div><button type="submit" class="secondary">Обновить сопоставление</button></div></form></section>
 {% if m.clean %}<section class="card"><h2>Принять импорт</h2>
