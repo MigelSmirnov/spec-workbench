@@ -75,7 +75,7 @@ declaration names where the product rule the table serves is fixed. Such a
 row adds no fact, so State 6 still adds no fact a model does not list here.
 `ConfirmedOwnerAction`, the row of the data provider's
 `CONFIRMED_OWNER_ACTIONS`, is one: its two fields name the confirmed action
-(M20, M31) and the owner action (M27), and the rule the table serves — an
+(M20) and the owner action (M27), and the rule the table serves — an
 action that asks for confirmation is submitted with the confirmation value
 the step showed — is fixed by State 2 A13 rule 6 and the `ConfirmedAction`
 vocabulary, the closed list of the actions that ask for confirmation
@@ -1652,50 +1652,6 @@ Continuity: none; changed only with a new release.
 ### Source of truth
 
 The release: the form refusal table the data provider holds.
-
-### Lifecycle candidate
-
-None.
-
-### Persistence candidate
-
-Not persisted; a constant of the release.
-
-### Open questions
-
-None.
-
-## Model M31 — ProjectStatusConfirmation
-
-### Meaning
-
-A row of the project confirmation table: the confirmed action a project's
-card offers by the project's status — archiving an active project (V1-7,
-R0-12), erasing an archived one (R0-60). One row per project status.
-
-Facts: the project's status; the confirmed action.
-
-Candidate fields:
-
-- `status: ProjectStatus`
-- `confirm_action: ConfirmedAction`
-
-These are all its fields, none optional; their exact names and types are
-State 6's, as every field's is (State 0, "Carried to later states"), and
-State 6 declares exactly these.
-
-### Identity
-
-value
-
-### Identity evidence
-
-Substitution: two rows with equal facts are the same fact of the table.
-Continuity: none; changed only with a new release.
-
-### Source of truth
-
-The release: the project confirmation table the data provider holds.
 
 ### Lifecycle candidate
 

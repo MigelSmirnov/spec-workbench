@@ -417,29 +417,34 @@ IMPORT_ACCEPTED = """<main><p class="ok">Импорт принят.</p><section 
 <h3>Новые клиенты</h3><ul class="plain">{% for c in answer.customers %}<li><span>{{ c.v1_value }}</span><a href="/read_customer?target={{ c.customer_ref | url }}">карточка →</a></li>\
 {% else %}<li class="muted">Нет.</li>{% endfor %}</ul></section></main>"""
 
-CONFIRM_INPUTS = """{% if s.inputs is ErasureInputs %}<input type="hidden" name="erasure" value="{{ s.inputs.erasure }}">\
-<p>Способ: <strong>{{ s.inputs.erasure | label:project_erasure }}</strong></p>\
-{% elif s.inputs is AuditErasureInputs %}<input type="hidden" name="erase_before" value="{{ s.inputs.erase_before }}">\
-<p>Записи до {{ s.inputs.erase_before | date }}</p>\
-{% elif s.inputs is ImportInputs %}<input type="hidden" name="upload_number" value="{{ s.inputs.upload_number }}">\
+def _confirm_form(action, path, inputs):
+    head = '<form method="post" action="' + path + '" class="stack">'
+    versions = ('<input type="hidden" name="stated_version" value="{{ s.shown_version }}">'
+                '<input type="hidden" name="confirmation_value" value="{{ s.confirmation_value }}">')
+    tail = ('<div class="row"><button type="submit" class="danger">Подтвердить</button>'
+            '<a href="/?list_choice=">Отмена</a></div></form>')
+    return head + CSRF + versions + inputs + tail
+
+
+IMPORT_INPUTS = """<input type="hidden" name="upload_number" value="{{ s.inputs.upload_number }}">\
 <input type="hidden" name="file_digest" value="{{ s.inputs.file_digest }}">\
 {% for i, p in s.inputs.import_choices.picks %}<input type="hidden" name="import_choices.picks.{{ i }}.project_id" value="{{ p.project_id }}">\
 <input type="hidden" name="import_choices.picks.{{ i }}.display_name" value="{{ p.display_name }}"><input type="hidden" name="import_choices.picks.{{ i }}.alias" value="{{ p.alias }}">{% endfor %}\
 {% for i, c in s.inputs.import_choices.customers %}<input type="hidden" name="import_choices.customers.{{ i }}.v1_value" value="{{ c.v1_value }}">\
 <input type="hidden" name="import_choices.customers.{{ i }}.name" value="{{ c.name }}"><input type="hidden" name="import_choices.customers.{{ i }}.customer_kind" value="{{ c.customer_kind }}">\
 <input type="hidden" name="import_choices.customers.{{ i }}.is_tax_id" value="{{ c.is_tax_id }}">{% endfor %}\
-<p>Проектов: {% for p in s.inputs.import_choices.picks %}{{ p.project_id }} {% endfor %}</p>{% endif %}"""
+<p>Проектов: {% for p in s.inputs.import_choices.picks %}{{ p.project_id }} {% endfor %}</p>"""
 
 CONFIRMATION = """<main class="narrow"><section class="card danger">
 <p class="meta">НУЖНО ПОДТВЕРЖДЕНИЕ</p><h1>{{ s.action | label:confirmed_action }}?</h1>
 {% if s.target %}<p class="meta">{{ s.target }}</p>{% endif %}
-{% if s.action == ConfirmedAction.archive_project %}<form method="post" action="/archive_project?target={{ s.target | url }}" class="stack">\
-{% elif s.action == ConfirmedAction.erase_project %}<form method="post" action="/erase_project?target={{ s.target | url }}" class="stack">\
-{% elif s.action == ConfirmedAction.confirm_import %}<form method="post" action="/confirm_import" class="stack">\
-{% else %}<form method="post" action="/erase_audit_entries" class="stack">{% endif %}""" + CSRF + """\
-<input type="hidden" name="stated_version" value="{{ s.shown_version }}"><input type="hidden" name="confirmation_value" value="{{ s.confirmation_value }}">
-""" + CONFIRM_INPUTS + """
-<div class="row"><button type="submit" class="danger">Подтвердить</button><a href="/?list_choice=">Отмена</a></div></form></section></main>"""
+{% if s.action == ConfirmedAction.archive_project %}""" + _confirm_form("archive_project", "/archive_project?target={{ s.target | url }}", "") + """\
+{% elif s.action == ConfirmedAction.erase_project %}""" + _confirm_form("erase_project", "/erase_project?target={{ s.target | url }}",
+    """<input type="hidden" name="erasure" value="{{ s.inputs.erasure }}"><p>Способ: <strong>{{ s.inputs.erasure | label:project_erasure }}</strong></p>""") + """\
+{% elif s.action == ConfirmedAction.confirm_import %}""" + _confirm_form("confirm_import", "/confirm_import", IMPORT_INPUTS) + """\
+{% else %}""" + _confirm_form("erase_audit_entries", "/erase_audit_entries",
+    """<input type="hidden" name="erase_before" value="{{ s.inputs.erase_before }}"><p>Записи до {{ s.inputs.erase_before | date }}</p>""") + """\
+{% endif %}</section></main>"""
 
 BACKUP = """<main><h1>Резервная копия</h1><section class="card">{% if answer.newest is NewestBackupFound %}\
 <p>Последняя проверенная копия сделана {{ answer.newest.made_at | datetime }}.</p>\
@@ -504,7 +509,7 @@ LABELS = {
 }
 
 BACKEND_IR = {
-    "kind": "html_pages_backend", "schema_version": 1,
+    "kind": "html_pages_backend", "schema_version": 2,
     "backend": {"emitter": "python_html_pages_v1"},
     "wiring": {"module": "owner_pages", "function": "render_owner_page", "models_module": "app.models",
                "data_provider_module": "app.data_provider",
@@ -514,4 +519,13 @@ BACKEND_IR = {
     "ports": {"mint": {"module": "app.random_values", "function": "mint_identity"}},
     "labels": LABELS,
     "formats": {"date": "%d.%m.%Y", "datetime": "%d.%m.%Y %H:%M", "timezone": "Europe/Madrid"},
+    "forms": {
+        "routes": {"constant": "OWNER_ACTIONS", "action": "action", "method": "method", "path": "path", "change": "is_change"},
+        "fields": {"constant": "OWNER_ACTION_FIELDS", "action": "action", "field": "field", "position": "OWNER_FORM_POSITION_MARK", "separator": "OWNER_FORM_PATH_SEPARATOR"},
+        "controls": {"constant": "OWNER_ACTION_CONTROLS", "action": "action", "control": "control", "link": "link", "form": "form"},
+        "delegates": {"constant": "CONFIRMED_OWNER_ACTIONS", "selector": "confirm_action", "key": "confirm_action", "action": "owner_action"},
+        "csrf": "OWNER_CSRF_FIELD",
+        "target": "OWNER_TARGET_PARAMETER",
+        "navigation": {"constant": "OWNER_NAVIGATION_ACTIONS", "template": "nav"},
+    },
 }

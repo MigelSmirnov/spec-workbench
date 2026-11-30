@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FACTORY = Path("/home/smirnov/jestor_VBC/exp_vbc/demo/code_factory_worktrees/html-pages-position")
+FACTORY = Path("/home/smirnov/jestor_VBC/exp_vbc/demo/code_factory_worktrees/html-pages-forms")
 CASE = Path("/home/smirnov/jestor_VBC/exp_vbc/demo/spec-workbench-worktrees/registry/examples/registry")
 RELEASE_APP = Path("/home/smirnov/jestor_VBC/exp_vbc/demo/code_factory_worktrees/registry-line/projects/registry/app")
 sys.path.insert(0, str(FACTORY))

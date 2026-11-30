@@ -240,7 +240,8 @@ later line, and modules on one line do not know each other.
 The models M01–M36 as the domain's vocabulary — among them the forms of a
 pointer's publisher and an audit entry's subject (M13–M19), the owner
 session's pending confirmation and uploaded file (M20, M21), the row
-shapes of fourteen of the data provider's other tables (M22–M35) and the
+shapes of thirteen of the data provider's other tables (M22–M30, M32–M35;
+M31's table, which only the generated page read, retired on 2026-11-30) and the
 row shape of its sixteen label tables (M36), whose rows are
 `data_provider`'s, and `ConfirmedOwnerAction` and
 `OwnerActionControl`, the row shapes of the other two,
@@ -391,7 +392,7 @@ and every one is exported.
 
 ### Knows
 
-`models`, for exactly the row models and enumerations of its thirty-two tables:
+`models`, for exactly the row models and enumerations of its thirty-one tables:
 `ArtifactTypeOwner` (a type with its owner service) and `ServiceName` for
 `ARTIFACT_TYPE_OWNERS`; `ServiceRight` (a service and an operation) with
 `ServiceName` and `ServiceOperation` for `SERVICE_RIGHTS`;
@@ -409,9 +410,7 @@ and `AuditSubjectKind` for `OWNER_AUDIT_ACTIONS`; `OwnerFormField` (an owner for
 model it fills and how its text is read) with `OwnerFormCarrier` and
 `FormValueKind` for `OWNER_FORM_FIELDS`; `FormFieldRefusalKind` (a form
 field and its refusal kind) with `FormField` and `RefusalKind` for
-`FORM_FIELD_REFUSAL_KINDS`; `ProjectStatusConfirmation` (a project status
-and the action its card confirms) with `ProjectStatus` and `ConfirmedAction`
-for `PROJECT_STATUS_CONFIRMATIONS`; `ImportFormFailureField` (a form field
+`FORM_FIELD_REFUSAL_KINDS`; `ImportFormFailureField` (a form field
 and the mapping field its failure is reported under) with `FormField` and
 `MappingField` for `IMPORT_FORM_FIELD_MAPPING_FIELDS`;
 `CustomerEligibilityRefusal` (an eligibility and its refusal kind) with
@@ -532,7 +531,6 @@ POINTER_VERSION_FIRST
 BACKUP_NONCE_BYTES
 BACKUP_KEY_BYTES
 BACKUP_KEY_DERIVATION_HASH
-PROJECT_STATUS_CONFIRMATIONS
 OWNER_NAVIGATION_ACTIONS
 CONFIRMED_OWNER_ACTIONS
 OWNER_ACTION_CONTROLS
