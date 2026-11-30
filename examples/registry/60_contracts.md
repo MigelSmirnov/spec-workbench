@@ -241,13 +241,9 @@ readings, so an action's today is `operations`' (`_today_of`).
   (`carrier`), parts joined by `OWNER_FORM_PATH_SEPARATOR` (a full stop),
   with a tuple's position written where the row holds
   `OWNER_FORM_POSITION_MARK` (`#`), as decimal digits from 0. The text is
-  read in one place and written in one place (owner, 2026-11-26):
-  `owner_interface`'s internal `_read_form_path` reads a name into its path
-  (`tuple[PathElement, ...]`, a name or a position in each element, the
-  model a refusal's path is made of) and `_write_form_path` writes a path
-  as a name, and the page's rendering calls them; a submitted field's name
-  is read by the same rule where the request's values are read (owner,
-  2026-11-29). A row's `reads_as` says how the field's text is read: as the text
+  written by the owner page's templates (`owner_pages`, owner, 2026-11-30)
+  and read in one place, `owner_form_values`, where the request's values
+  are read (owner, 2026-11-29). A row's `reads_as` says how the field's text is read: as the text
   itself, an integer's decimal digits, `true` or `false`, or an enumeration
   member's value. A union's fields are the rows of all its variants, and its
   discriminator chooses the variant. A field the form leaves out is none,

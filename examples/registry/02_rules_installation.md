@@ -739,6 +739,7 @@ keys(T_V) = values(V), each key in one row, for every label table T_V   -- A19-3
    `'`, a page showing that value shows the label as that text, in an
    element's content and in an attribute's value, the page holding no
    element and no attribute made from it.
+   [witness: note:_render_owner_page]
 
 ### Consequence
 
