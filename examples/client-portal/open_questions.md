@@ -532,3 +532,54 @@ ASGI app, uvicorn resets the connection and the proxy answers 502, also to the
 next request on the pooled connection. The design already says the right
 thing; this is a Factory emitter change (surface `factory`), not a case
 change. The malformed viewer code that showed it is fixed in `5175229f`.
+
+### Q32 — The portal still reads the v1 Registry on the VPS
+
+Found 2026-12-01. Registry moved to the owner's home server as the generated
+Registry v2 (case `registry`, Factory `projects/registry`), and the VPS
+Registry v1 was imported into it. The portal still reads the VPS Registry v1
+on almost every call (A5, A6): a project created in the home Registry is
+unknown to the portal, and a project now has to be created in both.
+
+What the home Registry v2 answers differs from what A5, A6, A15, A30 and
+M16/M17 rely on:
+
+- one JSON envelope `{"operation", "inputs"}` with the portal's own bearer
+  token (Registry R0-26), not REST paths without a token (A6, A30);
+- `validate_project_reference` answers `exists`, `active`, `reason`; there
+  is no `is_active` and no `status` (A5, M16);
+- refusals come in the body with Registry's own codes, not as HTTP 404 (A6);
+- the portal's token allows `validate_project_reference`,
+  `read_project_context`, `read_project`, `list_rooms`, `list_artifacts`,
+  `read_latest_artifact` (Registry A09); there is no `list_projects`, which
+  `list_active_projects` (A15) needs for staff project discovery;
+- the service API listens only on the home server's loopback.
+
+Owner 2026-12-01: **first step, a tunnel** from the home server to the VPS so
+that the portal reaches the home Registry's service API, and the portal
+learns the v2 envelope (A5, A6, A30, M16/M17; A15 needs either a Registry
+right or another way of discovery). **Technical debt, to design later:** the
+portal keeps its own copy of what it needs of a project, delivered by the
+agent through Kernel (Registry R0-80 "Client Portal's offline projection",
+R0-88), so that the clients' portal does not depend on the owner's home
+connection.
+
+1. Staff project discovery (A15) without `list_projects`: a new Registry right
+   for the portal (case `registry`, A09), or staff pick the project by id from
+   Cabinet?
+2. A home outage stops the portal's Registry reads; until the copy exists,
+   what does a client see — the A6 refusal as today?
+
+### Q33 — Removal in the portal: one design
+
+Owner 2026-12-01: the portal needs a removal function or module, designed
+once. The removals asked so far stand apart: a section with nothing
+referencing it (Q22), a mistaken payment as a cancellation (Q26), a hidden
+photo with its file (Q27); external binary deletion and retention are open
+(`00_product.md`). Registry erases a customer and leaves the remaining copies
+to the owner to follow (Registry R0-95); the portal holds such copies.
+
+1. Which removals the design covers: Q22, Q26, Q27, and the erasure of a
+   client's portal data when Registry erases the customer?
+2. One rule for all: what is removed for real, what is only withdrawn from
+   the client, and what the audit keeps.
