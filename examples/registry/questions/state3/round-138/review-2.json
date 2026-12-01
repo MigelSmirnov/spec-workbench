@@ -1,0 +1,115 @@
+{
+ "open_points": [
+  {
+   "subject": "owner action field table dependency",
+   "kind": "unclear_table_identity",
+   "text": "`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;",
+   "question": "Must owner_interface import both OWNER_ACTION_FIELDS and OWNER_FORM_FIELDS, or is OWNER_FORM_FIELDS an erroneous name for the required OWNER_ACTION_FIELDS table; if both exist, which rows render fields and which rows parse them?",
+   "options": [
+    "Add OWNER_ACTION_FIELDS and keep OWNER_FORM_FIELDS as a separate parsing table.",
+    "Replace OWNER_FORM_FIELDS with OWNER_ACTION_FIELDS and use one table for rendering and parsing.",
+    "Keep OWNER_FORM_FIELDS in owner_interface and let owner_pages alone import OWNER_ACTION_FIELDS."
+   ],
+   "default_guess": "Add OWNER_ACTION_FIELDS and keep OWNER_FORM_FIELDS separate, because the carried decision explicitly requires owner_interface's Knows to name OWNER_ACTION_FIELDS while this text separately says OWNER_FORM_FIELDS governs fields it reads.",
+   "witness": {
+    "initial": "A release has an owner action for which OWNER_ACTION_FIELDS and OWNER_FORM_FIELDS do not contain the same field set.",
+    "events": [
+     "The owner opens the action's page.",
+     "The page renders the form and the owner submits it.",
+     "owner_interface reads the submitted fields."
+    ],
+    "outcomes": [
+     "The page and parser both follow OWNER_FORM_FIELDS, so fields present only in OWNER_ACTION_FIELDS are absent.",
+     "The page follows OWNER_ACTION_FIELDS while the parser follows OWNER_FORM_FIELDS, so the two tables have distinct effects."
+    ],
+    "observer": "The owner sees different form fields, and the submitted action may receive different values."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "given_values dependency",
+   "kind": "unspecified_import_surface",
+   "text": "`given_values`;",
+   "question": "Why does owner_interface depend on given_values, in which direction, and which exact exported symbols does it import?",
+   "options": [
+    "Remove the dependency because owner_interface imports no symbol from given_values.",
+    "Name the exact given_values functions, classes or constants owner_interface calls.",
+    "Move the dependency to owner_form_values or operations if that module, rather than owner_interface, consumes it."
+   ],
+   "default_guess": "Remove the edge unless a directly used symbol can be named.",
+   "unit": "?"
+  },
+  {
+   "subject": "unreadable request normalization",
+   "kind": "ambiguous_value_preservation",
+   "text": "A\nrequest it cannot read — a body or a head that fails, a form that cannot be\ndecoded — is handed on with no values, nothing partly read kept, and\nanswered by `operations` as any other;",
+   "question": "When decoding fails, does “no values” discard only body/form values, or also a target already read from the query and other successfully read request metadata; what exact OwnerRequest, OwnerValues and OwnerAdmission are handed to operations?",
+   "options": [
+    "Keep method, path, route-derived action, query target and admission facts; discard every body/form value.",
+    "Keep only method, path and route-derived action; discard query and body values.",
+    "Replace every request-derived value with an empty representation, retaining only transport metadata needed to answer."
+   ],
+   "default_guess": "Keep method, path and route-derived action, but discard all query and body values so no partially parsed caller value survives.",
+   "unit": "?"
+  },
+  {
+   "subject": "HTTP status selection",
+   "kind": "unclear_precedence",
+   "text": "and a page's HTTP status the service API's\n`SERVICE_ANSWER_STATUS` and `REFUSAL_HTTP_STATUSES`",
+   "question": "Which table determines each page status, especially for RefusedAnswer, and what is the precedence or fallback when both tables have an applicable row?",
+   "options": [
+    "Use REFUSAL_HTTP_STATUSES for RefusedAnswer by refusal code and SERVICE_ANSWER_STATUS for every non-refusal answer variant.",
+    "Use SERVICE_ANSWER_STATUS first and REFUSAL_HTTP_STATUSES only when it has no answer row.",
+    "Require both tables to agree for refusals and reject a release when they differ."
+   ],
+   "default_guess": "Use REFUSAL_HTTP_STATUSES for RefusedAnswer and SERVICE_ANSWER_STATUS for non-refusal variants.",
+   "witness": {
+    "initial": "A test release gives a RefusedAnswer variant a generic status in SERVICE_ANSWER_STATUS that differs from the status of its refusal code in REFUSAL_HTTP_STATUSES.",
+    "events": [
+     "The owner sends a request that operations answers with that RefusedAnswer.",
+     "owner_interface converts the answer into an HTTP page response."
+    ],
+    "outcomes": [
+     "The response uses the generic answer status.",
+     "The response uses the refusal code's status."
+    ],
+    "observer": "The owner, browser and HTTP gateway observe different status codes."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "validation ownership boundary",
+   "kind": "unclear_ownership",
+   "text": "Any check the server makes: the forms carry values, `operations` decides.",
+   "question": "Does “any check” mean only domain, authorization and lifecycle decisions, or does it also forbid owner_interface from owning HTTP syntax, cookie, CSRF, multipart and decoding checks that its Owns and Hides passages discuss?",
+   "options": [
+    "owner_interface owns only framing and decoding; operations owns every acceptance or refusal decision.",
+    "owner_interface owns HTTP, session and CSRF checks; operations owns domain checks.",
+    "operations owns all checks, with owner_interface acting only as a lossless transport adapter."
+   ],
+   "default_guess": "owner_interface and its framing helpers detect framing and decoding conditions, but operations alone decides the product answer and all domain or admission checks.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface data_provider imports",
+   "kind": "standard_violation",
+   "text": "`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации. Само наличие символа в `models`, `imports.internal` или\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\n  сгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "The passage must become the complete minimal data_provider import surface, adding the required OWNER_ACTION_FIELDS and the OWNER_CONTENT_SECURITY_POLICY and OWNER_CONTENT_SECURITY_POLICY_HEADER constants needed for the A19 rule 2 response owned here, while retaining only symbols owner_interface directly uses.",
+   "unit": "?"
+  },
+  {
+   "subject": "given_values dependency",
+   "kind": "standard_violation",
+   "text": "`given_values`;",
+   "rule": "Если consumer не импортирует ни одного символа provider-а, ребро provider-а\n  отсутствует целиком. Facade/router также перечисляет только реально\n  используемые символы, даже если по замыслу имеет доступ ко многим операциям",
+   "section": "7",
+   "question": "The passage must either disappear or become a dependency that names every and only the given_values symbols owner_interface directly imports.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner action field table dependency\",\"kind\":\"unclear_table_identity\",\"text\":\"`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;\",\"question\":\"Must owner_interface import both OWNER_ACTION_FIELDS and OWNER_FORM_FIELDS, or is OWNER_FORM_FIELDS an erroneous name for the required OWNER_ACTION_FIELDS table; if both exist, which rows render fields and which rows parse them?\",\"options\":[\"Add OWNER_ACTION_FIELDS and keep OWNER_FORM_FIELDS as a separate parsing table.\",\"Replace OWNER_FORM_FIELDS with OWNER_ACTION_FIELDS and use one table for rendering and parsing.\",\"Keep OWNER_FORM_FIELDS in owner_interface and let owner_pages alone import OWNER_ACTION_FIELDS.\"],\"default_guess\":\"Add OWNER_ACTION_FIELDS and keep OWNER_FORM_FIELDS separate, because the carried decision explicitly requires owner_interface's Knows to name OWNER_ACTION_FIELDS while this text separately says OWNER_FORM_FIELDS governs fields it reads.\",\"witness\":{\"initial\":\"A release has an owner action for which OWNER_ACTION_FIELDS and OWNER_FORM_FIELDS do not contain the same field set.\",\"events\":[\"The owner opens the action's page.\",\"The page renders the form and the owner submits it.\",\"owner_interface reads the submitted fields.\"],\"outcomes\":[\"The page and parser both follow OWNER_FORM_FIELDS, so fields present only in OWNER_ACTION_FIELDS are absent.\",\"The page follows OWNER_ACTION_FIELDS while the parser follows OWNER_FORM_FIELDS, so the two tables have distinct effects.\"],\"observer\":\"The owner sees different form fields, and the submitted action may receive different values.\"}},{\"subject\":\"given_values dependency\",\"kind\":\"unspecified_import_surface\",\"text\":\"`given_values`;\",\"question\":\"Why does owner_interface depend on given_values, in which direction, and which exact exported symbols does it import?\",\"options\":[\"Remove the dependency because owner_interface imports no symbol from given_values.\",\"Name the exact given_values functions, classes or constants owner_interface calls.\",\"Move the dependency to owner_form_values or operations if that module, rather than owner_interface, consumes it.\"],\"default_guess\":\"Remove the edge unless a directly used symbol can be named.\"},{\"subject\":\"unreadable request normalization\",\"kind\":\"ambiguous_value_preservation\",\"text\":\"A\\nrequest it cannot read — a body or a head that fails, a form that cannot be\\ndecoded — is handed on with no values, nothing partly read kept, and\\nanswered by `operations` as any other;\",\"question\":\"When decoding fails, does “no values” discard only body/form values, or also a target already read from the query and other successfully read request metadata; what exact OwnerRequest, OwnerValues and OwnerAdmission are handed to operations?\",\"options\":[\"Keep method, path, route-derived action, query target and admission facts; discard every body/form value.\",\"Keep only method, path and route-derived action; discard query and body values.\",\"Replace every request-derived value with an empty representation, retaining only transport metadata needed to answer.\"],\"default_guess\":\"Keep method, path and route-derived action, but discard all query and body values so no partially parsed caller value survives.\"},{\"subject\":\"HTTP status selection\",\"kind\":\"unclear_precedence\",\"text\":\"and a page's HTTP status the service API's\\n`SERVICE_ANSWER_STATUS` and `REFUSAL_HTTP_STATUSES`\",\"question\":\"Which table determines each page status, especially for RefusedAnswer, and what is the precedence or fallback when both tables have an applicable row?\",\"options\":[\"Use REFUSAL_HTTP_STATUSES for RefusedAnswer by refusal code and SERVICE_ANSWER_STATUS for every non-refusal answer variant.\",\"Use SERVICE_ANSWER_STATUS first and REFUSAL_HTTP_STATUSES only when it has no answer row.\",\"Require both tables to agree for refusals and reject a release when they differ.\"],\"default_guess\":\"Use REFUSAL_HTTP_STATUSES for RefusedAnswer and SERVICE_ANSWER_STATUS for non-refusal variants.\",\"witness\":{\"initial\":\"A test release gives a RefusedAnswer variant a generic status in SERVICE_ANSWER_STATUS that differs from the status of its refusal code in REFUSAL_HTTP_STATUSES.\",\"events\":[\"The owner sends a request that operations answers with that RefusedAnswer.\",\"owner_interface converts the answer into an HTTP page response.\"],\"outcomes\":[\"The response uses the generic answer status.\",\"The response uses the refusal code's status.\"],\"observer\":\"The owner, browser and HTTP gateway observe different status codes.\"}},{\"subject\":\"validation ownership boundary\",\"kind\":\"unclear_ownership\",\"text\":\"Any check the server makes: the forms carry values, `operations` decides.\",\"question\":\"Does “any check” mean only domain, authorization and lifecycle decisions, or does it also forbid owner_interface from owning HTTP syntax, cookie, CSRF, multipart and decoding checks that its Owns and Hides passages discuss?\",\"options\":[\"owner_interface owns only framing and decoding; operations owns every acceptance or refusal decision.\",\"owner_interface owns HTTP, session and CSRF checks; operations owns domain checks.\",\"operations owns all checks, with owner_interface acting only as a lossless transport adapter.\"],\"default_guess\":\"owner_interface and its framing helpers detect framing and decoding conditions, but operations alone decides the product answer and all domain or admission checks.\"},{\"subject\":\"owner_interface data_provider imports\",\"kind\":\"standard_violation\",\"text\":\"`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации. Само наличие символа в `models`, `imports.internal` или\\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\\n  сгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"The passage must become the complete minimal data_provider import surface, adding the required OWNER_ACTION_FIELDS and the OWNER_CONTENT_SECURITY_POLICY and OWNER_CONTENT_SECURITY_POLICY_HEADER constants needed for the A19 rule 2 response owned here, while retaining only symbols owner_interface directly uses.\"},{\"subject\":\"given_values dependency\",\"kind\":\"standard_violation\",\"text\":\"`given_values`;\",\"rule\":\"Если consumer не импортирует ни одного символа provider-а, ребро provider-а\\n  отсутствует целиком. Facade/router также перечисляет только реально\\n  используемые символы, даже если по замыслу имеет доступ ко многим операциям\",\"section\":\"7\",\"question\":\"The passage must either disappear or become a dependency that names every and only the given_values symbols owner_interface directly imports.\"}]}",
+ "set_aside": []
+}

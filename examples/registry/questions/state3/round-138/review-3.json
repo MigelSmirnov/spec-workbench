@@ -1,0 +1,134 @@
+{
+ "open_points": [
+  {
+   "subject": "owner action field metadata",
+   "kind": "contradictory dependency",
+   "text": "every other field it reads a row of\n`OWNER_FORM_FIELDS`",
+   "question": "Must `owner_interface` know `OWNER_ACTION_FIELDS` as required by the carried decision, and is that constant additional to or a replacement for `OWNER_FORM_FIELDS`?",
+   "options": [
+    "Add `OWNER_ACTION_FIELDS` and retain `OWNER_FORM_FIELDS` for request decoding.",
+    "Replace `OWNER_FORM_FIELDS` with `OWNER_ACTION_FIELDS`.",
+    "Declare that both names denote the same table and choose one canonical name."
+   ],
+   "default_guess": "Add `OWNER_ACTION_FIELDS` for the page/action-field contract and retain `OWNER_FORM_FIELDS` only if it is a distinct request-decoding table.",
+   "witness": {
+    "initial": "The release has an owner action whose rendered fields differ from the fields accepted while decoding its submission.",
+    "events": [
+     "The owner requests the action's page.",
+     "`owner_interface` and `owner_pages` obtain field metadata using the dependencies their implementers inferred.",
+     "The owner submits the rendered form."
+    ],
+    "outcomes": [
+     "The page follows `OWNER_ACTION_FIELDS` and renders the release-defined fields.",
+     "The implementation follows `OWNER_FORM_FIELDS` or has no `OWNER_ACTION_FIELDS` dependency and renders a different field set."
+    ],
+    "observer": "The owner, and later the request decoder receiving the submitted form."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "upload handoff to migration import",
+   "kind": "missing dependency path",
+   "text": "which `upload_framing` derives, and an unread stream that\nends where the part ends, never read or buffered here, so that\n`migration_import` alone applies A19 rule 4 to the file.",
+   "question": "Which module and capability receives the declared length and bounded unread stream from `owner_interface`, and is `migration_import` a direct dependency or reached through `operations`?",
+   "options": [
+    "`owner_interface` calls a declared `migration_import` capability directly.",
+    "`owner_interface` puts the stream and length in `OwnerRequest` and `perform_owner_operation` passes them to `migration_import`.",
+    "`upload_framing` hands the bounded stream directly to `migration_import`."
+   ],
+   "default_guess": "Put the bounded stream and declared length in the request handed to `perform_owner_operation`, leaving `operations` responsible for reaching `migration_import`.",
+   "witness": {
+    "initial": "A valid owner session uploads a multipart import whose file is within the limit.",
+    "events": [
+     "`owner_interface` asks `upload_framing` to read the head and delimit the file part.",
+     "The bounded unread stream must be transferred for import processing."
+    ],
+    "outcomes": [
+     "`owner_interface` calls `migration_import` directly, creating an undeclared dependency.",
+     "`owner_interface` hands the stream to `operations`, which calls `migration_import`."
+    ],
+    "observer": "The dependency projector and the implementation of the upload request."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "given_values dependency",
+   "kind": "unspecified import surface",
+   "text": "`given_values`;",
+   "question": "Which exported symbols of `given_values` does `owner_interface` use, for what operation, and in which dependency direction?",
+   "options": [
+    "Name the exact parsing or construction capability imported from `given_values`.",
+    "Declare only a model/type dependency and name that type.",
+    "Remove `given_values` because `owner_interface` has no direct runtime dependency on it."
+   ],
+   "default_guess": "Remove the dependency unless the request-construction text can name a concrete exported capability that `owner_interface` calls.",
+   "witness": {
+    "initial": "The module graph is projected into strict imports.",
+    "events": [
+     "The projector encounters the bare `given_values` module in `Knows`.",
+     "An implementer must generate the imports and request-building code."
+    ],
+    "outcomes": [
+     "The implementer invents a direct import from `given_values`.",
+     "The implementer treats it as an indirect dependency of `owner_form_values` or `operations` and imports nothing."
+    ],
+    "observer": "The strict-import validator and generated `owner_interface` module."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner session cookie and CSRF ownership",
+   "kind": "ambiguous ownership",
+   "text": "The session\ncookie (A13 rules 1, 7) and the CSRF value `owner_sessions` gives, which it\nhands `owner_pages` for the page's forms (A13 rule 5).",
+   "question": "Does `owner_interface` own only the HTTP transport and serialization of session and CSRF values, while `owner_sessions` owns their creation, storage and validity, or does `owner_interface` own any of that session state?",
+   "options": [
+    "`owner_sessions` owns session identity, CSRF creation, storage and validation; `owner_interface` owns only cookie/form transport.",
+    "`owner_interface` owns the session cookie value and CSRF state, using `owner_sessions` only as a generator.",
+    "Split ownership explicitly: `owner_sessions` owns values and validity, while `owner_interface` owns cookie attributes and placement in forms."
+   ],
+   "default_guess": "Use the explicit split: `owner_sessions` owns values and validity; `owner_interface` owns HTTP cookie attributes and carrying the CSRF value in forms.",
+   "witness": {
+    "initial": "An owner session exists and a page containing a CSRF field is requested.",
+    "events": [
+     "`owner_sessions` supplies a CSRF value.",
+     "`owner_interface` renders the page and later receives its cookie and CSRF field.",
+     "The session is signed out or expires before another submission."
+    ],
+    "outcomes": [
+     "Session ownership in `owner_sessions` makes the later submission fail because the value is no longer valid.",
+     "Session ownership inferred in `owner_interface` allows locally retained cookie or CSRF state to be checked independently and potentially accepted."
+    ],
+    "observer": "The owner submitting the form and the session-security tests."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "session, CSRF and confirmation checks",
+   "kind": "unowned check",
+   "text": "Any check the server makes: the forms carry values, `operations` decides.",
+   "question": "Which module owns the owner-session, CSRF and confirmation checks required before an owner action, given that `owner_interface` must not own any check, `owner_sessions` is named only for `give_session_csrf`, and `operations` is described only by `perform_owner_operation`?",
+   "options": [
+    "`owner_sessions` owns and exports all session, CSRF and confirmation validation.",
+    "`operations` owns these checks as part of `perform_owner_operation`.",
+    "Narrow “Any check” to domain checks and let `owner_interface` own HTTP/session admission checks."
+   ],
+   "default_guess": "Narrow the prohibition to domain checks: `owner_interface` performs HTTP/session admission using explicit `owner_sessions` capabilities, and `operations` performs business checks.",
+   "witness": {
+    "initial": "A valid owner-session cookie accompanies a state-changing form with an invalid CSRF value.",
+    "events": [
+     "The browser submits the form to `owner_interface`.",
+     "The interface resolves the action and must decide whether to call `perform_owner_operation`."
+    ],
+    "outcomes": [
+     "`owner_interface` rejects the request before the operation because it owns HTTP/session admission.",
+     "`owner_interface` passes the values onward because it owns no checks, leaving `operations` or an invented `owner_sessions` call to reject them."
+    ],
+    "observer": "The owner, the operation layer, and tests of the mandated check order."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner action field metadata\",\"kind\":\"contradictory dependency\",\"text\":\"every other field it reads a row of\\n`OWNER_FORM_FIELDS`\",\"question\":\"Must `owner_interface` know `OWNER_ACTION_FIELDS` as required by the carried decision, and is that constant additional to or a replacement for `OWNER_FORM_FIELDS`?\",\"options\":[\"Add `OWNER_ACTION_FIELDS` and retain `OWNER_FORM_FIELDS` for request decoding.\",\"Replace `OWNER_FORM_FIELDS` with `OWNER_ACTION_FIELDS`.\",\"Declare that both names denote the same table and choose one canonical name.\"],\"default_guess\":\"Add `OWNER_ACTION_FIELDS` for the page/action-field contract and retain `OWNER_FORM_FIELDS` only if it is a distinct request-decoding table.\",\"witness\":{\"initial\":\"The release has an owner action whose rendered fields differ from the fields accepted while decoding its submission.\",\"events\":[\"The owner requests the action's page.\",\"`owner_interface` and `owner_pages` obtain field metadata using the dependencies their implementers inferred.\",\"The owner submits the rendered form.\"],\"outcomes\":[\"The page follows `OWNER_ACTION_FIELDS` and renders the release-defined fields.\",\"The implementation follows `OWNER_FORM_FIELDS` or has no `OWNER_ACTION_FIELDS` dependency and renders a different field set.\"],\"observer\":\"The owner, and later the request decoder receiving the submitted form.\"}},{\"subject\":\"upload handoff to migration import\",\"kind\":\"missing dependency path\",\"text\":\"which `upload_framing` derives, and an unread stream that\\nends where the part ends, never read or buffered here, so that\\n`migration_import` alone applies A19 rule 4 to the file.\",\"question\":\"Which module and capability receives the declared length and bounded unread stream from `owner_interface`, and is `migration_import` a direct dependency or reached through `operations`?\",\"options\":[\"`owner_interface` calls a declared `migration_import` capability directly.\",\"`owner_interface` puts the stream and length in `OwnerRequest` and `perform_owner_operation` passes them to `migration_import`.\",\"`upload_framing` hands the bounded stream directly to `migration_import`.\"],\"default_guess\":\"Put the bounded stream and declared length in the request handed to `perform_owner_operation`, leaving `operations` responsible for reaching `migration_import`.\",\"witness\":{\"initial\":\"A valid owner session uploads a multipart import whose file is within the limit.\",\"events\":[\"`owner_interface` asks `upload_framing` to read the head and delimit the file part.\",\"The bounded unread stream must be transferred for import processing.\"],\"outcomes\":[\"`owner_interface` calls `migration_import` directly, creating an undeclared dependency.\",\"`owner_interface` hands the stream to `operations`, which calls `migration_import`.\"],\"observer\":\"The dependency projector and the implementation of the upload request.\"}},{\"subject\":\"given_values dependency\",\"kind\":\"unspecified import surface\",\"text\":\"`given_values`;\",\"question\":\"Which exported symbols of `given_values` does `owner_interface` use, for what operation, and in which dependency direction?\",\"options\":[\"Name the exact parsing or construction capability imported from `given_values`.\",\"Declare only a model/type dependency and name that type.\",\"Remove `given_values` because `owner_interface` has no direct runtime dependency on it.\"],\"default_guess\":\"Remove the dependency unless the request-construction text can name a concrete exported capability that `owner_interface` calls.\",\"witness\":{\"initial\":\"The module graph is projected into strict imports.\",\"events\":[\"The projector encounters the bare `given_values` module in `Knows`.\",\"An implementer must generate the imports and request-building code.\"],\"outcomes\":[\"The implementer invents a direct import from `given_values`.\",\"The implementer treats it as an indirect dependency of `owner_form_values` or `operations` and imports nothing.\"],\"observer\":\"The strict-import validator and generated `owner_interface` module.\"}},{\"subject\":\"owner session cookie and CSRF ownership\",\"kind\":\"ambiguous ownership\",\"text\":\"The session\\ncookie (A13 rules 1, 7) and the CSRF value `owner_sessions` gives, which it\\nhands `owner_pages` for the page's forms (A13 rule 5).\",\"question\":\"Does `owner_interface` own only the HTTP transport and serialization of session and CSRF values, while `owner_sessions` owns their creation, storage and validity, or does `owner_interface` own any of that session state?\",\"options\":[\"`owner_sessions` owns session identity, CSRF creation, storage and validation; `owner_interface` owns only cookie/form transport.\",\"`owner_interface` owns the session cookie value and CSRF state, using `owner_sessions` only as a generator.\",\"Split ownership explicitly: `owner_sessions` owns values and validity, while `owner_interface` owns cookie attributes and placement in forms.\"],\"default_guess\":\"Use the explicit split: `owner_sessions` owns values and validity; `owner_interface` owns HTTP cookie attributes and carrying the CSRF value in forms.\",\"witness\":{\"initial\":\"An owner session exists and a page containing a CSRF field is requested.\",\"events\":[\"`owner_sessions` supplies a CSRF value.\",\"`owner_interface` renders the page and later receives its cookie and CSRF field.\",\"The session is signed out or expires before another submission.\"],\"outcomes\":[\"Session ownership in `owner_sessions` makes the later submission fail because the value is no longer valid.\",\"Session ownership inferred in `owner_interface` allows locally retained cookie or CSRF state to be checked independently and potentially accepted.\"],\"observer\":\"The owner submitting the form and the session-security tests.\"}},{\"subject\":\"session, CSRF and confirmation checks\",\"kind\":\"unowned check\",\"text\":\"Any check the server makes: the forms carry values, `operations` decides.\",\"question\":\"Which module owns the owner-session, CSRF and confirmation checks required before an owner action, given that `owner_interface` must not own any check, `owner_sessions` is named only for `give_session_csrf`, and `operations` is described only by `perform_owner_operation`?\",\"options\":[\"`owner_sessions` owns and exports all session, CSRF and confirmation validation.\",\"`operations` owns these checks as part of `perform_owner_operation`.\",\"Narrow “Any check” to domain checks and let `owner_interface` own HTTP/session admission checks.\"],\"default_guess\":\"Narrow the prohibition to domain checks: `owner_interface` performs HTTP/session admission using explicit `owner_sessions` capabilities, and `operations` performs business checks.\",\"witness\":{\"initial\":\"A valid owner-session cookie accompanies a state-changing form with an invalid CSRF value.\",\"events\":[\"The browser submits the form to `owner_interface`.\",\"The interface resolves the action and must decide whether to call `perform_owner_operation`.\"],\"outcomes\":[\"`owner_interface` rejects the request before the operation because it owns HTTP/session admission.\",\"`owner_interface` passes the values onward because it owns no checks, leaving `operations` or an invented `owner_sessions` call to reject them.\"],\"observer\":\"The owner, the operation layer, and tests of the mandated check order.\"}}]}",
+ "set_aside": []
+}

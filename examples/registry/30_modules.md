@@ -1589,8 +1589,9 @@ that browser's, and where it does not, HTTPS there too is the host's
 method and path, and whether it is a change or touches an uploaded file, are
 the rows of the data provider's `OWNER_ACTIONS`; its target is the query
 parameter `OWNER_TARGET_PARAMETER` names, its CSRF value the form field
-`OWNER_CSRF_FIELD` names, every other field it reads a row of
-`OWNER_FORM_FIELDS` (owner, 2026-11-25), the session cookie's name
+`OWNER_CSRF_FIELD` names; it passes the other form fields to
+`owner_form_values`, which reads them using its own direct import of
+`OWNER_FORM_FIELDS` (owner, 2026-11-29). The session cookie's name is
 `OWNER_SESSION_COOKIE_NAME`, its attributes
 `OWNER_SESSION_COOKIE_ATTRIBUTES` and the text before each,
 `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, the
@@ -1612,11 +1613,14 @@ and `OwnerAction`, which it reads, builds and matches; `OperationAnswer`,
 whose page it has `owner_pages` render, and of its variants the two it
 checks by name: `RefusedAnswer`, answered with its code's status, and
 `SignedInAnswer`, whose session it sets as the cookie; and `RefusalCode`;
-`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,
-`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,
-`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,
-`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES` and
-`RESPONSE_SECURITY_HEADERS`; `owner_pages`, for
+`data_provider`, for `CONTENT_LENGTH_HEADER`, `CONTENT_TYPE_HEADER`,
+`OWNER_ACTIONS`, `OWNER_CONTENT_SECURITY_POLICY`,
+`OWNER_CONTENT_SECURITY_POLICY_HEADER`, `OWNER_COOKIE_HEADER`,
+`OWNER_CSRF_FIELD`, `OWNER_FORM_MEDIA_TYPE`, `OWNER_PAGE_CONTENT_TYPE`,
+`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SESSION_COOKIE_NAME`,
+`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, `OWNER_SET_COOKIE_HEADER`,
+`OWNER_TARGET_PARAMETER`, `REFUSAL_HTTP_STATUSES`,
+`RESPONSE_SECURITY_HEADERS`, `SERVICE_ANSWER_STATUS`, `TEXT_ENCODING`; `owner_pages`, for
 `render_owner_page`, the page's body; `owner_form_values`, for
 `owner_form_values`, the request and values a form's fields give;
 `given_values`; `upload_framing`, for `read_upload_head` and

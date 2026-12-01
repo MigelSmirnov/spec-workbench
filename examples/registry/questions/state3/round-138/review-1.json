@@ -1,0 +1,165 @@
+{
+ "open_points": [
+  {
+   "subject": "OWNER_ACTION_FIELDS",
+   "kind": "missing_dependency",
+   "text": "`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;",
+   "question": "Must owner_interface directly import and use OWNER_ACTION_FIELDS, or must owner_pages own that dependency because it is the module that writes the page's action fields?",
+   "options": [
+    "owner_interface imports OWNER_ACTION_FIELDS and passes its rows to owner_pages",
+    "owner_pages imports OWNER_ACTION_FIELDS directly",
+    "both modules use distinct projections of OWNER_ACTION_FIELDS"
+   ],
+   "default_guess": "owner_pages imports OWNER_ACTION_FIELDS directly, while owner_interface imports only routing and request-reading tables",
+   "witness": {
+    "initial": "The owner requests a page containing an action form.",
+    "events": [
+     "owner_interface selects the action and asks owner_pages to render the page",
+     "owner_pages writes the action's fields"
+    ],
+    "outcomes": [
+     "owner_interface imports OWNER_ACTION_FIELDS and supplies the selected rows to owner_pages",
+     "owner_pages imports OWNER_ACTION_FIELDS itself and selects the rows"
+    ],
+    "observer": "the dependency projector and any maintainer changing the action-field table"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "OWNER_FORM_FIELDS versus OWNER_ACTION_FIELDS",
+   "kind": "table_identity",
+   "text": "every other field it reads a row of\n`OWNER_FORM_FIELDS`",
+   "question": "Is OWNER_FORM_FIELDS the same action-field table that the received obligation names OWNER_ACTION_FIELDS, a separate request-decoding table, or an obsolete name that must be replaced?",
+   "options": [
+    "rename OWNER_FORM_FIELDS to OWNER_ACTION_FIELDS",
+    "keep both and define their different rows and owners",
+    "derive OWNER_FORM_FIELDS from OWNER_ACTION_FIELDS"
+   ],
+   "default_guess": "use one table named OWNER_ACTION_FIELDS for both declared form fields and their request decoding metadata",
+   "witness": {
+    "initial": "An action gains a new required form field in the release.",
+    "events": [
+     "the release author adds the field to the table used to render the page",
+     "the owner submits the rendered form",
+     "owner_interface decides which submitted fields to read"
+    ],
+    "outcomes": [
+     "one shared table makes owner_interface read the new field",
+     "separate unsynchronised tables let the page send a field owner_interface ignores"
+    ],
+    "observer": "the owner, when the submitted action is refused or loses the new value"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "content-security-policy constants",
+   "kind": "missing_dependency",
+   "text": "A19 rule 2: a content security\npolicy forbidding every script, on every page's response.",
+   "question": "Which module imports OWNER_CONTENT_SECURITY_POLICY_HEADER and OWNER_CONTENT_SECURITY_POLICY and attaches them to every owner-page response?",
+   "options": [
+    "owner_interface imports both constants and adds the header",
+    "owner_pages returns the CSP header together with the body",
+    "RESPONSE_SECURITY_HEADERS is changed to contain the CSP row"
+   ],
+   "default_guess": "owner_interface imports OWNER_CONTENT_SECURITY_POLICY_HEADER and OWNER_CONTENT_SECURITY_POLICY and adds the header after owner_pages renders the body",
+   "witness": {
+    "initial": "The owner requests the sign-in page.",
+    "events": [
+     "owner_pages renders the HTML body",
+     "owner_interface constructs the HTTP response"
+    ],
+    "outcomes": [
+     "owner_interface adds the separately declared CSP header and value",
+     "the implementation assumes RESPONSE_SECURITY_HEADERS already contains CSP and sends no CSP header"
+    ],
+    "observer": "the browser and the A19 response-header test"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "given_values dependency",
+   "kind": "unspecified_dependency",
+   "text": "`given_values`;",
+   "question": "Which exported symbols of given_values does owner_interface directly use, or should the dependency be absent?",
+   "options": [
+    "name the exact given_values exports used by owner_interface",
+    "remove given_values from Knows",
+    "move the dependency to owner_form_values or operations"
+   ],
+   "default_guess": "remove the edge unless owner_interface directly calls a specific exported conversion function",
+   "unit": "?"
+  },
+  {
+   "subject": "session CSRF value",
+   "kind": "dual_ownership",
+   "text": "The session\ncookie (A13 rules 1, 7) and the CSRF value `owner_sessions` gives, which it\nhands `owner_pages` for the page's forms (A13 rule 5).",
+   "question": "Does owner_interface own only the HTTP transport of the session cookie and CSRF value, while owner_sessions owns the CSRF value's creation, storage and lifetime, or does owner_interface own some part of that state?",
+   "options": [
+    "owner_sessions owns CSRF state; owner_interface only reads and transports it",
+    "owner_interface owns cookie and CSRF state",
+    "split ownership by making owner_sessions mint the value and owner_interface store it"
+   ],
+   "default_guess": "owner_sessions owns the CSRF value and its lifecycle; owner_interface owns only cookie parsing, cookie emission and passing the value to owner_pages",
+   "witness": {
+    "initial": "A signed-in owner session has a CSRF value and a page is requested.",
+    "events": [
+     "owner_interface resolves the session cookie",
+     "the page is rendered with a CSRF field",
+     "the session later ends"
+    ],
+    "outcomes": [
+     "owner_sessions supplies and removes the session-owned CSRF value",
+     "owner_interface retains or recreates CSRF state independently of the session"
+    ],
+    "observer": "the owner submitting an older page after session termination or replacement"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "upload handoff",
+   "kind": "unclear_dependency_direction",
+   "text": "`owner_interface` has\n`upload_framing` read that head alone and hands the file part on as its\ndeclared length, which `upload_framing` derives, and an unread stream that\nends where the part ends, never read or buffered here, so that\n`migration_import` alone applies A19 rule 4 to the file.",
+   "question": "To which module and function does owner_interface hand MultipartFileBody, and is migration_import a direct dependency of owner_interface or reached only through operations?",
+   "options": [
+    "owner_interface passes MultipartFileBody to perform_owner_operation, which calls migration_import",
+    "owner_interface calls a migration_import capability directly",
+    "owner_interface passes it to a separately named upload/import adapter"
+   ],
+   "default_guess": "owner_interface passes MultipartFileBody inside the owner operation request to perform_owner_operation, and operations alone depends on migration_import",
+   "witness": {
+    "initial": "A valid owner session submits an import upload whose CSRF head has been read.",
+    "events": [
+     "upload_framing returns the declared file length and bounded unread stream",
+     "owner_interface must transfer that value to the code enforcing the file-size rule"
+    ],
+    "outcomes": [
+     "owner_interface calls operations, which invokes migration_import",
+     "owner_interface invokes migration_import directly"
+    ],
+    "observer": "the dependency projector and the implementation of the A19 upload-size boundary"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface data_provider imports",
+   "kind": "standard_violation",
+   "text": "`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\nruntime import surface consumer-модуля, а не копия публичного API\nprovider-а: ровно те символы, которые код consumer-а называет напрямую —\nвызывает, конструирует, проверяет (членство в enum, тип), пишет в\nаннотации. Само наличие символа в `models`, `imports.internal` или\n`module_functions[provider]` зависимостью не является. Недостающий символ —\nтакая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\nсгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "The passage must become the complete minimal list of data_provider symbols owner_interface directly names, including OWNER_CONTENT_SECURITY_POLICY_HEADER and OWNER_CONTENT_SECURITY_POLICY if owner_interface constructs the required CSP header, and including OWNER_ACTION_FIELDS only if owner_interface directly uses it.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface given_values edge",
+   "kind": "standard_violation",
+   "text": "`given_values`;",
+   "rule": "Если consumer не импортирует ни одного символа provider-а, ребро provider-а\nотсутствует целиком.",
+   "section": "7",
+   "question": "The passage must either name the exact exported symbols owner_interface imports from given_values or remove given_values from Knows entirely.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"OWNER_ACTION_FIELDS\",\"kind\":\"missing_dependency\",\"text\":\"`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;\",\"question\":\"Must owner_interface directly import and use OWNER_ACTION_FIELDS, or must owner_pages own that dependency because it is the module that writes the page's action fields?\",\"options\":[\"owner_interface imports OWNER_ACTION_FIELDS and passes its rows to owner_pages\",\"owner_pages imports OWNER_ACTION_FIELDS directly\",\"both modules use distinct projections of OWNER_ACTION_FIELDS\"],\"default_guess\":\"owner_pages imports OWNER_ACTION_FIELDS directly, while owner_interface imports only routing and request-reading tables\",\"witness\":{\"initial\":\"The owner requests a page containing an action form.\",\"events\":[\"owner_interface selects the action and asks owner_pages to render the page\",\"owner_pages writes the action's fields\"],\"outcomes\":[\"owner_interface imports OWNER_ACTION_FIELDS and supplies the selected rows to owner_pages\",\"owner_pages imports OWNER_ACTION_FIELDS itself and selects the rows\"],\"observer\":\"the dependency projector and any maintainer changing the action-field table\"}},{\"subject\":\"OWNER_FORM_FIELDS versus OWNER_ACTION_FIELDS\",\"kind\":\"table_identity\",\"text\":\"every other field it reads a row of\\n`OWNER_FORM_FIELDS`\",\"question\":\"Is OWNER_FORM_FIELDS the same action-field table that the received obligation names OWNER_ACTION_FIELDS, a separate request-decoding table, or an obsolete name that must be replaced?\",\"options\":[\"rename OWNER_FORM_FIELDS to OWNER_ACTION_FIELDS\",\"keep both and define their different rows and owners\",\"derive OWNER_FORM_FIELDS from OWNER_ACTION_FIELDS\"],\"default_guess\":\"use one table named OWNER_ACTION_FIELDS for both declared form fields and their request decoding metadata\",\"witness\":{\"initial\":\"An action gains a new required form field in the release.\",\"events\":[\"the release author adds the field to the table used to render the page\",\"the owner submits the rendered form\",\"owner_interface decides which submitted fields to read\"],\"outcomes\":[\"one shared table makes owner_interface read the new field\",\"separate unsynchronised tables let the page send a field owner_interface ignores\"],\"observer\":\"the owner, when the submitted action is refused or loses the new value\"}},{\"subject\":\"content-security-policy constants\",\"kind\":\"missing_dependency\",\"text\":\"A19 rule 2: a content security\\npolicy forbidding every script, on every page's response.\",\"question\":\"Which module imports OWNER_CONTENT_SECURITY_POLICY_HEADER and OWNER_CONTENT_SECURITY_POLICY and attaches them to every owner-page response?\",\"options\":[\"owner_interface imports both constants and adds the header\",\"owner_pages returns the CSP header together with the body\",\"RESPONSE_SECURITY_HEADERS is changed to contain the CSP row\"],\"default_guess\":\"owner_interface imports OWNER_CONTENT_SECURITY_POLICY_HEADER and OWNER_CONTENT_SECURITY_POLICY and adds the header after owner_pages renders the body\",\"witness\":{\"initial\":\"The owner requests the sign-in page.\",\"events\":[\"owner_pages renders the HTML body\",\"owner_interface constructs the HTTP response\"],\"outcomes\":[\"owner_interface adds the separately declared CSP header and value\",\"the implementation assumes RESPONSE_SECURITY_HEADERS already contains CSP and sends no CSP header\"],\"observer\":\"the browser and the A19 response-header test\"}},{\"subject\":\"given_values dependency\",\"kind\":\"unspecified_dependency\",\"text\":\"`given_values`;\",\"question\":\"Which exported symbols of given_values does owner_interface directly use, or should the dependency be absent?\",\"options\":[\"name the exact given_values exports used by owner_interface\",\"remove given_values from Knows\",\"move the dependency to owner_form_values or operations\"],\"default_guess\":\"remove the edge unless owner_interface directly calls a specific exported conversion function\"},{\"subject\":\"session CSRF value\",\"kind\":\"dual_ownership\",\"text\":\"The session\\ncookie (A13 rules 1, 7) and the CSRF value `owner_sessions` gives, which it\\nhands `owner_pages` for the page's forms (A13 rule 5).\",\"question\":\"Does owner_interface own only the HTTP transport of the session cookie and CSRF value, while owner_sessions owns the CSRF value's creation, storage and lifetime, or does owner_interface own some part of that state?\",\"options\":[\"owner_sessions owns CSRF state; owner_interface only reads and transports it\",\"owner_interface owns cookie and CSRF state\",\"split ownership by making owner_sessions mint the value and owner_interface store it\"],\"default_guess\":\"owner_sessions owns the CSRF value and its lifecycle; owner_interface owns only cookie parsing, cookie emission and passing the value to owner_pages\",\"witness\":{\"initial\":\"A signed-in owner session has a CSRF value and a page is requested.\",\"events\":[\"owner_interface resolves the session cookie\",\"the page is rendered with a CSRF field\",\"the session later ends\"],\"outcomes\":[\"owner_sessions supplies and removes the session-owned CSRF value\",\"owner_interface retains or recreates CSRF state independently of the session\"],\"observer\":\"the owner submitting an older page after session termination or replacement\"}},{\"subject\":\"upload handoff\",\"kind\":\"unclear_dependency_direction\",\"text\":\"`owner_interface` has\\n`upload_framing` read that head alone and hands the file part on as its\\ndeclared length, which `upload_framing` derives, and an unread stream that\\nends where the part ends, never read or buffered here, so that\\n`migration_import` alone applies A19 rule 4 to the file.\",\"question\":\"To which module and function does owner_interface hand MultipartFileBody, and is migration_import a direct dependency of owner_interface or reached only through operations?\",\"options\":[\"owner_interface passes MultipartFileBody to perform_owner_operation, which calls migration_import\",\"owner_interface calls a migration_import capability directly\",\"owner_interface passes it to a separately named upload/import adapter\"],\"default_guess\":\"owner_interface passes MultipartFileBody inside the owner operation request to perform_owner_operation, and operations alone depends on migration_import\",\"witness\":{\"initial\":\"A valid owner session submits an import upload whose CSRF head has been read.\",\"events\":[\"upload_framing returns the declared file length and bounded unread stream\",\"owner_interface must transfer that value to the code enforcing the file-size rule\"],\"outcomes\":[\"owner_interface calls operations, which invokes migration_import\",\"owner_interface invokes migration_import directly\"],\"observer\":\"the dependency projector and the implementation of the A19 upload-size boundary\"}},{\"subject\":\"owner_interface data_provider imports\",\"kind\":\"standard_violation\",\"text\":\"`data_provider`, for `OWNER_ACTIONS`, `OWNER_FORM_FIELDS`,\\n`OWNER_TARGET_PARAMETER`, `OWNER_CSRF_FIELD`, `OWNER_SESSION_COOKIE_NAME`,\\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`,\\n`SERVICE_ANSWER_STATUS`, `REFUSAL_HTTP_STATUSES`, `CONTENT_TYPE_HEADER`,\\n`OWNER_PAGE_CONTENT_TYPE` and `RESPONSE_SECURITY_HEADERS`;\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\nruntime import surface consumer-модуля, а не копия публичного API\\nprovider-а: ровно те символы, которые код consumer-а называет напрямую —\\nвызывает, конструирует, проверяет (членство в enum, тип), пишет в\\nаннотации. Само наличие символа в `models`, `imports.internal` или\\n`module_functions[provider]` зависимостью не является. Недостающий символ —\\nтакая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\\nсгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"The passage must become the complete minimal list of data_provider symbols owner_interface directly names, including OWNER_CONTENT_SECURITY_POLICY_HEADER and OWNER_CONTENT_SECURITY_POLICY if owner_interface constructs the required CSP header, and including OWNER_ACTION_FIELDS only if owner_interface directly uses it.\"},{\"subject\":\"owner_interface given_values edge\",\"kind\":\"standard_violation\",\"text\":\"`given_values`;\",\"rule\":\"Если consumer не импортирует ни одного символа provider-а, ребро provider-а\\nотсутствует целиком.\",\"section\":\"7\",\"question\":\"The passage must either name the exact exported symbols owner_interface imports from given_values or remove given_values from Knows entirely.\"}]}",
+ "set_aside": []
+}
