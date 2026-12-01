@@ -22,6 +22,13 @@
    already contains Expenses, allocations, progress, and payments?
 9. How are internal PresuPro zones mapped to stable client-facing Budget
    Sections?
+   **Owner 2026-12-01:** the agent decides it. The mapping is a function the
+   agent writes and proves in Cabinet Kernel, in the flow that publishes an
+   estimate to the portal; neither PresuPro nor the portal holds a mapping
+   rule. What this asks of the services is completeness of description: the
+   estimate's zones and items are described as ports in PresuPro's manifest
+   record (done 2026-12-01), and the snapshot the portal accepts must be
+   described the same way (Q32).
 
 ## Operational questions discovered after the baseline
 
