@@ -562,20 +562,26 @@ M16/M17 rely on:
   `list_active_projects` (A15) needs for staff project discovery;
 - the service API listens only on the home server's loopback.
 
-Owner 2026-12-01: **first step, a tunnel** from the home server to the VPS so
-that the portal reaches the home Registry's service API, and the portal
-learns the v2 envelope (A5, A6, A30, M16/M17; A15 needs either a Registry
-right or another way of discovery). **Technical debt, to design later:** the
-portal keeps its own copy of what it needs of a project, delivered by the
-agent through Kernel (Registry R0-80 "Client Portal's offline projection",
-R0-88), so that the clients' portal does not depend on the owner's home
-connection.
+Owner 2026-12-01, revised the same day: **no tunnel.** The portal stops
+reading Registry itself; the agent, through Cabinet Kernel, delivers to the
+portal what it needs of a project and its updates, and the portal keeps that
+copy (Registry R0-80 "Client Portal's offline projection", R0-88). The
+clients' portal then does not depend on the owner's home connection, and
+staff discovery (A15) is replaced by the project the owner picks in Cabinet.
+The name and the address are delivered too: one client (an investor) has
+several objects and must tell them apart, so an alias is not enough. That
+makes Kernel a carrier of Registry's personal data, which needs Registry
+R0-74 changed and two Kernel leaks closed first (case `cabinet-kernel`,
+`TECH_DEBT_DISCLOSURE_20261201.md`). **All of this is technical debt**: until
+it is done the portal keeps reading the VPS Registry v1 as today, and a
+project that must reach the portal is also created there.
 
-1. Staff project discovery (A15) without `list_projects`: a new Registry right
-   for the portal (case `registry`, A09), or staff pick the project by id from
-   Cabinet?
-2. A home outage stops the portal's Registry reads; until the copy exists,
-   what does a client see — the A6 refusal as today?
+Before the design starts, completeness of description: the portal's
+operations the agent binds (at least `snapshot.publish`, `viewer.create`,
+`viewer.grant_project`, `viewer.issue_credential`, and the new delivery of
+project facts) are described as ports with their classes in
+`platform/manifest/client_portal.json`, as PresuPro's are; the zones to
+sections mapping is the agent's (Q9).
 
 ### Q33 — Removal in the portal: one design
 
