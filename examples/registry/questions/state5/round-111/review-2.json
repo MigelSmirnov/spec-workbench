@@ -1,0 +1,105 @@
+{
+ "open_points": [
+  {
+   "subject": "public_op:owner_interface.serve_owner_request",
+   "kind": "malformed_field_boundary",
+   "text": "it passes the other ordinary form fields to `owner_form_values` to decode according to the release's field definitions",
+   "question": "When the form framing and character decoding succeed but a declared field cannot be read as its declared kind, must `owner_form_values` preserve an invalid given value for `operations` to refuse at the appropriate value/version stage, or return that the whole form cannot be read, causing `owner_interface` to discard every value, the CSRF value and the credential?",
+   "options": [
+    "Preserve the field as an invalid given value and let `operations` issue the applicable stage-(4) or stage-(5) refusal.",
+    "Treat any field-kind decoding failure as an unreadable form and hand on no values, CSRF value or credential.",
+    "Return the readable fields plus an explicit field-decoding failure for `operations` to place at the applicable stage."
+   ],
+   "default_guess": "Return an explicit invalid-field result so `operations`, which owns the checks, can refuse it at the applicable stage without discarding the otherwise readable CSRF and credential.",
+   "witness": {
+    "initial": "A valid owner session has a correction form with the correct CSRF value and a floor field whose text is `1.5`, although that field is read as a whole number.",
+    "events": [
+     "The owner submits the form.",
+     "`owner_interface` successfully decodes the form encoding and passes its ordinary fields to `owner_form_values`.",
+     "`owner_form_values` encounters `1.5` in the whole-number field."
+    ],
+    "outcomes": [
+     "The field is represented as invalid input and `operations` refuses the request at stage (4), naming the floor value.",
+     "The decoder returns that the form cannot be read; `owner_interface` discards the already read CSRF value and the request is refused at stage (1) for missing CSRF."
+    ],
+    "observer": "The owner sees a different refusal and later code tests a different check-order guarantee."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_interface.serve_owner_request",
+   "kind": "field_multiplicity_policy",
+   "text": "the other ordinary form fields",
+   "question": "What must happen when a readable form contains an unknown field, repeats a declared scalar field, omits a position named by the release, or supplies the same position more than once: ignore it, choose a value, preserve all occurrences for validation, or classify the form as unreadable?",
+   "options": [
+    "Reject the form as unreadable for every unknown, duplicate or structurally invalid occurrence.",
+    "Ignore unknown fields but reject duplicate scalar fields and duplicate or missing required positions.",
+    "Preserve every occurrence and let `owner_form_values` or `operations` return field-specific failures.",
+    "Use a deterministic first-value or last-value rule for duplicates and ignore unknown fields."
+   ],
+   "default_guess": "Ignore unknown fields, reject ambiguous duplicate scalar or positional occurrences, and preserve missing declared values as missing inputs for `operations` to check.",
+   "witness": {
+    "initial": "A valid owner session shows a project correction form with alias `A`.",
+    "events": [
+     "A request is submitted with the correct session and CSRF value but contains two ordinary fields with the alias field's name, carrying `A` and `B`.",
+     "`owner_interface` passes the ordinary fields to `owner_form_values`."
+    ],
+    "outcomes": [
+     "The duplicate is rejected and the project remains unchanged.",
+     "One occurrence is selected and the project may be corrected to `A` or `B`."
+    ],
+    "observer": "The owner sees either a refusal or a successful mutation, and subsequent project readers see different stored data."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_interface.serve_owner_request",
+   "kind": "input_source_scope",
+   "text": "it passes the other ordinary form fields to `owner_form_values`",
+   "question": "Does “ordinary form fields” include decoded query fields written by a page link, only fields from an `application/x-www-form-urlencoded` request body, or both; and which module filters out the separately handled action target and CSRF field before calling `owner_form_values`?",
+   "options": [
+    "Pass only body form fields, excluding CSRF; handle every query field, including the target, entirely in `owner_interface`.",
+    "Pass body and non-target query fields together, excluding CSRF and the target.",
+    "Pass all decoded fields with their source identified and let `owner_form_values` select the rows and carriers that apply."
+   ],
+   "default_guess": "Pass decoded body fields other than CSRF to `owner_form_values`; keep the target and all query decoding in `owner_interface`, unless an action-field row explicitly requires a non-target link field.",
+   "witness": {
+    "initial": "A rendered owner page contains a link whose action field is carried in its query, as M35 permits for a form or link.",
+    "events": [
+     "The owner follows the link.",
+     "`owner_interface` reads the target query parameter and must construct the `OwnerRequest` and `OwnerValues`.",
+     "The changed passage directs only the other ordinary form fields to `owner_form_values`."
+    ],
+    "outcomes": [
+     "The non-target query field is passed through and the operation receives the value the page wrote.",
+     "Only body fields are passed, so the query-carried action field is absent and the operation is refused or behaves as if no value was supplied."
+    ],
+    "observer": "The owner following the rendered link sees a different answer."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:owner_interface.serve_owner_request and public_op:owner_form_values.owner_form_values",
+   "kind": "later_contract_form",
+   "text": "it passes the other ordinary form fields to `owner_form_values` to decode according to the release's field definitions",
+   "question": "State 6 must choose the exact contract form by which `owner_interface` supplies decoded field occurrences and receives either an `OwnerRequest` with `OwnerValues` or the unreadable-form result; which representation will it use?",
+   "decision_owner": "6",
+   "options": [
+    "An optional pair of `OwnerRequest` and `OwnerValues`, with absence meaning unreadable.",
+    "A discriminated result with decoded request/values and an unreadable-form variant.",
+    "A collection of decoded field occurrences returned as typed carrier/path assignments, which `owner_interface` assembles."
+   ],
+   "consequences": [
+    "An optional pair is compact but cannot distinguish reasons or partial decoding without extra conventions.",
+    "A discriminated result makes the failure obligation explicit and can preserve field-specific decoding information.",
+    "Returning assignments exposes more assembly work to `owner_interface` and weakens `owner_form_values`' ownership of making the request and values."
+   ],
+   "requirement": "The values a form's fields give (M29, owner 2026-11-29): for the fields a form submits, each read as the row of the data provider's `OWNER_FORM_FIELDS` that names it, at the positions it writes, into the owner's request or its values as the row's carrier says, and the request and values made of them, or none when the form cannot be read.",
+   "default_guess": "Use a discriminated result containing either the complete `OwnerRequest` and `OwnerValues` or an unreadable-form variant.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"public_op:owner_interface.serve_owner_request\",\"kind\":\"malformed_field_boundary\",\"text\":\"it passes the other ordinary form fields to `owner_form_values` to decode according to the release's field definitions\",\"question\":\"When the form framing and character decoding succeed but a declared field cannot be read as its declared kind, must `owner_form_values` preserve an invalid given value for `operations` to refuse at the appropriate value/version stage, or return that the whole form cannot be read, causing `owner_interface` to discard every value, the CSRF value and the credential?\",\"options\":[\"Preserve the field as an invalid given value and let `operations` issue the applicable stage-(4) or stage-(5) refusal.\",\"Treat any field-kind decoding failure as an unreadable form and hand on no values, CSRF value or credential.\",\"Return the readable fields plus an explicit field-decoding failure for `operations` to place at the applicable stage.\"],\"default_guess\":\"Return an explicit invalid-field result so `operations`, which owns the checks, can refuse it at the applicable stage without discarding the otherwise readable CSRF and credential.\",\"witness\":{\"initial\":\"A valid owner session has a correction form with the correct CSRF value and a floor field whose text is `1.5`, although that field is read as a whole number.\",\"events\":[\"The owner submits the form.\",\"`owner_interface` successfully decodes the form encoding and passes its ordinary fields to `owner_form_values`.\",\"`owner_form_values` encounters `1.5` in the whole-number field.\"],\"outcomes\":[\"The field is represented as invalid input and `operations` refuses the request at stage (4), naming the floor value.\",\"The decoder returns that the form cannot be read; `owner_interface` discards the already read CSRF value and the request is refused at stage (1) for missing CSRF.\"],\"observer\":\"The owner sees a different refusal and later code tests a different check-order guarantee.\"}},{\"subject\":\"public_op:owner_interface.serve_owner_request\",\"kind\":\"field_multiplicity_policy\",\"text\":\"the other ordinary form fields\",\"question\":\"What must happen when a readable form contains an unknown field, repeats a declared scalar field, omits a position named by the release, or supplies the same position more than once: ignore it, choose a value, preserve all occurrences for validation, or classify the form as unreadable?\",\"options\":[\"Reject the form as unreadable for every unknown, duplicate or structurally invalid occurrence.\",\"Ignore unknown fields but reject duplicate scalar fields and duplicate or missing required positions.\",\"Preserve every occurrence and let `owner_form_values` or `operations` return field-specific failures.\",\"Use a deterministic first-value or last-value rule for duplicates and ignore unknown fields.\"],\"default_guess\":\"Ignore unknown fields, reject ambiguous duplicate scalar or positional occurrences, and preserve missing declared values as missing inputs for `operations` to check.\",\"witness\":{\"initial\":\"A valid owner session shows a project correction form with alias `A`.\",\"events\":[\"A request is submitted with the correct session and CSRF value but contains two ordinary fields with the alias field's name, carrying `A` and `B`.\",\"`owner_interface` passes the ordinary fields to `owner_form_values`.\"],\"outcomes\":[\"The duplicate is rejected and the project remains unchanged.\",\"One occurrence is selected and the project may be corrected to `A` or `B`.\"],\"observer\":\"The owner sees either a refusal or a successful mutation, and subsequent project readers see different stored data.\"}},{\"subject\":\"public_op:owner_interface.serve_owner_request\",\"kind\":\"input_source_scope\",\"text\":\"it passes the other ordinary form fields to `owner_form_values`\",\"question\":\"Does “ordinary form fields” include decoded query fields written by a page link, only fields from an `application/x-www-form-urlencoded` request body, or both; and which module filters out the separately handled action target and CSRF field before calling `owner_form_values`?\",\"options\":[\"Pass only body form fields, excluding CSRF; handle every query field, including the target, entirely in `owner_interface`.\",\"Pass body and non-target query fields together, excluding CSRF and the target.\",\"Pass all decoded fields with their source identified and let `owner_form_values` select the rows and carriers that apply.\"],\"default_guess\":\"Pass decoded body fields other than CSRF to `owner_form_values`; keep the target and all query decoding in `owner_interface`, unless an action-field row explicitly requires a non-target link field.\",\"witness\":{\"initial\":\"A rendered owner page contains a link whose action field is carried in its query, as M35 permits for a form or link.\",\"events\":[\"The owner follows the link.\",\"`owner_interface` reads the target query parameter and must construct the `OwnerRequest` and `OwnerValues`.\",\"The changed passage directs only the other ordinary form fields to `owner_form_values`.\"],\"outcomes\":[\"The non-target query field is passed through and the operation receives the value the page wrote.\",\"Only body fields are passed, so the query-carried action field is absent and the operation is refused or behaves as if no value was supplied.\"],\"observer\":\"The owner following the rendered link sees a different answer.\"}},{\"subject\":\"public_op:owner_interface.serve_owner_request and public_op:owner_form_values.owner_form_values\",\"kind\":\"later_contract_form\",\"text\":\"it passes the other ordinary form fields to `owner_form_values` to decode according to the release's field definitions\",\"question\":\"State 6 must choose the exact contract form by which `owner_interface` supplies decoded field occurrences and receives either an `OwnerRequest` with `OwnerValues` or the unreadable-form result; which representation will it use?\",\"decision_owner\":\"6\",\"options\":[\"An optional pair of `OwnerRequest` and `OwnerValues`, with absence meaning unreadable.\",\"A discriminated result with decoded request/values and an unreadable-form variant.\",\"A collection of decoded field occurrences returned as typed carrier/path assignments, which `owner_interface` assembles.\"],\"consequences\":[\"An optional pair is compact but cannot distinguish reasons or partial decoding without extra conventions.\",\"A discriminated result makes the failure obligation explicit and can preserve field-specific decoding information.\",\"Returning assignments exposes more assembly work to `owner_interface` and weakens `owner_form_values`' ownership of making the request and values.\"],\"requirement\":\"The values a form's fields give (M29, owner 2026-11-29): for the fields a form submits, each read as the row of the data provider's `OWNER_FORM_FIELDS` that names it, at the positions it writes, into the owner's request or its values as the row's carrier says, and the request and values made of them, or none when the form cannot be read.\",\"default_guess\":\"Use a discriminated result containing either the complete `OwnerRequest` and `OwnerValues` or an unreadable-form variant.\"}]}",
+ "set_aside": []
+}
