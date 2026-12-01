@@ -54,6 +54,14 @@ badly is a defect of the service, not a gap the agent fills by guessing.
   agent's, through Kernel. Is reading the project and the billing at document
   time a service's own read (stays direct), or a link the agent should make
   through Kernel (PresuPro then takes the billing as an input)?
+  **Answered by the owner, 2026-12-01 — for now:** a service's own reads stay
+  direct with its token (A09): PresuPro checks the project and reads the
+  billing per document itself. What connects services — publishing an
+  estimate to the Portal, linking a document to a project — goes through the
+  agent and Kernel (R0-88). The cost is that each new service that needs a
+  Registry read is a new row of Registry's rights and a Registry release; the
+  owner returns to "every read through Kernel" when the services grow in
+  number.
 - **Q3** (PP-R15). Describe the ports of every operation now, or each when it
   is first bound?
 
