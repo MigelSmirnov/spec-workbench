@@ -42,7 +42,7 @@ badly is a defect of the service, not a gap the agent fills by guessing.
 | PP-R12 | `estimate.update` gets a single-route capability with ports (PP-R02, PP-R03). | open |
 | PP-R14 | The MCP `create_estimate` can link a Registry project as HTTP does. | open — known defect `mcp-create-estimate-drops-registry-link` |
 | PP-R15 | Materials, pricing and invoicing operations get ports when the agent first needs to bind one; until then the record says which operations have none. | open — known defect `ports-cover-estimate-only` |
-| PP-R16 | A Holded contact for a private customer is created as a person with the customer kind Registry gives. | open — known defect `registry-billing-carries-no-contact-or-kind-to-holded` |
+| PP-R16 | A Holded contact for a private customer is created as a person with the customer kind Registry gives. | hand change: the kind from Registry's `customer_kind`, or the tax id's form for a standalone estimate; the contact still gets no address (known defect `holded-contact-created-without-address`) |
 
 ## Questions for the owner
 
@@ -75,3 +75,4 @@ by the design states.
 | 2026-12-01 | `a4adf971` | `agent/home-server-registry-service-api` (PR #294) | PP-R09, PP-R10 | Registry v2 client; billing read per document (PDF, XLSX, preview, invoice) |
 | 2026-12-01 | `e99e2e45` | `agent/home-server-registry-service-api` (PR #294) | PP-R01 | manifest: the `home_server` instance and its Registry dependency |
 | 2026-12-01 | `07dfaf7b` | `agent/presupro-manifest-ports` | PP-R02 – PP-R08 | manifest: `ports` and `model_sources`, export split per format, known defects; gate checks ports; server agent told to take ports from the record |
+| 2026-12-01 | `10b46d43` | `agent/presupro-manifest-ports` | PP-R16 | Holded contact created as a person or a company by the customer's kind |
