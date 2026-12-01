@@ -1590,8 +1590,8 @@ method and path, and whether it is a change or touches an uploaded file, are
 the rows of the data provider's `OWNER_ACTIONS`; its target is the query
 parameter `OWNER_TARGET_PARAMETER` names, its CSRF value the form field
 `OWNER_CSRF_FIELD` names; it passes the other form fields to
-`owner_form_values`, which reads them using its own direct import of
-`OWNER_FORM_FIELDS` (owner, 2026-11-29). The session cookie's name is
+`owner_form_values`, which decodes them according to the release’s field
+definitions (owner, 2026-11-29). The session cookie's name is
 `OWNER_SESSION_COOKIE_NAME`, its attributes
 `OWNER_SESSION_COOKIE_ATTRIBUTES` and the text before each,
 `OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, the

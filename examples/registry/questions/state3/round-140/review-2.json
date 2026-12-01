@@ -1,0 +1,139 @@
+{
+ "open_points": [
+  {
+   "subject": "owner_interface dependency on OWNER_ACTION_FIELDS",
+   "kind": "missing_dependency",
+   "text": "`data_provider`, for `CONTENT_LENGTH_HEADER`, `CONTENT_TYPE_HEADER`,\n`OWNER_ACTIONS`, `OWNER_CONTENT_SECURITY_POLICY`,\n`OWNER_CONTENT_SECURITY_POLICY_HEADER`, `OWNER_COOKIE_HEADER`,\n`OWNER_CSRF_FIELD`, `OWNER_FORM_MEDIA_TYPE`, `OWNER_PAGE_CONTENT_TYPE`,\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SESSION_COOKIE_NAME`,\n`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, `OWNER_SET_COOKIE_HEADER`,\n`OWNER_TARGET_PARAMETER`, `REFUSAL_HTTP_STATUSES`,\n`RESPONSE_SECURITY_HEADERS`, `SERVICE_ANSWER_STATUS`, `TEXT_ENCODING`;",
+   "question": "Must owner_interface import OWNER_ACTION_FIELDS directly and pass its result to owner_pages, or is owner_pages intended to import and interpret that table itself?",
+   "options": [
+    "Add OWNER_ACTION_FIELDS to owner_interface's data_provider dependency and have owner_interface use it.",
+    "Make owner_pages the direct consumer of OWNER_ACTION_FIELDS and revise the carried obligation.",
+    "Merge field information into OWNER_ACTIONS and remove OWNER_ACTION_FIELDS as a separate dependency."
+   ],
+   "default_guess": "Add OWNER_ACTION_FIELDS to owner_interface's data_provider dependency and have owner_interface use it.",
+   "witness": {
+    "initial": "The release contains an OWNER_ACTION_FIELDS row for the create-project action.",
+    "events": [
+     "The owner requests the create-project page.",
+     "owner_interface resolves the action and asks owner_pages to render it."
+    ],
+    "outcomes": [
+     "owner_interface reads OWNER_ACTION_FIELDS and supplies the declared fields, so the page follows the release table.",
+     "owner_pages imports or reconstructs the fields independently because owner_interface's Knows does not name OWNER_ACTION_FIELDS."
+    ],
+    "observer": "The owner sees different form fields, or strict import validation rejects one implementation."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface data_provider import surface",
+   "kind": "standard_violation",
+   "text": "`data_provider`, for `CONTENT_LENGTH_HEADER`, `CONTENT_TYPE_HEADER`,\n`OWNER_ACTIONS`, `OWNER_CONTENT_SECURITY_POLICY`,\n`OWNER_CONTENT_SECURITY_POLICY_HEADER`, `OWNER_COOKIE_HEADER`,\n`OWNER_CSRF_FIELD`, `OWNER_FORM_MEDIA_TYPE`, `OWNER_PAGE_CONTENT_TYPE`,\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SESSION_COOKIE_NAME`,\n`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, `OWNER_SET_COOKIE_HEADER`,\n`OWNER_TARGET_PARAMETER`, `REFUSAL_HTTP_STATUSES`,\n`RESPONSE_SECURITY_HEADERS`, `SERVICE_ANSWER_STATUS`, `TEXT_ENCODING`;",
+   "rule": "`module_internal[consumer][provider]` — **полный и минимальный** прямой\n  runtime import surface consumer-модуля, а не копия публичного API\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\n  аннотации. Само наличие символа в `models`, `imports.internal` или\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\n  сгенерированный модуль без него отвергается",
+   "section": "7",
+   "question": "The passage must add OWNER_ACTION_FIELDS to the complete direct data_provider import surface, or change the design so owner_interface does not use that symbol.",
+   "unit": "?"
+  },
+  {
+   "subject": "given_values dependency",
+   "kind": "standard_violation",
+   "text": "`given_values`;",
+   "rule": "Если consumer не импортирует ни одного символа provider-а, ребро provider-а\n  отсутствует целиком. Facade/router также перечисляет только реально\n  используемые символы, даже если по замыслу имеет доступ ко многим операциям",
+   "section": "7",
+   "question": "The passage must name the exact symbols owner_interface imports from given_values, or remove the given_values dependency entirely.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner session CSRF value",
+   "kind": "ambiguous_ownership",
+   "text": "The session\ncookie (A13 rules 1, 7) and the CSRF value `owner_sessions` gives, which it\nhands `owner_pages` for the page's forms (A13 rule 5).",
+   "question": "Does owner_interface own only the HTTP transport of the cookie and CSRF value, or does it also own creation, storage, lookup or validation of the CSRF value despite owner_sessions giving it and OwnerSession carrying it?",
+   "options": [
+    "owner_sessions owns creation, storage and validation; owner_interface only extracts/transports the values.",
+    "owner_interface owns the CSRF lifecycle and owner_sessions merely supplies an initial value.",
+    "Split ownership explicitly: owner_sessions owns state while operations validates and owner_interface only transports."
+   ],
+   "default_guess": "owner_sessions owns the session state and value; owner_interface only transports it, while operations performs the check.",
+   "unit": "?"
+  },
+  {
+   "subject": "owner_interface versus operations validation boundary",
+   "kind": "unclear_responsibility",
+   "text": "Any check the server makes: the forms carry values, `operations` decides.",
+   "question": "Does “any check” mean only domain and action-admission checks, or also owner-session, CSRF, route, HTTP decoding and framing checks that owner_interface must perform or coordinate?",
+   "options": [
+    "Only domain and action-admission checks belong to operations; owner_interface owns protocol and transport checks.",
+    "Every check, including session and CSRF checks, belongs to operations; owner_interface only parses and transports.",
+    "Assign each check explicitly among owner_interface, owner_sessions, upload_framing, owner_form_values and operations."
+   ],
+   "default_guess": "Interpret it as domain and action-admission checks only, and state the protocol/security checks separately.",
+   "witness": {
+    "initial": "An owner sends a state-changing form with a valid session cookie but no CSRF field.",
+    "events": [
+     "owner_interface parses the request.",
+     "The request reaches, or does not reach, perform_owner_operation depending on the boundary chosen."
+    ],
+    "outcomes": [
+     "owner_interface rejects it before operations because CSRF is an interface security check.",
+     "owner_interface passes the missing value onward and operations rejects it because operations decides every check."
+    ],
+    "observer": "Module-boundary tests and instrumentation observe whether operations is called."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "unread or malformed HTTP request body",
+   "kind": "missing_connection_policy",
+   "text": "A\nrequest it cannot read — a body or a head that fails, a form that cannot be\ndecoded — is handed on with no values, nothing partly read kept, and\nanswered by `operations` as any other; it never closes the connection\ninstead of answering (owner, 2026-11-24, option (a) of the question State 4\ncarried to State 7).",
+   "question": "After answering an unreadable request, must owner_interface drain and discard the unread body, close the connection after sending the answer, or disable reuse so the next request cannot be parsed from leftover bytes?",
+   "options": [
+    "Drain the remaining framed body, answer, and permit connection reuse.",
+    "Answer first and then close the connection.",
+    "Never reuse owner-interface connections after any body-reading failure."
+   ],
+   "default_guess": "Answer and then close the connection unless the remaining body can be drained safely within an explicit bound.",
+   "witness": {
+    "initial": "A client uses one persistent connection and sends a malformed multipart request followed by a valid request.",
+    "events": [
+     "upload_framing fails while part of the first body remains unread.",
+     "operations produces an answer for the first request.",
+     "The server handles the bytes that follow on the connection."
+    ],
+    "outcomes": [
+     "The server drains the first body and correctly serves the second request on the same connection.",
+     "The server treats leftover body bytes as the next request, or closes after answering so the second request must be retried."
+    ],
+    "observer": "The HTTP client sees either a successful second response, a parse failure, or a closed connection."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "owner route resolution",
+   "kind": "missing_failure_behavior",
+   "text": "Which action a request names, by its\nmethod and path, and whether it is a change or touches an uploaded file, are\nthe rows of the data provider's `OWNER_ACTIONS`;",
+   "question": "What answer is produced when no OWNER_ACTIONS row matches the method and path, and what release validation prevents or resolves multiple matching rows?",
+   "options": [
+    "owner_interface returns a fixed not-found or method-not-allowed response without calling operations, and duplicate routes invalidate the release.",
+    "owner_interface constructs an unknown-action OwnerRequest and lets operations refuse it.",
+    "Use first matching row and treat unmatched routes as a generic refusal."
+   ],
+   "default_guess": "Reject duplicate route keys when the release is built; at runtime return a fixed not-found or method-not-allowed answer without calling operations.",
+   "witness": {
+    "initial": "The owner interface receives POST /unknown, which matches no OWNER_ACTIONS row.",
+    "events": [
+     "owner_interface attempts to resolve the method and path.",
+     "It must either answer directly or create something to pass to operations."
+    ],
+    "outcomes": [
+     "The interface returns an HTTP route-level not-found or method-not-allowed response.",
+     "The interface passes an unknown or empty action to operations and returns its generic refusal."
+    ],
+    "observer": "The HTTP client sees a different status and body, and operations-boundary tests see a different call."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"owner_interface dependency on OWNER_ACTION_FIELDS\",\"kind\":\"missing_dependency\",\"text\":\"`data_provider`, for `CONTENT_LENGTH_HEADER`, `CONTENT_TYPE_HEADER`,\\n`OWNER_ACTIONS`, `OWNER_CONTENT_SECURITY_POLICY`,\\n`OWNER_CONTENT_SECURITY_POLICY_HEADER`, `OWNER_COOKIE_HEADER`,\\n`OWNER_CSRF_FIELD`, `OWNER_FORM_MEDIA_TYPE`, `OWNER_PAGE_CONTENT_TYPE`,\\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SESSION_COOKIE_NAME`,\\n`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, `OWNER_SET_COOKIE_HEADER`,\\n`OWNER_TARGET_PARAMETER`, `REFUSAL_HTTP_STATUSES`,\\n`RESPONSE_SECURITY_HEADERS`, `SERVICE_ANSWER_STATUS`, `TEXT_ENCODING`;\",\"question\":\"Must owner_interface import OWNER_ACTION_FIELDS directly and pass its result to owner_pages, or is owner_pages intended to import and interpret that table itself?\",\"options\":[\"Add OWNER_ACTION_FIELDS to owner_interface's data_provider dependency and have owner_interface use it.\",\"Make owner_pages the direct consumer of OWNER_ACTION_FIELDS and revise the carried obligation.\",\"Merge field information into OWNER_ACTIONS and remove OWNER_ACTION_FIELDS as a separate dependency.\"],\"default_guess\":\"Add OWNER_ACTION_FIELDS to owner_interface's data_provider dependency and have owner_interface use it.\",\"witness\":{\"initial\":\"The release contains an OWNER_ACTION_FIELDS row for the create-project action.\",\"events\":[\"The owner requests the create-project page.\",\"owner_interface resolves the action and asks owner_pages to render it.\"],\"outcomes\":[\"owner_interface reads OWNER_ACTION_FIELDS and supplies the declared fields, so the page follows the release table.\",\"owner_pages imports or reconstructs the fields independently because owner_interface's Knows does not name OWNER_ACTION_FIELDS.\"],\"observer\":\"The owner sees different form fields, or strict import validation rejects one implementation.\"}},{\"subject\":\"owner_interface data_provider import surface\",\"kind\":\"standard_violation\",\"text\":\"`data_provider`, for `CONTENT_LENGTH_HEADER`, `CONTENT_TYPE_HEADER`,\\n`OWNER_ACTIONS`, `OWNER_CONTENT_SECURITY_POLICY`,\\n`OWNER_CONTENT_SECURITY_POLICY_HEADER`, `OWNER_COOKIE_HEADER`,\\n`OWNER_CSRF_FIELD`, `OWNER_FORM_MEDIA_TYPE`, `OWNER_PAGE_CONTENT_TYPE`,\\n`OWNER_SESSION_COOKIE_ATTRIBUTES`, `OWNER_SESSION_COOKIE_NAME`,\\n`OWNER_SET_COOKIE_ATTRIBUTE_SEPARATOR`, `OWNER_SET_COOKIE_HEADER`,\\n`OWNER_TARGET_PARAMETER`, `REFUSAL_HTTP_STATUSES`,\\n`RESPONSE_SECURITY_HEADERS`, `SERVICE_ANSWER_STATUS`, `TEXT_ENCODING`;\",\"rule\":\"`module_internal[consumer][provider]` — **полный и минимальный** прямой\\n  runtime import surface consumer-модуля, а не копия публичного API\\n  provider-а: ровно те символы, которые код consumer-а называет напрямую —\\n  вызывает, конструирует, проверяет (членство в enum, тип), пишет в\\n  аннотации. Само наличие символа в `models`, `imports.internal` или\\n  `module_functions[provider]` зависимостью не является. Недостающий символ —\\n  такая же ошибка спеки, как лишний: в строгом режиме импортов (ниже)\\n  сгенерированный модуль без него отвергается\",\"section\":\"7\",\"question\":\"The passage must add OWNER_ACTION_FIELDS to the complete direct data_provider import surface, or change the design so owner_interface does not use that symbol.\"},{\"subject\":\"given_values dependency\",\"kind\":\"standard_violation\",\"text\":\"`given_values`;\",\"rule\":\"Если consumer не импортирует ни одного символа provider-а, ребро provider-а\\n  отсутствует целиком. Facade/router также перечисляет только реально\\n  используемые символы, даже если по замыслу имеет доступ ко многим операциям\",\"section\":\"7\",\"question\":\"The passage must name the exact symbols owner_interface imports from given_values, or remove the given_values dependency entirely.\"},{\"subject\":\"owner session CSRF value\",\"kind\":\"ambiguous_ownership\",\"text\":\"The session\\ncookie (A13 rules 1, 7) and the CSRF value `owner_sessions` gives, which it\\nhands `owner_pages` for the page's forms (A13 rule 5).\",\"question\":\"Does owner_interface own only the HTTP transport of the cookie and CSRF value, or does it also own creation, storage, lookup or validation of the CSRF value despite owner_sessions giving it and OwnerSession carrying it?\",\"options\":[\"owner_sessions owns creation, storage and validation; owner_interface only extracts/transports the values.\",\"owner_interface owns the CSRF lifecycle and owner_sessions merely supplies an initial value.\",\"Split ownership explicitly: owner_sessions owns state while operations validates and owner_interface only transports.\"],\"default_guess\":\"owner_sessions owns the session state and value; owner_interface only transports it, while operations performs the check.\"},{\"subject\":\"owner_interface versus operations validation boundary\",\"kind\":\"unclear_responsibility\",\"text\":\"Any check the server makes: the forms carry values, `operations` decides.\",\"question\":\"Does “any check” mean only domain and action-admission checks, or also owner-session, CSRF, route, HTTP decoding and framing checks that owner_interface must perform or coordinate?\",\"options\":[\"Only domain and action-admission checks belong to operations; owner_interface owns protocol and transport checks.\",\"Every check, including session and CSRF checks, belongs to operations; owner_interface only parses and transports.\",\"Assign each check explicitly among owner_interface, owner_sessions, upload_framing, owner_form_values and operations.\"],\"default_guess\":\"Interpret it as domain and action-admission checks only, and state the protocol/security checks separately.\",\"witness\":{\"initial\":\"An owner sends a state-changing form with a valid session cookie but no CSRF field.\",\"events\":[\"owner_interface parses the request.\",\"The request reaches, or does not reach, perform_owner_operation depending on the boundary chosen.\"],\"outcomes\":[\"owner_interface rejects it before operations because CSRF is an interface security check.\",\"owner_interface passes the missing value onward and operations rejects it because operations decides every check.\"],\"observer\":\"Module-boundary tests and instrumentation observe whether operations is called.\"}},{\"subject\":\"unread or malformed HTTP request body\",\"kind\":\"missing_connection_policy\",\"text\":\"A\\nrequest it cannot read — a body or a head that fails, a form that cannot be\\ndecoded — is handed on with no values, nothing partly read kept, and\\nanswered by `operations` as any other; it never closes the connection\\ninstead of answering (owner, 2026-11-24, option (a) of the question State 4\\ncarried to State 7).\",\"question\":\"After answering an unreadable request, must owner_interface drain and discard the unread body, close the connection after sending the answer, or disable reuse so the next request cannot be parsed from leftover bytes?\",\"options\":[\"Drain the remaining framed body, answer, and permit connection reuse.\",\"Answer first and then close the connection.\",\"Never reuse owner-interface connections after any body-reading failure.\"],\"default_guess\":\"Answer and then close the connection unless the remaining body can be drained safely within an explicit bound.\",\"witness\":{\"initial\":\"A client uses one persistent connection and sends a malformed multipart request followed by a valid request.\",\"events\":[\"upload_framing fails while part of the first body remains unread.\",\"operations produces an answer for the first request.\",\"The server handles the bytes that follow on the connection.\"],\"outcomes\":[\"The server drains the first body and correctly serves the second request on the same connection.\",\"The server treats leftover body bytes as the next request, or closes after answering so the second request must be retried.\"],\"observer\":\"The HTTP client sees either a successful second response, a parse failure, or a closed connection.\"}},{\"subject\":\"owner route resolution\",\"kind\":\"missing_failure_behavior\",\"text\":\"Which action a request names, by its\\nmethod and path, and whether it is a change or touches an uploaded file, are\\nthe rows of the data provider's `OWNER_ACTIONS`;\",\"question\":\"What answer is produced when no OWNER_ACTIONS row matches the method and path, and what release validation prevents or resolves multiple matching rows?\",\"options\":[\"owner_interface returns a fixed not-found or method-not-allowed response without calling operations, and duplicate routes invalidate the release.\",\"owner_interface constructs an unknown-action OwnerRequest and lets operations refuse it.\",\"Use first matching row and treat unmatched routes as a generic refusal.\"],\"default_guess\":\"Reject duplicate route keys when the release is built; at runtime return a fixed not-found or method-not-allowed answer without calling operations.\",\"witness\":{\"initial\":\"The owner interface receives POST /unknown, which matches no OWNER_ACTIONS row.\",\"events\":[\"owner_interface attempts to resolve the method and path.\",\"It must either answer directly or create something to pass to operations.\"],\"outcomes\":[\"The interface returns an HTTP route-level not-found or method-not-allowed response.\",\"The interface passes an unknown or empty action to operations and returns its generic refusal.\"],\"observer\":\"The HTTP client sees a different status and body, and operations-boundary tests see a different call.\"}}]}",
+ "set_aside": []
+}

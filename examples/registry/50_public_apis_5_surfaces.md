@@ -338,9 +338,8 @@ change and whether it touches an uploaded file — the confirmation step
 touching one only when the action it confirms is the import; the target is
 the query parameter the imported `OWNER_TARGET_PARAMETER` constant names;
 the CSRF value is the form field the imported `OWNER_CSRF_FIELD` constant
-names; every other field a page writes or a request is read by is a row of
-the imported `OWNER_FORM_FIELDS` constant, a tuple's position in place of
-the imported `OWNER_FORM_POSITION_MARK` constant (owner, 2026-11-25); the session is the cookie the imported `OWNER_SESSION_COOKIE_NAME`
+names; it passes the other ordinary form fields to `owner_form_values` to
+decode according to the release's field definitions (owner, 2026-11-29); the session is the cookie the imported `OWNER_SESSION_COOKIE_NAME`
 constant names (owner, 2026-11-24). A request whose body, upload head or
 form cannot be read is handed on with no values, no CSRF value and no
 credential, nothing partly read kept: it is admitted or refused by the
@@ -351,7 +350,8 @@ question State 4 round-51 and round-55 T3 carried to State 7).
 ### Outputs
 
 Every owner response, including the sign-in page and every refusal, carries
-`Content-Type: text/html; charset=utf-8`. Its body is the HTML page that
+exactly one field named `Content-Type` under case-insensitive HTTP field-name
+matching, with the value `text/html; charset=utf-8`. Its body is the HTML page that
 `owner_pages.render_owner_page` renders for the
 request, the answer or refusal and the session's CSRF value, under a
 content security policy forbidding any script and any frame around the
