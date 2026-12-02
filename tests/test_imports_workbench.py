@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -253,10 +254,14 @@ def test_factory_evidence_states(tmp_path, monkeypatch):
     (root / "projects" / "widgets" / "specs" / "base" / "global_spec.json").write_text("{}", encoding="utf-8")
     main = root / "tools" / "slicer" / "__main__.py"
     main.write_text("raise SystemExit('no report is asked before the first export')\n", encoding="utf-8")
+    assert "not a git checkout" in factory.evidence(case_dir, "widgets", root)["reason"]
     (root / "projects" / "widgets" / "specs" / "base" / "global_spec.json").unlink()
-    first = factory.evidence(case_dir, "widgets", root)  # a target before its first export
-    assert first["status"] == NOT_APPLICABLE and "first export" in first["reason"]
+    _git_commit(root)
     (root / "projects" / "widgets" / "specs" / "base" / "global_spec.json").write_text("{}", encoding="utf-8")
+    # a target before its first export: a spec only in the working tree is not accepted yet
+    first = factory.evidence(case_dir, "widgets", root)
+    assert first["status"] == NOT_APPLICABLE and "first export" in first["reason"]
+    _git_commit(root)
 
     main.write_text("print('{\"modules\": {\"consumer\": {}}}')\n", encoding="utf-8")
     old = factory.evidence(case_dir, "widgets", root)
@@ -532,6 +537,18 @@ def test_a_knows_basis_justifies_only_its_own_provider():
     assert _codes(service.analyze(case, table, NO_CODE)) == []
 
 
+def _git_commit(root: Path) -> str:
+    """Commit everything under ``root`` (a fresh repository on first use); the new HEAD."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+    if not (root / ".git").exists():
+        git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "--allow-empty", "-m", "fixture")
+    return git("rev-parse", "HEAD")
+
+
 def _fake_factory(tmp_path: Path, main: str) -> Path:
     root = tmp_path / "fake_factory"
     (root / "tools" / "slicer").mkdir(parents=True, exist_ok=True)
@@ -543,7 +560,57 @@ def _fake_factory(tmp_path: Path, main: str) -> Path:
     (root / "projects" / "widgets").mkdir(parents=True, exist_ok=True)
     (root / "projects" / "widgets" / "spec.json").write_text("{}", encoding="utf-8")
     (root / "tools" / "slicer" / "__main__.py").write_text(main, encoding="utf-8")
+    _git_commit(root)
     return root
+
+
+# A slicer stand-in that reports, for one module, the symbols its product file names
+# (each line of projects/widgets/consumer.py is "provider symbol").
+_READING_SLICER = """import json, sys
+from pathlib import Path
+args = sys.argv
+spec, code = Path(args[args.index('--spec') + 1]), Path(args[args.index('--code-root') + 1])
+json.loads(spec.read_text())
+imports = {}
+for line in (code / 'consumer.py').read_text().split('\\n'):
+    if line.strip():
+        provider, symbol = line.split()
+        imports.setdefault(provider, []).append(symbol)
+print(json.dumps({'modules': {'consumer': {'code_imports': imports}}}))
+"""
+
+
+def test_code_evidence_reads_the_committed_code_not_a_dirty_working_tree(tmp_path):
+    # client-portal, 2026-12-02: a failed Route B left unaccepted product files in the
+    # Factory checkout and the gate judged the table against them.
+    root = _fake_factory(tmp_path, _READING_SLICER)
+    product = root / "projects" / "widgets" / "consumer.py"
+    product.write_text("store record_change\n", encoding="utf-8")
+    accepted = _git_commit(root)
+    product.write_text("store record_change\nstore unaccepted_symbol\n", encoding="utf-8")
+    (root / "projects" / "widgets" / "deployed_only.py").write_text("x = 1\n", encoding="utf-8")
+
+    found = factory.evidence(tmp_path, "widgets", root)
+
+    assert found["status"] == AVAILABLE
+    assert found["modules"] == {"consumer": {"store": ["record_change"]}}
+    assert found["factory_commit"] == accepted and found["code_source"] == "HEAD"
+    assert found["working_tree_ignored"]["count"] == 2
+    assert "not read" in found["reason"] and accepted[:12] in found["reason"]
+    assert product.read_text(encoding="utf-8").endswith("unaccepted_symbol\n")  # the checkout is untouched
+
+
+def test_code_evidence_reads_the_committed_spec_of_a_factory_in_a_subdirectory(tmp_path):
+    root = _fake_factory(tmp_path, _READING_SLICER)
+    (root / ".git").rename(tmp_path / ".git")  # the Factory root is not the repository's top
+    (root / "projects" / "widgets" / "consumer.py").write_text("store record_change\n", encoding="utf-8")
+    _git_commit(tmp_path)
+    (root / "projects" / "widgets" / "spec.json").write_text("not json", encoding="utf-8")
+
+    found = factory.evidence(tmp_path, "widgets", root)
+
+    assert found["status"] == AVAILABLE, found.get("reason")
+    assert found["modules"] == {"consumer": {"store": ["record_change"]}}
 
 
 @pytest.mark.parametrize("report", [
