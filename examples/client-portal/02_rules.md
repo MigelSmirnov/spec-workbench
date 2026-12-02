@@ -101,7 +101,7 @@ and INV-016. Owners and expected primary landings:
 | INV-030…INV-037 | Expenses, allocations, documents | expense intake; allocation management | notes + properties (sum equality) |
 | INV-040…INV-044 | Progress, payments, photos | progress/payment/photo management | notes + properties (formulas, ranges) |
 | INV-050…INV-053 | Derivation, money, audit | derived views; audit writer | notes + properties (determinism) |
-| INV-054…INV-055 | Project-list ordering | Registry gateway; derived views | properties + determinism |
+| INV-055 | Project-list ordering (INV-054 retired 2026-12-02, A15) | derived views | properties + determinism |
 
 Every invariant names exactly one owning responsibility; policy data behind
 an invariant lives in the rules tables below, not in prose.
@@ -295,10 +295,11 @@ a budget version.
 
 Only `active` and `archived` are status literals the portal acts on (State 1
 M16). The project guard of A4 reads the validation answer's `exists`
-(false → not found) and, for a mutation, its `status` (anything other than
-`active` → `archived_project`); the grant and assignment creation
+(false → not found) and, for a mutation, its `is_active` (false →
+`archived_project`), because the Registry v2 validation answer carries no
+status (State 0 R0-26, State 1 M17); the grant and assignment creation
 operations of access management (revocation consults no Registry, R0-24)
-read `exists` and `is_active` instead (A6, State 1 M17)
+read the same `exists` and `is_active` (A6, State 1 M17)
 and proceed only when both are true: `exists` false is refused as an
 unknown project, otherwise `is_active` false as an archived one, each with
 its own operation's error (the
@@ -307,11 +308,10 @@ it as a Registry boundary failure, a staff assignment or producer grant as
 the not-found or archived rejection; Factory code
 `application/viewer_access.py`, `application/staff_identity.py`,
 `application/service_identity.py`; owner 2026-11-06: current service
-behaviour accepted); the
-active-project list keeps only references whose status is `active`; a
-status outside the two is never treated as active: a mutation is refused
-as `archived_project` by the guard, and a read whose project context would
-carry such a status is refused as an invalid Registry answer (the error it
+behaviour accepted); the portal reads no project list (State 0 R0-26). A
+context status outside the two is never treated as active: a read whose
+project context would carry such a status is refused as an invalid
+Registry answer (the error it
 answers is that of the accepted `_authorize_project_operation` and its
 context model, carried to States 5–6). Mutation guards call `validate`
 server-side before every linked write; archival never revokes grants.
@@ -346,9 +346,9 @@ accepted; technical decisions delegated.
   viewer grant, an operator assignment and a producer grant, writing
   nothing; no service code generates a project id, the gateway only reads,
   and every project id the portal stores is one the Registry issued.
-  PLAT-REG-002: an answer about another UUID is refused as
-  `identity_mismatch` by `validate_project_reference` and
-  `get_project_context`; of two projects with one display name and address,
+  PLAT-REG-002: a context answer about another UUID is refused as
+  `identity_mismatch` by `get_project_context` (a v2 validation answer
+  names no project, State 1 M17); of two projects with one display name and address,
   access to one is never access to the other. PLAT-REG-007: `create_viewer`
   stores the display name as written without asking the Registry, and a
   grant and a Registry read with another `customer_ref` leave it unchanged
@@ -369,10 +369,11 @@ The policy is behaviour, not data: which Registry state admits a read or a mutat
 | `is_active=false`, `exists=true` (read by the caller, A5; not a gateway failure) | `archived` |
 | request timeout | `timeout` |
 | connection/transport error | `transport_error` |
-| HTTP 404 answer | `not_found` |
+| HTTP 404 answer (Registry's `not_found` refusal) | `not_found` |
+| context answer for a project Registry anonymised (State 1 M17) | `not_found` |
 | any other non-success HTTP status | `http_error` |
 | undecodable/invalid response body | `schema_mismatch` |
-| response UUID ≠ requested UUID | `identity_mismatch` |
+| context answer's UUID ≠ requested UUID | `identity_mismatch` |
 
 No silent fallback to client-supplied context, cache, or fabricated success.
 
@@ -387,17 +388,18 @@ fallback, decided in the order a call proceeds (the accepted gateway,
 with HTTP 404 is `not_found` and any other non-success status `http_error`,
 a timeout is `timeout`, and any other failure to obtain an answer is
 `transport_error`; only a success answer's body is decoded, and a body that
-does not decode is `schema_mismatch`; only a decoded answer is compared with
-the requested project, and a mismatch is `identity_mismatch`. A later stage
+does not decode is `schema_mismatch`; a context answer that carries only a
+project id and a status is an anonymised project's and is `not_found`
+(State 0 R0-26); only a decoded context answer is compared with the
+requested project, and a mismatch is `identity_mismatch` — a validation
+answer names no project and is not compared (State 1 M17). A later stage
 is never reached after an earlier one failed, so no failure has two kinds. A decoded validation answer is returned as it is and read by
-its caller as A5 says; the two readings of A5 agree, because the Registry
-sets `is_active = true` exactly when `status` is `active` (Registry v1
-`validate_project_reference`). The portal does not check the fields of an
-answer against each other: each caller acts on the field A5 names for it,
-whatever the others say (Factory code `application/authorization_guard.py`,
-`application/staff_identity.py`, `application/viewer_access.py`). The Registry URL is a required start-up variable of
-A30 (owner 2026-11-09): the service does not start without it, and the
-gateway takes it from the settings, never from the environment. A Registry
+its caller as A5 says: every caller reads `exists` and `is_active`. The
+Registry URL and the portal's Registry service token are required start-up
+variables of A30 (owner 2026-11-09 for the URL, 2026-12-02 for the token,
+State 0 R0-26): the service does not start without either, and the gateway
+takes both from the settings, never from the environment. Every call is the
+one `POST` of State 1 M17 with the token as a bearer credential. A Registry
 call made while the URL is unusable (not an http or https base URL, or
 carrying user information) fails as `transport_error`, as before (Factory
 code `adapters/registry_gateway.py` `_registry_url`). Until 2026-11-09 the
@@ -420,7 +422,7 @@ delegated.
 
 ### Required tests
 
-- PLAT-REG-005: a focused test of the three gateway operations against a stubbed Registry, one case per member of `RegistryFailureKind` the gateway raises: a request timeout gives `timeout`; a connection failure and an unusable Registry URL give `transport_error`; an HTTP 404 gives `not_found`; any other non-success status gives `http_error`; an undecodable or invalid body gives `schema_mismatch`; a decoded answer for another project gives `identity_mismatch`. Each raises `RegistryBoundaryError` with exactly that kind and returns no value: no cached, client-supplied or fabricated context and no default answer. A malformed identifier is refused at request decoding before any Registry call, so `invalid_uuid` is never raised (above).
+- PLAT-REG-005: a focused test of the two gateway operations against a stubbed Registry, one case per member of `RegistryFailureKind` the gateway raises: a request timeout gives `timeout`; a connection failure and an unusable Registry URL give `transport_error`; an HTTP 404 and a context answer of an anonymised project give `not_found`; any other non-success status gives `http_error`; an undecodable or invalid body gives `schema_mismatch`; a decoded context answer for another project gives `identity_mismatch`; every request is one `POST` carrying the configured token as a bearer credential. Each raises `RegistryBoundaryError` with exactly that kind and returns no value: no cached, client-supplied or fabricated context and no default answer. A malformed identifier is refused at request decoding before any Registry call, so `invalid_uuid` is never raised (above).
 - Witnesses, the focused Factory verification checks that assert it: PLAT-REG-005 [witness: verification:derived_views_uow_client_portal]; PLAT-REG-005 [witness: verification:api_transport_financial_policy_registry_gateway_client_portal].
 
 ### Consequence
@@ -438,6 +440,12 @@ and `REGISTRY_ACTIVE_SEGMENT` joined — because the plain `projects` path
 answers another shape (`ProjectSummary`) that fails strict decoding as soon
 as the list is not empty; the gateway still keeps only active references
 while decoding. This changes the running service (it requested `projects`).
+
+Owner 2026-12-02 (State 0 R0-26) replaces both: the two decoders of
+`registry_gateway` read the Registry v2 wire contract of State 1 M17 — one
+`POST` envelope with a bearer token, a flat context answer, a validation
+answer of `exists` and `active` — and the portal reads no project list, so
+the Q12 path and its two constants go.
 
 ## Accepted decision A7 — R7. Supported external contract versions
 
@@ -897,29 +905,23 @@ The accepted Factory spec extends `rules.binary_delivery_policy` (Factory `babd5
 
 ### Normative rules
 
-- `registry_gateway.list_active_projects` normalizes its otherwise unordered
-  typed result by `project_id` ascending so identical Registry facts produce
-  identical gateway output.
+- The portal reads no Registry project list (State 0 R0-26), so the
+  gateway's list and its order are gone (owner 2026-12-02).
 - `derived_views.list_viewer_projects` orders ProjectListItem by
   `display_name.casefold()` ascending without changing the stored/displayed
   name, then `project_id` ascending as the stable tie.
-- Registry is never credited as the source of either order. Pagination remains
+- Registry is never credited as the source of the order. Pagination remains
   absent for the current few-project operating profile; adding it requires an
   explicit cursor/limit contract rather than truncating silently.
 
 ### Formal invariants
 
-- INV-054: list_active_projects returns the same typed Registry facts ordered by project_id ascending regardless of upstream response order
 - INV-055: list_viewer_projects returns accessible ProjectListItem values ordered by display_name.casefold() ascending without changing display_name and project_id ascending as the stable tie
 
 ### Required tests
 
-- INV-054: the ledger's property at `list_active_projects` showing the invariant holds; a violating input is refused and changes nothing.
 - INV-055: a focused test at `_ordered_project_items` showing the invariant holds; a violating input is refused and changes nothing.
-- INV-054, INV-055: the Registry linkage check: `list_active_projects`
-  returns the active Registry facts unchanged, ordered by `project_id` for a
-  shuffled, a reversed and an ascending upstream answer;
-  `list_viewer_projects` orders by casefolded display name, then
+- INV-055: the Registry linkage check: `list_viewer_projects` orders by casefolded display name, then
   `project_id`, display names unchanged
   [witness: verification:registry_linkage_client_portal].
 
@@ -1566,6 +1568,7 @@ Values with confirmed defaults:
 
 ```text
 registry_endpoint_env_name            = REGISTRY_BASE_URL (required start-up variable since 2026-11-09)
+registry_token_env_name               = REGISTRY_SERVICE_TOKEN (required secret start-up variable since 2026-12-02)
 registry_timeout_seconds               = 5
 staff_session_ttl_hours                = 12
 viewer_session_ttl_days                = 30
@@ -1593,6 +1596,16 @@ one that is empty or whitespace only, tested on the value as supplied (the
 row's normalization is `none`); which values the gateway accepts as a base URL and how it joins them
 with the request paths stay the accepted gateway's (note `_registry_url`,
 the Registry path constants), carried to States 6–7.
+
+The portal's Registry service token is read the same way (owner 2026-12-02,
+State 0 R0-26): `REGISTRY_SERVICE_TOKEN` is a required secret variable of the
+start-up table, read into the `registry_service_token` field of
+`RuntimeSettings`; a missing, empty or whitespace-only value stops the start.
+The gateway presents it as a bearer credential on every Registry call, and
+it never appears in a log line, an answer or an audit record (A25). Since the
+same change the gateway sends every call to the Registry URL itself, naming
+the operation in the body (State 1 M17): the request path constants are
+gone.
 
 ### Carried changes
 
@@ -1630,7 +1643,9 @@ the Registry path constants), carried to States 6–7.
   (Factory `300bd11d`). The accepted spec read `projects` and kept only
   active projects while decoding; since Q12 the gateway reads
   `projects/active`, as State 0 names it, and still keeps only active
-  references while decoding.
+  references while decoding. Owner 2026-12-02 (State 0 R0-26) removes the
+  paths: Registry v2 takes one `POST` on its URL and the operation in the
+  body, and the portal reads no list.
 - `config.runtime_environment_variables`: the closed table of environment
   variables, their types, requiredness, normalization and per-environment
   defaults, read into `RuntimeSettings` (R0-10; Factory `a6916180314d`,
@@ -1653,7 +1668,8 @@ the Registry path constants), carried to States 6–7.
 - CFG-002: a required start-up variable that is missing or invalid stops
   the start before any request is served; for the Registry URL the start-up
   check refuses only a missing, empty or whitespace-only value, and any other unusable URL
-  fails each Registry call as `transport_error` (A6).
+  fails each Registry call as `transport_error` (A6); the Registry service
+  token is refused at start only when missing, empty or whitespace only.
 
 ### Required tests
 
@@ -1671,14 +1687,15 @@ the Registry path constants), carried to States 6–7.
   other than `REGISTRY_BASE_URL` a missing value and an invalid value stop
   start-up; a missing, empty or whitespace-only `REGISTRY_BASE_URL` stops
   it, while any other value is accepted at start whatever its form (A6
-  refuses an unusable one at each call); and a complete valid environment
-  starts.
+  refuses an unusable one at each call); a missing, empty or
+  whitespace-only `REGISTRY_SERVICE_TOKEN` stops it; and a complete valid
+  environment starts.
 - Witnesses, the focused Factory verification checks that assert it: CFG-002 [witness: verification:runtime_settings_client_portal].
 - Witnesses, the focused Factory verification checks that assert it: CFG-001 [witness: verification:binary_storage_content_client_portal].
 
 ### Consequence
 
-Each value reaches code by one path of SPEC_STANDARD 15.3.1. A deployment value is a row of `config.runtime_environment_variables` read only by `load_runtime_settings`, into a field of `RuntimeSettings` (`database_url`, `environment`, `public_origin`, `trusted_hosts`, `allowed_origins`, `max_request_body_bytes`, `max_binary_response_bytes`, `production_logging`, the two viewer-entry limits and, since 2026-11-09, `registry_base_url`, `binary_storage_root` and `binary_max_read_bytes`); the emitted `binary_storage` reads the last two from the settings `load_runtime_settings` returns, like every other reader. A release value is a data-provider constant generated code imports (below). The storage table names of `config.persistence` are read only by the emitted repositories, through the persistence backend IR; `config.credential_hash_scheme` only by the emitted `credential_security`. No model-written note names a `config` address. Data placement 2026-11-08 (owner: the specification rebuilt by SPEC_STANDARD; SOURCE.md "Data placement"): the Registry request paths and timeout, the staff and viewer session lifetimes and the credential entropy have the same value in every environment and change only by a decision about the product, so by SPEC_STANDARD 15.2 (check 4 before 3) they are data-provider constants that generated code imports (`REGISTRY_PROJECTS_PATH`, `REGISTRY_ACTIVE_SEGMENT` (Q12), `REGISTRY_CONTEXT_SEGMENT`, `REGISTRY_VALIDATE_SEGMENT`, `REGISTRY_TIMEOUT_SECONDS`, `STAFF_SESSION_TTL_HOURS`, `VIEWER_SESSION_TTL_DAYS`, `CREDENTIAL_SECRET_BYTES`), values unchanged; the path templates are split into a path and three segments (the active one added by Q12), because a template is not data (15.11). The Registry URL itself is an environment value: since the owner's decision of 2026-11-09 it is the `registry_base_url` field of `RuntimeSettings`, a required row of the start-up table, and the data-provider constant `REGISTRY_BASE_URL_VARIABLE` that named the variable for the gateway is removed (SPEC_STANDARD 6.11).
+Each value reaches code by one path of SPEC_STANDARD 15.3.1. A deployment value is a row of `config.runtime_environment_variables` read only by `load_runtime_settings`, into a field of `RuntimeSettings` (`database_url`, `environment`, `public_origin`, `trusted_hosts`, `allowed_origins`, `max_request_body_bytes`, `max_binary_response_bytes`, `production_logging`, the two viewer-entry limits and, since 2026-11-09, `registry_base_url`, `binary_storage_root` and `binary_max_read_bytes`); the emitted `binary_storage` reads the last two from the settings `load_runtime_settings` returns, like every other reader. A release value is a data-provider constant generated code imports (below). The storage table names of `config.persistence` are read only by the emitted repositories, through the persistence backend IR; `config.credential_hash_scheme` only by the emitted `credential_security`. No model-written note names a `config` address. Data placement 2026-11-08 (owner: the specification rebuilt by SPEC_STANDARD; SOURCE.md "Data placement"): the Registry request paths and timeout, the staff and viewer session lifetimes and the credential entropy have the same value in every environment and change only by a decision about the product, so by SPEC_STANDARD 15.2 (check 4 before 3) they are data-provider constants that generated code imports (`REGISTRY_PROJECTS_PATH`, `REGISTRY_ACTIVE_SEGMENT` (Q12), `REGISTRY_CONTEXT_SEGMENT`, `REGISTRY_VALIDATE_SEGMENT`, `REGISTRY_TIMEOUT_SECONDS`, `STAFF_SESSION_TTL_HOURS`, `VIEWER_SESSION_TTL_DAYS`, `CREDENTIAL_SECRET_BYTES`), values unchanged; the path templates are split into a path and three segments (the active one added by Q12), because a template is not data (15.11). The Registry URL itself is an environment value: since the owner's decision of 2026-11-09 it is the `registry_base_url` field of `RuntimeSettings`, a required row of the start-up table, and the data-provider constant `REGISTRY_BASE_URL_VARIABLE` that named the variable for the gateway is removed (SPEC_STANDARD 6.11). Owner 2026-12-02 (State 0 R0-26): the four path constants `REGISTRY_PROJECTS_PATH`, `REGISTRY_ACTIVE_SEGMENT`, `REGISTRY_CONTEXT_SEGMENT` and `REGISTRY_VALIDATE_SEGMENT` are removed; the two Registry operation names the gateway sends are release values, the data-provider constants `REGISTRY_VALIDATE_OPERATION` and `REGISTRY_CONTEXT_OPERATION`, whose values are Registry's (State 1 M17); `registry_service_token` is a new field of `RuntimeSettings`, a deployment secret, never a constant.
 
 ## Accepted decision A31 — Security review of the migrated case
 
