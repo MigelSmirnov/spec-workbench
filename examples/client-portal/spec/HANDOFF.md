@@ -41,10 +41,11 @@ Next, in order (`authoring.py next client-portal`):
    of origin/main (`code_factory_worktrees/client-portal-export`, branch
    `agent/client-portal-export`): accepted base spec `e5dfbc32`,
    admission 19 PASS / 0 BLOCK, handoff valid, inspector preflight PASS;
-   code-factory PR #295. Next: merge #295, then `route_b_plan` for
-   `client_portal_sandbox` from a Factory MCP bound to a main checkout.
-   The main `code_factory` checkout holds unrelated uncommitted work
-   (invoices, workplace gateway, `tools/portal_zap/`) and fails FA008.
+   code-factory PR #295, merged as `a8109c29` (its two red CI jobs fail
+   identically on main `a0ed1b97`: `test_spec_ops_structural.py`, emitter
+   `repository` `sqlite_sync_v2`). The main `code_factory` checkout is on
+   main. Next: `route_b_plan` for `client_portal_sandbox` from the Factory
+   MCP after reconnect (user-scope registration, main checkout).
 
 Outside this case: `platform/home_server` (WireGuard home → VPS; the Registry
 service API listens on 127.0.0.1:8854 only; Portal token); the `registry`
