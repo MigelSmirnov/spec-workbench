@@ -27,18 +27,14 @@ origin on 2026-12-02.
 
 Next, in order (`authoring.py next client-portal`):
 
-1. Behaviour checks closure: 30 of 34 closed in `6d1b2a2a` (10 true,
-   2 false, 11 exclusions in `72_behavior_checks.json`, 7 BC005 entries
-   removed; the commit message gives each decision). Four BC001 remain:
-   `_binary_content_response`, `_translate_registry_failure`,
-   `conceal_authentication_failure`, `create_runtime_app`. They are
-   deterministic, but their results (`Response`, plain `Exception`
-   subclasses, `FastAPI`) compare by identity, so the Factory's double run
-   (`==`) would fail a true; false would claim required nondeterminism, and
-   the closed exclusion set has no fitting reason. A `tools/*` branch adds
-   one; after it merges, merge main here and exclude the four with it.
-   `tools/design_behavior_checks.py examples/client-portal --json`.
-2. Imports closure: 10 findings, all older than this change.
+1. Behaviour checks closure: closed. 30 of 34 in `6d1b2a2a` (10 true,
+   2 false, 11 exclusions, 7 BC005 entries removed); the last four
+   (`_binary_content_response`, `_translate_registry_failure`,
+   `conceal_authentication_failure`, `create_runtime_app`: results that
+   compare by identity) excluded with `result_compares_by_identity`, added
+   by tools PR #233 and merged into this branch.
+2. Imports closure: closed in `4646ab48` (seven stale `basis: code` rows
+   removed, two candidates rejected).
 3. Module review, assembly, admission, export, `route_b_plan` for
    `client_portal_sandbox`.
 
