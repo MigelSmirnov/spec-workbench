@@ -333,11 +333,12 @@ state; it is decided by State 3 ("Binary storage boundary"), R0-10 and R0-13.
 ### Registry
 
 Sole owner of project identity and current context. The portal consumes the
-confirmed HTTP boundary (`/projects/active`, `/projects/{id}/validate`,
-`/projects/{id}/context`) per the platform Registry contract: server-side
-validation before linked writes, UUID identity matching, typed failure
-translation, no client-supplied context as authority, no direct database or
-model access. Registry status (`active`/`archived`) controls the mutation
+service API of the home Registry v2 (R0-26) — two operations,
+`validate_project_reference` and `read_project_context`, each called with
+the portal's own service token — per the platform Registry contract:
+server-side validation before linked writes, UUID identity matching, typed
+failure translation, no client-supplied context as authority, no direct
+database or model access. Registry status (`active`/`archived`) controls the mutation
 policy; the portal never creates `project_id`. Registry archival is
 independent from viewer-grant revocation.
 
@@ -528,6 +529,8 @@ outcome is a closed set of exit codes that deployment scripts may branch on
 (Factory `6011ac93`, State 2 A29).
 
 ### R0-08 — Administrators discover the projects they grant (accepted Factory spec, 2026-08-08)
+
+Replaced by R0-26 (owner, 2026-12-02): the portal lists no Registry projects.
 
 To grant a viewer a project, an administrator lists the active Registry
 projects through an authenticated portal operation that requires the
@@ -755,6 +758,35 @@ answer re-publishes the same snapshot: identical content is answered as an
 idempotent replay with a new `import_id` naming the same accepted snapshot
 (accepted notes `_build_import_record`, `import_snapshot`; Factory code
 `application/snapshot_import.py`). Resolves round-04 T40 and round-05 T9.
+
+### R0-26 — The portal reads the home Registry v2 with its own token and lists no projects (owner, 2026-12-02; Q32; replaces R0-08, narrows R0-10)
+
+Registry runs on the owner's home server as Registry v2 (Workbench case
+`registry`). The portal reads it over the WireGuard tunnel the home server
+opens (the Registry case, State 0 decision 39) and presents its own bearer service token on every
+call (Registry A09); the token is a start-up secret of the deployment, as the
+Registry address is (R0-10, State 2 A30). Of the operations Registry allows
+the portal, it calls two: `validate_project_reference` before a linked write
+or a grant, and `read_project_context` for a project's current context. The
+wire form of both answers and of a refusal is Registry's, recorded as
+external contract evidence, not decided here (State 1 M17).
+
+The portal lists no Registry projects, and administrators no longer
+discover projects through it (R0-08 replaced). Registry gives the portal no
+project list (Registry A09), and the portal learns only the projects it is
+given: a project to grant arrives as the `project_id` the owner picked in
+Cabinet and is validated like any other. Data minimisation decides it: the
+portal on the VPS never holds the catalogue with every project's address
+(Registry privacy matrix P3). A viewer's own project discovery stays the
+grant-based path of "Client view".
+
+A project Registry has anonymised answers its context without name or
+address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and
+mutations are refused. What becomes of the portal's own records of such a
+project is Q33's.
+
+Until the tunnel and this change are in service, the running portal reads
+the VPS Registry v1 (Q32).
 
 ## Open questions
 
