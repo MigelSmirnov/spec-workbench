@@ -1,0 +1,129 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "runtime_settings.load_runtime_settings Registry caller contract",
+   "kind": "missing_boundary_obligation",
+   "text": "`module:registry_gateway`\nfor the Registry URL (owner 2026-11-09, A30)",
+   "question": "Must the Registry gateway rely on `load_runtime_settings` for both `registry_base_url` and the newly required `registry_service_token`, with neither value read through any other path?",
+   "options": [
+    "The gateway obtains both the URL and token from the returned `RuntimeSettings`.",
+    "The gateway obtains only the URL from `RuntimeSettings` and obtains the token elsewhere."
+   ],
+   "default_guess": "The gateway obtains both values from `RuntimeSettings`, because A30 says the token is a new settings field and the gateway never reads it directly from the environment.",
+   "witness": {
+    "initial": "The service starts with valid REGISTRY_BASE_URL and REGISTRY_CREDENTIAL values.",
+    "events": [
+     "The Registry gateway prepares a validation call.",
+     "A later agent implements the caller from the State 5 Callers wording."
+    ],
+    "outcomes": [
+     "The gateway calls `load_runtime_settings` and reads both the URL and service token from its result.",
+     "The gateway reads only the URL from the result and must invent another source or omit the token."
+    ],
+    "observer": "The Registry, which either receives the configured credential or receives no/differently sourced credential."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "runtime_settings.load_runtime_settings post-start validation failure",
+   "kind": "contradictory_failure_obligation",
+   "text": "A later call reads the\nsame process environment the start validated, so it is not refused (State 3\nConfiguration); how a caller answers one is that caller's (A14).",
+   "question": "If a required environment value, especially `REGISTRY_CREDENTIAL`, is removed or made invalid after startup, must the per-call reload refuse with `ValueError`, or is process-environment immutability an explicit precondition that makes such a history inadmissible; if it can refuse, what failure must `registry_gateway` expose?",
+   "options": [
+    "Environment values are an explicit immutable-after-start precondition, so later loads cannot fail.",
+    "Every call revalidates current values and may raise `ValueError`; each caller must define its boundary translation.",
+    "The startup settings are retained and later calls do not reread mutable environment values."
+   ],
+   "default_guess": "Every call revalidates current environment values; the Registry gateway translates a settings failure without exposing the value.",
+   "witness": {
+    "initial": "The service starts with a valid Registry token.",
+    "events": [
+     "The deployment changes or removes REGISTRY_CREDENTIAL without restarting the process.",
+     "The Registry gateway invokes `load_runtime_settings` for its next call."
+    ],
+    "outcomes": [
+     "The reload validates the current environment and raises `ValueError`, so the Registry operation fails before HTTP.",
+     "The text's assertion that a later call is not refused is followed, so the call continues using either an old token or an unspecified value."
+    ],
+    "observer": "The caller of `validate_project_reference` or `get_project_context`."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "registry_gateway success and not-found status classification",
+   "kind": "missing_failure_boundary",
+   "text": "`RegistryBoundaryError` for timeout, transport, HTTP or schema failure, a\n404 refusal as `not_found` (A6).",
+   "question": "Must both Registry operations accept only `REGISTRY_SUCCESS_STATUS` as success and classify `REGISTRY_NOT_FOUND_STATUS` as `not_found`, with every other status classified as `http_error`, or may either operation use a broader HTTP-success rule or different not-found handling?",
+   "options": [
+    "Both operations use the two data-provider status constants and otherwise return `http_error`.",
+    "Any 2xx status is accepted and only literal 404 is `not_found`.",
+    "Validation and context use different status-classification rules."
+   ],
+   "default_guess": "Both operations use `REGISTRY_SUCCESS_STATUS` and `REGISTRY_NOT_FOUND_STATUS`, preserving A6 for each operation.",
+   "witness": {
+    "initial": "The Registry returns a structurally valid answer with HTTP 201, or returns its configured not-found status.",
+    "events": [
+     "`registry_gateway.validate_project_reference` or `registry_gateway.get_project_context` receives the response.",
+     "The gateway classifies the status before decoding."
+    ],
+    "outcomes": [
+     "Only the configured success status is decoded, and the configured not-found status becomes `RegistryBoundaryError(not_found)`.",
+     "A generic 2xx rule decodes HTTP 201, or one operation treats the not-found response as a generic HTTP error."
+    ],
+    "observer": "The gateway caller, which sees a value, `not_found`, or `http_error`."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "registry_gateway service-token confidentiality",
+   "kind": "missing_failure_guarantee",
+   "text": "with the `project_id`, the portal's service\ntoken as a bearer credential",
+   "question": "Must each gateway operation guarantee that the service token is absent from every returned error, exception detail, log, audit record and response even when the HTTP client or Registry failure includes request metadata?",
+   "options": [
+    "The gateway sanitizes all failure surfaces and never exposes the token.",
+    "The gateway may propagate underlying HTTP error details containing request headers.",
+    "Only ordinary logs are redacted; exception and response details are unspecified."
+   ],
+   "default_guess": "The gateway guarantees complete non-disclosure of the token on all failure surfaces.",
+   "witness": {
+    "initial": "The configured Registry token is secret and the Registry connection fails.",
+    "events": [
+     "The HTTP client constructs an exception containing request headers.",
+     "The gateway translates or propagates the failure.",
+     "The caller logs or serializes the resulting error."
+    ],
+    "outcomes": [
+     "The gateway emits a sanitized `RegistryBoundaryError` containing no credential.",
+     "The propagated or translated detail includes the Authorization credential."
+    ],
+    "observer": "An API caller or operator with access to application logs or exception telemetry."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"runtime_settings.load_runtime_settings Registry caller contract\",\"kind\":\"missing_boundary_obligation\",\"text\":\"`module:registry_gateway`\\nfor the Registry URL (owner 2026-11-09, A30)\",\"question\":\"Must the Registry gateway rely on `load_runtime_settings` for both `registry_base_url` and the newly required `registry_service_token`, with neither value read through any other path?\",\"options\":[\"The gateway obtains both the URL and token from the returned `RuntimeSettings`.\",\"The gateway obtains only the URL from `RuntimeSettings` and obtains the token elsewhere.\"],\"default_guess\":\"The gateway obtains both values from `RuntimeSettings`, because A30 says the token is a new settings field and the gateway never reads it directly from the environment.\",\"witness\":{\"initial\":\"The service starts with valid REGISTRY_BASE_URL and REGISTRY_CREDENTIAL values.\",\"events\":[\"The Registry gateway prepares a validation call.\",\"A later agent implements the caller from the State 5 Callers wording.\"],\"outcomes\":[\"The gateway calls `load_runtime_settings` and reads both the URL and service token from its result.\",\"The gateway reads only the URL from the result and must invent another source or omit the token.\"],\"observer\":\"The Registry, which either receives the configured credential or receives no/differently sourced credential.\"}},{\"unit\":\"context\",\"subject\":\"runtime_settings.load_runtime_settings post-start validation failure\",\"kind\":\"contradictory_failure_obligation\",\"text\":\"A later call reads the\\nsame process environment the start validated, so it is not refused (State 3\\nConfiguration); how a caller answers one is that caller's (A14).\",\"question\":\"If a required environment value, especially `REGISTRY_CREDENTIAL`, is removed or made invalid after startup, must the per-call reload refuse with `ValueError`, or is process-environment immutability an explicit precondition that makes such a history inadmissible; if it can refuse, what failure must `registry_gateway` expose?\",\"options\":[\"Environment values are an explicit immutable-after-start precondition, so later loads cannot fail.\",\"Every call revalidates current values and may raise `ValueError`; each caller must define its boundary translation.\",\"The startup settings are retained and later calls do not reread mutable environment values.\"],\"default_guess\":\"Every call revalidates current environment values; the Registry gateway translates a settings failure without exposing the value.\",\"witness\":{\"initial\":\"The service starts with a valid Registry token.\",\"events\":[\"The deployment changes or removes REGISTRY_CREDENTIAL without restarting the process.\",\"The Registry gateway invokes `load_runtime_settings` for its next call.\"],\"outcomes\":[\"The reload validates the current environment and raises `ValueError`, so the Registry operation fails before HTTP.\",\"The text's assertion that a later call is not refused is followed, so the call continues using either an old token or an unspecified value.\"],\"observer\":\"The caller of `validate_project_reference` or `get_project_context`.\"}},{\"unit\":\"context\",\"subject\":\"registry_gateway credential header and scheme constants\",\"kind\":\"later_contract_form\",\"text\":\"the portal's service\\ntoken as a bearer credential\",\"question\":\"How must the already accepted Registry authorization-header and authorization-scheme guarantees be represented in the later import and contract forms for `registry_gateway`?\",\"options\":[\"State 6 declares direct `registry_gateway` imports of `REGISTRY_AUTHORIZATION_HEADER` and `REGISTRY_AUTHORIZATION_SCHEME` from `data_provider`.\",\"Generation introduces an already-owned helper that consumes the constants, while `registry_gateway` depends on that helper.\",\"The generated gateway hard-codes the header and scheme literals.\"],\"default_guess\":\"Declare direct imports from `data_provider`; hard-coding would discard the accepted single source of the release values.\",\"decision_owner\":\"6\",\"consequences\":[\"Direct imports make the gateway's dependency and release-value source explicit.\",\"A helper changes the module dependency graph and requires an existing owner and public contract.\",\"Hard-coded literals can diverge from the data-provider release values and violate their one-path placement.\"],\"requirement\":\"A release value is a data-provider constant generated code imports (below).\"},{\"unit\":\"context\",\"subject\":\"registry_gateway success and not-found status classification\",\"kind\":\"missing_failure_boundary\",\"text\":\"`RegistryBoundaryError` for timeout, transport, HTTP or schema failure, a\\n404 refusal as `not_found` (A6).\",\"question\":\"Must both Registry operations accept only `REGISTRY_SUCCESS_STATUS` as success and classify `REGISTRY_NOT_FOUND_STATUS` as `not_found`, with every other status classified as `http_error`, or may either operation use a broader HTTP-success rule or different not-found handling?\",\"options\":[\"Both operations use the two data-provider status constants and otherwise return `http_error`.\",\"Any 2xx status is accepted and only literal 404 is `not_found`.\",\"Validation and context use different status-classification rules.\"],\"default_guess\":\"Both operations use `REGISTRY_SUCCESS_STATUS` and `REGISTRY_NOT_FOUND_STATUS`, preserving A6 for each operation.\",\"witness\":{\"initial\":\"The Registry returns a structurally valid answer with HTTP 201, or returns its configured not-found status.\",\"events\":[\"`registry_gateway.validate_project_reference` or `registry_gateway.get_project_context` receives the response.\",\"The gateway classifies the status before decoding.\"],\"outcomes\":[\"Only the configured success status is decoded, and the configured not-found status becomes `RegistryBoundaryError(not_found)`.\",\"A generic 2xx rule decodes HTTP 201, or one operation treats the not-found response as a generic HTTP error.\"],\"observer\":\"The gateway caller, which sees a value, `not_found`, or `http_error`.\"}},{\"unit\":\"context\",\"subject\":\"registry_gateway service-token confidentiality\",\"kind\":\"missing_failure_guarantee\",\"text\":\"with the `project_id`, the portal's service\\ntoken as a bearer credential\",\"question\":\"Must each gateway operation guarantee that the service token is absent from every returned error, exception detail, log, audit record and response even when the HTTP client or Registry failure includes request metadata?\",\"options\":[\"The gateway sanitizes all failure surfaces and never exposes the token.\",\"The gateway may propagate underlying HTTP error details containing request headers.\",\"Only ordinary logs are redacted; exception and response details are unspecified.\"],\"default_guess\":\"The gateway guarantees complete non-disclosure of the token on all failure surfaces.\",\"witness\":{\"initial\":\"The configured Registry token is secret and the Registry connection fails.\",\"events\":[\"The HTTP client constructs an exception containing request headers.\",\"The gateway translates or propagates the failure.\",\"The caller logs or serializes the resulting error.\"],\"outcomes\":[\"The gateway emits a sanitized `RegistryBoundaryError` containing no credential.\",\"The propagated or translated detail includes the Authorization credential.\"],\"observer\":\"An API caller or operator with access to application logs or exception telemetry.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "context",
+   "subject": "registry_gateway credential header and scheme constants",
+   "kind": "later_contract_form",
+   "text": "the portal's service\ntoken as a bearer credential",
+   "question": "How must the already accepted Registry authorization-header and authorization-scheme guarantees be represented in the later import and contract forms for `registry_gateway`?",
+   "options": [
+    "State 6 declares direct `registry_gateway` imports of `REGISTRY_AUTHORIZATION_HEADER` and `REGISTRY_AUTHORIZATION_SCHEME` from `data_provider`.",
+    "Generation introduces an already-owned helper that consumes the constants, while `registry_gateway` depends on that helper.",
+    "The generated gateway hard-codes the header and scheme literals."
+   ],
+   "default_guess": "Declare direct imports from `data_provider`; hard-coding would discard the accepted single source of the release values.",
+   "decision_owner": "6",
+   "consequences": [
+    "Direct imports make the gateway's dependency and release-value source explicit.",
+    "A helper changes the module dependency graph and requires an existing owner and public contract.",
+    "Hard-coded literals can diverge from the data-provider release values and violate their one-path placement."
+   ],
+   "requirement": "A release value is a data-provider constant generated code imports (below).",
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
