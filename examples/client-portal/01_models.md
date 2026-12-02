@@ -680,12 +680,11 @@ carry their own provenance).
   `status: str`.
 
 `status` carries the Registry's status string as received, the one
-pass-through status of the models. The active-project list is read from
-the Registry path `projects/active` (owner 2026-11-08, Q12; the plain
-`projects` path answers another shape). The portal acts only on the two values
-of the closed `RegistryProjectStatus` (`active | archived`, M17): the
-active-project list keeps only references whose status is `active`, and
-wherever a status enters a portal context or answer
+pass-through status of the models. A reference is read only inside a
+project's context (M17): the portal reads no project list from Registry
+(State 0 R0-26; the active-project list of Q12 is gone). The portal acts only
+on the two values of the closed `RegistryProjectStatus` (`active | archived`,
+M17): wherever a status enters a portal context or answer
 (`AuthorizedProjectContext.registry_status`, `ProjectListItem`) it is typed
 `RegistryProjectStatus`.
 
@@ -732,38 +731,40 @@ None.
   `customer_ref: str | None`, `created_at: datetime`,
   `registry_updated_at: datetime`.
 
-- `ProjectValidationResult` — `project_id: UUID`, `exists: bool`,
-  `status: str | None`, `is_active: bool`, `failure: str | None`;
-  identity `value` (a decoded answer, compared by its fields; it names a
-  project but is not one).
+- `ProjectValidationResult` — `exists: bool`, `is_active: bool`;
+  identity `value` (a decoded answer, compared by its fields; it names no
+  project: Registry v2's validate answer carries no project id).
 
-**Registry v1 wire contract** (owner 2026-11-08, Q11). The three Registry
-answers the portal decodes have exactly these 16 field positions, with these
-names and this nesting (Registry v1; R0-04 of the Registry workbench case
-keeps context and validate field for field). A UUID travels as a string, a
-datetime as an ISO date-time, `None` as `null`.
+**Registry v2 wire contract** (owner 2026-12-02, State 0 R0-26; replaces the
+v1 contract of 2026-11-08, Q11, Q12). Every call is one HTTP `POST` to the
+Registry address with the JSON body `{"operation": <name>, "inputs":
+{"project_id": <UUID>}}` and the portal's bearer token in `Authorization`.
+The two answers the portal decodes have exactly these 10 field positions; a
+UUID travels as a string, a datetime as an ISO date-time ending in `Z`,
+`None` as `null`. The facts are Registry's, recorded as external contract
+evidence with their source (Registry generated code and its models), not
+decided here.
 
 | # | answer | JSON path | portal field |
 |---|---|---|---|
-| 1–3 | `GET projects/active` → list, each element | `project_id`, `display_name`, `status` | `ProjectReference` |
-| 4 | `GET projects/{project_id}/validate` | `project_id` (the requested UUID) | `ProjectValidationResult.project_id` |
-| 5 | same | `exists` | `.exists` |
-| 6 | same | `status` (`null` when the project does not exist) | `.status` |
-| 7 | same | `is_active` (true only for status `active`; the wire name is `is_active`, never `active`) | `.is_active` |
-| 8 | same | `failure` (`null` when active, `not_found` when absent, `archived` otherwise) | `.failure` |
-| 9 | `GET projects/{project_id}/context` | `project` — a nested object, not a UUID and not flat fields | `ProjectContext.project` |
-| 10–12 | same | `project.project_id`, `project.display_name`, `project.status` | `ProjectReference` |
-| 13 | same | `address` | `.address` |
-| 14 | same | `customer_ref` (an opaque string or `null`, never client contact data) | `.customer_ref` |
-| 15 | same | `created_at` | `.created_at` |
-| 16 | same | `registry_updated_at` | `.registry_updated_at` |
+| 1 | `validate_project_reference`, HTTP 200 | `exists` | `ProjectValidationResult.exists` |
+| 2 | same | `active` (true only for status `active`; the wire name is `active`) | `.is_active` |
+| 3 | `read_project_context`, HTTP 200 | `project_id`, flat, beside the other fields | `ProjectContext.project.project_id` |
+| 4–5 | same | `display_name`, `status` | `ProjectContext.project` (`ProjectReference`) |
+| 6 | same | `address` | `.address` |
+| 7 | same | `customer_ref` (an opaque string or `null`, never client contact data) | `.customer_ref` |
+| 8 | same | `created_at` | `.created_at` |
+| 9 | same | `registry_updated_at` | `.registry_updated_at` |
+| 10 | a refusal, any HTTP status but 200 | `code` (404 is `not_found`) | none: classified by `RegistryFailureKind` (State 2 A6) |
 
-A validate answer with HTTP 200 also carries a negative result. The three
-decoders of `registry_gateway` stay model-written (wire decoding is outside
-SPEC_STANDARD 6.13); this table is what they decode. The Registry's plain
-`GET projects` answers another shape (`ProjectSummary`) and is not read
-(Q12). Recording this contract in the Factory's `platform/manifest` is a
-follow-up outside the Workbench route.
+A validate answer with HTTP 200 also carries a negative result; its third
+wire field, `reason`, follows from the other two and is not read. A context
+answer for a project Registry anonymised carries only `project_id` and
+`status`: it is not a `ProjectContext`, and the portal treats the project as
+not found (State 0 R0-26). The two decoders of `registry_gateway` stay
+model-written (wire decoding is outside SPEC_STANDARD 6.13); this table is
+what they decode. Recording this contract in the Factory's
+`platform/manifest` is a follow-up outside the Workbench route.
 
 - `RegistryFailureKind` — closed enum for boundary error translation:
   `invalid_uuid | not_found | archived | timeout | transport_error |
@@ -776,8 +777,9 @@ follow-up outside the Workbench route.
 Portal mutation policy admits the grant and assignment creation
 operations of access management only on an answer whose `exists` and
 `is_active` are both true (State 2 A5; revocation consults no Registry,
-R0-24) and uses only `status` (`active` or not) in the
-project guard of State 2 A4/A5; archived context remains readable.
+R0-24); the project guard of State 2 A4/A5 reads the same two fields —
+`is_active` false on an existing project is `archived` — since the v2
+validate answer carries no `status`; archived context remains readable.
 (Running service: Factory code `application/authorization_guard.py`,
 `application/staff_identity.py`; owner 2026-11-06: current service
 behaviour accepted; technical decisions delegated.) Only `active` and `archived` are status values the portal acts on
