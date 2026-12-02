@@ -35,8 +35,16 @@ Next, in order (`authoring.py next client-portal`):
    by tools PR #233 and merged into this branch.
 2. Imports closure: closed in `4646ab48` (seven stale `basis: code` rows
    removed, two candidates rejected).
-3. Module review, assembly, admission, export, `route_b_plan` for
-   `client_portal_sandbox`.
+3. Module review: 39/39 PASS, hashes current (`46f3027d`). Admission found
+   `list_active_projects` left in `imports.internal.registry_gateway`
+   (removed, `91ddec40`). Exported `91ddec40` from a clean Factory worktree
+   of origin/main (`code_factory_worktrees/client-portal-export`, branch
+   `agent/client-portal-export`): accepted base spec `e5dfbc32`,
+   admission 19 PASS / 0 BLOCK, handoff valid, inspector preflight PASS;
+   code-factory PR #295. Next: merge #295, then `route_b_plan` for
+   `client_portal_sandbox` from a Factory MCP bound to a main checkout.
+   The main `code_factory` checkout holds unrelated uncommitted work
+   (invoices, workplace gateway, `tools/portal_zap/`) and fails FA008.
 
 Outside this case: `platform/home_server` (WireGuard home → VPS; the Registry
 service API listens on 127.0.0.1:8854 only; Portal token); the `registry`
