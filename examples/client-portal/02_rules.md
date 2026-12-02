@@ -264,7 +264,7 @@ the challenges (owner 2026-11-07, A3 "Carried changes").
 - INV-001: a focused test at `_authorize_project_operation` showing the invariant holds; a violating input is refused and changes nothing.
 - INV-004: a focused test at `conceal_authentication_failure` showing the invariant holds; a violating input is refused and changes nothing.
 - INV-017: a focused test at `_require_staff_scope` showing the invariant holds; a violating input is refused and changes nothing.
-- PLAT-REG-003: a focused test at `_authorize_project_operation` showing the invariant holds; a violating input is refused and changes nothing.
+- PLAT-REG-003: a focused test at `_authorize_project_operation`, the guard calling `validate_project_reference` server-side with the requested UUID in each case: an answer with `exists` false refuses the mutation as not found and writes nothing; an answer with `exists` true and `is_active` false refuses it as `archived_project` and writes nothing; an answer with both true admits it.
 - PLAT-REG-004: a focused test at `_authorize_project_operation` showing the invariant holds; a violating input is refused and changes nothing.
 - Witnesses, the focused Factory verification checks that assert it: INV-001, INV-017, PLAT-REG-003 [witness: verification:authorization_guard_client_portal].
 - Witnesses, the focused Factory verification checks that assert it: INV-004 [witness: verification:staff_identity_uow_client_portal].
@@ -334,14 +334,14 @@ accepted; technical decisions delegated.
 
 - PLAT-REG-001: Registry is the only creator and current owner of Registry project_id; the portal never generates one
 - PLAT-REG-002: portal identity linkage uses the returned UUID, never display name or address
-- PLAT-REG-006: the portal stores no Registry snapshot as current truth; live context is fetched through the gateway; archived context stays readable but grants no mutation permission
+- PLAT-REG-006: the portal stores no Registry snapshot as current truth; live context is fetched through the gateway; archived context stays readable but grants no mutation permission; a project Registry anonymised has no context to read, its context read being A6's `not_found`
 - PLAT-REG-007: portal-owned client data (viewer display name) remains independent of Registry customer_ref
 
 ### Required tests
 
 - PLAT-REG-001: a focused test at `validate_project_reference` showing the invariant holds; a violating input is refused and changes nothing.
-- PLAT-REG-002: the ledger's property at `_validate_reference_identity` showing the invariant holds; a violating input is refused and changes nothing.
-- PLAT-REG-006: a focused test at `get_project_context` showing the invariant holds; a violating input is refused and changes nothing.
+- PLAT-REG-002: the ledger's property at `_validate_context_identity` showing the invariant holds; a violating input is refused and changes nothing.
+- PLAT-REG-006: a focused test at `get_project_context` with three cases: a live context is fetched from the stubbed Registry at each call and no stored or fabricated context is returned when the Registry fails; an ordinary archived project's context is returned; an anonymised project's reduced answer gives `RegistryBoundaryError` with `not_found`.
 - PLAT-REG-007: a focused test at `create_viewer` showing the invariant holds; a violating input is refused and changes nothing.
 - Witnesses, the focused Factory verification checks that assert it: PLAT-REG-006 [witness: verification:authorization_guard_client_portal]; PLAT-REG-006 [witness: verification:derived_views_uow_client_portal].
 - PLAT-REG-001, PLAT-REG-002, PLAT-REG-007: the Registry linkage check.
@@ -1717,7 +1717,7 @@ It decides nothing new: each applicable category is owned by a decision above.
 
 ### Required tests
 
-- `python tools/design_lint.py examples/client-portal --state 2`.
+- `python tools/design_lint.py examples/client-portal --state 2`, which shows that every category of `SECURITY_REVIEW_EVIDENCE.md` has exactly one explicit outcome, every APPLICABLE category's references resolve to accepted decisions, every UNRESOLVED one to an open question, and every NOT_APPLICABLE one carries a project-specific rationale.
 - Witness: the State 2 security-review gate of the authoring sequence runs this lint [witness: workbench:state2_rules_decisions].
 
 ### Consequence
