@@ -256,16 +256,16 @@ authentication failure and the access-management check (A1, A11).
 ### Trigger
 
 An administrator creates a staff account, changes its status, assigns it to a
-project or revokes an assignment, performs the recovery override, or lists the
-active Registry projects to choose from (R0-08, R0-14, R0-19, R0-20).
+project or revokes an assignment, or performs the recovery override (R0-14,
+R0-19, R0-20). The project of an assignment arrives as a `project_id`; the
+portal lists no Registry projects (R0-26).
 
 ### Boundary
 
 `module:authorization_guard` decides access management from the persisted
 role of the session's account. `module:staff_identity` owns accounts, status
 transitions with their cascades, assignments and the recovery override.
-`module:registry_gateway` validates project references and lists active
-projects. `module:credential_security` hashes the initial password.
+`module:registry_gateway` validates project references. `module:credential_security` hashes the initial password.
 `module:audit_writer` appends each audit.
 
 ### Steps
@@ -283,26 +283,22 @@ projects. `module:credential_security` hashes the initial password.
    sets `email_verified_at`; suspension or disabling revokes the account's
    sessions; the audit is `staff.reinstate`, `staff.suspend` or
    `staff.disable`.
-4. `capability:registry_gateway.list_active_projects` returns the active
-   Registry projects ordered by `project_id`, after the access-management
-   check passed.
-5. `capability:staff_identity.assign_staff_project` validates the project with
+4. `capability:staff_identity.assign_staff_project` validates the project with
    `capability:registry_gateway.validate_project_reference` before its
    transaction — unknown is not found, not active is refused as archived —
    refuses a duplicate active assignment and appends `staff_assignment.create`.
-6. `capability:staff_identity.revoke_staff_project_assignment` revokes the
+5. `capability:staff_identity.revoke_staff_project_assignment` revokes the
    addressed active assignment without consulting the Registry and appends
    `staff_assignment.revoke`; the next guard check observes it.
-7. `capability:staff_identity.perform_recovery_override` replaces the login
+6. `capability:staff_identity.perform_recovery_override` replaces the login
    email with the given normalized address, sets `email_verified_at` and
    appends `staff.recovery_override` atomically.
 
 ### Outcomes
 
 - `StaffAccountView` without the password hash for creation, status change and
-  recovery override; the assignment record for assign and revoke; the list of
-  `ProjectReference` for discovery. Produced by `module:staff_identity` and
-  `module:registry_gateway`.
+  recovery override; the assignment record for assign and revoke. Produced by
+  `module:staff_identity`.
 
 ### Errors
 
@@ -886,8 +882,8 @@ delegated):
   carries the project part's availability (Factory `d2c4511ea119`).
 - **Added flows**: service start and health (R0-10, R0-11), first
   administrator (R0-07), staff and service-principal administration and
-  project discovery (R0-08, R0-14), progress, payments and photos, staff binary
-  reads.
+  project discovery (R0-08, R0-14; discovery removed 2026-12-02, R0-26),
+  progress, payments and photos, staff binary reads.
 - **Schema creation named in the flows that run it** (added with State 5 on
   2026-11-06): every `portal_store` transaction and the bootstrap store create
   any missing table through the repositories' schema functions (accepted notes
