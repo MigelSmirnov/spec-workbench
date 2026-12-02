@@ -1,0 +1,85 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "flow:start_service_and_answer_health RuntimeSettings delivery to registry_gateway",
+   "kind": "contradictory boundary",
+   "text": "“module:runtime_settings owns reading the environment, at start and again whenever a module calls it (the Registry gateway at each Registry call, A30)” versus “Crossing models: `RuntimeSettings` from settings to runtime and guard”",
+   "question": "Does `registry_gateway` call `load_runtime_settings` and receive fresh `RuntimeSettings` for every Registry v2 call, or must it use settings captured and delivered at service startup?",
+   "options": [
+    "Reload `RuntimeSettings` for every Registry call, including the Registry URL and service token",
+    "Capture `RuntimeSettings` at startup and pass it to the gateway",
+    "Capture only Registry configuration at startup in a separate gateway object"
+   ],
+   "default_guess": "Reload `RuntimeSettings` through `runtime_settings.load_runtime_settings` for every Registry call, because the first sentence states that timing explicitly.",
+   "witness": {
+    "initial": "The service started with Registry token T1; the environment contains token T2 when a later Registry call begins, and Registry accepts only T2.",
+    "events": [
+     "A staff caller starts a project-scoped operation.",
+     "`authorization_guard` requires Registry validation.",
+     "`registry_gateway` prepares the Registry v2 POST."
+    ],
+    "outcomes": [
+     "Following “at each Registry call”, the gateway reloads settings and sends T2, so validation can succeed.",
+     "Following the exhaustive crossing-model sentence, the gateway receives no fresh `RuntimeSettings` and uses startup configuration such as T1, so Registry refuses the call."
+    ],
+    "observer": "The staff caller and the Registry"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:maintain_and_activate_budget Registry v2 guard failure",
+   "kind": "unstated failure outcome",
+   "text": "“Guard failures: 401, 403, 404, archived 409.”",
+   "question": "What route outcome is produced when the required Registry v2 validation fails with `timeout`, `transport_error`, `http_error`, `schema_mismatch` or `identity_mismatch`, including rejection of the portal's service token?",
+   "options": [
+    "Translate every Registry boundary failure to HTTP 502",
+    "Translate it to HTTP 500",
+    "Use a different status for each `RegistryFailureKind`"
+   ],
+   "default_guess": "Return HTTP 502 and write nothing, matching the snapshot-import flow's explicit Registry-failure outcome.",
+   "witness": {
+    "initial": "An authenticated staff member has the required project scope and capability, but Registry rejects the portal service token with a non-404 HTTP response.",
+    "events": [
+     "The staff member requests a budget read or mutation.",
+     "`authorization_guard.authorize_staff_project_read` or `authorize_staff_project_mutation` calls Registry v2 validation.",
+     "The gateway classifies the refusal as `http_error`."
+    ],
+    "outcomes": [
+     "The route returns 502 as an upstream Registry failure.",
+     "The undeclared failure falls through as an internal 500."
+    ],
+    "observer": "The staff API caller"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:staff_reads_protected_binary Registry v2 guard failure",
+   "kind": "unstated failure outcome",
+   "text": "“Document: missing record, other project, hidden, missing object, oversize or unlisted media type: one concealed not-found answer (404). Photo: missing record, other project or hidden: one validation refusal (422); stored content that cannot be delivered (missing object, oversize, unlisted type): storage-unavailable failure (500), as State 0 R0-12 says.”",
+   "question": "What answer is produced when step 1 cannot complete because Registry v2 validation fails, including a refusal of the portal's service token?",
+   "options": [
+    "Return HTTP 502 for both document and photo routes",
+    "Return HTTP 500 for both routes",
+    "Fold the failure into the object-specific concealed 404 or 422 result"
+   ],
+   "default_guess": "Return HTTP 502 without reading binary storage, because the failure is at the Registry boundary rather than object eligibility or delivery.",
+   "witness": {
+    "initial": "An authenticated staff member otherwise has read access, but Registry v2 rejects the portal service token.",
+    "events": [
+     "The staff member requests a protected document or photo.",
+     "The route calls `authorization_guard.authorize_staff_project_read`.",
+     "Registry validation fails with `http_error` before the record or binary is read."
+    ],
+    "outcomes": [
+     "The route exposes an upstream Registry failure as 502.",
+     "The undeclared guard failure is handled as a generic 500 or folded into the route's object-specific refusal."
+    ],
+    "observer": "The staff downloader"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"flow:start_service_and_answer_health RuntimeSettings delivery to registry_gateway\",\"kind\":\"contradictory boundary\",\"text\":\"“module:runtime_settings owns reading the environment, at start and again whenever a module calls it (the Registry gateway at each Registry call, A30)” versus “Crossing models: `RuntimeSettings` from settings to runtime and guard”\",\"question\":\"Does `registry_gateway` call `load_runtime_settings` and receive fresh `RuntimeSettings` for every Registry v2 call, or must it use settings captured and delivered at service startup?\",\"options\":[\"Reload `RuntimeSettings` for every Registry call, including the Registry URL and service token\",\"Capture `RuntimeSettings` at startup and pass it to the gateway\",\"Capture only Registry configuration at startup in a separate gateway object\"],\"default_guess\":\"Reload `RuntimeSettings` through `runtime_settings.load_runtime_settings` for every Registry call, because the first sentence states that timing explicitly.\",\"witness\":{\"initial\":\"The service started with Registry token T1; the environment contains token T2 when a later Registry call begins, and Registry accepts only T2.\",\"events\":[\"A staff caller starts a project-scoped operation.\",\"`authorization_guard` requires Registry validation.\",\"`registry_gateway` prepares the Registry v2 POST.\"],\"outcomes\":[\"Following “at each Registry call”, the gateway reloads settings and sends T2, so validation can succeed.\",\"Following the exhaustive crossing-model sentence, the gateway receives no fresh `RuntimeSettings` and uses startup configuration such as T1, so Registry refuses the call.\"],\"observer\":\"The staff caller and the Registry\"}},{\"unit\":\"context\",\"subject\":\"flow:maintain_and_activate_budget Registry v2 guard failure\",\"kind\":\"unstated failure outcome\",\"text\":\"“Guard failures: 401, 403, 404, archived 409.”\",\"question\":\"What route outcome is produced when the required Registry v2 validation fails with `timeout`, `transport_error`, `http_error`, `schema_mismatch` or `identity_mismatch`, including rejection of the portal's service token?\",\"options\":[\"Translate every Registry boundary failure to HTTP 502\",\"Translate it to HTTP 500\",\"Use a different status for each `RegistryFailureKind`\"],\"default_guess\":\"Return HTTP 502 and write nothing, matching the snapshot-import flow's explicit Registry-failure outcome.\",\"witness\":{\"initial\":\"An authenticated staff member has the required project scope and capability, but Registry rejects the portal service token with a non-404 HTTP response.\",\"events\":[\"The staff member requests a budget read or mutation.\",\"`authorization_guard.authorize_staff_project_read` or `authorize_staff_project_mutation` calls Registry v2 validation.\",\"The gateway classifies the refusal as `http_error`.\"],\"outcomes\":[\"The route returns 502 as an upstream Registry failure.\",\"The undeclared failure falls through as an internal 500.\"],\"observer\":\"The staff API caller\"}},{\"unit\":\"context\",\"subject\":\"flow:staff_reads_protected_binary Registry v2 guard failure\",\"kind\":\"unstated failure outcome\",\"text\":\"“Document: missing record, other project, hidden, missing object, oversize or unlisted media type: one concealed not-found answer (404). Photo: missing record, other project or hidden: one validation refusal (422); stored content that cannot be delivered (missing object, oversize, unlisted type): storage-unavailable failure (500), as State 0 R0-12 says.”\",\"question\":\"What answer is produced when step 1 cannot complete because Registry v2 validation fails, including a refusal of the portal's service token?\",\"options\":[\"Return HTTP 502 for both document and photo routes\",\"Return HTTP 500 for both routes\",\"Fold the failure into the object-specific concealed 404 or 422 result\"],\"default_guess\":\"Return HTTP 502 without reading binary storage, because the failure is at the Registry boundary rather than object eligibility or delivery.\",\"witness\":{\"initial\":\"An authenticated staff member otherwise has read access, but Registry v2 rejects the portal service token.\",\"events\":[\"The staff member requests a protected document or photo.\",\"The route calls `authorization_guard.authorize_staff_project_read`.\",\"Registry validation fails with `http_error` before the record or binary is read.\"],\"outcomes\":[\"The route exposes an upstream Registry failure as 502.\",\"The undeclared guard failure is handled as a generic 500 or folded into the route's object-specific refusal.\"],\"observer\":\"The staff downloader\"}}]}",
+ "set_aside": []
+}

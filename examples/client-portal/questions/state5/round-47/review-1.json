@@ -1,0 +1,97 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "viewer_access.grant_viewer_project negative validation result",
+   "kind": "incompatible_contract",
+   "text": "`RegistryBoundaryError` carrying the validation's failure kind for a project the Registry does not know or does not report active, and for a failed Registry call;",
+   "question": "Which `RegistryFailureKind` must `grant_viewer_project` put in the error it creates from a successful negative `ProjectValidationResult`, given that the validation result has only `exists` and `is_active` and carries no failure kind?",
+   "options": [
+    "Map `exists=false` to `not_found` and `exists=true, is_active=false` to `archived`.",
+    "Require `validate_project_reference` to raise for negative results, contradicting its normal-result contract.",
+    "Use one generic boundary kind for both negative results."
+   ],
+   "default_guess": "Map `exists=false` to `not_found`, map an existing inactive project to `archived`, and propagate gateway failures unchanged.",
+   "witness": {
+    "initial": "An active administrator and viewer exist, and no grant has yet been written.",
+    "events": [
+     "The administrator calls `grant_viewer_project` for a UUID.",
+     "Registry answers HTTP 200 with `exists=false` and `active=false`.",
+     "`validate_project_reference` returns `ProjectValidationResult(exists=false, is_active=false)` with no failure-kind field."
+    ],
+    "outcomes": [
+     "`grant_viewer_project` raises `RegistryBoundaryError(kind=not_found)`.",
+     "The implementation cannot obtain “the validation's failure kind” and instead chooses another kind or treats the result as an implementation failure."
+    ],
+    "observer": "A caller or verification check inspecting `RegistryBoundaryError.kind`."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:registry_gateway.get_project_context`",
+   "subject": "Registry context with an unsupported status",
+   "kind": "missing_failure_contract",
+   "text": "Active and archived projects are both accepted; an anonymised project's answer is\n`not_found` (A6, R0-26).",
+   "question": "What exact failure must `get_project_context` produce when an otherwise valid HTTP 200 context carries a status other than `active` or `archived`, and which module owns that classification?",
+   "options": [
+    "`registry_gateway` rejects it as `RegistryBoundaryError(kind=schema_mismatch)`.",
+    "`registry_gateway` returns the `ProjectContext`, and `derived_views` rejects it while constructing a typed result.",
+    "The read ends as an unclassified failure mapped to 500."
+   ],
+   "default_guess": "Have `registry_gateway` reject the answer as `RegistryBoundaryError(kind=schema_mismatch)` so no unsupported status crosses its public boundary.",
+   "witness": {
+    "initial": "A viewer has an active grant for project P.",
+    "events": [
+     "`derived_views.list_viewer_projects` calls `get_project_context(P)`.",
+     "Registry answers HTTP 200 with all required context fields and `status=\"deleted\"`."
+    ],
+    "outcomes": [
+     "The gateway classifies the unsupported status as `schema_mismatch`; the viewer list omits P as a Registry failure.",
+     "The gateway returns a `ProjectContext`; conversion to `RegistryProjectStatus` fails downstream and may fail the whole list with 500."
+    ],
+    "observer": "The viewer listing projects."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "authorization_guard read guards after Registry v2 validation",
+   "kind": "stale_condition",
+   "text": "A Registry answer whose project status is neither\n`active` nor `archived` is an invalid Registry answer: no context is built\nand the read ends as an unclassified failure, 500 under the conventions,\nnever a success or a not-found.",
+   "question": "What input condition is this error branch testing now that `validate_project_reference` returns only `exists` and `is_active` and names no status?",
+   "options": [
+    "Remove the unreachable status branch and derive only `active` or `archived` from the two booleans.",
+    "Define a particular boolean combination as an invalid Registry answer and specify its failure.",
+    "Make the guard fetch project context to obtain a status, adding another Registry operation."
+   ],
+   "default_guess": "Remove the stale branch; after `exists=false` is handled as not found, derive `active` from `is_active=true` and `archived` from `is_active=false`."
+  },
+  {
+   "unit": "context",
+   "subject": "runtime_settings dependency used by registry_gateway",
+   "kind": "incomplete_dependency_contract",
+   "text": "`module:runtime`, `module:staff_bootstrap_cli`, `module:registry_gateway`\nfor the Registry URL (owner 2026-11-09, A30), and `module:binary_storage` at\neach binary read for the storage root and read bound (owner 2026-11-09, A14,\nA30).",
+   "question": "Must `registry_gateway` obtain both `registry_base_url` and `registry_service_token` from each `load_runtime_settings` result, rather than only the URL named here?",
+   "options": [
+    "The gateway reads both the URL and service token from `RuntimeSettings` at every Registry call.",
+    "The gateway reads only the URL here and receives the token through another module boundary.",
+    "The gateway reads the token directly from the environment."
+   ],
+   "default_guess": "Update the caller obligation so every Registry call obtains both the URL and service token from the same `RuntimeSettings` result.",
+   "witness": {
+    "initial": "The process environment contains a valid Registry URL and service token, and startup has succeeded.",
+    "events": [
+     "`registry_gateway.validate_project_reference` begins a Registry call.",
+     "It invokes `load_runtime_settings` under the caller contract that names only the Registry URL.",
+     "It constructs the required bearer-authenticated POST."
+    ],
+    "outcomes": [
+     "The gateway reads `registry_service_token` from the returned settings and sends it as the bearer credential.",
+     "The gateway has no declared source for the token and omits it or introduces an undeclared environment read."
+    ],
+    "observer": "Registry, which either receives the configured bearer credential or an unauthenticated request."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"viewer_access.grant_viewer_project negative validation result\",\"kind\":\"incompatible_contract\",\"text\":\"`RegistryBoundaryError` carrying the validation's failure kind for a project the Registry does not know or does not report active, and for a failed Registry call;\",\"question\":\"Which `RegistryFailureKind` must `grant_viewer_project` put in the error it creates from a successful negative `ProjectValidationResult`, given that the validation result has only `exists` and `is_active` and carries no failure kind?\",\"options\":[\"Map `exists=false` to `not_found` and `exists=true, is_active=false` to `archived`.\",\"Require `validate_project_reference` to raise for negative results, contradicting its normal-result contract.\",\"Use one generic boundary kind for both negative results.\"],\"default_guess\":\"Map `exists=false` to `not_found`, map an existing inactive project to `archived`, and propagate gateway failures unchanged.\",\"witness\":{\"initial\":\"An active administrator and viewer exist, and no grant has yet been written.\",\"events\":[\"The administrator calls `grant_viewer_project` for a UUID.\",\"Registry answers HTTP 200 with `exists=false` and `active=false`.\",\"`validate_project_reference` returns `ProjectValidationResult(exists=false, is_active=false)` with no failure-kind field.\"],\"outcomes\":[\"`grant_viewer_project` raises `RegistryBoundaryError(kind=not_found)`.\",\"The implementation cannot obtain “the validation's failure kind” and instead chooses another kind or treats the result as an implementation failure.\"],\"observer\":\"A caller or verification check inspecting `RegistryBoundaryError.kind`.\"}},{\"unit\":\"50_public_apis.md:`public_op:registry_gateway.get_project_context`\",\"subject\":\"Registry context with an unsupported status\",\"kind\":\"missing_failure_contract\",\"text\":\"Active and archived projects are both accepted; an anonymised project's answer is\\n`not_found` (A6, R0-26).\",\"question\":\"What exact failure must `get_project_context` produce when an otherwise valid HTTP 200 context carries a status other than `active` or `archived`, and which module owns that classification?\",\"options\":[\"`registry_gateway` rejects it as `RegistryBoundaryError(kind=schema_mismatch)`.\",\"`registry_gateway` returns the `ProjectContext`, and `derived_views` rejects it while constructing a typed result.\",\"The read ends as an unclassified failure mapped to 500.\"],\"default_guess\":\"Have `registry_gateway` reject the answer as `RegistryBoundaryError(kind=schema_mismatch)` so no unsupported status crosses its public boundary.\",\"witness\":{\"initial\":\"A viewer has an active grant for project P.\",\"events\":[\"`derived_views.list_viewer_projects` calls `get_project_context(P)`.\",\"Registry answers HTTP 200 with all required context fields and `status=\\\"deleted\\\"`.\"],\"outcomes\":[\"The gateway classifies the unsupported status as `schema_mismatch`; the viewer list omits P as a Registry failure.\",\"The gateway returns a `ProjectContext`; conversion to `RegistryProjectStatus` fails downstream and may fail the whole list with 500.\"],\"observer\":\"The viewer listing projects.\"}},{\"unit\":\"context\",\"subject\":\"authorization_guard read guards after Registry v2 validation\",\"kind\":\"stale_condition\",\"text\":\"A Registry answer whose project status is neither\\n`active` nor `archived` is an invalid Registry answer: no context is built\\nand the read ends as an unclassified failure, 500 under the conventions,\\nnever a success or a not-found.\",\"question\":\"What input condition is this error branch testing now that `validate_project_reference` returns only `exists` and `is_active` and names no status?\",\"options\":[\"Remove the unreachable status branch and derive only `active` or `archived` from the two booleans.\",\"Define a particular boolean combination as an invalid Registry answer and specify its failure.\",\"Make the guard fetch project context to obtain a status, adding another Registry operation.\"],\"default_guess\":\"Remove the stale branch; after `exists=false` is handled as not found, derive `active` from `is_active=true` and `archived` from `is_active=false`.\"},{\"unit\":\"context\",\"subject\":\"runtime_settings dependency used by registry_gateway\",\"kind\":\"incomplete_dependency_contract\",\"text\":\"`module:runtime`, `module:staff_bootstrap_cli`, `module:registry_gateway`\\nfor the Registry URL (owner 2026-11-09, A30), and `module:binary_storage` at\\neach binary read for the storage root and read bound (owner 2026-11-09, A14,\\nA30).\",\"question\":\"Must `registry_gateway` obtain both `registry_base_url` and `registry_service_token` from each `load_runtime_settings` result, rather than only the URL named here?\",\"options\":[\"The gateway reads both the URL and service token from `RuntimeSettings` at every Registry call.\",\"The gateway reads only the URL here and receives the token through another module boundary.\",\"The gateway reads the token directly from the environment.\"],\"default_guess\":\"Update the caller obligation so every Registry call obtains both the URL and service token from the same `RuntimeSettings` result.\",\"witness\":{\"initial\":\"The process environment contains a valid Registry URL and service token, and startup has succeeded.\",\"events\":[\"`registry_gateway.validate_project_reference` begins a Registry call.\",\"It invokes `load_runtime_settings` under the caller contract that names only the Registry URL.\",\"It constructs the required bearer-authenticated POST.\"],\"outcomes\":[\"The gateway reads `registry_service_token` from the returned settings and sends it as the bearer credential.\",\"The gateway has no declared source for the token and omits it or introduces an undeclared environment read.\"],\"observer\":\"Registry, which either receives the configured bearer credential or an unauthenticated request.\"}}]}",
+ "set_aside": []
+}

@@ -1,0 +1,130 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:public_op:registry_gateway.validate_project_reference\",\"subject\":\"registry_gateway.validate_project_reference failure translation\",\"kind\":\"missing_failure_contract\",\"text\":\"`RegistryBoundaryError` for timeout, transport, HTTP or schema failure, a\\n404 refusal as `not_found` (A6).\",\"question\":\"Which `RegistryFailureKind` must the exception carry for each declared failure? State 5 must preserve A6 explicitly: timeout → `timeout`, transport or unusable URL → `transport_error`, HTTP 404 → `not_found`, other non-200 HTTP → `http_error`, and invalid response → `schema_mismatch`.\",\"options\":[\"State every A6 condition-to-kind mapping in this operation's Errors contract.\",\"Promise only the exception class and leave its required `kind` to later agents.\"],\"default_guess\":\"State every A6 mapping; callers may rely on the exception's `kind` field.\",\"witness\":{\"initial\":\"The Registry returns HTTP 500 for a validation request.\",\"events\":[\"`registry_gateway.validate_project_reference` receives the response.\",\"A caller or test inspects the raised `RegistryBoundaryError.kind`.\"],\"outcomes\":[\"The gateway raises `RegistryBoundaryError(kind=http_error)`.\",\"The gateway raises the same exception class with another inferred kind or without a usable kind.\"],\"observer\":\"The caller, HTTP error translation tests and Registry-linkage verification.\"}},{\"unit\":\"50_public_apis.md:public_op:registry_gateway.get_project_context\",\"subject\":\"registry_gateway.get_project_context failure translation\",\"kind\":\"missing_failure_contract\",\"text\":\"`RegistryBoundaryError` for timeout, transport, HTTP, schema or identity\\nfailure.\",\"question\":\"What `RegistryFailureKind` must accompany every failure, including the reduced successful answer of an anonymised project? State 5 must say whether that answer raises `RegistryBoundaryError(kind=not_found)` and preserve the A6 mappings for timeout, transport, HTTP, schema and identity failures.\",\"options\":[\"Declare `not_found` for HTTP 404 and the anonymised reduced answer, `timeout`, `transport_error`, `http_error`, `schema_mismatch` and `identity_mismatch` for the corresponding conditions.\",\"Leave the exception kinds and the form of the anonymised `not_found` answer implicit.\"],\"default_guess\":\"Raise `RegistryBoundaryError` with the exact A6 kind, including `not_found` for the anonymised reduced answer.\",\"witness\":{\"initial\":\"Registry returns HTTP 200 with only `project_id` and `status` for an anonymised project.\",\"events\":[\"`registry_gateway.get_project_context` decodes the reduced response.\",\"`derived_views.build_project_overview` handles the failure.\"],\"outcomes\":[\"The gateway raises `RegistryBoundaryError(kind=not_found)` and the project part becomes `temporarily_unavailable`.\",\"The reduced body is classified as `schema_mismatch`, returned as a non-ProjectContext sentinel, or fails as an unclassified error.\"],\"observer\":\"The overview caller, viewer project-list caller and Registry failure-kind tests.\"}},{\"unit\":\"50_public_apis.md:public_op:registry_gateway.validate_project_reference\",\"subject\":\"authorization guards consuming ProjectValidationResult\",\"kind\":\"incompatible_boundary_promises\",\"text\":\"A Registry answer whose project status is neither\\n`active` nor `archived` is an invalid Registry answer: no context is built\\nand the read ends as an unclassified failure, 500 under the conventions,\\nnever a success or a not-found.\",\"question\":\"How must the staff and viewer read guards implement lifecycle handling now that `ProjectValidationResult` has only `exists` and `is_active` and expressly carries no status? Remove or replace the impossible “project status” branch and state how `AuthorizedProjectContext.registry_status` is derived.\",\"options\":[\"Map `exists=false` to not found, `exists=true/is_active=true` to `active`, and `exists=true/is_active=false` to `archived`; there is no third validation status branch.\",\"Obtain a status through another Registry operation before constructing the context.\",\"Keep probing a nonexistent validation status and let an unclassified failure result.\"],\"default_guess\":\"Derive the closed status from `exists` and `is_active` as A5 specifies, with no extra Registry request.\",\"witness\":{\"initial\":\"An ordinary archived project validates with `exists=true` and `is_active=false`.\",\"events\":[\"`authorization_guard.authorize_staff_project_read` calls `validate_project_reference`.\",\"The guard attempts to build `AuthorizedProjectContext`.\"],\"outcomes\":[\"The guard derives `registry_status=archived` and admits the read.\",\"The guard expects a status field that the validation result does not have and ends with an unclassified 500 or makes an extra context request.\"],\"observer\":\"A staff or viewer reading an archived project.\"}},{\"unit\":\"50_public_apis.md:public_op:registry_gateway.validate_project_reference\",\"subject\":\"viewer_access.grant_viewer_project negative validation result\",\"kind\":\"caller_callee_mismatch\",\"text\":\"Access-management failures; `RegistryBoundaryError` carrying the validation's\\nfailure kind for a project the Registry does not know or does not report\\nactive, and for a failed Registry call; `ScopedNotFoundError` for an unknown\\nor non-active viewer; `AuthorizationRejected` for an existing active grant.\",\"question\":\"Which `RegistryFailureKind` must `grant_viewer_project` put in its caller-created boundary error when validation returns a negative result, given that `ProjectValidationResult` contains no failure kind?\",\"options\":[\"Raise `RegistryBoundaryError(kind=not_found)` when `exists=false` and `RegistryBoundaryError(kind=archived)` when `exists=true` and `is_active=false`.\",\"Change the gateway to raise for negative HTTP-200 validation results instead of returning `ProjectValidationResult`.\",\"Leave the caller to invent or recover a nonexistent “validation failure kind”.\"],\"default_guess\":\"The viewer grant maps the two negative result states to `not_found` and `archived`; the gateway continues returning HTTP-200 negative results.\",\"witness\":{\"initial\":\"A viewer is active and has no grant; Registry validation returns HTTP 200 with `exists=false`, `is_active=false`.\",\"events\":[\"`viewer_access.grant_viewer_project` receives the result.\",\"The operation must refuse before opening its write transaction.\"],\"outcomes\":[\"It raises `RegistryBoundaryError(kind=not_found)`, producing the specified 502.\",\"It tries to copy a failure kind absent from the result and produces an unclassified 500 or an arbitrary kind.\"],\"observer\":\"The administrator making the grant and the route error mapper.\"}},{\"unit\":\"50_public_apis.md:public_op:registry_gateway.validate_project_reference\",\"subject\":\"runtime_settings obligation to registry_gateway\",\"kind\":\"missing_inter_module_input\",\"text\":\"`module:runtime`, `module:staff_bootstrap_cli`, `module:registry_gateway`\\nfor the Registry URL (owner 2026-11-09, A30), and `module:binary_storage` at\\neach binary read for the storage root and read bound (owner 2026-11-09, A14,\\nA30).\",\"question\":\"Must `load_runtime_settings` supply both `registry_base_url` and `registry_service_token` to `registry_gateway` on every Registry call? The caller passage still promises only the URL although the changed gateway requires the token and A30 forbids reading it elsewhere.\",\"options\":[\"State that `registry_gateway` calls `load_runtime_settings` at each Registry call and consumes both the Registry URL and service token.\",\"Capture the token elsewhere or at startup while continuing to reload only the URL.\",\"Let the gateway read the token directly from the environment.\"],\"default_guess\":\"The gateway obtains both URL and token from the `RuntimeSettings` returned at each call; it never reads the environment directly.\",\"witness\":{\"initial\":\"The service started with token T1; the process environment later contains token T2 before a Registry call.\",\"events\":[\"`registry_gateway.validate_project_reference` calls `load_runtime_settings`.\",\"The gateway sends its bearer credential.\"],\"outcomes\":[\"It uses T2 from the returned `RuntimeSettings`, consistently with the per-call settings boundary.\",\"It uses captured T1 or directly rereads the environment through an undeclared second path.\"],\"observer\":\"The Registry receiving the bearer credential and configuration-path verification.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis.md:public_op:registry_gateway.validate_project_reference",
+   "subject": "registry_gateway.validate_project_reference failure translation",
+   "kind": "missing_failure_contract",
+   "text": "`RegistryBoundaryError` for timeout, transport, HTTP or schema failure, a\n404 refusal as `not_found` (A6).",
+   "question": "Which `RegistryFailureKind` must the exception carry for each declared failure? State 5 must preserve A6 explicitly: timeout → `timeout`, transport or unusable URL → `transport_error`, HTTP 404 → `not_found`, other non-200 HTTP → `http_error`, and invalid response → `schema_mismatch`.",
+   "options": [
+    "State every A6 condition-to-kind mapping in this operation's Errors contract.",
+    "Promise only the exception class and leave its required `kind` to later agents."
+   ],
+   "default_guess": "State every A6 mapping; callers may rely on the exception's `kind` field.",
+   "witness": {
+    "initial": "The Registry returns HTTP 500 for a validation request.",
+    "events": [
+     "`registry_gateway.validate_project_reference` receives the response.",
+     "A caller or test inspects the raised `RegistryBoundaryError.kind`."
+    ],
+    "outcomes": [
+     "The gateway raises `RegistryBoundaryError(kind=http_error)`.",
+     "The gateway raises the same exception class with another inferred kind or without a usable kind."
+    ],
+    "observer": "The caller, HTTP error translation tests and Registry-linkage verification."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:registry_gateway.get_project_context",
+   "subject": "registry_gateway.get_project_context failure translation",
+   "kind": "missing_failure_contract",
+   "text": "`RegistryBoundaryError` for timeout, transport, HTTP, schema or identity\nfailure.",
+   "question": "What `RegistryFailureKind` must accompany every failure, including the reduced successful answer of an anonymised project? State 5 must say whether that answer raises `RegistryBoundaryError(kind=not_found)` and preserve the A6 mappings for timeout, transport, HTTP, schema and identity failures.",
+   "options": [
+    "Declare `not_found` for HTTP 404 and the anonymised reduced answer, `timeout`, `transport_error`, `http_error`, `schema_mismatch` and `identity_mismatch` for the corresponding conditions.",
+    "Leave the exception kinds and the form of the anonymised `not_found` answer implicit."
+   ],
+   "default_guess": "Raise `RegistryBoundaryError` with the exact A6 kind, including `not_found` for the anonymised reduced answer.",
+   "witness": {
+    "initial": "Registry returns HTTP 200 with only `project_id` and `status` for an anonymised project.",
+    "events": [
+     "`registry_gateway.get_project_context` decodes the reduced response.",
+     "`derived_views.build_project_overview` handles the failure."
+    ],
+    "outcomes": [
+     "The gateway raises `RegistryBoundaryError(kind=not_found)` and the project part becomes `temporarily_unavailable`.",
+     "The reduced body is classified as `schema_mismatch`, returned as a non-ProjectContext sentinel, or fails as an unclassified error."
+    ],
+    "observer": "The overview caller, viewer project-list caller and Registry failure-kind tests."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:registry_gateway.validate_project_reference",
+   "subject": "authorization guards consuming ProjectValidationResult",
+   "kind": "incompatible_boundary_promises",
+   "text": "A Registry answer whose project status is neither\n`active` nor `archived` is an invalid Registry answer: no context is built\nand the read ends as an unclassified failure, 500 under the conventions,\nnever a success or a not-found.",
+   "question": "How must the staff and viewer read guards implement lifecycle handling now that `ProjectValidationResult` has only `exists` and `is_active` and expressly carries no status? Remove or replace the impossible “project status” branch and state how `AuthorizedProjectContext.registry_status` is derived.",
+   "options": [
+    "Map `exists=false` to not found, `exists=true/is_active=true` to `active`, and `exists=true/is_active=false` to `archived`; there is no third validation status branch.",
+    "Obtain a status through another Registry operation before constructing the context.",
+    "Keep probing a nonexistent validation status and let an unclassified failure result."
+   ],
+   "default_guess": "Derive the closed status from `exists` and `is_active` as A5 specifies, with no extra Registry request.",
+   "witness": {
+    "initial": "An ordinary archived project validates with `exists=true` and `is_active=false`.",
+    "events": [
+     "`authorization_guard.authorize_staff_project_read` calls `validate_project_reference`.",
+     "The guard attempts to build `AuthorizedProjectContext`."
+    ],
+    "outcomes": [
+     "The guard derives `registry_status=archived` and admits the read.",
+     "The guard expects a status field that the validation result does not have and ends with an unclassified 500 or makes an extra context request."
+    ],
+    "observer": "A staff or viewer reading an archived project."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:registry_gateway.validate_project_reference",
+   "subject": "viewer_access.grant_viewer_project negative validation result",
+   "kind": "caller_callee_mismatch",
+   "text": "Access-management failures; `RegistryBoundaryError` carrying the validation's\nfailure kind for a project the Registry does not know or does not report\nactive, and for a failed Registry call; `ScopedNotFoundError` for an unknown\nor non-active viewer; `AuthorizationRejected` for an existing active grant.",
+   "question": "Which `RegistryFailureKind` must `grant_viewer_project` put in its caller-created boundary error when validation returns a negative result, given that `ProjectValidationResult` contains no failure kind?",
+   "options": [
+    "Raise `RegistryBoundaryError(kind=not_found)` when `exists=false` and `RegistryBoundaryError(kind=archived)` when `exists=true` and `is_active=false`.",
+    "Change the gateway to raise for negative HTTP-200 validation results instead of returning `ProjectValidationResult`.",
+    "Leave the caller to invent or recover a nonexistent “validation failure kind”."
+   ],
+   "default_guess": "The viewer grant maps the two negative result states to `not_found` and `archived`; the gateway continues returning HTTP-200 negative results.",
+   "witness": {
+    "initial": "A viewer is active and has no grant; Registry validation returns HTTP 200 with `exists=false`, `is_active=false`.",
+    "events": [
+     "`viewer_access.grant_viewer_project` receives the result.",
+     "The operation must refuse before opening its write transaction."
+    ],
+    "outcomes": [
+     "It raises `RegistryBoundaryError(kind=not_found)`, producing the specified 502.",
+     "It tries to copy a failure kind absent from the result and produces an unclassified 500 or an arbitrary kind."
+    ],
+    "observer": "The administrator making the grant and the route error mapper."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:registry_gateway.validate_project_reference",
+   "subject": "runtime_settings obligation to registry_gateway",
+   "kind": "missing_inter_module_input",
+   "text": "`module:runtime`, `module:staff_bootstrap_cli`, `module:registry_gateway`\nfor the Registry URL (owner 2026-11-09, A30), and `module:binary_storage` at\neach binary read for the storage root and read bound (owner 2026-11-09, A14,\nA30).",
+   "question": "Must `load_runtime_settings` supply both `registry_base_url` and `registry_service_token` to `registry_gateway` on every Registry call? The caller passage still promises only the URL although the changed gateway requires the token and A30 forbids reading it elsewhere.",
+   "options": [
+    "State that `registry_gateway` calls `load_runtime_settings` at each Registry call and consumes both the Registry URL and service token.",
+    "Capture the token elsewhere or at startup while continuing to reload only the URL.",
+    "Let the gateway read the token directly from the environment."
+   ],
+   "default_guess": "The gateway obtains both URL and token from the `RuntimeSettings` returned at each call; it never reads the environment directly.",
+   "witness": {
+    "initial": "The service started with token T1; the process environment later contains token T2 before a Registry call.",
+    "events": [
+     "`registry_gateway.validate_project_reference` calls `load_runtime_settings`.",
+     "The gateway sends its bearer credential."
+    ],
+    "outcomes": [
+     "It uses T2 from the returned `RuntimeSettings`, consistently with the per-call settings boundary.",
+     "It uses captured T1 or directly rereads the environment through an undeclared second path."
+    ],
+    "observer": "The Registry receiving the bearer credential and configuration-path verification."
+   }
+  }
+ ]
+}

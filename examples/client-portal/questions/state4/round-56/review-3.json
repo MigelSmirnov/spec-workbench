@@ -1,0 +1,86 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "RuntimeSettings delivery to registry_gateway",
+   "kind": "contradictory boundary",
+   "text": "“module:runtime_settings owns reading the environment, at start and again whenever a module calls it (the Registry gateway at each Registry call, A30)” and “Crossing models: `RuntimeSettings` from settings to runtime and guard”",
+   "question": "Does `registry_gateway` receive a fresh `RuntimeSettings` from `load_runtime_settings` on every Registry call, or is it configured once through another owner?",
+   "options": [
+    "`registry_gateway` calls `load_runtime_settings` for every call and receives `RuntimeSettings`",
+    "`runtime` injects the startup `RuntimeSettings` into `registry_gateway`",
+    "another module passes only the Registry URL and service token"
+   ],
+   "default_guess": "Have `registry_gateway` call `load_runtime_settings` on every Registry call, and add it to the stated `RuntimeSettings` crossings.",
+   "witness": {
+    "initial": "The service started with Registry URL U1 and service token T1; afterward the environment contains U2 and T2.",
+    "events": [
+     "A producer asks `api` to import a snapshot.",
+     "`authorization_guard` requires Registry validation.",
+     "`registry_gateway` prepares the Registry v2 POST."
+    ],
+    "outcomes": [
+     "The gateway reloads `RuntimeSettings` and sends the request to U2 with T2.",
+     "The gateway uses startup settings and sends the request to U1 with T1."
+    ],
+    "observer": "The Registry and the producer, if the two endpoint/token pairs yield different validation results."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "post-start Registry configuration reload failure",
+   "kind": "missing failure outcome",
+   "text": "“module:runtime_settings owns reading the environment, at start and again whenever a module calls it (the Registry gateway at each Registry call, A30)”",
+   "question": "After a successful start, what declared failure is produced if a later Registry call reloads settings and `REGISTRY_BASE_URL` or `REGISTRY_SERVICE_TOKEN` is then missing, empty or otherwise rejected?",
+   "options": [
+    "translate it to a Registry boundary failure and the route's Registry-failure response",
+    "raise an invalid-configuration/internal failure",
+    "continue using the last successfully loaded settings",
+    "terminate or make the service unready"
+   ],
+   "default_guess": "Treat the reload failure as a Registry boundary failure for that call, without changing product state or exposing configuration.",
+   "witness": {
+    "initial": "The service starts successfully with a valid Registry URL and token, then the token is removed from the environment.",
+    "events": [
+     "A producer submits an otherwise authorized snapshot import.",
+     "`registry_gateway` calls `load_runtime_settings` before validation.",
+     "`load_runtime_settings` rejects the now-missing token."
+    ],
+    "outcomes": [
+     "The producer receives the declared Registry failure response and nothing is recorded.",
+     "The producer receives an undeclared configuration/internal error, or the call succeeds using cached settings."
+    ],
+    "observer": "The producer and service operator."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "Registry v2 HTTP 404 during snapshot-import authorization",
+   "kind": "ambiguous error mapping",
+   "text": "“Access refusals of step 2: unknown or ungranted project 404, refused capability 403, archived project 409, Registry failure 502”",
+   "question": "When Registry v2 answers the validation POST with HTTP 404 and the gateway classifies it as `RegistryFailureKind.not_found`, is the import route's outcome the unknown-project 404 or the Registry-failure 502?",
+   "options": [
+    "map `RegistryFailureKind.not_found` to the scoped unknown-project 404",
+    "treat every non-value gateway failure, including `not_found`, as Registry failure 502",
+    "distinguish Registry HTTP 404 from an HTTP 200 validation result with `exists=false`"
+   ],
+   "default_guess": "Distinguish them: HTTP 200 with `exists=false` becomes unknown-project 404, while Registry's non-200 refusal remains a Registry failure 502.",
+   "witness": {
+    "initial": "A producer has a valid active credential and applicable scope; Registry v2 has no project for the submitted `project_id`.",
+    "events": [
+     "The producer submits a snapshot publication.",
+     "The route reaches `authorize_snapshot_import`.",
+     "`registry_gateway` sends `validate_project_reference`; Registry answers HTTP 404 with code `not_found`."
+    ],
+    "outcomes": [
+     "The route answers unknown project with HTTP 404.",
+     "The route answers Registry failure with HTTP 502."
+    ],
+    "observer": "The producer."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"RuntimeSettings delivery to registry_gateway\",\"kind\":\"contradictory boundary\",\"text\":\"“module:runtime_settings owns reading the environment, at start and again whenever a module calls it (the Registry gateway at each Registry call, A30)” and “Crossing models: `RuntimeSettings` from settings to runtime and guard”\",\"question\":\"Does `registry_gateway` receive a fresh `RuntimeSettings` from `load_runtime_settings` on every Registry call, or is it configured once through another owner?\",\"options\":[\"`registry_gateway` calls `load_runtime_settings` for every call and receives `RuntimeSettings`\",\"`runtime` injects the startup `RuntimeSettings` into `registry_gateway`\",\"another module passes only the Registry URL and service token\"],\"default_guess\":\"Have `registry_gateway` call `load_runtime_settings` on every Registry call, and add it to the stated `RuntimeSettings` crossings.\",\"witness\":{\"initial\":\"The service started with Registry URL U1 and service token T1; afterward the environment contains U2 and T2.\",\"events\":[\"A producer asks `api` to import a snapshot.\",\"`authorization_guard` requires Registry validation.\",\"`registry_gateway` prepares the Registry v2 POST.\"],\"outcomes\":[\"The gateway reloads `RuntimeSettings` and sends the request to U2 with T2.\",\"The gateway uses startup settings and sends the request to U1 with T1.\"],\"observer\":\"The Registry and the producer, if the two endpoint/token pairs yield different validation results.\"}},{\"unit\":\"context\",\"subject\":\"post-start Registry configuration reload failure\",\"kind\":\"missing failure outcome\",\"text\":\"“module:runtime_settings owns reading the environment, at start and again whenever a module calls it (the Registry gateway at each Registry call, A30)”\",\"question\":\"After a successful start, what declared failure is produced if a later Registry call reloads settings and `REGISTRY_BASE_URL` or `REGISTRY_SERVICE_TOKEN` is then missing, empty or otherwise rejected?\",\"options\":[\"translate it to a Registry boundary failure and the route's Registry-failure response\",\"raise an invalid-configuration/internal failure\",\"continue using the last successfully loaded settings\",\"terminate or make the service unready\"],\"default_guess\":\"Treat the reload failure as a Registry boundary failure for that call, without changing product state or exposing configuration.\",\"witness\":{\"initial\":\"The service starts successfully with a valid Registry URL and token, then the token is removed from the environment.\",\"events\":[\"A producer submits an otherwise authorized snapshot import.\",\"`registry_gateway` calls `load_runtime_settings` before validation.\",\"`load_runtime_settings` rejects the now-missing token.\"],\"outcomes\":[\"The producer receives the declared Registry failure response and nothing is recorded.\",\"The producer receives an undeclared configuration/internal error, or the call succeeds using cached settings.\"],\"observer\":\"The producer and service operator.\"}},{\"unit\":\"context\",\"subject\":\"Registry v2 HTTP 404 during snapshot-import authorization\",\"kind\":\"ambiguous error mapping\",\"text\":\"“Access refusals of step 2: unknown or ungranted project 404, refused capability 403, archived project 409, Registry failure 502”\",\"question\":\"When Registry v2 answers the validation POST with HTTP 404 and the gateway classifies it as `RegistryFailureKind.not_found`, is the import route's outcome the unknown-project 404 or the Registry-failure 502?\",\"options\":[\"map `RegistryFailureKind.not_found` to the scoped unknown-project 404\",\"treat every non-value gateway failure, including `not_found`, as Registry failure 502\",\"distinguish Registry HTTP 404 from an HTTP 200 validation result with `exists=false`\"],\"default_guess\":\"Distinguish them: HTTP 200 with `exists=false` becomes unknown-project 404, while Registry's non-200 refusal remains a Registry failure 502.\",\"witness\":{\"initial\":\"A producer has a valid active credential and applicable scope; Registry v2 has no project for the submitted `project_id`.\",\"events\":[\"The producer submits a snapshot publication.\",\"The route reaches `authorize_snapshot_import`.\",\"`registry_gateway` sends `validate_project_reference`; Registry answers HTTP 404 with code `not_found`.\"],\"outcomes\":[\"The route answers unknown project with HTTP 404.\",\"The route answers Registry failure with HTTP 502.\"],\"observer\":\"The producer.\"}}]}",
+ "set_aside": []
+}
