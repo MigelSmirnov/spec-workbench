@@ -1,0 +1,181 @@
+{
+ "open_points": [
+  {
+   "subject": "00_product.md:Decisions — removed administrator project-list operation",
+   "kind": "undefined failure",
+   "text": "The administrators' project-list operation (`GET /admin/projects`) is removed.",
+   "question": "What observable response must the portal give when an existing client calls the removed route, and is any compatibility or replacement response required?",
+   "options": [
+    "The route is absent and returns the ordinary concealed 404",
+    "Return 410 Gone",
+    "Keep a compatibility response explaining that project IDs must come from Cabinet"
+   ],
+   "default_guess": "Remove the route entirely and return the portal's ordinary 404 response.",
+   "witness": {
+    "initial": "An administrator or old client still knows `GET /admin/projects`.",
+    "events": [
+     "The authenticated administrator sends `GET /admin/projects` after the change is deployed."
+    ],
+    "outcomes": [
+     "The portal answers 404 exactly as for an unknown route.",
+     "The portal answers 410 or a migration response identifying the removed operation."
+    ],
+    "observer": "The administrator or API client"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions — Registry result for an anonymised project",
+   "kind": "boundary ambiguity",
+   "text": "answers its context without name or address",
+   "question": "Does `read_project_context` return a successful redacted context that the portal converts to unavailable, or does the Registry return its not-found refusal for an anonymised project?",
+   "options": [
+    "Successful archived context with name and address absent, mapped by the portal to unavailable",
+    "Registry not-found response",
+    "A distinct anonymised-project response"
+   ],
+   "default_guess": "Treat a successful archived context lacking name and address as an anonymised project and map it to context unavailable inside the portal.",
+   "witness": {
+    "initial": "Project P has been anonymised in Registry.",
+    "events": [
+     "The portal calls `read_project_context` for P."
+    ],
+    "outcomes": [
+     "Registry returns a successful redacted context and the portal performs the not-found mapping.",
+     "Registry itself returns the external not-found response."
+    ],
+    "observer": "The portal's Registry adapter and operational diagnostics"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions — classification of reads needing project context",
+   "kind": "unnamed scope",
+   "text": "A read that needs its context",
+   "question": "Exactly which portal read operations need Registry context, and which project-owned reads remain available from portal records when the context is not found?",
+   "options": [
+    "Only the project overview and viewer project list need context",
+    "Every project-scoped read needs context",
+    "A named operation-by-operation subset needs context"
+   ],
+   "default_guess": "Limit context-dependent behavior to the overview and viewer project list; continue authorized reads of locally stored project records under R0-24.",
+   "witness": {
+    "initial": "An anonymised project still has a viewer grant and stored expense records.",
+    "events": [
+     "The viewer retained the project ID before anonymisation.",
+     "The viewer directly requests the project's expense list."
+    ],
+    "outcomes": [
+     "The expense records are returned because that read uses only portal records.",
+     "The read is suppressed or fails because every project-scoped read requires Registry context."
+    ],
+    "observer": "The viewer"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions — unavailable project overview",
+   "kind": "undefined output",
+   "text": "the project overview marks the project context unavailable",
+   "question": "What is the concrete API result for this overview: its status, unavailable marker, retained fields, and whether locally stored project data is still included?",
+   "options": [
+    "Return a successful partial overview with an explicit context-unavailable marker",
+    "Return the normal not-found response",
+    "Return a dependency-unavailable error"
+   ],
+   "default_guess": "Return 200 with an explicit context-unavailable state, no Registry name or address, and any otherwise-authorized locally stored overview data.",
+   "witness": {
+    "initial": "An authorized staff member requests the overview of an anonymised project with portal records.",
+    "events": [
+     "Registry context is treated as not found.",
+     "The portal constructs the overview response."
+    ],
+    "outcomes": [
+     "The portal returns a partial successful overview containing local data and an unavailable marker.",
+     "The portal returns an error or concealed not-found response with no overview data."
+    ],
+    "observer": "The staff member"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions — viewer list during Registry failure",
+   "kind": "undefined failure output",
+   "text": "a viewer's project list leaves the project out",
+   "question": "When one or all Registry context calls fail, must the viewer-list operation return a successful partial or empty list, fail the whole request, or expose an indication that projects were omitted?",
+   "options": [
+    "Return 200 with failed projects silently omitted",
+    "Return 200 with omission or partial-results metadata",
+    "Fail the complete list request"
+   ],
+   "default_guess": "Return a successful list with each failed project omitted and an explicit partial-results indication so an outage is not mistaken for revoked access.",
+   "witness": {
+    "initial": "A viewer has grants to two projects, and Registry is temporarily unavailable for one of them.",
+    "events": [
+     "The viewer requests the project list.",
+     "The portal cannot read one project's context."
+    ],
+    "outcomes": [
+     "The portal returns the other project in a successful partial list.",
+     "The portal fails the entire request or returns both grants with an unavailable marker."
+    ],
+    "observer": "The viewer"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions — revocation after project anonymisation",
+   "kind": "missing action path",
+   "text": "a revocation consults no Registry and stays possible",
+   "question": "How does an administrator identify and invoke the revocation after the global project list is removed and the anonymised project is omitted from viewer discovery?",
+   "options": [
+    "List portal-held grants and assignments by principal and revoke by their IDs",
+    "Enter the remembered project ID manually",
+    "Use retained local project records to discover revocable access"
+   ],
+   "default_guess": "Provide administrator access-record listings by principal with stable grant or assignment IDs, without exposing a Registry project catalogue.",
+   "witness": {
+    "initial": "Project P is anonymised; a viewer still has a grant to P; no administrator project-list route exists.",
+    "events": [
+     "An administrator decides to revoke the viewer's grant.",
+     "The administrator searches the portal for the revocable access record."
+    ],
+    "outcomes": [
+     "The grant is discoverable by viewer or grant ID and can be revoked.",
+     "Revocation exists only if the administrator already knows and manually supplies P's identifier."
+    ],
+    "observer": "The administrator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions — portal records of an anonymised project",
+   "kind": "deferred decision",
+   "text": "What becomes of the portal's own records of such a project is Q33's.",
+   "question": "What must happen to the portal's project records, binaries, grants, assignments, import results and audit records after Registry anonymises the project, including their retention, readability and deletion rules?",
+   "options": [
+    "Retain and freeze all portal records while preserving authorized reads",
+    "Immediately delete or irreversibly anonymise project-linked records",
+    "Retain selected compliance records and purge or anonymise the rest",
+    "Make records inaccessible now and decide later whether to purge them"
+   ],
+   "default_guess": "Retain and freeze records, preserve required audit history and revocation capability, and allow only the reads explicitly permitted for archived projects until a concrete retention policy is decided.",
+   "witness": {
+    "initial": "Project P has expenses, documents, photos, grants, assignments, import results and audit records in the portal.",
+    "events": [
+     "Registry anonymises P.",
+     "An authorized principal later requests a stored record for P."
+    ],
+    "outcomes": [
+     "The portal retained the record and returns it under archived-project read rules.",
+     "The portal deleted, anonymised or made the record inaccessible."
+    ],
+    "observer": "The authorized principal, administrator and auditor"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"00_product.md:Decisions — removed administrator project-list operation\",\"kind\":\"undefined failure\",\"text\":\"The administrators' project-list operation (`GET /admin/projects`) is removed.\",\"question\":\"What observable response must the portal give when an existing client calls the removed route, and is any compatibility or replacement response required?\",\"options\":[\"The route is absent and returns the ordinary concealed 404\",\"Return 410 Gone\",\"Keep a compatibility response explaining that project IDs must come from Cabinet\"],\"default_guess\":\"Remove the route entirely and return the portal's ordinary 404 response.\",\"witness\":{\"initial\":\"An administrator or old client still knows `GET /admin/projects`.\",\"events\":[\"The authenticated administrator sends `GET /admin/projects` after the change is deployed.\"],\"outcomes\":[\"The portal answers 404 exactly as for an unknown route.\",\"The portal answers 410 or a migration response identifying the removed operation.\"],\"observer\":\"The administrator or API client\"}},{\"subject\":\"00_product.md:Decisions — Registry result for an anonymised project\",\"kind\":\"boundary ambiguity\",\"text\":\"answers its context without name or address\",\"question\":\"Does `read_project_context` return a successful redacted context that the portal converts to unavailable, or does the Registry return its not-found refusal for an anonymised project?\",\"options\":[\"Successful archived context with name and address absent, mapped by the portal to unavailable\",\"Registry not-found response\",\"A distinct anonymised-project response\"],\"default_guess\":\"Treat a successful archived context lacking name and address as an anonymised project and map it to context unavailable inside the portal.\",\"witness\":{\"initial\":\"Project P has been anonymised in Registry.\",\"events\":[\"The portal calls `read_project_context` for P.\"],\"outcomes\":[\"Registry returns a successful redacted context and the portal performs the not-found mapping.\",\"Registry itself returns the external not-found response.\"],\"observer\":\"The portal's Registry adapter and operational diagnostics\"}},{\"subject\":\"00_product.md:Decisions — classification of reads needing project context\",\"kind\":\"unnamed scope\",\"text\":\"A read that needs its context\",\"question\":\"Exactly which portal read operations need Registry context, and which project-owned reads remain available from portal records when the context is not found?\",\"options\":[\"Only the project overview and viewer project list need context\",\"Every project-scoped read needs context\",\"A named operation-by-operation subset needs context\"],\"default_guess\":\"Limit context-dependent behavior to the overview and viewer project list; continue authorized reads of locally stored project records under R0-24.\",\"witness\":{\"initial\":\"An anonymised project still has a viewer grant and stored expense records.\",\"events\":[\"The viewer retained the project ID before anonymisation.\",\"The viewer directly requests the project's expense list.\"],\"outcomes\":[\"The expense records are returned because that read uses only portal records.\",\"The read is suppressed or fails because every project-scoped read requires Registry context.\"],\"observer\":\"The viewer\"}},{\"subject\":\"00_product.md:Decisions — unavailable project overview\",\"kind\":\"undefined output\",\"text\":\"the project overview marks the project context unavailable\",\"question\":\"What is the concrete API result for this overview: its status, unavailable marker, retained fields, and whether locally stored project data is still included?\",\"options\":[\"Return a successful partial overview with an explicit context-unavailable marker\",\"Return the normal not-found response\",\"Return a dependency-unavailable error\"],\"default_guess\":\"Return 200 with an explicit context-unavailable state, no Registry name or address, and any otherwise-authorized locally stored overview data.\",\"witness\":{\"initial\":\"An authorized staff member requests the overview of an anonymised project with portal records.\",\"events\":[\"Registry context is treated as not found.\",\"The portal constructs the overview response.\"],\"outcomes\":[\"The portal returns a partial successful overview containing local data and an unavailable marker.\",\"The portal returns an error or concealed not-found response with no overview data.\"],\"observer\":\"The staff member\"}},{\"subject\":\"00_product.md:Decisions — viewer list during Registry failure\",\"kind\":\"undefined failure output\",\"text\":\"a viewer's project list leaves the project out\",\"question\":\"When one or all Registry context calls fail, must the viewer-list operation return a successful partial or empty list, fail the whole request, or expose an indication that projects were omitted?\",\"options\":[\"Return 200 with failed projects silently omitted\",\"Return 200 with omission or partial-results metadata\",\"Fail the complete list request\"],\"default_guess\":\"Return a successful list with each failed project omitted and an explicit partial-results indication so an outage is not mistaken for revoked access.\",\"witness\":{\"initial\":\"A viewer has grants to two projects, and Registry is temporarily unavailable for one of them.\",\"events\":[\"The viewer requests the project list.\",\"The portal cannot read one project's context.\"],\"outcomes\":[\"The portal returns the other project in a successful partial list.\",\"The portal fails the entire request or returns both grants with an unavailable marker.\"],\"observer\":\"The viewer\"}},{\"subject\":\"00_product.md:Decisions — revocation after project anonymisation\",\"kind\":\"missing action path\",\"text\":\"a revocation consults no Registry and stays possible\",\"question\":\"How does an administrator identify and invoke the revocation after the global project list is removed and the anonymised project is omitted from viewer discovery?\",\"options\":[\"List portal-held grants and assignments by principal and revoke by their IDs\",\"Enter the remembered project ID manually\",\"Use retained local project records to discover revocable access\"],\"default_guess\":\"Provide administrator access-record listings by principal with stable grant or assignment IDs, without exposing a Registry project catalogue.\",\"witness\":{\"initial\":\"Project P is anonymised; a viewer still has a grant to P; no administrator project-list route exists.\",\"events\":[\"An administrator decides to revoke the viewer's grant.\",\"The administrator searches the portal for the revocable access record.\"],\"outcomes\":[\"The grant is discoverable by viewer or grant ID and can be revoked.\",\"Revocation exists only if the administrator already knows and manually supplies P's identifier.\"],\"observer\":\"The administrator\"}},{\"subject\":\"00_product.md:Decisions — portal records of an anonymised project\",\"kind\":\"deferred decision\",\"text\":\"What becomes of the portal's own records of such a project is Q33's.\",\"question\":\"What must happen to the portal's project records, binaries, grants, assignments, import results and audit records after Registry anonymises the project, including their retention, readability and deletion rules?\",\"options\":[\"Retain and freeze all portal records while preserving authorized reads\",\"Immediately delete or irreversibly anonymise project-linked records\",\"Retain selected compliance records and purge or anonymise the rest\",\"Make records inaccessible now and decide later whether to purge them\"],\"default_guess\":\"Retain and freeze records, preserve required audit history and revocation capability, and allow only the reads explicitly permitted for archived projects until a concrete retention policy is decided.\",\"witness\":{\"initial\":\"Project P has expenses, documents, photos, grants, assignments, import results and audit records in the portal.\",\"events\":[\"Registry anonymises P.\",\"An authorized principal later requests a stored record for P.\"],\"outcomes\":[\"The portal retained the record and returns it under archived-project read rules.\",\"The portal deleted, anonymised or made the record inaccessible.\"],\"observer\":\"The authorized principal, administrator and auditor\"}}]}",
+ "set_aside": []
+}
