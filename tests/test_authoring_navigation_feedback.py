@@ -89,6 +89,13 @@ def test_late_step_uses_current_review_and_admission(tmp_path, monkeypatch):
         return nxt._late_step(sequence, case, str(case), {"phase": "state8_assembly"})
     step = route()
     assert step["phase"] == "stage8_1_module_review"
+    # A closed ledger whose hashes only moved is refreshed, not re-sliced by hand.
+    assert step["action"]["tool"] == "tools/design_module_review.py"
+    assert step["action"]["args"] == ["refresh", str(case)]
+    assert "owner" in step["reason"]
+    monkeypatch.setattr(service, "_review_check", lambda p: AdmissionCheck(
+        "FA002", "BLOCK", "Not passed", {"not_passed": ["owner"], "changed_modules": []}))
+    step = route()
     assert step["action"]["args"] == [str(case), "--module", "owner", "--slice"]
     monkeypatch.setattr(service, "_review_check", lambda p: AdmissionCheck("FA002", "PASS", "Ready", {}))
     (case / "90_factory_target.json").write_text(json.dumps({

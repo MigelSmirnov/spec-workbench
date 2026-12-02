@@ -43,7 +43,20 @@ repaired at its earliest owning design state and propagated forward.
 python tools/design_module_review.py examples/<case> --list
 python tools/design_module_review.py examples/<case> --module durable_archive --slice --json
 python tools/design_module_review.py examples/<case> --module durable_archive --review
+python tools/design_module_review.py refresh examples/<case> [--check] [--json]
 ```
+
+`refresh` keeps `81_module_review_status.json` current after a spec change. It
+recomputes every module's `slice_sha256` (the hash FA002 compares), runs the
+structural review on the modules whose hash moved, and re-stamps their
+`slice_sha256` and `structural_review` counts. It writes nothing when any
+changed module has a block (exit 1), or when the ledger's modules differ from
+the assembled `module_order` (exit 2: a new module needs a review record, not a
+refresh). `--check` only reports, exiting 1 when a hash is stale. Review
+statuses and `semantic_evidence` are not touched: a refreshed hash is not a
+semantic verdict, and the State 7 rounds on the changed generated modules are
+recorded there by the author. `authoring.py next` names this command when the
+ledger is closed and only hashes are stale.
 
 A future MCP server should expose the same three operations directly. It must
 not rebuild slices, parse sources, or perform hidden semantic inference in the
