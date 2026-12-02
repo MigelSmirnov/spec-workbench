@@ -1573,7 +1573,7 @@ Values with confirmed defaults:
 
 ```text
 registry_endpoint_env_name            = REGISTRY_BASE_URL (required start-up variable since 2026-11-09)
-registry_token_env_name               = REGISTRY_SERVICE_TOKEN (required secret start-up variable since 2026-12-02)
+registry_credential_env_name          = REGISTRY_CREDENTIAL (required secret start-up variable since 2026-12-02)
 registry_timeout_seconds               = 5
 staff_session_ttl_hours                = 12
 viewer_session_ttl_days                = 30
@@ -1605,7 +1605,7 @@ URL stay the accepted gateway's (note `_registry_url`), carried to States
 6–7.
 
 The portal's Registry service token is read the same way (owner 2026-12-02,
-State 0 R0-26): `REGISTRY_SERVICE_TOKEN` is a required secret variable of the
+State 0 R0-26): `REGISTRY_CREDENTIAL` is a required secret variable of the
 start-up table, read into the `registry_service_token` field of
 `RuntimeSettings`; a missing, empty or whitespace-only value stops the start.
 The gateway presents it as a bearer credential on every Registry call, and
@@ -1695,7 +1695,7 @@ gone.
   start-up; a missing, empty or whitespace-only `REGISTRY_BASE_URL` stops
   it, while any other value is accepted at start whatever its form (A6
   refuses an unusable one at each call); a missing, empty or
-  whitespace-only `REGISTRY_SERVICE_TOKEN` stops it; and a complete valid
+  whitespace-only `REGISTRY_CREDENTIAL` stops it; and a complete valid
   environment starts.
 - Witnesses, the focused Factory verification checks that assert it: CFG-002 [witness: verification:runtime_settings_client_portal].
 - Witnesses, the focused Factory verification checks that assert it: CFG-001 [witness: verification:binary_storage_content_client_portal].
