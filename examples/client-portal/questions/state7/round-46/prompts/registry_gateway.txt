@@ -1,0 +1,166 @@
+Module: registry_gateway
+Target path: adapters/registry_gateway.py
+Target file: registry_gateway.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from __future__ import annotations
+from datetime import datetime
+from uuid import UUID
+from typing import Any
+
+from core.data_provider import REGISTRY_AUTHORIZATION_HEADER, REGISTRY_AUTHORIZATION_SCHEME, REGISTRY_CONTEXT_OPERATION, REGISTRY_NOT_FOUND_STATUS, REGISTRY_SUCCESS_STATUS, REGISTRY_TIMEOUT_SECONDS, REGISTRY_VALIDATE_OPERATION
+from core.models import ProjectContext, ProjectReference, ProjectValidationResult, RegistryFailureKind, RegistryProjectStatus, RuntimeSettings
+from runtime.settings import load_runtime_settings
+
+CONTRACTS (function signatures — follow exactly):
+def _registry_url() -> str
+def _translate_registry_failure(project_id: UUID, failure: RegistryFailureKind) -> RegistryBoundaryError
+def _validate_context_identity(requested_id: UUID, context: ProjectContext) -> ProjectContext
+def get_project_context(project_id: UUID) -> ProjectContext
+def validate_project_reference(project_id: UUID) -> ProjectValidationResult
+# RegistryBoundaryError
+def __init__(self, kind: RegistryFailureKind) -> None
+
+IMPORTED FUNCTION SIGNATURES (these come from the imports above):
+def load_runtime_settings() -> RuntimeSettings
+
+IMPORTED DATA ACCESS SIGNATURES (constants from the imports above — read them, never redefine them; their values are not part of this context):
+REGISTRY_AUTHORIZATION_HEADER: str
+REGISTRY_AUTHORIZATION_SCHEME: str
+REGISTRY_CONTEXT_OPERATION: str
+REGISTRY_NOT_FOUND_STATUS: int
+REGISTRY_SUCCESS_STATUS: int
+REGISTRY_TIMEOUT_SECONDS: int
+REGISTRY_VALIDATE_OPERATION: str
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- _registry_url: () -> str
+- _translate_registry_failure: (project_id: UUID, failure: RegistryFailureKind) -> RegistryBoundaryError
+- _validate_context_identity: (requested_id: UUID, context: ProjectContext) -> ProjectContext
+- get_project_context: (project_id: UUID) -> ProjectContext
+- validate_project_reference: (project_id: UUID) -> ProjectValidationResult
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+POLICIES ENFORCED BY FACTORY GATES ON THIS MODULE (spec rules, not code; a module that violates one is rejected):
+rules.exception_payload_policy (kind exception_policy; verification/exception_payload_check.py activates the exception payload check and binds the declared payload table):
+  message_is_data_channel: forbidden
+  payload:
+    - {"exception": "RegistryBoundaryError", "fields": [{"name": "kind", "type": "RegistryFailureKind"}]}
+    - {"exception": "SnapshotContentRejected", "fields": [{"name": "reason", "type": "ImportRejectReason"}]}
+rules.model_immutability_policy (kind model_policy; tools/code_invariant_gates.py refuses a generated assignment to a field of a model instance when instances are frozen):
+  assignment_to_argument_field: forbidden
+  derive_instead: compute the value where it is needed, or return it, rather than writing it back onto an input
+  forbidden:
+    - assigning to any field of an argument
+    - assigning to any field of a value read from a repository
+    - carrying a computed result to the caller through a mutated input
+  instances_are_frozen: true
+  replacement_shape: construct a new instance when a changed value must be carried
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+- RegistryBoundaryError: define locally with methods __init__
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- _registry_url: [VALIDATION_ERROR] MUST return the Registry deployment URL, the registry_base_url field of the RuntimeSettings that the imported load_runtime_settings returns when this function calls it, unchanged, so a Registry deployed under a path prefix keeps it; it MUST NOT read the process environment itself. A missing or empty URL never reaches this function, because load_runtime_settings refuses the service start for it, and this function MUST NOT catch, translate or repair a refusal of load_runtime_settings. Each of the following MUST raise RegistryBoundaryError carrying the TRANSPORT_ERROR member of = models.RegistryFailureKind, never a raw ValueError or other untyped error, and never a repaired URL: the URL is not a usable http or https base URL; it carries userinfo credentials, which are rejected rather than stripped, retained, or forwarded.
+- _translate_registry_failure: [BEHAVIOR] MUST translate each closed failure into its member of = models.RegistryFailureKind, so an invalid identifier gives its INVALID_UUID member, an unknown or anonymised project its NOT_FOUND member, an inactive project its ARCHIVED member, a timeout its TIMEOUT member, a transport failure its TRANSPORT_ERROR member, an answer whose HTTP status is the imported REGISTRY_NOT_FOUND_STATUS constant its NOT_FOUND member, any other non-success HTTP status its HTTP_ERROR member, an invalid body its SCHEMA_MISMATCH member and a context for another project its IDENTITY_MISMATCH member, and MUST NOT fall back to cached, client-supplied, or fabricated context.
+- _validate_context_identity: [VALIDATION_ERROR] MUST reject schema/identity mismatch unless the project_id of the project of the context equals requested_id.
+- get_project_context: [PROVENANCE] MUST fetch the live typed Registry context with exactly one HTTP POST made as validate_project_reference makes its own, the operation member of the body being the imported REGISTRY_CONTEXT_OPERATION constant; it MUST accept active or archived status for reads and MUST NOT persist the context or treat it as portal-owned current truth.
+- get_project_context: [VALIDATION_ERROR] MUST, on an answer whose HTTP status is the imported REGISTRY_SUCCESS_STATUS constant, decode the flat body. A body whose only members are project_id and status is the answer for a project the Registry anonymised and MUST raise RegistryBoundaryError carrying the NOT_FOUND member of = models.RegistryFailureKind. Otherwise it MUST build the ProjectContext whose project is the ProjectReference of the body's project_id, display_name and status members, and whose address, customer_ref (null read as None), created_at and registry_updated_at are the body's members of those names, raise RegistryBoundaryError carrying the SCHEMA_MISMATCH member for a body that does not decode so, and then check the identity through _validate_context_identity. Other HTTP statuses, timeouts and transport failures MUST be classified as validate_project_reference classifies them.
+- get_project_context: [RETURN_SHAPE] MUST return the exact live ProjectContext whose project identifier matches project_id or raise RegistryBoundaryError; it MUST never return None.
+- get_project_context: [DEPENDENCY_BOUNDARY] MUST reach the Registry over a real http request built from the resolved endpoint, and MUST NOT satisfy its contract by raising a transport failure unconditionally. For a usable configured endpoint, raising the TRANSPORT_ERROR member of = models.RegistryFailureKind without having attempted a request is forbidden (the configuration failures _registry_url names raise it before any request): it type-checks, it matches every failure clause these notes state, and it silently removes the Registry integration from the product. Each function returns decoded typed data on a successful response and raises RegistryBoundaryError only for an outcome it actually observed.
+- get_project_context: [SECURITY_BOUNDARY] MUST NOT put the service token into a log line, an exception message or a RegistryBoundaryError.
+- validate_project_reference: [PROVENANCE] MUST make exactly one HTTP POST to the URL _registry_url returns, with a request timeout of the imported REGISTRY_TIMEOUT_SECONDS constant in seconds, no query parameters, the registry_service_token field of the RuntimeSettings that the imported load_runtime_settings returns presented as an HTTP bearer credential (RFC 6750) in the header the imported REGISTRY_AUTHORIZATION_HEADER constant names, under the scheme the imported REGISTRY_AUTHORIZATION_SCHEME constant names, and a JSON body of exactly two members: operation, the imported REGISTRY_VALIDATE_OPERATION constant, and inputs, an object whose only member project_id is that project_id as a string. It MUST never create a project_id or access Registry storage directly.
+- validate_project_reference: [VALIDATION_ERROR] MUST, on an answer whose HTTP status is the imported REGISTRY_SUCCESS_STATUS constant, return a ProjectValidationResult whose exists is the boolean exists member of the body and whose is_active is its boolean active member, without reading its reason member, and raise RegistryBoundaryError carrying the SCHEMA_MISMATCH member of = models.RegistryFailureKind when the body does not decode or either member is absent or not a boolean. Any other HTTP status MUST raise RegistryBoundaryError carrying its NOT_FOUND member for the imported REGISTRY_NOT_FOUND_STATUS constant and its HTTP_ERROR member otherwise; a timeout gives its TIMEOUT member and any other failure to obtain an answer its TRANSPORT_ERROR member. The answer names no project and is not compared with project_id.
+- validate_project_reference: [DEPENDENCY_BOUNDARY] MUST reach the Registry over a real http request built from the resolved endpoint, and MUST NOT satisfy its contract by raising a transport failure unconditionally. For a usable configured endpoint, raising the TRANSPORT_ERROR member of = models.RegistryFailureKind without having attempted a request is forbidden (the configuration failures _registry_url names raise it before any request): it type-checks, it matches every failure clause these notes state, and it silently removes the Registry integration from the product. Each function returns decoded typed data on a successful response and raises RegistryBoundaryError only for an outcome it actually observed.
+- validate_project_reference: [SECURITY_BOUNDARY] MUST NOT put the service token into a log line, an exception message or a RegistryBoundaryError.
+- RegistryBoundaryError.__init__: [FIELD_ASSIGNMENT] MUST expose exactly the supplied RegistryFailureKind as kind and no raw HTTP body or transport exception.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- RegistryFailureKind: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not core.models imports.
+Only import runtime model symbols from core.models when they are explicitly listed in IMPORTS.
+- models.RegistryFailureKind: runtime model schema omitted from non-model prompt; exported from core.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from core.models. Use the listed enum member names and model fields exactly.
+- ProjectContext fields (exact, no others exist): address: str, created_at: datetime, customer_ref: str | None, project: ProjectReference, registry_updated_at: datetime
+- ProjectReference fields (exact, no others exist): display_name: str, project_id: UUID, status: str
+- ProjectValidationResult fields (exact, no others exist): exists: bool, is_active: bool
+- RegistryFailureKind enum members: ARCHIVED='archived', HTTP_ERROR='http_error', IDENTITY_MISMATCH='identity_mismatch', INVALID_UUID='invalid_uuid', NOT_FOUND='not_found', SCHEMA_MISMATCH='schema_mismatch', TIMEOUT='timeout', TRANSPORT_ERROR='transport_error'
+- RegistryProjectStatus enum members: ACTIVE='active', ARCHIVED='archived'
+- RuntimeSettings fields (exact, no others exist): allowed_origins: list[str], binary_max_read_bytes: int, binary_storage_root: str, database_url: str, environment: RuntimeEnvironment, max_binary_response_bytes: int, max_request_body_bytes: int, production_logging: bool, public_origin: str, registry_base_url: str, registry_service_token: str, trusted_hosts: list[str], viewer_entry_rate_limit_attempts: int, viewer_entry_rate_limit_window_seconds: int
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+- RegistryBoundaryError: subclass Exception and implement the contracted methods listed under OWNED CLASSES REQUIRED
+
+FUNCTION ORDER (define in this order):
+_registry_url, _translate_registry_failure, _validate_context_identity, get_project_context, validate_project_reference
+
+MODELS CONTEXT:
+Runtime models live in core.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete registry_gateway.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in core.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and core.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.
