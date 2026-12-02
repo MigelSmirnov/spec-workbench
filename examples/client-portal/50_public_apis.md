@@ -837,49 +837,6 @@ A driver failure propagates to the connection owner.
 
 Creates the tables when absent; never drops, alters or repopulates.
 
-## `public_op:registry_gateway.list_active_projects`
-
-### Owner
-
-`module:registry_gateway`. Return the Registry's active projects for administrator project discovery.
-
-### Callers
-
-`module:api`.
-
-### Inputs
-
-None.
-
-### Outputs
-
-The typed active `ProjectReference` list, by `project_id` ascending
-(A15), whatever the upstream order.
-
-### Observable effect
-
-One Registry request to the active-project path `projects/active`, the
-data-provider constants `REGISTRY_PROJECTS_PATH` and
-`REGISTRY_ACTIVE_SEGMENT` joined (owner 2026-11-08, Q12), with no query
-parameters, under the Registry timeout (`REGISTRY_TIMEOUT_SECONDS`).
-
-### Enforces
-
-A6, A15, R0-08; A30 for the endpoint, the `registry_base_url` field of the
-`RuntimeSettings` that `runtime_settings.load_runtime_settings` returns
-(owner 2026-11-09). The request
-names the active-project path (Q12, A6, A30); decoding still keeps only
-references whose status is `active`, with no query-parameter filter.
-
-### Errors
-
-`RegistryBoundaryError` with its `RegistryFailureKind` for timeout, transport,
-HTTP, schema or identity failure (A6: the `RegistryFailureKind` member naming the failure).
-
-### State impact
-
-None in the portal.
-
 ## `public_op:registry_gateway.validate_project_reference`
 
 ### Owner
@@ -896,13 +853,16 @@ A `project_id`.
 
 ### Outputs
 
-`ProjectValidationResult` decoded from the response, whose identity is the
-requested one.
+`ProjectValidationResult` decoded from the response: `exists` and
+`is_active` (State 1 M17); the answer names no project and is not compared
+with the requested one.
 
 ### Observable effect
 
-One Registry request to the project's validate path (data-provider constants
-`REGISTRY_PROJECTS_PATH` and `REGISTRY_VALIDATE_SEGMENT`).
+One Registry `POST` to the configured endpoint naming the operation
+`REGISTRY_VALIDATE_OPERATION` with the `project_id`, the portal's service
+token as a bearer credential, under the Registry timeout
+(`REGISTRY_TIMEOUT_SECONDS`; State 1 M17, A30).
 
 ### Enforces
 
@@ -911,8 +871,8 @@ storage; the lifecycle decision is its caller's (A5).
 
 ### Errors
 
-`RegistryBoundaryError` for timeout, transport, HTTP, schema or identity
-failure.
+`RegistryBoundaryError` for timeout, transport, HTTP or schema failure, a
+404 refusal as `not_found` (A6).
 
 ### State impact
 
@@ -934,17 +894,21 @@ A `project_id`.
 
 ### Outputs
 
-The live `ProjectContext` whose `project.project_id` is the requested one;
-never `None`. Active and archived projects are both accepted.
+The live `ProjectContext` whose `project.project_id` is the requested one,
+built from the flat Registry v2 answer (State 1 M17); never `None`. Active
+and archived projects are both accepted; an anonymised project's answer is
+`not_found` (A6, R0-26).
 
 ### Observable effect
 
-One Registry request to the project's context path (data-provider constants
-`REGISTRY_PROJECTS_PATH` and `REGISTRY_CONTEXT_SEGMENT`).
+One Registry `POST` to the configured endpoint naming the operation
+`REGISTRY_CONTEXT_OPERATION` with the `project_id`, the portal's service
+token as a bearer credential, under the Registry timeout
+(`REGISTRY_TIMEOUT_SECONDS`; State 1 M17, A30).
 
 ### Enforces
 
-A6, A15: the context is shown, never persisted or treated as portal-owned
+A6, A5: the context is shown, never persisted or treated as portal-owned
 truth.
 
 ### Errors
