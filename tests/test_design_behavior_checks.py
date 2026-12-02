@@ -1,0 +1,149 @@
+import json
+
+import pytest
+
+import design_behavior_checks as bc
+
+MODELS = {
+    "Facts": {"identity": "value", "fields": {"name": "str"}},
+    "Kind": {"kind": "enum", "values": ["a", "b"]},
+    "Store": {"kind": "interface"},
+}
+
+CONTRACTS = {
+    "read_text": "(text: str | None) -> str | None",
+    "kind_of": "(facts: Facts, kind: Kind) -> bool",
+    "mint": "() -> str",
+    "list_rows": "(store: Store, project_id: str) -> tuple[Facts, ...]",
+    "check_forms": "(values: tuple[Facts, ...]) -> bool",
+    "write": "(facts: Facts) -> None",
+    "Store.read": "(self) -> Facts",
+    "Facts.label": "(self) -> str",
+}
+
+
+@pytest.fixture
+def case(tmp_path, monkeypatch):
+    sections = {"determinism": {}, "properties": {}}
+
+    def write(determinism=None, properties=None, excluded=None):
+        sections["determinism"] = determinism or {}
+        sections["properties"] = properties or {}
+        if excluded is not None:
+            (tmp_path / bc.CLOSURE_FILE).write_text(
+                json.dumps({"schema_version": bc.SCHEMA, "excluded": excluded}), encoding="utf-8"
+            )
+        return tmp_path
+
+    monkeypatch.setattr(bc, "projected_spec", lambda project: {"contracts": CONTRACTS, "models": MODELS})
+    monkeypatch.setattr(bc.design_stage6_data, "load", lambda project: {"sections": sections})
+    return write
+
+
+def codes(report):
+    return sorted(item["code"] for item in report["findings"])
+
+
+def test_candidates_are_the_functions_the_factory_can_call():
+    assert bc.candidate("read_text", CONTRACTS["read_text"], MODELS)[0]
+    assert bc.candidate("kind_of", CONTRACTS["kind_of"], MODELS)[0]
+    assert bc.candidate("mint", CONTRACTS["mint"], MODELS)[0]
+    assert bc.candidate("Facts.label", CONTRACTS["Facts.label"], MODELS)[0]
+    # an interface parameter, a top-level tuple, no result, a method of an interface
+    assert not bc.candidate("list_rows", CONTRACTS["list_rows"], MODELS)[0]
+    assert not bc.candidate("check_forms", CONTRACTS["check_forms"], MODELS)[0]
+    assert not bc.candidate("write", CONTRACTS["write"], MODELS)[0]
+    assert not bc.candidate("Store.read", CONTRACTS["Store.read"], MODELS)[0]
+
+
+def test_an_empty_decision_leaves_every_candidate_open(case):
+    report = bc.coverage(case())
+    assert not report["summary"]["handoff_ready"]
+    assert report["summary"]["candidates"] == 4
+    assert codes(report) == ["BC001", "BC001", "BC001", "BC001", "BC006"]
+
+
+def test_every_candidate_decided_closes_the_phase(case):
+    project = case(
+        determinism={"read_text": True, "kind_of": True, "mint": False},
+        excluded={"Facts.label": {"reason": "inputs_not_constructible", "why": "its fields are constrained"}},
+    )
+    report = bc.coverage(project)
+    assert report["findings"] == []
+    assert report["summary"]["handoff_ready"]
+
+
+def test_true_on_a_function_the_factory_cannot_call_is_refused(case):
+    project = case(
+        determinism={"read_text": True, "kind_of": True, "mint": False, "Facts.label": True, "list_rows": True},
+    )
+    assert codes(bc.coverage(project)) == ["BC005"]
+
+
+def test_only_false_decisions_leave_the_factory_gate_nothing_to_check(case):
+    project = case(determinism={"read_text": False, "kind_of": False, "mint": False, "Facts.label": False})
+    assert codes(bc.coverage(project)) == ["BC006"]
+
+
+def test_a_property_is_something_to_check(case):
+    project = case(
+        determinism={"read_text": False, "kind_of": False, "mint": False, "Facts.label": False},
+        properties={"kind_of": ["result in (True, False)"]},
+    )
+    assert bc.coverage(project)["summary"]["handoff_ready"]
+
+
+def test_exclusions_take_a_closed_reason_and_say_why(case):
+    project = case(
+        determinism={"read_text": True, "kind_of": True, "mint": False},
+        excluded={"Facts.label": {"reason": "too_hard", "why": ""}},
+    )
+    assert codes(bc.coverage(project)) == ["BC002", "BC002"]
+
+
+def test_stale_and_double_decisions_are_refused(case):
+    project = case(
+        determinism={"read_text": True, "kind_of": True, "mint": False, "gone": True},
+        excluded={
+            "mint": {"reason": "reads_random", "why": "a fresh value"},
+            "Facts.label": {"reason": "inputs_not_constructible", "why": "constrained"},
+            "list_rows": {"reason": "reads_store", "why": "store rows"},
+            "vanished": {"reason": "reads_store", "why": "x"},
+        },
+    )
+    assert codes(bc.coverage(project)) == ["BC003", "BC003", "BC004", "BC007"]
+
+
+def test_a_case_that_does_not_project_blocks(case, monkeypatch):
+    from spec_projection_workbench.model import SpecProjectionError
+
+    def refuse(project):
+        raise SpecProjectionError("the authored sources do not project: X")
+
+    monkeypatch.setattr(bc, "projected_spec", refuse)
+    report = bc.coverage(case())
+    assert codes(report) == ["BC000"]
+    assert not report["summary"]["handoff_ready"]
+
+
+def test_the_phase_is_a_link_of_the_authoring_sequence():
+    import design_authoring_next
+
+    sequence = design_authoring_next.load_sequence()
+    phases = {phase["id"]: phase for phase in sequence["phases"]}
+    assert phases["stage7_1_semantic_handoff"]["next"] == "behavior_checks_closure"
+    assert phases["behavior_checks_closure"]["next"] == "imports_closure"
+    assert phases["behavior_checks_closure"]["gate_tool"] == "tools/design_behavior_checks.py"
+
+
+def test_assembly_and_admission_register_the_check():
+    from assembly_workbench import checks
+    from assembly_workbench.model import CHECK_ORDER
+    from factory_admission_workbench import service
+
+    assert checks.CHECKS["behavior"] is bc.coverage
+    # verify() runs CHECK_ORDER, not CHECKS: a check registered only in CHECKS never runs
+    assert "behavior" in CHECK_ORDER
+    assert set(CHECK_ORDER) == set(checks.CHECKS)
+    result = service._behavior_checks_check(None)
+    assert (result.check_id, result.status) == ("FA024", "NOT_APPLICABLE")

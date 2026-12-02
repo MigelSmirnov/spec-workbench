@@ -23,6 +23,7 @@ import design_emitter_binding
 import design_lint
 import design_record_construction
 import design_semantic_handoff
+import design_behavior_checks
 import design_router_context
 import design_stage3
 import design_stage4
@@ -219,6 +220,102 @@ def _has_state_source(project: Path, state: int) -> bool:
     return False
 
 
+def _late_step(sequence, project, project_text, previous):
+    """Re-read current assembly and review evidence, never infer completion from a file."""
+    if not (project / "global_spec.json").is_file():
+        return previous
+    from spec_projection_workbench import verify as projection_verify
+    from assembly_workbench import verify as assembly_verify
+    from factory_admission_workbench import check as admission_check
+    from factory_admission_workbench.service import _review_check, _target_identity_check
+    import factory_binding
+
+    def result(phase, blocked, reason, tool, args, **extra):
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase=phase, blocked=blocked, reason=reason,
+                       action={"tool": tool, "args": args, "command": shlex.join(["python", tool, *args])},
+                       **extra)
+
+    try:
+        projection = projection_verify(project)
+    except (ValueError, OSError, RuntimeError) as exc:
+        return result("state8_assembly", True, f"Projection could not be verified: {exc}",
+                      "tools/design_spec_projection.py", [project_text, "--verify"])
+    if not projection["ready"] or not projection["in_sync"]:
+        return result("state8_assembly", True, "The assembled specification is not in sync with its sources.",
+                      "tools/design_spec_projection.py", [project_text, "--plan"],
+                      summary=projection["summary"], findings=projection["findings"])
+    binding = factory_binding.describe()
+    if binding["status"] != "bound":
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="state8_assembly", blocked=True,
+                       reason="Select the intended Factory checkout before verifying assembly; unbound is not rejected.",
+                       action=None, factory=binding)
+    factory = Path(binding["root"])
+    try:
+        assembly = assembly_verify(project, factory_root=factory)
+    except (ValueError, OSError, RuntimeError) as exc:
+        return result("state8_assembly", True, f"Assembly could not be verified: {exc}",
+                      "tools/design_assembly.py", [project_text, "--factory-root", str(factory), "--json"])
+    if not assembly["ready"]:
+        return result("state8_assembly", True, "Current assembly checks are not ready.",
+                      "tools/design_assembly.py", [project_text, "--factory-root", str(factory), "--json"],
+                      summary=assembly["summary"], assembly_checks=assembly["checks"])
+    try:
+        review = _review_check(project)
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError) as exc:
+        return result("stage8_1_module_review", True, f"Review ledger could not be verified: {exc}",
+                      "tools/design_module_review.py", [project_text, "--list"])
+    if review.status != "PASS":
+        evidence = review.evidence
+        modules = evidence.get("changed_modules") or evidence.get("not_passed") or []
+        args = [project_text, "--module", modules[0], "--slice"] if modules else [project_text, "--list"]
+        return result("stage8_1_module_review", True, review.summary,
+                      "tools/design_module_review.py", args, review=review.to_dict())
+    target_file = project / "90_factory_target.json"
+    try:
+        target = json.loads(target_file.read_text(encoding="utf-8"))["factory_project"]
+        if not isinstance(target, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", target):
+            raise ValueError("invalid Factory project")
+        target_check = _target_identity_check(project, target)
+        if target_check.status != "PASS":
+            raise ValueError(target_check.summary)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="stage9_factory_admission", blocked=True,
+                       reason=f"Resolve the pinned Factory target first: {exc}", action=None)
+    import authoring_pipeline
+    root = authoring_pipeline.find_repo_root(project)
+    args = [project_text, "--project", target, "--factory-root", str(factory), "--json"]
+    try:
+        report = admission_check(workbench_root=root, source=project / "global_spec.json",
+                                 project=target, factory_root=factory, case_root=project)
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError) as exc:
+        return result("stage9_factory_admission", True, f"Admission could not be verified: {exc}",
+                      "tools/design_factory_admission.py", args, factory=binding)
+    if not report["ready"]:
+        return result("stage9_factory_admission", True, "Factory admission is blocked on the selected checkout.",
+                      "tools/design_factory_admission.py", args, summary=report["summary"],
+                      admission_checks=report["checks"], factory=binding)
+    target_result = next((item for item in report["checks"] if item["id"] == "FA007"), {})
+    if target_result.get("evidence", {}).get("action") == "noop":
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="stage9_factory_admission", blocked=False,
+                       reason="Admission is ready and the exact specification already has accepted Factory lineage.",
+                       action=None, factory=binding, admission=report["summary"])
+    # Export is never executed here. The author sees and runs the command.
+    relative = project.relative_to(root)
+    if relative.parts != ("examples", project.name) or not Path(project_text).is_absolute():
+        return _result(sequence=sequence, project=project, project_text=project_text,
+                       phase="stage9_factory_admission", blocked=False,
+                       reason="Admission is ready; export requires the canonical examples/<case> checkout.",
+                       action=None, factory=binding, admission=report["summary"])
+    return result("stage9_factory_admission", False, "Admission is ready; explicitly export to the selected Factory.",
+                  "tools/export_to_factory.py", ["--case", project.name, "--project", target,
+                                                  "--factory-root", str(factory), "--workbench-root", str(root)],
+                  summary=report["summary"], factory=binding)
+
+
 def next_step(project: Path, *, display_path: str | None = None, with_diagnosis: bool = False) -> dict[str, Any]:
     """Return the first not-ready phase for one materialized project case.
 
@@ -235,7 +332,10 @@ def next_step(project: Path, *, display_path: str | None = None, with_diagnosis:
     step = _promoted_states_step(sequence, project, project_text)
     if step is None:
         step = _post_state5_step(sequence, project, project_text)
-        step = _question_gate(sequence, project, project_text, step["phase"]) or step
+        question = _question_gate(sequence, project, project_text, step["phase"])
+        step = question or step
+        if question is None and step["phase"] == "state8_assembly":
+            step = _late_step(sequence, project, project_text, step)
     if with_diagnosis:
         step["diagnosis"] = diagnosis(project, project_text)
     return step
@@ -288,7 +388,8 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
 
     Once the chain is past State 5, every state with a question_scope whose own
     phase the chain has passed, and that has a document, must be closed on the
-    texts it has now (QUESTIONS.md). A late edit — Cabinet Kernel decisions 25
+    texts it has now (QUESTIONS.md). A document the state holds without a
+    heading that names it stops the chain too: unnamed, it would be skipped. A late edit — Cabinet Kernel decisions 25
     and 26 rewrote States 3–7 after their rounds — reopens the units it touched,
     and the chain stops at the earliest such state instead of assembling.
     """
@@ -298,6 +399,14 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
         if not phase.get("question_scope") or order.index(phase["id"]) >= reached_at:
             continue
         state = int(phase["semantic_state"])
+        unnamed = question_documents.unnamed_state_document(project, state)
+        if unnamed is not None:
+            return _result(
+                sequence=sequence, project=project, project_text=project_text,
+                phase=phase["id"], blocked=True,
+                reason=question_documents.unnamed_state_reason(unnamed, state) + ".",
+                summary={"state": state, "unnamed_document": unnamed.name},
+            )
         if not any(found == state for found, _ in question_documents.design_documents(project, state)):
             continue
         status = question_rounds.status(project, state)
@@ -310,9 +419,8 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
         ]
         if not status.get("needs_round") and status.get("awaiting_disposition"):
             # one round per change: the text did not change, the author disposes of the topics
-            command = ["python", "tools/design_questions.py", "dispose", project_text, "--state", str(state),
-                       "--topic", "<id>", "--fixed|--carried|--accepted", "..."]
-        return _result(
+            command = ["python", "tools/design_questions.py", "status", project_text, "--state", str(state), "--json"]
+        result = _result(
             sequence=sequence, project=project, project_text=project_text,
             phase=phase["id"], blocked=True,
             reason=(f"State {state} is not closed by its question rounds on its current texts: {status['reason']}. "
@@ -330,6 +438,8 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             },
             question_round=shlex.join(command),
         )
+        result["action"] = {"tool": command[1], "args": command[2:], "command": shlex.join(command)}
+        return result
     return None
 
 
@@ -602,6 +712,31 @@ def _semantic_handoff_step(sequence: dict[str, Any], project: Path, project_text
     )
 
 
+def _behavior_checks_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
+    """The behavior_checks_closure phase; None once every candidate is decided.
+
+    The Factory's properties and determinism gate is required and blocking; it
+    checks only what the specification decides. A function the Factory can call
+    from its contract and that nothing decides is a gap OTK finds only after the
+    whole route has run (design_behavior_checks.py).
+    """
+    report = design_behavior_checks.coverage(project)
+    if report["summary"]["handoff_ready"]:
+        return None
+    return _result(
+        sequence=sequence, project=project, project_text=project_text,
+        phase="behavior_checks_closure", blocked=True,
+        reason=(
+            "Every function the Factory can call from its contract alone is decided: determinism true or false "
+            "in 60_data_closure.json (SPEC_STANDARD 14), or an exclusion in "
+            f"{design_behavior_checks.CLOSURE_FILE} naming the state its answer depends on. Decide each one the "
+            "findings name from its notes, then project the data closure into global_spec.json."
+        ),
+        summary=report["summary"], findings=report["findings"],
+        router_allowed=False, persistence_allowed=False,
+    )
+
+
 def _imports_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
     """The imports_closure phase; None once every candidate is decided.
 
@@ -787,6 +922,10 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
     semantic_step = _semantic_handoff_step(sequence, project, project_text)
     if semantic_step is not None:
         return semantic_step
+
+    behavior_step = _behavior_checks_step(sequence, project, project_text)
+    if behavior_step is not None:
+        return behavior_step
 
     imports_step = _imports_step(sequence, project, project_text)
     if imports_step is not None:

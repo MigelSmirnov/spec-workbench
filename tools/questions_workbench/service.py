@@ -76,11 +76,16 @@ def author_guidance(state: int | None = None, *, factory_return: bool = False) -
         "state and review the change. Deterministic transition findings must also close through their checks.",
     ]
     if state == 2:
-        lines.append("State 2: decide required results and constraints, including necessary refusal precedence; "
+        lines.append("Open a proposal or owner-question form at an accepted decision with python tools/design_state2_form.py template CASE A_ID; a proposal is a draft until a reviewer accepts it. "
+                     "State 2: decide required results and constraints, including necessary refusal precedence; "
                      "carry test mechanisms, exact contracts and deployment procedures to their owners.")
     if state == 5:
         lines.append("State 5: decide obligations between modules for inputs, results, failures and effects; "
                      "leave exact contract forms and hidden implementation to later layers.")
+    if state == 7:
+        lines.append("For an enum-to-enum lookup, resolve the typed table before rewriting the note "
+                     "(SPEC_STANDARD §15.2 and §6.10 v2). Use python tools/design_enum_map.py template "
+                     "--help, fill rows, then preview and apply in the case checkout.")
     if factory_return:
         lines.insert(0, "Factory return: preserve the exact diagnostic, tool revisions, artifact hash and a minimal "
                      "reproducer. Compare the requirement, structured data/contracts, notes, generated code and "
@@ -567,8 +572,37 @@ class StateTexts:
     a round keeps."""
 
     def __init__(self, texts: list[tuple[int, str, str]], current: dict[str, dict[str, str]],
-                 digests: dict[str, str]):
+                 digests: dict[str, str], factory: dict[str, Any] | None = None):
         self.texts, self.units, self.digests = texts, current, digests
+        # State 7 only: the Factory checkout whose generator built the prompts
+        self.factory = factory
+
+
+def prompt_factory(factory_root: Path, factory_project: str | None = None) -> dict[str, Any]:
+    """Which Factory built a State 7 round's texts: its checkout, commit and
+    whether it holds the case's Factory project. A State 7 unit's text is the
+    prompt that Factory's generator builds, so the same notes give other texts
+    under another Factory; a round records it and status names a difference."""
+    root = Path(factory_root).resolve()
+    try:
+        commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True,
+                                text=True, check=True).stdout.strip() or None
+    except (OSError, subprocess.CalledProcessError):
+        commit = None
+    row: dict[str, Any] = {"root": str(root), "commit": commit}
+    if factory_project:
+        row["project"] = factory_project
+        row["holds_project"] = (root / "projects" / factory_project / "specs" / "base" / "global_spec.json").is_file()
+    return row
+
+
+def _factory_project(case: Path) -> str | None:
+    target = case / "90_factory_target.json"
+    try:
+        value = json.loads(target.read_text(encoding="utf-8")).get("factory_project")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, str) and value else None
 
 
 def _spec_out_of_sync(case: Path) -> str | None:
@@ -615,6 +649,9 @@ def state_texts(case: Path, state: int, factory_root: Path | None = None) -> Sta
     state has no document, or for State 7, when its prompts cannot be built."""
     docs = documents.design_documents(case, state)
     if not any(found_state == state for found_state, _ in docs):
+        unnamed = documents.unnamed_state_document(case, state)
+        if unnamed is not None:
+            raise QuestionRoundError(f"{case.name}: {documents.unnamed_state_reason(unnamed, state)}")
         raise QuestionRoundError(f"{case.name} has no State {state} document")
     if state != documents.MODULE_STATE:
         texts = [(s, p.name, p.read_text(encoding="utf-8")) for s, p in docs]
@@ -624,12 +661,14 @@ def state_texts(case: Path, state: int, factory_root: Path | None = None) -> Sta
         raise QuestionRoundError(
             f"State 7 is asked on the Factory's prompts, built from {documents.SPEC_FILE}, and {reason}: "
             f"run `python tools/design_spec_projection.py {case} --apply` (and propagate the notes) first")
-    found = _prompts_of(case / documents.SPEC_FILE, factory_root or documents.factory_root())
+    root = factory_root or documents.factory_root()
+    found = _prompts_of(case / documents.SPEC_FILE, root)
     if not found:
         raise QuestionRoundError("the Factory generates no module of this specification: nothing to ask")
     texts = [(state, module, prompt) for module, prompt in found.items()]
     current = units.module_units(found)
-    return StateTexts(texts, current, {key: unit["digest"] for key, unit in current.items()})
+    return StateTexts(texts, current, {key: unit["digest"] for key, unit in current.items()},
+                      prompt_factory(root, _factory_project(case)))
 
 
 def _stands(read: StateTexts):
@@ -926,6 +965,7 @@ def ask_round(case: Path, state: int, provider: Provider, runs: int = DEFAULT_RU
         "round": directory.name,
         "provider": provider.name,
         "documents": read.digests,
+        **({"prompt_factory": read.factory} if read.factory else {}),
         "reviews": runs,
         "points": [len(r["open_points"]) for r in reviews],
         # a review whose answer was not valid JSON twice (#147): kept, no point taken from it
@@ -1093,6 +1133,7 @@ def rejudge(case: Path, state: int, unit: str, factory_root: Path | None = None)
         "round": directory.name,
         "provider": REJUDGE_PROVIDER,
         "documents": read.digests,
+        **({"prompt_factory": read.factory} if read.factory else {}),
         units.REJUDGE: {"of": last["round"], "unit": unit, "judge_rules": last.get("judge_rules")},
         "reviews": 0,
         "points": [],
@@ -1277,6 +1318,9 @@ def _status(case: Path, state: int, factory_root: Path | None = None) -> dict[st
     changed = [key for key in open_units if per_unit[key]["needs_round"] == units.CHANGED]
     rejudge = _rejudgeable(state, summaries, per_unit)
     reason = _units_reason(per_unit)
+    factory_note = _prompt_factory_note(read, latest, changed)
+    if factory_note:
+        reason = f"{factory_note}; {reason}"
     if rejudge:
         reason += (f"; {len(rejudge)} open on verdicts kept under other judge rules ({', '.join(rejudge)}): "
                    f"design_questions.py rejudge --state {state} --unit <unit> checks them under the current rules")
@@ -1304,7 +1348,30 @@ def _status(case: Path, state: int, factory_root: Path | None = None) -> dict[st
         "units": len(per_unit),
         "closed_at": _closed_at(case, state, summaries),
         "repeated": repeated,
+        **({"prompt_factory": read.factory, "round_prompt_factory": latest.get("prompt_factory")}
+           if read.factory else {}),
     }
+
+
+def _prompt_factory_note(read: StateTexts, latest: dict[str, Any], changed: list[str]) -> str | None:
+    """Why State 7 units read as changed when the notes did not: the prompts
+    were built by another Factory than the one the latest round recorded, or
+    by a Factory that does not hold the case's project. None when neither."""
+    now = read.factory
+    if not now:
+        return None
+    parts = []
+    if now.get("project") and now.get("holds_project") is False:
+        parts.append(
+            f"the Factory at {now['root']} holds no project {now['project']}: it is not the Factory that "
+            "generates this case, so its prompts are not the texts the generator will read — name the "
+            f"project's line checkout ({documents.FACTORY_ROOT_ENV} or --factory-root)")
+    recorded = latest.get("prompt_factory") if isinstance(latest, dict) else None
+    if changed and recorded and recorded.get("commit") and now.get("commit") != recorded.get("commit"):
+        parts.append(
+            f"{len(changed)} unit(s) differ from the latest round, whose prompts {recorded.get('root')} built at "
+            f"{str(recorded.get('commit'))[:12]}; these were built by {now['root']} at {str(now.get('commit'))[:12]}")
+    return "; ".join(parts) or None
 
 
 def _unit_row(value: dict[str, Any]) -> dict[str, Any]:
@@ -1592,6 +1659,9 @@ def probe_round(case: Path, state: int, provider: Provider, out: Path, runs: int
                            "prompt_chars": len(read.units[key]["text"])}
     summary = {
         "schema_version": PROBE_SCHEMA,
+        "case_name": case.resolve().name,
+        "author_guidance": ("Diagnostic only; case status is unchanged. Before editing, inspect the saved "
+                            "prompt and earlier answers: design_questions.py probe-evidence CASE OUT MODULE"),
         "state": state,
         "provider": provider.name,
         "reviews": runs,

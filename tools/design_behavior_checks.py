@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Behaviour checks closure: every function the Factory can call is decided.
+
+The Factory runs a required, blocking properties and determinism gate
+(``verification/properties_checker.py``). It calls each function the
+specification marks ``determinism: true`` twice with arguments built from the
+contract's types, and checks each ``properties`` expression on generated
+inputs. A specification that declares neither leaves that gate with nothing to
+check, and OTK holds the build under CONTROL_CAUTION after the whole route has
+run (Registry, OTK 20261128_223258). Nothing before Stage 9 asked for the
+decision, because SPEC_STANDARD §14 lets the section be empty.
+
+This closure asks for it where the material exists: after the contracts and
+the notes, before the imports closure. A function is a *candidate* when the
+Factory can build its arguments from its contract alone — every parameter a
+primitive, a list of one, or a State 1 model that is not an interface; a method
+only on such a model; a result that is not ``None``. Every candidate is decided:
+
+- ``determinism`` true or false in ``60_data_closure.json`` (SPEC_STANDARD §14:
+  false is nondeterminism the contract requires, never "not checked"); or
+- excluded in ``72_behavior_checks.json`` with a reason from a closed set: its
+  answer depends on state the arguments do not carry, or the Factory cannot
+  build its inputs.
+
+A ``true`` on a function the Factory cannot call is refused here: the
+Factory's checker would count it an evidence gap and fail its required gate.
+And when the case has candidates, at least one ``determinism: true`` or one
+``properties`` entry must remain, so the gate checks something.
+
+    python tools/design_behavior_checks.py examples/<case> [--json]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import design_stage6_data
+from spec_projection_workbench import projected_spec
+from spec_projection_workbench.model import SpecProjectionError
+
+CLOSURE_FILE = "72_behavior_checks.json"
+SCHEMA = "spec_workbench_behavior_checks.v1"
+
+# Why a candidate is not declared deterministic. Each names state the
+# arguments do not carry, or the Factory's inability to call the function.
+EXCLUSION_REASONS = {
+    "reads_store": "its answer depends on the store's contents",
+    "reads_files": "its answer depends on files outside its arguments",
+    "reads_environment": "its answer depends on the process environment or configuration",
+    "reads_clock": "its answer depends on the time of the call",
+    "reads_random": "its answer depends on a random source",
+    "holds_process_state": "its answer depends on state the process keeps between calls",
+    "inputs_not_constructible": "the Factory cannot build valid arguments from the contract's types",
+}
+
+# Contract type names the Factory's sample_for_type_string builds without a model.
+PRIMITIVE_TYPES = {
+    "any", "bool", "int", "float", "str", "bytes", "decimal", "datetime", "date", "time", "uuid", "list",
+}
+
+_SIGNATURE = re.compile(r"^\s*\((?P<params>.*)\)\s*->\s*(?P<result>.+?)\s*$", re.S)
+
+
+def _split_params(text: str) -> list[str]:
+    parts, depth, current = [], 0, []
+    for char in text:
+        if char in "[(":
+            depth += 1
+        elif char in "])":
+            depth -= 1
+        if char == "," and depth == 0:
+            parts.append("".join(current).strip())
+            current = []
+            continue
+        current.append(char)
+    if "".join(current).strip():
+        parts.append("".join(current).strip())
+    return parts
+
+
+def _model_kind(models: dict[str, Any], name: str) -> str | None:
+    model = models.get(name)
+    if not isinstance(model, dict):
+        return None
+    return str(model.get("kind") or "model")
+
+
+def _type_constructible(type_text: str, models: dict[str, Any]) -> bool:
+    """Whether the Factory's sample_for_type_string can build this type string."""
+    text = type_text.strip()
+    lowered = text.replace(" ", "").lower()
+    if lowered.endswith("|none"):
+        return _type_constructible(text.rsplit("|", 1)[0], models)
+    if lowered.startswith("optional[") and lowered.endswith("]"):
+        return _type_constructible(text[text.find("[") + 1:-1], models)
+    if text.startswith("list[") and text.endswith("]"):
+        return _type_constructible(text[5:-1], models)
+    if lowered in PRIMITIVE_TYPES:
+        return True
+    kind = _model_kind(models, text)
+    return kind is not None and kind != "interface"
+
+
+def candidate(name: str, signature: str, models: dict[str, Any]) -> tuple[bool, str]:
+    """(is a candidate, why not) for one contract."""
+    match = _SIGNATURE.match(signature or "")
+    if not match:
+        return False, "the contract is not a signature"
+    if match.group("result").strip() == "None":
+        return False, "it answers nothing"
+    params = _split_params(match.group("params"))
+    if "." in name:
+        owner = name.split(".", 1)[0]
+        kind = _model_kind(models, owner)
+        if kind is None or kind == "interface":
+            return False, f"its owner {owner} is not a State 1 model the Factory can build"
+    for param in params:
+        if param in {"self", "cls"} or param.startswith("*"):
+            continue
+        if ":" not in param:
+            return False, f"parameter {param!r} has no type"
+        type_text = param.split(":", 1)[1].split("=", 1)[0]
+        if not _type_constructible(type_text, models):
+            return False, f"parameter {param.split(':', 1)[0].strip()} of type {type_text.strip()} cannot be built"
+    return True, ""
+
+
+def _load_closure(project: Path, findings: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    path = project / CLOSURE_FILE
+    if not path.is_file():
+        return {}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        findings.append({"code": "BC000", "severity": "block", "message": f"invalid JSON in {CLOSURE_FILE}: {exc}"})
+        return {}
+    if not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA:
+        findings.append({"code": "BC000", "severity": "block",
+                         "message": f"{CLOSURE_FILE} must declare schema_version {SCHEMA!r}"})
+        return {}
+    excluded = payload.get("excluded")
+    if not isinstance(excluded, dict):
+        findings.append({"code": "BC000", "severity": "block", "message": f"{CLOSURE_FILE} excluded must be an object"})
+        return {}
+    return excluded
+
+
+def coverage(project: Path) -> dict[str, Any]:
+    findings: list[dict[str, Any]] = []
+    try:
+        spec = projected_spec(project)
+    except (SpecProjectionError, ValueError, OSError) as exc:
+        return {
+            "summary": {"handoff_ready": False, "blocks": 1, "candidates": 0},
+            "findings": [{"code": "BC000", "severity": "block",
+                          "message": f"the case does not project, so its contracts cannot be read: {exc}"}],
+        }
+    contracts = spec.get("contracts") if isinstance(spec.get("contracts"), dict) else {}
+    models = spec.get("models") if isinstance(spec.get("models"), dict) else {}
+    try:
+        sections = design_stage6_data.load(project).get("sections") or {}
+    except ValueError as exc:
+        sections = {}
+        findings.append({"code": "BC000", "severity": "block", "message": f"the data closure cannot be read: {exc}"})
+    determinism = sections.get("determinism") if isinstance(sections.get("determinism"), dict) else {}
+    properties = sections.get("properties") if isinstance(sections.get("properties"), dict) else {}
+    excluded = _load_closure(project, findings)
+
+    candidates: dict[str, bool] = {}
+    reasons: dict[str, str] = {}
+    for name, signature in sorted(contracts.items()):
+        ok, why = candidate(name, str(signature), models)
+        candidates[name] = ok
+        reasons[name] = why
+
+    for name, entry in sorted(excluded.items()):
+        if name not in contracts:
+            findings.append({"code": "BC003", "severity": "block", "function": name,
+                             "message": f"{CLOSURE_FILE} excludes {name}, which no contract names"})
+            continue
+        if name in determinism:
+            findings.append({"code": "BC004", "severity": "block", "function": name,
+                             "message": f"{name} is both decided in determinism and excluded; keep one"})
+        if not candidates.get(name):
+            findings.append({"code": "BC007", "severity": "block", "function": name,
+                             "message": f"{name} is excluded but is no candidate ({reasons[name]}); remove the exclusion"})
+        reason = entry.get("reason") if isinstance(entry, dict) else None
+        why = entry.get("why") if isinstance(entry, dict) else None
+        if reason not in EXCLUSION_REASONS:
+            findings.append({"code": "BC002", "severity": "block", "function": name,
+                             "message": f"{name}: exclusion reason must be one of {sorted(EXCLUSION_REASONS)}"})
+        if not isinstance(why, str) or not why.strip():
+            findings.append({"code": "BC002", "severity": "block", "function": name,
+                             "message": f"{name}: an exclusion states why, naming what its notes read"})
+
+    for name, value in sorted(determinism.items()):
+        if name not in contracts:
+            findings.append({"code": "BC003", "severity": "block", "function": name,
+                             "message": f"determinism.{name} names no contract"})
+            continue
+        if value is True and not candidates.get(name):
+            findings.append({"code": "BC005", "severity": "block", "function": name,
+                             "message": (f"determinism.{name} is true but the Factory cannot call it "
+                                         f"({reasons[name]}): its checker counts that an evidence gap and fails "
+                                         "its required gate; remove the entry")})
+
+    undecided = [name for name, ok in sorted(candidates.items())
+                 if ok and name not in determinism and name not in excluded]
+    for name in undecided:
+        findings.append({"code": "BC001", "severity": "block", "function": name,
+                         "message": (f"{name} {contracts[name]}: the Factory can call it; decide it — "
+                                     "determinism true or false in 60_data_closure.json (SPEC_STANDARD §14), or an "
+                                     f"exclusion in {CLOSURE_FILE} with a reason of {sorted(EXCLUSION_REASONS)}")})
+
+    candidate_total = sum(1 for ok in candidates.values() if ok)
+    checked = sum(1 for name, value in determinism.items() if value is True and candidates.get(name)) + len(properties)
+    if candidate_total and not checked:
+        findings.append({"code": "BC006", "severity": "block",
+                         "message": ("no determinism: true and no properties entry remain: the Factory's required "
+                                     "properties and determinism gate would check nothing and OTK would hold the "
+                                     "build under CONTROL_CAUTION")})
+
+    blocks = sum(1 for item in findings if item["severity"] == "block")
+    return {
+        "closure_file": CLOSURE_FILE,
+        "summary": {
+            "handoff_ready": blocks == 0,
+            "blocks": blocks,
+            "contracts": len(contracts),
+            "candidates": candidate_total,
+            "deterministic": sum(1 for value in determinism.values() if value is True),
+            "nondeterministic": sum(1 for value in determinism.values() if value is False),
+            "excluded": len(excluded),
+            "undecided": len(undecided),
+            "properties": len(properties),
+        },
+        "findings": findings,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    if not args.project.is_dir():
+        print(f"design_behavior_checks: error: project directory not found: {args.project}", file=sys.stderr)
+        return 2
+    report = coverage(args.project)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        summary = report["summary"]
+        print(
+            "Behaviour checks: "
+            + " ".join(f"{key}={str(value).lower() if isinstance(value, bool) else value}"
+                       for key, value in sorted(summary.items()))
+        )
+        for finding in report["findings"]:
+            print(f"  ✗ {finding['code']} {finding['message']}")
+    return 0 if report["summary"]["handoff_ready"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
