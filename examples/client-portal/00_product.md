@@ -775,15 +775,20 @@ The portal lists no Registry projects, and administrators no longer
 discover projects through it (R0-08 replaced). Registry gives the portal no
 project list (Registry A09), and the portal learns only the projects it is
 given: a project to grant arrives as the `project_id` the owner picked in
-Cabinet and is validated like any other. Data minimisation decides it: the
+Cabinet and is validated like any other. The administrators' project-list
+operation (`GET /admin/projects`) is removed. Data minimisation decides it: the
 portal on the VPS never holds the catalogue with every project's address
 (Registry privacy matrix P3). A viewer's own project discovery stays the
 grant-based path of "Client view".
 
-A project Registry has anonymised answers its context without name or
-address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and
-mutations are refused. What becomes of the portal's own records of such a
-project is Q33's.
+A project Registry has anonymised is validated as archived and answers its
+context without name or address (the Registry case, State 0 decision 62).
+The portal refuses its mutations as it refuses any archived project's; a
+revocation consults no Registry and stays possible (R0-24). A read that
+needs its context gets that context as not found and handles it as it
+handles any Registry failure: the project overview marks the project context
+unavailable, and a viewer's project list leaves the project out. What
+becomes of the portal's own records of such a project is Q33's.
 
 Until the tunnel and this change are in service, the running portal reads
 the VPS Registry v1 (Q32).
