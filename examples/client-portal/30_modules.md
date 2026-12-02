@@ -59,7 +59,7 @@ the one mapping; `30_trace.json` records the same:
 | A12 | `service_identity` | `authorization_guard`, `snapshot_import` |
 | A13 | `audit_writer` | `audit_repository`, `staff_identity`, `viewer_access`, `service_identity`, `snapshot_import`, `budget_management`, `expense_intake`, `expense_management`, `project_tracking`, `photo_management`, `staff_bootstrap`, `data_provider` |
 | A14 | `binary_storage` | `expense_management`, `photo_management`, `api`, `api_irregular`, `runtime_settings`, `transport_guard` |
-| A15 | `derived_views` | `registry_gateway` |
+| A15 | `derived_views` | — |
 | A16 | `staff_identity` | `staff_access_repository`, `staff_bootstrap`, `data_provider` |
 | A17 | `credential_security` | `staff_identity`, `viewer_access`, `service_identity` |
 | A18 | `budget_management` | `snapshot_import`, `derived_views`, `budget_repository`, `snapshot_import_repository`, `project_section_repository`, `data_provider` |
@@ -995,16 +995,18 @@ SqliteStaffBootstrapStore
 
 ### Owns
 
-A6 and the Registry part of A5 and A15: HTTP calls to the Registry for the
-active project list, project validation and project context at the
-configured endpoint, paths and timeout (A30; the data-provider constants),
-decoding, UUID identity matching, keeping only active projects while decoding
-the list, and translation of every failure to `RegistryFailureKind` carried in
-the `kind` field of `RegistryBoundaryError` (A26).
+A6 and the Registry part of A5: HTTP calls to the Registry v2 service API
+for project validation and project context — one `POST` per call to the
+configured endpoint, naming the operation, with the portal's service token
+as a bearer credential, under the timeout (A30; the data-provider constants
+and the settings) — decoding, UUID identity matching of the context answer,
+and translation of every failure, an anonymised project's context among
+them, to `RegistryFailureKind` carried in the `kind` field of
+`RegistryBoundaryError` (A26). It reads no project list (State 0 R0-26).
 
 ### Knows
 
-`models`, `data_provider`, `runtime_settings` (the Registry URL, A30).
+`models`, `data_provider`, `runtime_settings` (the Registry URL and service token, A30).
 
 ### Must not own
 
@@ -1024,7 +1026,6 @@ URLs, the HTTP client, status and body parsing and transport exceptions.
 
 ```text
 RegistryBoundaryError
-list_active_projects
 validate_project_reference
 get_project_context
 ```
