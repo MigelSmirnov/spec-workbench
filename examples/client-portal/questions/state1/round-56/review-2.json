@@ -1,0 +1,111 @@
+{
+ "open_points": [
+  {
+   "subject": "ProjectReference.status",
+   "kind": "status_domain",
+   "text": "`status` carries the Registry's status string as received, the one\npass-through status of the models. A reference is read only inside a\nproject's context (M17): the portal reads no project list from Registry\n(State 0 R0-26; the active-project list of Q12 is gone). The portal acts only\non the two values of the closed `RegistryProjectStatus` (`active | archived`,\nM17)",
+   "question": "What must the portal do when `read_project_context` returns a status string other than `active` or `archived`: accept it in `ProjectReference`, reject the context, or represent another status?",
+   "options": [
+    "Accept the raw status in `ProjectReference` but expose no action based on it",
+    "Reject the context as `schema_mismatch`",
+    "Extend `RegistryProjectStatus` with every Registry status that may be returned"
+   ],
+   "default_guess": "Reject the context as `schema_mismatch`, because downstream portal contexts and answers require the closed status type.",
+   "witness": {
+    "initial": "Registry contains project P and returns a complete context for it with status `suspended`.",
+    "events": [
+     "The portal calls `read_project_context` for P.",
+     "Registry returns HTTP 200 with all required context fields and `status: suspended`.",
+     "The Registry gateway decodes the answer."
+    ],
+    "outcomes": [
+     "The gateway creates a `ProjectContext` whose `ProjectReference.status` is the pass-through string `suspended`.",
+     "The gateway refuses the answer because `suspended` is outside `RegistryProjectStatus`."
+    ],
+    "observer": "The caller requesting P's context sees either project data or a classified Registry failure."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ProjectValidationResult",
+   "kind": "fact_invariant",
+   "text": "- `ProjectValidationResult` — `exists: bool`, `is_active: bool`;\n  identity `value` (a decoded answer, compared by its fields; it names no\n  project: Registry v2's validate answer carries no project id).",
+   "question": "Which combinations of `exists` and `is_active` are valid model facts, particularly whether `exists: false, is_active: true` must be rejected?",
+   "options": [
+    "Permit all four Boolean combinations",
+    "Permit only `(false, false)`, `(true, false)`, and `(true, true)`",
+    "Permit only the combinations currently documented as not-found, archived, and active and classify any other pair as `schema_mismatch`"
+   ],
+   "default_guess": "Require `is_active` to imply `exists` and classify `(false, true)` as `schema_mismatch`.",
+   "witness": {
+    "initial": "The portal is validating a supplied project UUID.",
+    "events": [
+     "The portal calls `validate_project_reference`.",
+     "Registry returns HTTP 200 with `exists: false` and `active: true`.",
+     "The gateway decodes the two fields."
+    ],
+    "outcomes": [
+     "A valid `ProjectValidationResult(False, True)` is created and later policy must guess which fact controls.",
+     "The answer is rejected because the two facts violate the model invariant."
+    ],
+    "observer": "The administrator attempting the linked write or grant sees either continuation or a Registry failure."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "Registry v1 to Registry v2 cutover",
+   "kind": "contract_lifecycle",
+   "text": "Until the tunnel and this change are in service, the running portal reads\nthe VPS Registry v1 (Q32).",
+   "question": "Must the implementation produced from this state support Registry v1 and v2 concurrently or by configuration, or may it support only v2 and require an atomic deployment cutover?",
+   "options": [
+    "Generate a v2-only portal and coordinate its deployment with the tunnel and Registry change",
+    "Support both v1 and v2 behind an explicit startup configuration",
+    "Automatically detect and decode either Registry version"
+   ],
+   "default_guess": "Generate a v2-only implementation and require a coordinated cutover, leaving the existing v1 deployment on its existing code until then.",
+   "witness": {
+    "initial": "The running deployment still has access only to VPS Registry v1 while new portal code derived from this state is ready to deploy.",
+    "events": [
+     "The operator deploys the new portal code before the WireGuard tunnel and Registry v2 endpoint are available.",
+     "The portal attempts to validate or read a project."
+    ],
+    "outcomes": [
+     "The new code retains a v1 path and the product continues operating.",
+     "The new code implements only the v2 POST operations and project operations fail until the infrastructure cutover."
+    ],
+    "observer": "Portal users and the deployment operator see either continued project access or an outage."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "portal records for a Registry-anonymised project",
+   "kind": "record_lifecycle",
+   "text": "What becomes of the portal's own records of such a\nproject is Q33's.",
+   "question": "When Registry anonymises a project, what lifecycle change, if any, occurs to the portal's existing project-scoped records?",
+   "options": [
+    "Retain the records unchanged but make them inaccessible while the project is treated as not found",
+    "Delete the records",
+    "Anonymise or detach the records from the Registry project",
+    "Retain them and provide a separate administrative recovery or export action"
+   ],
+   "default_guess": "Retain the records unchanged and inaccessible; do not infer a destructive lifecycle action.",
+   "witness": {
+    "initial": "The portal has budgets, expenses, grants, and assignments for project P.",
+    "events": [
+     "Registry anonymises P and thereafter returns only `project_id` and `status` for its context.",
+     "A portal caller attempts to read P.",
+     "A later implementation must handle the already stored records for P."
+    ],
+    "outcomes": [
+     "The records remain stored but all ordinary reads and mutations are refused.",
+     "The records are deleted, anonymised, detached, or exposed through a separate lifecycle action."
+    ],
+    "observer": "The owner, administrators, and data-retention operators see different retained data and recovery possibilities."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"ProjectReference.status\",\"kind\":\"status_domain\",\"text\":\"`status` carries the Registry's status string as received, the one\\npass-through status of the models. A reference is read only inside a\\nproject's context (M17): the portal reads no project list from Registry\\n(State 0 R0-26; the active-project list of Q12 is gone). The portal acts only\\non the two values of the closed `RegistryProjectStatus` (`active | archived`,\\nM17)\",\"question\":\"What must the portal do when `read_project_context` returns a status string other than `active` or `archived`: accept it in `ProjectReference`, reject the context, or represent another status?\",\"options\":[\"Accept the raw status in `ProjectReference` but expose no action based on it\",\"Reject the context as `schema_mismatch`\",\"Extend `RegistryProjectStatus` with every Registry status that may be returned\"],\"default_guess\":\"Reject the context as `schema_mismatch`, because downstream portal contexts and answers require the closed status type.\",\"witness\":{\"initial\":\"Registry contains project P and returns a complete context for it with status `suspended`.\",\"events\":[\"The portal calls `read_project_context` for P.\",\"Registry returns HTTP 200 with all required context fields and `status: suspended`.\",\"The Registry gateway decodes the answer.\"],\"outcomes\":[\"The gateway creates a `ProjectContext` whose `ProjectReference.status` is the pass-through string `suspended`.\",\"The gateway refuses the answer because `suspended` is outside `RegistryProjectStatus`.\"],\"observer\":\"The caller requesting P's context sees either project data or a classified Registry failure.\"}},{\"subject\":\"ProjectValidationResult\",\"kind\":\"fact_invariant\",\"text\":\"- `ProjectValidationResult` — `exists: bool`, `is_active: bool`;\\n  identity `value` (a decoded answer, compared by its fields; it names no\\n  project: Registry v2's validate answer carries no project id).\",\"question\":\"Which combinations of `exists` and `is_active` are valid model facts, particularly whether `exists: false, is_active: true` must be rejected?\",\"options\":[\"Permit all four Boolean combinations\",\"Permit only `(false, false)`, `(true, false)`, and `(true, true)`\",\"Permit only the combinations currently documented as not-found, archived, and active and classify any other pair as `schema_mismatch`\"],\"default_guess\":\"Require `is_active` to imply `exists` and classify `(false, true)` as `schema_mismatch`.\",\"witness\":{\"initial\":\"The portal is validating a supplied project UUID.\",\"events\":[\"The portal calls `validate_project_reference`.\",\"Registry returns HTTP 200 with `exists: false` and `active: true`.\",\"The gateway decodes the two fields.\"],\"outcomes\":[\"A valid `ProjectValidationResult(False, True)` is created and later policy must guess which fact controls.\",\"The answer is rejected because the two facts violate the model invariant.\"],\"observer\":\"The administrator attempting the linked write or grant sees either continuation or a Registry failure.\"}},{\"subject\":\"Registry v1 to Registry v2 cutover\",\"kind\":\"contract_lifecycle\",\"text\":\"Until the tunnel and this change are in service, the running portal reads\\nthe VPS Registry v1 (Q32).\",\"question\":\"Must the implementation produced from this state support Registry v1 and v2 concurrently or by configuration, or may it support only v2 and require an atomic deployment cutover?\",\"options\":[\"Generate a v2-only portal and coordinate its deployment with the tunnel and Registry change\",\"Support both v1 and v2 behind an explicit startup configuration\",\"Automatically detect and decode either Registry version\"],\"default_guess\":\"Generate a v2-only implementation and require a coordinated cutover, leaving the existing v1 deployment on its existing code until then.\",\"witness\":{\"initial\":\"The running deployment still has access only to VPS Registry v1 while new portal code derived from this state is ready to deploy.\",\"events\":[\"The operator deploys the new portal code before the WireGuard tunnel and Registry v2 endpoint are available.\",\"The portal attempts to validate or read a project.\"],\"outcomes\":[\"The new code retains a v1 path and the product continues operating.\",\"The new code implements only the v2 POST operations and project operations fail until the infrastructure cutover.\"],\"observer\":\"Portal users and the deployment operator see either continued project access or an outage.\"}},{\"subject\":\"portal records for a Registry-anonymised project\",\"kind\":\"record_lifecycle\",\"text\":\"What becomes of the portal's own records of such a\\nproject is Q33's.\",\"question\":\"When Registry anonymises a project, what lifecycle change, if any, occurs to the portal's existing project-scoped records?\",\"options\":[\"Retain the records unchanged but make them inaccessible while the project is treated as not found\",\"Delete the records\",\"Anonymise or detach the records from the Registry project\",\"Retain them and provide a separate administrative recovery or export action\"],\"default_guess\":\"Retain the records unchanged and inaccessible; do not infer a destructive lifecycle action.\",\"witness\":{\"initial\":\"The portal has budgets, expenses, grants, and assignments for project P.\",\"events\":[\"Registry anonymises P and thereafter returns only `project_id` and `status` for its context.\",\"A portal caller attempts to read P.\",\"A later implementation must handle the already stored records for P.\"],\"outcomes\":[\"The records remain stored but all ordinary reads and mutations are refused.\",\"The records are deleted, anonymised, detached, or exposed through a separate lifecycle action.\"],\"observer\":\"The owner, administrators, and data-retention operators see different retained data and recovery possibilities.\"}}]}",
+ "set_aside": []
+}

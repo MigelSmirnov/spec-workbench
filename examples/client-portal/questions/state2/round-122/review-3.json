@@ -1,0 +1,174 @@
+{
+ "open_points": [
+  {
+   "unit": "A4",
+   "subject": "PLAT-REG-003",
+   "kind": "contradictory_invariant",
+   "text": "PLAT-REG-003: a linked mutation succeeds only after server-side typed validation reports the same UUID as active",
+   "question": "How can validation report or prove that the returned UUID is the requested UUID when the Registry v2 validation answer contains no project UUID?",
+   "options": [
+    "Replace the invariant with a guarantee that Registry validates the requested typed UUID and returns exists=true and is_active=true.",
+    "Require a UUID in the validation answer, contradicting the Registry v2 contract.",
+    "Use read_project_context to perform identity matching before every linked mutation."
+   ],
+   "default_guess": "Replace the invariant with validation of the requested UUID through exists=true and is_active=true; reserve returned-UUID comparison for context answers.",
+   "witness": {
+    "initial": "A caller submits a well-formed project UUID for a linked mutation.",
+    "events": [
+     "The portal sends validate_project_reference with that UUID.",
+     "Registry returns the v2 validation answer containing only exists=true and active=true."
+    ],
+    "outcomes": [
+     "The mutation is admitted because the requested UUID was validated as existing and active.",
+     "The mutation is refused because no returned UUID can be compared with the requested UUID, as PLAT-REG-003 literally requires."
+    ],
+    "observer": "The caller and the linked record repository"
+   }
+  },
+  {
+   "unit": "A5",
+   "subject": "anonymised-project mutation policy",
+   "kind": "missing_refusal_rule",
+   "text": "Mutation guards call `validate` server-side before every linked write; archival never revokes grants.",
+   "question": "What validation result or additional required check makes every mutation of a Registry-anonymised project refuse, as R0-26 requires, when anonymisation is otherwise defined only by the shape of the context answer?",
+   "options": [
+    "Registry validation returns exists=false for an anonymised project, producing unknown_project/not_found.",
+    "Registry validation returns exists=true and is_active=false, producing archived_project.",
+    "Every mutation must also read context and treat the anonymised context shape as not_found.",
+    "Validation may return exists=true and is_active=true, which would allow the mutation."
+   ],
+   "default_guess": "Require an anonymised project to validate as exists=false, so mutations refuse without adding a context read.",
+   "witness": {
+    "initial": "A portal record and an active grant exist for a project that Registry has anonymised.",
+    "events": [
+     "An authorized actor requests a linked mutation.",
+     "The mutation guard calls validate_project_reference.",
+     "Registry returns a validation answer; the texts do not state which exists/active values anonymisation produces."
+    ],
+    "outcomes": [
+     "exists=false causes the mutation to be refused as unknown/not found.",
+     "exists=true and active=true causes the mutation to proceed despite R0-26 requiring refusal."
+    ],
+    "observer": "The actor and anyone reading the mutated portal record"
+   }
+  },
+  {
+   "unit": "A5",
+   "subject": "invalid Registry context status",
+   "kind": "undecided_refusal",
+   "text": "A context status outside the two is never treated as active: a read whose project context would carry such a status is refused as an invalid Registry answer (the error it answers is that of the accepted `_authorize_project_operation` and its context model, carried to States 5–6).",
+   "question": "Which required refusal must a read return when a decoded context contains a status other than active or archived? State 2 owns this outcome and cannot defer it to States 5–6.",
+   "options": [
+    "RegistryBoundaryError with RegistryFailureKind.schema_mismatch.",
+    "The operation's concealed not-found refusal.",
+    "An authorization refusal such as archived_project.",
+    "A distinct invalid-registry-answer refusal."
+   ],
+   "default_guess": "Return RegistryBoundaryError with RegistryFailureKind.schema_mismatch.",
+   "witness": {
+    "initial": "Registry returns HTTP 200 with the requested project UUID and status `deleted`.",
+    "events": [
+     "The gateway decodes the context.",
+     "A project read attempts to type or authorize the context."
+    ],
+    "outcomes": [
+     "The caller receives schema_mismatch as an invalid Registry answer.",
+     "The caller receives a concealed not-found or authorization refusal chosen by the later contract author."
+    ],
+    "observer": "The API caller"
+   }
+  },
+  {
+   "unit": "A30",
+   "subject": "Registry request target",
+   "kind": "contradiction",
+   "text": "which values the gateway accepts as a base URL and how it joins them with the request paths stay the accepted gateway's (note `_registry_url`, the Registry path constants), carried to States 6–7.",
+   "question": "Must Registry v2 calls POST to the configured Registry URL itself, or may later states retain the old path-joining behavior and path constants?",
+   "options": [
+    "POST to the configured URL itself with no Registry path constants.",
+    "Join legacy validate/context paths to the configured URL.",
+    "Define a new fixed path before posting the operation envelope."
+   ],
+   "default_guess": "POST to the configured Registry URL itself and remove the quoted carry-forward sentence.",
+   "witness": {
+    "initial": "REGISTRY_BASE_URL is `https://registry.example/service`.",
+    "events": [
+     "The portal invokes validate_project_reference."
+    ],
+    "outcomes": [
+     "The gateway POSTs to `https://registry.example/service` with the operation in the JSON body.",
+     "The gateway appends a legacy validation path and POSTs to a different URL."
+    ],
+    "observer": "Registry and the portal caller when one target succeeds and the other fails"
+   }
+  },
+  {
+   "unit": "A31",
+   "subject": "secrets security-review category",
+   "kind": "incomplete_security_review",
+   "text": "secrets: APPLICABLE; references: A16, A17, A25, A29; affected: M02, M03, M05, M06, M14, issued secrets, logs",
+   "question": "How does the security review account for the newly added REGISTRY_SERVICE_TOKEN and A30's guarantees that it never appears in logs, answers, or audit records?",
+   "options": [
+    "Add A30 and the Registry service token to the secrets category and state the applicable guarantees.",
+    "Declare the token covered by A25 alone and explicitly explain that coverage.",
+    "Add a separate applicable category outcome for the external-service credential."
+   ],
+   "default_guess": "Add A30 and the Registry service token to the secrets category.",
+   "witness": {
+    "initial": "The deployment contains a Registry bearer token.",
+    "events": [
+     "A Registry request fails and diagnostic, API-error, and audit paths run.",
+     "A reviewer relies on A31 to identify every secret-bearing path."
+    ],
+    "outcomes": [
+     "The token is explicitly within the reviewed secret boundary and all three disclosure sinks are covered.",
+     "The review covers only the previously listed credentials and logs, leaving answer and audit handling of the new token to later interpretation."
+    ],
+    "observer": "The security reviewer and deployer"
+   }
+  },
+  {
+   "unit": "A31",
+   "subject": "injection_interpreted_input security-review category",
+   "kind": "stale_security_review",
+   "text": "injection_interpreted_input: APPLICABLE; references: A5, A16, A30; affected: Registry request paths and identifiers, staff email input, persisted queries",
+   "question": "What current Registry v2 inputs are covered by this category now that Registry request paths and their constants are explicitly gone?",
+   "options": [
+    "Replace request paths with the configured Registry URL, fixed operation-name constants, and the project_id request-envelope field.",
+    "Retain request paths as an affected surface, contradicting A30.",
+    "Remove the Registry portion of this category after stating why the fixed operation envelope introduces no interpreted input."
+   ],
+   "default_guess": "Review the configured URL and project_id envelope while recording that operation names are fixed imported constants and no request-path construction remains."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A4\",\"subject\":\"PLAT-REG-003\",\"kind\":\"contradictory_invariant\",\"text\":\"PLAT-REG-003: a linked mutation succeeds only after server-side typed validation reports the same UUID as active\",\"question\":\"How can validation report or prove that the returned UUID is the requested UUID when the Registry v2 validation answer contains no project UUID?\",\"options\":[\"Replace the invariant with a guarantee that Registry validates the requested typed UUID and returns exists=true and is_active=true.\",\"Require a UUID in the validation answer, contradicting the Registry v2 contract.\",\"Use read_project_context to perform identity matching before every linked mutation.\"],\"default_guess\":\"Replace the invariant with validation of the requested UUID through exists=true and is_active=true; reserve returned-UUID comparison for context answers.\",\"witness\":{\"initial\":\"A caller submits a well-formed project UUID for a linked mutation.\",\"events\":[\"The portal sends validate_project_reference with that UUID.\",\"Registry returns the v2 validation answer containing only exists=true and active=true.\"],\"outcomes\":[\"The mutation is admitted because the requested UUID was validated as existing and active.\",\"The mutation is refused because no returned UUID can be compared with the requested UUID, as PLAT-REG-003 literally requires.\"],\"observer\":\"The caller and the linked record repository\"}},{\"unit\":\"A5\",\"subject\":\"anonymised-project mutation policy\",\"kind\":\"missing_refusal_rule\",\"text\":\"Mutation guards call `validate` server-side before every linked write; archival never revokes grants.\",\"question\":\"What validation result or additional required check makes every mutation of a Registry-anonymised project refuse, as R0-26 requires, when anonymisation is otherwise defined only by the shape of the context answer?\",\"options\":[\"Registry validation returns exists=false for an anonymised project, producing unknown_project/not_found.\",\"Registry validation returns exists=true and is_active=false, producing archived_project.\",\"Every mutation must also read context and treat the anonymised context shape as not_found.\",\"Validation may return exists=true and is_active=true, which would allow the mutation.\"],\"default_guess\":\"Require an anonymised project to validate as exists=false, so mutations refuse without adding a context read.\",\"witness\":{\"initial\":\"A portal record and an active grant exist for a project that Registry has anonymised.\",\"events\":[\"An authorized actor requests a linked mutation.\",\"The mutation guard calls validate_project_reference.\",\"Registry returns a validation answer; the texts do not state which exists/active values anonymisation produces.\"],\"outcomes\":[\"exists=false causes the mutation to be refused as unknown/not found.\",\"exists=true and active=true causes the mutation to proceed despite R0-26 requiring refusal.\"],\"observer\":\"The actor and anyone reading the mutated portal record\"}},{\"unit\":\"A5\",\"subject\":\"invalid Registry context status\",\"kind\":\"undecided_refusal\",\"text\":\"A context status outside the two is never treated as active: a read whose project context would carry such a status is refused as an invalid Registry answer (the error it answers is that of the accepted `_authorize_project_operation` and its context model, carried to States 5–6).\",\"question\":\"Which required refusal must a read return when a decoded context contains a status other than active or archived? State 2 owns this outcome and cannot defer it to States 5–6.\",\"options\":[\"RegistryBoundaryError with RegistryFailureKind.schema_mismatch.\",\"The operation's concealed not-found refusal.\",\"An authorization refusal such as archived_project.\",\"A distinct invalid-registry-answer refusal.\"],\"default_guess\":\"Return RegistryBoundaryError with RegistryFailureKind.schema_mismatch.\",\"witness\":{\"initial\":\"Registry returns HTTP 200 with the requested project UUID and status `deleted`.\",\"events\":[\"The gateway decodes the context.\",\"A project read attempts to type or authorize the context.\"],\"outcomes\":[\"The caller receives schema_mismatch as an invalid Registry answer.\",\"The caller receives a concealed not-found or authorization refusal chosen by the later contract author.\"],\"observer\":\"The API caller\"}},{\"unit\":\"A30\",\"subject\":\"Registry environment values\",\"kind\":\"contradiction\",\"text\":\"The running service reads none of the first five values from its environment (only the URL `REGISTRY_BASE_URL` names): a deployment cannot change them, a release does.\",\"question\":\"Does the running service read REGISTRY_SERVICE_TOKEN from the environment, and which of the listed values are deployment values versus release constants?\",\"options\":[\"Both REGISTRY_BASE_URL and REGISTRY_SERVICE_TOKEN are required deployment values; timeout and session lifetimes are release constants.\",\"Only REGISTRY_BASE_URL is read from the environment, contradicting the newly added token rule.\",\"The token is a release constant, contradicting the requirement that it be a deployment secret.\"],\"default_guess\":\"Treat both the URL and token as required deployment values and rewrite the stale sentence accordingly.\",\"witness\":{\"initial\":\"A deployment supplies REGISTRY_BASE_URL and REGISTRY_SERVICE_TOKEN.\",\"events\":[\"Startup loads RuntimeSettings.\",\"The gateway attempts its first Registry call.\"],\"outcomes\":[\"Startup reads both environment values and the call carries the supplied token.\",\"Startup follows the statement that only the URL is environment-provided and has no deployment token to send.\"],\"observer\":\"The deployer and Registry\"}},{\"unit\":\"A30\",\"subject\":\"Registry request target\",\"kind\":\"contradiction\",\"text\":\"which values the gateway accepts as a base URL and how it joins them with the request paths stay the accepted gateway's (note `_registry_url`, the Registry path constants), carried to States 6–7.\",\"question\":\"Must Registry v2 calls POST to the configured Registry URL itself, or may later states retain the old path-joining behavior and path constants?\",\"options\":[\"POST to the configured URL itself with no Registry path constants.\",\"Join legacy validate/context paths to the configured URL.\",\"Define a new fixed path before posting the operation envelope.\"],\"default_guess\":\"POST to the configured Registry URL itself and remove the quoted carry-forward sentence.\",\"witness\":{\"initial\":\"REGISTRY_BASE_URL is `https://registry.example/service`.\",\"events\":[\"The portal invokes validate_project_reference.\"],\"outcomes\":[\"The gateway POSTs to `https://registry.example/service` with the operation in the JSON body.\",\"The gateway appends a legacy validation path and POSTs to a different URL.\"],\"observer\":\"Registry and the portal caller when one target succeeds and the other fails\"}},{\"unit\":\"A31\",\"subject\":\"secrets security-review category\",\"kind\":\"incomplete_security_review\",\"text\":\"secrets: APPLICABLE; references: A16, A17, A25, A29; affected: M02, M03, M05, M06, M14, issued secrets, logs\",\"question\":\"How does the security review account for the newly added REGISTRY_SERVICE_TOKEN and A30's guarantees that it never appears in logs, answers, or audit records?\",\"options\":[\"Add A30 and the Registry service token to the secrets category and state the applicable guarantees.\",\"Declare the token covered by A25 alone and explicitly explain that coverage.\",\"Add a separate applicable category outcome for the external-service credential.\"],\"default_guess\":\"Add A30 and the Registry service token to the secrets category.\",\"witness\":{\"initial\":\"The deployment contains a Registry bearer token.\",\"events\":[\"A Registry request fails and diagnostic, API-error, and audit paths run.\",\"A reviewer relies on A31 to identify every secret-bearing path.\"],\"outcomes\":[\"The token is explicitly within the reviewed secret boundary and all three disclosure sinks are covered.\",\"The review covers only the previously listed credentials and logs, leaving answer and audit handling of the new token to later interpretation.\"],\"observer\":\"The security reviewer and deployer\"}},{\"unit\":\"A31\",\"subject\":\"injection_interpreted_input security-review category\",\"kind\":\"stale_security_review\",\"text\":\"injection_interpreted_input: APPLICABLE; references: A5, A16, A30; affected: Registry request paths and identifiers, staff email input, persisted queries\",\"question\":\"What current Registry v2 inputs are covered by this category now that Registry request paths and their constants are explicitly gone?\",\"options\":[\"Replace request paths with the configured Registry URL, fixed operation-name constants, and the project_id request-envelope field.\",\"Retain request paths as an affected surface, contradicting A30.\",\"Remove the Registry portion of this category after stating why the fixed operation envelope introduces no interpreted input.\"],\"default_guess\":\"Review the configured URL and project_id envelope while recording that operation names are fixed imported constants and no request-path construction remains.\"}]}",
+ "set_aside": [
+  {
+   "unit": "A30",
+   "subject": "Registry environment values",
+   "kind": "contradiction",
+   "text": "The running service reads none of the first five values from its environment (only the URL `REGISTRY_BASE_URL` names): a deployment cannot change them, a release does.",
+   "question": "Does the running service read REGISTRY_SERVICE_TOKEN from the environment, and which of the listed values are deployment values versus release constants?",
+   "options": [
+    "Both REGISTRY_BASE_URL and REGISTRY_SERVICE_TOKEN are required deployment values; timeout and session lifetimes are release constants.",
+    "Only REGISTRY_BASE_URL is read from the environment, contradicting the newly added token rule.",
+    "The token is a release constant, contradicting the requirement that it be a deployment secret."
+   ],
+   "default_guess": "Treat both the URL and token as required deployment values and rewrite the stale sentence accordingly.",
+   "witness": {
+    "initial": "A deployment supplies REGISTRY_BASE_URL and REGISTRY_SERVICE_TOKEN.",
+    "events": [
+     "Startup loads RuntimeSettings.",
+     "The gateway attempts its first Registry call."
+    ],
+    "outcomes": [
+     "Startup reads both environment values and the call carries the supplied token.",
+     "Startup follows the statement that only the URL is environment-provided and has no deployment token to send."
+    ],
+    "observer": "The deployer and Registry"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

@@ -1,0 +1,215 @@
+{
+ "open_points": [
+  {
+   "unit": "A4",
+   "subject": "PLAT-REG-003 validation identity guarantee",
+   "kind": "contradiction",
+   "text": "PLAT-REG-003: a linked mutation succeeds only after server-side typed validation reports the same UUID as active",
+   "question": "How can validation report or prove the same UUID when Registry v2's validation answer contains only `exists` and `active` and explicitly names no project?",
+   "options": [
+    "Replace the invariant with a guarantee that validation of the requested UUID reports `exists=true` and `is_active=true`, without response-identity comparison.",
+    "Require another Registry result carrying `project_id` before admitting the mutation.",
+    "Change the external validation contract so its answer carries the project UUID."
+   ],
+   "default_guess": "Replace the invariant with validation of the requested UUID being existing and active; retain UUID comparison only for context answers.",
+   "witness": {
+    "initial": "The portal requests validation of project A, and the Registry returns the v2 success body `exists=true, active=true`, which contains no UUID.",
+    "events": [
+     "The Registry or an intermediary evaluates project B but returns the boolean validation answer to the request for project A.",
+     "The authorization guard must apply PLAT-REG-003 before a linked mutation."
+    ],
+    "outcomes": [
+     "The guard admits the mutation because the requested UUID's boolean answer is active.",
+     "The guard refuses because the answer did not report the same UUID, although no UUID exists to compare."
+    ],
+    "observer": "The caller and the project whose records would be mutated"
+   }
+  },
+  {
+   "unit": "A5",
+   "subject": "anonymised-project mutation refusal",
+   "kind": "missing_guarantee",
+   "text": "A project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.",
+   "question": "What makes a mutation fail for an anonymised project when A5 admits mutations solely from a validation answer with `exists=true` and `is_active=true`, while anonymisation is detectable only in the separate context answer?",
+   "options": [
+    "Registry validation must return `exists=false` for an anonymised project.",
+    "Registry validation must return `is_active=false` for an anonymised project, with a specified not-found rather than archived precedence.",
+    "A mutation must also obtain context and map the anonymised context shape to `not_found`.",
+    "Narrow the earlier requirement so only reads are refused for anonymised projects."
+   ],
+   "default_guess": "Require Registry validation to return `exists=false` for an anonymised project so every mutation is refused as unknown without adding a context read.",
+   "witness": {
+    "initial": "An anonymised project still exists and is active; its validation answer is `exists=true, active=true`, while its context answer contains only `project_id` and `status`.",
+    "events": [
+     "A staff actor passes session, access and capability checks.",
+     "The mutation guard calls only `validate_project_reference` as A5 requires.",
+     "The validation answer is read as `exists=true` and `is_active=true`."
+    ],
+    "outcomes": [
+     "The mutation succeeds under A5.",
+     "The mutation is refused as not found under R0-26."
+    ],
+    "observer": "The staff caller and the anonymised project's records"
+   }
+  },
+  {
+   "unit": "A15",
+   "subject": "INV-055 ordering test outcome",
+   "kind": "test_contradiction",
+   "text": "INV-055: a focused test at `_ordered_project_items` showing the invariant holds; a violating input is refused and changes nothing.",
+   "question": "Must an unsorted but otherwise valid project list be sorted as the normative rule requires, or refused as this Required tests item says?",
+   "options": [
+    "Accept arbitrary input order and return items sorted by casefolded display name and project UUID.",
+    "Refuse input that is not already in the required order.",
+    "Rewrite the test in terms of a deliberately faulty implementation/output rather than a `violating input`."
+   ],
+   "default_guess": "Accept unsorted input and return the specified deterministic order; remove the refusal language.",
+   "witness": {
+    "initial": "Two accessible project items arrive in reverse of the required display-name order.",
+    "events": [
+     "`list_viewer_projects` passes them to `_ordered_project_items`.",
+     "The caller requests the project list."
+    ],
+    "outcomes": [
+     "The items are returned in the required order.",
+     "The input is refused and no list is returned."
+    ],
+    "observer": "The viewer"
+   }
+  },
+  {
+   "unit": "A25",
+   "subject": "TRN-003 proof for the new Registry token",
+   "kind": "invariant_test_gap",
+   "text": "TRN-001, TRN-002, TRN-003: the runtime behaviour check\n  [witness: verification:runtime_behavior_client_portal].",
+   "question": "What must the Required tests show to establish that the newly added `REGISTRY_SERVICE_TOKEN` never appears in a log line, including failed Registry requests and exception paths?",
+   "options": [
+    "Exercise successful and failed Registry calls with a distinctive token and assert that neither the token nor its Authorization value occurs in captured logs.",
+    "Rely only on generic redaction configuration without sending the token through a Registry call.",
+    "Add a separate token-disclosure test while retaining the general TRN-003 check."
+   ],
+   "default_guess": "Exercise both successful and failing Registry calls with a distinctive token and assert its absence from every captured log record.",
+   "witness": {
+    "initial": "The configured Registry token is a distinctive secret and the Registry call fails with a transport or HTTP error.",
+    "events": [
+     "The gateway constructs the bearer Authorization header.",
+     "The failure path emits diagnostic logs.",
+     "The runtime behaviour check examines the result but has no stated token-log assertion."
+    ],
+    "outcomes": [
+     "The logs redact the token and Authorization value.",
+     "The exception or request diagnostic includes the token while the underspecified named check still passes."
+    ],
+    "observer": "Anyone with access to service logs"
+   }
+  },
+  {
+   "unit": "A30",
+   "subject": "Registry request URL construction",
+   "kind": "contradiction",
+   "text": "which values the gateway accepts as a base URL and how it joins them\nwith the request paths stay the accepted gateway's (note `_registry_url`,\nthe Registry path constants), carried to States 6–7.",
+   "question": "Must Registry v2 requests be sent to the configured Registry URL itself, or must `_registry_url` still join that URL with request-path constants that A30 later says are gone?",
+   "options": [
+    "POST directly to the configured Registry URL and remove all request-path joining.",
+    "Retain legacy path joining and define which path is appended for each v2 operation.",
+    "Treat URL construction as a later-layer choice while requiring both choices to preserve the same externally specified endpoint, if such an endpoint is supplied."
+   ],
+   "default_guess": "POST directly to the configured Registry URL, because the later owner decision explicitly removes all four path constants and puts the operation in the body.",
+   "witness": {
+    "initial": "`REGISTRY_BASE_URL` is `https://registry.example/service`.",
+    "events": [
+     "The gateway prepares `validate_project_reference`.",
+     "It applies one of the two URL rules present in A30."
+    ],
+    "outcomes": [
+     "It sends one POST to `https://registry.example/service`.",
+     "It appends a legacy Registry path or segment and sends the POST elsewhere."
+    ],
+    "observer": "The Registry server and the portal caller receiving success or a boundary failure"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A4\",\"subject\":\"PLAT-REG-003 validation identity guarantee\",\"kind\":\"contradiction\",\"text\":\"PLAT-REG-003: a linked mutation succeeds only after server-side typed validation reports the same UUID as active\",\"question\":\"How can validation report or prove the same UUID when Registry v2's validation answer contains only `exists` and `active` and explicitly names no project?\",\"options\":[\"Replace the invariant with a guarantee that validation of the requested UUID reports `exists=true` and `is_active=true`, without response-identity comparison.\",\"Require another Registry result carrying `project_id` before admitting the mutation.\",\"Change the external validation contract so its answer carries the project UUID.\"],\"default_guess\":\"Replace the invariant with validation of the requested UUID being existing and active; retain UUID comparison only for context answers.\",\"witness\":{\"initial\":\"The portal requests validation of project A, and the Registry returns the v2 success body `exists=true, active=true`, which contains no UUID.\",\"events\":[\"The Registry or an intermediary evaluates project B but returns the boolean validation answer to the request for project A.\",\"The authorization guard must apply PLAT-REG-003 before a linked mutation.\"],\"outcomes\":[\"The guard admits the mutation because the requested UUID's boolean answer is active.\",\"The guard refuses because the answer did not report the same UUID, although no UUID exists to compare.\"],\"observer\":\"The caller and the project whose records would be mutated\"}},{\"unit\":\"A5\",\"subject\":\"anonymised-project mutation refusal\",\"kind\":\"missing_guarantee\",\"text\":\"A project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.\",\"question\":\"What makes a mutation fail for an anonymised project when A5 admits mutations solely from a validation answer with `exists=true` and `is_active=true`, while anonymisation is detectable only in the separate context answer?\",\"options\":[\"Registry validation must return `exists=false` for an anonymised project.\",\"Registry validation must return `is_active=false` for an anonymised project, with a specified not-found rather than archived precedence.\",\"A mutation must also obtain context and map the anonymised context shape to `not_found`.\",\"Narrow the earlier requirement so only reads are refused for anonymised projects.\"],\"default_guess\":\"Require Registry validation to return `exists=false` for an anonymised project so every mutation is refused as unknown without adding a context read.\",\"witness\":{\"initial\":\"An anonymised project still exists and is active; its validation answer is `exists=true, active=true`, while its context answer contains only `project_id` and `status`.\",\"events\":[\"A staff actor passes session, access and capability checks.\",\"The mutation guard calls only `validate_project_reference` as A5 requires.\",\"The validation answer is read as `exists=true` and `is_active=true`.\"],\"outcomes\":[\"The mutation succeeds under A5.\",\"The mutation is refused as not found under R0-26.\"],\"observer\":\"The staff caller and the anonymised project's records\"}},{\"unit\":\"A5\",\"subject\":\"anonymised archived project read precedence\",\"kind\":\"missing_precedence\",\"text\":\"archived context stays readable but grants no mutation permission\",\"question\":\"If an anonymised context carries status `archived`, does the archived-read guarantee win, or does the anonymised-answer `not_found` rule win?\",\"options\":[\"Anonymisation wins: every anonymised context is `not_found`, including one whose status is `archived`.\",\"Archived status wins: the reduced context must still be exposed as a readable archived project.\",\"Declare that an anonymised answer can never carry `archived`, and state the permitted status.\"],\"default_guess\":\"Anonymisation wins and the read is refused as `not_found`, because R0-26 explicitly requires anonymised reads to be refused.\",\"witness\":{\"initial\":\"Registry returns an anonymised context containing only the requested `project_id` and status `archived`.\",\"events\":[\"A viewer with an active grant opens the project.\",\"The guard obtains a successful validation and the gateway then decodes the reduced context answer.\"],\"outcomes\":[\"A5's archived-context guarantee returns a readable archived project.\",\"A6 and R0-26 classify the reduced answer as `not_found` and refuse the read.\"],\"observer\":\"The viewer\"}},{\"unit\":\"A5\",\"subject\":\"PLAT-REG-006 required proof\",\"kind\":\"invariant_test_gap\",\"text\":\"PLAT-REG-006: a focused test at `get_project_context` showing the invariant holds; a violating input is refused and changes nothing.\",\"question\":\"What concrete histories and observations must the test show for the three distinct guarantees in PLAT-REG-006: no stored Registry snapshot as current truth, live context fetching, and archived context readability?\",\"options\":[\"Show that two successive reads reflect a changed live Registry context, no Registry context is persisted, and an ordinary archived context remains readable.\",\"Test only that an invalid context input is refused.\",\"Split PLAT-REG-006 into separately testable invariants for live truth and archived readability.\"],\"default_guess\":\"Require successive-live-read, no-persistence, and archived-readable cases explicitly; add the anonymised-context precedence case once decided.\",\"witness\":{\"initial\":\"Registry changes a project's display name or status between two reads, and the portal may also possess an older context value.\",\"events\":[\"The first `get_project_context` returns the old live value.\",\"Registry changes the context.\",\"The second `get_project_context` runs.\"],\"outcomes\":[\"The second read returns the new Registry value and no stored snapshot is used.\",\"The second read returns a cached or persisted old value while still satisfying the current test's unspecified phrase `showing the invariant holds`.\"],\"observer\":\"The project reader\"}},{\"unit\":\"A15\",\"subject\":\"INV-055 ordering test outcome\",\"kind\":\"test_contradiction\",\"text\":\"INV-055: a focused test at `_ordered_project_items` showing the invariant holds; a violating input is refused and changes nothing.\",\"question\":\"Must an unsorted but otherwise valid project list be sorted as the normative rule requires, or refused as this Required tests item says?\",\"options\":[\"Accept arbitrary input order and return items sorted by casefolded display name and project UUID.\",\"Refuse input that is not already in the required order.\",\"Rewrite the test in terms of a deliberately faulty implementation/output rather than a `violating input`.\"],\"default_guess\":\"Accept unsorted input and return the specified deterministic order; remove the refusal language.\",\"witness\":{\"initial\":\"Two accessible project items arrive in reverse of the required display-name order.\",\"events\":[\"`list_viewer_projects` passes them to `_ordered_project_items`.\",\"The caller requests the project list.\"],\"outcomes\":[\"The items are returned in the required order.\",\"The input is refused and no list is returned.\"],\"observer\":\"The viewer\"}},{\"unit\":\"A25\",\"subject\":\"TRN-003 proof for the new Registry token\",\"kind\":\"invariant_test_gap\",\"text\":\"TRN-001, TRN-002, TRN-003: the runtime behaviour check\\n  [witness: verification:runtime_behavior_client_portal].\",\"question\":\"What must the Required tests show to establish that the newly added `REGISTRY_SERVICE_TOKEN` never appears in a log line, including failed Registry requests and exception paths?\",\"options\":[\"Exercise successful and failed Registry calls with a distinctive token and assert that neither the token nor its Authorization value occurs in captured logs.\",\"Rely only on generic redaction configuration without sending the token through a Registry call.\",\"Add a separate token-disclosure test while retaining the general TRN-003 check.\"],\"default_guess\":\"Exercise both successful and failing Registry calls with a distinctive token and assert its absence from every captured log record.\",\"witness\":{\"initial\":\"The configured Registry token is a distinctive secret and the Registry call fails with a transport or HTTP error.\",\"events\":[\"The gateway constructs the bearer Authorization header.\",\"The failure path emits diagnostic logs.\",\"The runtime behaviour check examines the result but has no stated token-log assertion.\"],\"outcomes\":[\"The logs redact the token and Authorization value.\",\"The exception or request diagnostic includes the token while the underspecified named check still passes.\"],\"observer\":\"Anyone with access to service logs\"}},{\"unit\":\"A30\",\"subject\":\"environment ownership of the Registry service token\",\"kind\":\"contradiction\",\"text\":\"The running\\nservice reads none of the first five values from its environment (only the\\nURL `REGISTRY_BASE_URL` names): a deployment cannot change them, a release\\ndoes.\",\"question\":\"After inserting `registry_token_env_name` as the second listed value, which of the first five values are environment settings and which are release constants?\",\"options\":[\"Both `REGISTRY_BASE_URL` and `REGISTRY_SERVICE_TOKEN` are required deployment values; timeout and TTL values remain release constants.\",\"Only `REGISTRY_BASE_URL` is read from the environment, leaving the service token fixed in the release.\",\"Rewrite the statement without ordinal positions and classify every listed value explicitly.\"],\"default_guess\":\"Treat both the Registry URL and service token as required deployment values and rewrite the sentence to name them explicitly.\",\"witness\":{\"initial\":\"A deployment supplies a valid `REGISTRY_SERVICE_TOKEN` different from any build-time value.\",\"events\":[\"The service loads its configuration.\",\"The gateway makes a Registry request.\"],\"outcomes\":[\"The deployment token is read and sent as required by the new token rules.\",\"The token is not read because it is among the first five values declared not to come from the environment.\"],\"observer\":\"The deployer and Registry authentication boundary\"}},{\"unit\":\"A30\",\"subject\":\"Registry request URL construction\",\"kind\":\"contradiction\",\"text\":\"which values the gateway accepts as a base URL and how it joins them\\nwith the request paths stay the accepted gateway's (note `_registry_url`,\\nthe Registry path constants), carried to States 6–7.\",\"question\":\"Must Registry v2 requests be sent to the configured Registry URL itself, or must `_registry_url` still join that URL with request-path constants that A30 later says are gone?\",\"options\":[\"POST directly to the configured Registry URL and remove all request-path joining.\",\"Retain legacy path joining and define which path is appended for each v2 operation.\",\"Treat URL construction as a later-layer choice while requiring both choices to preserve the same externally specified endpoint, if such an endpoint is supplied.\"],\"default_guess\":\"POST directly to the configured Registry URL, because the later owner decision explicitly removes all four path constants and puts the operation in the body.\",\"witness\":{\"initial\":\"`REGISTRY_BASE_URL` is `https://registry.example/service`.\",\"events\":[\"The gateway prepares `validate_project_reference`.\",\"It applies one of the two URL rules present in A30.\"],\"outcomes\":[\"It sends one POST to `https://registry.example/service`.\",\"It appends a legacy Registry path or segment and sends the POST elsewhere.\"],\"observer\":\"The Registry server and the portal caller receiving success or a boundary failure\"}}]}",
+ "set_aside": [
+  {
+   "unit": "A5",
+   "subject": "anonymised archived project read precedence",
+   "kind": "missing_precedence",
+   "text": "archived context stays readable but grants no mutation permission",
+   "question": "If an anonymised context carries status `archived`, does the archived-read guarantee win, or does the anonymised-answer `not_found` rule win?",
+   "options": [
+    "Anonymisation wins: every anonymised context is `not_found`, including one whose status is `archived`.",
+    "Archived status wins: the reduced context must still be exposed as a readable archived project.",
+    "Declare that an anonymised answer can never carry `archived`, and state the permitted status."
+   ],
+   "default_guess": "Anonymisation wins and the read is refused as `not_found`, because R0-26 explicitly requires anonymised reads to be refused.",
+   "witness": {
+    "initial": "Registry returns an anonymised context containing only the requested `project_id` and status `archived`.",
+    "events": [
+     "A viewer with an active grant opens the project.",
+     "The guard obtains a successful validation and the gateway then decodes the reduced context answer."
+    ],
+    "outcomes": [
+     "A5's archived-context guarantee returns a readable archived project.",
+     "A6 and R0-26 classify the reduced answer as `not_found` and refuse the read."
+    ],
+    "observer": "The viewer"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A5",
+   "subject": "PLAT-REG-006 required proof",
+   "kind": "invariant_test_gap",
+   "text": "PLAT-REG-006: a focused test at `get_project_context` showing the invariant holds; a violating input is refused and changes nothing.",
+   "question": "What concrete histories and observations must the test show for the three distinct guarantees in PLAT-REG-006: no stored Registry snapshot as current truth, live context fetching, and archived context readability?",
+   "options": [
+    "Show that two successive reads reflect a changed live Registry context, no Registry context is persisted, and an ordinary archived context remains readable.",
+    "Test only that an invalid context input is refused.",
+    "Split PLAT-REG-006 into separately testable invariants for live truth and archived readability."
+   ],
+   "default_guess": "Require successive-live-read, no-persistence, and archived-readable cases explicitly; add the anonymised-context precedence case once decided.",
+   "witness": {
+    "initial": "Registry changes a project's display name or status between two reads, and the portal may also possess an older context value.",
+    "events": [
+     "The first `get_project_context` returns the old live value.",
+     "Registry changes the context.",
+     "The second `get_project_context` runs."
+    ],
+    "outcomes": [
+     "The second read returns the new Registry value and no stored snapshot is used.",
+     "The second read returns a cached or persisted old value while still satisfying the current test's unspecified phrase `showing the invariant holds`."
+    ],
+    "observer": "The project reader"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A30",
+   "subject": "environment ownership of the Registry service token",
+   "kind": "contradiction",
+   "text": "The running\nservice reads none of the first five values from its environment (only the\nURL `REGISTRY_BASE_URL` names): a deployment cannot change them, a release\ndoes.",
+   "question": "After inserting `registry_token_env_name` as the second listed value, which of the first five values are environment settings and which are release constants?",
+   "options": [
+    "Both `REGISTRY_BASE_URL` and `REGISTRY_SERVICE_TOKEN` are required deployment values; timeout and TTL values remain release constants.",
+    "Only `REGISTRY_BASE_URL` is read from the environment, leaving the service token fixed in the release.",
+    "Rewrite the statement without ordinal positions and classify every listed value explicitly."
+   ],
+   "default_guess": "Treat both the Registry URL and service token as required deployment values and rewrite the sentence to name them explicitly.",
+   "witness": {
+    "initial": "A deployment supplies a valid `REGISTRY_SERVICE_TOKEN` different from any build-time value.",
+    "events": [
+     "The service loads its configuration.",
+     "The gateway makes a Registry request."
+    ],
+    "outcomes": [
+     "The deployment token is read and sent as required by the new token rules.",
+     "The token is not read because it is among the first five values declared not to come from the environment."
+    ],
+    "observer": "The deployer and Registry authentication boundary"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

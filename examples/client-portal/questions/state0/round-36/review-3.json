@@ -1,0 +1,333 @@
+{
+ "open_points": [
+  {
+   "unit": "00_product.md:External systems",
+   "subject": "Registry service contract",
+   "kind": "hidden external contract",
+   "text": "per the platform Registry contract",
+   "question": "What exact request fields, response fields, status meanings, authentication failures and transport failures define `validate_project_reference` and `read_project_context`?",
+   "options": [
+    "Make the Registry contract a normative State 0 input",
+    "Specify the complete boundary in this unit",
+    "Leave adapters to infer it from Registry implementation"
+   ],
+   "default_guess": "Treat a versioned Registry v2 contract artifact as normative and fail startup if its supported version is not configured."
+  },
+  {
+   "unit": "00_product.md:External systems",
+   "subject": "Registry failure translation",
+   "kind": "undefined observable failure",
+   "text": "typed failure translation",
+   "question": "Which Registry refusals and failures translate to which portal-visible failure types, HTTP statuses and disclosure rules?",
+   "options": [
+    "Map each Registry result explicitly",
+    "Collapse all Registry refusals to not found",
+    "Distinguish not found, archived, unauthorized and unavailable"
+   ],
+   "default_guess": "Conceal unknown and anonymised projects as not found, expose dependency unavailability distinctly, and treat portal-token rejection as an internal dependency failure.",
+   "witness": {
+    "initial": "An authenticated administrator submits the same grant request while Registry is reachable in one deployment and refusing the portal token in another.",
+    "events": [
+     "The administrator asks the portal to grant a known active project.",
+     "The portal calls `validate_project_reference`.",
+     "Registry refuses the service token."
+    ],
+    "outcomes": [
+     "The portal answers not found.",
+     "The portal answers Registry unavailable or internal authentication failure."
+    ],
+    "observer": "The administrator and any monitoring or retrying client"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Registry wire contract ownership",
+   "kind": "undecided later choice",
+   "text": "The wire form of both answers and of a refusal is Registry's, recorded as external contract evidence, not decided here (State 1 M17).",
+   "question": "What already-decided contract must State 1 record, rather than silently choosing the wire forms and refusal taxonomy itself?",
+   "options": [
+    "Attach a fixed external contract as an input to State 0",
+    "Decide the wire forms in State 0",
+    "State explicit compatibility requirements that constrain State 1"
+   ],
+   "default_guess": "Attach and version the exact Registry v2 contract as an authoritative external input before handoff."
+  },
+  {
+   "unit": "00_product.md:External systems",
+   "subject": "Validation coverage",
+   "kind": "vague action scope",
+   "text": "server-side validation before linked writes",
+   "question": "Exactly which portal actions count as linked writes, including snapshot imports, expenses, photos, payments, grant revocations, assignment revocations and the archived-project progress-list exception?",
+   "options": [
+    "Enumerate every covered action",
+    "Validate every write carrying `project_id`",
+    "Validate only writes that create or replace project business records"
+   ],
+   "default_guess": "Validate every operation that creates or changes project business data or new access, but exclude access revocation and the expressly allowed archived-project progress-list exception.",
+   "witness": {
+    "initial": "A viewer grant exists for a project and Registry is unavailable.",
+    "events": [
+     "An administrator requests revocation of the viewer grant.",
+     "The implementation classifies grant revocation as a linked write or as access removal outside linked writes."
+    ],
+    "outcomes": [
+     "The portal calls Registry and cannot revoke the grant.",
+     "The portal performs the revocation without Registry, as R0-24 requires."
+    ],
+    "observer": "The administrator and the viewer whose access may continue"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Validation timing",
+   "kind": "race policy missing",
+   "text": "`validate_project_reference` before a linked write or a grant",
+   "question": "Which Registry state governs when the project changes from active to archived or anonymised after validation but before the portal commits its write?",
+   "options": [
+    "The validation result authorizes that attempt",
+    "Revalidate immediately before commit",
+    "Reject unless Registry can participate in an atomic protocol",
+    "Compensate after detecting the change"
+   ],
+   "default_guess": "Use the validation result for the single in-flight attempt, prohibit retries from reusing it, and document the unavoidable cross-system race.",
+   "witness": {
+    "initial": "The project is active and a linked write is ready.",
+    "events": [
+     "The portal validates the project as active.",
+     "Registry archives or anonymises the project.",
+     "The portal commits the local write."
+    ],
+    "outcomes": [
+     "The write succeeds because validation authorized the attempt.",
+     "The write is refused because the later Registry state controls the mutation."
+    ],
+    "observer": "The submitting staff member and readers of the project record"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Project-context reads",
+   "kind": "trigger and cache unspecified",
+   "text": "`read_project_context` for a project's current context",
+   "question": "Which portal actions call this operation, whether every read calls it, whether its answer may be cached or stored, and how freshness is defined?",
+   "options": [
+    "Call Registry on every project-scoped read",
+    "Cache context for a defined TTL",
+    "Store selected context and refresh on defined events",
+    "Use it only for views that display context"
+   ],
+   "default_guess": "Call it for each project-scoped request that needs context, retain no catalogue or durable context copy, and allow only request-local caching.",
+   "witness": {
+    "initial": "A granted project's name or address changes in Registry between two portal reads.",
+    "events": [
+     "A viewer opens the project once.",
+     "Registry changes the project context.",
+     "The viewer opens the project again."
+    ],
+    "outcomes": [
+     "The viewer immediately sees the new context.",
+     "The viewer sees cached or stored old context."
+    ],
+    "observer": "The viewer"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Project-list removal",
+   "kind": "observable API unspecified",
+   "text": "The portal lists no Registry projects",
+   "question": "What happens to the former authenticated project-list operation: is it removed, answered as not found, forbidden, gone, or retained with an empty list?",
+   "options": [
+    "Remove the route from the API",
+    "Return a stable gone/not-supported failure",
+    "Return an empty list",
+    "Keep only grant-derived project lists"
+   ],
+   "default_guess": "Remove the Registry-catalogue route from the API while retaining only principal-specific grant-derived lists.",
+   "witness": {
+    "initial": "An administrator client still calls the former project-discovery operation after deployment of R0-26.",
+    "events": [
+     "The authenticated administrator sends the old list request."
+    ],
+    "outcomes": [
+     "The route is absent or returns a defined retirement error.",
+     "The route succeeds with an empty list."
+    ],
+    "observer": "The administrator client"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Cabinet project selection",
+   "kind": "unnamed boundary and action",
+   "text": "a project to grant arrives as the `project_id` the owner picked in Cabinet",
+   "question": "What is Cabinet, who is trusted to read from it, how the selected UUID crosses into the portal, and whether the owner or an administrator submits the grant request?",
+   "options": [
+    "The administrator manually copies the UUID from Cabinet into the grant request",
+    "Cabinet deep-links to a portal grant form",
+    "Cabinet calls the portal through a defined authenticated integration",
+    "The owner communicates the UUID to an administrator outside the product"
+   ],
+   "default_guess": "Treat Cabinet as a separate external system with no portal credential; an administrator manually submits the copied UUID and the portal treats it as untrusted until Registry validation.",
+   "witness": {
+    "initial": "The product owner can see a project in Cabinet but is not a portal administrator.",
+    "events": [
+     "The owner selects the project in Cabinet.",
+     "A grant must be created in the portal."
+    ],
+    "outcomes": [
+     "Cabinet or the owner directly supplies the project to the portal.",
+     "The owner must transfer the UUID out of band to an administrator."
+    ],
+    "observer": "The owner and the administrator"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Ways the portal learns project identities",
+   "kind": "input set unspecified",
+   "text": "the portal learns only the projects it is given",
+   "question": "Which concrete operations and actors may give a previously unknown `project_id` to the portal besides a viewer grant?",
+   "options": [
+    "Only access-management grants and assignments",
+    "Every project-scoped write may introduce an ID",
+    "A dedicated validated project-reference operation",
+    "Viewer, staff and producer flows have separately enumerated sources"
+   ],
+   "default_guess": "Allow a project ID to enter only through explicitly enumerated project-scoped commands, validating it before any record or access relation is stored."
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Anonymised-project detection",
+   "kind": "state criterion missing",
+   "text": "A project Registry has anonymised answers its context without name or address",
+   "question": "How does the portal distinguish an anonymised project from an ordinary project whose legitimate context has no name or address?",
+   "options": [
+    "Registry returns an explicit anonymised status",
+    "Absence of both fields is the anonymisation signal",
+    "`validate_project_reference` reports not found",
+    "A dedicated refusal code identifies anonymisation"
+   ],
+   "default_guess": "Require an explicit Registry status or refusal code; do not infer anonymisation solely from missing optional fields.",
+   "witness": {
+    "initial": "One ordinary project legitimately has no name or address and another project has been anonymised.",
+    "events": [
+     "The portal calls `read_project_context` for each project.",
+     "Both answers omit name and address."
+    ],
+    "outcomes": [
+     "The portal refuses both projects as not found.",
+     "The portal accepts the ordinary project and refuses only the explicitly anonymised one."
+    ],
+    "observer": "A staff member or viewer attempting to read either project"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Operations refused after anonymisation",
+   "kind": "action scope conflict",
+   "text": "The portal treats it as not found: its reads and mutations are refused.",
+   "question": "Does this refusal include access-removal actions such as revoking viewer grants, staff assignments and producer grants, or only project-data reads and mutations?",
+   "options": [
+    "Refuse every project-scoped action including revocation",
+    "Permit access revocation without consulting Registry",
+    "Delete or disable all access automatically"
+   ],
+   "default_guess": "Continue permitting access revocation without Registry so administrators can remove access even after anonymisation.",
+   "witness": {
+    "initial": "A viewer still has a portal grant when Registry anonymises the project.",
+    "events": [
+     "An administrator requests revocation of that grant."
+    ],
+    "outcomes": [
+     "The portal refuses the mutation as not found, leaving the grant stored.",
+     "The portal revokes the grant without consulting Registry."
+    ],
+    "observer": "The administrator and the viewer"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Portal records after Registry anonymisation",
+   "kind": "explicit unresolved lifecycle",
+   "text": "What becomes of the portal's own records of such a project is Q33's.",
+   "question": "Are existing records retained, hidden, anonymised, deleted, exportable, auditable or accessible for revocation after Registry anonymises the project, and what happens to files, grants, assignments, sessions and import results?",
+   "options": [
+    "Retain but make all project content inaccessible",
+    "Anonymise portal records while retaining financial and audit facts",
+    "Delete project records and binaries",
+    "Apply per-record retention rules and revoke all access"
+   ],
+   "default_guess": "Retain legally and operationally required records and audit facts, hide normal project reads, remove displayed context, preserve administrative revocation, and apply an explicit retention schedule.",
+   "witness": {
+    "initial": "The portal holds expenses, photos, snapshots, grants and import results for a project.",
+    "events": [
+     "Registry anonymises the project.",
+     "Staff, viewers, producers and an auditor later try their respective reads."
+    ],
+    "outcomes": [
+     "The records remain stored but ordinary reads are concealed while selected audit or producer results remain available.",
+     "The records are deleted, anonymised, or remain normally readable."
+    ],
+    "observer": "Staff, viewers, producers, administrators and auditors"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Registry migration cutover",
+   "kind": "transition undefined",
+   "text": "Until the tunnel and this change are in service, the running portal reads the VPS Registry v1 (Q32).",
+   "question": "What exact condition makes the tunnel and change 'in service', who performs the cutover, whether v1 and v2 may be used concurrently, and how requests and in-flight writes behave during failure or rollback?",
+   "options": [
+    "A single atomic deployment switches from v1 to v2",
+    "A feature flag selects exactly one Registry",
+    "A staged dual-read migration compares both",
+    "Fallback to v1 when v2 is unavailable"
+   ],
+   "default_guess": "Use an explicit deployment configuration selecting exactly one Registry version, drain in-flight requests before switching, and never fall back automatically from v2 to v1.",
+   "witness": {
+    "initial": "The v2 portal deployment starts while the WireGuard tunnel is intermittently unavailable and v1 remains reachable.",
+    "events": [
+     "A staff member submits a linked write during cutover."
+    ],
+    "outcomes": [
+     "The portal fails closed against v2.",
+     "The portal falls back to v1 and accepts the write.",
+     "The portal uses whichever Registry answered first."
+    ],
+    "observer": "The staff member and operators comparing Registry and portal state"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Registry v1 compatibility during transition",
+   "kind": "legacy contract unnamed",
+   "text": "the running portal reads the VPS Registry v1",
+   "question": "Which v1 operations, credentials, answers and policies implement the new validation, anonymisation and no-project-list obligations before v2 cutover?",
+   "options": [
+    "The old portal behavior remains unchanged until cutover",
+    "Adapt v1 behind the two-operation v2-shaped interface",
+    "Deploy the no-list behavior separately while retaining v1 validation",
+    "Do not claim R0-26 behavior until the atomic cutover"
+   ],
+   "default_guess": "Keep the old deployment explicitly outside R0-26 until an atomic cutover; do not imply that v1 satisfies unspecified v2 semantics."
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "Registry service-token configuration",
+   "kind": "secret lifecycle unspecified",
+   "text": "the token is a start-up secret of the deployment, as the Registry address is",
+   "question": "Is a missing or malformed token a startup failure, how is token rotation performed, and what does a runtime token rejection do to readiness and portal operations?",
+   "options": [
+    "Require the token at startup and rotate only by restart",
+    "Support overlapping tokens and live reload",
+    "Fetch short-lived tokens from another authority",
+    "Treat rejection as ordinary Registry unavailability"
+   ],
+   "default_guess": "Require a nonempty token at startup, rotate it through an overlapping-token deployment restart, mark readiness failed on persistent authentication rejection, and fail Registry-dependent actions closed."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"00_product.md:External systems\",\"subject\":\"Registry service contract\",\"kind\":\"hidden external contract\",\"text\":\"per the platform Registry contract\",\"question\":\"What exact request fields, response fields, status meanings, authentication failures and transport failures define `validate_project_reference` and `read_project_context`?\",\"options\":[\"Make the Registry contract a normative State 0 input\",\"Specify the complete boundary in this unit\",\"Leave adapters to infer it from Registry implementation\"],\"default_guess\":\"Treat a versioned Registry v2 contract artifact as normative and fail startup if its supported version is not configured.\"},{\"unit\":\"00_product.md:External systems\",\"subject\":\"Registry failure translation\",\"kind\":\"undefined observable failure\",\"text\":\"typed failure translation\",\"question\":\"Which Registry refusals and failures translate to which portal-visible failure types, HTTP statuses and disclosure rules?\",\"options\":[\"Map each Registry result explicitly\",\"Collapse all Registry refusals to not found\",\"Distinguish not found, archived, unauthorized and unavailable\"],\"default_guess\":\"Conceal unknown and anonymised projects as not found, expose dependency unavailability distinctly, and treat portal-token rejection as an internal dependency failure.\",\"witness\":{\"initial\":\"An authenticated administrator submits the same grant request while Registry is reachable in one deployment and refusing the portal token in another.\",\"events\":[\"The administrator asks the portal to grant a known active project.\",\"The portal calls `validate_project_reference`.\",\"Registry refuses the service token.\"],\"outcomes\":[\"The portal answers not found.\",\"The portal answers Registry unavailable or internal authentication failure.\"],\"observer\":\"The administrator and any monitoring or retrying client\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Registry wire contract ownership\",\"kind\":\"undecided later choice\",\"text\":\"The wire form of both answers and of a refusal is Registry's, recorded as external contract evidence, not decided here (State 1 M17).\",\"question\":\"What already-decided contract must State 1 record, rather than silently choosing the wire forms and refusal taxonomy itself?\",\"options\":[\"Attach a fixed external contract as an input to State 0\",\"Decide the wire forms in State 0\",\"State explicit compatibility requirements that constrain State 1\"],\"default_guess\":\"Attach and version the exact Registry v2 contract as an authoritative external input before handoff.\"},{\"unit\":\"00_product.md:External systems\",\"subject\":\"Validation coverage\",\"kind\":\"vague action scope\",\"text\":\"server-side validation before linked writes\",\"question\":\"Exactly which portal actions count as linked writes, including snapshot imports, expenses, photos, payments, grant revocations, assignment revocations and the archived-project progress-list exception?\",\"options\":[\"Enumerate every covered action\",\"Validate every write carrying `project_id`\",\"Validate only writes that create or replace project business records\"],\"default_guess\":\"Validate every operation that creates or changes project business data or new access, but exclude access revocation and the expressly allowed archived-project progress-list exception.\",\"witness\":{\"initial\":\"A viewer grant exists for a project and Registry is unavailable.\",\"events\":[\"An administrator requests revocation of the viewer grant.\",\"The implementation classifies grant revocation as a linked write or as access removal outside linked writes.\"],\"outcomes\":[\"The portal calls Registry and cannot revoke the grant.\",\"The portal performs the revocation without Registry, as R0-24 requires.\"],\"observer\":\"The administrator and the viewer whose access may continue\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Validation timing\",\"kind\":\"race policy missing\",\"text\":\"`validate_project_reference` before a linked write or a grant\",\"question\":\"Which Registry state governs when the project changes from active to archived or anonymised after validation but before the portal commits its write?\",\"options\":[\"The validation result authorizes that attempt\",\"Revalidate immediately before commit\",\"Reject unless Registry can participate in an atomic protocol\",\"Compensate after detecting the change\"],\"default_guess\":\"Use the validation result for the single in-flight attempt, prohibit retries from reusing it, and document the unavoidable cross-system race.\",\"witness\":{\"initial\":\"The project is active and a linked write is ready.\",\"events\":[\"The portal validates the project as active.\",\"Registry archives or anonymises the project.\",\"The portal commits the local write.\"],\"outcomes\":[\"The write succeeds because validation authorized the attempt.\",\"The write is refused because the later Registry state controls the mutation.\"],\"observer\":\"The submitting staff member and readers of the project record\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Project-context reads\",\"kind\":\"trigger and cache unspecified\",\"text\":\"`read_project_context` for a project's current context\",\"question\":\"Which portal actions call this operation, whether every read calls it, whether its answer may be cached or stored, and how freshness is defined?\",\"options\":[\"Call Registry on every project-scoped read\",\"Cache context for a defined TTL\",\"Store selected context and refresh on defined events\",\"Use it only for views that display context\"],\"default_guess\":\"Call it for each project-scoped request that needs context, retain no catalogue or durable context copy, and allow only request-local caching.\",\"witness\":{\"initial\":\"A granted project's name or address changes in Registry between two portal reads.\",\"events\":[\"A viewer opens the project once.\",\"Registry changes the project context.\",\"The viewer opens the project again.\"],\"outcomes\":[\"The viewer immediately sees the new context.\",\"The viewer sees cached or stored old context.\"],\"observer\":\"The viewer\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Project-list removal\",\"kind\":\"observable API unspecified\",\"text\":\"The portal lists no Registry projects\",\"question\":\"What happens to the former authenticated project-list operation: is it removed, answered as not found, forbidden, gone, or retained with an empty list?\",\"options\":[\"Remove the route from the API\",\"Return a stable gone/not-supported failure\",\"Return an empty list\",\"Keep only grant-derived project lists\"],\"default_guess\":\"Remove the Registry-catalogue route from the API while retaining only principal-specific grant-derived lists.\",\"witness\":{\"initial\":\"An administrator client still calls the former project-discovery operation after deployment of R0-26.\",\"events\":[\"The authenticated administrator sends the old list request.\"],\"outcomes\":[\"The route is absent or returns a defined retirement error.\",\"The route succeeds with an empty list.\"],\"observer\":\"The administrator client\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Cabinet project selection\",\"kind\":\"unnamed boundary and action\",\"text\":\"a project to grant arrives as the `project_id` the owner picked in Cabinet\",\"question\":\"What is Cabinet, who is trusted to read from it, how the selected UUID crosses into the portal, and whether the owner or an administrator submits the grant request?\",\"options\":[\"The administrator manually copies the UUID from Cabinet into the grant request\",\"Cabinet deep-links to a portal grant form\",\"Cabinet calls the portal through a defined authenticated integration\",\"The owner communicates the UUID to an administrator outside the product\"],\"default_guess\":\"Treat Cabinet as a separate external system with no portal credential; an administrator manually submits the copied UUID and the portal treats it as untrusted until Registry validation.\",\"witness\":{\"initial\":\"The product owner can see a project in Cabinet but is not a portal administrator.\",\"events\":[\"The owner selects the project in Cabinet.\",\"A grant must be created in the portal.\"],\"outcomes\":[\"Cabinet or the owner directly supplies the project to the portal.\",\"The owner must transfer the UUID out of band to an administrator.\"],\"observer\":\"The owner and the administrator\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Ways the portal learns project identities\",\"kind\":\"input set unspecified\",\"text\":\"the portal learns only the projects it is given\",\"question\":\"Which concrete operations and actors may give a previously unknown `project_id` to the portal besides a viewer grant?\",\"options\":[\"Only access-management grants and assignments\",\"Every project-scoped write may introduce an ID\",\"A dedicated validated project-reference operation\",\"Viewer, staff and producer flows have separately enumerated sources\"],\"default_guess\":\"Allow a project ID to enter only through explicitly enumerated project-scoped commands, validating it before any record or access relation is stored.\"},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Anonymised-project detection\",\"kind\":\"state criterion missing\",\"text\":\"A project Registry has anonymised answers its context without name or address\",\"question\":\"How does the portal distinguish an anonymised project from an ordinary project whose legitimate context has no name or address?\",\"options\":[\"Registry returns an explicit anonymised status\",\"Absence of both fields is the anonymisation signal\",\"`validate_project_reference` reports not found\",\"A dedicated refusal code identifies anonymisation\"],\"default_guess\":\"Require an explicit Registry status or refusal code; do not infer anonymisation solely from missing optional fields.\",\"witness\":{\"initial\":\"One ordinary project legitimately has no name or address and another project has been anonymised.\",\"events\":[\"The portal calls `read_project_context` for each project.\",\"Both answers omit name and address.\"],\"outcomes\":[\"The portal refuses both projects as not found.\",\"The portal accepts the ordinary project and refuses only the explicitly anonymised one.\"],\"observer\":\"A staff member or viewer attempting to read either project\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Operations refused after anonymisation\",\"kind\":\"action scope conflict\",\"text\":\"The portal treats it as not found: its reads and mutations are refused.\",\"question\":\"Does this refusal include access-removal actions such as revoking viewer grants, staff assignments and producer grants, or only project-data reads and mutations?\",\"options\":[\"Refuse every project-scoped action including revocation\",\"Permit access revocation without consulting Registry\",\"Delete or disable all access automatically\"],\"default_guess\":\"Continue permitting access revocation without Registry so administrators can remove access even after anonymisation.\",\"witness\":{\"initial\":\"A viewer still has a portal grant when Registry anonymises the project.\",\"events\":[\"An administrator requests revocation of that grant.\"],\"outcomes\":[\"The portal refuses the mutation as not found, leaving the grant stored.\",\"The portal revokes the grant without consulting Registry.\"],\"observer\":\"The administrator and the viewer\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Portal records after Registry anonymisation\",\"kind\":\"explicit unresolved lifecycle\",\"text\":\"What becomes of the portal's own records of such a project is Q33's.\",\"question\":\"Are existing records retained, hidden, anonymised, deleted, exportable, auditable or accessible for revocation after Registry anonymises the project, and what happens to files, grants, assignments, sessions and import results?\",\"options\":[\"Retain but make all project content inaccessible\",\"Anonymise portal records while retaining financial and audit facts\",\"Delete project records and binaries\",\"Apply per-record retention rules and revoke all access\"],\"default_guess\":\"Retain legally and operationally required records and audit facts, hide normal project reads, remove displayed context, preserve administrative revocation, and apply an explicit retention schedule.\",\"witness\":{\"initial\":\"The portal holds expenses, photos, snapshots, grants and import results for a project.\",\"events\":[\"Registry anonymises the project.\",\"Staff, viewers, producers and an auditor later try their respective reads.\"],\"outcomes\":[\"The records remain stored but ordinary reads are concealed while selected audit or producer results remain available.\",\"The records are deleted, anonymised, or remain normally readable.\"],\"observer\":\"Staff, viewers, producers, administrators and auditors\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Registry migration cutover\",\"kind\":\"transition undefined\",\"text\":\"Until the tunnel and this change are in service, the running portal reads the VPS Registry v1 (Q32).\",\"question\":\"What exact condition makes the tunnel and change 'in service', who performs the cutover, whether v1 and v2 may be used concurrently, and how requests and in-flight writes behave during failure or rollback?\",\"options\":[\"A single atomic deployment switches from v1 to v2\",\"A feature flag selects exactly one Registry\",\"A staged dual-read migration compares both\",\"Fallback to v1 when v2 is unavailable\"],\"default_guess\":\"Use an explicit deployment configuration selecting exactly one Registry version, drain in-flight requests before switching, and never fall back automatically from v2 to v1.\",\"witness\":{\"initial\":\"The v2 portal deployment starts while the WireGuard tunnel is intermittently unavailable and v1 remains reachable.\",\"events\":[\"A staff member submits a linked write during cutover.\"],\"outcomes\":[\"The portal fails closed against v2.\",\"The portal falls back to v1 and accepts the write.\",\"The portal uses whichever Registry answered first.\"],\"observer\":\"The staff member and operators comparing Registry and portal state\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Registry v1 compatibility during transition\",\"kind\":\"legacy contract unnamed\",\"text\":\"the running portal reads the VPS Registry v1\",\"question\":\"Which v1 operations, credentials, answers and policies implement the new validation, anonymisation and no-project-list obligations before v2 cutover?\",\"options\":[\"The old portal behavior remains unchanged until cutover\",\"Adapt v1 behind the two-operation v2-shaped interface\",\"Deploy the no-list behavior separately while retaining v1 validation\",\"Do not claim R0-26 behavior until the atomic cutover\"],\"default_guess\":\"Keep the old deployment explicitly outside R0-26 until an atomic cutover; do not imply that v1 satisfies unspecified v2 semantics.\"},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"Registry service-token configuration\",\"kind\":\"secret lifecycle unspecified\",\"text\":\"the token is a start-up secret of the deployment, as the Registry address is\",\"question\":\"Is a missing or malformed token a startup failure, how is token rotation performed, and what does a runtime token rejection do to readiness and portal operations?\",\"options\":[\"Require the token at startup and rotate only by restart\",\"Support overlapping tokens and live reload\",\"Fetch short-lived tokens from another authority\",\"Treat rejection as ordinary Registry unavailability\"],\"default_guess\":\"Require a nonempty token at startup, rotate it through an overlapping-token deployment restart, mark readiness failed on persistent authentication rejection, and fail Registry-dependent actions closed.\"}]}",
+ "set_aside": []
+}

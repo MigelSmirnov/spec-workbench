@@ -1,0 +1,129 @@
+{
+ "open_points": [
+  {
+   "subject": "ProjectContext / read_project_context",
+   "kind": "contradiction",
+   "text": "A context answer for a project Registry anonymised carries only `project_id` and `status`: it is not a `ProjectContext`, and the portal treats the project as not found (State 0 R0-26).",
+   "question": "When a project is both archived and anonymised, must its context remain readable as required for archived projects, or must every read be refused because it is anonymised?",
+   "options": [
+    "Anonymisation takes precedence and all context reads are refused",
+    "Archival readability takes precedence and the reduced anonymised context is readable",
+    "Archived records remain readable, but the Registry context itself is refused"
+   ],
+   "default_guess": "Archived portal records remain readable, but the anonymised Registry context is refused.",
+   "witness": {
+    "initial": "A Registry project is archived, has been anonymised, and has existing portal records.",
+    "events": [
+     "A viewer with an existing grant requests a read concerning the project.",
+     "The portal calls `read_project_context` and receives only `project_id` and `status`."
+    ],
+    "outcomes": [
+     "The archived-project rule permits the read because archived context remains readable.",
+     "The anonymised-project rule treats the project as not found and refuses the read."
+    ],
+    "observer": "The viewer requesting the project read"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "Anonymised project access-management mutations",
+   "kind": "scope ambiguity",
+   "text": "The portal treats it as not found: its reads and\nmutations are refused.",
+   "question": "Does “mutations” include revoking an existing viewer grant, staff assignment or producer grant, despite the separate requirement that those revocations do not consult Registry and succeed even when Registry is unavailable?",
+   "options": [
+    "All mutations, including access revocation, are refused",
+    "Only project-record and new-access mutations are refused; revocations still succeed",
+    "Revocations succeed only if the portal already knows that the project was anonymised"
+   ],
+   "default_guess": "Existing access can still be revoked without consulting Registry; the refusal covers project-record mutations and creation of new access.",
+   "witness": {
+    "initial": "An anonymised project has an existing viewer grant.",
+    "events": [
+     "An administrator revokes the existing grant."
+    ],
+    "outcomes": [
+     "The revocation succeeds without consulting Registry, as required by R0-24.",
+     "The revocation is refused because R0-26 says mutations of the anonymised project are refused."
+    ],
+    "observer": "The administrator and the viewer whose grant is revoked"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "validate_project_reference before linked writes",
+   "kind": "scope ambiguity",
+   "text": "Of the operations Registry allows\nthe portal, it calls two: `validate_project_reference` before a linked write\nor a grant, and `read_project_context` for a project's current context.",
+   "question": "Which writes count as “a linked write”; in particular, are access revocations excluded, given the requirement that they do not consult Registry?",
+   "options": [
+    "Every write linked to a project, including revocations",
+    "Project-record writes and creation of grants or assignments, excluding revocations",
+    "Only the linked-write actions enumerated later in State 2"
+   ],
+   "default_guess": "Exclude revocation of existing grants and assignments; validate project-record writes and new-access creation.",
+   "witness": {
+    "initial": "A project has an existing staff assignment and Registry is unavailable.",
+    "events": [
+     "An administrator requests revocation of the assignment."
+    ],
+    "outcomes": [
+     "The portal first calls `validate_project_reference`, so the revocation cannot complete while Registry is unavailable.",
+     "The portal performs the revocation without a Registry call, as R0-24 requires."
+    ],
+    "observer": "The administrator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "RegistryProjectStatus and ProjectReference.status",
+   "kind": "status-domain ambiguity",
+   "text": "`status` carries the Registry's status string as received, the one\npass-through status of the models.",
+   "question": "Is Registry v2 guaranteed to emit only `active` and `archived`, or may `ProjectReference.status` contain another Registry string; if another value is possible, may `exists=true, active=false` still be interpreted as `archived`?",
+   "options": [
+    "The Registry status domain is closed to `active | archived`",
+    "ProjectReference preserves additional statuses, which must not be interpreted as archived",
+    "Additional statuses are accepted in ProjectReference but deliberately collapsed to archived by validation"
+   ],
+   "default_guess": "Treat the Registry v2 status domain as closed to `active | archived`; classify any other context status as a boundary schema mismatch.",
+   "witness": {
+    "initial": "Registry returns a successful context with status `paused` and validation with `exists=true, active=false`.",
+    "events": [
+     "The portal decodes the context.",
+     "An administrator attempts a linked mutation."
+    ],
+    "outcomes": [
+     "The raw `paused` status is a valid pass-through ProjectReference, while validation treats the project as archived.",
+     "The response is invalid because the Registry status domain is closed to `active | archived`."
+    ],
+    "observer": "The administrator and any reader of the project context"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "Registry v1-to-v2 cutover",
+   "kind": "migration lifecycle ambiguity",
+   "text": "Until the tunnel and this change are in service, the running portal reads\nthe VPS Registry v1 (Q32).",
+   "question": "Must the implementation produced from State 1 support v1 and v2 concurrently or select between them during deployment, or is it a v2-only replacement installed atomically with the tunnel and Registry change?",
+   "options": [
+    "Implement only v2 and deploy it atomically with the infrastructure cutover",
+    "Support both versions during a transition and select one by configuration",
+    "Keep v1 support until a separately defined migration event removes it"
+   ],
+   "default_guess": "Implement v2 only and require an atomic deployment cutover with the tunnel and Registry service change.",
+   "witness": {
+    "initial": "The new portal code is deployed while the VPS Registry v1 is still the reachable service.",
+    "events": [
+     "The portal validates a project reference."
+    ],
+    "outcomes": [
+     "A v2-only implementation sends the new POST operation and cannot use the v1 service.",
+     "A transitional implementation selects the v1 validate endpoint and continues operating."
+    ],
+    "observer": "An administrator creating a grant or assignment"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"ProjectContext / read_project_context\",\"kind\":\"contradiction\",\"text\":\"A context answer for a project Registry anonymised carries only `project_id` and `status`: it is not a `ProjectContext`, and the portal treats the project as not found (State 0 R0-26).\",\"question\":\"When a project is both archived and anonymised, must its context remain readable as required for archived projects, or must every read be refused because it is anonymised?\",\"options\":[\"Anonymisation takes precedence and all context reads are refused\",\"Archival readability takes precedence and the reduced anonymised context is readable\",\"Archived records remain readable, but the Registry context itself is refused\"],\"default_guess\":\"Archived portal records remain readable, but the anonymised Registry context is refused.\",\"witness\":{\"initial\":\"A Registry project is archived, has been anonymised, and has existing portal records.\",\"events\":[\"A viewer with an existing grant requests a read concerning the project.\",\"The portal calls `read_project_context` and receives only `project_id` and `status`.\"],\"outcomes\":[\"The archived-project rule permits the read because archived context remains readable.\",\"The anonymised-project rule treats the project as not found and refuses the read.\"],\"observer\":\"The viewer requesting the project read\"}},{\"subject\":\"Anonymised project access-management mutations\",\"kind\":\"scope ambiguity\",\"text\":\"The portal treats it as not found: its reads and\\nmutations are refused.\",\"question\":\"Does “mutations” include revoking an existing viewer grant, staff assignment or producer grant, despite the separate requirement that those revocations do not consult Registry and succeed even when Registry is unavailable?\",\"options\":[\"All mutations, including access revocation, are refused\",\"Only project-record and new-access mutations are refused; revocations still succeed\",\"Revocations succeed only if the portal already knows that the project was anonymised\"],\"default_guess\":\"Existing access can still be revoked without consulting Registry; the refusal covers project-record mutations and creation of new access.\",\"witness\":{\"initial\":\"An anonymised project has an existing viewer grant.\",\"events\":[\"An administrator revokes the existing grant.\"],\"outcomes\":[\"The revocation succeeds without consulting Registry, as required by R0-24.\",\"The revocation is refused because R0-26 says mutations of the anonymised project are refused.\"],\"observer\":\"The administrator and the viewer whose grant is revoked\"}},{\"subject\":\"validate_project_reference before linked writes\",\"kind\":\"scope ambiguity\",\"text\":\"Of the operations Registry allows\\nthe portal, it calls two: `validate_project_reference` before a linked write\\nor a grant, and `read_project_context` for a project's current context.\",\"question\":\"Which writes count as “a linked write”; in particular, are access revocations excluded, given the requirement that they do not consult Registry?\",\"options\":[\"Every write linked to a project, including revocations\",\"Project-record writes and creation of grants or assignments, excluding revocations\",\"Only the linked-write actions enumerated later in State 2\"],\"default_guess\":\"Exclude revocation of existing grants and assignments; validate project-record writes and new-access creation.\",\"witness\":{\"initial\":\"A project has an existing staff assignment and Registry is unavailable.\",\"events\":[\"An administrator requests revocation of the assignment.\"],\"outcomes\":[\"The portal first calls `validate_project_reference`, so the revocation cannot complete while Registry is unavailable.\",\"The portal performs the revocation without a Registry call, as R0-24 requires.\"],\"observer\":\"The administrator\"}},{\"subject\":\"RegistryProjectStatus and ProjectReference.status\",\"kind\":\"status-domain ambiguity\",\"text\":\"`status` carries the Registry's status string as received, the one\\npass-through status of the models.\",\"question\":\"Is Registry v2 guaranteed to emit only `active` and `archived`, or may `ProjectReference.status` contain another Registry string; if another value is possible, may `exists=true, active=false` still be interpreted as `archived`?\",\"options\":[\"The Registry status domain is closed to `active | archived`\",\"ProjectReference preserves additional statuses, which must not be interpreted as archived\",\"Additional statuses are accepted in ProjectReference but deliberately collapsed to archived by validation\"],\"default_guess\":\"Treat the Registry v2 status domain as closed to `active | archived`; classify any other context status as a boundary schema mismatch.\",\"witness\":{\"initial\":\"Registry returns a successful context with status `paused` and validation with `exists=true, active=false`.\",\"events\":[\"The portal decodes the context.\",\"An administrator attempts a linked mutation.\"],\"outcomes\":[\"The raw `paused` status is a valid pass-through ProjectReference, while validation treats the project as archived.\",\"The response is invalid because the Registry status domain is closed to `active | archived`.\"],\"observer\":\"The administrator and any reader of the project context\"}},{\"subject\":\"Registry v1-to-v2 cutover\",\"kind\":\"migration lifecycle ambiguity\",\"text\":\"Until the tunnel and this change are in service, the running portal reads\\nthe VPS Registry v1 (Q32).\",\"question\":\"Must the implementation produced from State 1 support v1 and v2 concurrently or select between them during deployment, or is it a v2-only replacement installed atomically with the tunnel and Registry change?\",\"options\":[\"Implement only v2 and deploy it atomically with the infrastructure cutover\",\"Support both versions during a transition and select one by configuration\",\"Keep v1 support until a separately defined migration event removes it\"],\"default_guess\":\"Implement v2 only and require an atomic deployment cutover with the tunnel and Registry service change.\",\"witness\":{\"initial\":\"The new portal code is deployed while the VPS Registry v1 is still the reachable service.\",\"events\":[\"The portal validates a project reference.\"],\"outcomes\":[\"A v2-only implementation sends the new POST operation and cannot use the v1 service.\",\"A transitional implementation selects the v1 validate endpoint and continues operating.\"],\"observer\":\"An administrator creating a grant or assignment\"}}]}",
+ "set_aside": []
+}

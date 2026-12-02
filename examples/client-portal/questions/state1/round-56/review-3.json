@@ -1,0 +1,227 @@
+{
+ "open_points": [
+  {
+   "subject": "RegistryProjectStatus",
+   "kind": "missing model declaration",
+   "text": "The portal acts only on the two values of the closed `RegistryProjectStatus` (`active | archived`, M17): wherever a status enters a portal context or answer (`AuthorizedProjectContext.registry_status`, `ProjectListItem`) it is typed `RegistryProjectStatus`.",
+   "question": "What exact State 1 model declaration defines `RegistryProjectStatus`, including its `kind` and closed values?",
+   "options": [
+    "Declare an enum with exactly `active` and `archived`",
+    "Keep these fields as `str` and treat the name as documentation only",
+    "Carry `RegistryProjectStatus` as a justified contract-only model"
+   ],
+   "default_guess": "Declare a `kind: enum` model with values `active` and `archived`.",
+   "witness": {
+    "initial": "Registry returns a context whose status is `active`.",
+    "events": [
+     "The Registry gateway decodes the context.",
+     "A later model-closure agent types `AuthorizedProjectContext.registry_status`."
+    ],
+    "outcomes": [
+     "The agent emits and uses a closed `RegistryProjectStatus` enum.",
+     "The agent finds no M17 declaration and leaves the field as `str` or invents a contract-only record."
+    ],
+    "observer": "The generated model API and its consumers"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ProjectReference.status",
+   "kind": "unknown status policy",
+   "text": "`status` carries the Registry's status string as received, the one pass-through status of the models. The portal acts only on the two values of the closed `RegistryProjectStatus` (`active | archived`, M17)",
+   "question": "If Registry returns a status string other than `active` or `archived`, is a `ProjectReference` and `ProjectContext` still created, or is the answer rejected?",
+   "options": [
+    "Reject the answer and create no context",
+    "Create the models with the unknown pass-through string but deny status-dependent actions",
+    "Create the models and map the unknown value to a portal status"
+   ],
+   "default_guess": "Reject the answer as incompatible with the portal's closed status vocabulary.",
+   "witness": {
+    "initial": "Registry returns HTTP 200 from `read_project_context` with status `suspended`.",
+    "events": [
+     "The gateway decodes the otherwise complete answer.",
+     "The portal attempts to form a portal context or answer typed with `RegistryProjectStatus`."
+    ],
+    "outcomes": [
+     "No `ProjectContext` is exposed because the status is rejected.",
+     "A `ProjectContext` containing `status == \"suspended\"` is exposed, while only later conversion or actions reject it."
+    ],
+    "observer": "The caller of the project-context read"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ProjectValidationResult for an anonymised project",
+   "kind": "missing boundary fact",
+   "text": "A project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.",
+   "question": "What does `validate_project_reference` return for an anonymised project, or what additional read lets mutation guards detect anonymisation before admitting a write?",
+   "options": [
+    "Validation returns `exists: false, active: false`",
+    "Validation returns `exists: true, active: false`",
+    "Validation may return `exists: true, active: true`, so every affected mutation must also call `read_project_context`",
+    "Anonymisation is represented by another validation fact not currently present in `ProjectValidationResult`"
+   ],
+   "default_guess": "Registry validation returns a negative result for an anonymised project so the existing two-field guard refuses it.",
+   "witness": {
+    "initial": "An existing active project has been anonymised, and a viewer grant does not yet exist.",
+    "events": [
+     "An administrator submits the project ID for a new grant.",
+     "The portal calls `validate_project_reference` as required."
+    ],
+    "outcomes": [
+     "Validation is negative and the grant is refused.",
+     "Validation remains `exists: true, active: true`; the two-field policy admits the grant unless the portal makes an unstated context call."
+    ],
+    "observer": "The administrator and the viewer"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ProjectValidationResult consumers",
+   "kind": "vague action set",
+   "text": "Of the operations Registry allows the portal, it calls two: `validate_project_reference` before a linked write or a grant, and `read_project_context` for a project's current context.",
+   "question": "Which exact product actions count as a `linked write` and therefore read `ProjectValidationResult`?",
+   "options": [
+    "Every creation or mutation of every project-scoped record in R0-16",
+    "Only grant and assignment creation operations",
+    "All project-scoped mutations except the explicitly Registry-free revocations",
+    "A separately enumerated subset of project-scoped mutations"
+   ],
+   "default_guess": "Every project-scoped mutation reads validation except the revocations explicitly exempted by R0-24.",
+   "witness": {
+    "initial": "An active project already has a budget and an expense.",
+    "events": [
+     "A staff member edits the expense.",
+     "A later implementer must decide whether to call `validate_project_reference` first."
+    ],
+    "outcomes": [
+     "The edit reads `ProjectValidationResult` before changing the expense.",
+     "The edit does not read it because the implementer limits validation to grants and assignments named in M17."
+    ],
+    "observer": "The staff member and Registry"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "Registry validation during revocation",
+   "kind": "contradiction",
+   "text": "Of the operations Registry allows the portal, it calls two: `validate_project_reference` before a linked write or a grant, and `read_project_context` for a project's current context.\n\nRevoking an existing viewer grant, staff assignment or producer grant does not consult the Registry and succeeds for an archived project, also while the Registry is unavailable",
+   "question": "Does revoking a project-linked grant or assignment call `validate_project_reference`, or is revocation excluded from `linked write`?",
+   "options": [
+    "Revocation is excluded and never consults Registry",
+    "Revocation is a linked write and must validate first"
+   ],
+   "default_guess": "Explicitly exclude revocations from `linked write`; they do not consult Registry.",
+   "witness": {
+    "initial": "A viewer grant exists for an archived project and Registry is unavailable.",
+    "events": [
+     "An administrator revokes the grant."
+    ],
+    "outcomes": [
+     "The portal performs no Registry call and revocation succeeds.",
+     "The portal first validates the linked write, cannot reach Registry, and revocation fails."
+    ],
+    "observer": "The administrator and viewer"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "records of an anonymised project",
+   "kind": "open lifecycle",
+   "text": "What becomes of the portal's own records of such a project is Q33's.",
+   "question": "What lifecycle change, if any, applies to the portal's existing records when Registry anonymises their project?",
+   "options": [
+    "Retain the records unchanged but make them inaccessible",
+    "Delete the records",
+    "Mark or transition the records to an anonymised, blocked, or orphaned status",
+    "Retain and continue exposing some records"
+   ],
+   "default_guess": "Retain the records unchanged and deny reads and mutations until an explicit retention decision is made.",
+   "witness": {
+    "initial": "The portal stores a budget, expenses, grants and assignments for a project.",
+    "events": [
+     "Registry anonymises the project.",
+     "A later implementation handles the next context read and background maintenance."
+    ],
+    "outcomes": [
+     "The records remain stored but inaccessible.",
+     "The records are deleted or transitioned to a newly invented status."
+    ],
+    "observer": "Administrators, viewers and operators inspecting persistence"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ordinary reads of archived anonymised projects",
+   "kind": "contradiction",
+   "text": "An archived Registry project is readable and refuses every mutation of its budget, snapshot import and activation, expense, document, progress, payment and photo records\n\nA project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.",
+   "question": "When a project is both archived and anonymised, are its existing project records readable or refused as not found?",
+   "options": [
+    "Anonymisation takes precedence and all reads are refused",
+    "Archival readability takes precedence and existing records remain readable"
+   ],
+   "default_guess": "Anonymisation takes precedence and reads are refused as not found.",
+   "witness": {
+    "initial": "An archived, anonymised project has an existing expense.",
+    "events": [
+     "A previously authorised viewer requests that expense."
+    ],
+    "outcomes": [
+     "The archived-project rule returns the expense read-only.",
+     "The anonymised-project rule refuses the read as not found."
+    ],
+    "observer": "The viewer"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "progress-list initialization for an archived anonymised project",
+   "kind": "contradiction",
+   "text": "with one named exception: a staff read of a project's progress list, when the project has no manual budget version yet, creates that empty manual budget version, also for an archived project\n\nA project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.",
+   "question": "For an archived, anonymised project with no manual budget version, does a staff progress-list read create the empty version or refuse without mutation?",
+   "options": [
+    "Refuse as not found and create nothing",
+    "Return the progress list and create the empty manual budget version"
+   ],
+   "default_guess": "Refuse as not found and create nothing.",
+   "witness": {
+    "initial": "A project is archived and anonymised and has no manual budget version.",
+    "events": [
+     "An authorised staff member reads its progress list."
+    ],
+    "outcomes": [
+     "The read succeeds and creates an empty manual budget version.",
+     "The read is refused as not found and no record is created."
+    ],
+    "observer": "The staff member and anyone inspecting the budget records"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "access revocation for an anonymised project",
+   "kind": "contradiction",
+   "text": "Revoking an existing viewer grant, staff assignment or producer grant does not consult the Registry and succeeds for an archived project, also while the Registry is unavailable, so archival never stands in for revocation\n\nA project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.",
+   "question": "Does the anonymised-project mutation refusal include revoking existing grants and assignments, or do Registry-free revocations still succeed?",
+   "options": [
+    "Revocations remain Registry-free and succeed",
+    "All revocations for the anonymised project are refused as not found"
+   ],
+   "default_guess": "Revocations remain Registry-free and succeed, so access can still be removed.",
+   "witness": {
+    "initial": "A viewer grant exists for a project that Registry has anonymised.",
+    "events": [
+     "An administrator revokes the existing grant."
+    ],
+    "outcomes": [
+     "Revocation succeeds without consulting Registry.",
+     "Revocation is refused because mutations of the anonymised project are not found."
+    ],
+    "observer": "The administrator and viewer"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"RegistryProjectStatus\",\"kind\":\"missing model declaration\",\"text\":\"The portal acts only on the two values of the closed `RegistryProjectStatus` (`active | archived`, M17): wherever a status enters a portal context or answer (`AuthorizedProjectContext.registry_status`, `ProjectListItem`) it is typed `RegistryProjectStatus`.\",\"question\":\"What exact State 1 model declaration defines `RegistryProjectStatus`, including its `kind` and closed values?\",\"options\":[\"Declare an enum with exactly `active` and `archived`\",\"Keep these fields as `str` and treat the name as documentation only\",\"Carry `RegistryProjectStatus` as a justified contract-only model\"],\"default_guess\":\"Declare a `kind: enum` model with values `active` and `archived`.\",\"witness\":{\"initial\":\"Registry returns a context whose status is `active`.\",\"events\":[\"The Registry gateway decodes the context.\",\"A later model-closure agent types `AuthorizedProjectContext.registry_status`.\"],\"outcomes\":[\"The agent emits and uses a closed `RegistryProjectStatus` enum.\",\"The agent finds no M17 declaration and leaves the field as `str` or invents a contract-only record.\"],\"observer\":\"The generated model API and its consumers\"}},{\"subject\":\"ProjectReference.status\",\"kind\":\"unknown status policy\",\"text\":\"`status` carries the Registry's status string as received, the one pass-through status of the models. The portal acts only on the two values of the closed `RegistryProjectStatus` (`active | archived`, M17)\",\"question\":\"If Registry returns a status string other than `active` or `archived`, is a `ProjectReference` and `ProjectContext` still created, or is the answer rejected?\",\"options\":[\"Reject the answer and create no context\",\"Create the models with the unknown pass-through string but deny status-dependent actions\",\"Create the models and map the unknown value to a portal status\"],\"default_guess\":\"Reject the answer as incompatible with the portal's closed status vocabulary.\",\"witness\":{\"initial\":\"Registry returns HTTP 200 from `read_project_context` with status `suspended`.\",\"events\":[\"The gateway decodes the otherwise complete answer.\",\"The portal attempts to form a portal context or answer typed with `RegistryProjectStatus`.\"],\"outcomes\":[\"No `ProjectContext` is exposed because the status is rejected.\",\"A `ProjectContext` containing `status == \\\"suspended\\\"` is exposed, while only later conversion or actions reject it.\"],\"observer\":\"The caller of the project-context read\"}},{\"subject\":\"ProjectValidationResult for an anonymised project\",\"kind\":\"missing boundary fact\",\"text\":\"A project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.\",\"question\":\"What does `validate_project_reference` return for an anonymised project, or what additional read lets mutation guards detect anonymisation before admitting a write?\",\"options\":[\"Validation returns `exists: false, active: false`\",\"Validation returns `exists: true, active: false`\",\"Validation may return `exists: true, active: true`, so every affected mutation must also call `read_project_context`\",\"Anonymisation is represented by another validation fact not currently present in `ProjectValidationResult`\"],\"default_guess\":\"Registry validation returns a negative result for an anonymised project so the existing two-field guard refuses it.\",\"witness\":{\"initial\":\"An existing active project has been anonymised, and a viewer grant does not yet exist.\",\"events\":[\"An administrator submits the project ID for a new grant.\",\"The portal calls `validate_project_reference` as required.\"],\"outcomes\":[\"Validation is negative and the grant is refused.\",\"Validation remains `exists: true, active: true`; the two-field policy admits the grant unless the portal makes an unstated context call.\"],\"observer\":\"The administrator and the viewer\"}},{\"subject\":\"ProjectValidationResult consumers\",\"kind\":\"vague action set\",\"text\":\"Of the operations Registry allows the portal, it calls two: `validate_project_reference` before a linked write or a grant, and `read_project_context` for a project's current context.\",\"question\":\"Which exact product actions count as a `linked write` and therefore read `ProjectValidationResult`?\",\"options\":[\"Every creation or mutation of every project-scoped record in R0-16\",\"Only grant and assignment creation operations\",\"All project-scoped mutations except the explicitly Registry-free revocations\",\"A separately enumerated subset of project-scoped mutations\"],\"default_guess\":\"Every project-scoped mutation reads validation except the revocations explicitly exempted by R0-24.\",\"witness\":{\"initial\":\"An active project already has a budget and an expense.\",\"events\":[\"A staff member edits the expense.\",\"A later implementer must decide whether to call `validate_project_reference` first.\"],\"outcomes\":[\"The edit reads `ProjectValidationResult` before changing the expense.\",\"The edit does not read it because the implementer limits validation to grants and assignments named in M17.\"],\"observer\":\"The staff member and Registry\"}},{\"subject\":\"Registry validation during revocation\",\"kind\":\"contradiction\",\"text\":\"Of the operations Registry allows the portal, it calls two: `validate_project_reference` before a linked write or a grant, and `read_project_context` for a project's current context.\\n\\nRevoking an existing viewer grant, staff assignment or producer grant does not consult the Registry and succeeds for an archived project, also while the Registry is unavailable\",\"question\":\"Does revoking a project-linked grant or assignment call `validate_project_reference`, or is revocation excluded from `linked write`?\",\"options\":[\"Revocation is excluded and never consults Registry\",\"Revocation is a linked write and must validate first\"],\"default_guess\":\"Explicitly exclude revocations from `linked write`; they do not consult Registry.\",\"witness\":{\"initial\":\"A viewer grant exists for an archived project and Registry is unavailable.\",\"events\":[\"An administrator revokes the grant.\"],\"outcomes\":[\"The portal performs no Registry call and revocation succeeds.\",\"The portal first validates the linked write, cannot reach Registry, and revocation fails.\"],\"observer\":\"The administrator and viewer\"}},{\"subject\":\"records of an anonymised project\",\"kind\":\"open lifecycle\",\"text\":\"What becomes of the portal's own records of such a project is Q33's.\",\"question\":\"What lifecycle change, if any, applies to the portal's existing records when Registry anonymises their project?\",\"options\":[\"Retain the records unchanged but make them inaccessible\",\"Delete the records\",\"Mark or transition the records to an anonymised, blocked, or orphaned status\",\"Retain and continue exposing some records\"],\"default_guess\":\"Retain the records unchanged and deny reads and mutations until an explicit retention decision is made.\",\"witness\":{\"initial\":\"The portal stores a budget, expenses, grants and assignments for a project.\",\"events\":[\"Registry anonymises the project.\",\"A later implementation handles the next context read and background maintenance.\"],\"outcomes\":[\"The records remain stored but inaccessible.\",\"The records are deleted or transitioned to a newly invented status.\"],\"observer\":\"Administrators, viewers and operators inspecting persistence\"}},{\"subject\":\"ordinary reads of archived anonymised projects\",\"kind\":\"contradiction\",\"text\":\"An archived Registry project is readable and refuses every mutation of its budget, snapshot import and activation, expense, document, progress, payment and photo records\\n\\nA project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.\",\"question\":\"When a project is both archived and anonymised, are its existing project records readable or refused as not found?\",\"options\":[\"Anonymisation takes precedence and all reads are refused\",\"Archival readability takes precedence and existing records remain readable\"],\"default_guess\":\"Anonymisation takes precedence and reads are refused as not found.\",\"witness\":{\"initial\":\"An archived, anonymised project has an existing expense.\",\"events\":[\"A previously authorised viewer requests that expense.\"],\"outcomes\":[\"The archived-project rule returns the expense read-only.\",\"The anonymised-project rule refuses the read as not found.\"],\"observer\":\"The viewer\"}},{\"subject\":\"progress-list initialization for an archived anonymised project\",\"kind\":\"contradiction\",\"text\":\"with one named exception: a staff read of a project's progress list, when the project has no manual budget version yet, creates that empty manual budget version, also for an archived project\\n\\nA project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.\",\"question\":\"For an archived, anonymised project with no manual budget version, does a staff progress-list read create the empty version or refuse without mutation?\",\"options\":[\"Refuse as not found and create nothing\",\"Return the progress list and create the empty manual budget version\"],\"default_guess\":\"Refuse as not found and create nothing.\",\"witness\":{\"initial\":\"A project is archived and anonymised and has no manual budget version.\",\"events\":[\"An authorised staff member reads its progress list.\"],\"outcomes\":[\"The read succeeds and creates an empty manual budget version.\",\"The read is refused as not found and no record is created.\"],\"observer\":\"The staff member and anyone inspecting the budget records\"}},{\"subject\":\"access revocation for an anonymised project\",\"kind\":\"contradiction\",\"text\":\"Revoking an existing viewer grant, staff assignment or producer grant does not consult the Registry and succeeds for an archived project, also while the Registry is unavailable, so archival never stands in for revocation\\n\\nA project Registry has anonymised answers its context without name or address (the Registry case, State 0 decision 62). The portal treats it as not found: its reads and mutations are refused.\",\"question\":\"Does the anonymised-project mutation refusal include revoking existing grants and assignments, or do Registry-free revocations still succeed?\",\"options\":[\"Revocations remain Registry-free and succeed\",\"All revocations for the anonymised project are refused as not found\"],\"default_guess\":\"Revocations remain Registry-free and succeed, so access can still be removed.\",\"witness\":{\"initial\":\"A viewer grant exists for a project that Registry has anonymised.\",\"events\":[\"An administrator revokes the existing grant.\"],\"outcomes\":[\"Revocation succeeds without consulting Registry.\",\"Revocation is refused because mutations of the anonymised project are not found.\"],\"observer\":\"The administrator and viewer\"}}]}",
+ "set_aside": []
+}
