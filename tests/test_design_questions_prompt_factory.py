@@ -34,10 +34,28 @@ def test_a_factory_without_the_project_is_named(tmp_path):
 
 
 def test_units_changed_under_another_factory_commit_are_named(tmp_path):
-    now = service.prompt_factory(_factory(tmp_path, with_project=True), "demo")
+    now = {**service.prompt_factory(_factory(tmp_path, with_project=True), "demo"), "spec": "s1"}
     recorded = {**now, "commit": "0" * 40, "root": "/elsewhere"}
-    note = service._prompt_factory_note(_read(now), {"prompt_factory": recorded}, ["a", "b"])
-    assert "2 unit(s) differ" in note and "/elsewhere" in note
+    note = service._prompt_factory_note(_read(now), {"prompt_factory": recorded}, ["a", "b"], "s1")
+    assert "2 unit(s) differ from the latest round on the same specification" in note
+    assert "000000000000" in note
+    # a unit is its prompt text, not the checkout that built it: the path is not named
+    assert "/elsewhere" not in note
+
+
+def test_a_changed_specification_is_not_blamed_on_the_factory(tmp_path):
+    """client-portal State 7, 2026-12-02: a reverted imports edit changed the
+    `staff_identity` prompt, and the status named the Factory checkout and
+    commit as the cause."""
+    now = {**service.prompt_factory(_factory(tmp_path, with_project=True), "demo"), "spec": "s2"}
+    recorded = {**now, "commit": "0" * 40, "root": "/elsewhere", "spec": "s1"}
+    assert service._prompt_factory_note(_read(now), {"prompt_factory": recorded}, ["a"], "s1") is None
+
+
+def test_another_path_at_the_same_commit_says_nothing(tmp_path):
+    now = {**service.prompt_factory(_factory(tmp_path, with_project=True), "demo"), "spec": "s1"}
+    recorded = {**now, "root": "/home/other/code_factory_worktrees/export"}
+    assert service._prompt_factory_note(_read(now), {"prompt_factory": recorded}, ["a"], "s1") is None
 
 
 def test_same_factory_and_project_say_nothing(tmp_path):
