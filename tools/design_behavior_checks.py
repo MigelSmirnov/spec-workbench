@@ -35,12 +35,22 @@ Factory's checker would count it an evidence gap and fail its required gate.
 And when the case has candidates, at least one ``determinism: true`` or one
 ``properties`` entry must remain, so the gate checks something.
 
+Each ``properties`` expression is read statically, as the Factory's checker
+will evaluate it: every attribute ``<name>.<field>`` where ``<name>`` is a
+parameter of the function, ``self`` of a method, or ``result``, and its
+contract type is a State 1 model, must name a field (or a contracted method)
+of that model, following chains through model-typed fields. A property that
+reads a field its model lost passed every gate before and failed only at
+Route B verify with an AttributeError, after a whole generation
+(client-portal ``_context_from_validation``, 2026-12-02).
+
     python tools/design_behavior_checks.py examples/<case> [--json]
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -158,6 +168,118 @@ def candidate(name: str, signature: str, models: dict[str, Any]) -> tuple[bool, 
     return True, ""
 
 
+def _strip_optional(type_text: str) -> str:
+    text = type_text.strip()
+    if text.replace(" ", "").lower().endswith("|none"):
+        return _strip_optional(text.rsplit("|", 1)[0])
+    lowered = text.replace(" ", "").lower()
+    if lowered.startswith("optional[") and lowered.endswith("]"):
+        return _strip_optional(text[text.find("[") + 1:-1])
+    return text
+
+
+def _record_model(models: dict[str, Any], type_text: str | None) -> str | None:
+    """The State 1 record model a type string names (through ``| None``), or None."""
+    if not type_text:
+        return None
+    name = _strip_optional(type_text)
+    model = models.get(name)
+    if not isinstance(model, dict) or model.get("kind") in {"enum", "interface"}:
+        return None
+    return name if isinstance(model.get("fields"), dict) else None
+
+
+def _signature_types(name: str, signature: str) -> dict[str, str]:
+    """Parameter and ``result`` types of one contract, as type strings."""
+    match = _SIGNATURE.match(signature or "")
+    if not match:
+        return {}
+    types: dict[str, str] = {"result": match.group("result").strip()}
+    if "." in name:
+        types["self"] = name.split(".", 1)[0]
+    for param in _split_params(match.group("params")):
+        if ":" not in param or param.startswith("*"):
+            continue
+        param_name, type_text = param.split(":", 1)
+        types[param_name.strip()] = type_text.split("=", 1)[0].strip()
+    return types
+
+
+def _bound_names(tree: ast.AST) -> set[str]:
+    """Names an expression binds itself (comprehension targets, lambda parameters, walrus)."""
+    bound: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.comprehension):
+            bound.update(n.id for n in ast.walk(node.target) if isinstance(n, ast.Name))
+        elif isinstance(node, ast.Lambda):
+            bound.update(arg.arg for arg in node.args.args + node.args.kwonlyargs)
+        elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            bound.add(node.target.id)
+    return bound
+
+
+def _model_attributes(models: dict[str, Any], contracts: dict[str, Any], model: str) -> set[str]:
+    fields = models[model].get("fields") or {}
+    methods = {key.split(".", 1)[1] for key in contracts if key.startswith(model + ".")}
+    return set(fields) | methods
+
+
+def property_field_findings(
+    function: str, expressions: list[Any], contracts: dict[str, Any], models: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Blocking findings for attributes a property reads that its argument's model does not have."""
+    findings: list[dict[str, Any]] = []
+    types = _signature_types(function, str(contracts.get(function) or ""))
+    for expression in expressions:
+        if not isinstance(expression, str):
+            continue
+        # The Factory's checker evaluates "A implies B" as two Python expressions.
+        parts = expression.split(" implies ", 1) if " implies " in expression else [expression]
+        for part in parts:
+            try:
+                tree = ast.parse(part.strip(), mode="eval")
+            except SyntaxError as exc:
+                findings.append({"code": "BC010", "severity": "block", "function": function,
+                                 "expression": expression,
+                                 "message": (f"properties.{function}: {expression!r} is not a Python expression "
+                                             f"the Factory's checker can evaluate: {exc.msg}")})
+                continue
+            bound = _bound_names(tree)
+            reported: set[tuple[str, str]] = set()
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Attribute):
+                    continue
+                chain: list[str] = []
+                base: ast.AST = node
+                while isinstance(base, ast.Attribute):
+                    chain.append(base.attr)
+                    base = base.value
+                if not isinstance(base, ast.Name) or base.id in bound or base.id not in types:
+                    continue
+                chain.reverse()
+                model = _record_model(models, types[base.id])
+                path = base.id
+                for attr in chain:
+                    if model is None:
+                        break
+                    if attr not in _model_attributes(models, contracts, model):
+                        key = (path, attr)
+                        if key not in reported:
+                            reported.add(key)
+                            findings.append({
+                                "code": "BC009", "severity": "block", "function": function,
+                                "expression": expression, "missing_field": f"{model}.{attr}",
+                                "message": (f"properties.{function}: {expression!r} reads {path}.{attr}, but "
+                                            f"{path} is {model}, whose fields are "
+                                            f"{sorted(models[model].get('fields') or {})}: the Factory's "
+                                            "checker would fail with AttributeError at Route B verify"),
+                            })
+                        break
+                    path = f"{path}.{attr}"
+                    model = _record_model(models, (models[model].get("fields") or {}).get(attr))
+    return findings
+
+
 def _load_closure(project: Path, findings: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     path = project / CLOSURE_FILE
     if not path.is_file():
@@ -251,6 +373,11 @@ def coverage(project: Path) -> dict[str, Any]:
                          "message": (f"{name} {contracts[name]}: the Factory can call it; decide it — "
                                      "determinism true or false in 60_data_closure.json (SPEC_STANDARD §14), or an "
                                      f"exclusion in {CLOSURE_FILE} with a reason of {sorted(EXCLUSION_REASONS)}")})
+
+    for name, expressions in sorted(properties.items()):
+        if name not in contracts or not isinstance(expressions, list):
+            continue
+        findings.extend(property_field_findings(name, expressions, contracts, models))
 
     candidate_total = sum(1 for ok in candidates.values() if ok)
     checked = sum(1 for name, value in determinism.items() if value is True and candidates.get(name)) + len(properties)
