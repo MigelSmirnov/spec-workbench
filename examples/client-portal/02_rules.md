@@ -256,7 +256,7 @@ the challenges (owner 2026-11-07, A3 "Carried changes").
 - INV-001: every project-scoped operation passes the guard sequence: valid session, active principal, project access, required capability, Registry lifecycle policy; first failure wins
 - INV-004: authentication flows never reveal account or viewer existence; auth failures never expose project data
 - INV-017: an operator may access a project only through one active StaffProjectAssignment; revocation blocks the next project-scoped authorization check immediately; current administrators derive project scope from the single administrative area policy
-- PLAT-REG-003: a linked mutation succeeds only after server-side typed validation reports the same UUID as active
+- PLAT-REG-003: a linked mutation succeeds only after server-side typed validation of the requested UUID reports it existing and active
 - PLAT-REG-004: client-supplied Registry context is never authoritative
 
 ### Required tests
@@ -314,7 +314,12 @@ project context would carry such a status is refused as an invalid
 Registry answer (the error it
 answers is that of the accepted `_authorize_project_operation` and its
 context model, carried to States 5–6). Mutation guards call `validate`
-server-side before every linked write; archival never revokes grants.
+server-side before every linked write; archival never revokes grants. A
+project Registry anonymised is validated as existing and not active (the
+Registry case, State 0 decision 62), so its mutations are refused as
+`archived_project` like any archived project's; a read of its context is
+the `not_found` Registry failure of A6, which the read handles as it
+handles any Registry failure (State 0 R0-26).
 
 ### Carried changes
 
@@ -1578,8 +1583,10 @@ binary_read_limit_env_name             = BINARY_MAX_READ_BYTES (required positiv
 ```
 
 The *existence* of a timeout/TTL/rate limit is an invariant. The running
-service reads none of the first five values from its environment (only the
-URL `REGISTRY_BASE_URL` names): a deployment cannot change them, a release
+service reads none of the Registry timeout, the two session lifetimes and
+the credential entropy from its environment (it reads only the values the
+variable-name rows name — the Registry URL, the Registry service token and
+the binary read limit): a deployment cannot change them, a release
 does. Since 2026-11-08 they are data-provider constants (Consequence); the
 owner's defaults are their values.
 
@@ -1593,9 +1600,9 @@ never from the environment. Before this decision the gateway read the
 variable itself at each call, and its absence failed only Registry calls
 (`SEMANTIC_DIFF.md`). The start-up check refuses only a missing value or
 one that is empty or whitespace only, tested on the value as supplied (the
-row's normalization is `none`); which values the gateway accepts as a base URL and how it joins them
-with the request paths stay the accepted gateway's (note `_registry_url`,
-the Registry path constants), carried to States 6–7.
+row's normalization is `none`); which values the gateway accepts as a base
+URL stay the accepted gateway's (note `_registry_url`), carried to States
+6–7.
 
 The portal's Registry service token is read the same way (owner 2026-12-02,
 State 0 R0-26): `REGISTRY_SERVICE_TOKEN` is a required secret variable of the
@@ -1722,9 +1729,9 @@ State 3 may start only when no category is UNRESOLVED.
 Security review: PERFORMED
 
 - authentication_credential_abuse: APPLICABLE; references: A3, A4, A10, A11, A16, A17, A25; affected: M01-M15, staff login, viewer entry, producer bearer authentication
-- secrets: APPLICABLE; references: A16, A17, A25, A29; affected: M02, M03, M05, M06, M14, issued secrets, logs
+- secrets: APPLICABLE; references: A16, A17, A25, A29, A30; affected: M02, M03, M05, M06, M14, issued secrets, the Registry service token (its `RuntimeSettings` field and bearer header, never in a log line, answer or audit record), logs
 - authorization: APPLICABLE; references: A1, A2, A4, A5, A11, A12; affected: every project-scoped operation, administrator routes
-- injection_interpreted_input: APPLICABLE; references: A5, A16, A30; affected: Registry request paths and identifiers, staff email input, persisted queries
+- injection_interpreted_input: APPLICABLE; references: A5, A16, A30; affected: Registry operation names and project identifiers in the request body, staff email input, persisted queries
 - external_callbacks_webhooks: APPLICABLE; references: A3, A7, A8, A12, A25; affected: M18, M25, M34, snapshot publication, recognition intake
 - browser_boundary: APPLICABLE; references: A25; affected: viewer cookie session, CORS, trusted hosts, mutation origin
 - files_artifacts: APPLICABLE; references: A14; affected: M30, M35, binary storage root, and the hand-over of placed binaries that stays Q12 (R0-13)
