@@ -55,12 +55,10 @@
     "_require_capability": "(actor_kind: ActorKind, role: StaffRole | None, source_type: ProducerSourceType | None, capability: Capability) -> None",
     "_authorize_project_operation": "(store: PortalStore, request: ProjectAuthorizationRequest) -> AuthorizedProjectContext",
     "_context_from_validation": "(actor_kind: ActorKind, actor_id: UUID, key_version: int | None, capability: Capability, validation: ProjectValidationResult) -> AuthorizedProjectContext",
-    "list_active_projects": "() -> list[ProjectReference]",
     "validate_project_reference": "(project_id: UUID) -> ProjectValidationResult",
     "get_project_context": "(project_id: UUID) -> ProjectContext",
-    "_registry_url": "(path: str) -> str",
+    "_registry_url": "() -> str",
     "_translate_registry_failure": "(project_id: UUID, failure: RegistryFailureKind) -> RegistryBoundaryError",
-    "_validate_reference_identity": "(requested_id: UUID, result: ProjectValidationResult) -> ProjectValidationResult",
     "_validate_context_identity": "(requested_id: UUID, context: ProjectContext) -> ProjectContext",
     "read_binary": "(reference: AuthorizedBinaryReference) -> BinaryPayload",
     "import_snapshot": "(store: PortalStore, actor: ServiceActorContext, publication: SnapshotPublication) -> SnapshotImportRecord",
@@ -400,7 +398,6 @@
     "list_project_payments_endpoint": "(request: Request, project_id: UUID) -> list[WorkPayment]",
     "list_progress_photos_endpoint": "(request: Request, project_id: UUID) -> list[ProgressPhotoView]",
     "SnapshotContentRejected.__init__": "(self, reason: ImportRejectReason) -> None",
-    "list_active_projects_endpoint": "(request: Request) -> list[ProjectReference]",
     "StaffBootstrapPort.create_if_empty": "(self, account: StaffAccount, audit: AuditRecord) -> bool",
     "bootstrap_first_administrator": "(store: StaffBootstrapPort, email: str, initial_password: str) -> StaffAccountView",
     "SqliteStaffBootstrapStore.__init__": "(self, database_url: str) -> None",
@@ -410,7 +407,7 @@
     "run_bootstrap_cli": "() -> int",
     "build_approved_estimate_snapshot": "(fingerprint: str, received_at: datetime, service_actor_context: ServiceActorContext, snapshot_publication: SnapshotPublication) -> ApprovedEstimateSnapshot",
     "build_audit_record": "(audit_intent: AuditIntent, occurred_at: datetime) -> AuditRecord",
-    "build_authorized_project_context": "(actor_id: UUID, actor_kind: ActorKind, capability: Capability, key_version: int | None, project_validation_result: ProjectValidationResult, registry_status: RegistryProjectStatus) -> AuthorizedProjectContext",
+    "build_authorized_project_context": "(actor_id: UUID, actor_kind: ActorKind, capability: Capability, key_version: int | None, project_id: UUID, registry_status: RegistryProjectStatus) -> AuthorizedProjectContext",
     "build_bootstrap_audit_record": "(now: datetime, staff_account: StaffAccount) -> AuditRecord",
     "build_bootstrap_staff_account": "(email: str, now: datetime, password_hash: str) -> StaffAccount",
     "build_budget_activation_result": "(budget_version: BudgetVersion, plans: list[SectionPlan], unresolved_allocation_count: int) -> BudgetActivationResult",
@@ -1666,6 +1663,19 @@
           "validation_reference": null,
           "value_type": "string"
         },
+        "REGISTRY_SERVICE_TOKEN": {
+          "accepted_values": null,
+          "default_when_absent": {
+            "development": null,
+            "production": null,
+            "test": null
+          },
+          "normalization": "none",
+          "requiredness": "required",
+          "target": "RuntimeSettings.registry_service_token",
+          "validation_reference": null,
+          "value_type": "string"
+        },
         "TRUSTED_HOSTS": {
           "accepted_values": null,
           "default_when_absent": {
@@ -2318,11 +2328,8 @@
     },
     "ProjectValidationResult": {
       "fields": {
-        "project_id": "UUID",
         "exists": "bool",
-        "status": "str | None",
-        "is_active": "bool",
-        "failure": "str | None"
+        "is_active": "bool"
       },
       "identity": "value"
     },
@@ -2973,6 +2980,7 @@
         "viewer_entry_rate_limit_attempts": "int",
         "viewer_entry_rate_limit_window_seconds": "int",
         "registry_base_url": "str",
+        "registry_service_token": "str",
         "binary_storage_root": "str",
         "binary_max_read_bytes": "int"
       },
@@ -6369,37 +6377,6 @@
                 "name": "context"
               }
             ]
-          },
-          "projection": null,
-          "returns": "delegate"
-        },
-        {
-          "handler": "list_active_projects_endpoint",
-          "method": "GET",
-          "path": "/admin/projects",
-          "auth": "administrator_bearer",
-          "success_status": 200,
-          "response_mode": "json",
-          "emission": "table",
-          "authorize": [
-            {
-              "function": "authorize_access_management",
-              "args": [
-                {
-                  "ref": "slot",
-                  "name": "store"
-                },
-                {
-                  "ref": "slot",
-                  "name": "actor"
-                }
-              ],
-              "binds": true
-            }
-          ],
-          "delegate": {
-            "function": "list_active_projects",
-            "args": []
           },
           "projection": null,
           "returns": "delegate"
@@ -10812,25 +10789,17 @@
             }
           ]
         },
-        "REGISTRY_ACTIVE_SEGMENT": {
+        "REGISTRY_CONTEXT_OPERATION": {
           "value_type": "string",
-          "value": "active"
-        },
-        "REGISTRY_CONTEXT_SEGMENT": {
-          "value_type": "string",
-          "value": "context"
-        },
-        "REGISTRY_PROJECTS_PATH": {
-          "value_type": "string",
-          "value": "projects"
+          "value": "read_project_context"
         },
         "REGISTRY_TIMEOUT_SECONDS": {
           "value_type": "positive_integer",
           "value": 5
         },
-        "REGISTRY_VALIDATE_SEGMENT": {
+        "REGISTRY_VALIDATE_OPERATION": {
           "value_type": "string",
-          "value": "validate"
+          "value": "validate_project_reference"
         },
         "SECURITY_HEADERS": {
           "value_type": "string_mapping",
@@ -11255,9 +11224,8 @@
               "name": "key_version"
             },
             "project_id": {
-              "ref": "field",
-              "of": "project_validation_result",
-              "field": "project_id"
+              "ref": "name",
+              "name": "project_id"
             },
             "capability": {
               "ref": "name",
@@ -11268,26 +11236,7 @@
               "name": "registry_status"
             }
           },
-          "dropped": {
-            "project_validation_result": {
-              "exists": {
-                "reason": "checked_only",
-                "decision": null
-              },
-              "status": {
-                "reason": "checked_only",
-                "decision": "A5"
-              },
-              "is_active": {
-                "reason": "not_in_target",
-                "decision": null
-              },
-              "failure": {
-                "reason": "not_in_target",
-                "decision": null
-              }
-            }
-          }
+          "dropped": {}
         },
         "build_bootstrap_audit_record": {
           "form": "construct",
@@ -16484,9 +16433,6 @@
     "_validate_context_identity": [
       "result.project.project_id == requested_id"
     ],
-    "_validate_reference_identity": [
-      "result.project_id == requested_id"
-    ],
     "_viewer_credential_response": [
       "result.credential_id == issue.credential.credential_id and result.viewer_id == issue.credential.viewer_id and result.secret == issue.secret and result.created_at == issue.credential.created_at"
     ],
@@ -16506,10 +16452,6 @@
     ],
     "calculate_work_balance": [
       "result.balance == completed_work_total - payments_total"
-    ],
-    "list_active_projects": [
-      "all(item.status == 'active' for item in result)",
-      "all(str(result[i].project_id) <= str(result[i + 1].project_id) for i in range(len(result) - 1))"
     ],
     "read_binary": [
       "result.content_length == len(result.content)"
@@ -16546,7 +16488,6 @@
     "_validate_completion_percent": true,
     "_validate_context_identity": true,
     "_validate_new_password": true,
-    "_validate_reference_identity": true,
     "_validate_snapshot_publication": true,
     "_viewer_credential_response": true,
     "_viewer_view": true,
@@ -17050,11 +16991,9 @@
         "PASSWORD_MAX_CODEPOINTS",
         "PASSWORD_MIN_CODEPOINTS",
         "PRINCIPAL_STATUS_TRANSITIONS",
-        "REGISTRY_ACTIVE_SEGMENT",
-        "REGISTRY_CONTEXT_SEGMENT",
-        "REGISTRY_PROJECTS_PATH",
+        "REGISTRY_CONTEXT_OPERATION",
         "REGISTRY_TIMEOUT_SECONDS",
-        "REGISTRY_VALIDATE_SEGMENT",
+        "REGISTRY_VALIDATE_OPERATION",
         "SECURITY_HEADERS",
         "SERVICE_KEY_VERSION_FIRST",
         "STAFF_SESSION_TTL_HOURS",
@@ -17395,11 +17334,9 @@
       },
       "registry_gateway": {
         "data_provider": [
-          "REGISTRY_ACTIVE_SEGMENT",
-          "REGISTRY_CONTEXT_SEGMENT",
-          "REGISTRY_PROJECTS_PATH",
+          "REGISTRY_CONTEXT_OPERATION",
           "REGISTRY_TIMEOUT_SECONDS",
-          "REGISTRY_VALIDATE_SEGMENT"
+          "REGISTRY_VALIDATE_OPERATION"
         ],
         "models": [
           "ProjectContext",
@@ -18459,11 +18396,9 @@
       "PASSWORD_MAX_CODEPOINTS",
       "PASSWORD_MIN_CODEPOINTS",
       "PRINCIPAL_STATUS_TRANSITIONS",
-      "REGISTRY_ACTIVE_SEGMENT",
-      "REGISTRY_CONTEXT_SEGMENT",
-      "REGISTRY_PROJECTS_PATH",
+      "REGISTRY_CONTEXT_OPERATION",
       "REGISTRY_TIMEOUT_SECONDS",
-      "REGISTRY_VALIDATE_SEGMENT",
+      "REGISTRY_VALIDATE_OPERATION",
       "SECURITY_HEADERS",
       "SERVICE_KEY_VERSION_FIRST",
       "STAFF_SESSION_TTL_HOURS",
@@ -18549,12 +18484,10 @@
     ],
     "registry_gateway": [
       "RegistryBoundaryError",
-      "list_active_projects",
       "validate_project_reference",
       "get_project_context",
       "_registry_url",
       "_translate_registry_failure",
-      "_validate_reference_identity",
       "_validate_context_identity"
     ],
     "binary_storage": [
@@ -18765,8 +18698,7 @@
       "get_budget_version_endpoint",
       "list_project_progress_endpoint",
       "list_project_payments_endpoint",
-      "list_progress_photos_endpoint",
-      "list_active_projects_endpoint"
+      "list_progress_photos_endpoint"
     ],
     "transport_guard": [
       "install_transport_guards",
@@ -18978,12 +18910,10 @@
     "_require_capability",
     "_authorize_project_operation",
     "_context_from_validation",
-    "list_active_projects",
     "validate_project_reference",
     "get_project_context",
     "_registry_url",
     "_translate_registry_failure",
-    "_validate_reference_identity",
     "_validate_context_identity",
     "read_binary",
     "import_snapshot",
@@ -19323,7 +19253,6 @@
     "list_project_payments_endpoint",
     "list_progress_photos_endpoint",
     "SnapshotContentRejected.__init__",
-    "list_active_projects_endpoint",
     "StaffBootstrapPort.create_if_empty",
     "bootstrap_first_administrator",
     "SqliteStaffBootstrapStore.__init__",
