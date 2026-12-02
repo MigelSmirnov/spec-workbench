@@ -8,6 +8,38 @@ merged: accepted spec `018b2e2e`). The assembly, admission and diagnosis
 results are in `80_assembly.md`; the semantic diff, for the owner, is
 `SEMANTIC_DIFF.md` (against `018b2e2e` first, then against `459ac96c`).
 
+## Registry v2 over the tunnel (2026-12-02) — read this first
+
+Owner's revision of Q32 (`open_questions.md`, path A): Portal reads the home
+Registry v2 itself over the WireGuard tunnel with its own token; Cabinet
+Kernel carries no personal data (Registry R0-74 unchanged); staff project
+discovery is dropped, the project to grant is the project_id the owner picks
+in Cabinet. Designed through States 0-7: R0-26 (replaces R0-08), M16/M17
+(v2 wire: `POST {operation, inputs}`, `validate_project_reference` and
+`read_project_context` only, `ProjectValidationResult{exists, is_active}`),
+A4/A5/A6/A15 (INV-054 retired)/A30/A31, required secret
+`REGISTRY_CREDENTIAL` (not `…_TOKEN`: the Factory validator refuses
+secret-like keys; Registry already names it `REGISTRY_CREDENTIAL_CLIENT_PORTAL`),
+`list_active_projects` and `GET /admin/projects` removed, an anonymised
+project validated as archived and its context as unavailable. All rounds
+closed; last design commit `36b304e9` (State 7 r46). Branch not pushed.
+
+Next, in order (`authoring.py next client-portal`):
+
+1. Behaviour checks closure: 27 BC001 (determinism true/false in
+   `60_data_closure.json` or an exclusion in `72_behavior_checks.json`) and
+   7 BC005 (drop determinism entries of functions the Factory cannot call).
+   Only the three `registry_gateway` functions come from this change; the
+   rest predates it. `tools/design_behavior_checks.py examples/client-portal --json`.
+2. Imports closure: 10 findings, all older than this change.
+3. Module review, assembly, admission, export, `route_b_plan` for
+   `client_portal_sandbox`.
+
+Outside this case: `platform/home_server` (WireGuard home → VPS; the Registry
+service API listens on 127.0.0.1:8854 only; Portal token); the `registry`
+case State 5 prose still describes v1 bodies; the PDE draft (registry case)
+and Kernel `TECH_DEBT_DISCLOSURE_20261201.md` to be marked superseded by Q32.
+
 ## Q29 re-grant after revocation (2026-11-22, later) — read this first
 
 Owner decision Q29 (a) designed through every state: one active grant or
