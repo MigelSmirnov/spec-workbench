@@ -576,10 +576,28 @@ R0-74 changed and two Kernel leaks closed first (case `cabinet-kernel`,
 it is done the portal keeps reading the VPS Registry v1 as today, and a
 project that must reach the portal is also created there.
 
+Owner 2026-12-02, **revised again: tunnel.** The decision of 2026-12-01 is
+withdrawn. The portal reads the home Registry v2 itself, over the WireGuard
+tunnel the home server opens (Registry R0-39), with its own service token
+(Registry A09). Kernel carries no Registry personal data, and Registry R0-74
+stays as it is. The name and the address reach the portal as Registry's answer
+to `read_project_context` under the portal's own token, so an investor's
+objects stay distinguishable. When home is unreachable, the portal serves the
+last projection it was permitted to keep (Registry R0-39); what that holds and
+how old it may be is the portal's design. The portal's Registry contract (A5,
+A6, A15, A30, M16, M17) is rewritten against v2 by the differences listed
+above. Staff discovery of projects (A15) is dropped: a project to grant is
+the one the owner picks in Cabinet, and the portal receives only its
+`project_id`, which it validates and reads from Registry. Registry's A09 is
+not widened with `list_projects`: the portal on the VPS learns only the
+projects it is given, never the catalogue with every address (Registry
+privacy matrix P3). Decided 2026-12-02 by the agent on the owner's
+instruction to choose the rational answer. Until the tunnel and the rewrite are done, the interim of 2026-12-01 holds:
+the portal reads the VPS Registry v1 and a project is created there too.
+
 Before the design starts, completeness of description: the portal's
 operations the agent binds (at least `snapshot.publish`, `viewer.create`,
-`viewer.grant_project`, `viewer.issue_credential`, and the new delivery of
-project facts) are described as ports with their classes in
+`viewer.grant_project`, `viewer.issue_credential`) are described as ports with their classes in
 `platform/manifest/client_portal.json`, as PresuPro's are; the zones to
 sections mapping is the agent's (Q9).
 
