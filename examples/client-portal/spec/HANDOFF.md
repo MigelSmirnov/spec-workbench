@@ -44,8 +44,23 @@ Next, in order (`authoring.py next client-portal`):
    code-factory PR #295, merged as `a8109c29` (its two red CI jobs fail
    identically on main `a0ed1b97`: `test_spec_ops_structural.py`, emitter
    `repository` `sqlite_sync_v2`). The main `code_factory` checkout is on
-   main. Next: `route_b_plan` for `client_portal_sandbox` from the Factory
-   MCP after reconnect (user-scope registration, main checkout).
+   main.
+4. Route B: done through terminal OTK on accepted spec `df3b8ec4`
+   (verification run `20261202_115006`, OTK ok, lineage proven); the
+   product code was promoted in code-factory #304 (`bb023e5f`). On the way:
+   - the property of `_context_from_validation` still read
+     `validation.project_id`; it now names the `project_id` argument
+     (`573db18a`, export #299);
+   - Factory fixes: #296 port typer, #297 properties loader (a module inside a
+     package), #298 behaviour fixtures v2, #300 advisory evidence, #301
+     verification stubs and witnesses on Registry v2 (witnesses of removed
+     behaviour replaced by absence witnesses), #302/#303 the smoke runs the
+     instrumented working copy (runtime_artifact_binding).
+   - Lesson: `basis: code` in `65_imports.json` means the accepted code on
+     main, never a deployed but unaccepted tree (`ff491f3f`, reverted in
+     `07610989`).
+   Next: release to the home server (`platform/home_server/release.py`);
+   deployment needs `REGISTRY_CREDENTIAL`.
 
 Outside this case: `platform/home_server` (WireGuard home → VPS; the Registry
 service API listens on 127.0.0.1:8854 only; Portal token); the `registry`
