@@ -22,15 +22,22 @@ A4/A5/A6/A15 (INV-054 retired)/A30/A31, required secret
 secret-like keys; Registry already names it `REGISTRY_CREDENTIAL_CLIENT_PORTAL`),
 `list_active_projects` and `GET /admin/projects` removed, an anonymised
 project validated as archived and its context as unavailable. All rounds
-closed; last design commit `36b304e9` (State 7 r46). Branch not pushed.
+closed; last design commit `36b304e9` (State 7 r46). Branch pushed to
+origin on 2026-12-02.
 
 Next, in order (`authoring.py next client-portal`):
 
-1. Behaviour checks closure: 27 BC001 (determinism true/false in
-   `60_data_closure.json` or an exclusion in `72_behavior_checks.json`) and
-   7 BC005 (drop determinism entries of functions the Factory cannot call).
-   Only the three `registry_gateway` functions come from this change; the
-   rest predates it. `tools/design_behavior_checks.py examples/client-portal --json`.
+1. Behaviour checks closure: 30 of 34 closed in `6d1b2a2a` (10 true,
+   2 false, 11 exclusions in `72_behavior_checks.json`, 7 BC005 entries
+   removed; the commit message gives each decision). Four BC001 remain:
+   `_binary_content_response`, `_translate_registry_failure`,
+   `conceal_authentication_failure`, `create_runtime_app`. They are
+   deterministic, but their results (`Response`, plain `Exception`
+   subclasses, `FastAPI`) compare by identity, so the Factory's double run
+   (`==`) would fail a true; false would claim required nondeterminism, and
+   the closed exclusion set has no fitting reason. A `tools/*` branch adds
+   one; after it merges, merge main here and exclude the four with it.
+   `tools/design_behavior_checks.py examples/client-portal --json`.
 2. Imports closure: 10 findings, all older than this change.
 3. Module review, assembly, admission, export, `route_b_plan` for
    `client_portal_sandbox`.
