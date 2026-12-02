@@ -46,6 +46,16 @@ payment views, INV-008 refusal of a revoked viewer, `get_budget_version`
 named): State 7 round 36 on `derived_views` and `viewer_access`, clear;
 structural review 0 blocks; 39/39 PASS.
 
+After the Registry v2 change (Q32 path A, 2026-12-02: R0-26, M16/M17,
+`list_active_projects` and `GET /admin/projects` removed) and the behaviour
+checks and imports closures (`6d1b2a2a`..`96972b87`): every packet changed,
+because each carries the State 2 decisions and the data closure.
+`registry_gateway` has 6 contracts (was 8) and `api` 50 (was 51). State 7
+rounds 44-47 cover every model-generated module whose prompt changed
+(round 44 over all 19, round 47 on `viewer_access`, `snapshot_import`,
+`expense_intake` after the imports closure), closed; structural review
+0 blocks for all 39; verdicts unchanged, 39/39 PASS.
+
 Second pass: `81_module_review_status.json` records each
 verdict and its packet hash (`slice_sha256`, the FA002 rule over
 `build_slice`), recomputed on the spec after the State 7 rounds below.
