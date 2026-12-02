@@ -760,8 +760,10 @@ decided here.
 A validate answer with HTTP 200 also carries a negative result; its third
 wire field, `reason`, follows from the other two and is not read. A context
 answer for a project Registry anonymised carries only `project_id` and
-`status`: it is not a `ProjectContext`, and the portal treats the project as
-not found (State 0 R0-26). The two decoders of `registry_gateway` stay
+`status`: it is not a `ProjectContext`, and the gateway answers the read as
+not found (State 2 A6). Registry validates such a project as existing and
+not active, so the portal refuses its mutations as an archived project's
+(State 0 R0-26). The two decoders of `registry_gateway` stay
 model-written (wire decoding is outside SPEC_STANDARD 6.13); this table is
 what they decode. Recording this contract in the Factory's
 `platform/manifest` is a follow-up outside the Workbench route.
