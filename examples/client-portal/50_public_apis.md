@@ -4065,7 +4065,8 @@ delegated):
   failures are one `BinaryAccessRejected`, a photo's are not.
 - **Errors are the closed exception set of the route table** instead of the
   former families `DomainValidationRejected` and `DomainConflict`.
-- **Route table** is `rules.http_router_backend` (50 routes: 43 table and 7
+- **Route table** is `rules.http_router_backend` (49 routes: 42 table and 7
   irregular; the accepted spec had 56 and 49 until the six challenge routes
   left on 2026-11-07, R0-23) instead of the former `rules.http_route_catalog`;
-  administrator project discovery `GET /admin/projects` is added (R0-08).
+  administrator project discovery `GET /admin/projects`, added by R0-08, is
+  removed again on 2026-12-02 (R0-26).
