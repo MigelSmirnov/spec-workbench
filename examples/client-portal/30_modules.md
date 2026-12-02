@@ -267,8 +267,8 @@ authorization, cross-record uniqueness or any lifecycle transition.
 
 The typed constants of `70_data_provider_closure.json`, the one home of each
 value generated code reads (SPEC_STANDARD 6.10 version 2, 15.3.1): the money
-values and work-balance signs (A9), the Registry paths and timeout
-(A6, A30), the session lifetimes and credential entropy (A30), the audit
+values and work-balance signs (A9), the Registry v2 operation names and
+timeout (A6, A30), the session lifetimes and credential entropy (A30), the audit
 significance (A13), the capability sets (A2), the staff and principal
 transitions (A3), the password bounds (A16), the supported contract versions
 (A7), the import audit table (A18), the completion bound (A20), the transport
@@ -319,10 +319,9 @@ NO_STORE_PATHS
 PASSWORD_MAX_CODEPOINTS
 PASSWORD_MIN_CODEPOINTS
 PRINCIPAL_STATUS_TRANSITIONS
-REGISTRY_CONTEXT_SEGMENT
-REGISTRY_PROJECTS_PATH
+REGISTRY_CONTEXT_OPERATION
 REGISTRY_TIMEOUT_SECONDS
-REGISTRY_VALIDATE_SEGMENT
+REGISTRY_VALIDATE_OPERATION
 SECURITY_HEADERS
 STAFF_SESSION_TTL_HOURS
 STAFF_STATUS_TRANSITIONS
@@ -351,8 +350,8 @@ deterministically (`python_record_builders_v1`), never model-written; owner
 Scope of the rule: the constructions a model-written module makes from its
 inputs, the 74 sites of `70_record_construction_closure.json` (`SOURCE.md`
 "Record construction"). Outside it, and constructing their records
-themselves: the three Registry decoders of `registry_gateway` (wire decoding,
-Q11); the projections of the deterministic router `api` and the viewer cookie
+themselves: the two Registry v2 decoders of `registry_gateway` (wire
+decoding, State 1 M17); the projections of the deterministic router `api` and the viewer cookie
 backend `api_irregular` (SPEC_STANDARD 6.1); and every emitted module, which
 builds its records from its own backend IR — the repositories when they hydrate
 rows, `credential_security` (its secret envelopes), `binary_storage`
@@ -1644,9 +1643,9 @@ The staff, administrator and producer HTTP JSON routes of
 `rules.http_router_backend` (Factory `300bd11d2660`): request-body decoding
 into the request models of `models`, bearer extraction, one owning use case per route, safe projections, and the
 translation of declared failures by its `error_policy`. Routes for
-password change, recovery override, progress, payments, photos, budget
-version and the administrator project list are the accepted ones (Factory
-`3080ef0dbe73`, `fae77f993e03`).
+password change, recovery override, progress, payments, photos and budget
+version are the accepted ones (Factory `3080ef0dbe73`); the administrator
+project list of `fae77f993e03` is removed (State 0 R0-26).
 
 ### Knows
 
