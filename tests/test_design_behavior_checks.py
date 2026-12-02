@@ -147,3 +147,43 @@ def test_assembly_and_admission_register_the_check():
     assert set(CHECK_ORDER) == set(checks.CHECKS)
     result = service._behavior_checks_check(None)
     assert (result.check_id, result.status) == ("FA024", "NOT_APPLICABLE")
+
+
+IDENTITY_CONTRACTS = {
+    **CONTRACTS,
+    "conceal_failure": "(reason: str) -> Rejected",
+    "binary_response": "(content: bytes) -> Response",
+}
+
+
+def test_a_result_that_compares_by_identity_is_a_closed_reason(case, monkeypatch):
+    monkeypatch.setattr(bc, "projected_spec", lambda project: {"contracts": IDENTITY_CONTRACTS, "models": MODELS})
+    decided = {"read_text": True, "kind_of": True, "mint": False}
+    not_constructible = {"Facts.label": {"reason": "inputs_not_constructible", "why": "constrained"}}
+
+    # undecided, the identity results are open candidates
+    assert codes(bc.coverage(case(determinism=decided, excluded=not_constructible))) == ["BC001", "BC001"]
+
+    identity = {
+        **not_constructible,
+        "conceal_failure": {"reason": "result_compares_by_identity", "why": "a new exception instance per call"},
+        "binary_response": {"reason": "result_compares_by_identity", "why": "a starlette Response"},
+    }
+    report = bc.coverage(case(determinism=decided, excluded=identity))
+    assert report["findings"] == []
+    assert report["summary"]["handoff_ready"]
+
+    # a reason outside the closed set is still refused
+    unknown = {**identity, "binary_response": {"reason": "compares_by_identity", "why": "a starlette Response"}}
+    assert codes(bc.coverage(case(determinism=decided, excluded=unknown))) == ["BC002"]
+
+
+def test_an_identity_exclusion_of_a_value_result_is_refused(case):
+    project = case(
+        determinism={"kind_of": True, "mint": False},
+        excluded={
+            "Facts.label": {"reason": "inputs_not_constructible", "why": "constrained"},
+            "read_text": {"reason": "result_compares_by_identity", "why": "claimed"},
+        },
+    )
+    assert codes(bc.coverage(project)) == ["BC008"]
