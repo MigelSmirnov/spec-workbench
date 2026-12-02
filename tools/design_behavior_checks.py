@@ -19,8 +19,16 @@ only on such a model; a result that is not ``None``. Every candidate is decided:
 - ``determinism`` true or false in ``60_data_closure.json`` (SPEC_STANDARD §14:
   false is nondeterminism the contract requires, never "not checked"); or
 - excluded in ``72_behavior_checks.json`` with a reason from a closed set: its
-  answer depends on state the arguments do not carry, or the Factory cannot
-  build its inputs.
+  answer depends on state the arguments do not carry, the Factory cannot
+  build its inputs, or its result compares by identity, so two equal answers
+  are never ``==`` (an exception, a framework response or application object).
+
+The last is not "not checked" in disguise. The Factory's checker compares two
+calls with ``==``; a function that answers a new exception or ``Response`` on
+each call is deterministic in meaning, yet ``true`` fails that required gate
+and ``false`` would claim nondeterminism the contract requires. The reason is
+refused for a result the Factory compares by value — a primitive type, or a
+list or optional of one.
 
 A ``true`` on a function the Factory cannot call is refused here: the
 Factory's checker would count it an evidence gap and fail its required gate.
@@ -56,7 +64,14 @@ EXCLUSION_REASONS = {
     "reads_random": "its answer depends on a random source",
     "holds_process_state": "its answer depends on state the process keeps between calls",
     "inputs_not_constructible": "the Factory cannot build valid arguments from the contract's types",
+    "result_compares_by_identity": (
+        "its result compares by identity (an exception, a framework response or application object), "
+        "so the Factory's double run cannot compare two answers"
+    ),
 }
+
+# Contract result types the Factory compares by value: an identity exclusion of one is refused.
+_IDENTITY_REASON = "result_compares_by_identity"
 
 # Contract type names the Factory's sample_for_type_string builds without a model.
 PRIMITIVE_TYPES = {
@@ -104,6 +119,19 @@ def _type_constructible(type_text: str, models: dict[str, Any]) -> bool:
         return True
     kind = _model_kind(models, text)
     return kind is not None and kind != "interface"
+
+
+def _compares_by_value(type_text: str) -> bool:
+    """Whether a result of this type string is a primitive the Factory compares with ``==`` by value."""
+    text = type_text.strip()
+    lowered = text.replace(" ", "").lower()
+    if lowered.endswith("|none"):
+        return _compares_by_value(text.rsplit("|", 1)[0])
+    if lowered.startswith("optional[") and lowered.endswith("]"):
+        return _compares_by_value(text[text.find("[") + 1:-1])
+    if text.startswith("list[") and text.endswith("]"):
+        return _compares_by_value(text[5:-1])
+    return lowered in PRIMITIVE_TYPES - {"any"}
 
 
 def candidate(name: str, signature: str, models: dict[str, Any]) -> tuple[bool, str]:
@@ -194,6 +222,13 @@ def coverage(project: Path) -> dict[str, Any]:
         if reason not in EXCLUSION_REASONS:
             findings.append({"code": "BC002", "severity": "block", "function": name,
                              "message": f"{name}: exclusion reason must be one of {sorted(EXCLUSION_REASONS)}"})
+        if reason == _IDENTITY_REASON:
+            match = _SIGNATURE.match(str(contracts[name]))
+            result = match.group("result") if match else ""
+            if result and _compares_by_value(result):
+                findings.append({"code": "BC008", "severity": "block", "function": name,
+                                 "message": (f"{name}: its result {result.strip()} compares by value, so "
+                                             f"{_IDENTITY_REASON} does not apply; decide its determinism")})
         if not isinstance(why, str) or not why.strip():
             findings.append({"code": "BC002", "severity": "block", "function": name,
                              "message": f"{name}: an exclusion states why, naming what its notes read"})

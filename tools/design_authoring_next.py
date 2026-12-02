@@ -729,7 +729,8 @@ def _behavior_checks_step(sequence: dict[str, Any], project: Path, project_text:
         reason=(
             "Every function the Factory can call from its contract alone is decided: determinism true or false "
             "in 60_data_closure.json (SPEC_STANDARD 14), or an exclusion in "
-            f"{design_behavior_checks.CLOSURE_FILE} naming the state its answer depends on. Decide each one the "
+            f"{design_behavior_checks.CLOSURE_FILE} with a closed reason: the state its answer depends on, inputs "
+            "the Factory cannot build, or a result that compares by identity. Decide each one the "
             "findings name from its notes, then project the data closure into global_spec.json."
         ),
         summary=report["summary"], findings=report["findings"],

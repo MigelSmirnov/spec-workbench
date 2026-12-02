@@ -104,7 +104,9 @@ nobody made.
   Factory validator at `FA005`. No such backend is not applicable.
 - `FA024` — every function the Factory can call from its contract alone is
   decided: `determinism` true or false in `60_data_closure.json`, or excluded
-  in `72_behavior_checks.json` with a closed reason; no `true` on a function
+  in `72_behavior_checks.json` with a closed reason (state its answer depends
+  on, inputs the Factory cannot build, or a result that compares by identity);
+  no `true` on a function
   the Factory cannot call; and at least one check remains for the Factory's
   required properties and determinism gate (`tools/design_behavior_checks.py`,
   recomputed as `FA022` is). Explicit `--spec` admission is not applicable.
