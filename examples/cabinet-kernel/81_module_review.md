@@ -1129,3 +1129,15 @@ mark, and `kernel_a03_unconfirmed_cleanup_stops_kernel` failed (A03 rule 7). The
 serving loop reads before accepting another request (State 7 round-159 clear). Only the `surface`
 packet moved, by that note; its imports scope was re-decided with no new symbol. Structural review:
 0 blocks, 0 reviews. All 19 modules remain PASS.
+
+### One request per connection (2026-12-03)
+
+Decision A22 (`02_rules_installation.md`) adds a `serve_kernel` [BEHAVIOR] note: every answer
+carries `Connection: close` and the connection is closed once that answer is flushed, so a client
+that keeps its side open never holds the entrance. The note was committed to `80_notes.md` without
+reaching `global_spec.json`; it is propagated now, and the `surface` imports scope was re-decided
+with no new symbol. The other 15 re-stamped packets moved with no change to the case texts: the
+merge of `main` and the Factory's generation rules since 2026-11-23 (`f90780d6`, `38f626fd`,
+`50182a39`) changed the prompts of all 14 generated modules alike. Structural review of each:
+0 blocks. The State 7 round on these changes is still to be asked; until it closes, the re-stamped
+hashes are records, not a semantic verdict.
