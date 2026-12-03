@@ -243,3 +243,16 @@ def test_the_coverage_reports_a_property_field_finding_as_a_block(tmp_path, monk
     report = bc.coverage(tmp_path)
     assert not report["summary"]["handoff_ready"]
     assert [item["function"] for item in report["findings"] if item["code"] == "BC009"] == ["context_from"]
+
+
+def test_a_property_finding_names_the_edit_command():
+    def edits(expressions):
+        return [item["edit"] for item in
+                bc.property_field_findings("context_from", expressions, PROPERTY_CONTRACTS, PROPERTY_MODELS)]
+    [single] = edits(["result.project_id == validation.project_id"])
+    assert single.startswith("python tools/design_data_edit.py <case> property context_from --set ")
+    assert "--index" not in single and "--reason" in single
+    # several properties: the edit names the one to correct
+    assert edits(["result.project_id == project_id", "result.project_id =="]) == [
+        edits(["result.project_id =="])[0].replace("--set '<corrected expression>' ",
+                                                   "--set '<corrected expression>' --index 1 ")]
