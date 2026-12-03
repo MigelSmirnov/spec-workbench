@@ -26,6 +26,7 @@ from factory_admission_workbench import check as check_factory_admission
 from notes_workbench import propagation as notes_propagation
 import semantic_test_subject
 import factory_binding
+import verification_impact
 
 HANDOFF_SCHEMA = "spec_workbench_handoff.v1"
 SEMANTIC_EXPORT_SCHEMA = "spec_workbench_semantic_test_export.v1"
@@ -632,11 +633,17 @@ def main() -> int:
         change_scope, project_ever_carried(factory_root, args.project, paths["working"])
     )
     admission["projected_change_scope"] = change_scope
+    # advice, never a gate: the Factory's verification files that name what this export changes
+    impact = verification_impact.impact(factory_root, args.project, paths["root"],
+                                        previous_spec if isinstance(previous_spec, dict) else {}, source_spec)
     if args.check:
         change_scope["artifact_cleanup"] = remove_module_artifacts(
             factory_root, structure, args.project, change_scope["removed_modules"], apply=False,
         )
-        print(json.dumps(admission, ensure_ascii=False, indent=2, sort_keys=True))
+        print(json.dumps({**admission, "verification_impact": impact}, ensure_ascii=False, indent=2,
+                         sort_keys=True))
+        for line in verification_impact.summary_lines(impact):
+            print(line, file=sys.stderr)
         return 0 if admission["ready"] else 1
     if not admission["ready"]:
         blockers = [
@@ -771,6 +778,8 @@ def main() -> int:
     print(f"handoff manifest: {manifest_path}")
     print(f"accepted lineage: {lineage_path}")
     print(f"tracked acceptance: {accepted_dir} (commit it with the canonical spec)")
+    for line in verification_impact.summary_lines(impact):
+        print(line)
     return 0
 
 

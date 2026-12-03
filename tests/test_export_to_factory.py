@@ -624,3 +624,22 @@ def test_lineage_refuses_a_removal_without_cleanup_evidence(tmp_path):
             admission_path=tmp_path / 'admission.json', validation_path=tmp_path / 'validation.json',
             handoff_path=tmp_path / 'handoff.json', change_scope={'removed_modules': ['retired']},
         )
+
+
+def test_export_check_lists_verification_files_naming_what_it_changes(tmp_path, monkeypatch, capsys):
+    factory, project, source = _replacement(tmp_path, monkeypatch)
+    previous = json.loads((project / 'specs/base/global_spec.json').read_text())
+    previous['contracts']['old'] = '() -> None'
+    _write_json(project / 'specs/base/global_spec.json', previous)
+    _write(factory / 'verification/configs/demo.yaml', 'commands:\n  - verification/demo_check.py\n')
+    _write(factory / 'verification/demo_check.py', 'import demo_support\n')
+    _write(factory / 'verification/demo_support.py', 'from app import old\nold()\n')
+    _write(factory / 'verification/unrelated_check.py', 'old = 1\n')
+    monkeypatch.setattr(sys, 'argv', [*sys.argv, '--check'])
+    assert export_to_factory.main() == 0
+    captured = capsys.readouterr()
+    impact = json.loads(captured.out)['verification_impact']
+    assert impact['changed']['names'] == {'old': 'removed function'}
+    # the config's check and the support module it imports; a file the config never reaches is not read
+    assert impact['files'] == [{'path': 'verification/demo_support.py', 'names': ['old']}]
+    assert 'verification/demo_support.py: old' in captured.err
