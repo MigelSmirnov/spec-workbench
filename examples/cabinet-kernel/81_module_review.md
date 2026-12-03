@@ -1148,3 +1148,12 @@ restated as behaviour (round-161 then refused `http.server`'s `close_connection`
 and `next_store_position`'s enum member, now the `STORE_POSITION` member of
 `= models.StoreCounterName`. Round-162 on `store` and `surface` is clear: State 7 is closed on
 every module. All 19 modules remain PASS.
+
+### The Executed variant named in the execution-class notes (2026-12-03)
+
+The kernel regenerated on 2026-11-23 told the `Executed` variant by comparing `executed_kind` with a
+text, and the imports closure lost its `code` basis for `ExecutedBinding`. The
+`handle_get_repair_view` and `handle_list_records` field-assignment notes now name the variant
+("whose executed is an ExecutedBinding"); `ExecutedBinding` rests on those clauses, marked
+`code_outdated` until the next generation. Only the `surface` packet moved. Structural review:
+0 blocks. Semantic evidence: State 7 round-163 on `surface` is clear. All 19 modules remain PASS.
