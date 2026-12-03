@@ -137,6 +137,21 @@ exact contracts, optional deterministic backend closures, State 7 Notes, and
 then final assembly; `skills/spec-authoring/authoring_sequence.json` is its
 machine-readable source of truth.
 
+### Local authoring rooms
+
+For actual author work, including uncommitted edits, use the common local entry:
+
+```bash
+python tools/authoring.py local --worktree /path/to/case-worktree <project> rooms
+python tools/authoring.py local --worktree /path/to/case-worktree <project> data list
+python tools/authoring.py local --worktree /path/to/case-worktree <project> state2 list
+```
+
+The local mode binds to the indexed canonical project branch and never switches it.
+The original `next` remains a canonical committed-ref view; `local ... next` reads the
+working copy instead. See [Local authoring rooms](tools/AUTHORING_ROOMS.md) for table
+and decision forms, preview/apply and return to a note.
+
 ### SPEC_STANDARD v2 language gate
 
 Current specifications declare `standard_version: 2`. The legacy top-level

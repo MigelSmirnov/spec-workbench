@@ -66,6 +66,8 @@ State 0  Product frame
   -> deterministic HTTP global context closure
   -> deterministic http_router_backend/v1 assembly
   -> State 7  Notes
+  -> behaviour checks closure (every function the Factory can call is decided)
+  -> imports closure
   -> final specification assembly / validation (Stage 8)
   -> assembled module review (Stage 8.1)
   -> Factory admission and handoff (Stage 9)
@@ -76,6 +78,19 @@ The intermediate structured-data closure is **not State 6**. Existing artifacts
 and schemas named `60_data_closure.json` / `spec_workbench_state6_data_*` are
 retained for compatibility only; their numeric name does not redefine the
 semantic state numbering of this sequence.
+
+The behaviour checks closure (`tools/design_behavior_checks.py`) decides,
+for every function the Factory can call from its contract alone, what the
+Factory's required properties and determinism gate checks: `determinism` true
+or false in `60_data_closure.json` (SPEC_STANDARD §14), or an exclusion in
+`72_behavior_checks.json` with a closed reason: the state its answer depends
+on, inputs the Factory cannot build, or a result that compares by identity
+(an exception, a framework response or application object), which the
+Factory's double run cannot compare. It runs after State 7 because a function's notes say what it
+reads. Stage 8 assembly (`behavior`) and Stage 9 admission (`FA024`) recompute
+it. It exists because Registry reached OTK with that gate checking nothing
+(OTK 20261128_223258): the standard allows an empty section, and no link of
+this sequence asked for the decision.
 
 Likewise, `70_record_construction_closure.json`, `70_persistence_closure.json`, `70_router_closure.json`, and
 `70_router_context.json` are workbench artifact names, not statements that any
@@ -108,6 +123,54 @@ Use:
 python tools/design_index.py examples/<case> --list --state 2
 python tools/design_lint.py examples/<case> --state 2
 ```
+
+To develop one outcome from an existing accepted decision, open the form in
+the author's current case checkout (replace A12 with its actual decision ID):
+
+```bash
+python tools/design_state2_form.py template "$CASE" A12 > /tmp/state2-form.json
+python tools/design_state2_form.py preview "$CASE" /tmp/state2-form.json
+python tools/design_state2_form.py apply "$CASE" /tmp/state2-form.json
+```
+
+Read the prefilled passage. Between template and preview choose a
+`disposition`:
+
+- `proposal` when the passage supports the outcome. Give a short `title`, quote
+  the passage on one line (where the source wraps, join the lines with a
+  space) and fill the outcome, the guarantee, the observation that demonstrates
+  it, and its consequence. `apply` saves a draft in
+  `proposals/state2/P-NNN.json`. **No specification file changes**: a draft is
+  not a requirement, the index, the lint and the trace do not see it.
+- `question` when the owner must choose between outcomes. `apply` records an
+  indexed open question beside the decision.
+
+After saving a proposal the form repeats the check in your own words: in the
+situation you described, which result must each participant see? Describe what
+can be checked, not how it is achieved. An answer that names a mechanism (a
+lock, a queue, a retry) is saved all the same and is marked for the reviewer.
+
+The reviewer reads and decides:
+
+```bash
+python tools/design_state2_form.py review "$CASE"            # every proposal and its status
+python tools/design_state2_form.py review "$CASE" P-001      # the draft and what accepting would write
+python tools/design_state2_form.py accept "$CASE" P-001 --reviewer NAME --reviewed TOKEN
+python tools/design_state2_form.py reject "$CASE" P-001 --reviewer NAME --reason "what to change"
+```
+
+`review P-001` prints the exact `accept` command with its token. Only `accept`
+puts the text into the specification, as the next accepted decision beside its
+source, with the proposal and the reviewer named. The author sees a rejection
+and its reason in `review "$CASE"`. Accepting is the reviewer's action: an
+author does not run it on their own draft. When the case already has
+`30_trace.json`, an accepted decision is unclaimed until State 3 gives it a
+primary owner or a disposition, and the form says so.
+
+The form checks the quote and the structure; whether the source supports the
+outcome is the reviewer's judgement. The order of template, preview, apply and
+return is the common one in `tools/AUTHORING_FORMS.md`.
+Saving a card leaves the phase gates to the ordinary authoring sequence.
 
 The State 2 lint includes the explicit security-review gate. Unresolved security
 categories block State 3.

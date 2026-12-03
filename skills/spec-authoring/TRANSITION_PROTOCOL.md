@@ -60,6 +60,7 @@ the standard's owner decides the form. Citing a gap never hides a finding.
 | every formal invariant is witnessed | State 2: the invariant, its owner and the test that would show it | State 2 handoff (described), witness phase (bound), State 8 assembly (asserts, or carried to Factory verification) | `invariant_tests`, `decision_witness`, `witness_material` | Required tests; the Factory verification config; the assembled notes; the per-check verdicts |
 | every flow step is executed | State 4: the steps and who executes each | State 6 handoff (declared, contracted), State 7 handoff (called) | `flow_steps`, `flow_reachability` | plan and contracts; notes, router, backend closures |
 | every built record has one source per field | State 6: the builder contract and its `record_construction_backend` IR (§6.13) | State 6 handoff (`deterministic_record_construction_closure`) | `RC001`–`RC015` (`tools/design_record_construction.py`) | State 1 models, `60_contracts.json`, ownership, determinism, `70_record_construction_closure.json` |
+| every function the Factory can call is decided | State 7: what a function's notes say it reads; the data closure holds the decision | behaviour checks closure, Stage 8 assembly (`behavior`), Stage 9 admission (`FA024`) | `BC000`–`BC008` (`tools/design_behavior_checks.py`) | `60_contracts.json`, State 1 models, `60_data_closure.json`, `72_behavior_checks.json` |
 
 ### Models and closure
 
@@ -192,6 +193,18 @@ On client-portal 28 of 32 decisions were bound to existing
 checks; A7, A15, A20 and A32 have none. A binding found by reading check code
 is evidence; a binding to a check that does not assert the invariant is a
 false claim.
+
+A decision whose guarantee is kept outside the case — by a release process, a
+deployment, the platform — has no invariant of the case's code: no note and no
+check of the case can show what, say, an installer does, and a binding there
+would be a false witness. Its Formal invariants section then says so on its
+first line, `None: <who keeps it and why no check of the case can show it>`
+(owner decision 2026-11-24, Registry A20, whose dependencies are fixed by a
+release process Registry does not manage). Such a decision declares no formal
+invariant, needs no witness, and is listed by `decision_witness` as
+`invariant_kept_outside` — reported, never a pass. A bare `None`, or `None:`
+after a formula, declares nothing. Whether the claim is true is the State 2
+round's judgement; a guarantee the case's own code keeps is never written so.
 
 ### Flow execution
 

@@ -35,6 +35,7 @@ def test_machine_sequence_covers_promoted_state0_through_state5_tools():
         "state7_notes",
         "decision_witness_resolution",
         "stage7_1_semantic_handoff",
+        "behavior_checks_closure",
         "imports_closure",
         "state8_assembly",
         "stage8_1_module_review",

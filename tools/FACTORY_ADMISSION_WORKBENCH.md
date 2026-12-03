@@ -29,6 +29,17 @@ python tools/export_to_factory.py --case <case> \
 ```
 
 `--check` and `design_factory_admission.py` never write to Factory.
+
+`--fresh-worktree` (with `--factory-root` naming the main Factory checkout)
+fetches `--factory-base` (default `origin/main`) and adds a worktree of it on a
+new branch `agent/<project>-export-<source commit>` under
+`code_factory_worktrees/` beside the checkout (`tools/factory_worktree.py`); the
+export runs there, so FA008 sees a clean Factory whatever the main checkout
+holds. After `--check`, or when the export fails, the worktree and its branch
+are removed. A successful export keeps them and prints the commands to commit,
+push and, after the merge, remove them. An existing worktree path or branch is
+never reused: it is an error naming it. Until 2026-12-03 this worktree was made
+and removed by hand for every export.
 `--allow-dirty-source` admits nothing: under the fence a dirty checkout blocks
 even when the flag is given; the flag only labels a run as diagnostic. A
 `closure_gap_waivers.json` blocks admission outright — a waiver is a decision
@@ -102,6 +113,14 @@ nobody made.
   `RULE_KEY` and `EMITTER` name this backend and the source's emitter, read
   without running Factory code. The closed form itself is judged by the
   Factory validator at `FA005`. No such backend is not applicable.
+- `FA024` — every function the Factory can call from its contract alone is
+  decided: `determinism` true or false in `60_data_closure.json`, or excluded
+  in `72_behavior_checks.json` with a closed reason (state its answer depends
+  on, inputs the Factory cannot build, or a result that compares by identity);
+  no `true` on a function
+  the Factory cannot call; and at least one check remains for the Factory's
+  required properties and determinism gate (`tools/design_behavior_checks.py`,
+  recomputed as `FA022` is). Explicit `--spec` admission is not applicable.
 
 `FA019` exists because a late decision passed every other check. On
 2026-10-10 Cabinet Kernel decision 25 added a note allowing pydantic to a
@@ -137,6 +156,37 @@ remain the responsibility of the Factory deploy route.
 `--check` previews the same cleanup with `apply=False` and does not delete files.
 Uncarried removals remain owed across exports; a reintroduced module is excluded
 from cleanup. Both working and tracked acceptance receipts carry the result.
+
+## Verification impact (advice)
+
+`export_to_factory.py` compares the Factory's accepted spec with the one being
+exported (`tools/verification_impact.py`) and lists the project's verification
+files that name what changed: removed functions and changed signatures (a
+method by its name), removed and changed models, the dropped or retyped fields
+of a changed model (only in a file that also names the model: `status` alone is
+everybody's), removed and changed backend constants, added, removed and changed
+runtime environment variables, and whatever a module stopped exporting.
+
+The files read are those `verification/configs/<project>.yaml` names, every
+verification module or JSON file those name in turn (by path, import or bare
+stem, as `importlib.import_module("…")` and witness matrices do), and the JSON
+files beside the canonical spec but the spec itself (`behavior_fixtures.json`).
+Without a verify config only the latter are read, and the report says so.
+
+`--check` puts the report under `verification_impact` in its JSON and prints
+the file list to stderr; an export prints it after the receipts. It is never a
+gate: the files belong to the Factory and are updated there before verify. A
+first export has nothing to compare (`not_applicable`).
+
+On 2026-12-02 Q32 (client-portal, Registry v2) changed `ProjectValidationResult`
+and removed `list_active_projects`; the fixtures and the Registry stubs were
+found stale only by a full verify after generation (code-factory `80b0ef02`,
+`efd43978`: 13 files). Run on the Factory as it stood before those repairs, the
+report names 10 of the 13, and 3 more that name the changed `RuntimeSettings`
+but needed no repair. It misses the witness cases and their matrix, which speak
+the Registry protocol in string literals (`"/projects/{id}/context"`) that no
+spec name carries, and `client_portal_derived_views_uow_check.py`, repaired in
+the same commit for another reason.
 
 ## Completion
 

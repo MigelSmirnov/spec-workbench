@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -253,10 +254,14 @@ def test_factory_evidence_states(tmp_path, monkeypatch):
     (root / "projects" / "widgets" / "specs" / "base" / "global_spec.json").write_text("{}", encoding="utf-8")
     main = root / "tools" / "slicer" / "__main__.py"
     main.write_text("raise SystemExit('no report is asked before the first export')\n", encoding="utf-8")
+    assert "not a git checkout" in factory.evidence(case_dir, "widgets", root)["reason"]
     (root / "projects" / "widgets" / "specs" / "base" / "global_spec.json").unlink()
-    first = factory.evidence(case_dir, "widgets", root)  # a target before its first export
-    assert first["status"] == NOT_APPLICABLE and "first export" in first["reason"]
+    _git_commit(root)
     (root / "projects" / "widgets" / "specs" / "base" / "global_spec.json").write_text("{}", encoding="utf-8")
+    # a target before its first export: a spec only in the working tree is not accepted yet
+    first = factory.evidence(case_dir, "widgets", root)
+    assert first["status"] == NOT_APPLICABLE and "first export" in first["reason"]
+    _git_commit(root)
 
     main.write_text("print('{\"modules\": {\"consumer\": {}}}')\n", encoding="utf-8")
     old = factory.evidence(case_dir, "widgets", root)
@@ -532,6 +537,18 @@ def test_a_knows_basis_justifies_only_its_own_provider():
     assert _codes(service.analyze(case, table, NO_CODE)) == []
 
 
+def _git_commit(root: Path) -> str:
+    """Commit everything under ``root`` (a fresh repository on first use); the new HEAD."""
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+    if not (root / ".git").exists():
+        git("init", "-q")
+    git("add", "-A")
+    git("commit", "-q", "--allow-empty", "-m", "fixture")
+    return git("rev-parse", "HEAD")
+
+
 def _fake_factory(tmp_path: Path, main: str) -> Path:
     root = tmp_path / "fake_factory"
     (root / "tools" / "slicer").mkdir(parents=True, exist_ok=True)
@@ -543,7 +560,57 @@ def _fake_factory(tmp_path: Path, main: str) -> Path:
     (root / "projects" / "widgets").mkdir(parents=True, exist_ok=True)
     (root / "projects" / "widgets" / "spec.json").write_text("{}", encoding="utf-8")
     (root / "tools" / "slicer" / "__main__.py").write_text(main, encoding="utf-8")
+    _git_commit(root)
     return root
+
+
+# A slicer stand-in that reports, for one module, the symbols its product file names
+# (each line of projects/widgets/consumer.py is "provider symbol").
+_READING_SLICER = """import json, sys
+from pathlib import Path
+args = sys.argv
+spec, code = Path(args[args.index('--spec') + 1]), Path(args[args.index('--code-root') + 1])
+json.loads(spec.read_text())
+imports = {}
+for line in (code / 'consumer.py').read_text().split('\\n'):
+    if line.strip():
+        provider, symbol = line.split()
+        imports.setdefault(provider, []).append(symbol)
+print(json.dumps({'modules': {'consumer': {'code_imports': imports}}}))
+"""
+
+
+def test_code_evidence_reads_the_committed_code_not_a_dirty_working_tree(tmp_path):
+    # client-portal, 2026-12-02: a failed Route B left unaccepted product files in the
+    # Factory checkout and the gate judged the table against them.
+    root = _fake_factory(tmp_path, _READING_SLICER)
+    product = root / "projects" / "widgets" / "consumer.py"
+    product.write_text("store record_change\n", encoding="utf-8")
+    accepted = _git_commit(root)
+    product.write_text("store record_change\nstore unaccepted_symbol\n", encoding="utf-8")
+    (root / "projects" / "widgets" / "deployed_only.py").write_text("x = 1\n", encoding="utf-8")
+
+    found = factory.evidence(tmp_path, "widgets", root)
+
+    assert found["status"] == AVAILABLE
+    assert found["modules"] == {"consumer": {"store": ["record_change"]}}
+    assert found["factory_commit"] == accepted and found["code_source"] == "HEAD"
+    assert found["working_tree_ignored"]["count"] == 2
+    assert "not read" in found["reason"] and accepted[:12] in found["reason"]
+    assert product.read_text(encoding="utf-8").endswith("unaccepted_symbol\n")  # the checkout is untouched
+
+
+def test_code_evidence_reads_the_committed_spec_of_a_factory_in_a_subdirectory(tmp_path):
+    root = _fake_factory(tmp_path, _READING_SLICER)
+    (root / ".git").rename(tmp_path / ".git")  # the Factory root is not the repository's top
+    (root / "projects" / "widgets" / "consumer.py").write_text("store record_change\n", encoding="utf-8")
+    _git_commit(tmp_path)
+    (root / "projects" / "widgets" / "spec.json").write_text("not json", encoding="utf-8")
+
+    found = factory.evidence(tmp_path, "widgets", root)
+
+    assert found["status"] == AVAILABLE, found.get("reason")
+    assert found["modules"] == {"consumer": {"store": ["record_change"]}}
 
 
 @pytest.mark.parametrize("report", [
@@ -775,3 +842,76 @@ def test_emitted_modules_come_from_the_backend_wiring():
         "binary_storage_backend": {"kind": "binary_storage_backend", "wiring": {"module": "binary_storage"}},
         "persistence_backend": {"kind": "persistence_backend"},
     }}) == {"api": "http_router_backend", "binary_storage": "binary_storage_backend"}
+
+
+# -- §7.2: a type the Factory admits by contract --------------------------------
+
+def _with_make_widget(table: dict, basis_row: dict | None = None) -> dict:
+    """consumer.add_case declares the call to make_widget (whose contract returns Widget)."""
+    uses = table["scopes"]["consumer.add_case"]["uses"]
+    uses.append({"symbol": "make_widget", "provider": "catalog", "as": "calls",
+                 "basis": "author:the case is built from a fresh widget"})
+    if basis_row is not None:
+        uses.append(basis_row)
+    else:
+        table["scopes"]["consumer.add_case"]["rejected"].append(
+            {"symbol": "Widget", "provider": "models", "candidate": "contract",
+             "reason": "the value only passes from make_widget to record_change"})
+    return table
+
+
+def test_a_type_a_declared_providers_contract_names_is_the_generators_choice():
+    case = _case()
+    code = _code(**{**CODE, "consumer": {**CODE["consumer"], "models": [*CODE["consumer"]["models"], "Widget"],
+                                         "catalog": [*CODE["consumer"]["catalog"], "make_widget"]}})
+    table = _closed_table(case)
+    # without the declared call nothing in the module's contracts names Widget: a real finding
+    assert ("imports_code_undeclared", "Widget") in [
+        (f["code"], (f.get("candidate") or {}).get("symbol")) for f in service.analyze(case, table, code)["findings"]]
+
+    # declared make_widget brings its contract, and with it Widget (code-factory p060/p085)
+    table = _with_make_widget(_closed_table(case))
+    assert _codes(service.analyze(case, table, code)) == []
+
+
+def test_a_note_decided_use_of_a_contract_named_type_must_still_reach_the_code():
+    case = _case()
+    code = _code(**{**CODE, "consumer": {**CODE["consumer"],
+                                         "catalog": [*CODE["consumer"]["catalog"], "make_widget"]}})
+    row = {"symbol": "Widget", "provider": "models", "as": "inspects", "basis": "author:checks the part"}
+    report = service.analyze(case, _with_make_widget(_closed_table(case), row), code)
+    assert [(f["code"], f["symbol"]) for f in report["findings"]] == [("imports_code_unused", "Widget")]
+
+
+def test_a_code_basis_on_a_contract_named_type_survives_a_generation_that_does_not_name_it():
+    case = _case()
+    code = _code(**{**CODE, "consumer": {**CODE["consumer"],
+                                         "catalog": [*CODE["consumer"]["catalog"], "make_widget"]}})
+    row = {"symbol": "Widget", "provider": "models", "as": "annotates", "basis": "code"}
+    # Widget is rejected as a field candidate of use_widget; the decision of add_case is its own
+    report = service.analyze(case, _with_make_widget(_closed_table(case), row), code)
+    assert _codes(report) == []
+
+    # a code basis on a type no contract of the module names is still checked against the code
+    table = _closed_table(case)
+    table["scopes"]["consumer.add_case"]["uses"].append(
+        {"symbol": "Part", "provider": "models", "as": "inspects", "basis": "code"})
+    assert "imports_basis_invalid" in _codes(service.analyze(case, table, _code(**CODE)))
+
+
+def test_a_declared_class_admits_the_types_of_the_methods_the_module_names():
+    case = _case(
+        module_functions={**_case().module_functions, "store": ["record_change", "PartStore"]},
+        exports={**_case().exports, "store": ["record_change", "PartStore"]},
+        contracts={**_case().contracts, "PartStore.find": "(self, code: str) -> Part",
+                   "PartStore.count": "(self) -> Cardinality"},
+    )
+    declared = {"record_change", "PartStore"}
+    # no note or contract of consumer names find or count: the class brings no method contract
+    assert not {"Part", "Cardinality"} & service.contract_named(case, "consumer", declared)
+
+    case.notes.append(Note("add_case", "MUST look the part up with PartStore.find before recording.", "BEHAVIOR"))
+    admitted = service.contract_named(case, "consumer", declared)
+    assert "Part" in admitted and "Cardinality" not in admitted
+    # the class is not declared: its methods bring nothing
+    assert "Part" not in service.contract_named(case, "consumer", {"record_change"})

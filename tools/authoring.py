@@ -10,10 +10,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 import authoring_pipeline
 import design_authoring_next
 import project_navigation
+import authoring_rooms
 
 
 def _print_next(payload: dict[str, object]) -> None:
@@ -50,12 +52,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     seq = sub.add_parser("sequence", help="show the machine-readable authoring sequence")
     seq.add_argument("--json", action="store_true", help="emit stable JSON")
+    local = sub.add_parser("local", help="use the rooms of an actual canonical project worktree")
+    local.add_argument("--worktree", type=Path, default=Path.cwd(), help="local project checkout (default: cwd)")
+    local.add_argument("--factory-root", type=Path, help="exact Factory worktree for this invocation")
+    local.add_argument("--from", dest="origin", help="return to a case-relative Markdown PATH:LINE")
+    local.add_argument("project", help="indexed project id, title or alias")
+    local.add_argument("action", choices=("rooms", "next", "context", *authoring_rooms.ROOMS))
+    local.add_argument("room_args", nargs=argparse.REMAINDER)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "local":
+            return authoring_rooms.run_local(args.worktree, args.project, args.action,
+                                             args.room_args, origin=args.origin, factory_root=args.factory_root)
         if args.command == "sequence":
             payload = authoring_pipeline.sequence()
             if args.json:
@@ -76,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         authoring_pipeline.AuthoringPipelineError,
         design_authoring_next.AuthoringSequenceError,
         project_navigation.NavigationError,
+        ValueError, OSError, KeyError, TypeError,
     ) as exc:
         print(f"authoring: error: {exc}", file=sys.stderr)
         return 2

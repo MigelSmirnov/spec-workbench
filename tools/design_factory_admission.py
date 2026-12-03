@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from factory_admission_workbench import check
+import factory_binding
 
 
 PROJECT_RE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -20,7 +21,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("case", type=Path)
     parser.add_argument("--project", required=True)
     parser.add_argument(
-        "--factory-root", type=Path, default=workbench_root.parent / "code_factory"
+        "--factory-root", type=Path
     )
     parser.add_argument("--update-existing", action="store_true")
     parser.add_argument("--allow-dirty-source", action="store_true")
@@ -33,11 +34,22 @@ def main(argv: list[str] | None = None) -> int:
     if not source.is_file():
         print(f"design_factory_admission: error: source specification not found: {source}", file=sys.stderr)
         return 2
+    try:
+        factory_root = factory_binding.require(args.factory_root)
+    except (ValueError, OSError) as exc:
+        print(f"design_factory_admission: error: {exc}", file=sys.stderr)
+        return 2
+    # When invoked from shared tooling against an agent worktree, source Git
+    # metadata must come from that actual checkout, not the tool location.
+    for parent in (case_root, *case_root.parents):
+        if (parent / "PROJECT_INDEX.json").is_file() and (parent / ".git").exists():
+            workbench_root = parent
+            break
     report = check(
         workbench_root=workbench_root,
         source=source,
         project=args.project,
-        factory_root=args.factory_root,
+        factory_root=factory_root,
         case_root=case_root,
         update_existing=args.update_existing,
         allow_dirty_source=args.allow_dirty_source,

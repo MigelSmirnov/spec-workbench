@@ -14,7 +14,7 @@ from typing import Any
 from assembly_workbench import verify as verify_assembly
 from spec_projection_workbench import verify as verify_projection
 from spec_projection_workbench.model import SpecProjectionError
-from module_review_workbench import build_slice
+from module_review_workbench import slice_sha256
 from external_contract_workbench import coverage as external_contract_coverage
 from notes_workbench.language import signature_parameters
 from factory_slice_workbench import probe as probe_factory_slices
@@ -201,12 +201,7 @@ def _review_check(case_root: Path | None) -> AdmissionCheck:
     changed: list[str] = []
     if closed:
         for item in modules:
-            packet = build_slice(case_root, item["module"])
-            rendered = json.dumps(
-                packet, indent=2, ensure_ascii=False, sort_keys=True
-            ) + "\n"
-            actual = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
-            if actual != item.get("slice_sha256"):
+            if slice_sha256(case_root, item["module"]) != item.get("slice_sha256"):
                 changed.append(item["module"])
     if not closed or changed:
         return AdmissionCheck(
@@ -626,6 +621,41 @@ def _projection_drift_check(case_root: Path | None) -> AdmissionCheck:
     )
 
 
+def _behavior_checks_check(case_root: Path | None) -> AdmissionCheck:
+    """FA024: every function the Factory can call is decided (design_behavior_checks.py).
+
+    The Factory's properties and determinism gate is required and blocking and
+    checks only what the specification decides. Registry passed every other
+    check and reached OTK with that gate checking nothing (OTK 20261128_223258,
+    CONTROL_CAUTION). Recomputed here as the imports closure is (FA022), so an
+    edit after the phase closed cannot pass admission.
+    """
+    if case_root is None:
+        return AdmissionCheck("FA024", CHECK_NOT_APPLICABLE,
+                              "Explicit --spec admission has no Workbench behaviour checks closure.", {})
+    import design_behavior_checks
+
+    report = design_behavior_checks.coverage(case_root)
+    summary = report["summary"]
+    if not summary.get("handoff_ready"):
+        codes: dict[str, int] = {}
+        for item in report["findings"]:
+            codes[item["code"]] = codes.get(item["code"], 0) + 1
+        return AdmissionCheck(
+            "FA024", CHECK_BLOCK,
+            "The behaviour checks closure is not closed: the Factory's required properties and determinism "
+            f"gate would not check what the specification leaves undecided "
+            f"({', '.join(f'{code} {count}' for code, count in sorted(codes.items()))}).",
+            {"summary": summary, "codes": codes},
+        )
+    return AdmissionCheck(
+        "FA024", CHECK_PASS,
+        f"Every function the Factory can call is decided ({summary.get('candidates', 0)} candidates; "
+        f"{summary.get('deterministic', 0)} deterministic, {summary.get('properties', 0)} with properties).",
+        {"summary": summary},
+    )
+
+
 def _imports_closure_check(case_root: Path | None, factory_root: Path) -> AdmissionCheck:
     """FA022: every internal import of the exported specification is an author's decision.
 
@@ -945,6 +975,14 @@ def _question_rounds_check(case_root: Path | None, factory_root: Path) -> Admiss
         )
     states: dict[str, Any] = {}
     for state in question_documents.question_states():
+        unnamed = question_documents.unnamed_state_document(case_root, state)
+        if unnamed is not None:
+            states[f"state{state}"] = {
+                "closed": False,
+                "reason": question_documents.unnamed_state_reason(unnamed, state),
+                "unnamed_document": unnamed.name,
+            }
+            continue
         if not any(found == state for found, _ in question_documents.design_documents(case_root, state)):
             continue
         status = question_rounds.status(case_root, state, factory_root)
@@ -1455,6 +1493,7 @@ def check(
         _closure_gaps_check(case_root),
         _projection_drift_check(case_root),
         _imports_closure_check(case_root, factory_root),
+        _behavior_checks_check(case_root),
     ]
     validation_check, validation_report = _factory_validation_check(factory_root, source)
     inspector_check, inspector_report = _factory_inspector_check(
