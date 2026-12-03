@@ -325,7 +325,7 @@ Accepted from proposal P-001; reviewer: owner.
 
 ### Normative rules
 
-1. When the owner's workplace and an agent use the one kernel at the same time and a client keeps its connection open after it received its answer, every client's request is read and answered in its turn: a connection carries one request and ends with that request's answer, so the owner can approve a run while the agent stays connected, and no later request is read from a connection whose answer was internal_error.
+1. When the owner's workplace and an agent use the one kernel at the same time and a client keeps its connection open after it received its answer, every client's request is read and answered in its turn: a connection carries one request and ends with that request's answer, and a client sends its next request on a new connection (owner, 2026-12-03), so the owner can approve a run while the agent keeps working with the kernel, and no later request is read from a connection whose answer was internal_error.
 
 ### Formal invariants
 
@@ -337,7 +337,7 @@ Accepted from proposal P-001; reviewer: owner.
 
 ### Consequence
 
-- module:surface owns it in serve_kernel; it keeps A18 rule 3 and K-17 (one request at a time, no concurrent connections) and makes them hold across clients, so the owner's workplace and an agent work with one kernel without either disconnecting.
+- module:surface owns it in serve_kernel; it keeps A18 rule 3 and K-17 (one request at a time, no concurrent connections) and makes them hold across clients, so the owner's workplace and an agent work with one kernel at the same time, each opening a new connection for each request.
 
 ## Accepted decision A19 — kernel time has one source
 
