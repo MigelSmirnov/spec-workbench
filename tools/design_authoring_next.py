@@ -268,7 +268,21 @@ def _late_step(sequence, project, project_text, previous):
                       "tools/design_module_review.py", [project_text, "--list"])
     if review.status != "PASS":
         evidence = review.evidence
-        modules = evidence.get("changed_modules") or evidence.get("not_passed") or []
+        changed = evidence.get("changed_modules") or []
+        if changed and not evidence.get("not_passed"):
+            # The ledger is closed and only slice hashes moved: the refresh
+            # re-stamps them through the structural review and refuses on a
+            # block. It is not the semantic review of a changed generated
+            # module; that is its State 7 round, recorded in semantic_evidence.
+            reason = (
+                f"{review.summary} Stale slice hashes: {', '.join(changed)}. After the State 7 "
+                "rounds on the changed generated modules, refresh the ledger (it refuses on a "
+                "structural block) and record those rounds in semantic_evidence."
+            )
+            return result("stage8_1_module_review", True, reason,
+                          "tools/design_module_review.py", ["refresh", project_text],
+                          review=review.to_dict())
+        modules = changed or evidence.get("not_passed") or []
         args = [project_text, "--module", modules[0], "--slice"] if modules else [project_text, "--list"]
         return result("stage8_1_module_review", True, review.summary,
                       "tools/design_module_review.py", args, review=review.to_dict())

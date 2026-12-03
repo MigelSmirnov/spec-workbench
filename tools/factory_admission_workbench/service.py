@@ -14,7 +14,7 @@ from typing import Any
 from assembly_workbench import verify as verify_assembly
 from spec_projection_workbench import verify as verify_projection
 from spec_projection_workbench.model import SpecProjectionError
-from module_review_workbench import build_slice
+from module_review_workbench import slice_sha256
 from external_contract_workbench import coverage as external_contract_coverage
 from notes_workbench.language import signature_parameters
 from factory_slice_workbench import probe as probe_factory_slices
@@ -201,12 +201,7 @@ def _review_check(case_root: Path | None) -> AdmissionCheck:
     changed: list[str] = []
     if closed:
         for item in modules:
-            packet = build_slice(case_root, item["module"])
-            rendered = json.dumps(
-                packet, indent=2, ensure_ascii=False, sort_keys=True
-            ) + "\n"
-            actual = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
-            if actual != item.get("slice_sha256"):
+            if slice_sha256(case_root, item["module"]) != item.get("slice_sha256"):
                 changed.append(item["module"])
     if not closed or changed:
         return AdmissionCheck(
