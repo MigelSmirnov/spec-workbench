@@ -302,3 +302,11 @@ def test_a_v2_table_s_enum_column_is_no_second_home_of_the_members():
     index = SpecIndex.build(spec)
     assert index.homes("shipped") == ["= models.OrderStatus"]
     assert index.homes("Sent") == ["the imported ORDER_STATUS_CLASSES constant"]
+
+
+def test_a_value_without_a_home_names_the_data_room_form(kernel):
+    # a number or a quoted value with no home may become a data-provider constant; a list may not
+    l3 = [f for f in kernel["findings"] if f["rule"] == "L3"]
+    scalar = [f for f in l3 if f["signal"] in ("number", "quoted")]
+    assert scalar and all("design_data_room.py <case> set_constant" in f["edit"] for f in scalar)
+    assert all("edit" not in f for f in l3 if f["signal"] not in ("number", "quoted"))
