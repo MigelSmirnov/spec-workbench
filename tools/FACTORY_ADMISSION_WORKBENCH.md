@@ -29,6 +29,17 @@ python tools/export_to_factory.py --case <case> \
 ```
 
 `--check` and `design_factory_admission.py` never write to Factory.
+
+`--fresh-worktree` (with `--factory-root` naming the main Factory checkout)
+fetches `--factory-base` (default `origin/main`) and adds a worktree of it on a
+new branch `agent/<project>-export-<source commit>` under
+`code_factory_worktrees/` beside the checkout (`tools/factory_worktree.py`); the
+export runs there, so FA008 sees a clean Factory whatever the main checkout
+holds. After `--check`, or when the export fails, the worktree and its branch
+are removed. A successful export keeps them and prints the commands to commit,
+push and, after the merge, remove them. An existing worktree path or branch is
+never reused: it is an error naming it. Until 2026-12-03 this worktree was made
+and removed by hand for every export.
 `--allow-dirty-source` admits nothing: under the fence a dirty checkout blocks
 even when the flag is given; the flag only labels a run as diagnostic. A
 `closure_gap_waivers.json` blocks admission outright — a waiver is a decision
