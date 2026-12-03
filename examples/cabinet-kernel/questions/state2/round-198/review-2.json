@@ -1,0 +1,131 @@
+{
+ "open_points": [
+  {
+   "unit": "A22",
+   "subject": "stalled or incomplete first request",
+   "kind": "missing_required_outcome",
+   "text": "a connection carries one request and ends with that request's answer",
+   "question": "What must happen when a client starts its one request but stalls before the request is complete: may it delay every other client, must the kernel end or bypass it, or is there a defined refusal or timeout?",
+   "options": [
+    "The incomplete request may hold the entrance until it completes or disconnects.",
+    "The kernel ends the stalled connection after a defined timeout and then serves another client.",
+    "The kernel may continue serving another client while retaining the incomplete connection."
+   ],
+   "default_guess": "End the stalled connection after a defined timeout, then serve the next complete request.",
+   "witness": {
+    "initial": "The kernel is free.",
+    "events": [
+     "Client A connects and sends only part of a request.",
+     "Client B submits a complete request."
+    ],
+    "outcomes": [
+     "Client B waits indefinitely because A's incomplete request owns the entrance.",
+     "Client A is timed out or bypassed and client B receives an answer."
+    ],
+    "observer": "Client B"
+   }
+  },
+  {
+   "unit": "A22",
+   "subject": "attempt to reuse an answered connection",
+   "kind": "missing_required_outcome",
+   "text": "no later request is read from a connection whose answer was internal_error",
+   "question": "If a client sends another request on the same connection after any answer, what observable outcome is required for that attempted request, including when it was already buffered before the client observed the connection ending?",
+   "options": [
+    "The extra request is discarded and the client observes an orderly end of the connection.",
+    "The connection is reset, so the client observes a transport failure.",
+    "The client receives a protocol refusal without the extra request being processed as a product request."
+   ],
+   "default_guess": "Discard the extra request and end the connection orderly after the first answer.",
+   "witness": {
+    "initial": "Client A has sent one request; its answer is being delivered, but A has not yet observed the connection ending.",
+    "events": [
+     "Client A sends a second request on the same connection."
+    ],
+    "outcomes": [
+     "The second request is discarded and A receives the first answer followed by an orderly connection end.",
+     "The kernel resets the connection or returns a distinct protocol refusal for the attempted reuse."
+    ],
+    "observer": "Client A"
+   }
+  },
+  {
+   "unit": "A22",
+   "subject": "transport realization of one-answer connections",
+   "kind": "later_layer_choice",
+   "text": "a connection carries one request and ends with that request's answer",
+   "question": "Which transport procedure realizes the required answer-then-end behavior without changing its observable guarantee?",
+   "options": [
+    "Flush the complete answer and then fully close the connection.",
+    "Flush the answer, half-close the kernel's write side, and finish the transport shutdown afterward.",
+    "Have a transport adapter own closure after serve_kernel returns the one answer."
+   ],
+   "default_guess": "Flush the complete answer and then fully close the connection.",
+   "decision_owner": "generation",
+   "consequences": [
+    "Direct full closure gives the simplest lifecycle but must avoid truncating a buffered answer.",
+    "Half-close can make answer completion and EOF explicit but keeps transport resources alive longer.",
+    "Adapter-owned closure separates protocol handling from request execution but requires a later module contract assigning closure responsibility."
+   ],
+   "requirement": "a connection carries one request and ends with that request's answer"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A22\",\"subject\":\"idle connections before an answer\",\"kind\":\"scope_ambiguity\",\"text\":\"Accepted decision A22 — an idle client never holds the entrance\",\"question\":\"Does the guarantee cover a client that opens a connection but sends no request, or does it apply only after that client has received an answer?\",\"options\":[\"An idle connection never holds the entrance, including before its first request.\",\"Only a connection idle after receiving its answer cannot hold the entrance; a newly connected silent client may hold it.\",\"A pre-request idle connection may hold the entrance only for a specified timeout.\"],\"default_guess\":\"An idle connection never holds the entrance, including before its first request.\",\"witness\":{\"initial\":\"The kernel is free and no request is executing.\",\"events\":[\"Client A opens a connection and sends nothing.\",\"Client B opens another connection and sends a complete request.\"],\"outcomes\":[\"Client A holds the entrance, so client B waits until A sends or disconnects.\",\"Client A is bypassed or ended, and client B's request is read and answered.\"],\"observer\":\"Client B\"}},{\"unit\":\"A22\",\"subject\":\"stalled or incomplete first request\",\"kind\":\"missing_required_outcome\",\"text\":\"a connection carries one request and ends with that request's answer\",\"question\":\"What must happen when a client starts its one request but stalls before the request is complete: may it delay every other client, must the kernel end or bypass it, or is there a defined refusal or timeout?\",\"options\":[\"The incomplete request may hold the entrance until it completes or disconnects.\",\"The kernel ends the stalled connection after a defined timeout and then serves another client.\",\"The kernel may continue serving another client while retaining the incomplete connection.\"],\"default_guess\":\"End the stalled connection after a defined timeout, then serve the next complete request.\",\"witness\":{\"initial\":\"The kernel is free.\",\"events\":[\"Client A connects and sends only part of a request.\",\"Client B submits a complete request.\"],\"outcomes\":[\"Client B waits indefinitely because A's incomplete request owns the entrance.\",\"Client A is timed out or bypassed and client B receives an answer.\"],\"observer\":\"Client B\"}},{\"unit\":\"A22\",\"subject\":\"attempt to reuse an answered connection\",\"kind\":\"missing_required_outcome\",\"text\":\"no later request is read from a connection whose answer was internal_error\",\"question\":\"If a client sends another request on the same connection after any answer, what observable outcome is required for that attempted request, including when it was already buffered before the client observed the connection ending?\",\"options\":[\"The extra request is discarded and the client observes an orderly end of the connection.\",\"The connection is reset, so the client observes a transport failure.\",\"The client receives a protocol refusal without the extra request being processed as a product request.\"],\"default_guess\":\"Discard the extra request and end the connection orderly after the first answer.\",\"witness\":{\"initial\":\"Client A has sent one request; its answer is being delivered, but A has not yet observed the connection ending.\",\"events\":[\"Client A sends a second request on the same connection.\"],\"outcomes\":[\"The second request is discarded and A receives the first answer followed by an orderly connection end.\",\"The kernel resets the connection or returns a distinct protocol refusal for the attempted reuse.\"],\"observer\":\"Client A\"}},{\"unit\":\"A22\",\"subject\":\"cross-client request ordering\",\"kind\":\"undefined_ordering\",\"text\":\"Surface requests are handled one at a time in the order they arrive\",\"question\":\"For requests sent on new connections, what event defines that a request has arrived: connection establishment, receipt of the first byte, or availability of the complete request, and how are ties handled?\",\"options\":[\"Order by connection establishment.\",\"Order by receipt of the first request byte.\",\"Order by availability of a complete request.\",\"Permit any order for requests whose relevant arrival events are simultaneous.\"],\"default_guess\":\"Order by availability of a complete request, with either order permitted for ties.\",\"witness\":{\"initial\":\"The kernel is free.\",\"events\":[\"Client A establishes a connection first but delays sending its request.\",\"Client B establishes a connection later and immediately sends a complete request.\",\"Client A then completes its request.\"],\"outcomes\":[\"A's request is answered first because its connection was established first.\",\"B's request is answered first because its complete request became available first.\"],\"observer\":\"Clients A and B\"}},{\"unit\":\"A22\",\"subject\":\"transport realization of one-answer connections\",\"kind\":\"later_layer_choice\",\"text\":\"a connection carries one request and ends with that request's answer\",\"question\":\"Which transport procedure realizes the required answer-then-end behavior without changing its observable guarantee?\",\"options\":[\"Flush the complete answer and then fully close the connection.\",\"Flush the answer, half-close the kernel's write side, and finish the transport shutdown afterward.\",\"Have a transport adapter own closure after serve_kernel returns the one answer.\"],\"default_guess\":\"Flush the complete answer and then fully close the connection.\",\"decision_owner\":\"generation\",\"consequences\":[\"Direct full closure gives the simplest lifecycle but must avoid truncating a buffered answer.\",\"Half-close can make answer completion and EOF explicit but keeps transport resources alive longer.\",\"Adapter-owned closure separates protocol handling from request execution but requires a later module contract assigning closure responsibility.\"],\"requirement\":\"a connection carries one request and ends with that request's answer\"}]}",
+ "set_aside": [
+  {
+   "unit": "A22",
+   "subject": "idle connections before an answer",
+   "kind": "scope_ambiguity",
+   "text": "Accepted decision A22 — an idle client never holds the entrance",
+   "question": "Does the guarantee cover a client that opens a connection but sends no request, or does it apply only after that client has received an answer?",
+   "options": [
+    "An idle connection never holds the entrance, including before its first request.",
+    "Only a connection idle after receiving its answer cannot hold the entrance; a newly connected silent client may hold it.",
+    "A pre-request idle connection may hold the entrance only for a specified timeout."
+   ],
+   "default_guess": "An idle connection never holds the entrance, including before its first request.",
+   "witness": {
+    "initial": "The kernel is free and no request is executing.",
+    "events": [
+     "Client A opens a connection and sends nothing.",
+     "Client B opens another connection and sends a complete request."
+    ],
+    "outcomes": [
+     "Client A holds the entrance, so client B waits until A sends or disconnects.",
+     "Client A is bypassed or ended, and client B's request is read and answered."
+    ],
+    "observer": "Client B"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A22",
+   "subject": "cross-client request ordering",
+   "kind": "undefined_ordering",
+   "text": "Surface requests are handled one at a time in the order they arrive",
+   "question": "For requests sent on new connections, what event defines that a request has arrived: connection establishment, receipt of the first byte, or availability of the complete request, and how are ties handled?",
+   "options": [
+    "Order by connection establishment.",
+    "Order by receipt of the first request byte.",
+    "Order by availability of a complete request.",
+    "Permit any order for requests whose relevant arrival events are simultaneous."
+   ],
+   "default_guess": "Order by availability of a complete request, with either order permitted for ties.",
+   "witness": {
+    "initial": "The kernel is free.",
+    "events": [
+     "Client A establishes a connection first but delays sending its request.",
+     "Client B establishes a connection later and immediately sends a complete request.",
+     "Client A then completes its request."
+    ],
+    "outcomes": [
+     "A's request is answered first because its connection was established first.",
+     "B's request is answered first because its complete request became available first."
+    ],
+    "observer": "Clients A and B"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
