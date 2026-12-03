@@ -146,6 +146,37 @@ remain the responsibility of the Factory deploy route.
 Uncarried removals remain owed across exports; a reintroduced module is excluded
 from cleanup. Both working and tracked acceptance receipts carry the result.
 
+## Verification impact (advice)
+
+`export_to_factory.py` compares the Factory's accepted spec with the one being
+exported (`tools/verification_impact.py`) and lists the project's verification
+files that name what changed: removed functions and changed signatures (a
+method by its name), removed and changed models, the dropped or retyped fields
+of a changed model (only in a file that also names the model: `status` alone is
+everybody's), removed and changed backend constants, added, removed and changed
+runtime environment variables, and whatever a module stopped exporting.
+
+The files read are those `verification/configs/<project>.yaml` names, every
+verification module or JSON file those name in turn (by path, import or bare
+stem, as `importlib.import_module("…")` and witness matrices do), and the JSON
+files beside the canonical spec but the spec itself (`behavior_fixtures.json`).
+Without a verify config only the latter are read, and the report says so.
+
+`--check` puts the report under `verification_impact` in its JSON and prints
+the file list to stderr; an export prints it after the receipts. It is never a
+gate: the files belong to the Factory and are updated there before verify. A
+first export has nothing to compare (`not_applicable`).
+
+On 2026-12-02 Q32 (client-portal, Registry v2) changed `ProjectValidationResult`
+and removed `list_active_projects`; the fixtures and the Registry stubs were
+found stale only by a full verify after generation (code-factory `80b0ef02`,
+`efd43978`: 13 files). Run on the Factory as it stood before those repairs, the
+report names 10 of the 13, and 3 more that name the changed `RuntimeSettings`
+but needed no repair. It misses the witness cases and their matrix, which speak
+the Registry protocol in string literals (`"/projects/{id}/context"`) that no
+spec name carries, and `client_portal_derived_views_uow_check.py`, repaired in
+the same commit for another reason.
+
 ## Completion
 
 Stage 9 is complete when the Factory canonical JSON is semantically identical
