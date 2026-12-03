@@ -140,6 +140,8 @@ def _result(
         "action": _action(sequence, phase, project_text, use_next=use_next),
         "purpose": str(_phase(sequence, phase).get("purpose") or ""),
         "read": _read(sequence, phase),
+        # the tool that changes what this phase judges (authoring_sequence.json edit_tool)
+        "edit_tool": _phase(sequence, phase).get("edit_tool"),
         "ask": [str(item) for item in _phase(sequence, phase).get("questions") or []],
         "question_round": _question_round(sequence, phase, project_text),
         "author_guidance": question_rounds.author_guidance(_phase(sequence, phase).get("semantic_state")) if _phase(sequence, phase).get("question_scope") else [],
@@ -307,8 +309,26 @@ def _late_step(sequence, project, project_text, previous):
     except (ValueError, OSError, RuntimeError, KeyError, TypeError) as exc:
         return result("stage9_factory_admission", True, f"Admission could not be verified: {exc}",
                       "tools/design_factory_admission.py", args, factory=binding)
+    fa007 = next((item for item in report["checks"] if item.get("id") == "FA007"), {})
+    # replacing an accepted spec is explicit; a first export creates the project
+    replaces = (fa007.get("evidence") or {}).get("action") not in (None, "create")
+    export_args = ["--case", project.name, "--project", target, "--factory-root", str(factory),
+                   "--workbench-root", str(root), *(["--update-existing"] if replaces else []), "--fresh-worktree"]
     if not report["ready"]:
-        return result("stage9_factory_admission", True, "Factory admission is blocked on the selected checkout.",
+        blocks = sorted(item["id"] for item in report["checks"] if item["status"] == "BLOCK")
+        if blocks == ["FA008"]:
+            # only the Factory checkout is dirty: a fresh worktree of origin/main is the clean Factory
+            return result("stage9_factory_admission", True,
+                          "Only FA008 blocks: the selected Factory checkout is dirty. Check admission in a fresh "
+                          "worktree of origin/main (export_to_factory.py --fresh-worktree), which leaves the "
+                          "checkout as it is.",
+                          "tools/export_to_factory.py", [*export_args, "--check"], summary=report["summary"],
+                          admission_checks=report["checks"], factory=binding)
+        reason = "Factory admission is blocked on the selected checkout."
+        if "FA008" in blocks:
+            reason += (" FA008 (dirty Factory checkout) needs no cleaning: export_to_factory.py --fresh-worktree "
+                       "exports from a fresh worktree of origin/main once the other blocks are resolved.")
+        return result("stage9_factory_admission", True, reason,
                       "tools/design_factory_admission.py", args, summary=report["summary"],
                       admission_checks=report["checks"], factory=binding)
     target_result = next((item for item in report["checks"] if item["id"] == "FA007"), {})
@@ -324,10 +344,29 @@ def _late_step(sequence, project, project_text, previous):
                        phase="stage9_factory_admission", blocked=False,
                        reason="Admission is ready; export requires the canonical examples/<case> checkout.",
                        action=None, factory=binding, admission=report["summary"])
-    return result("stage9_factory_admission", False, "Admission is ready; explicitly export to the selected Factory.",
-                  "tools/export_to_factory.py", ["--case", project.name, "--project", target,
-                                                  "--factory-root", str(factory), "--workbench-root", str(root)],
-                  summary=report["summary"], factory=binding)
+    return result("stage9_factory_admission", False,
+                  "Admission is ready; explicitly export into a fresh worktree of origin/main, then commit, push "
+                  "and open the Factory pull request as the export prints. verification_impact lists the Factory "
+                  "verification files that name what this export changes: update them before verify.",
+                  "tools/export_to_factory.py", export_args,
+                  summary=report["summary"], factory=binding,
+                  verification_impact=_verification_impact(factory, target, project))
+
+
+def _verification_impact(factory: Path, target: str, project: Path) -> dict[str, Any]:
+    """Advice for the export step: which Factory verification files name what changes (never a gate)."""
+    import verification_impact
+    try:
+        structure = json.loads((factory / "project_index" / "structure.json").read_text(encoding="utf-8"))
+        project_root = factory / structure["projects_dir"] / target
+        canonical = project_root / structure["files"]["global_spec"]
+        previous = json.loads(canonical.read_text(encoding="utf-8")) if canonical.is_file() else {}
+        current = json.loads((project / "global_spec.json").read_text(encoding="utf-8"))
+        return verification_impact.impact(factory, target, project_root,
+                                          previous if isinstance(previous, dict) else {}, current)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return {"schema_version": verification_impact.SCHEMA, "status": "unavailable", "reason": str(exc),
+                "changed": {}, "files": []}
 
 
 def next_step(project: Path, *, display_path: str | None = None, with_diagnosis: bool = False) -> dict[str, Any]:

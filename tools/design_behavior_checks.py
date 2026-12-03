@@ -230,9 +230,12 @@ def property_field_findings(
     """Blocking findings for attributes a property reads that its argument's model does not have."""
     findings: list[dict[str, Any]] = []
     types = _signature_types(function, str(contracts.get(function) or ""))
-    for expression in expressions:
+    for position, expression in enumerate(expressions):
         if not isinstance(expression, str):
             continue
+        edit = (f"python tools/design_data_edit.py <case> property {function} --set '<corrected expression>' "
+                + (f"--index {position} " if len(expressions) > 1 else "")
+                + "--reason '<why the invariant is what it is>' --ref <decision or source>")
         # The Factory's checker evaluates "A implies B" as two Python expressions.
         parts = expression.split(" implies ", 1) if " implies " in expression else [expression]
         for part in parts:
@@ -240,7 +243,7 @@ def property_field_findings(
                 tree = ast.parse(part.strip(), mode="eval")
             except SyntaxError as exc:
                 findings.append({"code": "BC010", "severity": "block", "function": function,
-                                 "expression": expression,
+                                 "expression": expression, "edit": edit,
                                  "message": (f"properties.{function}: {expression!r} is not a Python expression "
                                              f"the Factory's checker can evaluate: {exc.msg}")})
                 continue
@@ -268,7 +271,7 @@ def property_field_findings(
                             reported.add(key)
                             findings.append({
                                 "code": "BC009", "severity": "block", "function": function,
-                                "expression": expression, "missing_field": f"{model}.{attr}",
+                                "expression": expression, "missing_field": f"{model}.{attr}", "edit": edit,
                                 "message": (f"properties.{function}: {expression!r} reads {path}.{attr}, but "
                                             f"{path} is {model}, whose fields are "
                                             f"{sorted(models[model].get('fields') or {})}: the Factory's "
