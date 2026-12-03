@@ -27,6 +27,7 @@ from notes_workbench import propagation as notes_propagation
 import semantic_test_subject
 import factory_binding
 import verification_impact
+import factory_worktree
 
 HANDOFF_SCHEMA = "spec_workbench_handoff.v1"
 SEMANTIC_EXPORT_SCHEMA = "spec_workbench_semantic_test_export.v1"
@@ -548,6 +549,11 @@ def main() -> int:
     parser.add_argument("--update-existing", action="store_true", help="Explicitly replace an existing project's canonical specification and differing semantic tests")
     parser.add_argument("--allow-dirty-source", action="store_true", help="Allow a non-reproducible export from a dirty Workbench checkout")
     parser.add_argument("--check", action="store_true", help="Run the Stage 9 admission gate without modifying Factory")
+    parser.add_argument("--fresh-worktree", action="store_true",
+                        help="Export into a new worktree of --factory-base beside the Factory checkout "
+                             "(kept for commit and pull request; removed after --check or a failure)")
+    parser.add_argument("--factory-base", default="origin/main",
+                        help="Base of --fresh-worktree, <remote>/<branch> (default origin/main)")
     args = parser.parse_args()
     if args.workbench_root is not None:
         workbench_root = args.workbench_root.resolve()
@@ -561,6 +567,30 @@ def main() -> int:
         factory_root = factory_binding.require(args.factory_root)
     except (ValueError, OSError) as exc:
         raise SystemExit(str(exc)) from exc
+    if not args.fresh_worktree:
+        return _export(args, workbench_root, factory_root, export_started_at)
+    try:
+        worktree = factory_worktree.create(factory_root, args.project,
+                                           git_metadata(workbench_root).get("commit"), args.factory_base)
+    except factory_worktree.WorktreeError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"fresh Factory worktree: {worktree.path} ({worktree.base} {worktree.head[:8]})", file=sys.stderr)
+    keep = False
+    try:
+        status = _export(args, workbench_root, worktree.path, export_started_at)
+        keep = status == 0 and not args.check
+    finally:
+        if keep:
+            for line in factory_worktree.next_steps(worktree, args.project):
+                print(line)
+        else:
+            factory_worktree.remove(worktree)
+            print(f"removed the fresh Factory worktree {worktree.path} and branch {worktree.branch}",
+                  file=sys.stderr)
+    return status
+
+
+def _export(args: argparse.Namespace, workbench_root: Path, factory_root: Path, export_started_at: str) -> int:
     required = require_factory(factory_root)
     source = resolve_spec(workbench_root, args.case, args.spec)
     semantic_plan = semantic_export_plan(source, args.case)
