@@ -317,6 +317,28 @@ symlink_inside(data_directory) -> refused
 There is one place where the kernel's truth lives and one writer of it, so no
 record ever has two orders.
 
+## Accepted decision A22 — an idle client never holds the entrance
+
+Source: A18 — Surface requests are handled one at a time in the order they arrive: one request, including the run advancement it causes (A13), ends before the next begins, so an approval, a cancellation and a resume of one run never race.
+
+Accepted from proposal P-001; reviewer: owner.
+
+### Normative rules
+
+1. When the owner's workplace and an agent use the one kernel at the same time and a client keeps its connection open after it received its answer, every client's request is read and answered in its turn: a connection carries one request and ends with that request's answer, so the owner can approve a run while the agent stays connected, and no later request is read from a connection whose answer was internal_error.
+
+### Formal invariants
+
+- INV-A22-1: Between two answered requests no client holds the entrance: the next request read may come from any client, and a connection left open and idle delays no other client's answer.
+
+### Required tests
+
+1. INV-A22-1: A first client sends a request, receives its answer and keeps its side of the connection open without sending anything; a second client then sends a request and receives its answer, and the first client finds its connection ended by the kernel after the one answer.
+
+### Consequence
+
+- module:surface owns it in serve_kernel; it keeps A18 rule 3 and K-17 (one request at a time, no concurrent connections) and makes them hold across clients, so the owner's workplace and an agent work with one kernel without either disconnecting.
+
 ## Accepted decision A19 — kernel time has one source
 
 Reuses cabinet-flow decision 25, narrowed.
