@@ -130,12 +130,15 @@ def _decisions(case, args):
 
 # Adding a room is registration plus its own adapter; no other room knows it.
 ROOMS = {
-    "data": Room("Data tables", {
-        "list": Operation(_data("list"), "List declared record tables"),
-        "open": Operation(_data("open"), "Open a table card: SYMBOL"),
+    "data": Room("Data tables and constants", {
+        "list": Operation(_data("list"), "List declared record tables and scalar constants"),
+        "open": Operation(_data("open"), "Open a table or constant card: SYMBOL"),
         "reconcile": Operation(_data("reconcile"), "Compare Field Projection table roles"),
         "create": Operation(_data("create"), "New table form: SYMBOL --row-model MODEL --key FIELD ...", template=True),
         "add_rows": Operation(_data("add_rows"), "Append form: SYMBOL", template=True),
+        "set_constant": Operation(_data("set_constant"), "New or changed scalar constant form: SYMBOL", template=True),
+        "rename_constant": Operation(_data("rename_constant"), "Rename a scalar constant form: SYMBOL", template=True),
+        "remove_constant": Operation(_data("remove_constant"), "Remove a scalar constant form: SYMBOL", template=True),
         "preview": Operation(_data("preview"), "Preview: FORM.json", form_input=True),
         "apply": Operation(_data("apply"), "Apply: FORM.json --preview-digest DIGEST", form_input=True),
         "enum-template": Operation(_enum("template"), "Enum mapping form: SYMBOL --source E.field --target E.field --row-model MODEL --total/--partial", template=True),

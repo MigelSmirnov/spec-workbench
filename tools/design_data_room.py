@@ -113,11 +113,15 @@ def _base(project):
 
 def list_tables(project: Path):
     doc, ir, status = _backend(project, PROVIDER)
-    result = {**_base(project), "status": status, "tables": []}
+    result = {**_base(project), "status": status, "tables": [], "constants": []}
     if ir is not None:
         constants = _constants(ir)
         for symbol, value in sorted(constants.items()):
-            if not isinstance(value, dict) or value.get("value_type") != "record_tuple":
+            if isinstance(value, dict) and value.get("value_type") != "record_tuple":
+                result.setdefault("constants", []).append(
+                    {"symbol": symbol, "value_type": value.get("value_type"), "value": value.get("value")})
+                continue
+            if not isinstance(value, dict):
                 continue
             try:
                 table = _table(constants, symbol)
@@ -200,6 +204,9 @@ def open_table(project: Path, symbol: str):
     doc, provider, status = _backend(project, PROVIDER)
     if provider is None:
         raise DataRoomError(f"data provider is {status}")
+    found = _constants(provider).get(symbol)
+    if isinstance(found, dict) and found.get("value_type") != "record_tuple":
+        return _open_constant(project, doc, symbol, found)
     table = _table(_constants(provider), symbol)
     index = ModelIndex.load(project)
     model = index.classes.get(table["row_model"])
@@ -246,6 +253,19 @@ def open_table(project: Path, symbol: str):
                          "other_backend_roles": "not_judged",
                          "consumer_completeness": "not_judged",
                          "question_round_impact": "not_judged"},
+            "return_to": authoring_form.return_address(project, address,
+                authoring_form.command("design_data_room.py", project, "open", symbol))}
+
+
+def _open_constant(project, doc, symbol, constant):
+    """A scalar constant's card: value, the places that name it, and its forms."""
+    import constant_authoring
+    address = "rules.data_provider_backend.constants." + symbol
+    forms_ = {op: authoring_form.command("design_data_room.py", project, f"{op}_constant", symbol)
+              for op in ("set", "rename", "remove")}
+    return {**_base(project), "status": "listed", "symbol": symbol, "address": address,
+            "constant": constant, "mentions": constant_authoring._mentions(project, doc, symbol),
+            "forms": forms_,
             "return_to": authoring_form.return_address(project, address,
                 authoring_form.command("design_data_room.py", project, "open", symbol))}
 
@@ -361,11 +381,13 @@ def _choices(ir, by_pattern, reads_as, roots):
 
 
 def main(argv=None):
+    import constant_authoring as constants
     import record_tuple_authoring as author
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("operation", choices=("list", "open", "reconcile",
-                                               "create", "add_rows", "preview", "apply"))
+                                               "create", "add_rows", "set_constant", "rename_constant",
+                                               "remove_constant", "preview", "apply"))
     parser.add_argument("symbol", nargs="?", help="table symbol, or form path for preview/apply")
     parser.add_argument("--json", action="store_true", help="JSON report (default)")
     parser.add_argument("--row-model")
@@ -400,10 +422,15 @@ def main(argv=None):
                                      row_model=args.row_model, key=args.key, total=args.total)
         elif args.operation == "add_rows":
             report = author.template(args.project, author.ADD, args.symbol)
+        elif args.operation.endswith("_constant"):
+            report = constants.template(args.project, "constant." + args.operation[:-len("_constant")],
+                                        args.symbol)
         else:
             form = author.read(Path(args.symbol))
-            report = (author.preview(args.project, form) if args.operation == "preview"
-                      else author.apply(args.project, form, args.approve))
+            # a scalar constant's form and a table's form share preview and apply
+            writer = constants if form.get("schema_version") == constants.SCHEMA else author
+            report = (writer.preview(args.project, form) if args.operation == "preview"
+                      else writer.apply(args.project, form, args.approve))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
         print(json.dumps({**_base(args.project), "status": "invalid", "error": str(exc)},
                          ensure_ascii=False, indent=2))

@@ -74,11 +74,17 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
                 ))
                 continue
         if not _covered(signal, text, index):
+            extra = {}
+            if signal.kind in ("number", "quoted"):
+                # a release value with no home becomes a data-provider constant (SPEC_STANDARD 15.2)
+                extra["edit"] = ("python tools/design_data_room.py <case> set_constant <UPPER_SNAKE_NAME>  "
+                                 "# if the value is the same in every deployment; then name it in the note: "
+                                 "the imported <UPPER_SNAKE_NAME> constant")
             out.append(_finding(
                 "L3", "uncovered_data_signal", "block", note, module,
                 f"{signal.kind} {signal.text!r} is not covered by an address, a declared name or an "
                 "addressed enumeration.",
-                signal=signal.kind, value=signal.text, items=list(signal.items), enum=signal.enum,
+                signal=signal.kind, value=signal.text, items=list(signal.items), enum=signal.enum, **extra,
             ))
     return out
 
