@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("mcp")
+# The server is written for the FastMCP API of mcp<2 (tools/workbench_mcp/requirements.txt).
+# mcp 2.x is installed but renamed it, so checking the package alone would
+# fail the whole collection instead of skipping.
+pytest.importorskip("mcp.server.fastmcp", reason="workbench MCP needs mcp<2 (tools/workbench_mcp/requirements.txt)")
 
 import authoring_pipeline  # noqa: E402
 from workbench_mcp import server  # noqa: E402

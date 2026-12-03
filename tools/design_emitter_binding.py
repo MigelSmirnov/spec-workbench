@@ -37,7 +37,14 @@ ASSEMBLED_SPEC_FILE = "global_spec.json"
 
 def factory_root(workbench_root: Path) -> Path:
     override = os.environ.get(FACTORY_ROOT_ENV)
-    return Path(override) if override else workbench_root.parent / "code_factory"
+    if override:
+        return Path(override)
+    # the canonical checkout sits beside the workbench; a worktree sits one level
+    # deeper (the same search as design_decision_witness.factory_root)
+    for candidate in (workbench_root.parent / "code_factory", workbench_root.parent.parent / "code_factory"):
+        if (candidate / CATALOG_TOOL).is_file():
+            return candidate
+    return workbench_root.parent / "code_factory"
 
 
 def run_binding(spec_path: Path, factory: Path) -> dict[str, Any] | None:

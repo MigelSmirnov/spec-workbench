@@ -8,7 +8,8 @@ import pytest
 import design_emitter_binding
 
 ROOT = Path(__file__).resolve().parents[1]
-REAL_FACTORY = ROOT.parent.parent / "code_factory"
+# The Factory the tool itself would use: SPEC_WORKBENCH_FACTORY_ROOT, or the sibling checkout.
+REAL_FACTORY = design_emitter_binding.factory_root(ROOT)
 
 
 def _case(tmp_path: Path, spec: dict | None) -> Path:

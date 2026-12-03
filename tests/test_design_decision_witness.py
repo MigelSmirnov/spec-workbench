@@ -149,7 +149,7 @@ def test_missing_pyyaml_is_named_not_reported_as_absent_config(tmp_path, monkeyp
 
 
 def test_real_case_stops_on_untagged_decisions(tmp_path):
-    report = design_decision_witness.coverage(CABINET_WEB, ROOT.parent.parent / "code_factory")
+    report = design_decision_witness.coverage(CABINET_WEB, design_decision_witness.factory_root(ROOT))
     assert report["summary"]["decisions_with_invariants"] > 5
     assert report["summary"]["handoff_ready"] is False
     codes = {f["code"] for f in report["findings"]}
