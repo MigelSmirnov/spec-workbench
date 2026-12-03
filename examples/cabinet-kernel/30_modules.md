@@ -1,6 +1,6 @@
 # State 3 — Cabinet Kernel module responsibilities
 
-Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A21. A module
+Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A22. A module
 owns one hidden mechanism and has one reason to change; its public surface is
 smaller than what it hides. Each accepted decision has one primary owner, the
 module that holds the decision's central mechanism, and consumers. Ownership is
@@ -33,6 +33,7 @@ is the one mapping;
 | A18 | `store` | `runs`, `surface`, `store_persistence`, `store_spool` |
 | A19 | `clock` | `sandbox`, `service_invoker`, `functions`, `effects`, `runs`, `bindings`, `flows` |
 | A20 | `data_provider` | `canonical_values`, `functions`, `sandbox`, `sandbox_runner`, `service_invoker`, `store`, `runs`, `run_values`, `surface`, `installation`, `bindings`, `store_spool` |
+| A22 | `surface` | — |
 
 The kernel is one process with one writer (K-17), so modules are not services:
 they are the parts of one program, and only the store module — `store` and its
@@ -1206,7 +1207,9 @@ capture_failed_execution
 A16: the one MCP entrance — request size, token comparison in constant time
 against the installation's current list, the depth of the message (A20), the operation schemas and their
 bounds, the actor table of A16 rule 3, handling one request at a time to its
-end, run advancement included (A18 rule 3), paging parameters, the reads of
+end, run advancement included (A18 rule 3), and one request on each accepted
+connection, the connection ending with that request's answer, so no client holds
+the entrance between two answered requests (A22), paging parameters, the reads of
 inspection, traces and the repair view of a slot (A15 rule 6), and responses that
 carry no secret, path or stack trace; ending the process when a module returns
 the stop of an unconfirmed cleanup, after that module has written its record
