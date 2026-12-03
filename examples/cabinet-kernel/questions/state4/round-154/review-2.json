@@ -1,0 +1,132 @@
+{
+ "open_points": [
+  {
+   "subject": "context: steady-state connection lifecycle",
+   "kind": "missing flow step",
+   "text": "“Only then does module:surface accept the first request.”",
+   "question": "After the first request, which named capability loops over accepting a new connection, reading exactly one request, dispatching it to completion, answering it, closing the connection and accepting the next one?",
+   "options": [
+    "capability:surface.serve_kernel owns the complete repeated connection loop",
+    "A separate surface capability owns the per-connection cycle",
+    "Each operation flow independently accepts and closes its connection"
+   ],
+   "default_guess": "Keep capability:surface.serve_kernel running and make it own the complete repeated accept-read-dispatch-answer-close loop.",
+   "witness": {
+    "initial": "The kernel has completed recovery and answered its first request; an owner client and an agent client both remain able to use it.",
+    "events": [
+     "The first client's answer is sent and its connection is closed.",
+     "The second client opens a new connection and sends an approval request."
+    ],
+    "outcomes": [
+     "serve_kernel accepts and handles the second connection",
+     "serve_kernel has only the stated first-request step, so no specified step accepts the second connection"
+    ],
+    "observer": "The second client and the owner waiting for the approval to move the run"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: idle or incomplete connection before a request",
+   "kind": "missing timeout outcome",
+   "text": "“a connection carries one request and ends with that request's answer”",
+   "question": "What does module:surface do when it accepts a connection that sends no complete request, sends only a prefix, or stalls before an answer exists, and what failure or refusal results?",
+   "options": [
+    "Wait indefinitely, preventing any other connection from being handled",
+    "Close the connection after a defined deadline and continue",
+    "Read another connection while the incomplete one remains open"
+   ],
+   "default_guess": "Use a release-defined monotonic read deadline, close the incomplete connection without invoking an operation or recording anything, and continue serving.",
+   "witness": {
+    "initial": "The kernel is serving and no request is executing.",
+    "events": [
+     "An agent opens a connection and sends no complete request.",
+     "The owner opens a new connection and sends an approval."
+    ],
+    "outcomes": [
+     "The first connection holds the sole entrance indefinitely, so the approval is not answered",
+     "The surface closes the incomplete connection and answers the owner's approval"
+    ],
+    "observer": "The owner whose run is awaiting approval"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: ordering requests from different connections",
+   "kind": "ambiguous order",
+   "text": "“Surface requests are handled one at a time in the order they arrive” and “the next request read may come from any client”",
+   "question": "For requests on separate connections, what event fixes arrival order: connection acceptance, receipt of the complete request message, or another deterministic listener order?",
+   "options": [
+    "Order by accepted connection",
+    "Order by completion of the request message",
+    "Order by the listener or operating-system backlog without a kernel-defined tie-break"
+   ],
+   "default_guess": "Order by the surface's serial acceptance of connections; the sole accepted connection supplies the next request.",
+   "witness": {
+    "initial": "A run waits for owner approval of an effect.",
+    "events": [
+     "One owner client opens a connection for approval while another opens a connection for cancellation at nearly the same time.",
+     "The kernel serially handles the two requests."
+    ],
+    "outcomes": [
+     "Approval is first, so the effect may be sent before cancellation is considered",
+     "Cancellation is first, so the run ends cancelled and the approval cannot send the effect"
+    ],
+    "observer": "The owner and the service that may receive the effect"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: more than one request sent on one connection",
+   "kind": "unspecified protocol violation",
+   "text": "“a connection carries one request and ends with that request's answer, and a client sends its next request on a new connection”",
+   "question": "If a client pipelines or appends a second request on the same connection, does the kernel execute the first and discard the rest, refuse the connection before executing either, or treat the extra bytes as an internal error?",
+   "options": [
+    "Execute only the first request, send its answer and close while discarding all later bytes",
+    "Refuse the connection without executing either request",
+    "Execute the first request and report the second as a protocol refusal before closing"
+   ],
+   "default_guess": "Execute exactly the first complete request, send its answer, close the connection and never parse or execute trailing bytes.",
+   "witness": {
+    "initial": "A run is awaiting approval and can also be cancelled.",
+    "events": [
+     "The owner sends an approval request followed immediately by a cancellation request on the same connection.",
+     "The surface receives both before producing the first answer."
+    ],
+    "outcomes": [
+     "Only the approval is executed and the connection closes, so the effect may be sent",
+     "The extra request invalidates the connection, so the approval is not executed and no effect is sent"
+    ],
+    "observer": "The owner, the run trace and the service"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: connection read, answer and close failures",
+   "kind": "missing failure outcome",
+   "text": "“every client's request is read and answered in its turn” and “the connection ending with that request's answer”",
+   "question": "What is the outcome when reading the request fails, the client disconnects while the answer is being written, or closing the connection fails after the operation has committed: which failures record nothing and continue serving, and which produce internal_error or stop the process?",
+   "options": [
+    "Treat every connection I/O failure as local, close the connection and continue while preserving any committed operation result",
+    "Treat every such failure as internal_error and stop the kernel",
+    "Distinguish failures before dispatch, during answer delivery and after answer delivery, with a stated outcome for each"
+   ],
+   "default_guess": "Distinguish phases: an incomplete read invokes nothing and is closed locally; an answer-delivery failure preserves committed state but stops the process for recovery; a close failure after the full answer is treated as local and serving continues.",
+   "witness": {
+    "initial": "An approval request has passed its checks and its effect and records have completed.",
+    "events": [
+     "module:surface begins writing the successful answer.",
+     "The client disconnects before receiving the complete answer."
+    ],
+    "outcomes": [
+     "The committed approval and effect stand and the kernel continues with the next connection",
+     "The delivery failure is treated as an internal error and the kernel stops before serving another connection"
+    ],
+    "observer": "The owner retrying the request and every later client of the kernel"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context: steady-state connection lifecycle\",\"kind\":\"missing flow step\",\"text\":\"“Only then does module:surface accept the first request.”\",\"question\":\"After the first request, which named capability loops over accepting a new connection, reading exactly one request, dispatching it to completion, answering it, closing the connection and accepting the next one?\",\"options\":[\"capability:surface.serve_kernel owns the complete repeated connection loop\",\"A separate surface capability owns the per-connection cycle\",\"Each operation flow independently accepts and closes its connection\"],\"default_guess\":\"Keep capability:surface.serve_kernel running and make it own the complete repeated accept-read-dispatch-answer-close loop.\",\"witness\":{\"initial\":\"The kernel has completed recovery and answered its first request; an owner client and an agent client both remain able to use it.\",\"events\":[\"The first client's answer is sent and its connection is closed.\",\"The second client opens a new connection and sends an approval request.\"],\"outcomes\":[\"serve_kernel accepts and handles the second connection\",\"serve_kernel has only the stated first-request step, so no specified step accepts the second connection\"],\"observer\":\"The second client and the owner waiting for the approval to move the run\"}},{\"subject\":\"context: idle or incomplete connection before a request\",\"kind\":\"missing timeout outcome\",\"text\":\"“a connection carries one request and ends with that request's answer”\",\"question\":\"What does module:surface do when it accepts a connection that sends no complete request, sends only a prefix, or stalls before an answer exists, and what failure or refusal results?\",\"options\":[\"Wait indefinitely, preventing any other connection from being handled\",\"Close the connection after a defined deadline and continue\",\"Read another connection while the incomplete one remains open\"],\"default_guess\":\"Use a release-defined monotonic read deadline, close the incomplete connection without invoking an operation or recording anything, and continue serving.\",\"witness\":{\"initial\":\"The kernel is serving and no request is executing.\",\"events\":[\"An agent opens a connection and sends no complete request.\",\"The owner opens a new connection and sends an approval.\"],\"outcomes\":[\"The first connection holds the sole entrance indefinitely, so the approval is not answered\",\"The surface closes the incomplete connection and answers the owner's approval\"],\"observer\":\"The owner whose run is awaiting approval\"}},{\"subject\":\"context: ordering requests from different connections\",\"kind\":\"ambiguous order\",\"text\":\"“Surface requests are handled one at a time in the order they arrive” and “the next request read may come from any client”\",\"question\":\"For requests on separate connections, what event fixes arrival order: connection acceptance, receipt of the complete request message, or another deterministic listener order?\",\"options\":[\"Order by accepted connection\",\"Order by completion of the request message\",\"Order by the listener or operating-system backlog without a kernel-defined tie-break\"],\"default_guess\":\"Order by the surface's serial acceptance of connections; the sole accepted connection supplies the next request.\",\"witness\":{\"initial\":\"A run waits for owner approval of an effect.\",\"events\":[\"One owner client opens a connection for approval while another opens a connection for cancellation at nearly the same time.\",\"The kernel serially handles the two requests.\"],\"outcomes\":[\"Approval is first, so the effect may be sent before cancellation is considered\",\"Cancellation is first, so the run ends cancelled and the approval cannot send the effect\"],\"observer\":\"The owner and the service that may receive the effect\"}},{\"subject\":\"context: more than one request sent on one connection\",\"kind\":\"unspecified protocol violation\",\"text\":\"“a connection carries one request and ends with that request's answer, and a client sends its next request on a new connection”\",\"question\":\"If a client pipelines or appends a second request on the same connection, does the kernel execute the first and discard the rest, refuse the connection before executing either, or treat the extra bytes as an internal error?\",\"options\":[\"Execute only the first request, send its answer and close while discarding all later bytes\",\"Refuse the connection without executing either request\",\"Execute the first request and report the second as a protocol refusal before closing\"],\"default_guess\":\"Execute exactly the first complete request, send its answer, close the connection and never parse or execute trailing bytes.\",\"witness\":{\"initial\":\"A run is awaiting approval and can also be cancelled.\",\"events\":[\"The owner sends an approval request followed immediately by a cancellation request on the same connection.\",\"The surface receives both before producing the first answer.\"],\"outcomes\":[\"Only the approval is executed and the connection closes, so the effect may be sent\",\"The extra request invalidates the connection, so the approval is not executed and no effect is sent\"],\"observer\":\"The owner, the run trace and the service\"}},{\"subject\":\"context: connection read, answer and close failures\",\"kind\":\"missing failure outcome\",\"text\":\"“every client's request is read and answered in its turn” and “the connection ending with that request's answer”\",\"question\":\"What is the outcome when reading the request fails, the client disconnects while the answer is being written, or closing the connection fails after the operation has committed: which failures record nothing and continue serving, and which produce internal_error or stop the process?\",\"options\":[\"Treat every connection I/O failure as local, close the connection and continue while preserving any committed operation result\",\"Treat every such failure as internal_error and stop the kernel\",\"Distinguish failures before dispatch, during answer delivery and after answer delivery, with a stated outcome for each\"],\"default_guess\":\"Distinguish phases: an incomplete read invokes nothing and is closed locally; an answer-delivery failure preserves committed state but stops the process for recovery; a close failure after the full answer is treated as local and serving continues.\",\"witness\":{\"initial\":\"An approval request has passed its checks and its effect and records have completed.\",\"events\":[\"module:surface begins writing the successful answer.\",\"The client disconnects before receiving the complete answer.\"],\"outcomes\":[\"The committed approval and effect stand and the kernel continues with the next connection\",\"The delivery failure is treated as an internal error and the kernel stops before serving another connection\"],\"observer\":\"The owner retrying the request and every later client of the kernel\"}}]}",
+ "set_aside": []
+}

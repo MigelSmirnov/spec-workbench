@@ -1,0 +1,108 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "flow:start_and_recover_kernel request-serving loop",
+   "kind": "missing flow step",
+   "text": "Only then does `module:surface` accept the first request.",
+   "question": "After the first request, which step of `capability:surface.serve_kernel` sends the answer, ends that connection, and accepts the next connection, and what calls that step?",
+   "options": [
+    "`serve_kernel` remains running and repeats accept → read one request → execute → answer → close for every connection.",
+    "`serve_kernel` handles only the first request and some unnamed operation or caller re-enters it for later requests."
+   ],
+   "default_guess": "Keep `serve_kernel` running and explicitly repeat one complete request per connection, closing each connection after its answer.",
+   "witness": {
+    "initial": "The kernel has completed recovery and opened its entrance.",
+    "events": [
+     "Agent A opens a connection, sends a request, receives its answer, and leaves the connection open.",
+     "Agent B opens a new connection and sends a request."
+    ],
+    "outcomes": [
+     "`serve_kernel` closes A's connection and accepts and answers B's request.",
+     "The documented flow has ended after accepting the first request, so no named step accepts or answers B's request."
+    ],
+    "observer": "Agent B, and Agent A when its connection is or is not closed"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A18/A22 ordering of requests from different clients",
+   "kind": "undefined arrival order",
+   "text": "Surface requests are handled one at a time in the order they arrive",
+   "question": "What event establishes a request's arrival order when several clients connect or transmit while another request is executing: connection arrival, completion of a request message, kernel acceptance, or some other deterministic event?",
+   "options": [
+    "Order by connection arrival.",
+    "Order by the time a complete request becomes readable.",
+    "Order by the kernel's accept/read choice, allowing any waiting client to be next."
+   ],
+   "default_guess": "Define arrival as the order in which the kernel accepts complete requests, with one deterministic FIFO queue of ready connections.",
+   "witness": {
+    "initial": "Client A's connection is pending while the kernel executes an earlier request; client B connects later but sends a complete request before A does.",
+    "events": [
+     "Client A connects but delays sending its request body.",
+     "Client B connects and immediately sends a complete request.",
+     "The current request finishes and the entrance chooses its next client."
+    ],
+    "outcomes": [
+     "A is served first because its connection arrived first.",
+     "B is served first because its complete request arrived first or because the entrance may choose any client."
+    ],
+    "observer": "Clients A and B, which receive their answers in different orders"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A22 handling before a complete request is received",
+   "kind": "unstated idle-input outcome",
+   "text": "a connection carries one request and ends with that request's answer",
+   "question": "What does `module:surface` do when an accepted client sends no request, sends only part of one, or never completes it, so that the connection has no answer after which it can be closed?",
+   "options": [
+    "Wait indefinitely, preventing every other connection from being handled.",
+    "Close the connection after a specified read deadline or protocol failure and continue with the next client.",
+    "Use a stated framing or proxy guarantee under which only a complete request is presented to the kernel."
+   ],
+   "default_guess": "Require complete request framing before the connection takes its turn; otherwise close it under an explicitly bounded surface-read rule and continue serving.",
+   "witness": {
+    "initial": "The entrance is open and no request is executing.",
+    "events": [
+     "Client A connects and sends no complete request.",
+     "Client B connects and sends a valid complete request."
+    ],
+    "outcomes": [
+     "The kernel waits on A indefinitely and B receives no answer.",
+     "The kernel rejects or closes A and then answers B."
+    ],
+    "observer": "Client B"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A22 answer delivery and connection-close failures",
+   "kind": "unstated failure outcome",
+   "text": "a connection carries one request and ends with that request's answer",
+   "question": "If the client disconnects or writing or closing the answer fails after the request has begun or committed changes, does the kernel keep serving, stop for recovery, or report some other outcome, and how can the caller determine whether the request took effect?",
+   "options": [
+    "The request and committed records stand; the failed connection is closed and the kernel serves the next connection.",
+    "Any answer-delivery failure stops the kernel and startup recovery reconciles stored state.",
+    "The request is treated as unperformed, which would require a stated rollback or deduplication mechanism."
+   ],
+   "default_guess": "Keep every committed result, close the failed connection, and continue serving unless the failure exposes an internal store inconsistency; never retry the request automatically.",
+   "witness": {
+    "initial": "An owner approval request has passed validation and is advancing a run.",
+    "events": [
+     "The owner approves an effect and the service call and records complete.",
+     "The owner's connection disappears before the answer is delivered.",
+     "The owner reconnects and inspects the run."
+    ],
+    "outcomes": [
+     "The committed approval, attempt, and run advancement remain and the new inspection is served.",
+     "The answer failure stops or aborts processing, leaving a different visible run state or delaying inspection until restart."
+    ],
+    "observer": "The owner and the called service"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"flow:start_and_recover_kernel request-serving loop\",\"kind\":\"missing flow step\",\"text\":\"Only then does `module:surface` accept the first request.\",\"question\":\"After the first request, which step of `capability:surface.serve_kernel` sends the answer, ends that connection, and accepts the next connection, and what calls that step?\",\"options\":[\"`serve_kernel` remains running and repeats accept → read one request → execute → answer → close for every connection.\",\"`serve_kernel` handles only the first request and some unnamed operation or caller re-enters it for later requests.\"],\"default_guess\":\"Keep `serve_kernel` running and explicitly repeat one complete request per connection, closing each connection after its answer.\",\"witness\":{\"initial\":\"The kernel has completed recovery and opened its entrance.\",\"events\":[\"Agent A opens a connection, sends a request, receives its answer, and leaves the connection open.\",\"Agent B opens a new connection and sends a request.\"],\"outcomes\":[\"`serve_kernel` closes A's connection and accepts and answers B's request.\",\"The documented flow has ended after accepting the first request, so no named step accepts or answers B's request.\"],\"observer\":\"Agent B, and Agent A when its connection is or is not closed\"}},{\"unit\":\"context\",\"subject\":\"A18/A22 ordering of requests from different clients\",\"kind\":\"undefined arrival order\",\"text\":\"Surface requests are handled one at a time in the order they arrive\",\"question\":\"What event establishes a request's arrival order when several clients connect or transmit while another request is executing: connection arrival, completion of a request message, kernel acceptance, or some other deterministic event?\",\"options\":[\"Order by connection arrival.\",\"Order by the time a complete request becomes readable.\",\"Order by the kernel's accept/read choice, allowing any waiting client to be next.\"],\"default_guess\":\"Define arrival as the order in which the kernel accepts complete requests, with one deterministic FIFO queue of ready connections.\",\"witness\":{\"initial\":\"Client A's connection is pending while the kernel executes an earlier request; client B connects later but sends a complete request before A does.\",\"events\":[\"Client A connects but delays sending its request body.\",\"Client B connects and immediately sends a complete request.\",\"The current request finishes and the entrance chooses its next client.\"],\"outcomes\":[\"A is served first because its connection arrived first.\",\"B is served first because its complete request arrived first or because the entrance may choose any client.\"],\"observer\":\"Clients A and B, which receive their answers in different orders\"}},{\"unit\":\"context\",\"subject\":\"A22 handling before a complete request is received\",\"kind\":\"unstated idle-input outcome\",\"text\":\"a connection carries one request and ends with that request's answer\",\"question\":\"What does `module:surface` do when an accepted client sends no request, sends only part of one, or never completes it, so that the connection has no answer after which it can be closed?\",\"options\":[\"Wait indefinitely, preventing every other connection from being handled.\",\"Close the connection after a specified read deadline or protocol failure and continue with the next client.\",\"Use a stated framing or proxy guarantee under which only a complete request is presented to the kernel.\"],\"default_guess\":\"Require complete request framing before the connection takes its turn; otherwise close it under an explicitly bounded surface-read rule and continue serving.\",\"witness\":{\"initial\":\"The entrance is open and no request is executing.\",\"events\":[\"Client A connects and sends no complete request.\",\"Client B connects and sends a valid complete request.\"],\"outcomes\":[\"The kernel waits on A indefinitely and B receives no answer.\",\"The kernel rejects or closes A and then answers B.\"],\"observer\":\"Client B\"}},{\"unit\":\"context\",\"subject\":\"A22 answer delivery and connection-close failures\",\"kind\":\"unstated failure outcome\",\"text\":\"a connection carries one request and ends with that request's answer\",\"question\":\"If the client disconnects or writing or closing the answer fails after the request has begun or committed changes, does the kernel keep serving, stop for recovery, or report some other outcome, and how can the caller determine whether the request took effect?\",\"options\":[\"The request and committed records stand; the failed connection is closed and the kernel serves the next connection.\",\"Any answer-delivery failure stops the kernel and startup recovery reconciles stored state.\",\"The request is treated as unperformed, which would require a stated rollback or deduplication mechanism.\"],\"default_guess\":\"Keep every committed result, close the failed connection, and continue serving unless the failure exposes an internal store inconsistency; never retry the request automatically.\",\"witness\":{\"initial\":\"An owner approval request has passed validation and is advancing a run.\",\"events\":[\"The owner approves an effect and the service call and records complete.\",\"The owner's connection disappears before the answer is delivered.\",\"The owner reconnects and inspects the run.\"],\"outcomes\":[\"The committed approval, attempt, and run advancement remain and the new inspection is served.\",\"The answer failure stops or aborts processing, leaving a different visible run state or delaying inspection until restart.\"],\"observer\":\"The owner and the called service\"}}]}",
+ "set_aside": []
+}

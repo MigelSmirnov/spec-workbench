@@ -1,0 +1,59 @@
+{
+ "open_points": [
+  {
+   "subject": "context",
+   "kind": "missing connection lifecycle step",
+   "text": "Every flow enters through `module:surface`, which handles one request at a time to its end (A18 rule 3)",
+   "question": "Where does `capability:surface.serve_kernel` accept a connection, read exactly one request, dispatch it, write exactly one answer, close that connection, and return to accepting connections so an idle client cannot hold the entrance as A22 requires?",
+   "options": [
+    "Add one repeated serve step to `flow:start_and_recover_kernel`: accept one connection, read and answer one request, close it, then accept the next.",
+    "Treat connection handling as an implicit part of every request flow, with each flow responsible for ending its connection.",
+    "Leave the connection open for another request, which conflicts with A22 and can block another client under the stated no-concurrent-connections rule."
+   ],
+   "default_guess": "Make `capability:surface.serve_kernel` run an accept–read-one–dispatch–answer–close loop after startup, with queued connections considered in arrival order.",
+   "witness": {
+    "initial": "The kernel has completed recovery and opened its entrance; client A and client B use the same kernel.",
+    "events": [
+     "Client A sends one valid request and receives its answer.",
+     "Client A keeps its side of the connection open and sends nothing else.",
+     "Client B opens a connection and sends a valid request."
+    ],
+    "outcomes": [
+     "`serve_kernel` closes A's connection after its answer, then reads and answers B's request.",
+     "The request handler remains attached to A's idle connection waiting for another request, so B receives no answer."
+    ],
+    "observer": "Client B and the owner"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "unstated transport-failure outcome",
+   "text": "a connection carries one request and ends with that request's answer",
+   "question": "What does `module:surface` do when reading the sole request, writing its answer, or ending the connection fails, including after the operation has already committed records: continue serving, answer `internal_error` when possible and stop, or stop without an answer?",
+   "options": [
+    "Close the failed connection and continue serving; committed operation changes remain.",
+    "Treat any request-read or answer-write failure as an internal error that stops the kernel after sending an answer when possible.",
+    "Distinguish failures before dispatch, after dispatch but before commit, and after commit, with a stated outcome for each."
+   ],
+   "default_guess": "Distinguish phases: close and continue when no operation was dispatched; after dispatch, preserve committed changes, close the connection, and stop the process so startup recovery reconciles any lagging run state.",
+   "witness": {
+    "initial": "A client has sent a valid request whose operation commits a record, but the client disconnects before the answer is written completely.",
+    "events": [
+     "`module:surface` dispatches the request.",
+     "The owning module commits its store change and returns a successful result.",
+     "Writing the answer to the connection fails."
+    ],
+    "outcomes": [
+     "The kernel treats the request as completed, closes the connection and serves the next client; the committed record remains.",
+     "The kernel treats the failed answer as an internal error and terminates, causing recovery before another request is accepted; the committed record still remains."
+    ],
+    "observer": "The next client, which either receives service immediately or must wait for a restart"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context\",\"kind\":\"missing connection lifecycle step\",\"text\":\"Every flow enters through `module:surface`, which handles one request at a time to its end (A18 rule 3)\",\"question\":\"Where does `capability:surface.serve_kernel` accept a connection, read exactly one request, dispatch it, write exactly one answer, close that connection, and return to accepting connections so an idle client cannot hold the entrance as A22 requires?\",\"options\":[\"Add one repeated serve step to `flow:start_and_recover_kernel`: accept one connection, read and answer one request, close it, then accept the next.\",\"Treat connection handling as an implicit part of every request flow, with each flow responsible for ending its connection.\",\"Leave the connection open for another request, which conflicts with A22 and can block another client under the stated no-concurrent-connections rule.\"],\"default_guess\":\"Make `capability:surface.serve_kernel` run an accept–read-one–dispatch–answer–close loop after startup, with queued connections considered in arrival order.\",\"witness\":{\"initial\":\"The kernel has completed recovery and opened its entrance; client A and client B use the same kernel.\",\"events\":[\"Client A sends one valid request and receives its answer.\",\"Client A keeps its side of the connection open and sends nothing else.\",\"Client B opens a connection and sends a valid request.\"],\"outcomes\":[\"`serve_kernel` closes A's connection after its answer, then reads and answers B's request.\",\"The request handler remains attached to A's idle connection waiting for another request, so B receives no answer.\"],\"observer\":\"Client B and the owner\"}},{\"subject\":\"context\",\"kind\":\"unstated transport-failure outcome\",\"text\":\"a connection carries one request and ends with that request's answer\",\"question\":\"What does `module:surface` do when reading the sole request, writing its answer, or ending the connection fails, including after the operation has already committed records: continue serving, answer `internal_error` when possible and stop, or stop without an answer?\",\"options\":[\"Close the failed connection and continue serving; committed operation changes remain.\",\"Treat any request-read or answer-write failure as an internal error that stops the kernel after sending an answer when possible.\",\"Distinguish failures before dispatch, after dispatch but before commit, and after commit, with a stated outcome for each.\"],\"default_guess\":\"Distinguish phases: close and continue when no operation was dispatched; after dispatch, preserve committed changes, close the connection, and stop the process so startup recovery reconciles any lagging run state.\",\"witness\":{\"initial\":\"A client has sent a valid request whose operation commits a record, but the client disconnects before the answer is written completely.\",\"events\":[\"`module:surface` dispatches the request.\",\"The owning module commits its store change and returns a successful result.\",\"Writing the answer to the connection fails.\"],\"outcomes\":[\"The kernel treats the request as completed, closes the connection and serves the next client; the committed record remains.\",\"The kernel treats the failed answer as an internal error and terminates, causing recovery before another request is accepted; the committed record still remains.\"],\"observer\":\"The next client, which either receives service immediately or must wait for a restart\"}}]}",
+ "set_aside": []
+}
