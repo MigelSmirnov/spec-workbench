@@ -1139,5 +1139,12 @@ reaching `global_spec.json`; it is propagated now, and the `surface` imports sco
 with no new symbol. The other 15 re-stamped packets moved with no change to the case texts: the
 merge of `main` and the Factory's generation rules since 2026-11-23 (`f90780d6`, `38f626fd`,
 `50182a39`) changed the prompts of all 14 generated modules alike. Structural review of each:
-0 blocks. The State 7 round on these changes is still to be asked; until it closes, the re-stamped
-hashes are records, not a semantic verdict.
+0 blocks.
+
+Semantic evidence: State 7 round-160 (since `ce11eb28`, Factory prompts of `code_factory`
+`1ef88782`) reviewed all 14 generated modules and closed 12. It raised two standard violations, both
+repaired as wording only: the A22 note's inline status set and `Connection`/`close` literals,
+restated as behaviour (round-161 then refused `http.server`'s `close_connection` as a mechanism),
+and `next_store_position`'s enum member, now the `STORE_POSITION` member of
+`= models.StoreCounterName`. Round-162 on `store` and `surface` is clear: State 7 is closed on
+every module. All 19 modules remain PASS.
