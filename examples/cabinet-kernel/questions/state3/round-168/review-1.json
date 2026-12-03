@@ -1,0 +1,109 @@
+{
+ "open_points": [
+  {
+   "subject": "A22 ownership and trace mapping",
+   "kind": "missing_owner_mapping",
+   "text": "Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A21.",
+   "question": "Must State 3 add A22 to its derivation, ownership table and `30_trace.json`, and what are A22's primary owner and consumers?",
+   "options": [
+    "Add A22 with `surface` as primary owner and no consumers",
+    "Treat A22 as part of A18, leaving `store` primary and `surface` a consumer",
+    "Treat A22 as outside the runtime ownership map"
+   ],
+   "default_guess": "Add A22 with `surface` as primary owner and no consumers, and update `30_trace.json` to match.",
+   "unit": "?"
+  },
+  {
+   "subject": "surface connection lifecycle",
+   "kind": "missing_responsibility",
+   "text": "handling one request at a time to its end, run advancement included (A18 rule 3)",
+   "question": "Must `surface.serve_kernel` also own the A22 rules that each connection carries exactly one request, is closed after its answer, and cannot carry the client's next request?",
+   "options": [
+    "Add the complete A22 connection lifecycle to `surface`'s Owns section",
+    "Assume one-at-a-time handling permits several sequential requests on one persistent connection",
+    "Leave connection lifetime to the MCP transport or reverse proxy"
+   ],
+   "default_guess": "Add the complete A22 connection lifecycle explicitly to `surface`'s Owns and Hides sections.",
+   "unit": "?"
+  },
+  {
+   "subject": "cross-client request order",
+   "kind": "undefined_order",
+   "text": "Surface requests are handled one at a time in the order they arrive",
+   "question": "Across different connections, what event defines arrival, and how are requests ordered when connection acceptance, first bytes and complete request frames occur in different orders or simultaneously?",
+   "options": [
+    "Order by accepted connection",
+    "Order by receipt of the first request byte",
+    "Order by receipt of a complete request frame",
+    "Use the transport or operating system's dequeue order without a stronger guarantee"
+   ],
+   "default_guess": "Use the order in which `surface` obtains complete request frames, with the listener's dequeue order breaking ties.",
+   "witness": {
+    "initial": "A run has an element waiting on an unreachable service; an agent prepares a resume while the owner prepares a cancellation.",
+    "events": [
+     "The agent opens one connection first but sends its complete resume request after the owner has sent a complete cancel request on another connection.",
+     "`surface` serializes the two requests according to its interpretation of when each request arrived."
+    ],
+    "outcomes": [
+     "Connection order wins: resume runs first and may send another service request before cancellation.",
+     "Complete-request order wins: cancellation runs first and the later resume is refused because the run has ended."
+    ],
+    "observer": "The owner and the called service see whether another request was sent before cancellation."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "idle connection before an answer",
+   "kind": "scope_ambiguity",
+   "text": "Between two answered requests no client holds the entrance: the next request read may come from any client, and a connection left open and idle delays no other client's answer.",
+   "question": "Does the no-idle-client guarantee cover a connection that has been opened but has not supplied a complete request, or only a connection left open after its answer as the normative rule and required test describe?",
+   "options": [
+    "An idle or partial pre-request connection must not block other clients",
+    "Only post-answer idleness is covered; a client may hold the entrance before completing its request",
+    "The reverse proxy must deliver only complete requests, so the kernel never observes this state"
+   ],
+   "default_guess": "Require the reverse proxy or surface framing layer to present only complete requests for serialization, so an idle pre-request socket cannot hold the entrance.",
+   "witness": {
+    "initial": "No request is executing and an operation is waiting for the owner's approval.",
+    "events": [
+     "An agent opens a connection but sends no complete request.",
+     "The owner opens another connection and sends the approval request."
+    ],
+    "outcomes": [
+     "The agent's idle connection owns the sole entrance, so the approval cannot be read.",
+     "The idle connection does not count as an admitted request, so the owner's approval is read and answered."
+    ],
+    "observer": "The owner sees whether the approval completes while the agent connection remains idle."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "meaning of client connection behind the reverse proxy",
+   "kind": "boundary_ambiguity",
+   "text": "a connection carries one request and ends with that request's answer",
+   "question": "Is the connection that must end the client-facing connection to the host reverse proxy, the proxy-to-kernel connection, or both, and which component owns propagation of the close?",
+   "options": [
+    "The client-facing connection must visibly end after every answer",
+    "Only the proxy-to-kernel connection must end; the proxy may keep the client connection alive",
+    "Both hops must end, with the reverse proxy configured to propagate the kernel's close"
+   ],
+   "default_guess": "Define the guarantee at the client-visible boundary and require the reverse proxy to propagate or reproduce the one-request-per-connection lifecycle.",
+   "witness": {
+    "initial": "A client reaches the kernel through the host's reverse proxy and sends one valid request.",
+    "events": [
+     "The kernel answers and closes its upstream connection to the reverse proxy.",
+     "The client leaves its downstream connection to the proxy open."
+    ],
+    "outcomes": [
+     "The proxy propagates the close, and the client observes that its connection ended after the answer.",
+     "The proxy keeps the downstream connection alive and opens a new upstream connection for a later request, so the client does not observe the required close."
+    ],
+    "observer": "The client sees whether its connection ends after the answer."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A22 ownership and trace mapping\",\"kind\":\"missing_owner_mapping\",\"text\":\"Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A21.\",\"question\":\"Must State 3 add A22 to its derivation, ownership table and `30_trace.json`, and what are A22's primary owner and consumers?\",\"options\":[\"Add A22 with `surface` as primary owner and no consumers\",\"Treat A22 as part of A18, leaving `store` primary and `surface` a consumer\",\"Treat A22 as outside the runtime ownership map\"],\"default_guess\":\"Add A22 with `surface` as primary owner and no consumers, and update `30_trace.json` to match.\"},{\"subject\":\"surface connection lifecycle\",\"kind\":\"missing_responsibility\",\"text\":\"handling one request at a time to its end, run advancement included (A18 rule 3)\",\"question\":\"Must `surface.serve_kernel` also own the A22 rules that each connection carries exactly one request, is closed after its answer, and cannot carry the client's next request?\",\"options\":[\"Add the complete A22 connection lifecycle to `surface`'s Owns section\",\"Assume one-at-a-time handling permits several sequential requests on one persistent connection\",\"Leave connection lifetime to the MCP transport or reverse proxy\"],\"default_guess\":\"Add the complete A22 connection lifecycle explicitly to `surface`'s Owns and Hides sections.\"},{\"subject\":\"cross-client request order\",\"kind\":\"undefined_order\",\"text\":\"Surface requests are handled one at a time in the order they arrive\",\"question\":\"Across different connections, what event defines arrival, and how are requests ordered when connection acceptance, first bytes and complete request frames occur in different orders or simultaneously?\",\"options\":[\"Order by accepted connection\",\"Order by receipt of the first request byte\",\"Order by receipt of a complete request frame\",\"Use the transport or operating system's dequeue order without a stronger guarantee\"],\"default_guess\":\"Use the order in which `surface` obtains complete request frames, with the listener's dequeue order breaking ties.\",\"witness\":{\"initial\":\"A run has an element waiting on an unreachable service; an agent prepares a resume while the owner prepares a cancellation.\",\"events\":[\"The agent opens one connection first but sends its complete resume request after the owner has sent a complete cancel request on another connection.\",\"`surface` serializes the two requests according to its interpretation of when each request arrived.\"],\"outcomes\":[\"Connection order wins: resume runs first and may send another service request before cancellation.\",\"Complete-request order wins: cancellation runs first and the later resume is refused because the run has ended.\"],\"observer\":\"The owner and the called service see whether another request was sent before cancellation.\"}},{\"subject\":\"idle connection before an answer\",\"kind\":\"scope_ambiguity\",\"text\":\"Between two answered requests no client holds the entrance: the next request read may come from any client, and a connection left open and idle delays no other client's answer.\",\"question\":\"Does the no-idle-client guarantee cover a connection that has been opened but has not supplied a complete request, or only a connection left open after its answer as the normative rule and required test describe?\",\"options\":[\"An idle or partial pre-request connection must not block other clients\",\"Only post-answer idleness is covered; a client may hold the entrance before completing its request\",\"The reverse proxy must deliver only complete requests, so the kernel never observes this state\"],\"default_guess\":\"Require the reverse proxy or surface framing layer to present only complete requests for serialization, so an idle pre-request socket cannot hold the entrance.\",\"witness\":{\"initial\":\"No request is executing and an operation is waiting for the owner's approval.\",\"events\":[\"An agent opens a connection but sends no complete request.\",\"The owner opens another connection and sends the approval request.\"],\"outcomes\":[\"The agent's idle connection owns the sole entrance, so the approval cannot be read.\",\"The idle connection does not count as an admitted request, so the owner's approval is read and answered.\"],\"observer\":\"The owner sees whether the approval completes while the agent connection remains idle.\"}},{\"subject\":\"meaning of client connection behind the reverse proxy\",\"kind\":\"boundary_ambiguity\",\"text\":\"a connection carries one request and ends with that request's answer\",\"question\":\"Is the connection that must end the client-facing connection to the host reverse proxy, the proxy-to-kernel connection, or both, and which component owns propagation of the close?\",\"options\":[\"The client-facing connection must visibly end after every answer\",\"Only the proxy-to-kernel connection must end; the proxy may keep the client connection alive\",\"Both hops must end, with the reverse proxy configured to propagate the kernel's close\"],\"default_guess\":\"Define the guarantee at the client-visible boundary and require the reverse proxy to propagate or reproduce the one-request-per-connection lifecycle.\",\"witness\":{\"initial\":\"A client reaches the kernel through the host's reverse proxy and sends one valid request.\",\"events\":[\"The kernel answers and closes its upstream connection to the reverse proxy.\",\"The client leaves its downstream connection to the proxy open.\"],\"outcomes\":[\"The proxy propagates the close, and the client observes that its connection ended after the answer.\",\"The proxy keeps the downstream connection alive and opens a new upstream connection for a later request, so the client does not observe the required close.\"],\"observer\":\"The client sees whether its connection ends after the answer.\"}}]}",
+ "set_aside": []
+}

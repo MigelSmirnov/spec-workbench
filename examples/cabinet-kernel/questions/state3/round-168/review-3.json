@@ -1,0 +1,120 @@
+{
+ "open_points": [
+  {
+   "subject": "State 3 decision scope",
+   "kind": "stale decision boundary",
+   "text": "Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A21.",
+   "question": "Is accepted decision A22 part of the decisions from which State 3 is derived, or is State 3 intentionally not updated for A22?",
+   "options": [
+    "Update the scope to A01–A22 and incorporate A22 throughout State 3.",
+    "Keep A01–A21 and exclude A22 from State 3 despite the supplied change."
+   ],
+   "default_guess": "Update the scope to A01–A22 and incorporate A22.",
+   "unit": "?"
+  },
+  {
+   "subject": "A22 ownership and trace mapping",
+   "kind": "missing owner mapping",
+   "text": "Each accepted decision has one primary owner, the module that holds the decision's central mechanism, and consumers. Ownership is by rule, not by decision: a consumer owns exactly the rules and parts of the decision its own section below names, and the primary owner owns every rule of the decision that no other section names, except a rule this text places outside the running kernel (A20 rule 3, A21), which no module owns. The table is the one mapping;\n`30_trace.json` records the same:",
+   "question": "What primary-owner and consumer entry must the one mapping and `30_trace.json` contain for A22?",
+   "options": [
+    "Add A22 with `surface` as primary owner and no other consumer unless one is explicitly named.",
+    "Treat A22 as part of A18 and leave it without its own mapping entry.",
+    "Declare A22 outside the running kernel like A21."
+   ],
+   "default_guess": "Add A22 with `surface` as primary owner and no other consumer.",
+   "unit": "?"
+  },
+  {
+   "subject": "surface responsibility for A22",
+   "kind": "missing module obligation",
+   "text": "A16: the one MCP entrance — request size, token comparison in constant time against the installation's current list, the depth of the message (A20), the operation schemas and their\nbounds, the actor table of A16 rule 3, handling one request at a time to its\nend, run advancement included (A18 rule 3), paging parameters, the reads of\ninspection, traces and the repair view of a slot (A15 rule 6), and responses that\ncarry no secret, path or stack trace; ending the process when a module returns\nthe stop of an unconfirmed cleanup, after that module has written its record\n(above, \"Unconfirmed cleanup\").",
+   "question": "Must `surface`'s Owns section explicitly own A22's one-request-per-connection rule, closing each connection with its answer and requiring the next request to use a new connection?",
+   "options": [
+    "Add A22 and the connection accept/read/answer/close lifecycle to `surface`'s owned rules in `serve_kernel`.",
+    "Rely only on A18's one-request-at-a-time wording and leave connection lifecycle outside every module section."
+   ],
+   "default_guess": "Add A22 and its complete connection lifecycle to `surface`'s Owns section.",
+   "witness": {
+    "initial": "The kernel is generated from the module-local responsibility for `surface`, with A22 accepted.",
+    "events": [
+     "A client sends one successful request and keeps the connection open.",
+     "The same client sends a second request on that connection."
+    ],
+    "outcomes": [
+     "`serve_kernel` closes the connection after the first answer, so the second request is never read.",
+     "`serve_kernel` keeps the connection and reads the second request because its module section only requires serialized request handling."
+    ],
+    "observer": "The client and any other client waiting to use the entrance."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A22 pre-request idle connections",
+   "kind": "undefined idle-client handling",
+   "text": "When the owner's workplace and an agent use the one kernel at the same time and a client keeps its connection open after it received its answer, every client's request is read and answered in its turn: a connection carries one request and ends with that request's answer, and a client sends its next request on a new connection (owner, 2026-12-03), so the owner can approve a run while the agent keeps working with the kernel, and no later request is read from a connection whose answer was internal_error.",
+   "question": "What happens when a client opens a connection but sends no complete first request: may that connection hold the entrance, is it monitored alongside other incomplete connections, or is it closed after a specified deadline?",
+   "options": [
+    "Only post-answer idleness is covered; a client idle before its first request may hold the entrance.",
+    "Monitor multiple incomplete connections but execute only one complete request at a time.",
+    "Close a connection that does not supply a complete request within a specified transport deadline."
+   ],
+   "default_guess": "Monitor incomplete connections without letting any one block selection of a complete request, while still executing requests serially.",
+   "witness": {
+    "initial": "A run is waiting for the owner's approval and the kernel has no request in progress.",
+    "events": [
+     "An idle client opens a connection and sends no request bytes.",
+     "The owner's workplace opens another connection and sends the approval request."
+    ],
+    "outcomes": [
+     "The kernel waits on the first connection indefinitely, so the approval is not read.",
+     "The kernel continues monitoring clients, reads the owner's complete request and processes the approval."
+    ],
+    "observer": "The owner waiting for the approval response and the run whose progress depends on it."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18/A22 cross-client request order",
+   "kind": "undefined ordering key",
+   "text": "Surface requests are handled one at a time in the order they arrive: one request, including the run advancement it causes (A13), ends before the next begins, so an approval, a cancellation and a resume of one run never race.",
+   "question": "Across different connections, what event defines that a request has “arrived”: connection establishment, accept order, receipt of a complete framed request, or another explicit sequence assigned by `surface`?",
+   "options": [
+    "Order by accepted connection.",
+    "Order by completion of the request frame.",
+    "Assign a monotonic entrance sequence when the first request byte is read.",
+    "Permit any deterministic selection among simultaneously pending requests."
+   ],
+   "default_guess": "Assign the order when `surface` has received a complete request frame and is ready to begin its request checks.",
+   "witness": {
+    "initial": "A run is pending on `service_unreachable`; the service has recovered, so resume can complete the run, while the owner may still cancel it.",
+    "events": [
+     "An agent's resume connection and the owner's cancel connection reach the kernel close enough that their connection and request-read orders can differ.",
+     "`surface` serializes and handles both requests."
+    ],
+    "outcomes": [
+     "Resume is ordered first, completes the run, and the later cancellation is refused because the run ended.",
+     "Cancel is ordered first, ends the run `cancelled`, and the later resume is refused."
+    ],
+    "observer": "The owner, the agent and readers of the run's final status and trace."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A22 meaning of concurrent connections",
+   "kind": "ambiguous concurrency boundary",
+   "text": "module:surface owns it in serve_kernel; it keeps A18 rule 3 and K-17 (one request at a time, no concurrent connections) and makes them hold across clients, so the owner's workplace and an agent work with one kernel at the same time, each opening a new connection for each request.",
+   "question": "Does “no concurrent connections” prohibit multiple simultaneously open or accepted sockets, or only concurrent request execution; and may later connections wait in the listener backlog while the current request runs?",
+   "options": [
+    "At most one accepted socket exists; later connections remain unaccepted until it closes.",
+    "Several sockets may be open or accepted, but only one request is read and executed at a time.",
+    "Several requests may be read and queued, but exactly one is executed at a time."
+   ],
+   "default_guess": "Several one-request sockets may be pending, but `surface` assigns an order and executes exactly one request at a time.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"State 3 decision scope\",\"kind\":\"stale decision boundary\",\"text\":\"Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A21.\",\"question\":\"Is accepted decision A22 part of the decisions from which State 3 is derived, or is State 3 intentionally not updated for A22?\",\"options\":[\"Update the scope to A01–A22 and incorporate A22 throughout State 3.\",\"Keep A01–A21 and exclude A22 from State 3 despite the supplied change.\"],\"default_guess\":\"Update the scope to A01–A22 and incorporate A22.\"},{\"subject\":\"A22 ownership and trace mapping\",\"kind\":\"missing owner mapping\",\"text\":\"Each accepted decision has one primary owner, the module that holds the decision's central mechanism, and consumers. Ownership is by rule, not by decision: a consumer owns exactly the rules and parts of the decision its own section below names, and the primary owner owns every rule of the decision that no other section names, except a rule this text places outside the running kernel (A20 rule 3, A21), which no module owns. The table is the one mapping;\\n`30_trace.json` records the same:\",\"question\":\"What primary-owner and consumer entry must the one mapping and `30_trace.json` contain for A22?\",\"options\":[\"Add A22 with `surface` as primary owner and no other consumer unless one is explicitly named.\",\"Treat A22 as part of A18 and leave it without its own mapping entry.\",\"Declare A22 outside the running kernel like A21.\"],\"default_guess\":\"Add A22 with `surface` as primary owner and no other consumer.\"},{\"subject\":\"surface responsibility for A22\",\"kind\":\"missing module obligation\",\"text\":\"A16: the one MCP entrance — request size, token comparison in constant time against the installation's current list, the depth of the message (A20), the operation schemas and their\\nbounds, the actor table of A16 rule 3, handling one request at a time to its\\nend, run advancement included (A18 rule 3), paging parameters, the reads of\\ninspection, traces and the repair view of a slot (A15 rule 6), and responses that\\ncarry no secret, path or stack trace; ending the process when a module returns\\nthe stop of an unconfirmed cleanup, after that module has written its record\\n(above, \\\"Unconfirmed cleanup\\\").\",\"question\":\"Must `surface`'s Owns section explicitly own A22's one-request-per-connection rule, closing each connection with its answer and requiring the next request to use a new connection?\",\"options\":[\"Add A22 and the connection accept/read/answer/close lifecycle to `surface`'s owned rules in `serve_kernel`.\",\"Rely only on A18's one-request-at-a-time wording and leave connection lifecycle outside every module section.\"],\"default_guess\":\"Add A22 and its complete connection lifecycle to `surface`'s Owns section.\",\"witness\":{\"initial\":\"The kernel is generated from the module-local responsibility for `surface`, with A22 accepted.\",\"events\":[\"A client sends one successful request and keeps the connection open.\",\"The same client sends a second request on that connection.\"],\"outcomes\":[\"`serve_kernel` closes the connection after the first answer, so the second request is never read.\",\"`serve_kernel` keeps the connection and reads the second request because its module section only requires serialized request handling.\"],\"observer\":\"The client and any other client waiting to use the entrance.\"}},{\"subject\":\"A22 pre-request idle connections\",\"kind\":\"undefined idle-client handling\",\"text\":\"When the owner's workplace and an agent use the one kernel at the same time and a client keeps its connection open after it received its answer, every client's request is read and answered in its turn: a connection carries one request and ends with that request's answer, and a client sends its next request on a new connection (owner, 2026-12-03), so the owner can approve a run while the agent keeps working with the kernel, and no later request is read from a connection whose answer was internal_error.\",\"question\":\"What happens when a client opens a connection but sends no complete first request: may that connection hold the entrance, is it monitored alongside other incomplete connections, or is it closed after a specified deadline?\",\"options\":[\"Only post-answer idleness is covered; a client idle before its first request may hold the entrance.\",\"Monitor multiple incomplete connections but execute only one complete request at a time.\",\"Close a connection that does not supply a complete request within a specified transport deadline.\"],\"default_guess\":\"Monitor incomplete connections without letting any one block selection of a complete request, while still executing requests serially.\",\"witness\":{\"initial\":\"A run is waiting for the owner's approval and the kernel has no request in progress.\",\"events\":[\"An idle client opens a connection and sends no request bytes.\",\"The owner's workplace opens another connection and sends the approval request.\"],\"outcomes\":[\"The kernel waits on the first connection indefinitely, so the approval is not read.\",\"The kernel continues monitoring clients, reads the owner's complete request and processes the approval.\"],\"observer\":\"The owner waiting for the approval response and the run whose progress depends on it.\"}},{\"subject\":\"A18/A22 cross-client request order\",\"kind\":\"undefined ordering key\",\"text\":\"Surface requests are handled one at a time in the order they arrive: one request, including the run advancement it causes (A13), ends before the next begins, so an approval, a cancellation and a resume of one run never race.\",\"question\":\"Across different connections, what event defines that a request has “arrived”: connection establishment, accept order, receipt of a complete framed request, or another explicit sequence assigned by `surface`?\",\"options\":[\"Order by accepted connection.\",\"Order by completion of the request frame.\",\"Assign a monotonic entrance sequence when the first request byte is read.\",\"Permit any deterministic selection among simultaneously pending requests.\"],\"default_guess\":\"Assign the order when `surface` has received a complete request frame and is ready to begin its request checks.\",\"witness\":{\"initial\":\"A run is pending on `service_unreachable`; the service has recovered, so resume can complete the run, while the owner may still cancel it.\",\"events\":[\"An agent's resume connection and the owner's cancel connection reach the kernel close enough that their connection and request-read orders can differ.\",\"`surface` serializes and handles both requests.\"],\"outcomes\":[\"Resume is ordered first, completes the run, and the later cancellation is refused because the run ended.\",\"Cancel is ordered first, ends the run `cancelled`, and the later resume is refused.\"],\"observer\":\"The owner, the agent and readers of the run's final status and trace.\"}},{\"subject\":\"A22 meaning of concurrent connections\",\"kind\":\"ambiguous concurrency boundary\",\"text\":\"module:surface owns it in serve_kernel; it keeps A18 rule 3 and K-17 (one request at a time, no concurrent connections) and makes them hold across clients, so the owner's workplace and an agent work with one kernel at the same time, each opening a new connection for each request.\",\"question\":\"Does “no concurrent connections” prohibit multiple simultaneously open or accepted sockets, or only concurrent request execution; and may later connections wait in the listener backlog while the current request runs?\",\"options\":[\"At most one accepted socket exists; later connections remain unaccepted until it closes.\",\"Several sockets may be open or accepted, but only one request is read and executed at a time.\",\"Several requests may be read and queued, but exactly one is executed at a time.\"],\"default_guess\":\"Several one-request sockets may be pending, but `surface` assigns an order and executes exactly one request at a time.\"}]}",
+ "set_aside": []
+}
