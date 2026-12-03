@@ -109,11 +109,12 @@ def _order(case: Case) -> dict[str, int]:
 
 
 def _basis_problem(basis: Any, scope: Scope, case: Case, code: dict[str, list[str]] | None,
-                   row: dict[str, Any]) -> str | None:
+                   row: dict[str, Any], free: set[str] = frozenset()) -> str | None:
     if not isinstance(basis, str) or not basis.strip():
         return "the basis is empty"
     if basis == "contract" or basis == "code":
-        if basis == "code":
+        # a contract-named type is the generator's choice: one generation names it, the next may not
+        if basis == "code" and row.get("symbol") not in free:
             used = set((code or {}).get(row.get("provider"), ()))
             if row.get("symbol") not in used:
                 return "basis `code`, but the module's code (Factory report) does not name the symbol"
@@ -135,7 +136,8 @@ def _basis_problem(basis: Any, scope: Scope, case: Case, code: dict[str, list[st
 
 
 def _check_use(row: dict[str, Any], scope: Scope, case: Case, order: dict[str, int],
-               code: dict[str, list[str]] | None, candidate: Candidate | None) -> list[dict[str, Any]]:
+               code: dict[str, list[str]] | None, candidate: Candidate | None,
+               free: set[str] = frozenset()) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
     symbol, provider = _key(row)
     if not isinstance(symbol, str) or not isinstance(provider, str) or row.get("as") not in USES_AS:
@@ -149,7 +151,7 @@ def _check_use(row: dict[str, Any], scope: Scope, case: Case, order: dict[str, i
     if provider == scope.module or (provider in order and order[provider] >= order.get(scope.module, -1)):
         found.append(_finding("imports_edge_forbidden", scope.id, symbol=symbol, provider=provider,
                               module_order=case.modules))
-    problem = _basis_problem(row.get("basis"), scope, case, code, row)
+    problem = _basis_problem(row.get("basis"), scope, case, code, row, free)
     if problem:
         found.append(_finding("imports_basis_invalid", scope.id, f"{symbol} from {provider}: {problem}",
                               symbol=symbol, provider=provider, basis=row.get("basis")))
@@ -162,6 +164,35 @@ def _check_use(row: dict[str, Any], scope: Scope, case: Case, order: dict[str, i
 def named(symbol: str, text: str) -> bool:
     """The symbol occurs in the text as a whole identifier (the slicer's strict-imports test)."""
     return re.search(rf"(?<![A-Za-z0-9_]){re.escape(symbol)}(?![A-Za-z0-9_])", text) is not None
+
+
+def contract_named(case: Case, module: str, declared: set[str]) -> set[str]:
+    """Project symbols the Factory admits into the module by contract (§7.2).
+
+    The slicer's strict imports (code-factory ``p085_imports_strict``, owner
+    decision B4) keep an import when ``imports.module_internal`` declares it or
+    when the module's own contracts or the contracts of its declared providers
+    name it (``p060_imports_declared``: a declared function's contract, and the
+    constructor and the methods of a declared class that the module's notes or
+    contracts name). Such a type is the generator's to import or not: one
+    generation annotates a local value with it, the next does not. The code
+    evidence cannot hold it against the table in either direction.
+    """
+    own = [signature for name, signature in case.contracts.items() if case.owner(name) == module]
+    probe = "\n".join(own + [note.text for note in case.notes if case.note_module(note) == module])
+    texts = list(own)
+    for symbol in declared:
+        if "." in symbol:
+            continue
+        if symbol in case.contracts:
+            texts.append(case.contracts[symbol])
+            continue
+        for name, signature in case.contracts.items():
+            owner_class, _, method = name.partition(".")
+            if owner_class == symbol and method and (method == "__init__" or named(method, probe)):
+                texts.append(signature)
+    text = "\n".join(texts)
+    return {symbol for symbol in case.catalog() if named(symbol, text)}
 
 
 def required_unnamed(case: Case, uses_by_module: dict[str, list[tuple[str, dict[str, Any]]]],
@@ -221,6 +252,15 @@ def analyze(case: Case, table: dict[str, Any] | None, code: dict[str, Any], proj
     for scope_id in sorted(set(table_scopes) - set(scopes)):
         findings.append(_finding("imports_scope_unknown", str(scope_id)))
 
+    declared_by_module = {module: {symbol for symbols in edges.values() for symbol in symbols}
+                          for module, edges in derive(table).items()}
+    free_cache: dict[str, set[str]] = {}
+
+    def free(module: str) -> set[str]:
+        if module not in free_cache:
+            free_cache[module] = contract_named(case, module, declared_by_module.get(module, set()))
+        return free_cache[module]
+
     status: dict[str, dict[str, Any]] = {}
     pending = stale = 0
     # every use row of a module, with its scope: one key may be used by several scopes
@@ -244,7 +284,8 @@ def analyze(case: Case, table: dict[str, Any] | None, code: dict[str, Any], proj
             findings.append(_finding("imports_scope_stale", scope_id, recorded=entry.get("basis_sha256"),
                                      current=scope.basis_sha256))
         for row in uses:
-            findings += _check_use(row, scope, case, order, module_code, candidates.get(_key(row)))
+            findings += _check_use(row, scope, case, order, module_code, candidates.get(_key(row)),
+                                   free(scope.module))
             uses_by_module.setdefault(scope.module, []).append((scope_id, row))
         for row in rejected:
             if None in _key(row) and row.get("symbol") != "*":
@@ -287,14 +328,18 @@ def analyze(case: Case, table: dict[str, Any] | None, code: dict[str, Any], proj
             modules_without_code.append(module)
             continue
         named = code_candidates(case, module, module_code)
+        admitted = free(module)
         for key, candidate in named.items():
-            if key not in uses and key not in code_rejected:
+            if key not in uses and key not in code_rejected and key[0] not in admitted:
                 findings.append(_finding("imports_code_undeclared", module, candidate=candidate.as_json()))
                 pending += 1
         # each row is judged on its own: an exempt row of one scope does not excuse another's
         for scope_id, row in module_rows:
             key = _key(row)
-            if key in named or row.get("basis") in _CODE_EXEMPT_BASIS or row.get("as") in _CODE_EXEMPT_AS:
+            # an observed row (basis code) of a contract-named type records one generation's
+            # choice; a row a note or the author decided still has to reach the code
+            if (key in named or row.get("basis") in _CODE_EXEMPT_BASIS or row.get("as") in _CODE_EXEMPT_AS
+                    or (key[0] in admitted and row.get("basis") == "code")):
                 continue
             if isinstance(row.get("code_outdated"), str) and row["code_outdated"].strip():
                 continue
