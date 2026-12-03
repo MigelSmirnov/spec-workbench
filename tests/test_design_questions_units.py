@@ -148,6 +148,37 @@ def test_editing_one_decision_reopens_only_that_decision(tmp_path):
     assert summary["scope"] == ["A02"]
 
 
+def test_a_unit_restored_to_its_closed_text_is_closed_again(tmp_path):
+    """client-portal State 7, 2026-12-02: a prompt edited, reviewed (round-48)
+    and reverted to the text round-44 had closed was asked again (round-49)."""
+    case = _case(tmp_path)
+    _close_all(case)
+    (case / "02_rules.md").write_text(RULES.replace("Rule two.", "Rule two, sharper."), encoding="utf-8")
+    summary, _ = _ask(case)
+    assert summary["scope"] == ["A02"] and service.status(case, 2)["closed"] is True
+    (case / "02_rules.md").write_text(RULES, encoding="utf-8")
+    status = service.status(case, 2)
+    assert status["closed"] is True and status["open_units"] == []
+    assert status["closed_by"]["single_round"] == len(service.state_texts(case, 2).units)
+    with pytest.raises(service.QuestionRoundError, match="nothing to ask"):
+        _ask(case)
+    # a real change of the text, which no review saw, still reopens the unit
+    (case / "02_rules.md").write_text(RULES.replace("Rule two.", "Rule two, other."), encoding="utf-8")
+    assert service.status(case, 2)["open_units"] == ["A02"]
+
+
+def test_a_restored_text_its_own_review_left_open_stays_open(tmp_path):
+    case = _case(tmp_path)
+    summary, _ = _ask(case, [_point("first", "A01")], blocking={"first"})
+    assert summary["open_units"] == ["A01"]
+    (case / "02_rules.md").write_text(RULES.replace("Rule one.", "Rule one, decided."), encoding="utf-8")
+    _ask(case)
+    assert service.status(case, 2)["closed"] is True
+    (case / "02_rules.md").write_text(RULES, encoding="utf-8")
+    result = service.status(case, 2)
+    assert result["open_units"] == ["A01"] and result["closed"] is False
+
+
 def test_editing_an_earlier_state_reopens_only_the_context_unit(tmp_path):
     case = _case(tmp_path)
     _close_all(case)

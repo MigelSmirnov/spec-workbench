@@ -667,8 +667,9 @@ def state_texts(case: Path, state: int, factory_root: Path | None = None) -> Sta
         raise QuestionRoundError("the Factory generates no module of this specification: nothing to ask")
     texts = [(state, module, prompt) for module, prompt in found.items()]
     current = units.module_units(found)
+    spec = _sha((case / documents.SPEC_FILE).read_text(encoding="utf-8"))
     return StateTexts(texts, current, {key: unit["digest"] for key, unit in current.items()},
-                      prompt_factory(root, _factory_project(case)))
+                      {**prompt_factory(root, _factory_project(case)), "spec": spec})
 
 
 def _stands(read: StateTexts):
@@ -1318,7 +1319,7 @@ def _status(case: Path, state: int, factory_root: Path | None = None) -> dict[st
     changed = [key for key in open_units if per_unit[key]["needs_round"] == units.CHANGED]
     rejudge = _rejudgeable(state, summaries, per_unit)
     reason = _units_reason(per_unit)
-    factory_note = _prompt_factory_note(read, latest, changed)
+    factory_note = _prompt_factory_note(read, latest, changed, _round_spec(case, state, latest) if changed else None)
     if factory_note:
         reason = f"{factory_note}; {reason}"
     if rejudge:
@@ -1353,10 +1354,35 @@ def _status(case: Path, state: int, factory_root: Path | None = None) -> dict[st
     }
 
 
-def _prompt_factory_note(read: StateTexts, latest: dict[str, Any], changed: list[str]) -> str | None:
+def _round_spec(case: Path, state: int, latest: dict[str, Any]) -> str | None:
+    """The sha256 of the specification a State 7 round built its prompts from:
+    recorded with the round, or for a round kept before it was recorded, the
+    specification committed with the round. None when neither is known."""
+    recorded = (latest.get("prompt_factory") or {}).get("spec")
+    if recorded:
+        return recorded
+    ref = _added_at(case, rounds_dir(case, state) / str(latest.get("round")) / "summary.json")
+    if not ref:
+        return None
+    try:
+        text = _texts_at(case, [documents.SPEC_FILE], ref)[documents.SPEC_FILE]
+    except QuestionRoundError:
+        return None
+    return _sha(text) if text else None
+
+
+def _prompt_factory_note(read: StateTexts, latest: dict[str, Any], changed: list[str],
+                         round_spec: str | None = None) -> str | None:
     """Why State 7 units read as changed when the notes did not: the prompts
     were built by another Factory than the one the latest round recorded, or
-    by a Factory that does not hold the case's project. None when neither."""
+    by a Factory that does not hold the case's project. None when neither.
+
+    A unit is its prompt text, not the checkout that built it: another path or
+    commit of the Factory matters only where it changes that text. So the
+    Factory is named as the cause only when the specification the latest
+    round's prompts were built from (`round_spec`) is the current one; when
+    the specification changed, the change is its own (client-portal State 7,
+    2026-12-02: a reverted imports edit was reported as a Factory difference)."""
     now = read.factory
     if not now:
         return None
@@ -1367,10 +1393,15 @@ def _prompt_factory_note(read: StateTexts, latest: dict[str, Any], changed: list
             "generates this case, so its prompts are not the texts the generator will read — name the "
             f"project's line checkout ({documents.FACTORY_ROOT_ENV} or --factory-root)")
     recorded = latest.get("prompt_factory") if isinstance(latest, dict) else None
-    if changed and recorded and recorded.get("commit") and now.get("commit") != recorded.get("commit"):
+    spec_changed = bool(round_spec and now.get("spec") and round_spec != now["spec"])
+    if (changed and recorded and recorded.get("commit") and now.get("commit") != recorded.get("commit")
+            and not spec_changed):
+        same = ("on the same specification" if round_spec and now.get("spec")
+                else "(the specification it read is not known)")
         parts.append(
-            f"{len(changed)} unit(s) differ from the latest round, whose prompts {recorded.get('root')} built at "
-            f"{str(recorded.get('commit'))[:12]}; these were built by {now['root']} at {str(now.get('commit'))[:12]}")
+            f"{len(changed)} unit(s) differ from the latest round {same}: its prompts were built by the "
+            f"Factory at {str(recorded.get('commit'))[:12]}, these by the Factory at "
+            f"{str(now.get('commit'))[:12]}")
     return "; ".join(parts) or None
 
 
