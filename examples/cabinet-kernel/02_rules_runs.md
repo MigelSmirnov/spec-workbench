@@ -375,20 +375,38 @@ spool, files only as fixtures beyond a run.
 2. A record names what executed by identity — the implementation or the binding —
    and its inputs and outputs by `value_id` or spooled-file facts. It holds no
    value, no file, no credential, no header value and no text beyond
-   `failure_detail_bytes_max`.
+   `failure_detail_bytes_max`. A node that concludes without executing what it
+   pinned still names it as `executed`, with the inputs it had and no resources
+   used: a receiving node refusing a misfit input (A13 rule 3) names no
+   outputs and starts and ends at the time of the check; a mapped node over an
+   empty list (A13 rule 6) names its empty lists as outputs.
 3. A file produced during a run is written to that run's spool below the data
    directory (A18), with its digest and size, and read from there by the next node.
    A spooled file above `spool_file_bytes_max`, or a run whose spooled files
    together exceed `spool_run_bytes_max`, concludes the producing element
    `resource_exhausted` (for an operation, A09's `contract_violation`); only the
    files of that attempt are discarded, and files spooled earlier in the run
-   stay.
+   stay. The files of an attempt that does not succeed are discarded: no
+   SpooledFile record names them and nothing reads them. Their bytes are
+   removed at once only by a spool-ceiling refusal; after any other failure
+   they stay in the run's spool, counted toward `spool_run_bytes_max`, until
+   that spool is removed (A18 rule 4) or a later write to the same position
+   replaces them — a position being the run, node, `map_index`, attempt
+   number, port and list index (M22), which only a retry of the same attempt
+   number writes again, after a restart left that attempt without a record.
+   Value bytes such an attempt published stay in the content-addressed area
+   unnamed, reused by equal bytes until the next start removes them (A18 rule
+   4); nothing reads either.
 4. A value a node produces — a function output or a service output — above
    `stored_value_bytes_max` is checked only after the execution or the response
    has otherwise succeeded, so A03's `resource_exhausted` for `output_bytes` wins
    when both hold; it concludes the element `contract_violation` with detail
    `value_too_large`; a mapped node's value list above it fails the node for
-   its dependants without changing any element's record (A13 rule 6); a constant or a trial value above it is refused when
+   its dependants without changing any element's record (A13 rule 6), and so
+   does one nesting deeper than `json_depth_max` (A20 rule 1). No record of
+   the node states that failure: like the list, it is derived from the
+   elements' records and those two ceilings, the same way by every reader of
+   the trace (owner, 2026-10-05); a constant or a trial value above it is refused when
    authored, by the surface's request bound (A16 rule 4) before any check of
    composition or of the trial case; a flow input above it refuses the start (A12).
 5. Capturing a failed execution into a trial corpus (M06) is allowed only for

@@ -465,7 +465,7 @@ reads.
    even when they exceed the new ceilings, and recorded executions are never
    reinterpreted. Two ceilings no release changes: `stored_value_bytes_max`
    and `json_depth_max` also decide a mapped list's failure, which no record
-   states and every reader of the trace derives again (A13 rule 6), so a
+   states and every reader of the trace derives again (A13 rule 6, A15 rule 4), so a
    changed value would reread runs already ended. A release that must change
    one first decides how those runs are read; until then both keep their
    release v1 values.

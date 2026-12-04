@@ -983,7 +983,7 @@ Candidate fields:
 - `value_schema`: the stored schema of the port the value is written for — the
   port's `value_schema` for a `one` port; for a `many` port, whose value is a
   JSON array, the array schema with the port's `value_schema` as `items`
-  (A13 rule 6) — whatever wrote it: a flow input, a function or binding
+  — whatever wrote it: a flow input, a function or binding
   output, a mapped node's list, a trial case's value. A constant keeps the
   schema its agent declares, which the proof requires to be that stored
   schema (A05). The same array under a `one` port whose own schema accepts it
@@ -996,6 +996,19 @@ Candidate fields:
 The bytes of equal digest are stored once; a StoredValue is the record of those
 bytes with one schema and one class, so the same bytes under another schema or
 class are another StoredValue.
+
+A port's reference to values names exactly one StoredValue, a `many` value
+being one JSON array. A mapped node's value list (A13 rule 6) is one
+StoredValue: the JSON array of its elements' output values in element order,
+with the array schema above and the class A13 rule 6 gives it. It is written
+when it is first delivered — never in an element's own store change, which
+for an operation element is `effects'` — and named, like any value, by the
+records that receive it. A non-empty list has no record of its own: its
+elements' NodeExecutions M23 are its durable facts, and the list — its
+identity and its class — is derived from them in element order whenever it
+is delivered, after a restart too. The empty list of a mapped node over an
+empty list is named, with its class, by the one NodeExecution that node
+writes (A15 rule 1).
 
 ### Identity
 
@@ -1052,6 +1065,11 @@ Candidate fields:
 - `disclosure_class`: by the rule of StoredValue (M21) — a function's output the
   highest class its execution received, a binding's output the class the binding
   declares.
+
+A file list a mapped node produces is its elements' SpooledFiles in element
+order, each keeping its own record; the reference naming the list carries the
+list's class (A13 rule 6) and is derived from the elements' records like a
+value list (M21).
 
 ### Identity
 
