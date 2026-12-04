@@ -240,6 +240,7 @@ A13-10: mapped_over(empty_list) AND other_inputs_fit
     `map_index`, and its flow output is the empty list, of class `open` alone
     and `personal_data` with the further inputs; a list of two integers over
     the same flow runs two elements, each receiving one integer.
+    [witness: verification:kernel_a13_empty_mapped_list_succeeds]
 
 ### Consequence
 
