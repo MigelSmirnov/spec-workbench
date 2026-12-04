@@ -248,9 +248,10 @@ A13-10: mapped_over(empty_list) AND other_inputs_fit
     inputs. A list of two integers over the same flow runs two elements, each
     receiving one integer.
     [witness: verification:kernel_a13_empty_mapped_list_succeeds]
-12. A13-7: Three elements of a mapped node each produce a value within every
-    ceiling, while the value list they make exceeds `stored_value_bytes_max`,
-    or nests one level deeper than `json_depth_max`. Every element's record is
+12. A13-7: In two runs, three elements of a mapped node each produce a value
+    within every ceiling, while the value list they make exceeds
+    `stored_value_bytes_max` in the first run and nests one level deeper than
+    `json_depth_max` in the second. In each run every element's record is
     `succeeded`, the list is not delivered, the node that takes it concludes
     `upstream_failed`, the flow output behind it is not produced, and the run
     ends `failed`.
