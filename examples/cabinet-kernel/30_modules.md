@@ -847,11 +847,14 @@ probe_sandbox
 ### Owns
 
 A13 rule 3's delivery check and the values of rule 6 (decision 32): every
-StoredValue M21 a run derives for delivery and no NodeExecution names — the
+StoredValue M21 a run derives for delivery, which no record of the node
+producing it names — the
 element a mapped element receives from its list, and a mapped node's value
 list, the canonical array of its elements' values —, measuring every
-delivered list of a mapped node against `stored_value_bytes_max` before any
-of them is written or delivered (A15 rule 4), writing each through
+delivered value list of a mapped node against `stored_value_bytes_max` and
+`json_depth_max` before any of them is written or delivered — a file list is
+not, its files having been measured when spooled (A15 rule 3) — (A13 rule
+6, A15 rule 4), writing each through
 `store.record_change` before it is checked or passed on, and
 `canonical_values.fit_port_value` against the receiving port — a list on a
 `map_over` port as a list, each element against that port, so an empty list
