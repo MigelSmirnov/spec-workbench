@@ -1157,3 +1157,14 @@ text, and the imports closure lost its `code` basis for `ExecutedBinding`. The
 ("whose executed is an ExecutedBinding"); `ExecutedBinding` rests on those clauses, marked
 `code_outdated` until the next generation. Only the `surface` packet moved. Structural review:
 0 blocks. Semantic evidence: State 7 round-163 on `surface` is clear. All 19 modules remain PASS.
+
+### A lost answer stops nothing; A22 witnessed (2026-12-04)
+
+State 4 round-154 carried the owner's decision to `serve_kernel`: a client that goes away while its
+request is read or its answer written ends only its own connection; nothing committed is undone or
+repeated and the kernel never stops for it. A `[TEST_EVIDENCE]` note states what shows A22 (the idle
+connection ended before any second client acts) and is A22's witness (`note:serve_kernel`). The A22
+note now serves at most one request per connection, exactly one unless the client goes away first.
+Only the `surface` prompt changed; the other packets moved by the witness map. Structural review:
+0 blocks. Semantic evidence: State 7 round-164 (one contradiction, repaired) and round-165 clear.
+All 19 modules remain PASS.
