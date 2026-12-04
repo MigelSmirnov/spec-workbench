@@ -334,7 +334,7 @@ Accepted from proposal P-001; reviewer: owner.
 ### Required tests
 
 1. INV-A22-1: A first client sends a request, receives its answer and keeps its side of the connection open without sending anything; a second client then sends a request and receives its answer, and the first client finds its connection ended by the kernel after the one answer.
-   [witness: note:serve_kernel]
+   [witness: verification:kernel_a22_idle_client_does_not_hold_entrance]
 
 ### Consequence
 

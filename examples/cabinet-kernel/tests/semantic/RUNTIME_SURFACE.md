@@ -97,6 +97,7 @@ the witnesses the next section lists for it.
 | `clock` | the kernel clock (`clock.kernel_now`) injected by the fixture: `set(epoch_us)`, `advance(ms=0, days=0)`; `fix_monotonic(ns)` fixes its monotonic source; a setting holds in the running kernel at once and carries over `restart()`, which returns only once the surface answers |
 | `mcp_request(operation, request, *, token=None, raw=None)` | one request over the MCP entrance: `request` the fields as sent, unknown ones included, `token` (not given: the actor's token; `token=None`: no Authorization header at all), `raw` the exact bytes of the HTTP request body (one JSON-RPC message), sent as they are; returns the answer or raises with `code` and `reason` |
 | `mcp_discovery(method, *, token)` | one JSON-RPC request of a discovery method (`initialize`, `ping`, `tools/list`) over the MCP entrance, carrying `token`; returns the response's `result` as plain JSON values, which is no tool result, or raises with `code` and `reason` |
+| `mcp_connection()` | a client connection to the MCP entrance, opened now and held by the test: `request(operation, request, *, token=…, timeout_s=None)` sends one request on it as `mcp_request` does but without asking the kernel to close the connection after the answer, and returns the answer or raises with `code` and `reason` (a `timeout_s` passed without an answer raises); `ended_by_kernel(timeout_s)` whether the kernel ends the connection within `timeout_s` seconds while the test sends nothing on it; `close()` the client's side |
 | `restart()` | stop the kernel process and start it again on the same data directory and configuration; returns StartOutcome (`started`, `exit_code`, `stderr`) |
 | `kernel_exited()` | the exit status of the kernel process when it ended on its own since its last start, `None` while it runs |
 | `host` | host conditions for the next start: `remove_bubblewrap()`, `set_env(name, value)` |
@@ -223,6 +224,7 @@ is not written around.
 | `kernel_a20_dependencies_pinned_by_release` | `release`, `kernel_sources()`: static facts of the release |
 | `kernel_a20_json_depth_over_ceiling_refused` | `mcp_request` with `raw=` (a message nested deeper than the test process builds), `installation.agent_token`, `kernel_exited()` |
 | `kernel_a16_agent_code_not_run_in_kernel` | `host_scratch_directory()`: where a marker would appear if the kernel process imported or evaluated agent code |
+| `kernel_a22_idle_client_does_not_hold_entrance` | `mcp_connection()`: two clients, the first holding its connection open after its answer |
 
 
 ## Capture capability witness (A04/R11)
