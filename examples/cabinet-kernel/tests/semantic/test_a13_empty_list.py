@@ -18,15 +18,28 @@ Fixture surface used here:
   as agent ``author``; ``compose_flow_version``, as agent ``author``;
   ``activate_flow_version``, ``start_run`` and ``page_records``, as the owner;
 - capability ``sandbox_executions()``: every sandbox execution, observed from
-  outside it, so that none happens over the empty list.
+  outside it, so that the mapped node runs none over the empty list.
+
+The class of an empty file list is not shown by the trace, which shows a file
+list by its files; a downstream node `count` that receives the list and
+counts its files shows it instead: its output takes the highest class it
+received (M21).
 """
+
+import base64
 
 import pytest
 
+FILE_SCHEMA = "{}"
+PHOTO = "image/png"
 NUMBER = '{"type":"integer"}'
 TEXT = '{"type":"string"}'
 
-DOUBLE_X = "def run(inputs):\n    return {'y': inputs['x'] + inputs['x']}\n"
+DOUBLE_X = (
+    "def run(inputs):\n"
+    "    return {'y': inputs['x'] + inputs['x'], 'p': b'photo'}\n"
+)
+COUNT_FILES = "def run(inputs):\n    return {'n': len(inputs['files'])}\n"
 
 
 def _port(name, direction, schema, disclosure_class=None, cardinality="one"):
@@ -36,6 +49,18 @@ def _port(name, direction, schema, disclosure_class=None, cardinality="one"):
         "value_schema": schema,
         "carriage": "value",
         "media_type": None,
+        "cardinality": cardinality,
+        "disclosure_class": disclosure_class,
+    }
+
+
+def _file_port(name, direction, disclosure_class=None, cardinality="one"):
+    return {
+        "name": name,
+        "direction": direction,
+        "value_schema": FILE_SCHEMA,
+        "carriage": "file",
+        "media_type": PHOTO,
         "cardinality": cardinality,
         "disclosure_class": disclosure_class,
     }
@@ -71,13 +96,23 @@ def _trace(semantic_runtime, run_id):
 
 
 def _mapped_flow(semantic_runtime, with_tag):
-    """A flow mapping `mapped` over flow input `items` into flow output
-    `result`; with `with_tag`, the node's inputs `a` and `b` both take the
-    `personal_data` flow input `tag`, so they name one StoredValue."""
+    """A flow mapping `mapped` over flow input `items`: its value output `y`
+    feeds flow output `result`, its file output `p` feeds node `count`, whose
+    count of files feeds flow output `counted`. With `with_tag`, the mapped
+    node's inputs `a` and `b` both take the `personal_data` flow input `tag`,
+    so they name one StoredValue, and `count` declares the class the mapped
+    node's file list then carries: a proof refuses a class above the one an
+    input accepts (A05 rule 1, phase 8)."""
+    files_class = "personal_data" if with_tag else "open"
     node_inputs = [_port("x", "input", NUMBER, "open")]
     case_inputs = [_value("x", "2")]
     flow_inputs = [_port("items", "input", NUMBER, "open", cardinality="many")]
-    edges = [_edge("", "items", "mapped", "x"), _edge("mapped", "y", "", "result")]
+    edges = [
+        _edge("", "items", "mapped", "x"),
+        _edge("mapped", "y", "", "result"),
+        _edge("mapped", "p", "count", "files"),
+        _edge("count", "n", "", "counted"),
+    ]
     if with_tag:
         flow_inputs.append(_port("tag", "input", TEXT, "personal_data"))
         for name in ("a", "b"):
@@ -89,25 +124,54 @@ def _mapped_flow(semantic_runtime, with_tag):
         "a13_empty_map_element",
         purpose="A13 witness: double an integer",
         inputs=node_inputs,
-        outputs=[_port("y", "output", NUMBER)],
+        outputs=[_port("y", "output", NUMBER), _file_port("p", "output")],
     )
     semantic_runtime.add_trial_case(contract_version_id, inputs=case_inputs)
     submission = semantic_runtime.submit_implementation(contract_version_id, DOUBLE_X)
+    assert _enum(submission.verdict.verdict) == "admitted"
+
+    count_version_id = semantic_runtime.issue_contract_version(
+        "a13_empty_map_count",
+        purpose="A13 witness: count a list of files",
+        inputs=[_file_port("files", "input", files_class, cardinality="many")],
+        outputs=[_port("n", "output", NUMBER)],
+    )
+    semantic_runtime.add_trial_case(
+        count_version_id,
+        inputs=[
+            {
+                "payload_kind": "file_list",
+                "port": "files",
+                "contents_base64": [base64.b64encode(b"photo").decode("ascii")],
+            }
+        ],
+    )
+    submission = semantic_runtime.submit_implementation(count_version_id, COUNT_FILES)
     assert _enum(submission.verdict.verdict) == "admitted"
 
     composed = semantic_runtime.compose_flow_version(
         "a13_empty_map",
         purpose="A13 witness: map over a list that may be empty",
         inputs=flow_inputs,
-        outputs=[_port("result", "output", NUMBER, cardinality="many")],
+        outputs=[
+            _port("counted", "output", NUMBER),
+            _port("result", "output", NUMBER, cardinality="many"),
+        ],
         nodes=[
+            {
+                "node_id": "count",
+                "kind": "function",
+                "contract_version_id": count_version_id,
+                "binding_id": None,
+                "map_over": None,
+            },
             {
                 "node_id": "mapped",
                 "kind": "function",
                 "contract_version_id": contract_version_id,
                 "binding_id": None,
                 "map_over": "x",
-            }
+            },
         ],
         edges=edges,
         constants=[],
@@ -120,14 +184,16 @@ def _mapped_flow(semantic_runtime, with_tag):
 def test_empty_mapped_list_succeeds(semantic_runtime, with_tag):
     """[witness: verification:kernel_a13_empty_mapped_list_succeeds]
 
-    A13 Required test 11, A13-9 and A13-10: a flow maps an integer function
-    node over an empty flow input list, alone and again with two further
-    `personal_data` inputs fed from one flow input: no sandbox execution
-    happens, the run ends `succeeded` with one NodeExecution `succeeded` for
-    the node and no `map_index`, and its flow output is the empty list, of
-    class `open` alone and `personal_data` with the further inputs; a list of
-    two integers over the same flow runs two elements, each receiving one
-    integer.
+    A13 Required test 11, A13-9 and A13-10: a flow maps a function node with
+    a value output and a file output over an empty flow input list, alone and
+    again with two further `personal_data` inputs fed from one flow input.
+    The mapped node executes nothing, the run ends `succeeded` with one
+    NodeExecution `succeeded` for the node and no `map_index`, and every
+    output is the empty list: the value output reaches flow output `result`
+    as `[]`, the file output names no file and node `count` receives it as an
+    empty list; both are of class `open` alone and `personal_data` with the
+    further inputs. A list of two integers over the same flow runs two
+    elements, each receiving one integer.
     """
     _mapped_flow(semantic_runtime, with_tag)
     tag = [_value("tag", '"shared"')] if with_tag else []
@@ -135,25 +201,45 @@ def test_empty_mapped_list_succeeds(semantic_runtime, with_tag):
 
     # A13 rule 3, A13-9: the empty list fits the `one` integer port `x` it is
     # mapped over, since every element of it fits; judged as one value of the
-    # port, `[]` would conclude the node `contract_violation`.
+    # port, `[]` would conclude the node `contract_violation`. Only `count`,
+    # which is not mapped, executes.
     executions_before = len(semantic_runtime.sandbox_executions())
     empty = semantic_runtime.start_run("a13_empty_map", inputs=[_value("items", "[]")] + tag)
-    assert len(semantic_runtime.sandbox_executions()) == executions_before
     assert _enum(empty.status) == "succeeded", empty
+    assert len(semantic_runtime.sandbox_executions()) == executions_before + 1
 
     # A13 rule 6, A15 rule 1: one record of the node's own, without map_index.
     trace = _trace(semantic_runtime, empty.run_id)
-    assert [(r.node_id, r.map_index, _enum(r.status)) for r in trace] == [
-        ("mapped", None, "succeeded")
+    assert sorted((r.node_id, r.map_index, _enum(r.status)) for r in trace) == [
+        ("count", None, "succeeded"),
+        ("mapped", None, "succeeded"),
     ]
 
-    # A13-10: the output is the empty list, not a list holding it, of the
+    # A13-10, every output: the value output is the empty list, the file
+    # output a list of no files.
+    (mapped,) = [r for r in trace if r.node_id == "mapped"]
+    shown = {port.port: list(port.items) for port in mapped.outputs}
+    assert sorted(shown) == ["p", "y"]
+    assert shown["p"] == []
+    (y_item,) = shown["y"]
+    assert y_item.json_text == "[]"
+    assert _enum(y_item.disclosure_class) == expected_class
+
+    # The flow output is the empty list, not a list holding it, of the
     # highest class among the node's inputs. With `a` and `b` naming one
     # StoredValue, a class read that expects one record per input fails here.
-    (output,) = empty.outputs
-    assert (output.port, _enum(output.output_kind)) == ("result", "produced")
-    assert output.value.json_text == "[]"
-    assert _enum(output.value.disclosure_class) == expected_class
+    outputs = {output.port: output for output in empty.outputs}
+    assert sorted(outputs) == ["counted", "result"]
+    result = outputs["result"]
+    assert _enum(result.output_kind) == "produced"
+    assert result.value.json_text == "[]"
+    assert _enum(result.value.disclosure_class) == expected_class
+
+    # The empty file list carries the same class: `count` received no file
+    # and its output takes the class of what it received (M21).
+    counted = outputs["counted"]
+    assert counted.value.json_text == "0"
+    assert _enum(counted.value.disclosure_class) == expected_class
 
     # Control, A13 rule 3: over a non-empty list each element enters `x` as
     # that port's value.
@@ -164,6 +250,8 @@ def test_empty_mapped_list_succeeds(semantic_runtime, with_tag):
         key=lambda record: record.map_index,
     )
     assert [(r.map_index, _enum(r.status)) for r in elements] == [(0, "succeeded"), (1, "succeeded")]
-    (full_output,) = full.outputs
-    assert full_output.value.json_text == "[6,8]"
-    assert _enum(full_output.value.disclosure_class) == expected_class
+    full_outputs = {output.port: output for output in full.outputs}
+    assert full_outputs["result"].value.json_text == "[6,8]"
+    assert _enum(full_outputs["result"].value.disclosure_class) == expected_class
+    assert full_outputs["counted"].value.json_text == "2"
+    assert _enum(full_outputs["counted"].value.disclosure_class) == expected_class

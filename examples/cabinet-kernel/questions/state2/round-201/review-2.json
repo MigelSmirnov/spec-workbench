@@ -1,0 +1,127 @@
+{
+ "open_points": [
+  {
+   "subject": "A13 mapped-node ceiling failure",
+   "kind": "contradiction",
+   "text": "A node is failed when its record's status is `contract_violation`, `sandbox_violation`, `timeout`, `resource_exhausted`, `crashed`, `operation_refused` or `operation_failed`; `service_unreachable` and `outcome_unknown` are waits, not failures, and their dependants wait, until the owner's resolution makes the element count as succeeded or failed (A11 rule 3).\nA list a mapped node delivers — to a node or a flow output — is delivered only within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1). Every delivered list of a mapped node is measured before any of them is delivered: when one exceeds a ceiling, none is delivered, and the node is failed for its dependants, which conclude `upstream_failed`, and counts as failed when the run ends (rule 7), so a list that feeds only a flow output ends the run `failed`; every element's record stays as it is (A15 rule 4).",
+   "question": "Does the record-based definition of a failed node have a derived mapped-node ceiling-failure exception, or does an aggregate ceiling failure require a NodeExecution carrying one of the listed statuses?",
+   "options": [
+    "Keep the recordless derived failure and amend rule 5 and the invariants to include it.",
+    "Write a mapped-node NodeExecution with a specified failure status.",
+    "Do not treat the aggregate ceiling excess as a failed node."
+   ],
+   "default_guess": "Keep the recordless derived failure because A13 rule 6 and A15 rule 4 expressly require it, and amend the exhaustive failure definition.",
+   "witness": {
+    "initial": "A mapped node has two elements whose NodeExecutions are both `succeeded`; its collected output list exceeds `stored_value_bytes_max`, and a downstream node depends on that output.",
+    "events": [
+     "The kernel executes both mapped elements successfully.",
+     "The kernel assembles and measures the delivered list.",
+     "The list exceeds the ceiling, while no NodeExecution records an aggregate failure."
+    ],
+    "outcomes": [
+     "Under rule 5, the mapped node has no record with a failure status and therefore is not a failed node.",
+     "Under rule 6, the mapped node is failed, its dependant concludes `upstream_failed`, and the run ends `failed`."
+    ],
+    "observer": "The caller inspecting the run, its downstream NodeExecution and final status."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A15 timestamps for checks and NodeExecutions",
+   "kind": "missing_time_semantics",
+   "text": "a receiving node refusing a misfit input (A13 rule 3) names no outputs and starts and ends at the time of the check",
+   "question": "What authority supplies that instant, what representation is stored, and is it one reading copied to both `started_at` and `ended_at` or two readings?",
+   "options": [
+    "Read an injected UTC clock once and store the same represented instant in both fields.",
+    "Read an injected UTC clock separately for `started_at` and `ended_at`.",
+    "Use a declared authority module that supplies one or two persisted instants in a specified representation."
+   ],
+   "default_guess": "Use one injected UTC datetime reading and copy the same instant to both fields.",
+   "witness": {
+    "initial": "A receiving node is about to reject an input that does not fit its port.",
+    "events": [
+     "The kernel performs the fit check.",
+     "The kernel writes the non-executed node's NodeExecution.",
+     "A trace reader retrieves `started_at` and `ended_at`."
+    ],
+    "outcomes": [
+     "Both fields contain one identical UTC instant from one clock read.",
+     "The fields contain separately read instants, or a different representation or clock source."
+    ],
+    "observer": "The trace reader and deterministic tests using a controlled clock."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A13-9 Required test",
+   "kind": "invariant_test_gap",
+   "text": "A13-9: fits(list, map_over_port) <-> for_all element IN list: fits(element, map_over_port)",
+   "question": "What Required tests item demonstrates the false direction of the biconditional by including a list with a non-fitting element and showing that only that element concludes `contract_violation` and is not delivered?",
+   "options": [
+    "Extend test 11 with a mixed fitting/non-fitting list and the required per-element result.",
+    "Add a separate witnessed Required tests item for the non-fitting case.",
+    "Weaken A13-9 so it states only the empty and all-fitting cases currently tested."
+   ],
+   "default_guess": "Add a separate witnessed test for a mixed list, preserving the biconditional.",
+   "unit": "?"
+  },
+  {
+   "subject": "A13-10 Required test",
+   "kind": "invariant_test_gap",
+   "text": "AND for_all output: value(output) = [] AND class(output) = max(class(node_inputs))",
+   "question": "What Required tests item shows the requirement for every output rather than only the single flow output described by test 11?",
+   "options": [
+    "Extend test 11 to use a mapped node with multiple outputs and assert every empty output and its class.",
+    "Add a separate witnessed multi-output empty-map test.",
+    "Narrow the invariant to the one-output case."
+   ],
+   "default_guess": "Extend the witnessed test to a node with multiple outputs and assert all of them.",
+   "unit": "?"
+  },
+  {
+   "subject": "A20 immutable trace-derivation ceilings",
+   "kind": "invariant_test_gap",
+   "text": "stored_value_bytes_max, json_depth_max -> unchanged by every release (trace derivation, A13)",
+   "question": "Which Required tests item must show that release construction cannot change either ceiling and thereby reinterpret an already ended mapped run?",
+   "options": [
+    "Add a witnessed release-policy check fixing both constants to their release-v1 values across releases.",
+    "Extend A20 test 3 to assert these two constants are permanently fixed, not merely equal to the current release table.",
+    "Remove the cross-release invariant and first define a migration and trace-reading rule."
+   ],
+   "default_guess": "Extend A20 test 3 with an explicit witnessed assertion that both constants remain fixed to their release-v1 values.",
+   "unit": "?"
+  },
+  {
+   "subject": "Trace presentation of a recordless mapped-list failure",
+   "kind": "later_contract_choice",
+   "text": "No record of the node states that failure: like the list, it is derived from the elements' records and those two ceilings, the same way by every reader of the trace (owner, 2026-10-05);",
+   "question": "What may a trace or run-inspection caller rely on seeing for this derived failure when no NodeExecution states it?",
+   "options": [
+    "Return a synthesized mapped-node failure with a closed reason code.",
+    "Expose only the stored element records and final run/downstream results, leaving clients to derive the aggregate failure.",
+    "Return an explicit derived-failure field separate from NodeExecution records."
+   ],
+   "default_guess": "Return an explicit derived-failure field separate from immutable NodeExecution records.",
+   "decision_owner": "state5",
+   "consequences": [
+    "A synthesized failure is convenient but can be mistaken for a persisted NodeExecution unless its derived nature is explicit.",
+    "Client-side derivation duplicates policy and risks different readers producing different answers.",
+    "A separate derived field preserves the record model and gives callers one contractual answer, but expands the inspection result."
+   ],
+   "requirement": "No record of the node states that failure: like the list, it is derived from the elements' records and those two ceilings, the same way by every reader of the trace (owner, 2026-10-05);",
+   "unit": "?"
+  },
+  {
+   "subject": "Carried-to-later-states trap-entry-point data",
+   "kind": "standard_violation",
+   "text": "Release build: the frozen list of trapped standard-library entry points — closed: A03 rule 4 lists them, and the release passes them as data (A20).",
+   "rule": "Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление называется адресом, константа поставщика — `the imported X constant`, настройка — полем объекта настроек.",
+   "section": "15.3.1",
+   "question": "Replace “the release passes them as data” with a named imported data-provider constant containing the closed trap list, or state that the list remains a design fact outside the generated specification and is not read by generated code.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A13 mapped-node ceiling failure\",\"kind\":\"contradiction\",\"text\":\"A node is failed when its record's status is `contract_violation`, `sandbox_violation`, `timeout`, `resource_exhausted`, `crashed`, `operation_refused` or `operation_failed`; `service_unreachable` and `outcome_unknown` are waits, not failures, and their dependants wait, until the owner's resolution makes the element count as succeeded or failed (A11 rule 3).\\nA list a mapped node delivers — to a node or a flow output — is delivered only within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1). Every delivered list of a mapped node is measured before any of them is delivered: when one exceeds a ceiling, none is delivered, and the node is failed for its dependants, which conclude `upstream_failed`, and counts as failed when the run ends (rule 7), so a list that feeds only a flow output ends the run `failed`; every element's record stays as it is (A15 rule 4).\",\"question\":\"Does the record-based definition of a failed node have a derived mapped-node ceiling-failure exception, or does an aggregate ceiling failure require a NodeExecution carrying one of the listed statuses?\",\"options\":[\"Keep the recordless derived failure and amend rule 5 and the invariants to include it.\",\"Write a mapped-node NodeExecution with a specified failure status.\",\"Do not treat the aggregate ceiling excess as a failed node.\"],\"default_guess\":\"Keep the recordless derived failure because A13 rule 6 and A15 rule 4 expressly require it, and amend the exhaustive failure definition.\",\"witness\":{\"initial\":\"A mapped node has two elements whose NodeExecutions are both `succeeded`; its collected output list exceeds `stored_value_bytes_max`, and a downstream node depends on that output.\",\"events\":[\"The kernel executes both mapped elements successfully.\",\"The kernel assembles and measures the delivered list.\",\"The list exceeds the ceiling, while no NodeExecution records an aggregate failure.\"],\"outcomes\":[\"Under rule 5, the mapped node has no record with a failure status and therefore is not a failed node.\",\"Under rule 6, the mapped node is failed, its dependant concludes `upstream_failed`, and the run ends `failed`.\"],\"observer\":\"The caller inspecting the run, its downstream NodeExecution and final status.\"}},{\"subject\":\"A15 timestamps for checks and NodeExecutions\",\"kind\":\"missing_time_semantics\",\"text\":\"a receiving node refusing a misfit input (A13 rule 3) names no outputs and starts and ends at the time of the check\",\"question\":\"What authority supplies that instant, what representation is stored, and is it one reading copied to both `started_at` and `ended_at` or two readings?\",\"options\":[\"Read an injected UTC clock once and store the same represented instant in both fields.\",\"Read an injected UTC clock separately for `started_at` and `ended_at`.\",\"Use a declared authority module that supplies one or two persisted instants in a specified representation.\"],\"default_guess\":\"Use one injected UTC datetime reading and copy the same instant to both fields.\",\"witness\":{\"initial\":\"A receiving node is about to reject an input that does not fit its port.\",\"events\":[\"The kernel performs the fit check.\",\"The kernel writes the non-executed node's NodeExecution.\",\"A trace reader retrieves `started_at` and `ended_at`.\"],\"outcomes\":[\"Both fields contain one identical UTC instant from one clock read.\",\"The fields contain separately read instants, or a different representation or clock source.\"],\"observer\":\"The trace reader and deterministic tests using a controlled clock.\"}},{\"subject\":\"A13-9 Required test\",\"kind\":\"invariant_test_gap\",\"text\":\"A13-9: fits(list, map_over_port) <-> for_all element IN list: fits(element, map_over_port)\",\"question\":\"What Required tests item demonstrates the false direction of the biconditional by including a list with a non-fitting element and showing that only that element concludes `contract_violation` and is not delivered?\",\"options\":[\"Extend test 11 with a mixed fitting/non-fitting list and the required per-element result.\",\"Add a separate witnessed Required tests item for the non-fitting case.\",\"Weaken A13-9 so it states only the empty and all-fitting cases currently tested.\"],\"default_guess\":\"Add a separate witnessed test for a mixed list, preserving the biconditional.\"},{\"subject\":\"A13-10 Required test\",\"kind\":\"invariant_test_gap\",\"text\":\"AND for_all output: value(output) = [] AND class(output) = max(class(node_inputs))\",\"question\":\"What Required tests item shows the requirement for every output rather than only the single flow output described by test 11?\",\"options\":[\"Extend test 11 to use a mapped node with multiple outputs and assert every empty output and its class.\",\"Add a separate witnessed multi-output empty-map test.\",\"Narrow the invariant to the one-output case.\"],\"default_guess\":\"Extend the witnessed test to a node with multiple outputs and assert all of them.\"},{\"subject\":\"A20 immutable trace-derivation ceilings\",\"kind\":\"invariant_test_gap\",\"text\":\"stored_value_bytes_max, json_depth_max -> unchanged by every release (trace derivation, A13)\",\"question\":\"Which Required tests item must show that release construction cannot change either ceiling and thereby reinterpret an already ended mapped run?\",\"options\":[\"Add a witnessed release-policy check fixing both constants to their release-v1 values across releases.\",\"Extend A20 test 3 to assert these two constants are permanently fixed, not merely equal to the current release table.\",\"Remove the cross-release invariant and first define a migration and trace-reading rule.\"],\"default_guess\":\"Extend A20 test 3 with an explicit witnessed assertion that both constants remain fixed to their release-v1 values.\"},{\"subject\":\"Trace presentation of a recordless mapped-list failure\",\"kind\":\"later_contract_choice\",\"text\":\"No record of the node states that failure: like the list, it is derived from the elements' records and those two ceilings, the same way by every reader of the trace (owner, 2026-10-05);\",\"question\":\"What may a trace or run-inspection caller rely on seeing for this derived failure when no NodeExecution states it?\",\"options\":[\"Return a synthesized mapped-node failure with a closed reason code.\",\"Expose only the stored element records and final run/downstream results, leaving clients to derive the aggregate failure.\",\"Return an explicit derived-failure field separate from NodeExecution records.\"],\"default_guess\":\"Return an explicit derived-failure field separate from immutable NodeExecution records.\",\"decision_owner\":\"state5\",\"consequences\":[\"A synthesized failure is convenient but can be mistaken for a persisted NodeExecution unless its derived nature is explicit.\",\"Client-side derivation duplicates policy and risks different readers producing different answers.\",\"A separate derived field preserves the record model and gives callers one contractual answer, but expands the inspection result.\"],\"requirement\":\"No record of the node states that failure: like the list, it is derived from the elements' records and those two ceilings, the same way by every reader of the trace (owner, 2026-10-05);\"},{\"subject\":\"Carried-to-later-states trap-entry-point data\",\"kind\":\"standard_violation\",\"text\":\"Release build: the frozen list of trapped standard-library entry points — closed: A03 rule 4 lists them, and the release passes them as data (A20).\",\"rule\":\"Таблица выше — исчерпывающий список путей значения, и у каждого из них своя форма: перечисление называется адресом, константа поставщика — `the imported X constant`, настройка — полем объекта настроек.\",\"section\":\"15.3.1\",\"question\":\"Replace “the release passes them as data” with a named imported data-provider constant containing the closed trap list, or state that the list remains a design fact outside the generated specification and is not read by generated code.\"}]}",
+ "set_aside": []
+}

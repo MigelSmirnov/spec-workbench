@@ -233,13 +233,16 @@ A13-10: mapped_over(empty_list) AND other_inputs_fit
     output `not_produced`, while the skipped source leaves it
     `skipped_by_guard` by rule 7.
     [witness: verification:kernel_a13_edge_delivery_exhaustive]
-11. A13-9, A13-10: A flow maps an integer function node over an empty flow
-    input list, alone and again with two further `personal_data` inputs fed
-    from one flow input: no sandbox execution happens, the run ends
-    `succeeded` with one NodeExecution `succeeded` for the node and no
-    `map_index`, and its flow output is the empty list, of class `open` alone
-    and `personal_data` with the further inputs; a list of two integers over
-    the same flow runs two elements, each receiving one integer.
+11. A13-9, A13-10: A flow maps a function node with a value output and a
+    file output over an empty flow input list, alone and again with two
+    further `personal_data` inputs fed from one flow input. The mapped node
+    executes nothing, the run ends `succeeded` with one NodeExecution
+    `succeeded` for the node and no `map_index`, and every output is the
+    empty list: the value output reaches a flow output as `[]`, the file
+    output names no file and a downstream node receives it as an empty list;
+    both are of class `open` alone and `personal_data` with the further
+    inputs. A list of two integers over the same flow runs two elements, each
+    receiving one integer.
     [witness: verification:kernel_a13_empty_mapped_list_succeeds]
 
 ### Consequence
@@ -379,8 +382,9 @@ spool, files only as fixtures beyond a run.
    `failure_detail_bytes_max`. A node that concludes without executing what it
    pinned still names it as `executed`, with the inputs it had and no resources
    used: a receiving node refusing a misfit input (A13 rule 3) names no
-   outputs and starts and ends at the time of the check; a mapped node over an
-   empty list (A13 rule 6) names its empty lists as outputs.
+   outputs; a mapped node over an empty list (A13 rule 6) names its empty
+   lists as outputs. Either record starts and ends at one instant, the time of
+   its conclusion, read once from the kernel clock (A19).
 3. A file produced during a run is written to that run's spool below the data
    directory (A18), with its digest and size, and read from there by the next node.
    A spooled file above `spool_file_bytes_max`, or a run whose spooled files
