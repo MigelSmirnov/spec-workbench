@@ -1,0 +1,116 @@
+{
+ "open_points": [
+  {
+   "subject": "mapped value-list persistence and validation order",
+   "kind": "contradiction",
+   "text": "measuring every\ndelivered value list of a mapped node against `stored_value_bytes_max` and\n`json_depth_max` before any of them is written or delivered — a file list is\nnot, its files having been measured when spooled (A15 rule 3) — (A13 rule\n6, A15 rule 4), writing each through\n`store.record_change` before it is checked or passed on",
+   "question": "Must a mapped value list be checked against both ceilings before `store.record_change` writes it, or written first and checked afterward?",
+   "options": [
+    "Check both ceilings first and write only a fitting list",
+    "Write the list first, then check it and leave an unnamed stored value when it fails",
+    "Perform checking and conditional writing atomically inside one `store.record_change` call"
+   ],
+   "default_guess": "Precompute canonical bytes and depth, reject an over-ceiling list without writing it, then use `store.record_change` for a fitting list.",
+   "witness": {
+    "initial": "A mapped node has succeeded elements whose assembled value list exceeds `stored_value_bytes_max`.",
+    "events": [
+     "The run executor asks `run_values` to deliver the mapped list.",
+     "`run_values` follows one of the two stated orders."
+    ],
+    "outcomes": [
+     "The ceiling check fails before the list is written, so no stored value or unnamed value bytes are created.",
+     "The list is written through `store.record_change` before the ceiling check fails, leaving stored but unnamed value bytes until cleanup."
+    ],
+    "observer": "The store and recovery code observe whether the failed delivery published value bytes."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "empty mapped-list StoredValue and NodeExecution ownership",
+   "kind": "contradictory record naming",
+   "text": "every\nStoredValue M21 a run derives for delivery, which no record of the node\nproducing it names",
+   "question": "Does this assertion include the empty output lists of a mapped node over an empty list, which the same unit builds for the node's own record and M21/A15 say that NodeExecution names, or is it restricted to non-empty derived lists and sliced elements?",
+   "options": [
+    "No producing-node record names any derived StoredValue, including an empty mapped list",
+    "The empty mapped-list StoredValues are the exception and are named by the mapped node's own NodeExecution",
+    "The clause covers only non-empty mapped lists and elements sliced from an incoming list"
+   ],
+   "default_guess": "Treat empty mapped-list outputs as an explicit exception: the node's own NodeExecution names them, while non-empty aggregate lists are derived from element records.",
+   "witness": {
+    "initial": "A mapped node receives an empty `map_over` list and has one value output.",
+    "events": [
+     "The node executes no elements and concludes succeeded.",
+     "The trace writer creates the node's one NodeExecution."
+    ],
+    "outcomes": [
+     "Following the quoted blanket statement, the producing node's record does not name the empty-list StoredValue.",
+     "Following the later empty-list and A15 rules, that NodeExecution names the empty-list StoredValue as its output."
+    ],
+    "observer": "An owner or agent reading the trace sees either an output reference or no output reference on the mapped node's NodeExecution."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-list ceiling failure result",
+   "kind": "interface result unspecified",
+   "text": "the\n  signature returns a written reference or a misfit",
+   "question": "What does the module return when an assembled mapped value list exceeds `stored_value_bytes_max` or `json_depth_max`, given that it must be detected before writing and is not necessarily a receiving-port misfit?",
+   "options": [
+    "Return the same `misfit` result used for port validation",
+    "Return a distinct list-ceiling failure carrying which ceiling failed",
+    "Return no value and let the caller remeasure to determine the failure"
+   ],
+   "default_guess": "Return a distinct bounded failure result distinguishing port misfit from mapped-list ceiling failure, without making `run_values` decide the node or run conclusion.",
+   "witness": {
+    "initial": "Every element succeeds, but their aggregate list exceeds only `json_depth_max`.",
+    "events": [
+     "`assemble_mapped_lists` builds or examines the aggregate.",
+     "The caller receives the undocumented failure result."
+    ],
+    "outcomes": [
+     "The caller treats it as an ordinary receiving-port misfit.",
+     "The caller treats it as the mapped-node aggregate ceiling failure required by A13/A15."
+    ],
+    "observer": "The run executor and tests of the module contract see different result variants and may assign failure to different nodes."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "placement of mapped-list batch validation among public capabilities",
+   "kind": "responsibility unassigned",
+   "text": "assemble_mapped_lists\ndeliver_input\nrecord_flow_output\nempty_list_outputs",
+   "question": "Which capability must assemble all delivered output lists, check every value list against both ceilings before any list is written or delivered, and coordinate delivery to node inputs versus flow outputs?",
+   "options": [
+    "`assemble_mapped_lists` performs the complete batch preflight and returns checked lists",
+    "`deliver_input` and `record_flow_output` each check their own list independently",
+    "The caller performs the batch preflight before invoking these capabilities"
+   ],
+   "default_guess": "Make `assemble_mapped_lists` perform one complete batch preflight; only after it succeeds may `deliver_input` or `record_flow_output` write and deliver individual lists.",
+   "witness": {
+    "initial": "A mapped node has two delivered outputs: the first fits and the second exceeds a ceiling.",
+    "events": [
+     "The executor processes the first output and then the second.",
+     "Different implementations assign validation to different candidate capabilities."
+    ],
+    "outcomes": [
+     "A batch preflight rejects the second list before either output is written or delivered.",
+     "Per-destination checking writes or delivers the first output before discovering that the second fails."
+    ],
+    "observer": "The downstream recipient of the first output and the store observe whether a partial delivery occurred."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "`run_values` internal dependency declaration",
+   "kind": "standard_violation",
+   "text": "`models`, `data_provider`, `canonical_values`, `store`.",
+   "rule": "`module_internal` — явный граф зависимостей: consumer → provider → список\n  импортируемых символов. Имена consumer/provider — логические ключи из\n  `module_functions`; каждый символ обязан принадлежать provider. Это\n  **единственный авторитетный источник** внутренних импортов consumer-а:\n  объявленные символы входят в его локальную спеку всегда",
+   "section": "7",
+   "question": "Replace the module-name-only `Knows` declaration with an explicit `module_internal` entry for consumer `run_values`, listing the exact symbols imported from each provider, including the named `record_change` and `fit_port_value` functions and any model or ceiling constants used.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"mapped value-list persistence and validation order\",\"kind\":\"contradiction\",\"text\":\"measuring every\\ndelivered value list of a mapped node against `stored_value_bytes_max` and\\n`json_depth_max` before any of them is written or delivered — a file list is\\nnot, its files having been measured when spooled (A15 rule 3) — (A13 rule\\n6, A15 rule 4), writing each through\\n`store.record_change` before it is checked or passed on\",\"question\":\"Must a mapped value list be checked against both ceilings before `store.record_change` writes it, or written first and checked afterward?\",\"options\":[\"Check both ceilings first and write only a fitting list\",\"Write the list first, then check it and leave an unnamed stored value when it fails\",\"Perform checking and conditional writing atomically inside one `store.record_change` call\"],\"default_guess\":\"Precompute canonical bytes and depth, reject an over-ceiling list without writing it, then use `store.record_change` for a fitting list.\",\"witness\":{\"initial\":\"A mapped node has succeeded elements whose assembled value list exceeds `stored_value_bytes_max`.\",\"events\":[\"The run executor asks `run_values` to deliver the mapped list.\",\"`run_values` follows one of the two stated orders.\"],\"outcomes\":[\"The ceiling check fails before the list is written, so no stored value or unnamed value bytes are created.\",\"The list is written through `store.record_change` before the ceiling check fails, leaving stored but unnamed value bytes until cleanup.\"],\"observer\":\"The store and recovery code observe whether the failed delivery published value bytes.\"}},{\"subject\":\"empty mapped-list StoredValue and NodeExecution ownership\",\"kind\":\"contradictory record naming\",\"text\":\"every\\nStoredValue M21 a run derives for delivery, which no record of the node\\nproducing it names\",\"question\":\"Does this assertion include the empty output lists of a mapped node over an empty list, which the same unit builds for the node's own record and M21/A15 say that NodeExecution names, or is it restricted to non-empty derived lists and sliced elements?\",\"options\":[\"No producing-node record names any derived StoredValue, including an empty mapped list\",\"The empty mapped-list StoredValues are the exception and are named by the mapped node's own NodeExecution\",\"The clause covers only non-empty mapped lists and elements sliced from an incoming list\"],\"default_guess\":\"Treat empty mapped-list outputs as an explicit exception: the node's own NodeExecution names them, while non-empty aggregate lists are derived from element records.\",\"witness\":{\"initial\":\"A mapped node receives an empty `map_over` list and has one value output.\",\"events\":[\"The node executes no elements and concludes succeeded.\",\"The trace writer creates the node's one NodeExecution.\"],\"outcomes\":[\"Following the quoted blanket statement, the producing node's record does not name the empty-list StoredValue.\",\"Following the later empty-list and A15 rules, that NodeExecution names the empty-list StoredValue as its output.\"],\"observer\":\"An owner or agent reading the trace sees either an output reference or no output reference on the mapped node's NodeExecution.\"}},{\"subject\":\"mapped-list ceiling failure result\",\"kind\":\"interface result unspecified\",\"text\":\"the\\n  signature returns a written reference or a misfit\",\"question\":\"What does the module return when an assembled mapped value list exceeds `stored_value_bytes_max` or `json_depth_max`, given that it must be detected before writing and is not necessarily a receiving-port misfit?\",\"options\":[\"Return the same `misfit` result used for port validation\",\"Return a distinct list-ceiling failure carrying which ceiling failed\",\"Return no value and let the caller remeasure to determine the failure\"],\"default_guess\":\"Return a distinct bounded failure result distinguishing port misfit from mapped-list ceiling failure, without making `run_values` decide the node or run conclusion.\",\"witness\":{\"initial\":\"Every element succeeds, but their aggregate list exceeds only `json_depth_max`.\",\"events\":[\"`assemble_mapped_lists` builds or examines the aggregate.\",\"The caller receives the undocumented failure result.\"],\"outcomes\":[\"The caller treats it as an ordinary receiving-port misfit.\",\"The caller treats it as the mapped-node aggregate ceiling failure required by A13/A15.\"],\"observer\":\"The run executor and tests of the module contract see different result variants and may assign failure to different nodes.\"}},{\"subject\":\"placement of mapped-list batch validation among public capabilities\",\"kind\":\"responsibility unassigned\",\"text\":\"assemble_mapped_lists\\ndeliver_input\\nrecord_flow_output\\nempty_list_outputs\",\"question\":\"Which capability must assemble all delivered output lists, check every value list against both ceilings before any list is written or delivered, and coordinate delivery to node inputs versus flow outputs?\",\"options\":[\"`assemble_mapped_lists` performs the complete batch preflight and returns checked lists\",\"`deliver_input` and `record_flow_output` each check their own list independently\",\"The caller performs the batch preflight before invoking these capabilities\"],\"default_guess\":\"Make `assemble_mapped_lists` perform one complete batch preflight; only after it succeeds may `deliver_input` or `record_flow_output` write and deliver individual lists.\",\"witness\":{\"initial\":\"A mapped node has two delivered outputs: the first fits and the second exceeds a ceiling.\",\"events\":[\"The executor processes the first output and then the second.\",\"Different implementations assign validation to different candidate capabilities.\"],\"outcomes\":[\"A batch preflight rejects the second list before either output is written or delivered.\",\"Per-destination checking writes or delivers the first output before discovering that the second fails.\"],\"observer\":\"The downstream recipient of the first output and the store observe whether a partial delivery occurred.\"}},{\"subject\":\"`run_values` internal dependency declaration\",\"kind\":\"standard_violation\",\"text\":\"`models`, `data_provider`, `canonical_values`, `store`.\",\"rule\":\"`module_internal` — явный граф зависимостей: consumer → provider → список\\n  импортируемых символов. Имена consumer/provider — логические ключи из\\n  `module_functions`; каждый символ обязан принадлежать provider. Это\\n  **единственный авторитетный источник** внутренних импортов consumer-а:\\n  объявленные символы входят в его локальную спеку всегда\",\"section\":\"7\",\"question\":\"Replace the module-name-only `Knows` declaration with an explicit `module_internal` entry for consumer `run_values`, listing the exact symbols imported from each provider, including the named `record_change` and `fit_port_value` functions and any model or ceiling constants used.\"}]}",
+ "set_aside": []
+}

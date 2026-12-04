@@ -849,8 +849,8 @@ probe_sandbox
 A13 rule 3's delivery check and the values of rule 6 (decision 32): every
 StoredValue M21 a run derives for delivery, which no record of the node
 producing it names — the
-element a mapped element receives from its list, and a mapped node's value
-list, the canonical array of its elements' values —, measuring every
+element a mapped element receives from its list, and a mapped node's
+non-empty value list, the canonical array of its elements' values —, measuring every
 delivered value list of a mapped node against `stored_value_bytes_max` and
 `json_depth_max` before any of them is written or delivered — a file list is
 not, its files having been measured when spooled (A15 rule 3) — (A13 rule

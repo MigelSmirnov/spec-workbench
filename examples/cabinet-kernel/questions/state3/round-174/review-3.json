@@ -1,0 +1,136 @@
+{
+ "open_points": [
+  {
+   "subject": "run_values write-and-check ordering",
+   "kind": "contradiction",
+   "text": "measuring every delivered value list of a mapped node against `stored_value_bytes_max` and `json_depth_max` before any of them is written or delivered — a file list is not, its files having been measured when spooled (A15 rule 3) — (A13 rule 6, A15 rule 4), writing each through `store.record_change` before it is checked or passed on",
+   "question": "Must a mapped value list be checked against both ceilings before it is written, or written through `store.record_change` before those checks?",
+   "options": [
+    "Measure both ceilings first and write only a passing list",
+    "Write the list first and then measure it",
+    "Treat “checked” as only port-schema checking, explicitly excluding the two ceiling measurements"
+   ],
+   "default_guess": "Measure both ceilings before calling `store.record_change`, then write and perform the receiving-port check.",
+   "witness": {
+    "initial": "A mapped node has succeeded elements whose assembled value list exceeds `json_depth_max` but not `stored_value_bytes_max`.",
+    "events": [
+     "run_values assembles the canonical array for delivery to a downstream node.",
+     "run_values must follow both the requirement to measure it before it is written and the requirement to write it before it is checked."
+    ],
+    "outcomes": [
+     "The list is rejected before any StoredValue or bytes are written.",
+     "The list is written through `store.record_change` and only then rejected by the depth check."
+    ],
+    "observer": "A store inspector or recovery pass sees whether an otherwise unreferenced StoredValue was written."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped empty value-list trace ownership",
+   "kind": "contradiction",
+   "text": "every StoredValue M21 a run derives for delivery, which no record of the node producing it names — the element a mapped element receives from its list, and a mapped node's value list, the canonical array of its elements' values —",
+   "question": "Does the no-record rule include an empty mapped value list, or must the mapped node's own NodeExecution name that empty StoredValue as the later sentence and M21 require?",
+   "options": [
+    "No producing-node record names any mapped value list, including an empty one",
+    "A mapped node's own NodeExecution names its empty lists, while non-empty lists are named only by receivers",
+    "The qualifier applies only to non-empty mapped lists and must say so"
+   ],
+   "default_guess": "Make the exception explicit: the no-record rule applies to non-empty mapped lists, while the no-index NodeExecution names every empty output list.",
+   "witness": {
+    "initial": "A mapped function node maps over an empty list and has a value output connected to a flow output.",
+    "events": [
+     "The node executes no elements and concludes succeeded.",
+     "run_values constructs the empty output list.",
+     "The kernel writes the node's no-index NodeExecution."
+    ],
+    "outcomes": [
+     "The NodeExecution names the empty StoredValue, as the unit's later empty-list ownership and M21 require.",
+     "No record of the producing node names the empty StoredValue, as the quoted qualifier says."
+    ],
+    "observer": "An owner or agent reading the trace sees whether the empty output is named by the node record."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped element StoredValue naming",
+   "kind": "contradiction",
+   "text": "the element a mapped element receives from its list",
+   "question": "When this element comes from another mapped node's output list, is it unnamed by every record of its producing node, or is it the StoredValue named as the producing element's output in that element's NodeExecution?",
+   "options": [
+    "Reuse the producing element's output StoredValue and its existing NodeExecution reference",
+    "Create a distinct delivery StoredValue not named by the producer",
+    "Restrict the no-record qualifier to the assembled list, not to its elements"
+   ],
+   "default_guess": "Reuse the producing element's StoredValue and restrict the no-record qualifier to non-empty assembled mapped lists.",
+   "witness": {
+    "initial": "Mapped node A produces two value elements; its list feeds the `map_over` port of mapped node B.",
+    "events": [
+     "Each element execution of A succeeds and records its output StoredValue.",
+     "run_values derives A's list for delivery.",
+     "Each execution of B receives the corresponding element."
+    ],
+    "outcomes": [
+     "B receives the same StoredValue already named by A's element NodeExecution.",
+     "B receives a newly derived StoredValue that no record of A names."
+    ],
+    "observer": "A trace reader comparing A's output references with B's input references sees whether their `value_id`s are identical."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-list ceiling failure result",
+   "kind": "missing contract between modules",
+   "text": "the signature returns a written reference or a misfit",
+   "question": "What result does run_values return when an assembled mapped value list exceeds `stored_value_bytes_max` or `json_depth_max`, so that `run_graph` or `runs` can fail the mapped node rather than classify a receiving-port misfit?",
+   "options": [
+    "A distinct mapped-list-ceiling result carrying which ceiling failed",
+    "The same misfit result with an explicit discriminator for list-ceiling failure",
+    "An exception interpreted by the caller",
+    "A nullable result whose absence means a ceiling failure"
+   ],
+   "default_guess": "Return a typed result distinct from port misfit, with the failed ceiling identified, and leave node/run conclusion ownership to `run_graph` or `runs`.",
+   "witness": {
+    "initial": "Every element of a mapped node succeeds, but its assembled list is one level deeper than `json_depth_max`.",
+    "events": [
+     "run_values assembles and measures the list.",
+     "run_values returns control to the run orchestrator."
+    ],
+    "outcomes": [
+     "The caller receives a distinct ceiling failure and fails the mapped producer, making its dependant `upstream_failed`.",
+     "The caller receives an ordinary misfit and concludes the receiving node `contract_violation`."
+    ],
+    "observer": "The owner reading the trace and final run outputs sees which node is treated as failed."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped file-list reference model",
+   "kind": "unowned record shape",
+   "text": "the reference to a mapped node's file list; the empty lists of a mapped node over an empty list, built for the node's own record; and the class of each of these values",
+   "question": "What model and fields represent a mapped file-list reference, especially an empty file list whose class cannot be derived from any SpooledFile, and which module owns that representation?",
+   "options": [
+    "A dedicated file-list reference model containing ordered file facts and `disclosure_class`",
+    "An extended NodeExecution output reference containing an ordered list plus `disclosure_class`",
+    "Derive the class for non-empty lists and add a separate class field only for empty lists"
+   ],
+   "default_guess": "Define one explicit file-list reference model containing ordered SpooledFile references and a mandatory `disclosure_class`, owned by `models` and constructed by `run_values`.",
+   "witness": {
+    "initial": "A mapped function node maps over an empty `personal_data` list and has a file output.",
+    "events": [
+     "The node executes no elements.",
+     "run_values builds the empty file output list with class `personal_data`.",
+     "The node's no-index NodeExecution is stored and later read."
+    ],
+    "outcomes": [
+     "The stored output reference carries `personal_data`, so trace disclosure and downstream class computation remain correct.",
+     "The output is stored as a bare empty list, so its class is absent or guessed as `open`."
+    ],
+    "observer": "An agent reading the trace or a downstream disclosure check sees whether the empty file list is treated as `personal_data`."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"run_values write-and-check ordering\",\"kind\":\"contradiction\",\"text\":\"measuring every delivered value list of a mapped node against `stored_value_bytes_max` and `json_depth_max` before any of them is written or delivered — a file list is not, its files having been measured when spooled (A15 rule 3) — (A13 rule 6, A15 rule 4), writing each through `store.record_change` before it is checked or passed on\",\"question\":\"Must a mapped value list be checked against both ceilings before it is written, or written through `store.record_change` before those checks?\",\"options\":[\"Measure both ceilings first and write only a passing list\",\"Write the list first and then measure it\",\"Treat “checked” as only port-schema checking, explicitly excluding the two ceiling measurements\"],\"default_guess\":\"Measure both ceilings before calling `store.record_change`, then write and perform the receiving-port check.\",\"witness\":{\"initial\":\"A mapped node has succeeded elements whose assembled value list exceeds `json_depth_max` but not `stored_value_bytes_max`.\",\"events\":[\"run_values assembles the canonical array for delivery to a downstream node.\",\"run_values must follow both the requirement to measure it before it is written and the requirement to write it before it is checked.\"],\"outcomes\":[\"The list is rejected before any StoredValue or bytes are written.\",\"The list is written through `store.record_change` and only then rejected by the depth check.\"],\"observer\":\"A store inspector or recovery pass sees whether an otherwise unreferenced StoredValue was written.\"}},{\"subject\":\"mapped empty value-list trace ownership\",\"kind\":\"contradiction\",\"text\":\"every StoredValue M21 a run derives for delivery, which no record of the node producing it names — the element a mapped element receives from its list, and a mapped node's value list, the canonical array of its elements' values —\",\"question\":\"Does the no-record rule include an empty mapped value list, or must the mapped node's own NodeExecution name that empty StoredValue as the later sentence and M21 require?\",\"options\":[\"No producing-node record names any mapped value list, including an empty one\",\"A mapped node's own NodeExecution names its empty lists, while non-empty lists are named only by receivers\",\"The qualifier applies only to non-empty mapped lists and must say so\"],\"default_guess\":\"Make the exception explicit: the no-record rule applies to non-empty mapped lists, while the no-index NodeExecution names every empty output list.\",\"witness\":{\"initial\":\"A mapped function node maps over an empty list and has a value output connected to a flow output.\",\"events\":[\"The node executes no elements and concludes succeeded.\",\"run_values constructs the empty output list.\",\"The kernel writes the node's no-index NodeExecution.\"],\"outcomes\":[\"The NodeExecution names the empty StoredValue, as the unit's later empty-list ownership and M21 require.\",\"No record of the producing node names the empty StoredValue, as the quoted qualifier says.\"],\"observer\":\"An owner or agent reading the trace sees whether the empty output is named by the node record.\"}},{\"subject\":\"mapped element StoredValue naming\",\"kind\":\"contradiction\",\"text\":\"the element a mapped element receives from its list\",\"question\":\"When this element comes from another mapped node's output list, is it unnamed by every record of its producing node, or is it the StoredValue named as the producing element's output in that element's NodeExecution?\",\"options\":[\"Reuse the producing element's output StoredValue and its existing NodeExecution reference\",\"Create a distinct delivery StoredValue not named by the producer\",\"Restrict the no-record qualifier to the assembled list, not to its elements\"],\"default_guess\":\"Reuse the producing element's StoredValue and restrict the no-record qualifier to non-empty assembled mapped lists.\",\"witness\":{\"initial\":\"Mapped node A produces two value elements; its list feeds the `map_over` port of mapped node B.\",\"events\":[\"Each element execution of A succeeds and records its output StoredValue.\",\"run_values derives A's list for delivery.\",\"Each execution of B receives the corresponding element.\"],\"outcomes\":[\"B receives the same StoredValue already named by A's element NodeExecution.\",\"B receives a newly derived StoredValue that no record of A names.\"],\"observer\":\"A trace reader comparing A's output references with B's input references sees whether their `value_id`s are identical.\"}},{\"subject\":\"mapped-list ceiling failure result\",\"kind\":\"missing contract between modules\",\"text\":\"the signature returns a written reference or a misfit\",\"question\":\"What result does run_values return when an assembled mapped value list exceeds `stored_value_bytes_max` or `json_depth_max`, so that `run_graph` or `runs` can fail the mapped node rather than classify a receiving-port misfit?\",\"options\":[\"A distinct mapped-list-ceiling result carrying which ceiling failed\",\"The same misfit result with an explicit discriminator for list-ceiling failure\",\"An exception interpreted by the caller\",\"A nullable result whose absence means a ceiling failure\"],\"default_guess\":\"Return a typed result distinct from port misfit, with the failed ceiling identified, and leave node/run conclusion ownership to `run_graph` or `runs`.\",\"witness\":{\"initial\":\"Every element of a mapped node succeeds, but its assembled list is one level deeper than `json_depth_max`.\",\"events\":[\"run_values assembles and measures the list.\",\"run_values returns control to the run orchestrator.\"],\"outcomes\":[\"The caller receives a distinct ceiling failure and fails the mapped producer, making its dependant `upstream_failed`.\",\"The caller receives an ordinary misfit and concludes the receiving node `contract_violation`.\"],\"observer\":\"The owner reading the trace and final run outputs sees which node is treated as failed.\"}},{\"subject\":\"mapped file-list reference model\",\"kind\":\"unowned record shape\",\"text\":\"the reference to a mapped node's file list; the empty lists of a mapped node over an empty list, built for the node's own record; and the class of each of these values\",\"question\":\"What model and fields represent a mapped file-list reference, especially an empty file list whose class cannot be derived from any SpooledFile, and which module owns that representation?\",\"options\":[\"A dedicated file-list reference model containing ordered file facts and `disclosure_class`\",\"An extended NodeExecution output reference containing an ordered list plus `disclosure_class`\",\"Derive the class for non-empty lists and add a separate class field only for empty lists\"],\"default_guess\":\"Define one explicit file-list reference model containing ordered SpooledFile references and a mandatory `disclosure_class`, owned by `models` and constructed by `run_values`.\",\"witness\":{\"initial\":\"A mapped function node maps over an empty `personal_data` list and has a file output.\",\"events\":[\"The node executes no elements.\",\"run_values builds the empty file output list with class `personal_data`.\",\"The node's no-index NodeExecution is stored and later read.\"],\"outcomes\":[\"The stored output reference carries `personal_data`, so trace disclosure and downstream class computation remain correct.\",\"The output is stored as a bare empty list, so its class is absent or guessed as `open`.\"],\"observer\":\"An agent reading the trace or a downstream disclosure check sees whether the empty file list is treated as `personal_data`.\"}}]}",
+ "set_aside": []
+}
