@@ -1004,7 +1004,8 @@ with the array schema above and the class A13 rule 6 gives it. It is written
 when it is first delivered — to a node's input or to a flow output; a list
 no edge takes is never written —, never in an element's own store change,
 which for an operation element is `effects'`, and named, like any value, by
-the records that receive it. No record of the mapped node names a non-empty
+the records that receive it whole; an element of a mapped node that receives
+one element of it names that element instead. No record of the mapped node names a non-empty
 list: its elements' NodeExecutions M23 are the durable facts it is derived
 from — its identity and its class, in element order — whenever it is
 delivered, after a restart too, so every delivery derives the same

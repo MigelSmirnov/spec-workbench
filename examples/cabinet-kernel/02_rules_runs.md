@@ -109,25 +109,29 @@ worker.
    `upstream_failed`, concludes `upstream_failed` without executing; when both
    rule 4 and this rule apply, this rule wins.
 6. A mapped node concludes only when every element has concluded. It succeeded
-   when every element succeeded, and its outputs are then lists in element
+   when every element succeeded and no value list it delivers exceeds a
+   ceiling (below), and its outputs are then lists in element
    order, each list of the highest class among its elements (A07); any failed
    element makes it failed for its dependants. Mapping over a delivered list
    gives each element the list's class. A mapped node over an empty list whose
    other inputs fit (rule 3) executes nothing, asks nothing and sends nothing,
    and concludes succeeded: every output is an empty list, of the highest class
    among the node's inputs — the list it mapped over and every other input —,
-   so no class is lowered (A07); its one record is A15 rule 1's. A list a
-   mapped node delivers — to a node or a flow output — is delivered only within
-   `stored_value_bytes_max` and `json_depth_max` (A20 rule 1). Every delivered
-   list of a mapped node is measured before any of them is delivered: when one
-   exceeds a ceiling, none is delivered, and the node is failed for its
+   so no class is lowered (A07); its one record is A15 rule 1's. A value
+   list a mapped node delivers — to a node or a flow output — is delivered only
+   within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1); a file
+   list is not measured against them, each of its files having been measured
+   when it was spooled (A15 rule 3). Every delivered value list of a mapped
+   node is measured before any of its lists is delivered: when one exceeds a
+   ceiling, none is delivered, and the node is failed for its
    dependants, which conclude `upstream_failed`, and counts as failed when the
    run ends (rule 7), so a list that feeds only a flow output ends the run
-   `failed`; every element's record stays as it is (A15 rule 4). Only a list
-   that is delivered is measured; an output no edge takes fails nothing. A
+   `failed`; every element's record stays as it is (A15 rule 4). Only a value
+   list that is delivered is measured; an output no edge takes fails nothing. A
    delivered list is the same list — the same elements in element order, of
-   the same class — whenever it is delivered, after a restart too, and every
-   record that receives it names it (M21, M22).
+   the same class — whenever it is delivered, after a restart too; a record
+   that receives it whole names it, and an element of a mapped node that
+   receives one element of it names that element (M21, M22).
 7. An element's conclusion is its NodeExecution's status, except that an
    `outcome_unknown` record the owner resolved concludes as A11 rule 3 says —
    succeeded, or failed with `applied_outputs_unknown` — and one not yet resolved
