@@ -248,6 +248,13 @@ A13-10: mapped_over(empty_list) AND other_inputs_fit
     inputs. A list of two integers over the same flow runs two elements, each
     receiving one integer.
     [witness: verification:kernel_a13_empty_mapped_list_succeeds]
+12. A13-7: Three elements of a mapped node each produce a value within every
+    ceiling, while the value list they make exceeds `stored_value_bytes_max`,
+    or nests one level deeper than `json_depth_max`. Every element's record is
+    `succeeded`, the list is not delivered, the node that takes it concludes
+    `upstream_failed`, the flow output behind it is not produced, and the run
+    ends `failed`.
+    [witness: verification:kernel_a13_value_list_ceiling_fails_node]
 
 ### Consequence
 
@@ -410,9 +417,9 @@ spool, files only as fixtures beyond a run.
    `stored_value_bytes_max` is checked only after the execution or the response
    has otherwise succeeded, so A03's `resource_exhausted` for `output_bytes` wins
    when both hold; it concludes the element `contract_violation` with detail
-   `value_too_large`; a mapped node's value list above it fails the node for
-   its dependants without changing any element's record (A13 rule 6), and so
-   does one nesting deeper than `json_depth_max` (A20 rule 1). No record of
+   `value_too_large`; a mapped node's delivered value list above it fails the
+   node for its dependants without changing any element's record (A13 rule 6),
+   and so does a delivered one nesting deeper than `json_depth_max` (A20 rule 1). No record of
    the node states that failure: like the list, it is derived from the
    elements' records and those two ceilings, the same way by every reader of
    the trace (owner, 2026-10-05); a constant or a trial value above it is refused when
