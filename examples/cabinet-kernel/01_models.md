@@ -1010,8 +1010,8 @@ list: its elements' NodeExecutions M23 are the durable facts it is derived
 from — its identity and its class, in element order — whenever it is
 delivered, after a restart too, so every delivery derives the same
 StoredValue and an equal one already written is named in its place. The empty list of a mapped node over an
-empty list is written with, and named with its class by, the one
-NodeExecution that node writes (A15 rule 1).
+empty list is named, with its class, by the one NodeExecution that node
+writes (A15 rule 1).
 
 ### Identity
 
