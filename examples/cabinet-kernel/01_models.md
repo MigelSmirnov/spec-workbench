@@ -1000,8 +1000,8 @@ class are another StoredValue.
 A port's reference to values names exactly one StoredValue, a `many` value
 being one JSON array. A mapped node's value list (A13 rule 6) is one
 StoredValue: the JSON array of its elements' output values in element order,
-with the array schema above and the class A13 rule 6 gives it. It is written
-when it is first delivered — to a node's input or to a flow output; a list
+with the array schema above and the class A13 rule 6 gives it. A non-empty
+one is written when it is first delivered — to a node's input or to a flow output; a list
 no edge takes is never written —, never in an element's own store change,
 which for an operation element is `effects'`, and named, like any value, by
 the records that receive it whole; an element of a mapped node that receives
@@ -1010,8 +1010,8 @@ list: its elements' NodeExecutions M23 are the durable facts it is derived
 from — its identity and its class, in element order — whenever it is
 delivered, after a restart too, so every delivery derives the same
 StoredValue and an equal one already written is named in its place. The empty list of a mapped node over an
-empty list is named, with its class, by the one NodeExecution that node
-writes (A15 rule 1).
+empty list is written with, and named with its class by, the one
+NodeExecution that node writes, whether an edge takes it or not (A15 rule 1).
 
 ### Identity
 
