@@ -294,3 +294,57 @@ def test_store_module_sole_transaction_owner(semantic_runtime):
     # Control: the scan does see database access where it exists — in the
     # store module.
     assert any(_database_uses(sources[path]) for path in store_modules)
+
+
+def test_two_decisions_consume_one_approval(semantic_runtime):
+    """[witness: verification:kernel_a18_two_decisions_consume_one_approval]"""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/notify", json={})
+    rt.manifest.write_record("notify", {
+        "service": "notify",
+        "capabilities": [{"name": "publish", "exposed_as": {"http_api": ["POST /notify"]},
+                          "effect_class": "external-effect", "idempotency_key": None}],
+        "instances": [{"instance_name": "local", "api_base_url": stub.base_url,
+                       "instance_class": "local_dev", "required_headers": None}],
+    })
+    rt.installation.select_instance("notify", "local")
+    rt.installation.set_credential("notify", "X-Api-Key", "fixture-notify-key")
+    title = _port("title", "input", TEXT, "open")
+    proposed = rt.propose_binding("notify", "publish", inputs=[title], outputs=[])
+    binding = rt.accept_binding(proposed.binding_id)
+    flow = rt.compose_flow_version(
+        "one_decision", purpose="Send exactly one approved notification",
+        inputs=[title], outputs=[], nodes=[{"node_id": "send", "kind": "operation",
+            "contract_version_id": None, "binding_id": binding.binding_id, "map_over": None}],
+        edges=[_edge("", "title", "send", "title")], constants=[],
+    )
+    assert flow.proof.proven is True
+    rt.activate_flow_version(flow.flow_version.flow_version_id)
+    run = rt.start_run("one_decision", inputs=[{"payload_kind": "json", "port": "title", "json_text": '"I-7"'}])
+    by_run = {"filter_kind": "equals", "field": "run_id", "value": run.run_id}
+    (approval,) = rt.page_records("approval", by_run, page_size=20).records.approvals
+    assert stub.requests == []
+    ready = Barrier(2, timeout=10)
+
+    def approve():
+        ready.wait()
+        try:
+            result = rt.continue_after_approval(approval.approval_id, "approve")
+        except rt.KernelRefusal as exc:
+            return exc.code
+        return result.status
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        replies = [pool.submit(approve) for _ in range(2)]
+        assert sorted(f.result(timeout=30) for f in replies) == ["refused", "succeeded"]
+
+    (sent,) = stub.requests
+    assert sent.body == b'{"title":"I-7"}'
+    (used,) = rt.page_records("approval", by_run, page_size=20).records.approvals
+    assert (used.approval_id, used.status) == (approval.approval_id, "used")
+    (attempt,) = rt.page_records("effect_attempt", by_run, page_size=20).records.effect_attempts
+    assert (attempt.attempt_number, attempt.status, attempt.authority.approval_id) == (1, "applied", approval.approval_id)

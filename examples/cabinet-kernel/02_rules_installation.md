@@ -311,6 +311,10 @@ symlink_inside(data_directory) -> refused
 6. No module other than the store module opens the database or opens, names or
    passes a transaction.
    [witness: verification:kernel_a18_store_module_sole_transaction_owner]
+7. Two owner requests decide the same pending approval together. One
+   succeeds and one is refused. The service receives one request and the
+   store shows one used approval and one applied attempt naming it.
+   [witness: verification:kernel_a18_two_decisions_consume_one_approval]
 
 ### Consequence
 
