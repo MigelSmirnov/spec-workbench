@@ -454,6 +454,13 @@ decider(approval | grant | revoke) = owner
     run of another version: that run asks for approval. A grant request for a
     node of a version that is not active is refused.
     [witness: verification:kernel_a10_grant_bound_to_flow_version]
+12. After a restart of this installation, approving the pending notification
+    sends the recipient, amount and invoice ID shown in its preview. Billing
+    receives no second request.
+    [witness: verification:kernel_a10_restarted_approval_preserves_invoice]
+13. Two identical recipients receive separate approvals. Approving index 1
+    before index 0 yields distinguishable message IDs in input-index order.
+    [witness: verification:kernel_a10_reverse_approvals_keep_result_order]
 
 ### Consequence
 
@@ -572,6 +579,10 @@ restart AND in_flight -> unknown
    the number of the attempt it was requested for; waiting and resolving take
    no number.
    [witness: verification:kernel_a11_attempt_number_is_execution_ordinal]
+8. Billing records the invoice and closes the connection before replying.
+   Restart leaves one invoice at Billing and one unknown attempt. Resolving
+   it as applied leaves that invoice alone.
+   [witness: verification:kernel_a11_invoice_committed_before_lost_reply]
 
 ### Consequence
 
