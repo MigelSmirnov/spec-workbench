@@ -1,0 +1,140 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "capability:run_values.assemble_mapped_lists",
+   "kind": "missing_boundary_contract",
+   "text": "A mapped node's non-empty lists are built and measured by `capability:run_values.assemble_mapped_lists` (A13 rule 6)",
+   "question": "What must `module:runs` supply to `assemble_mapped_lists`, what list drafts or failure result may it rely on receiving, and does the capability merely derive and measure lists or also persist them? Its contract must also state that every deliverable value list is checked before any list is delivered and that one ceiling failure yields no delivered lists.",
+   "options": [
+    "A pure operation returning all measured list drafts or one ceiling failure, with persistence deferred to delivery",
+    "An operation that atomically persists every valid list and returns their references or one failure",
+    "A per-output operation, provided a separate result guarantees all outputs are checked before any is delivered"
+   ],
+   "default_guess": "Make it pure: accept the concluded element outputs, output-port definitions and classes; return all measured list drafts or one deterministic ceiling failure, and write nothing."
+  },
+  {
+   "unit": "context",
+   "subject": "capability:run_graph.plan_run",
+   "kind": "missing_source_semantics",
+   "text": "`capability:run_graph.plan_run` where the run stands: the next node is the ready node with the smallest `node_id` (A13 rule 2), with the source of each input of each element.",
+   "question": "When a mapped node has the single no-`map_index` NodeExecution for an empty input, what semantic source must `plan_run` report for each downstream input: an available whole empty list with its class, or merely the node record from which another module must derive it? The contract must make the downstream node ready without inventing element records.",
+   "options": [
+    "Return a semantic whole-list source carrying the producing node, output port and class",
+    "Return the no-`map_index` NodeExecution and require `run_values` to derive the output from it",
+    "Return an already persisted output reference named by that NodeExecution"
+   ],
+   "default_guess": "Return a semantic whole-list source identified by the producing NodeExecution and output port, including enough class information for deterministic derivation; leave its exact tagged shape to State 6.",
+   "witness": {
+    "initial": "Node `a` maps over `[]`; its output feeds node `b`'s `many` input, and `a` has its required single NodeExecution without `map_index`.",
+    "events": [
+     "`module:runs` asks `plan_run` for the next ready node and the sources of its inputs."
+    ],
+    "outcomes": [
+     "`plan_run` treats `a`'s empty output as available, so `b` becomes ready with `[]`.",
+     "`plan_run` looks only for element records, finds none, and leaves `b` permanently not ready."
+    ],
+    "observer": "The run caller sees either a completed run or a run that cannot advance."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "capability:run_values.deliver_input",
+   "kind": "missing_effect_contract",
+   "text": "`module:runs` hands each source to `capability:run_values.deliver_input`, which writes what is not yet written — a list element, a mapped node's list — and then checks it against the target port",
+   "question": "For a source that is an empty mapped-node output already named by the producer's one NodeExecution, must `deliver_input` write or reuse an empty-list value, merely resolve the producer's recorded output, or do no write at all? Its contract must state the resulting reference, validation result, idempotent effects and failure behavior so restart and repeated delivery cannot disagree.",
+   "options": [
+    "Resolve the producer's named empty output, persist it only if absent, then return the reference and target-fit result",
+    "Require the empty output to have been persisted with the producer record and only validate/reuse it",
+    "Derive `[]` on every delivery without storing value bytes, while returning a stable logical reference"
+   ],
+   "default_guess": "Require the producer record to name a stable empty-output reference; `deliver_input` idempotently ensures its canonical bytes exist, returns that reference, and validates it against the target.",
+   "witness": {
+    "initial": "An empty mapped output feeds two consumers, and the kernel restarts after delivering it to the first.",
+    "events": [
+     "The first delivery occurs before restart.",
+     "After restart, `module:runs` asks to deliver the same source to the second consumer."
+    ],
+    "outcomes": [
+     "Both deliveries resolve the same empty-list identity and disclosure class.",
+     "The second delivery re-derives a different class or cannot resolve a value because no persistence obligation was defined."
+    ],
+    "observer": "The second consumer and trace reader see a different input reference or failure."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "recording an empty mapped-node conclusion",
+   "kind": "missing_atomicity_guarantee",
+   "text": "a node over an empty list is no list to build: its one NodeExecution names its empty lists, and its consumers receive them from it (M21).",
+   "question": "Which public store operation owns recording the no-`map_index` NodeExecution together with every empty output it names, and what atomic result may `module:runs` rely on if that store change fails?",
+   "options": [
+    "One store call atomically records the NodeExecution, its output references and any required empty-value bytes",
+    "Persist empty values first, then record the NodeExecution in a second store call, with orphan values permitted after failure",
+    "Record only the NodeExecution; empty bytes and references are derived and materialized later by delivery"
+   ],
+   "default_guess": "Use one store call that atomically records the NodeExecution and all empty-output references, publishing or reusing the canonical empty bytes in the same transaction-bound operation.",
+   "witness": {
+    "initial": "An empty mapped node has two outputs and the store fails while its conclusion is being recorded.",
+    "events": [
+     "`module:runs` attempts to record the node's single NodeExecution and its outputs.",
+     "The kernel restarts and derives the run from stored records."
+    ],
+    "outcomes": [
+     "No conclusion exists, so recovery safely attempts the conclusion again.",
+     "A NodeExecution exists but one named empty output does not, so recovery either treats the node as concluded or recomputes it inconsistently."
+    ],
+    "observer": "Recovery and downstream consumers see different run states."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "representation of an empty mapped file-output list",
+   "kind": "later_layer_choice",
+   "text": "its one NodeExecution names its empty lists, and its consumers receive them from it (M21).",
+   "question": "What exact State 6 representation lets a NodeExecution name an empty `many` file output, including its disclosure class, when there is no SpooledFile element to carry list facts?",
+   "decision_owner": "State 6",
+   "options": [
+    "A dedicated file-list reference containing ordered file facts and the list class, valid with zero elements",
+    "A common aggregate-list reference used for both value and file lists, discriminated by carriage",
+    "A per-output descriptor on NodeExecution that records an empty file list and its class without creating an aggregate value record"
+   ],
+   "consequences": [
+    "A dedicated reference keeps file aggregates distinct but adds another contract type and serialization branch",
+    "A common aggregate reference simplifies consumers but must not turn a run file into a StoredValue or imply durable file bytes",
+    "A NodeExecution descriptor avoids a separate record but makes trace output fields responsible for aggregate semantics"
+   ],
+   "requirement": "A mapped node over an empty list whose other inputs fit (rule 3) executes nothing, asks nothing and sends nothing, and concludes succeeded: every output is an empty list, of the highest class among the node's inputs — the list it mapped over and every other input —, so no class is lowered (A07); its one record is A15 rule 1's.",
+   "default_guess": "Define a dedicated discriminated aggregate file-list reference with ordered file facts, an explicit disclosure class and support for zero elements; do not model run file bytes as a StoredValue."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"capability:run_values.assemble_mapped_lists\",\"kind\":\"missing_boundary_contract\",\"text\":\"A mapped node's non-empty lists are built and measured by `capability:run_values.assemble_mapped_lists` (A13 rule 6)\",\"question\":\"What must `module:runs` supply to `assemble_mapped_lists`, what list drafts or failure result may it rely on receiving, and does the capability merely derive and measure lists or also persist them? Its contract must also state that every deliverable value list is checked before any list is delivered and that one ceiling failure yields no delivered lists.\",\"options\":[\"A pure operation returning all measured list drafts or one ceiling failure, with persistence deferred to delivery\",\"An operation that atomically persists every valid list and returns their references or one failure\",\"A per-output operation, provided a separate result guarantees all outputs are checked before any is delivered\"],\"default_guess\":\"Make it pure: accept the concluded element outputs, output-port definitions and classes; return all measured list drafts or one deterministic ceiling failure, and write nothing.\"},{\"unit\":\"context\",\"subject\":\"capability:run_values.empty_list_outputs\",\"kind\":\"missing_boundary_contract\",\"text\":\"A mapped node over an empty list executes nothing: the empty list fits as a list, the node's other inputs are delivered and checked as always, and its outputs come from `capability:run_values.empty_list_outputs` (A13 rule 6).\",\"question\":\"What must the caller provide to `empty_list_outputs`, and what may it rely on receiving? The public contract must guarantee one empty output for every output port, with the appropriate stored schema or file-list semantics and the highest disclosure class among all received node inputs, and must say whether the operation writes anything or only returns output drafts.\",\"options\":[\"Caller supplies the output ports and all received input classes; the capability returns deterministic output drafts and has no effects\",\"Caller supplies the node and input references; the capability derives and persists the empty outputs\",\"Caller supplies a precomputed highest class; the capability returns empty output drafts after checking that every output can be represented\"],\"default_guess\":\"Require validated input references and output ports, derive the highest input class inside `run_values`, and return deterministic drafts without persistence.\",\"witness\":{\"initial\":\"A mapped node receives an empty `map_over` list of class `open` and another input of class `personal_data`.\",\"events\":[\"`module:runs` calls `capability:run_values.empty_list_outputs` and then records the node and exposes an output to a downstream consumer.\"],\"outcomes\":[\"The capability considers every received input and returns `[]` with class `personal_data`.\",\"The capability considers only the mapped input and returns `[]` with class `open`.\"],\"observer\":\"The downstream disclosure check and an agent reading the trace see different classes.\"}},{\"unit\":\"context\",\"subject\":\"capability:run_graph.plan_run\",\"kind\":\"missing_source_semantics\",\"text\":\"`capability:run_graph.plan_run` where the run stands: the next node is the ready node with the smallest `node_id` (A13 rule 2), with the source of each input of each element.\",\"question\":\"When a mapped node has the single no-`map_index` NodeExecution for an empty input, what semantic source must `plan_run` report for each downstream input: an available whole empty list with its class, or merely the node record from which another module must derive it? The contract must make the downstream node ready without inventing element records.\",\"options\":[\"Return a semantic whole-list source carrying the producing node, output port and class\",\"Return the no-`map_index` NodeExecution and require `run_values` to derive the output from it\",\"Return an already persisted output reference named by that NodeExecution\"],\"default_guess\":\"Return a semantic whole-list source identified by the producing NodeExecution and output port, including enough class information for deterministic derivation; leave its exact tagged shape to State 6.\",\"witness\":{\"initial\":\"Node `a` maps over `[]`; its output feeds node `b`'s `many` input, and `a` has its required single NodeExecution without `map_index`.\",\"events\":[\"`module:runs` asks `plan_run` for the next ready node and the sources of its inputs.\"],\"outcomes\":[\"`plan_run` treats `a`'s empty output as available, so `b` becomes ready with `[]`.\",\"`plan_run` looks only for element records, finds none, and leaves `b` permanently not ready.\"],\"observer\":\"The run caller sees either a completed run or a run that cannot advance.\"}},{\"unit\":\"context\",\"subject\":\"capability:run_values.deliver_input\",\"kind\":\"missing_effect_contract\",\"text\":\"`module:runs` hands each source to `capability:run_values.deliver_input`, which writes what is not yet written — a list element, a mapped node's list — and then checks it against the target port\",\"question\":\"For a source that is an empty mapped-node output already named by the producer's one NodeExecution, must `deliver_input` write or reuse an empty-list value, merely resolve the producer's recorded output, or do no write at all? Its contract must state the resulting reference, validation result, idempotent effects and failure behavior so restart and repeated delivery cannot disagree.\",\"options\":[\"Resolve the producer's named empty output, persist it only if absent, then return the reference and target-fit result\",\"Require the empty output to have been persisted with the producer record and only validate/reuse it\",\"Derive `[]` on every delivery without storing value bytes, while returning a stable logical reference\"],\"default_guess\":\"Require the producer record to name a stable empty-output reference; `deliver_input` idempotently ensures its canonical bytes exist, returns that reference, and validates it against the target.\",\"witness\":{\"initial\":\"An empty mapped output feeds two consumers, and the kernel restarts after delivering it to the first.\",\"events\":[\"The first delivery occurs before restart.\",\"After restart, `module:runs` asks to deliver the same source to the second consumer.\"],\"outcomes\":[\"Both deliveries resolve the same empty-list identity and disclosure class.\",\"The second delivery re-derives a different class or cannot resolve a value because no persistence obligation was defined.\"],\"observer\":\"The second consumer and trace reader see a different input reference or failure.\"}},{\"unit\":\"context\",\"subject\":\"recording an empty mapped-node conclusion\",\"kind\":\"missing_atomicity_guarantee\",\"text\":\"a node over an empty list is no list to build: its one NodeExecution names its empty lists, and its consumers receive them from it (M21).\",\"question\":\"Which public store operation owns recording the no-`map_index` NodeExecution together with every empty output it names, and what atomic result may `module:runs` rely on if that store change fails?\",\"options\":[\"One store call atomically records the NodeExecution, its output references and any required empty-value bytes\",\"Persist empty values first, then record the NodeExecution in a second store call, with orphan values permitted after failure\",\"Record only the NodeExecution; empty bytes and references are derived and materialized later by delivery\"],\"default_guess\":\"Use one store call that atomically records the NodeExecution and all empty-output references, publishing or reusing the canonical empty bytes in the same transaction-bound operation.\",\"witness\":{\"initial\":\"An empty mapped node has two outputs and the store fails while its conclusion is being recorded.\",\"events\":[\"`module:runs` attempts to record the node's single NodeExecution and its outputs.\",\"The kernel restarts and derives the run from stored records.\"],\"outcomes\":[\"No conclusion exists, so recovery safely attempts the conclusion again.\",\"A NodeExecution exists but one named empty output does not, so recovery either treats the node as concluded or recomputes it inconsistently.\"],\"observer\":\"Recovery and downstream consumers see different run states.\"}},{\"unit\":\"context\",\"subject\":\"representation of an empty mapped file-output list\",\"kind\":\"later_layer_choice\",\"text\":\"its one NodeExecution names its empty lists, and its consumers receive them from it (M21).\",\"question\":\"What exact State 6 representation lets a NodeExecution name an empty `many` file output, including its disclosure class, when there is no SpooledFile element to carry list facts?\",\"decision_owner\":\"State 6\",\"options\":[\"A dedicated file-list reference containing ordered file facts and the list class, valid with zero elements\",\"A common aggregate-list reference used for both value and file lists, discriminated by carriage\",\"A per-output descriptor on NodeExecution that records an empty file list and its class without creating an aggregate value record\"],\"consequences\":[\"A dedicated reference keeps file aggregates distinct but adds another contract type and serialization branch\",\"A common aggregate reference simplifies consumers but must not turn a run file into a StoredValue or imply durable file bytes\",\"A NodeExecution descriptor avoids a separate record but makes trace output fields responsible for aggregate semantics\"],\"requirement\":\"A mapped node over an empty list whose other inputs fit (rule 3) executes nothing, asks nothing and sends nothing, and concludes succeeded: every output is an empty list, of the highest class among the node's inputs — the list it mapped over and every other input —, so no class is lowered (A07); its one record is A15 rule 1's.\",\"default_guess\":\"Define a dedicated discriminated aggregate file-list reference with ordered file facts, an explicit disclosure class and support for zero elements; do not model run file bytes as a StoredValue.\"}]}",
+ "set_aside": [
+  {
+   "unit": "context",
+   "subject": "capability:run_values.empty_list_outputs",
+   "kind": "missing_boundary_contract",
+   "text": "A mapped node over an empty list executes nothing: the empty list fits as a list, the node's other inputs are delivered and checked as always, and its outputs come from `capability:run_values.empty_list_outputs` (A13 rule 6).",
+   "question": "What must the caller provide to `empty_list_outputs`, and what may it rely on receiving? The public contract must guarantee one empty output for every output port, with the appropriate stored schema or file-list semantics and the highest disclosure class among all received node inputs, and must say whether the operation writes anything or only returns output drafts.",
+   "options": [
+    "Caller supplies the output ports and all received input classes; the capability returns deterministic output drafts and has no effects",
+    "Caller supplies the node and input references; the capability derives and persists the empty outputs",
+    "Caller supplies a precomputed highest class; the capability returns empty output drafts after checking that every output can be represented"
+   ],
+   "default_guess": "Require validated input references and output ports, derive the highest input class inside `run_values`, and return deterministic drafts without persistence.",
+   "witness": {
+    "initial": "A mapped node receives an empty `map_over` list of class `open` and another input of class `personal_data`.",
+    "events": [
+     "`module:runs` calls `capability:run_values.empty_list_outputs` and then records the node and exposes an output to a downstream consumer."
+    ],
+    "outcomes": [
+     "The capability considers every received input and returns `[]` with class `personal_data`.",
+     "The capability considers only the mapped input and returns `[]` with class `open`."
+    ],
+    "observer": "The downstream disclosure check and an agent reading the trace see different classes."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

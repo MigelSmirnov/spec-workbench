@@ -1,0 +1,150 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "capability:run_values.assemble_mapped_lists",
+   "kind": "missing_boundary_contract",
+   "text": "A mapped node's non-empty lists are built and measured by `capability:run_values.assemble_mapped_lists` (A13 rule 6)",
+   "question": "What must `module:runs` supply to `assemble_mapped_lists`, and what result, failure, and storage effects may it rely on when assembling all deliverable outputs of a non-empty mapped node, including the guarantee that one over-ceiling value list prevents every list from being delivered?",
+   "options": [
+    "The capability validates every deliverable value list first and returns either the complete output-list set or one failure, with no list written or delivered on failure.",
+    "The capability processes outputs incrementally but guarantees rollback of every write and delivery if a later output fails.",
+    "The capability reports individual results and `module:runs` owns the all-or-nothing measurement, rollback, and node-failure policy."
+   ],
+   "default_guess": "Make `module:run_values` return one all-or-nothing result for the node and leave no written or delivered list on failure.",
+   "witness": {
+    "initial": "A mapped node has two value outputs; the first assembled list fits both ceilings and the second exceeds `stored_value_bytes_max`.",
+    "events": [
+     "`module:runs` asks `capability:run_values.assemble_mapped_lists` to assemble the node's outputs.",
+     "The capability evaluates the fitting output before discovering that the other output exceeds a ceiling."
+    ],
+    "outcomes": [
+     "No output list is written or delivered, and the capability returns one node-level ceiling failure.",
+     "The fitting list is written or returned as deliverable before the later failure, leaving `module:runs` to undo or ignore it."
+    ],
+    "observer": "`module:runs`, the store, and any downstream consumer of the fitting output"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "capability:run_values.deliver_input",
+   "kind": "missing_source_contract",
+   "text": "a node over an empty list is no list to build: its one NodeExecution names its empty lists, and its consumers receive them from it (M21). `module:runs` hands each source to `capability:run_values.deliver_input`",
+   "question": "What public source meaning must `deliver_input` accept for an empty mapped output, and which module owns deriving its empty value or file list, schema, and disclosure class from the producing NodeExecution, especially after restart?",
+   "options": [
+    "`deliver_input` accepts the producing NodeExecution output as a source and deterministically derives or resolves the empty list and class.",
+    "`module:runs` resolves the NodeExecution into a complete empty-list reference before calling `deliver_input`.",
+    "`run_graph.plan_run` resolves the durable trace into the complete source value and passes that through `module:runs`."
+   ],
+   "default_guess": "Require `deliver_input` to accept a durable source description identifying the producer record and output port, then derive the same empty list and class on every delivery.",
+   "witness": {
+    "initial": "A run has recorded an empty mapped node and stops before its downstream consumer is advanced.",
+    "events": [
+     "The kernel restarts and reads the trace.",
+     "`plan_run` identifies the downstream node as ready from the empty producer output.",
+     "`module:runs` asks `deliver_input` to deliver that source."
+    ],
+    "outcomes": [
+     "`deliver_input` reconstructs the same empty list and class from the producer record and succeeds.",
+     "The producer record is not a supported source, so `module:runs` or `plan_run` must invent an undocumented conversion before delivery."
+    ],
+    "observer": "The downstream node and a trace reader after restart"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "persistence of an empty mapped-node conclusion",
+   "kind": "missing_failure_and_effect_contract",
+   "text": "its one NodeExecution names its empty lists, and its consumers receive them from it (M21).",
+   "question": "Which module operation atomically commits the successful NodeExecution and all references needed to read its empty outputs, and what may callers rely on if that store change fails?",
+   "options": [
+    "`module:runs` makes one store call containing the NodeExecution and all empty-output references; failure leaves no record or named output.",
+    "`module:run_values` first persists empty values, then `module:runs` atomically records the NodeExecution that names them; a later failure may leave only unnamed content.",
+    "One store capability owned by `module:run_values` records both the empty values and the NodeExecution on behalf of `module:runs`."
+   ],
+   "default_guess": "Let `run_values` prepare or publish content-addressed empty values, then have `runs` use one atomic store change for the NodeExecution and its output references; failure leaves no NodeExecution and no named output.",
+   "witness": {
+    "initial": "An empty mapped node has several outputs and the store fails while its conclusion is being recorded.",
+    "events": [
+     "The empty-output representations are prepared.",
+     "The kernel attempts to persist the node's successful conclusion and output references."
+    ],
+    "outcomes": [
+     "No NodeExecution is visible, so recovery safely retries the zero-element conclusion; any published bytes remain unnamed.",
+     "A NodeExecution is visible with only some outputs, or outputs are visible without a defined recovery contract."
+    ],
+    "observer": "Start-up recovery, trace readers, and downstream consumers"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"capability:run_values.assemble_mapped_lists\",\"kind\":\"missing_boundary_contract\",\"text\":\"A mapped node's non-empty lists are built and measured by `capability:run_values.assemble_mapped_lists` (A13 rule 6)\",\"question\":\"What must `module:runs` supply to `assemble_mapped_lists`, and what result, failure, and storage effects may it rely on when assembling all deliverable outputs of a non-empty mapped node, including the guarantee that one over-ceiling value list prevents every list from being delivered?\",\"options\":[\"The capability validates every deliverable value list first and returns either the complete output-list set or one failure, with no list written or delivered on failure.\",\"The capability processes outputs incrementally but guarantees rollback of every write and delivery if a later output fails.\",\"The capability reports individual results and `module:runs` owns the all-or-nothing measurement, rollback, and node-failure policy.\"],\"default_guess\":\"Make `module:run_values` return one all-or-nothing result for the node and leave no written or delivered list on failure.\",\"witness\":{\"initial\":\"A mapped node has two value outputs; the first assembled list fits both ceilings and the second exceeds `stored_value_bytes_max`.\",\"events\":[\"`module:runs` asks `capability:run_values.assemble_mapped_lists` to assemble the node's outputs.\",\"The capability evaluates the fitting output before discovering that the other output exceeds a ceiling.\"],\"outcomes\":[\"No output list is written or delivered, and the capability returns one node-level ceiling failure.\",\"The fitting list is written or returned as deliverable before the later failure, leaving `module:runs` to undo or ignore it.\"],\"observer\":\"`module:runs`, the store, and any downstream consumer of the fitting output\"}},{\"unit\":\"context\",\"subject\":\"capability:run_values.empty_list_outputs\",\"kind\":\"missing_boundary_contract\",\"text\":\"A mapped node over an empty list executes nothing: the empty list fits as a list, the node's other inputs are delivered and checked as always, and its outputs come from `capability:run_values.empty_list_outputs` (A13 rule 6).\",\"question\":\"What does `empty_list_outputs` require from its caller and guarantee for every value and file output: the empty-list value, its schema and disclosure class, its durable reference, and any writes it performs?\",\"options\":[\"`module:run_values` owns creation and persistence of every empty output representation and returns references that `module:runs` records in the NodeExecution.\",\"The capability is pure and returns empty-output descriptions; `module:runs` owns all persistence and reference creation.\",\"The capability handles value outputs, while `module:runs` separately constructs empty file-list references.\"],\"default_guess\":\"Have `module:run_values` produce all value and file empty-output references with the highest input class, writing value-backed empty lists as needed; `module:runs` only records those references in the NodeExecution.\"},{\"unit\":\"context\",\"subject\":\"capability:run_graph.plan_run\",\"kind\":\"missing_ownership_boundary\",\"text\":\"`module:runs` reads the run's records through `capability:store.read_records` and asks `capability:run_graph.plan_run` where the run stands: the next node is the ready node with the smallest `node_id` (A13 rule 2), with the source of each input of each element.\",\"question\":\"When a mapped node receives an empty map-over list, does `plan_run` own recognizing that there are zero elements and return an explicit empty-node conclusion action, or does it return an ordinary ready node and require `module:runs` to detect and plan the special conclusion?\",\"options\":[\"`plan_run` returns an explicit zero-element mapped-node action, including the input sources needed to determine output class.\",\"`plan_run` returns the ready mapped node and its sources; `module:runs` detects the empty list and chooses the special path.\",\"`plan_run` returns a synthetic element without a map index that `module:runs` executes as the empty-node conclusion.\"],\"default_guess\":\"Let `run_graph` recognize and plan the zero-element conclusion, because it owns maps, readiness, and execution order; let `runs` perform the resulting writes.\",\"witness\":{\"initial\":\"Two nodes are ready: mapped node `a` has an empty map-over input, and node `b` has ordinary inputs.\",\"events\":[\"`module:runs` asks `plan_run` for the next work.\",\"The planner selects node `a` by `node_id`.\"],\"outcomes\":[\"The plan explicitly tells `module:runs` to conclude `a` once without an element and then reconsider readiness.\",\"The plan describes ordinary mapped execution, leaving `module:runs` to infer that no element exists and invent the conclusion.\"],\"observer\":\"`module:runs` and the generated ownership of map semantics\"}},{\"unit\":\"context\",\"subject\":\"capability:run_values.deliver_input\",\"kind\":\"missing_source_contract\",\"text\":\"a node over an empty list is no list to build: its one NodeExecution names its empty lists, and its consumers receive them from it (M21). `module:runs` hands each source to `capability:run_values.deliver_input`\",\"question\":\"What public source meaning must `deliver_input` accept for an empty mapped output, and which module owns deriving its empty value or file list, schema, and disclosure class from the producing NodeExecution, especially after restart?\",\"options\":[\"`deliver_input` accepts the producing NodeExecution output as a source and deterministically derives or resolves the empty list and class.\",\"`module:runs` resolves the NodeExecution into a complete empty-list reference before calling `deliver_input`.\",\"`run_graph.plan_run` resolves the durable trace into the complete source value and passes that through `module:runs`.\"],\"default_guess\":\"Require `deliver_input` to accept a durable source description identifying the producer record and output port, then derive the same empty list and class on every delivery.\",\"witness\":{\"initial\":\"A run has recorded an empty mapped node and stops before its downstream consumer is advanced.\",\"events\":[\"The kernel restarts and reads the trace.\",\"`plan_run` identifies the downstream node as ready from the empty producer output.\",\"`module:runs` asks `deliver_input` to deliver that source.\"],\"outcomes\":[\"`deliver_input` reconstructs the same empty list and class from the producer record and succeeds.\",\"The producer record is not a supported source, so `module:runs` or `plan_run` must invent an undocumented conversion before delivery.\"],\"observer\":\"The downstream node and a trace reader after restart\"}},{\"unit\":\"context\",\"subject\":\"empty mapped-node precondition\",\"kind\":\"missing_boundary_precondition\",\"text\":\"the empty list fits as a list, the node's other inputs are delivered and checked as always, and its outputs come from `capability:run_values.empty_list_outputs` (A13 rule 6).\",\"question\":\"What boundary obligation prevents `empty_list_outputs` and the successful NodeExecution from being produced until every non-mapped input has been delivered and accepted, and which module reports a misfit instead?\",\"options\":[\"`empty_list_outputs` requires proof that all other inputs were successfully delivered; `module:runs` records `contract_violation` on any earlier misfit.\",\"The capability receives all inputs and performs their validation itself before returning outputs.\",\"The capability may create provisional outputs, but `module:runs` must ensure they are neither named nor observable if another input misfits.\"],\"default_guess\":\"Make successful delivery of every other input an explicit precondition; `deliver_input` reports misfit and `module:runs` records `contract_violation` without calling `empty_list_outputs`.\",\"witness\":{\"initial\":\"A mapped node has an empty map-over input and another input whose delivered value does not fit its target port.\",\"events\":[\"The node becomes the next selected node.\",\"The kernel processes the empty map-over source and the invalid other source.\"],\"outcomes\":[\"The receiving node concludes `contract_violation` with no empty outputs named.\",\"Empty outputs are created or named before the other input is rejected.\"],\"observer\":\"The trace reader, store, and downstream consumers\"}},{\"unit\":\"context\",\"subject\":\"persistence of an empty mapped-node conclusion\",\"kind\":\"missing_failure_and_effect_contract\",\"text\":\"its one NodeExecution names its empty lists, and its consumers receive them from it (M21).\",\"question\":\"Which module operation atomically commits the successful NodeExecution and all references needed to read its empty outputs, and what may callers rely on if that store change fails?\",\"options\":[\"`module:runs` makes one store call containing the NodeExecution and all empty-output references; failure leaves no record or named output.\",\"`module:run_values` first persists empty values, then `module:runs` atomically records the NodeExecution that names them; a later failure may leave only unnamed content.\",\"One store capability owned by `module:run_values` records both the empty values and the NodeExecution on behalf of `module:runs`.\"],\"default_guess\":\"Let `run_values` prepare or publish content-addressed empty values, then have `runs` use one atomic store change for the NodeExecution and its output references; failure leaves no NodeExecution and no named output.\",\"witness\":{\"initial\":\"An empty mapped node has several outputs and the store fails while its conclusion is being recorded.\",\"events\":[\"The empty-output representations are prepared.\",\"The kernel attempts to persist the node's successful conclusion and output references.\"],\"outcomes\":[\"No NodeExecution is visible, so recovery safely retries the zero-element conclusion; any published bytes remain unnamed.\",\"A NodeExecution is visible with only some outputs, or outputs are visible without a defined recovery contract.\"],\"observer\":\"Start-up recovery, trace readers, and downstream consumers\"}}]}",
+ "set_aside": [
+  {
+   "unit": "context",
+   "subject": "capability:run_values.empty_list_outputs",
+   "kind": "missing_boundary_contract",
+   "text": "A mapped node over an empty list executes nothing: the empty list fits as a list, the node's other inputs are delivered and checked as always, and its outputs come from `capability:run_values.empty_list_outputs` (A13 rule 6).",
+   "question": "What does `empty_list_outputs` require from its caller and guarantee for every value and file output: the empty-list value, its schema and disclosure class, its durable reference, and any writes it performs?",
+   "options": [
+    "`module:run_values` owns creation and persistence of every empty output representation and returns references that `module:runs` records in the NodeExecution.",
+    "The capability is pure and returns empty-output descriptions; `module:runs` owns all persistence and reference creation.",
+    "The capability handles value outputs, while `module:runs` separately constructs empty file-list references."
+   ],
+   "default_guess": "Have `module:run_values` produce all value and file empty-output references with the highest input class, writing value-backed empty lists as needed; `module:runs` only records those references in the NodeExecution.",
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "context",
+   "subject": "capability:run_graph.plan_run",
+   "kind": "missing_ownership_boundary",
+   "text": "`module:runs` reads the run's records through `capability:store.read_records` and asks `capability:run_graph.plan_run` where the run stands: the next node is the ready node with the smallest `node_id` (A13 rule 2), with the source of each input of each element.",
+   "question": "When a mapped node receives an empty map-over list, does `plan_run` own recognizing that there are zero elements and return an explicit empty-node conclusion action, or does it return an ordinary ready node and require `module:runs` to detect and plan the special conclusion?",
+   "options": [
+    "`plan_run` returns an explicit zero-element mapped-node action, including the input sources needed to determine output class.",
+    "`plan_run` returns the ready mapped node and its sources; `module:runs` detects the empty list and chooses the special path.",
+    "`plan_run` returns a synthetic element without a map index that `module:runs` executes as the empty-node conclusion."
+   ],
+   "default_guess": "Let `run_graph` recognize and plan the zero-element conclusion, because it owns maps, readiness, and execution order; let `runs` perform the resulting writes.",
+   "witness": {
+    "initial": "Two nodes are ready: mapped node `a` has an empty map-over input, and node `b` has ordinary inputs.",
+    "events": [
+     "`module:runs` asks `plan_run` for the next work.",
+     "The planner selects node `a` by `node_id`."
+    ],
+    "outcomes": [
+     "The plan explicitly tells `module:runs` to conclude `a` once without an element and then reconsider readiness.",
+     "The plan describes ordinary mapped execution, leaving `module:runs` to infer that no element exists and invent the conclusion."
+    ],
+    "observer": "`module:runs` and the generated ownership of map semantics"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "context",
+   "subject": "empty mapped-node precondition",
+   "kind": "missing_boundary_precondition",
+   "text": "the empty list fits as a list, the node's other inputs are delivered and checked as always, and its outputs come from `capability:run_values.empty_list_outputs` (A13 rule 6).",
+   "question": "What boundary obligation prevents `empty_list_outputs` and the successful NodeExecution from being produced until every non-mapped input has been delivered and accepted, and which module reports a misfit instead?",
+   "options": [
+    "`empty_list_outputs` requires proof that all other inputs were successfully delivered; `module:runs` records `contract_violation` on any earlier misfit.",
+    "The capability receives all inputs and performs their validation itself before returning outputs.",
+    "The capability may create provisional outputs, but `module:runs` must ensure they are neither named nor observable if another input misfits."
+   ],
+   "default_guess": "Make successful delivery of every other input an explicit precondition; `deliver_input` reports misfit and `module:runs` records `contract_violation` without calling `empty_list_outputs`.",
+   "witness": {
+    "initial": "A mapped node has an empty map-over input and another input whose delivered value does not fit its target port.",
+    "events": [
+     "The node becomes the next selected node.",
+     "The kernel processes the empty map-over source and the invalid other source."
+    ],
+    "outcomes": [
+     "The receiving node concludes `contract_violation` with no empty outputs named.",
+     "Empty outputs are created or named before the other input is rejected."
+    ],
+    "observer": "The trace reader, store, and downstream consumers"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

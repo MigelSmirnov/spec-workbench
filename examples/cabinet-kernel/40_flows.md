@@ -442,8 +442,10 @@ records are the trace and the rest state.
    `capability:store.read_records` and asks
    `capability:run_graph.plan_run` where the run stands: the next node is the
    ready node with the smallest `node_id` (A13 rule 2), with the source of
-   each input of each element. A mapped node's lists are built and measured by
-   `capability:run_values.assemble_mapped_lists` (A13 rule 6). `module:runs`
+   each input of each element. A mapped node's non-empty lists are built and
+   measured by `capability:run_values.assemble_mapped_lists` (A13 rule 6); a
+   node over an empty list is no list to build: its one NodeExecution names
+   its empty lists, and its consumers receive them from it (M21). `module:runs`
    hands each source to `capability:run_values.deliver_input`, which writes
    what is not yet written — a list element, a mapped node's list — and then
    checks it against the target port with
