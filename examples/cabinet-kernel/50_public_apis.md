@@ -901,7 +901,7 @@ failure, nothing published.
 
 Adds content-addressed bytes; writes no record. Bytes whose record never
 follows — a later failure of the caller's attempt — stay unnamed; equal bytes
-reuse them, and the next start removes them (A13 rule 3, A18 rule 4).
+reuse them, and the next start removes them (A15 rule 3, A18 rule 4).
 
 ## `public_op:store.read_records`
 
@@ -1113,7 +1113,7 @@ attempt spooled before (A15 rule 3); the caller concludes the element
 Adds a spooled file; the SpooledFile record is written by the caller's change.
 When that attempt fails for another reason the file stays unnamed in the run's
 spool, counted toward the spool ceiling, until `remove_run_spool` or a later
-write to its position (A13 rule 3); no operation removes one attempt's files
+write to its position (A15 rule 3); no operation removes one attempt's files
 except this one's own refusal.
 
 ## `public_op:installation.current_token_list`

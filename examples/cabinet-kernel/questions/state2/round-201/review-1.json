@@ -1,0 +1,141 @@
+{
+ "open_points": [
+  {
+   "subject": "A15 NodeExecution timestamps",
+   "kind": "missing_time_rule",
+   "text": "a receiving node refusing a misfit input (A13 rule 3) names no outputs and starts and ends at the time of the check; a mapped node over an empty list (A13 rule 6) names its empty lists as outputs.",
+   "question": "What source and representation supply these instants, how many readings are taken, and what are started_at and ended_at for an empty mapped node whose body never executes?",
+   "options": [
+    "Use one UTC wall-clock reading for an instantaneous conclusion and copy it to started_at and ended_at.",
+    "Read the UTC wall clock separately for started_at and ended_at.",
+    "Represent trace instants using a monotonic or integer-epoch clock under a separately stated conversion rule."
+   ],
+   "default_guess": "Use one injected UTC clock reading, represented as an aware UTC datetime, for both started_at and ended_at of each conclusion that performs no execution.",
+   "witness": {
+    "initial": "A run reaches a mapped node with an empty list and otherwise fitting inputs.",
+    "events": [
+     "The kernel concludes the node without executing an element.",
+     "The kernel writes the required NodeExecution."
+    ],
+    "outcomes": [
+     "The record has equal started_at and ended_at from one clock reading.",
+     "The record has two distinct readings, or uses a different time representation."
+    ],
+    "observer": "A trace reader comparing the NodeExecution timestamps"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A15 empty mapped-node NodeExecution",
+   "kind": "missing_identity_fact",
+   "text": "A mapped node's trace is its elements' records; it has a record of its own, without `map_index`, only when it ran no element: over an empty list (A13 rule 6), or when it was skipped or `upstream_failed` before any element.",
+   "question": "What `attempt_number` must the empty-list NodeExecution carry, given that M23 requires one but the received rule defines attempt_number as the ordinal of an element's stored NodeExecution records and this record represents no element?",
+   "options": [
+    "Use attempt_number 1 for the node-level empty execution.",
+    "Omit or null attempt_number for this exceptional node-level record.",
+    "Number it in the sequence of all records for the node, including records without map_index."
+   ],
+   "default_guess": "Use attempt_number 1.",
+   "witness": {
+    "initial": "A fresh run maps a node over an empty list.",
+    "events": [
+     "No element execution occurs.",
+     "The kernel writes the one NodeExecution required by A15 rule 1."
+    ],
+    "outcomes": [
+     "The record identity is (run, node, no map_index, attempt_number 1).",
+     "The record has no attempt_number or obtains it from a different ordinal sequence."
+    ],
+    "observer": "A trace reader, store key generator, or capture request naming the record"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A13/A15 mapped-list ceiling failure",
+   "kind": "missing_failure_conclusion",
+   "text": "when one exceeds a ceiling, none is delivered, and the node is failed for its dependants, which conclude `upstream_failed`, and counts as failed when the run ends (rule 7); every element's record stays as it is (A15 rule 4).",
+   "question": "What exact derived conclusion or failure kind does the mapped node have when an assembled list exceeds `stored_value_bytes_max` or `json_depth_max`, and how does that conclusion coexist with A13 rule 5's record-status definition of a failed node when no record states this failure?",
+   "options": [
+    "Derive `contract_violation`, with `value_too_large` or a distinct depth detail, without a NodeExecution.",
+    "Introduce a distinct derived mapped-list failure kind without a NodeExecution.",
+    "Treat it only as an untyped aggregate failure used for dependency and run-state calculation."
+   ],
+   "default_guess": "Derive a node-level `contract_violation` without adding a NodeExecution, using `value_too_large` for the byte ceiling and a separately decided depth detail.",
+   "witness": {
+    "initial": "Every element of a mapped node succeeds, but their assembled value list exceeds a ceiling and feeds a flow output.",
+    "events": [
+     "The element NodeExecutions are stored as succeeded.",
+     "The kernel derives the aggregate list and refuses its delivery.",
+     "A client reads the ended run and trace."
+    ],
+    "outcomes": [
+     "The mapped node is reported or derived as `contract_violation`.",
+     "The mapped node is only an untyped failure, or is not failed under rule 5 because it has no failing record."
+    ],
+    "observer": "The run-status derivation, dependant-node derivation, and trace reader"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A13 mapped file lists",
+   "kind": "ambiguous_ceiling_scope",
+   "text": "A list a mapped node delivers — to a node or a flow output — is delivered only within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1).",
+   "question": "Does this rule apply only to mapped value lists, or also to mapped file lists; if it applies to file lists, what bytes and JSON structure are measured?",
+   "options": [
+    "Apply these two ceilings only to mapped value lists; mapped file lists remain governed by spool ceilings.",
+    "Apply them to a canonical JSON representation of file references or facts.",
+    "Apply `stored_value_bytes_max` to the aggregate file content in addition to the spool ceilings."
+   ],
+   "default_guess": "Apply `stored_value_bytes_max` and `json_depth_max` only to mapped value lists, and apply the spool ceilings to file bytes.",
+   "witness": {
+    "initial": "A mapped node produces many files whose individual and run-spool sizes remain within the spool ceilings.",
+    "events": [
+     "All mapped elements succeed.",
+     "The file list is delivered to a downstream many-file input."
+    ],
+    "outcomes": [
+     "Delivery succeeds because only spool ceilings govern the file list.",
+     "Delivery fails because a serialized reference list or aggregate file content exceeds `stored_value_bytes_max`."
+    ],
+    "observer": "The downstream node and the caller inspecting the final run status"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A13-9 Required tests",
+   "kind": "required_test_gap",
+   "text": "11. A13-9, A13-10: A flow maps an integer function node over an empty flow\n    input list, alone and again with two further `personal_data` inputs fed\n    from one flow input: no sandbox execution happens, the run ends\n    `succeeded` with one NodeExecution `succeeded` for the node and no\n    `map_index`, and its flow output is the empty list, of class `open` alone\n    and `personal_data` with the further inputs; a list of two integers over\n    the same flow runs two elements, each receiving one integer.",
+   "question": "What Required tests case must show A13-9's rejecting direction—at least one element does not fit, therefore the list does not fit—and the stated result that only the misfitting mapped element concludes `contract_violation` while later elements are still processed?",
+   "options": [
+    "Add a mixed fitting/misfitting list case that asserts the misfitting element's result and the other elements' execution.",
+    "Add separate cases for an all-fitting non-empty list and a list containing one misfit.",
+    "Narrow A13-9 and the normative rule so they assert only the empty and all-fitting cases currently tested."
+   ],
+   "default_guess": "Add one mixed list case with a misfit between fitting elements and assert per-element validation, continued processing, aggregate failure, and no delivery.",
+   "unit": "?"
+  },
+  {
+   "subject": "M21 mapped-list store boundary",
+   "kind": "later_layer_contract",
+   "text": "never in an element's own store change, which for an operation element is `effects'`",
+   "question": "Which store-module operation owns creation or reuse of the mapped-list StoredValue and its association with the receiving record, and what does the undefined name `effects'` denote?",
+   "options": [
+    "State 5 defines a delivery store call that atomically publishes or reuses the list and records its receiving reference.",
+    "State 5 defines separate publication and receiver-record calls with an explicit recoverable ordering.",
+    "Generation chooses an internal helper and transaction layout while exposing the same State 5 effects and failure guarantees."
+   ],
+   "default_guess": "State 5 should define the caller-visible delivery/store effect; generation should choose the internal helper and transaction layout.",
+   "decision_owner": "state5",
+   "consequences": [
+    "An atomic delivery contract prevents a receiver record from naming an unpublished list but may enlarge the store call.",
+    "Separate calls require a specified crash and retry result so publication without a receiving record remains harmless and deterministic.",
+    "Leaving `effects'` undefined makes independently generated store and run modules choose incompatible callable names or transaction boundaries."
+   ],
+   "requirement": "A delivered list is the same list — the same elements in element order, of the same class — whenever it is delivered, after a restart too, and every record that receives it names it (M21, M22).",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A15 NodeExecution timestamps\",\"kind\":\"missing_time_rule\",\"text\":\"a receiving node refusing a misfit input (A13 rule 3) names no outputs and starts and ends at the time of the check; a mapped node over an empty list (A13 rule 6) names its empty lists as outputs.\",\"question\":\"What source and representation supply these instants, how many readings are taken, and what are started_at and ended_at for an empty mapped node whose body never executes?\",\"options\":[\"Use one UTC wall-clock reading for an instantaneous conclusion and copy it to started_at and ended_at.\",\"Read the UTC wall clock separately for started_at and ended_at.\",\"Represent trace instants using a monotonic or integer-epoch clock under a separately stated conversion rule.\"],\"default_guess\":\"Use one injected UTC clock reading, represented as an aware UTC datetime, for both started_at and ended_at of each conclusion that performs no execution.\",\"witness\":{\"initial\":\"A run reaches a mapped node with an empty list and otherwise fitting inputs.\",\"events\":[\"The kernel concludes the node without executing an element.\",\"The kernel writes the required NodeExecution.\"],\"outcomes\":[\"The record has equal started_at and ended_at from one clock reading.\",\"The record has two distinct readings, or uses a different time representation.\"],\"observer\":\"A trace reader comparing the NodeExecution timestamps\"}},{\"subject\":\"A15 empty mapped-node NodeExecution\",\"kind\":\"missing_identity_fact\",\"text\":\"A mapped node's trace is its elements' records; it has a record of its own, without `map_index`, only when it ran no element: over an empty list (A13 rule 6), or when it was skipped or `upstream_failed` before any element.\",\"question\":\"What `attempt_number` must the empty-list NodeExecution carry, given that M23 requires one but the received rule defines attempt_number as the ordinal of an element's stored NodeExecution records and this record represents no element?\",\"options\":[\"Use attempt_number 1 for the node-level empty execution.\",\"Omit or null attempt_number for this exceptional node-level record.\",\"Number it in the sequence of all records for the node, including records without map_index.\"],\"default_guess\":\"Use attempt_number 1.\",\"witness\":{\"initial\":\"A fresh run maps a node over an empty list.\",\"events\":[\"No element execution occurs.\",\"The kernel writes the one NodeExecution required by A15 rule 1.\"],\"outcomes\":[\"The record identity is (run, node, no map_index, attempt_number 1).\",\"The record has no attempt_number or obtains it from a different ordinal sequence.\"],\"observer\":\"A trace reader, store key generator, or capture request naming the record\"}},{\"subject\":\"A13/A15 mapped-list ceiling failure\",\"kind\":\"missing_failure_conclusion\",\"text\":\"when one exceeds a ceiling, none is delivered, and the node is failed for its dependants, which conclude `upstream_failed`, and counts as failed when the run ends (rule 7); every element's record stays as it is (A15 rule 4).\",\"question\":\"What exact derived conclusion or failure kind does the mapped node have when an assembled list exceeds `stored_value_bytes_max` or `json_depth_max`, and how does that conclusion coexist with A13 rule 5's record-status definition of a failed node when no record states this failure?\",\"options\":[\"Derive `contract_violation`, with `value_too_large` or a distinct depth detail, without a NodeExecution.\",\"Introduce a distinct derived mapped-list failure kind without a NodeExecution.\",\"Treat it only as an untyped aggregate failure used for dependency and run-state calculation.\"],\"default_guess\":\"Derive a node-level `contract_violation` without adding a NodeExecution, using `value_too_large` for the byte ceiling and a separately decided depth detail.\",\"witness\":{\"initial\":\"Every element of a mapped node succeeds, but their assembled value list exceeds a ceiling and feeds a flow output.\",\"events\":[\"The element NodeExecutions are stored as succeeded.\",\"The kernel derives the aggregate list and refuses its delivery.\",\"A client reads the ended run and trace.\"],\"outcomes\":[\"The mapped node is reported or derived as `contract_violation`.\",\"The mapped node is only an untyped failure, or is not failed under rule 5 because it has no failing record.\"],\"observer\":\"The run-status derivation, dependant-node derivation, and trace reader\"}},{\"subject\":\"A13 mapped file lists\",\"kind\":\"ambiguous_ceiling_scope\",\"text\":\"A list a mapped node delivers — to a node or a flow output — is delivered only within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1).\",\"question\":\"Does this rule apply only to mapped value lists, or also to mapped file lists; if it applies to file lists, what bytes and JSON structure are measured?\",\"options\":[\"Apply these two ceilings only to mapped value lists; mapped file lists remain governed by spool ceilings.\",\"Apply them to a canonical JSON representation of file references or facts.\",\"Apply `stored_value_bytes_max` to the aggregate file content in addition to the spool ceilings.\"],\"default_guess\":\"Apply `stored_value_bytes_max` and `json_depth_max` only to mapped value lists, and apply the spool ceilings to file bytes.\",\"witness\":{\"initial\":\"A mapped node produces many files whose individual and run-spool sizes remain within the spool ceilings.\",\"events\":[\"All mapped elements succeed.\",\"The file list is delivered to a downstream many-file input.\"],\"outcomes\":[\"Delivery succeeds because only spool ceilings govern the file list.\",\"Delivery fails because a serialized reference list or aggregate file content exceeds `stored_value_bytes_max`.\"],\"observer\":\"The downstream node and the caller inspecting the final run status\"}},{\"subject\":\"A13-9 Required tests\",\"kind\":\"required_test_gap\",\"text\":\"11. A13-9, A13-10: A flow maps an integer function node over an empty flow\\n    input list, alone and again with two further `personal_data` inputs fed\\n    from one flow input: no sandbox execution happens, the run ends\\n    `succeeded` with one NodeExecution `succeeded` for the node and no\\n    `map_index`, and its flow output is the empty list, of class `open` alone\\n    and `personal_data` with the further inputs; a list of two integers over\\n    the same flow runs two elements, each receiving one integer.\",\"question\":\"What Required tests case must show A13-9's rejecting direction—at least one element does not fit, therefore the list does not fit—and the stated result that only the misfitting mapped element concludes `contract_violation` while later elements are still processed?\",\"options\":[\"Add a mixed fitting/misfitting list case that asserts the misfitting element's result and the other elements' execution.\",\"Add separate cases for an all-fitting non-empty list and a list containing one misfit.\",\"Narrow A13-9 and the normative rule so they assert only the empty and all-fitting cases currently tested.\"],\"default_guess\":\"Add one mixed list case with a misfit between fitting elements and assert per-element validation, continued processing, aggregate failure, and no delivery.\"},{\"subject\":\"M21 mapped-list store boundary\",\"kind\":\"later_layer_contract\",\"text\":\"never in an element's own store change, which for an operation element is `effects'`\",\"question\":\"Which store-module operation owns creation or reuse of the mapped-list StoredValue and its association with the receiving record, and what does the undefined name `effects'` denote?\",\"options\":[\"State 5 defines a delivery store call that atomically publishes or reuses the list and records its receiving reference.\",\"State 5 defines separate publication and receiver-record calls with an explicit recoverable ordering.\",\"Generation chooses an internal helper and transaction layout while exposing the same State 5 effects and failure guarantees.\"],\"default_guess\":\"State 5 should define the caller-visible delivery/store effect; generation should choose the internal helper and transaction layout.\",\"decision_owner\":\"state5\",\"consequences\":[\"An atomic delivery contract prevents a receiver record from naming an unpublished list but may enlarge the store call.\",\"Separate calls require a specified crash and retry result so publication without a receiving record remains harmless and deterministic.\",\"Leaving `effects'` undefined makes independently generated store and run modules choose incompatible callable names or transaction boundaries.\"],\"requirement\":\"A delivered list is the same list — the same elements in element order, of the same class — whenever it is delivered, after a restart too, and every record that receives it names it (M21, M22).\"}]}",
+ "set_aside": []
+}

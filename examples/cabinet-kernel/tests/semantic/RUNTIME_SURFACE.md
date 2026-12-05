@@ -181,6 +181,7 @@ is not written around.
 | `kernel_a12_pins_survive_later_records` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `clock.advance` (a long wait for approval) |
 | `kernel_a13_next_node_min_node_id` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.requests` (order of sends) |
 | `kernel_a13_advance_only_inside_request` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, stub action `drop_after_request`, `stub.set_down`, `clock.advance` |
+| `kernel_a13_empty_mapped_list_succeeds` | `sandbox_executions()`: that no execution happens over the empty list |
 | `kernel_a13_resolved_unknown_conclusion` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, stub action `drop_after_request`, `stub.requests`, `clock.advance` |
 | `kernel_a14_resume_resends_unreachable` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.set_down`, `stub.requests` |
 | `kernel_a14_resume_without_unreachable_refused` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.set_down`, `stub.requests` |

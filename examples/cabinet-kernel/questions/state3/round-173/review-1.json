@@ -1,0 +1,86 @@
+{
+ "open_points": [
+  {
+   "subject": "context",
+   "kind": "contradiction",
+   "text": "`run_values.assemble_mapped_lists` build and measure without writing — every delivered list of the node against `stored_value_bytes_max`, so a list over it fails the node with no record (A13 rule 6, A15 rule 4).",
+   "question": "Must `assemble_mapped_lists` measure only mapped value lists, leaving mapped file lists unmeasured as A13 rule 6 requires, or must it also apply `stored_value_bytes_max` to file lists?",
+   "options": [
+    "Measure only value lists; file lists are governed only by the per-file and per-run spool ceilings.",
+    "Measure value and file lists against `stored_value_bytes_max`.",
+    "Build file lists through a separate capability that performs no stored-value measurement."
+   ],
+   "default_guess": "Measure only value lists and use a separate unmeasured path for file-list references.",
+   "witness": {
+    "initial": "A mapped node has a file output and produces ten valid 120 KiB files; every file and the run remain within the spool ceilings, but the aggregate list representation exceeds `stored_value_bytes_max`.",
+    "events": [
+     "The mapped node executes every element successfully and spools each file.",
+     "run_graph asks run_values to assemble the mapped output for a downstream many-file input.",
+     "runs attempts to deliver that file list."
+    ],
+    "outcomes": [
+     "The file list is delivered because A13 rule 6 exempts file lists from `stored_value_bytes_max`.",
+     "The node is treated as failed because the State 3 passage measures every delivered list against `stored_value_bytes_max`."
+    ],
+    "observer": "The downstream node and the caller reading the run result"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "missing_ceiling_responsibility",
+   "text": "measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)",
+   "question": "Which module performs the required `json_depth_max` check on an assembled mapped value list, at what point relative to byte-size measurement and writing, and how does it report the over-ceiling result to `run_graph`?",
+   "options": [
+    "run_values calls `canonical_values.json_depth`, checks both ceilings before writing any list, and returns a typed ceiling failure to run_graph.",
+    "run_graph checks depth after run_values assembles the list.",
+    "Only the byte ceiling is checked here, despite A13 rule 6 and A20 rule 1."
+   ],
+   "default_guess": "run_values should call `canonical_values.json_depth`, check both ceilings before any list is written or delivered, and return a typed failure to run_graph.",
+   "witness": {
+    "initial": "Each element of a mapped node produces a small value at depth `json_depth_max`; the assembled array is one level deeper but remains far below `stored_value_bytes_max`.",
+    "events": [
+     "All mapped elements conclude `succeeded`.",
+     "run_graph requests assembly of the value list.",
+     "The list is considered for delivery to a downstream node and a flow output."
+    ],
+    "outcomes": [
+     "The list is rejected before delivery, the mapped node fails derivationally, the downstream node becomes `upstream_failed`, and the run ends `failed`.",
+     "The list passes the only ceiling named in State 3, is delivered, and the downstream branch may succeed."
+    ],
+    "observer": "The downstream node, trace reader and run caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "undefined_reference_model",
+   "text": "the reference to a mapped node's file list;",
+   "question": "What is the exact type and identity of a mapped file-list reference, which record fields contain its ordered members and aggregate disclosure class, and how is an empty file list represented and reconstructed after restart?",
+   "options": [
+    "Define a typed FileListRef containing ordered SpooledFile references and the list disclosure class.",
+    "Use an ordered list of SpooledFile facts directly in every NodeExecution and derive the class from context.",
+    "Represent the list as a StoredValue even though M21 limits run-time files to SpooledFile records.",
+    "Keep it as a transient run_values object and rederive it whenever needed."
+   ],
+   "default_guess": "Define a typed FileListRef containing ordered SpooledFile references plus the aggregate class, with an explicit empty representation, and derive it deterministically from the element records.",
+   "witness": {
+    "initial": "A mapped node over an empty list has a file output connected to a downstream many-file input; its own NodeExecution exists without `map_index`, but there are no SpooledFile members.",
+    "events": [
+     "The mapped node concludes succeeded and produces the empty file list.",
+     "The kernel stops before the downstream node concludes.",
+     "Startup recovery reconstructs the downstream input and its disclosure class from durable records."
+    ],
+    "outcomes": [
+     "Recovery reconstructs an explicit empty FileListRef, preserving its class and delivers it to the downstream node.",
+     "Recovery treats the absence of SpooledFile members as no delivered input, or invents a different class, so the downstream node waits, skips or is masked differently."
+    ],
+    "observer": "The downstream node and a caller inspecting the recovered run"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context\",\"kind\":\"contradiction\",\"text\":\"`run_values.assemble_mapped_lists` build and measure without writing — every delivered list of the node against `stored_value_bytes_max`, so a list over it fails the node with no record (A13 rule 6, A15 rule 4).\",\"question\":\"Must `assemble_mapped_lists` measure only mapped value lists, leaving mapped file lists unmeasured as A13 rule 6 requires, or must it also apply `stored_value_bytes_max` to file lists?\",\"options\":[\"Measure only value lists; file lists are governed only by the per-file and per-run spool ceilings.\",\"Measure value and file lists against `stored_value_bytes_max`.\",\"Build file lists through a separate capability that performs no stored-value measurement.\"],\"default_guess\":\"Measure only value lists and use a separate unmeasured path for file-list references.\",\"witness\":{\"initial\":\"A mapped node has a file output and produces ten valid 120 KiB files; every file and the run remain within the spool ceilings, but the aggregate list representation exceeds `stored_value_bytes_max`.\",\"events\":[\"The mapped node executes every element successfully and spools each file.\",\"run_graph asks run_values to assemble the mapped output for a downstream many-file input.\",\"runs attempts to deliver that file list.\"],\"outcomes\":[\"The file list is delivered because A13 rule 6 exempts file lists from `stored_value_bytes_max`.\",\"The node is treated as failed because the State 3 passage measures every delivered list against `stored_value_bytes_max`.\"],\"observer\":\"The downstream node and the caller reading the run result\"}},{\"subject\":\"context\",\"kind\":\"missing_ceiling_responsibility\",\"text\":\"measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)\",\"question\":\"Which module performs the required `json_depth_max` check on an assembled mapped value list, at what point relative to byte-size measurement and writing, and how does it report the over-ceiling result to `run_graph`?\",\"options\":[\"run_values calls `canonical_values.json_depth`, checks both ceilings before writing any list, and returns a typed ceiling failure to run_graph.\",\"run_graph checks depth after run_values assembles the list.\",\"Only the byte ceiling is checked here, despite A13 rule 6 and A20 rule 1.\"],\"default_guess\":\"run_values should call `canonical_values.json_depth`, check both ceilings before any list is written or delivered, and return a typed failure to run_graph.\",\"witness\":{\"initial\":\"Each element of a mapped node produces a small value at depth `json_depth_max`; the assembled array is one level deeper but remains far below `stored_value_bytes_max`.\",\"events\":[\"All mapped elements conclude `succeeded`.\",\"run_graph requests assembly of the value list.\",\"The list is considered for delivery to a downstream node and a flow output.\"],\"outcomes\":[\"The list is rejected before delivery, the mapped node fails derivationally, the downstream node becomes `upstream_failed`, and the run ends `failed`.\",\"The list passes the only ceiling named in State 3, is delivered, and the downstream branch may succeed.\"],\"observer\":\"The downstream node, trace reader and run caller\"}},{\"subject\":\"context\",\"kind\":\"undefined_reference_model\",\"text\":\"the reference to a mapped node's file list;\",\"question\":\"What is the exact type and identity of a mapped file-list reference, which record fields contain its ordered members and aggregate disclosure class, and how is an empty file list represented and reconstructed after restart?\",\"options\":[\"Define a typed FileListRef containing ordered SpooledFile references and the list disclosure class.\",\"Use an ordered list of SpooledFile facts directly in every NodeExecution and derive the class from context.\",\"Represent the list as a StoredValue even though M21 limits run-time files to SpooledFile records.\",\"Keep it as a transient run_values object and rederive it whenever needed.\"],\"default_guess\":\"Define a typed FileListRef containing ordered SpooledFile references plus the aggregate class, with an explicit empty representation, and derive it deterministically from the element records.\",\"witness\":{\"initial\":\"A mapped node over an empty list has a file output connected to a downstream many-file input; its own NodeExecution exists without `map_index`, but there are no SpooledFile members.\",\"events\":[\"The mapped node concludes succeeded and produces the empty file list.\",\"The kernel stops before the downstream node concludes.\",\"Startup recovery reconstructs the downstream input and its disclosure class from durable records.\"],\"outcomes\":[\"Recovery reconstructs an explicit empty FileListRef, preserving its class and delivers it to the downstream node.\",\"Recovery treats the absence of SpooledFile members as no delivered input, or invents a different class, so the downstream node waits, skips or is masked differently.\"],\"observer\":\"The downstream node and a caller inspecting the recovered run\"}}]}",
+ "set_aside": []
+}

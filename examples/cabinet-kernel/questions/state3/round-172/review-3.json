@@ -1,0 +1,272 @@
+{
+ "open_points": [
+  {
+   "subject": "run_values delivery validation ownership",
+   "kind": "overlapping_ownership",
+   "text": "A13 rule 3's delivery check and the values of rule 6 (decision 32)",
+   "question": "Which module owns the delivery-fit decision, and which owns only the validation mechanism: `run_values` or `canonical_values`?",
+   "options": [
+    "`run_values` owns delivery orchestration and `canonical_values` owns the pure fit predicate",
+    "`canonical_values` owns the whole delivery-fit decision and `run_values` only persists values",
+    "Split list-specific delivery semantics into `run_values` and ordinary port validation into `canonical_values`"
+   ],
+   "default_guess": "`run_values` owns delivery orchestration and `canonical_values.fit_port_value` owns the pure validation predicate.",
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-list depth ceiling",
+   "kind": "missing_owner",
+   "text": "measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)",
+   "question": "Which module checks `json_depth_max` for an assembled mapped value list, and at what point relative to writing and delivery?",
+   "options": [
+    "`run_values` checks both `stored_value_bytes_max` and `json_depth_max` before any list is written or delivered",
+    "`canonical_values.fit_port_value` checks depth later, after the list is written",
+    "`run_graph` checks depth while deriving the mapped node's conclusion"
+   ],
+   "default_guess": "`run_values` checks both ceilings atomically before any mapped output list is written or delivered.",
+   "witness": {
+    "initial": "A mapped node succeeds element-by-element and its assembled JSON array is within `stored_value_bytes_max` but nests deeper than `json_depth_max`.",
+    "events": [
+     "`run_graph` asks `run_values` to assemble the node's delivered lists.",
+     "The kernel must decide whether to write or deliver the deeply nested list."
+    ],
+    "outcomes": [
+     "`run_values` applies both ceilings, delivers nothing and reports the mapped node failed.",
+     "Only the stated byte measurement is performed, so the list is written or delivered despite excessive depth, or another module rejects it later."
+    ],
+    "observer": "A downstream node or the reader of the ended run"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "fit_port_value on a map_over delivery",
+   "kind": "undefined_validation_shape",
+   "text": "`canonical_values.fit_port_value` against the receiving port — a list on a `map_over` port as a list, each element against that port, so an empty list fits (A13 rule 3)",
+   "question": "What exact calls to `fit_port_value` are made for a list delivered to a scalar `map_over` port: one list-aware call, one call per element, or both, and what result shape preserves per-element failures?",
+   "options": [
+    "Call a list-aware form once that returns a fit result for every index",
+    "Call the existing scalar predicate once per element, with an empty list succeeding vacuously",
+    "First validate an array wrapper and then validate every element against the mapped port"
+   ],
+   "default_guess": "Call the scalar predicate once per element and return indexed fit results; the empty list succeeds vacuously.",
+   "witness": {
+    "initial": "A mapped node's `map_over` input port has integer schema and receives `[1,\"bad\",2]`.",
+    "events": [
+     "`runs` hands the list and receiving port to `run_values.deliver_input`.",
+     "`run_values` invokes the validation mechanism described by the text."
+    ],
+    "outcomes": [
+     "Only the element at index 1 concludes `contract_violation`; indices 0 and 2 may execute.",
+     "The whole array is checked as one value of the integer port and the node or every element is rejected together."
+    ],
+    "observer": "The trace reader, which sees which mapped elements executed"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "derived values named by NodeExecution",
+   "kind": "contradiction",
+   "text": "every StoredValue M21 a run derives for delivery and no NodeExecution names — the element a mapped element receives from its list, and a mapped node's value list, the canonical array of its elements' values —",
+   "question": "Are these derived StoredValues absent from all NodeExecutions, or must a receiving NodeExecution name them as its inputs as M21 and M23 require?",
+   "options": [
+    "A receiving NodeExecution names the derived value by `value_id`; the phrase means only that no producing element record names an assembled list",
+    "No NodeExecution ever names the derived value; it is reconstructed whenever the trace is read",
+    "Only mapped-list values are unnamed, while sliced element values are named"
+   ],
+   "default_guess": "Receiving NodeExecutions name derived inputs; only the producing mapped elements do not name the assembled list.",
+   "witness": {
+    "initial": "A mapped node produces `[10,20]`, and a downstream node receives that list or maps over it.",
+    "events": [
+     "`run_values` derives and writes the required StoredValue.",
+     "The downstream node concludes and `runs` writes its NodeExecution."
+    ],
+    "outcomes": [
+     "The receiving NodeExecution's inputs name the derived `value_id`, as M21 says records that receive it do.",
+     "The NodeExecution omits that input reference because the reviewed ownership sentence says no NodeExecution names it."
+    ],
+    "observer": "An owner or agent reading the trace"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped file-list reference",
+   "kind": "missing_model_owner",
+   "text": "the reference to a mapped node's file list; the empty lists of a mapped node over an empty list, built for the node's own record; and the class of each of these values",
+   "question": "What model represents a mapped file-list reference, including its element order and disclosure class when the list is empty, and which module constructs that model?",
+   "options": [
+    "Add an explicit file-list reference model containing ordered SpooledFile facts and a class",
+    "Represent the list as the port's ordered SpooledFile facts plus a separate class field in NodeExecution",
+    "Use a StoredValue for the list reference despite run files otherwise never being StoredValues"
+   ],
+   "default_guess": "Define an explicit typed file-list reference containing ordered SpooledFile facts and the list's disclosure class.",
+   "witness": {
+    "initial": "A mapped node runs over an empty list and has a file output whose empty result has class `personal_data`.",
+    "events": [
+     "`run_values.empty_list_outputs` builds the output.",
+     "`runs` writes the mapped node's one NodeExecution.",
+     "A downstream node or trace reader reads that empty file-list input or output."
+    ],
+    "outcomes": [
+     "The record carries an explicit empty file-list reference whose class is `personal_data`.",
+     "The record carries only an empty collection of SpooledFile facts, from which no class can be recovered."
+    ],
+    "observer": "The downstream delivery logic and an agent subject to A07 masking"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped file-list ceiling treatment",
+   "kind": "ambiguous_scope",
+   "text": "measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)",
+   "question": "Does “every delivered list” include mapped file lists, and if so what canonical bytes and JSON depth are measured for a list whose elements are SpooledFiles rather than JSON values?",
+   "options": [
+    "Only mapped value lists are subject to `stored_value_bytes_max` and `json_depth_max`; file bytes use the spool ceilings",
+    "File lists are measured by canonicalising their file-reference facts",
+    "Only the list-reference metadata is bounded by a separate request or record bound"
+   ],
+   "default_guess": "Restrict these two ceilings to mapped value lists; mapped file contents remain governed by spool ceilings.",
+   "witness": {
+    "initial": "A mapped node produces many small files whose ordered reference metadata would exceed `stored_value_bytes_max`, while every file and the run remain within spool ceilings.",
+    "events": [
+     "The mapped file list is about to be delivered to a downstream node.",
+     "`run_values` applies the phrase “every delivered list”."
+    ],
+    "outcomes": [
+     "The file list is not measured by the StoredValue ceiling and is delivered.",
+     "The file-reference list is canonicalised, exceeds the StoredValue ceiling, and fails the mapped node."
+    ],
+    "observer": "The downstream node and the run reader"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "persistence API for derived StoredValues",
+   "kind": "persistence_api_conflict",
+   "text": "writing each through `store.record_change` before it is checked or passed on",
+   "question": "Must `run_values` persist derived value bytes and their StoredValue through `store.put_value_bytes`, through a `record_change` operation, or through one atomic store capability that combines both?",
+   "options": [
+    "A typed `record_change` operation atomically publishes bytes and inserts the StoredValue",
+    "Call `put_value_bytes` first and then a separate `record_change`",
+    "Treat `put_value_bytes` as the relevant member of the closed `record_change` family"
+   ],
+   "default_guess": "Use one typed atomic store change that publishes the bytes and inserts the StoredValue, with `put_value_bytes` defined as part of that change rather than a separate transaction.",
+   "witness": {
+    "initial": "A sliced mapped element has canonical bytes not previously present in the store.",
+    "events": [
+     "`run_values.deliver_input` writes it before checking the receiving port.",
+     "The process fails between byte publication and record insertion, or the receiving fit fails."
+    ],
+    "outcomes": [
+     "One store transaction leaves either both the complete bytes and StoredValue or neither record change.",
+     "Separate interpretations of `put_value_bytes` and `record_change` leave published bytes or a StoredValue under different transaction boundaries."
+    ],
+    "observer": "Startup cleanup and a later equal-value delivery"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "StoredValue created before fit",
+   "kind": "invalid_record_lifecycle",
+   "text": "writing each through `store.record_change` before it is checked or passed on",
+   "question": "When the subsequent port check reports a misfit, does the newly written StoredValue remain durable, and under which schema can it be a valid M21 record despite failing the receiving port?",
+   "options": [
+    "Keep an unnamed StoredValue using the source schema and class",
+    "Publish only bytes before the check and insert no StoredValue record unless the check succeeds",
+    "Insert the StoredValue under the receiving schema even though the value failed that schema",
+    "Roll back the write when the fit fails"
+   ],
+   "default_guess": "Publish the canonical bytes as part of the attempted change but insert a StoredValue only with a schema it actually satisfies; a receiving misfit must not leave an invalid M21 record.",
+   "witness": {
+    "initial": "A derived element is about to enter a receiving port and the receiving fit check returns misfit.",
+    "events": [
+     "`run_values` performs the required write before the check.",
+     "The check fails and `runs` records the receiving element `contract_violation` with no output."
+    ],
+    "outcomes": [
+     "A durable but unnamed StoredValue remains, with a specified valid source schema.",
+     "No StoredValue record remains, or an invalid StoredValue remains under the receiving schema."
+    ],
+    "observer": "Store inspection after the failure or after restart"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-list ceiling failure handoff",
+   "kind": "undefined_dependency_contract",
+   "text": "which it has `run_values.assemble_mapped_lists` build and measure without writing — every delivered list of the node against `stored_value_bytes_max`, so a list over it fails the node with no record",
+   "question": "What result does `assemble_mapped_lists` return to let `run_graph` deterministically derive the recordless node failure, including the atomic rule that one failing output suppresses every output?",
+   "options": [
+    "Return either the complete ordered set of assembled lists or one atomic ceiling-failure result",
+    "Return per-output results and let `run_graph` combine them",
+    "Raise an exception that `run_graph` interprets as the derived node failure"
+   ],
+   "default_guess": "Return a typed all-or-nothing result containing either all assembled outputs or a ceiling-failure reason; no exception is used for an expected run outcome.",
+   "witness": {
+    "initial": "A mapped node has two delivered value outputs; the first fits and the second exceeds a ceiling.",
+    "events": [
+     "`run_graph` calls `run_values.assemble_mapped_lists`.",
+     "The result is used to plan downstream deliveries and the run's final status."
+    ],
+    "outcomes": [
+     "The capability returns one atomic failure, so neither output is written or delivered and the node is derived failed.",
+     "The capability returns or writes the first output before reporting the second, allowing partial delivery."
+    ],
+    "observer": "A downstream consumer of the first output and the run reader"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "record_flow_output responsibility",
+   "kind": "unclear_record_owner",
+   "text": "record_flow_output",
+   "question": "Does this public capability only persist a derived StoredValue and return its reference, or does it also mutate the Run's `outputs`, which the text assigns to `runs`?",
+   "options": [
+    "It persists or resolves the output value reference; `runs` records that reference in the Run",
+    "It atomically persists the value and updates the Run output",
+    "It only validates an already persisted reference and `runs` performs every write"
+   ],
+   "default_guess": "It persists or resolves the derived value reference and returns it; `runs` alone writes the Run record and its outputs.",
+   "witness": {
+    "initial": "A mapped node's assembled list is delivered directly to a flow output.",
+    "events": [
+     "`runs` invokes `run_values.record_flow_output`.",
+     "The store call succeeds or fails while the Run still lacks that output."
+    ],
+    "outcomes": [
+     "`run_values` returns the StoredValue reference and `runs` records the Run output in its own progress change.",
+     "`run_values` itself changes the Run, creating a second owner of Run output persistence and a different failure boundary."
+    ],
+    "observer": "A reader of the Run after a store failure or restart"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "write/check ordering",
+   "kind": "ambiguous_order",
+   "text": "the order write-then-check",
+   "question": "Does “check” mean only the receiving-port fit check, after all mapped-list ceiling checks have already passed, or does it also include size and depth checks, contradicting the requirement to measure before writing?",
+   "options": [
+    "Measure every mapped output against both ceilings, then write the particular derived value, then fit the receiving port, then deliver",
+    "Write first, then perform every ceiling and port check",
+    "Fit the receiving port first, then write, then deliver"
+   ],
+   "default_guess": "Measure all mapped-list ceilings first; for each delivery, write the valid StoredValue, perform the receiving-port fit check, and only then pass it on.",
+   "witness": {
+    "initial": "A mapped node has one output list exceeding a ceiling and another fitting output ready for delivery.",
+    "events": [
+     "The kernel follows the hidden “write-then-check” mechanism.",
+     "It also follows the requirement to measure every delivered list before any is written."
+    ],
+    "outcomes": [
+     "The all-output ceiling pass happens first and nothing is written when one fails.",
+     "A fitting output is written before the oversized output is checked, leaving state despite the atomic suppression rule."
+    ],
+    "observer": "Store inspection and a downstream node"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"run_values delivery validation ownership\",\"kind\":\"overlapping_ownership\",\"text\":\"A13 rule 3's delivery check and the values of rule 6 (decision 32)\",\"question\":\"Which module owns the delivery-fit decision, and which owns only the validation mechanism: `run_values` or `canonical_values`?\",\"options\":[\"`run_values` owns delivery orchestration and `canonical_values` owns the pure fit predicate\",\"`canonical_values` owns the whole delivery-fit decision and `run_values` only persists values\",\"Split list-specific delivery semantics into `run_values` and ordinary port validation into `canonical_values`\"],\"default_guess\":\"`run_values` owns delivery orchestration and `canonical_values.fit_port_value` owns the pure validation predicate.\"},{\"subject\":\"mapped-list depth ceiling\",\"kind\":\"missing_owner\",\"text\":\"measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)\",\"question\":\"Which module checks `json_depth_max` for an assembled mapped value list, and at what point relative to writing and delivery?\",\"options\":[\"`run_values` checks both `stored_value_bytes_max` and `json_depth_max` before any list is written or delivered\",\"`canonical_values.fit_port_value` checks depth later, after the list is written\",\"`run_graph` checks depth while deriving the mapped node's conclusion\"],\"default_guess\":\"`run_values` checks both ceilings atomically before any mapped output list is written or delivered.\",\"witness\":{\"initial\":\"A mapped node succeeds element-by-element and its assembled JSON array is within `stored_value_bytes_max` but nests deeper than `json_depth_max`.\",\"events\":[\"`run_graph` asks `run_values` to assemble the node's delivered lists.\",\"The kernel must decide whether to write or deliver the deeply nested list.\"],\"outcomes\":[\"`run_values` applies both ceilings, delivers nothing and reports the mapped node failed.\",\"Only the stated byte measurement is performed, so the list is written or delivered despite excessive depth, or another module rejects it later.\"],\"observer\":\"A downstream node or the reader of the ended run\"}},{\"subject\":\"fit_port_value on a map_over delivery\",\"kind\":\"undefined_validation_shape\",\"text\":\"`canonical_values.fit_port_value` against the receiving port — a list on a `map_over` port as a list, each element against that port, so an empty list fits (A13 rule 3)\",\"question\":\"What exact calls to `fit_port_value` are made for a list delivered to a scalar `map_over` port: one list-aware call, one call per element, or both, and what result shape preserves per-element failures?\",\"options\":[\"Call a list-aware form once that returns a fit result for every index\",\"Call the existing scalar predicate once per element, with an empty list succeeding vacuously\",\"First validate an array wrapper and then validate every element against the mapped port\"],\"default_guess\":\"Call the scalar predicate once per element and return indexed fit results; the empty list succeeds vacuously.\",\"witness\":{\"initial\":\"A mapped node's `map_over` input port has integer schema and receives `[1,\\\"bad\\\",2]`.\",\"events\":[\"`runs` hands the list and receiving port to `run_values.deliver_input`.\",\"`run_values` invokes the validation mechanism described by the text.\"],\"outcomes\":[\"Only the element at index 1 concludes `contract_violation`; indices 0 and 2 may execute.\",\"The whole array is checked as one value of the integer port and the node or every element is rejected together.\"],\"observer\":\"The trace reader, which sees which mapped elements executed\"}},{\"subject\":\"derived values named by NodeExecution\",\"kind\":\"contradiction\",\"text\":\"every StoredValue M21 a run derives for delivery and no NodeExecution names — the element a mapped element receives from its list, and a mapped node's value list, the canonical array of its elements' values —\",\"question\":\"Are these derived StoredValues absent from all NodeExecutions, or must a receiving NodeExecution name them as its inputs as M21 and M23 require?\",\"options\":[\"A receiving NodeExecution names the derived value by `value_id`; the phrase means only that no producing element record names an assembled list\",\"No NodeExecution ever names the derived value; it is reconstructed whenever the trace is read\",\"Only mapped-list values are unnamed, while sliced element values are named\"],\"default_guess\":\"Receiving NodeExecutions name derived inputs; only the producing mapped elements do not name the assembled list.\",\"witness\":{\"initial\":\"A mapped node produces `[10,20]`, and a downstream node receives that list or maps over it.\",\"events\":[\"`run_values` derives and writes the required StoredValue.\",\"The downstream node concludes and `runs` writes its NodeExecution.\"],\"outcomes\":[\"The receiving NodeExecution's inputs name the derived `value_id`, as M21 says records that receive it do.\",\"The NodeExecution omits that input reference because the reviewed ownership sentence says no NodeExecution names it.\"],\"observer\":\"An owner or agent reading the trace\"}},{\"subject\":\"mapped file-list reference\",\"kind\":\"missing_model_owner\",\"text\":\"the reference to a mapped node's file list; the empty lists of a mapped node over an empty list, built for the node's own record; and the class of each of these values\",\"question\":\"What model represents a mapped file-list reference, including its element order and disclosure class when the list is empty, and which module constructs that model?\",\"options\":[\"Add an explicit file-list reference model containing ordered SpooledFile facts and a class\",\"Represent the list as the port's ordered SpooledFile facts plus a separate class field in NodeExecution\",\"Use a StoredValue for the list reference despite run files otherwise never being StoredValues\"],\"default_guess\":\"Define an explicit typed file-list reference containing ordered SpooledFile facts and the list's disclosure class.\",\"witness\":{\"initial\":\"A mapped node runs over an empty list and has a file output whose empty result has class `personal_data`.\",\"events\":[\"`run_values.empty_list_outputs` builds the output.\",\"`runs` writes the mapped node's one NodeExecution.\",\"A downstream node or trace reader reads that empty file-list input or output.\"],\"outcomes\":[\"The record carries an explicit empty file-list reference whose class is `personal_data`.\",\"The record carries only an empty collection of SpooledFile facts, from which no class can be recovered.\"],\"observer\":\"The downstream delivery logic and an agent subject to A07 masking\"}},{\"subject\":\"mapped file-list ceiling treatment\",\"kind\":\"ambiguous_scope\",\"text\":\"measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)\",\"question\":\"Does “every delivered list” include mapped file lists, and if so what canonical bytes and JSON depth are measured for a list whose elements are SpooledFiles rather than JSON values?\",\"options\":[\"Only mapped value lists are subject to `stored_value_bytes_max` and `json_depth_max`; file bytes use the spool ceilings\",\"File lists are measured by canonicalising their file-reference facts\",\"Only the list-reference metadata is bounded by a separate request or record bound\"],\"default_guess\":\"Restrict these two ceilings to mapped value lists; mapped file contents remain governed by spool ceilings.\",\"witness\":{\"initial\":\"A mapped node produces many small files whose ordered reference metadata would exceed `stored_value_bytes_max`, while every file and the run remain within spool ceilings.\",\"events\":[\"The mapped file list is about to be delivered to a downstream node.\",\"`run_values` applies the phrase “every delivered list”.\"],\"outcomes\":[\"The file list is not measured by the StoredValue ceiling and is delivered.\",\"The file-reference list is canonicalised, exceeds the StoredValue ceiling, and fails the mapped node.\"],\"observer\":\"The downstream node and the run reader\"}},{\"subject\":\"persistence API for derived StoredValues\",\"kind\":\"persistence_api_conflict\",\"text\":\"writing each through `store.record_change` before it is checked or passed on\",\"question\":\"Must `run_values` persist derived value bytes and their StoredValue through `store.put_value_bytes`, through a `record_change` operation, or through one atomic store capability that combines both?\",\"options\":[\"A typed `record_change` operation atomically publishes bytes and inserts the StoredValue\",\"Call `put_value_bytes` first and then a separate `record_change`\",\"Treat `put_value_bytes` as the relevant member of the closed `record_change` family\"],\"default_guess\":\"Use one typed atomic store change that publishes the bytes and inserts the StoredValue, with `put_value_bytes` defined as part of that change rather than a separate transaction.\",\"witness\":{\"initial\":\"A sliced mapped element has canonical bytes not previously present in the store.\",\"events\":[\"`run_values.deliver_input` writes it before checking the receiving port.\",\"The process fails between byte publication and record insertion, or the receiving fit fails.\"],\"outcomes\":[\"One store transaction leaves either both the complete bytes and StoredValue or neither record change.\",\"Separate interpretations of `put_value_bytes` and `record_change` leave published bytes or a StoredValue under different transaction boundaries.\"],\"observer\":\"Startup cleanup and a later equal-value delivery\"}},{\"subject\":\"StoredValue created before fit\",\"kind\":\"invalid_record_lifecycle\",\"text\":\"writing each through `store.record_change` before it is checked or passed on\",\"question\":\"When the subsequent port check reports a misfit, does the newly written StoredValue remain durable, and under which schema can it be a valid M21 record despite failing the receiving port?\",\"options\":[\"Keep an unnamed StoredValue using the source schema and class\",\"Publish only bytes before the check and insert no StoredValue record unless the check succeeds\",\"Insert the StoredValue under the receiving schema even though the value failed that schema\",\"Roll back the write when the fit fails\"],\"default_guess\":\"Publish the canonical bytes as part of the attempted change but insert a StoredValue only with a schema it actually satisfies; a receiving misfit must not leave an invalid M21 record.\",\"witness\":{\"initial\":\"A derived element is about to enter a receiving port and the receiving fit check returns misfit.\",\"events\":[\"`run_values` performs the required write before the check.\",\"The check fails and `runs` records the receiving element `contract_violation` with no output.\"],\"outcomes\":[\"A durable but unnamed StoredValue remains, with a specified valid source schema.\",\"No StoredValue record remains, or an invalid StoredValue remains under the receiving schema.\"],\"observer\":\"Store inspection after the failure or after restart\"}},{\"subject\":\"mapped-list ceiling failure handoff\",\"kind\":\"undefined_dependency_contract\",\"text\":\"which it has `run_values.assemble_mapped_lists` build and measure without writing — every delivered list of the node against `stored_value_bytes_max`, so a list over it fails the node with no record\",\"question\":\"What result does `assemble_mapped_lists` return to let `run_graph` deterministically derive the recordless node failure, including the atomic rule that one failing output suppresses every output?\",\"options\":[\"Return either the complete ordered set of assembled lists or one atomic ceiling-failure result\",\"Return per-output results and let `run_graph` combine them\",\"Raise an exception that `run_graph` interprets as the derived node failure\"],\"default_guess\":\"Return a typed all-or-nothing result containing either all assembled outputs or a ceiling-failure reason; no exception is used for an expected run outcome.\",\"witness\":{\"initial\":\"A mapped node has two delivered value outputs; the first fits and the second exceeds a ceiling.\",\"events\":[\"`run_graph` calls `run_values.assemble_mapped_lists`.\",\"The result is used to plan downstream deliveries and the run's final status.\"],\"outcomes\":[\"The capability returns one atomic failure, so neither output is written or delivered and the node is derived failed.\",\"The capability returns or writes the first output before reporting the second, allowing partial delivery.\"],\"observer\":\"A downstream consumer of the first output and the run reader\"}},{\"subject\":\"record_flow_output responsibility\",\"kind\":\"unclear_record_owner\",\"text\":\"record_flow_output\",\"question\":\"Does this public capability only persist a derived StoredValue and return its reference, or does it also mutate the Run's `outputs`, which the text assigns to `runs`?\",\"options\":[\"It persists or resolves the output value reference; `runs` records that reference in the Run\",\"It atomically persists the value and updates the Run output\",\"It only validates an already persisted reference and `runs` performs every write\"],\"default_guess\":\"It persists or resolves the derived value reference and returns it; `runs` alone writes the Run record and its outputs.\",\"witness\":{\"initial\":\"A mapped node's assembled list is delivered directly to a flow output.\",\"events\":[\"`runs` invokes `run_values.record_flow_output`.\",\"The store call succeeds or fails while the Run still lacks that output.\"],\"outcomes\":[\"`run_values` returns the StoredValue reference and `runs` records the Run output in its own progress change.\",\"`run_values` itself changes the Run, creating a second owner of Run output persistence and a different failure boundary.\"],\"observer\":\"A reader of the Run after a store failure or restart\"}},{\"subject\":\"write/check ordering\",\"kind\":\"ambiguous_order\",\"text\":\"the order write-then-check\",\"question\":\"Does “check” mean only the receiving-port fit check, after all mapped-list ceiling checks have already passed, or does it also include size and depth checks, contradicting the requirement to measure before writing?\",\"options\":[\"Measure every mapped output against both ceilings, then write the particular derived value, then fit the receiving port, then deliver\",\"Write first, then perform every ceiling and port check\",\"Fit the receiving port first, then write, then deliver\"],\"default_guess\":\"Measure all mapped-list ceilings first; for each delivery, write the valid StoredValue, perform the receiving-port fit check, and only then pass it on.\",\"witness\":{\"initial\":\"A mapped node has one output list exceeding a ceiling and another fitting output ready for delivery.\",\"events\":[\"The kernel follows the hidden “write-then-check” mechanism.\",\"It also follows the requirement to measure every delivered list before any is written.\"],\"outcomes\":[\"The all-output ceiling pass happens first and nothing is written when one fails.\",\"A fitting output is written before the oversized output is checked, leaving state despite the atomic suppression rule.\"],\"observer\":\"Store inspection and a downstream node\"}}]}",
+ "set_aside": []
+}

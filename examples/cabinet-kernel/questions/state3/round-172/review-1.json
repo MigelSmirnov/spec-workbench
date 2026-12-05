@@ -1,0 +1,258 @@
+{
+ "open_points": [
+  {
+   "subject": "run_values store write API",
+   "kind": "contradictory dependency contract",
+   "text": "StoredValue M21 and value bytes are written by whichever module produces or receives the value — `flows` for constants, `functions` for trial values, `runs` for flow inputs and function outputs, `run_values` for the values a run derives for delivery (below, \"Delivering a value\"), `effects` for service outputs — always through `store.put_value_bytes`, which stores equal bytes once (A18 rule 4);",
+   "question": "Must `run_values` write a derived StoredValue through `store.put_value_bytes`, through `store.record_change`, or through one atomic store capability that explicitly includes both publishing the bytes and inserting the StoredValue record?",
+   "options": [
+    "Call `store.put_value_bytes` directly, then use a separate change call",
+    "Call only `store.record_change`, whose run-value variant publishes the bytes and inserts the record atomically",
+    "Make `store.put_value_bytes` an internal step of the `store.record_change` capability"
+   ],
+   "default_guess": "Define one typed `record_change` variant that atomically publishes/reuses the bytes and inserts/reuses the StoredValue; do not make two caller-visible store changes.",
+   "witness": {
+    "initial": "A mapped node has succeeded and its value list has not previously been stored.",
+    "events": [
+     "`runs` asks `run_values` to deliver the list to a downstream node.",
+     "`run_values` must persist the derived StoredValue before checking and passing it on."
+    ],
+    "outcomes": [
+     "The implementation calls `store.put_value_bytes`, following the statement that every StoredValue is written through that capability.",
+     "The implementation calls `store.record_change`, following the `run_values` Owns section and the Delivering a value passage."
+    ],
+    "observer": "The store transaction boundary, crash recovery, and import graph differ."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-list depth ceiling",
+   "kind": "missing owner/action",
+   "text": "measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)",
+   "question": "Which module checks `json_depth_max` for an assembled mapped list, through which capability, and at what point relative to the all-lists preflight and writes?",
+   "options": [
+    "`run_values.assemble_mapped_lists` checks both size and depth for every deliverable list",
+    "`canonical_values` checks depth when canonicalizing each list and `run_values` aggregates the results",
+    "`run_graph` separately checks depth after `run_values` checks size"
+   ],
+   "default_guess": "Have `run_values.assemble_mapped_lists` invoke `canonical_values.json_depth` and preflight both ceilings for every deliverable value list before any write or delivery.",
+   "witness": {
+    "initial": "Every element of a mapped node succeeds, and an assembled output list is within `stored_value_bytes_max` but nests deeper than `json_depth_max`.",
+    "events": [
+     "`run_graph` asks `run_values.assemble_mapped_lists` to build and measure the output.",
+     "The run is read or advanced."
+    ],
+    "outcomes": [
+     "Only the size named by the `run_values` and Delivering a value passages is checked, so the list is written and delivered.",
+     "The depth requirement in A13 rule 6 and A15 rule 4 is checked, so nothing is written or delivered and the mapped node is derived failed."
+    ],
+    "observer": "The downstream node or flow-output reader sees a value in one implementation and a failed run in the other."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "file lists from mapped nodes",
+   "kind": "undefined ceiling measure",
+   "text": "A list a mapped node delivers — to a node or a flow output — is delivered only within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1).",
+   "question": "Does this ceiling rule include a mapped file list; if so, what JSON text or canonical representation is measured for size and depth when the list consists of SpooledFile references rather than JSON values?",
+   "options": [
+    "Apply the two ceilings only to mapped value lists",
+    "Apply them to a canonical JSON representation of the file-list references",
+    "Apply them to the file contents or aggregate file bytes in addition to the spool ceilings"
+   ],
+   "default_guess": "Apply `stored_value_bytes_max` and `json_depth_max` only to mapped value lists; file bytes remain governed by the spool ceilings and file-list cardinality needs an explicit bound if one is required.",
+   "witness": {
+    "initial": "A mapped operation produces many small files; every individual file and the run total fit the spool ceilings, but the list has enough entries that a canonical reference array would exceed `stored_value_bytes_max`.",
+    "events": [
+     "All mapped elements succeed.",
+     "The file list is to be delivered to a downstream node."
+    ],
+    "outcomes": [
+     "The file list is delivered because only value lists have canonical JSON bytes and depth.",
+     "The node is derived failed because the generic phrase \"A list a mapped node delivers\" applies to the canonicalized file-reference list."
+    ],
+    "observer": "The downstream node either executes or becomes `upstream_failed`."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "map_over fit operation",
+   "kind": "ambiguous validation granularity",
+   "text": "`canonical_values.fit_port_value` against the receiving port — a list on a `map_over` port as a list, each element against that port, so an empty list fits (A13 rule 3)",
+   "question": "Does `deliver_input` call `fit_port_value` once with the whole list and special `map_over` semantics, or once per element; and what result identifies the individual element whose misfit must conclude only that element?",
+   "options": [
+    "Call once on the list and return indexed per-element fit results",
+    "Slice first and call `fit_port_value` separately for each element",
+    "Call once only to establish that all elements fit, then repeat validation during element delivery"
+   ],
+   "default_guess": "Slice in `run_values`, call `fit_port_value` once per element against the mapped port's element schema, and return indexed written-reference-or-misfit results; treat an empty list as an empty result set.",
+   "witness": {
+    "initial": "A three-element list reaches a mapped node and only element 1 violates the mapped port schema.",
+    "events": [
+     "`runs` hands the source list and receiving port to `run_values.deliver_input`.",
+     "Validation returns a failure."
+    ],
+    "outcomes": [
+     "A whole-list result concludes the receiving node or all elements `contract_violation`.",
+     "Indexed validation concludes only element 1 `contract_violation`, while elements 0 and 2 execute."
+    ],
+    "observer": "Trace readers and downstream dependants see different NodeExecutions and outputs."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-node conclusion after aggregate ceiling failure",
+   "kind": "contradiction",
+   "text": "It succeeded when every element succeeded, and its outputs are then lists in element order, each list of the highest class among its elements (A07); any failed element makes it failed for its dependants.",
+   "question": "When every element succeeded but a deliverable assembled list exceeds `stored_value_bytes_max` or `json_depth_max`, is the mapped node succeeded or failed, and what qualification must be added to the quoted success rule?",
+   "options": [
+    "Element success makes the node succeeded even when an aggregate cannot be delivered",
+    "The node succeeds only when every element succeeds and every deliverable aggregate passes both ceilings",
+    "The node is succeeded internally but separately treated as failed only for each oversized output"
+   ],
+   "default_guess": "Define node success as requiring both all elements to succeed and every deliverable aggregate to pass both ceilings; otherwise the node is failed for all dependants and run conclusion.",
+   "witness": {
+    "initial": "Every element of a mapped node succeeds, but one output list exceeds `stored_value_bytes_max`.",
+    "events": [
+     "The final element writes a `succeeded` NodeExecution.",
+     "The mapped outputs are assembled before delivery."
+    ],
+    "outcomes": [
+     "The quoted first sentence gives a succeeded mapped node because every element succeeded.",
+     "The later ceiling passage gives a failed mapped node, delivers none of its outputs, and ends a flow-output-only run `failed`."
+    ],
+    "observer": "The run reader and the node's dependants see incompatible conclusions."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "synthetic mapped-node failure state",
+   "kind": "unmodeled derived fact",
+   "text": "No record of the node states that failure: like the list, it is derived from the elements' records and those two ceilings, the same way by every reader of the trace (owner, 2026-10-05);",
+   "question": "What exact derived fact represents an aggregate-ceiling failure, which module returns it, and how do `run_graph.plan_run`, `runs.read_run`, restart recovery, dependency propagation, and the conclusion tables distinguish it from an ordinarily succeeded mapped node?",
+   "options": [
+    "`run_values.assemble_mapped_lists` returns a typed aggregate-ceiling failure consumed by `run_graph`",
+    "`run_graph` owns and recomputes a synthetic node conclusion directly",
+    "`runs` stores an additional failure marker outside NodeExecution"
+   ],
+   "default_guess": "Make `run_values.assemble_mapped_lists` return a typed, deterministic ceiling failure and make `run_graph` own the synthetic failed node conclusion; store no marker.",
+   "witness": {
+    "initial": "All element records are `succeeded`, but a delivered output list is over a ceiling.",
+    "events": [
+     "The process stops after the element records are committed and before any list is delivered.",
+     "Startup removes unnamed bytes and recovery calls `run_graph.plan_run`."
+    ],
+    "outcomes": [
+     "The trace-only status table reads all elements as successful and the node is treated as succeeded.",
+     "`run_graph` reassembles the list, receives the typed ceiling failure, and treats the node as failed."
+    ],
+    "observer": "After restart, dependants either execute or become `upstream_failed`."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped file-list reference and class",
+   "kind": "missing model owner",
+   "text": "A file list a mapped node produces is its elements' SpooledFiles in element order, each keeping its own record; the reference naming the list carries the list's class (A13 rule 6) and is derived from the elements' records like a value list (M21).",
+   "question": "What model or reference shape carries a file list's order and disclosure class, especially for an empty list, and which module owns constructing and serializing that reference into NodeExecution inputs and outputs?",
+   "options": [
+    "Add an explicit file-list reference model containing ordered SpooledFile facts and class",
+    "Extend each M23 file-port reference with list-level class metadata",
+    "Infer the class from member files and store special class metadata only for an empty list"
+   ],
+   "default_guess": "Define an explicit port-level file-list reference containing the ordered file facts and one disclosure class, including when the facts list is empty; let `run_values` construct it and `runs` place it in M23.",
+   "witness": {
+    "initial": "A mapped node over an empty list has a file output and receives another `personal_data` input.",
+    "events": [
+     "The node executes no element.",
+     "`runs` writes its one `succeeded` NodeExecution with the empty file output.",
+     "A downstream mapped node receives that empty list."
+    ],
+    "outcomes": [
+     "The empty file reference carries `personal_data`, so masking and execution-class calculation preserve the class.",
+     "The output is represented only as zero SpooledFile facts, so no stored fact carries its class and an implementation infers `open` or cannot compute the class."
+    ],
+    "observer": "An agent reading the trace and the downstream execution-class calculation see the difference."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-list references in receiving NodeExecutions",
+   "kind": "ambiguous durable reference",
+   "text": "No record of the mapped node names a non-empty list: its elements' NodeExecutions M23 are the durable facts it is derived from — its identity and its class, in element order — whenever it is delivered, after a restart too, so every delivery derives the same StoredValue and an equal one already written is named in its place.",
+   "question": "When the receiver is itself mapped, does each receiving element's NodeExecution name the whole list plus its `map_index`, or the derived element StoredValue only; consequently, which record, if any, names the aggregate StoredValue after delivery?",
+   "options": [
+    "Each element record names only its sliced element StoredValue; the aggregate may remain unnamed by a receiving record",
+    "Each element record names the aggregate StoredValue plus its index",
+    "A separate run or delivery record names the aggregate while element records name sliced values"
+   ],
+   "default_guess": "Have each element NodeExecution name the actual sliced StoredValue it received and allow the aggregate to be reconstructible and unnamed unless a non-mapped receiver or flow output names it; state that exception explicitly.",
+   "witness": {
+    "initial": "Mapped node A produces a non-empty value list consumed only as the `map_over` input of mapped node B.",
+    "events": [
+     "The aggregate list is written before delivery.",
+     "B executes every element and writes one NodeExecution per element."
+    ],
+    "outcomes": [
+     "B's records name only the individual element StoredValues, leaving no receiving record that names A's aggregate list.",
+     "B's records name A's aggregate list with indices, making the aggregate durably named but changing the stated M23 input representation."
+    ],
+    "observer": "Trace readers, reference accounting, and startup cleanup disagree about whether the aggregate is named."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "record_flow_output ownership",
+   "kind": "unclear ownership boundary",
+   "text": "record_flow_output",
+   "question": "Does this `run_values` capability merely create and validate the StoredValue reference for a flow output, or does it also mutate the Run M19 outputs and status that the text assigns to `runs`?",
+   "options": [
+    "It returns a written StoredValue reference and `runs` records it in M19",
+    "It performs the store change that updates the Run output itself",
+    "It only assembles bytes and `runs` performs all persistence"
+   ],
+   "default_guess": "Make it persist/reuse the derived StoredValue and return its reference; keep mutation of M19 outputs, status and waiting points exclusively in `runs`.",
+   "witness": {
+    "initial": "A mapped value list is delivered directly to a flow output.",
+    "events": [
+     "`run_graph` identifies the flow-output delivery.",
+     "The caller invokes `run_values.record_flow_output`."
+    ],
+    "outcomes": [
+     "`run_values` updates the Run record, sharing ownership of produced outputs with `runs`.",
+     "`run_values` returns the value reference and `runs` alone updates the Run record."
+    ],
+    "observer": "The module dependency graph and transaction API differ, and later code generators place the Run mutation in different modules."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "run_values check ordering",
+   "kind": "ambiguous order terminology",
+   "text": "measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4), writing each through `store.record_change` before it is checked or passed on",
+   "question": "Which checks occur before writing and which occur after writing, and does \"checked\" in the second clause exclude both ceiling checks or only mean the receiving-port fit check?",
+   "options": [
+    "All ceiling checks occur before any write; receiving-port fit occurs after the relevant value is written",
+    "Size occurs before writing but depth and fit occur afterward",
+    "Every check occurs after writing, despite the earlier all-lists preflight clause"
+   ],
+   "default_guess": "Preflight size and depth for all deliverable mapped lists before any write; then write each needed StoredValue; then perform only its receiving-port fit check before passing it on.",
+   "witness": {
+    "initial": "A mapped node has two deliverable lists: the first fits all limits, while the second exceeds a ceiling.",
+    "events": [
+     "The lists are processed in output-port order.",
+     "The first list reaches the persistence step."
+    ],
+    "outcomes": [
+     "The all-lists preflight detects the second failure, so neither list is written.",
+     "The implementation reads \"write-then-check\" broadly, writes the first list, and only later rejects the second."
+    ],
+    "observer": "Store inspection after the failed delivery finds a StoredValue in one implementation and none in the other."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"run_values store write API\",\"kind\":\"contradictory dependency contract\",\"text\":\"StoredValue M21 and value bytes are written by whichever module produces or receives the value — `flows` for constants, `functions` for trial values, `runs` for flow inputs and function outputs, `run_values` for the values a run derives for delivery (below, \\\"Delivering a value\\\"), `effects` for service outputs — always through `store.put_value_bytes`, which stores equal bytes once (A18 rule 4);\",\"question\":\"Must `run_values` write a derived StoredValue through `store.put_value_bytes`, through `store.record_change`, or through one atomic store capability that explicitly includes both publishing the bytes and inserting the StoredValue record?\",\"options\":[\"Call `store.put_value_bytes` directly, then use a separate change call\",\"Call only `store.record_change`, whose run-value variant publishes the bytes and inserts the record atomically\",\"Make `store.put_value_bytes` an internal step of the `store.record_change` capability\"],\"default_guess\":\"Define one typed `record_change` variant that atomically publishes/reuses the bytes and inserts/reuses the StoredValue; do not make two caller-visible store changes.\",\"witness\":{\"initial\":\"A mapped node has succeeded and its value list has not previously been stored.\",\"events\":[\"`runs` asks `run_values` to deliver the list to a downstream node.\",\"`run_values` must persist the derived StoredValue before checking and passing it on.\"],\"outcomes\":[\"The implementation calls `store.put_value_bytes`, following the statement that every StoredValue is written through that capability.\",\"The implementation calls `store.record_change`, following the `run_values` Owns section and the Delivering a value passage.\"],\"observer\":\"The store transaction boundary, crash recovery, and import graph differ.\"}},{\"subject\":\"mapped-list depth ceiling\",\"kind\":\"missing owner/action\",\"text\":\"measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)\",\"question\":\"Which module checks `json_depth_max` for an assembled mapped list, through which capability, and at what point relative to the all-lists preflight and writes?\",\"options\":[\"`run_values.assemble_mapped_lists` checks both size and depth for every deliverable list\",\"`canonical_values` checks depth when canonicalizing each list and `run_values` aggregates the results\",\"`run_graph` separately checks depth after `run_values` checks size\"],\"default_guess\":\"Have `run_values.assemble_mapped_lists` invoke `canonical_values.json_depth` and preflight both ceilings for every deliverable value list before any write or delivery.\",\"witness\":{\"initial\":\"Every element of a mapped node succeeds, and an assembled output list is within `stored_value_bytes_max` but nests deeper than `json_depth_max`.\",\"events\":[\"`run_graph` asks `run_values.assemble_mapped_lists` to build and measure the output.\",\"The run is read or advanced.\"],\"outcomes\":[\"Only the size named by the `run_values` and Delivering a value passages is checked, so the list is written and delivered.\",\"The depth requirement in A13 rule 6 and A15 rule 4 is checked, so nothing is written or delivered and the mapped node is derived failed.\"],\"observer\":\"The downstream node or flow-output reader sees a value in one implementation and a failed run in the other.\"}},{\"subject\":\"file lists from mapped nodes\",\"kind\":\"undefined ceiling measure\",\"text\":\"A list a mapped node delivers — to a node or a flow output — is delivered only within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1).\",\"question\":\"Does this ceiling rule include a mapped file list; if so, what JSON text or canonical representation is measured for size and depth when the list consists of SpooledFile references rather than JSON values?\",\"options\":[\"Apply the two ceilings only to mapped value lists\",\"Apply them to a canonical JSON representation of the file-list references\",\"Apply them to the file contents or aggregate file bytes in addition to the spool ceilings\"],\"default_guess\":\"Apply `stored_value_bytes_max` and `json_depth_max` only to mapped value lists; file bytes remain governed by the spool ceilings and file-list cardinality needs an explicit bound if one is required.\",\"witness\":{\"initial\":\"A mapped operation produces many small files; every individual file and the run total fit the spool ceilings, but the list has enough entries that a canonical reference array would exceed `stored_value_bytes_max`.\",\"events\":[\"All mapped elements succeed.\",\"The file list is to be delivered to a downstream node.\"],\"outcomes\":[\"The file list is delivered because only value lists have canonical JSON bytes and depth.\",\"The node is derived failed because the generic phrase \\\"A list a mapped node delivers\\\" applies to the canonicalized file-reference list.\"],\"observer\":\"The downstream node either executes or becomes `upstream_failed`.\"}},{\"subject\":\"map_over fit operation\",\"kind\":\"ambiguous validation granularity\",\"text\":\"`canonical_values.fit_port_value` against the receiving port — a list on a `map_over` port as a list, each element against that port, so an empty list fits (A13 rule 3)\",\"question\":\"Does `deliver_input` call `fit_port_value` once with the whole list and special `map_over` semantics, or once per element; and what result identifies the individual element whose misfit must conclude only that element?\",\"options\":[\"Call once on the list and return indexed per-element fit results\",\"Slice first and call `fit_port_value` separately for each element\",\"Call once only to establish that all elements fit, then repeat validation during element delivery\"],\"default_guess\":\"Slice in `run_values`, call `fit_port_value` once per element against the mapped port's element schema, and return indexed written-reference-or-misfit results; treat an empty list as an empty result set.\",\"witness\":{\"initial\":\"A three-element list reaches a mapped node and only element 1 violates the mapped port schema.\",\"events\":[\"`runs` hands the source list and receiving port to `run_values.deliver_input`.\",\"Validation returns a failure.\"],\"outcomes\":[\"A whole-list result concludes the receiving node or all elements `contract_violation`.\",\"Indexed validation concludes only element 1 `contract_violation`, while elements 0 and 2 execute.\"],\"observer\":\"Trace readers and downstream dependants see different NodeExecutions and outputs.\"}},{\"subject\":\"mapped-node conclusion after aggregate ceiling failure\",\"kind\":\"contradiction\",\"text\":\"It succeeded when every element succeeded, and its outputs are then lists in element order, each list of the highest class among its elements (A07); any failed element makes it failed for its dependants.\",\"question\":\"When every element succeeded but a deliverable assembled list exceeds `stored_value_bytes_max` or `json_depth_max`, is the mapped node succeeded or failed, and what qualification must be added to the quoted success rule?\",\"options\":[\"Element success makes the node succeeded even when an aggregate cannot be delivered\",\"The node succeeds only when every element succeeds and every deliverable aggregate passes both ceilings\",\"The node is succeeded internally but separately treated as failed only for each oversized output\"],\"default_guess\":\"Define node success as requiring both all elements to succeed and every deliverable aggregate to pass both ceilings; otherwise the node is failed for all dependants and run conclusion.\",\"witness\":{\"initial\":\"Every element of a mapped node succeeds, but one output list exceeds `stored_value_bytes_max`.\",\"events\":[\"The final element writes a `succeeded` NodeExecution.\",\"The mapped outputs are assembled before delivery.\"],\"outcomes\":[\"The quoted first sentence gives a succeeded mapped node because every element succeeded.\",\"The later ceiling passage gives a failed mapped node, delivers none of its outputs, and ends a flow-output-only run `failed`.\"],\"observer\":\"The run reader and the node's dependants see incompatible conclusions.\"}},{\"subject\":\"synthetic mapped-node failure state\",\"kind\":\"unmodeled derived fact\",\"text\":\"No record of the node states that failure: like the list, it is derived from the elements' records and those two ceilings, the same way by every reader of the trace (owner, 2026-10-05);\",\"question\":\"What exact derived fact represents an aggregate-ceiling failure, which module returns it, and how do `run_graph.plan_run`, `runs.read_run`, restart recovery, dependency propagation, and the conclusion tables distinguish it from an ordinarily succeeded mapped node?\",\"options\":[\"`run_values.assemble_mapped_lists` returns a typed aggregate-ceiling failure consumed by `run_graph`\",\"`run_graph` owns and recomputes a synthetic node conclusion directly\",\"`runs` stores an additional failure marker outside NodeExecution\"],\"default_guess\":\"Make `run_values.assemble_mapped_lists` return a typed, deterministic ceiling failure and make `run_graph` own the synthetic failed node conclusion; store no marker.\",\"witness\":{\"initial\":\"All element records are `succeeded`, but a delivered output list is over a ceiling.\",\"events\":[\"The process stops after the element records are committed and before any list is delivered.\",\"Startup removes unnamed bytes and recovery calls `run_graph.plan_run`.\"],\"outcomes\":[\"The trace-only status table reads all elements as successful and the node is treated as succeeded.\",\"`run_graph` reassembles the list, receives the typed ceiling failure, and treats the node as failed.\"],\"observer\":\"After restart, dependants either execute or become `upstream_failed`.\"}},{\"subject\":\"mapped file-list reference and class\",\"kind\":\"missing model owner\",\"text\":\"A file list a mapped node produces is its elements' SpooledFiles in element order, each keeping its own record; the reference naming the list carries the list's class (A13 rule 6) and is derived from the elements' records like a value list (M21).\",\"question\":\"What model or reference shape carries a file list's order and disclosure class, especially for an empty list, and which module owns constructing and serializing that reference into NodeExecution inputs and outputs?\",\"options\":[\"Add an explicit file-list reference model containing ordered SpooledFile facts and class\",\"Extend each M23 file-port reference with list-level class metadata\",\"Infer the class from member files and store special class metadata only for an empty list\"],\"default_guess\":\"Define an explicit port-level file-list reference containing the ordered file facts and one disclosure class, including when the facts list is empty; let `run_values` construct it and `runs` place it in M23.\",\"witness\":{\"initial\":\"A mapped node over an empty list has a file output and receives another `personal_data` input.\",\"events\":[\"The node executes no element.\",\"`runs` writes its one `succeeded` NodeExecution with the empty file output.\",\"A downstream mapped node receives that empty list.\"],\"outcomes\":[\"The empty file reference carries `personal_data`, so masking and execution-class calculation preserve the class.\",\"The output is represented only as zero SpooledFile facts, so no stored fact carries its class and an implementation infers `open` or cannot compute the class.\"],\"observer\":\"An agent reading the trace and the downstream execution-class calculation see the difference.\"}},{\"subject\":\"mapped-list references in receiving NodeExecutions\",\"kind\":\"ambiguous durable reference\",\"text\":\"No record of the mapped node names a non-empty list: its elements' NodeExecutions M23 are the durable facts it is derived from — its identity and its class, in element order — whenever it is delivered, after a restart too, so every delivery derives the same StoredValue and an equal one already written is named in its place.\",\"question\":\"When the receiver is itself mapped, does each receiving element's NodeExecution name the whole list plus its `map_index`, or the derived element StoredValue only; consequently, which record, if any, names the aggregate StoredValue after delivery?\",\"options\":[\"Each element record names only its sliced element StoredValue; the aggregate may remain unnamed by a receiving record\",\"Each element record names the aggregate StoredValue plus its index\",\"A separate run or delivery record names the aggregate while element records name sliced values\"],\"default_guess\":\"Have each element NodeExecution name the actual sliced StoredValue it received and allow the aggregate to be reconstructible and unnamed unless a non-mapped receiver or flow output names it; state that exception explicitly.\",\"witness\":{\"initial\":\"Mapped node A produces a non-empty value list consumed only as the `map_over` input of mapped node B.\",\"events\":[\"The aggregate list is written before delivery.\",\"B executes every element and writes one NodeExecution per element.\"],\"outcomes\":[\"B's records name only the individual element StoredValues, leaving no receiving record that names A's aggregate list.\",\"B's records name A's aggregate list with indices, making the aggregate durably named but changing the stated M23 input representation.\"],\"observer\":\"Trace readers, reference accounting, and startup cleanup disagree about whether the aggregate is named.\"}},{\"subject\":\"record_flow_output ownership\",\"kind\":\"unclear ownership boundary\",\"text\":\"record_flow_output\",\"question\":\"Does this `run_values` capability merely create and validate the StoredValue reference for a flow output, or does it also mutate the Run M19 outputs and status that the text assigns to `runs`?\",\"options\":[\"It returns a written StoredValue reference and `runs` records it in M19\",\"It performs the store change that updates the Run output itself\",\"It only assembles bytes and `runs` performs all persistence\"],\"default_guess\":\"Make it persist/reuse the derived StoredValue and return its reference; keep mutation of M19 outputs, status and waiting points exclusively in `runs`.\",\"witness\":{\"initial\":\"A mapped value list is delivered directly to a flow output.\",\"events\":[\"`run_graph` identifies the flow-output delivery.\",\"The caller invokes `run_values.record_flow_output`.\"],\"outcomes\":[\"`run_values` updates the Run record, sharing ownership of produced outputs with `runs`.\",\"`run_values` returns the value reference and `runs` alone updates the Run record.\"],\"observer\":\"The module dependency graph and transaction API differ, and later code generators place the Run mutation in different modules.\"}},{\"subject\":\"run_values check ordering\",\"kind\":\"ambiguous order terminology\",\"text\":\"measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4), writing each through `store.record_change` before it is checked or passed on\",\"question\":\"Which checks occur before writing and which occur after writing, and does \\\"checked\\\" in the second clause exclude both ceiling checks or only mean the receiving-port fit check?\",\"options\":[\"All ceiling checks occur before any write; receiving-port fit occurs after the relevant value is written\",\"Size occurs before writing but depth and fit occur afterward\",\"Every check occurs after writing, despite the earlier all-lists preflight clause\"],\"default_guess\":\"Preflight size and depth for all deliverable mapped lists before any write; then write each needed StoredValue; then perform only its receiving-port fit check before passing it on.\",\"witness\":{\"initial\":\"A mapped node has two deliverable lists: the first fits all limits, while the second exceeds a ceiling.\",\"events\":[\"The lists are processed in output-port order.\",\"The first list reaches the persistence step.\"],\"outcomes\":[\"The all-lists preflight detects the second failure, so neither list is written.\",\"The implementation reads \\\"write-then-check\\\" broadly, writes the first list, and only later rejects the second.\"],\"observer\":\"Store inspection after the failed delivery finds a StoredValue in one implementation and none in the other.\"}}]}",
+ "set_aside": []
+}

@@ -1,0 +1,85 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "public_op:run_values.assemble_mapped_lists",
+   "kind": "incompatible_result",
+   "text": "Every list built — a value list as the StoredValue of the canonical array of the elements' values, a file list as the reference to the elements' files — each of the highest class among its elements; or that one list exceeds `stored_value_bytes_max`.",
+   "question": "Must this operation instead report that a delivered value list exceeds either `stored_value_bytes_max` or `json_depth_max`, while never applying either ceiling to a file list, as A13 rule 6 and A20 rule 1 require?",
+   "options": [
+    "Return the built lists only when every delivered value list satisfies both ceilings; otherwise return one generic mapped-value-list ceiling failure.",
+    "Return distinct byte-ceiling and depth-ceiling failures so the caller can distinguish them, although both have the same required run consequence.",
+    "Keep the stated byte-only result, which would violate the required depth failure."
+   ],
+   "default_guess": "Return one generic mapped-value-list ceiling failure for either ceiling, because callers require the same consequence and do not branch on which ceiling failed.",
+   "witness": {
+    "initial": "A mapped node has three succeeded elements whose assembled JSON array is below `stored_value_bytes_max` but nests deeper than `json_depth_max`, and that output feeds a downstream node.",
+    "events": [
+     "module:run_graph asks module:run_values to assemble the delivered value list.",
+     "module:run_values evaluates the result promised by `assemble_mapped_lists`.",
+     "module:run_graph either delivers the returned list or fails the mapped node."
+    ],
+    "outcomes": [
+     "Under A13 rule 6 and A20 rule 1, the list is not delivered, the mapped node fails for its dependants, and the downstream node concludes `upstream_failed`.",
+     "Under the public operation's byte-only result, the list is returned and may be delivered because it does not exceed `stored_value_bytes_max`."
+    ],
+    "observer": "The caller reading the run answer and downstream trace."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "public_op:run_graph.plan_run",
+   "kind": "missing_required_behavior",
+   "text": "a mapped list over `stored_value_bytes_max` failing its node with no record",
+   "question": "Does `plan_run` apply the identical recordless mapped-node failure when a delivered value list exceeds `json_depth_max`, and derive that failure again on every read and restart?",
+   "options": [
+    "Treat either mapped value-list ceiling as the same recordless node failure and derive the same downstream and run outcomes.",
+    "Treat only the byte ceiling as a node failure, leaving depth failure to another module or allowing delivery.",
+    "Expose separate derived failure kinds while preserving the same required node, dependant and run outcomes."
+   ],
+   "default_guess": "Treat either ceiling as the same recordless mapped-node failure and rederive it from element records and the fixed ceilings.",
+   "witness": {
+    "initial": "All elements of a mapped node succeeded; its delivered value list is small enough in bytes but one level deeper than `json_depth_max`.",
+    "events": [
+     "module:run_graph derives the run after the elements conclude.",
+     "The kernel restarts and module:run_graph derives the same run again from its trace."
+    ],
+    "outcomes": [
+     "The required derivation fails the mapped node both times, delivers no list, and makes dependants `upstream_failed`.",
+     "A byte-only implementation considers the mapped node succeeded and makes its dependants ready."
+    ],
+    "observer": "module:runs and anyone reading the run or trace after the restart."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "public_op:run_values.deliver_input and public_op:canonical_values.fit_port_value",
+   "kind": "missing_boundary_protocol",
+   "text": "`canonical_values.fit_port_value` against the receiving port — a list on a `map_over` port as a list, each element against that port, so an empty list fits (A13 rule 3)",
+   "question": "Across this boundary, who supplies or derives the fact that the candidate is the source list for a `map_over` port, and does the call validate the list once with indexed element results or invoke ordinary port fitting separately for each element while treating an empty source list as fitting? The contract must ensure that only a misfitting element concludes `contract_violation` and that an empty list succeeds, without judging the whole list as one ordinary value of the `one` receiving port.",
+   "options": [
+    "`run_values` owns A13-9: it calls ordinary `fit_port_value` once per element, aggregates the indexed results, and declares an empty list fitting; exact contract shapes remain for State 6.",
+    "The caller supplies semantic `map_over` context and `fit_port_value` returns element-indexed fit results for the list; the exact signature remains for State 6.",
+    "`deliver_input` receives one element source at a time, while a separate list-level boundary validates emptiness and establishes the element set before those calls.",
+    "Pass only the Port and the whole list to the existing ordinary fit contract, which cannot distinguish mapped-list delivery from a legitimate array value for a `one` port."
+   ],
+   "default_guess": "`run_values` owns the list protocol: validate each element through ordinary `fit_port_value`, preserve its index, and define the empty list as fitting; State 6 chooses the exact representation.",
+   "witness": {
+    "initial": "A mapped source produces `[[1],[2]]`; the target node's `map_over` port is cardinality `one` with a schema for an array of integers, so each mapped element `[1]` and `[2]` fits that port.",
+    "events": [
+     "module:runs asks module:run_values to deliver the source to the target's `map_over` port.",
+     "The boundary receives the target Port and either the whole source list or its elements.",
+     "The fit result determines which target elements receive records or execute."
+    ],
+    "outcomes": [
+     "Element-wise map fitting accepts both elements, so target elements 0 and 1 execute with `[1]` and `[2]`.",
+     "Ordinary fitting of the whole `[[1],[2]]` against the `one` port's array-of-integers schema rejects it, so the receiving node or an unspecified element concludes `contract_violation`."
+    ],
+    "observer": "The run caller, through the target node's executions and final run result."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"public_op:run_values.assemble_mapped_lists\",\"kind\":\"incompatible_result\",\"text\":\"Every list built — a value list as the StoredValue of the canonical array of the elements' values, a file list as the reference to the elements' files — each of the highest class among its elements; or that one list exceeds `stored_value_bytes_max`.\",\"question\":\"Must this operation instead report that a delivered value list exceeds either `stored_value_bytes_max` or `json_depth_max`, while never applying either ceiling to a file list, as A13 rule 6 and A20 rule 1 require?\",\"options\":[\"Return the built lists only when every delivered value list satisfies both ceilings; otherwise return one generic mapped-value-list ceiling failure.\",\"Return distinct byte-ceiling and depth-ceiling failures so the caller can distinguish them, although both have the same required run consequence.\",\"Keep the stated byte-only result, which would violate the required depth failure.\"],\"default_guess\":\"Return one generic mapped-value-list ceiling failure for either ceiling, because callers require the same consequence and do not branch on which ceiling failed.\",\"witness\":{\"initial\":\"A mapped node has three succeeded elements whose assembled JSON array is below `stored_value_bytes_max` but nests deeper than `json_depth_max`, and that output feeds a downstream node.\",\"events\":[\"module:run_graph asks module:run_values to assemble the delivered value list.\",\"module:run_values evaluates the result promised by `assemble_mapped_lists`.\",\"module:run_graph either delivers the returned list or fails the mapped node.\"],\"outcomes\":[\"Under A13 rule 6 and A20 rule 1, the list is not delivered, the mapped node fails for its dependants, and the downstream node concludes `upstream_failed`.\",\"Under the public operation's byte-only result, the list is returned and may be delivered because it does not exceed `stored_value_bytes_max`.\"],\"observer\":\"The caller reading the run answer and downstream trace.\"}},{\"unit\":\"context\",\"subject\":\"public_op:run_graph.plan_run\",\"kind\":\"missing_required_behavior\",\"text\":\"a mapped list over `stored_value_bytes_max` failing its node with no record\",\"question\":\"Does `plan_run` apply the identical recordless mapped-node failure when a delivered value list exceeds `json_depth_max`, and derive that failure again on every read and restart?\",\"options\":[\"Treat either mapped value-list ceiling as the same recordless node failure and derive the same downstream and run outcomes.\",\"Treat only the byte ceiling as a node failure, leaving depth failure to another module or allowing delivery.\",\"Expose separate derived failure kinds while preserving the same required node, dependant and run outcomes.\"],\"default_guess\":\"Treat either ceiling as the same recordless mapped-node failure and rederive it from element records and the fixed ceilings.\",\"witness\":{\"initial\":\"All elements of a mapped node succeeded; its delivered value list is small enough in bytes but one level deeper than `json_depth_max`.\",\"events\":[\"module:run_graph derives the run after the elements conclude.\",\"The kernel restarts and module:run_graph derives the same run again from its trace.\"],\"outcomes\":[\"The required derivation fails the mapped node both times, delivers no list, and makes dependants `upstream_failed`.\",\"A byte-only implementation considers the mapped node succeeded and makes its dependants ready.\"],\"observer\":\"module:runs and anyone reading the run or trace after the restart.\"}},{\"unit\":\"context\",\"subject\":\"public_op:run_values.deliver_input and public_op:canonical_values.fit_port_value\",\"kind\":\"missing_boundary_protocol\",\"text\":\"`canonical_values.fit_port_value` against the receiving port — a list on a `map_over` port as a list, each element against that port, so an empty list fits (A13 rule 3)\",\"question\":\"Across this boundary, who supplies or derives the fact that the candidate is the source list for a `map_over` port, and does the call validate the list once with indexed element results or invoke ordinary port fitting separately for each element while treating an empty source list as fitting? The contract must ensure that only a misfitting element concludes `contract_violation` and that an empty list succeeds, without judging the whole list as one ordinary value of the `one` receiving port.\",\"options\":[\"`run_values` owns A13-9: it calls ordinary `fit_port_value` once per element, aggregates the indexed results, and declares an empty list fitting; exact contract shapes remain for State 6.\",\"The caller supplies semantic `map_over` context and `fit_port_value` returns element-indexed fit results for the list; the exact signature remains for State 6.\",\"`deliver_input` receives one element source at a time, while a separate list-level boundary validates emptiness and establishes the element set before those calls.\",\"Pass only the Port and the whole list to the existing ordinary fit contract, which cannot distinguish mapped-list delivery from a legitimate array value for a `one` port.\"],\"default_guess\":\"`run_values` owns the list protocol: validate each element through ordinary `fit_port_value`, preserve its index, and define the empty list as fitting; State 6 chooses the exact representation.\",\"witness\":{\"initial\":\"A mapped source produces `[[1],[2]]`; the target node's `map_over` port is cardinality `one` with a schema for an array of integers, so each mapped element `[1]` and `[2]` fits that port.\",\"events\":[\"module:runs asks module:run_values to deliver the source to the target's `map_over` port.\",\"The boundary receives the target Port and either the whole source list or its elements.\",\"The fit result determines which target elements receive records or execute.\"],\"outcomes\":[\"Element-wise map fitting accepts both elements, so target elements 0 and 1 execute with `[1]` and `[2]`.\",\"Ordinary fitting of the whole `[[1],[2]]` against the `one` port's array-of-integers schema rejects it, so the receiving node or an unspecified element concludes `contract_violation`.\"],\"observer\":\"The run caller, through the target node's executions and final run result.\"}}]}",
+ "set_aside": []
+}

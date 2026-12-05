@@ -447,9 +447,12 @@ records are the trace and the rest state.
    hands each source to `capability:run_values.deliver_input`, which writes
    what is not yet written — a list element, a mapped node's list — and then
    checks it against the target port with
-   `capability:canonical_values.fit_port_value`; a misfit concludes the
-   receiving element `contract_violation` (A13 rule 3). An empty list's
-   outputs come from `capability:run_values.empty_list_outputs`. `module:runs`
+   `capability:canonical_values.fit_port_value` — a list on a `map_over` port
+   as a list, each element against that port; a misfit concludes the
+   receiving element `contract_violation` (A13 rule 3). A mapped node over an
+   empty list executes nothing: the empty list fits as a list, the node's
+   other inputs are delivered and checked as always, and its outputs come
+   from `capability:run_values.empty_list_outputs` (A13 rule 6). `module:runs`
    reads the pinned implementation's code
    and bounds through `capability:functions.read_implementation`, the inputs'
    bytes through `capability:store.read_value_bytes`, and calls

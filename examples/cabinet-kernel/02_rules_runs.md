@@ -86,21 +86,14 @@ worker.
    validated against the source port when it is produced and against
    the target port before it enters a node; a violation concludes the producing
    node, or the receiving node, `contract_violation`, and the value is not
-   delivered. A receiving node concluded so did not run: its NodeExecution names
-   what it pinned as `executed`, the inputs it had, no outputs and no resources
-   used, and starts and ends at the time of the check. An element that does not
-      succeed keeps no output: its NodeExecution names none, a value it produced
-   is not stored, and the files its attempt spooled are discarded: no
-   SpooledFile record names them and nothing reads them. Their bytes are
-   removed at once only by a spool-ceiling refusal (A15 rule 3); after any
-   other failure they stay in the run's spool, counted toward
-   `spool_run_bytes_max`, until that spool is removed (A18 rule 4) or a later
-   write to the same position replaces them — a position being the run, node,
-   `map_index`, attempt number, port and list index, which only a retry of
-   the same attempt number writes again, after a restart left that attempt
-   without a record. Value bytes it published stay in the content-addressed area
-   unnamed, reused by equal bytes until the next start removes them (A18 rule
-   4); nothing reads either.
+   delivered. A list delivered to a node's `map_over` port fits that port when
+   every element fits it — an empty list always does — and each element enters
+   the node as that port's value, validated against it as it enters, so a
+   misfit concludes only that element; the list is never judged as one value
+   of the port. A receiving node concluded `contract_violation` did not run
+   (its record, A15 rule 2). An element that does not succeed delivers
+   nothing: no record names an output of it, and nothing it produced — a value
+   or a file — is read again (A15 rule 3).
 4. A guarded edge delivers only when its guard port's value equals its guard
    value. An input port that can no longer receive a value because every edge into
    it is disabled, or comes from a skipped node, makes its node `skipped_by_guard`
@@ -115,47 +108,30 @@ worker.
    input of which comes from a failed node, or from a node itself
    `upstream_failed`, concludes `upstream_failed` without executing; when both
    rule 4 and this rule apply, this rule wins.
-6. A mapped node over an empty list runs nothing, asks nothing and sends
-   nothing; it writes one NodeExecution `succeeded` — its first record, so number
-   1 by A11 rule 1 — with no `map_index`, `executed` naming what it pins and every output an empty list. A
-   `many` file port carries a list of files; inside the sandbox it is a list of
-   `bytes` (A03). A mapped node concludes only when every element has concluded. It succeeded
-   when every element succeeded, and its outputs are then lists in element order,
-      each list of the highest class among its elements (A07); an empty list
-   takes the highest class among the node's inputs — the list it mapped over
-   and every other input — as an execution of the node would have received
-   them (M21), so no class is lowered;
-   any failed element makes it failed for its dependants. A value list is one
-   StoredValue, the JSON array of the elements' values in element order, whose
-   `value_schema` is the array schema with the port's schema as `items`, as
-   for every value of a `many` port (M21),
-   written when the list is first delivered — never in an element's
-   own store change, which for an operation element is `effects'` — and
-   named, like any value, by the records that receive it; a list whose
-   canonical bytes exceed `stored_value_bytes_max`, or which nests deeper than
-   `json_depth_max` (A20 rule 1), is not written: the node is
-   then failed for its dependants, which conclude `upstream_failed` and write
-   that record (A15 rule 1), derived like the list from the elements'
-   records, which stay as they are (A15 rule 4). No record of the node states
-   that failure: like the list, it is derived from the elements' records and
-   those two ceilings, the same way by every reader of the trace (A15;
-   owner, 2026-10-05, as the advance_run note decides). By the same
-   derivation the node counts as failed when the run ends (rule 7), so a list
-   that feeds only a flow output ends the run `failed`. Only a list that is
-   delivered — to a node or a flow output — is measured; an output no edge
-   takes fails nothing. Every delivered list of a mapped node is measured
-   before any of them is delivered or written: when one exceeds the ceiling,
-   none is delivered, and the node fails as above. Mapping over a delivered list gives each element the
-   list's class; a file list is the
-   elements' SpooledFiles in element order, each keeping its own record, and
-   the reference naming it carries the list's class. A non-empty list has no
-   record of its own: the elements' NodeExecutions are its durable facts, and
-   the list — its StoredValue identity, its files, its class — is derived from
-   them in element order whenever it is delivered, after a restart too, and
-   then named by every record that receives it. An empty list is named, with
-   its class, by the one NodeExecution the node writes over an empty list. A port's
-   reference to values names exactly one StoredValue, a `many` value being one
-   JSON array.
+6. A mapped node concludes only when every element has concluded. It succeeded
+   when every element succeeded and no value list it delivers exceeds a
+   ceiling (below), and its outputs are then lists in element
+   order, each list of the highest class among its elements (A07); any failed
+   element makes it failed for its dependants. Mapping over a delivered list
+   gives each element the list's class. A mapped node over an empty list whose
+   other inputs fit (rule 3) executes nothing, asks nothing and sends nothing,
+   and concludes succeeded: every output is an empty list, of the highest class
+   among the node's inputs — the list it mapped over and every other input —,
+   so no class is lowered (A07); its one record is A15 rule 1's. A value
+   list a mapped node delivers — to a node or a flow output — is delivered only
+   within `stored_value_bytes_max` and `json_depth_max` (A20 rule 1); a file
+   list is not measured against them, each of its files having been measured
+   when it was spooled (A15 rule 3). Every delivered value list of a mapped
+   node is measured before any of its lists is delivered: when one exceeds a
+   ceiling, none is delivered, and the node is failed for its
+   dependants, which conclude `upstream_failed`, and counts as failed when the
+   run ends (rule 7), so a list that feeds only a flow output ends the run
+   `failed`; every element's record stays as it is (A15 rule 4). Only a value
+   list that is delivered is measured; an output no edge takes fails nothing. A
+   delivered list is the same list — the same elements in element order, of
+   the same class — whenever it is delivered, after a restart too; a record
+   that receives it whole names it, and an element of a mapped node that
+   receives one element of it names that element (M21, M22).
 7. An element's conclusion is its NodeExecution's status, except that an
    `outcome_unknown` record the owner resolved concludes as A11 rule 3 says —
    succeeded, or failed with `applied_outputs_unknown` — and one not yet resolved
@@ -215,6 +191,14 @@ A13-8: edge.disabled <-> source_concluded_succeeded AND guard_present AND guard_
        edge.undecided <-> NOT source_concluded_succeeded
 ```
 
+```text
+A13-9: fits(list, map_over_port) <-> for_all element IN list: fits(element, map_over_port)
+
+A13-10: mapped_over(empty_list) AND other_inputs_fit
+        -> executes_nothing AND concluded_succeeded
+           AND for_all output: value(output) = [] AND class(output) = max(class(node_inputs))
+```
+
 ### Required tests
 
 1. A13-2, A13-3: Two ready nodes `b` and `a` execute `a` first, every time.
@@ -253,6 +237,26 @@ A13-8: edge.disabled <-> source_concluded_succeeded AND guard_present AND guard_
     output `not_produced`, while the skipped source leaves it
     `skipped_by_guard` by rule 7.
     [witness: verification:kernel_a13_edge_delivery_exhaustive]
+11. A13-9, A13-10: A flow maps a function node with a value output and a
+    file output over an empty flow input list, alone and again with two
+    further `personal_data` inputs fed from one flow input. The mapped node
+    executes nothing, the run ends `succeeded` with one NodeExecution
+    `succeeded` for the node and no `map_index`, and every output is the
+    empty list: the value output reaches a flow output as `[]`, the file
+    output names no file and a downstream node receives it as an empty list;
+    both are of class `open` alone and `personal_data` with the further
+    inputs. A list of two integers over the same flow runs two elements, each
+    receiving one integer.
+    [witness: verification:kernel_a13_empty_mapped_list_succeeds]
+12. A13-7: In two runs, three elements of a mapped node each produce a value
+    within every ceiling, while the value list they make exceeds only
+    `stored_value_bytes_max` in the first run, nesting well within
+    `json_depth_max`, and only `json_depth_max` in the second, nesting one
+    level deeper while its bytes stay far below `stored_value_bytes_max`. In each run every element's record is
+    `succeeded`, the list is not delivered, the node that takes it concludes
+    `upstream_failed`, the flow output behind it is not produced, and the run
+    ends `failed`.
+    [witness: verification:kernel_a13_value_list_ceiling_fails_node]
 
 ### Consequence
 
@@ -388,20 +392,39 @@ spool, files only as fixtures beyond a run.
 2. A record names what executed by identity — the implementation or the binding —
    and its inputs and outputs by `value_id` or spooled-file facts. It holds no
    value, no file, no credential, no header value and no text beyond
-   `failure_detail_bytes_max`.
+   `failure_detail_bytes_max`. A node that concludes without executing what it
+   pinned still names it as `executed`, with the inputs it had and no resources
+   used: a receiving node refusing a misfit input (A13 rule 3) names no
+   outputs; a mapped node over an empty list (A13 rule 6) names its empty
+   lists as outputs. Either record starts and ends at one instant, the time of
+   its conclusion, read once from the kernel clock (A19).
 3. A file produced during a run is written to that run's spool below the data
    directory (A18), with its digest and size, and read from there by the next node.
    A spooled file above `spool_file_bytes_max`, or a run whose spooled files
    together exceed `spool_run_bytes_max`, concludes the producing element
    `resource_exhausted` (for an operation, A09's `contract_violation`); only the
    files of that attempt are discarded, and files spooled earlier in the run
-   stay.
+   stay. The files of an attempt that does not succeed are discarded: no
+   SpooledFile record names them and nothing reads them. Their bytes are
+   removed at once only by a spool-ceiling refusal; after any other failure
+   they stay in the run's spool, counted toward `spool_run_bytes_max`, until
+   that spool is removed (A18 rule 4) or a later write to the same position
+   replaces them — a position being the run, node, `map_index`, attempt
+   number, port and list index (M22), which only a retry of the same attempt
+   number writes again, after a restart left that attempt without a record.
+   Value bytes such an attempt published stay in the content-addressed area
+   unnamed, reused by equal bytes until the next start removes them (A18 rule
+   4); nothing reads either.
 4. A value a node produces — a function output or a service output — above
    `stored_value_bytes_max` is checked only after the execution or the response
    has otherwise succeeded, so A03's `resource_exhausted` for `output_bytes` wins
    when both hold; it concludes the element `contract_violation` with detail
-   `value_too_large`; a mapped node's value list above it fails the node for
-   its dependants without changing any element's record (A13 rule 6); a constant or a trial value above it is refused when
+   `value_too_large`; a mapped node's delivered value list above it fails the
+   node for its dependants without changing any element's record (A13 rule 6),
+   and so does a delivered one nesting deeper than `json_depth_max` (A20 rule 1). No record of
+   the node states that failure: like the list, it is derived from the
+   elements' records and those two ceilings, the same way by every reader of
+   the trace (owner, 2026-10-05); a constant or a trial value above it is refused when
    authored, by the surface's request bound (A16 rule 4) before any check of
    composition or of the trial case; a flow input above it refuses the start (A12).
 5. Capturing a failed execution into a trial corpus (M06) is allowed only for

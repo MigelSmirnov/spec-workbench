@@ -1,0 +1,160 @@
+{
+ "open_points": [
+  {
+   "subject": "map_over list fit and element delivery",
+   "kind": "contradictory_delivery_semantics",
+   "text": "A list delivered to a node's `map_over` port fits that port when every element fits it — an empty list always does — and each element enters the node as that port's value, validated against it as it enters, so a misfit concludes only that element; the list is never judged as one value of the port.",
+   "question": "If one element misfits, is the list rejected because it does not fit, or is the list accepted as the mapping container while only that element concludes `contract_violation` and the other elements execute?",
+   "options": [
+    "Reject the entire list and execute no elements.",
+    "Accept the mapping container, execute fitting elements, and record only each misfitting element `contract_violation`.",
+    "Create a node-level failure in addition to the per-element conclusions."
+   ],
+   "default_guess": "Accept the mapping container, execute fitting elements, and record each misfitting element `contract_violation`.",
+   "witness": {
+    "initial": "A mapped function has a `map_over` integer input and receives `[1, \"x\"]`.",
+    "events": [
+     "`runs` asks `run_values` to deliver the list to the mapped node.",
+     "The fit relation evaluates the two elements."
+    ],
+    "outcomes": [
+     "Because `fits(list, map_over_port)` is false, no element executes and the receiving node is concluded `contract_violation`.",
+     "Element 0 receives `1` and executes; element 1 alone concludes `contract_violation` for `\"x\"`."
+    ],
+    "observer": "The trace reader sees either no successful element execution or one successful element execution."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped-list depth ceiling",
+   "kind": "missing_owner",
+   "text": "measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)",
+   "question": "Which module measures a mapped list against `json_depth_max`, and at what point relative to writing and delivery?",
+   "options": [
+    "`run_values` measures both `stored_value_bytes_max` and `json_depth_max` before any list is written or delivered.",
+    "`canonical_values` performs the depth check when constructing canonical bytes, with `run_values` interpreting the result.",
+    "`run_graph` performs the depth check while deriving the mapped node's conclusion."
+   ],
+   "default_guess": "`run_values` measures both ceilings before any mapped list is written or delivered, using `canonical_values.json_depth`.",
+   "witness": {
+    "initial": "A mapped node's element outputs are individually within all limits, but their assembled JSON array nests deeper than `json_depth_max`.",
+    "events": [
+     "`run_graph` requests assembly of the mapped outputs.",
+     "`run_values` measures only the byte size named by its ownership text."
+    ],
+    "outcomes": [
+     "The list is delivered because no named module applies the depth ceiling.",
+     "The list is rejected before writing or delivery and the mapped node is derived failed."
+    ],
+    "observer": "A downstream node or flow-output reader either receives the list or sees the run fail."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "empty mapped output persistence",
+   "kind": "two_possible_writers",
+   "text": "The empty list of a mapped node over an empty list is built by `run_values.empty_list_outputs` and written by `runs` with the node's one NodeExecution (A13 rule 6).",
+   "question": "Does `runs` or `run_values` own writing the empty-list StoredValue and its bytes, and must that write share the NodeExecution transaction?",
+   "options": [
+    "`run_values` writes the StoredValue and returns its reference; `runs` later writes the NodeExecution.",
+    "`run_values` returns an unwritten value draft and `runs` writes the StoredValue and NodeExecution atomically.",
+    "`runs` asks `run_values` to add both the StoredValue and NodeExecution through a single store change."
+   ],
+   "default_guess": "`run_values` returns a fully formed unwritten value draft, and `runs` writes it atomically with the empty-map NodeExecution.",
+   "witness": {
+    "initial": "A mapped node receives an empty list and has one value output.",
+    "events": [
+     "`run_values.empty_list_outputs` constructs the empty output.",
+     "A store failure occurs between the possible StoredValue write and the NodeExecution write."
+    ],
+    "outcomes": [
+     "An unreferenced durable StoredValue remains because `run_values` wrote it first.",
+     "No StoredValue remains because `runs` writes it in the same transaction as the NodeExecution."
+    ],
+    "observer": "A store inspector or recovery pass sees either an orphan StoredValue or no change."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "non-empty mapped list reference",
+   "kind": "unrepresentable_receipt",
+   "text": "It is written when it is first delivered — to a node's input or to a flow output; a list no edge takes is never written —, never in an element's own store change, which for an operation element is `effects'`, and named, like any value, by the records that receive it.",
+   "question": "When a non-empty list is delivered to a mapped node, which record names the list StoredValue, given that the mapped node has no node-level NodeExecution and each element's NodeExecution receives and names an individual element value?",
+   "options": [
+    "Each element NodeExecution names both the whole list and its own element.",
+    "The Run record or another delivery record names the whole list.",
+    "No record names the whole list when its only consumer is a mapped node; only the derived element StoredValues are written.",
+    "The list is not written for a mapped-node delivery unless it also reaches a flow output or non-mapped `many` input."
+   ],
+   "default_guess": "Introduce an explicit durable list reference on the run or delivery state; element NodeExecutions continue to name only their individual inputs.",
+   "witness": {
+    "initial": "A mapped producer emits `[10, 20]`, and its only outgoing edge feeds another node's `map_over` port.",
+    "events": [
+     "The downstream mapped node receives the produced list.",
+     "Its two elements execute and write NodeExecutions naming scalar inputs `10` and `20`."
+    ],
+    "outcomes": [
+     "The whole-list StoredValue is written but no record names it.",
+     "A record not specified by the texts names the whole-list StoredValue."
+    ],
+    "observer": "A trace reader attempting to reconstruct which stored list was delivered cannot obtain the same answer from the specified records."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "file-list reference and class",
+   "kind": "missing_model",
+   "text": "A file list a mapped node produces is its elements' SpooledFiles in element order, each keeping its own record; the reference naming the list carries the list's class (A13 rule 6) and is derived from the elements' records like a value list (M21).",
+   "question": "What is the model and serialized shape of the reference that names a file list and carries its class, especially for an empty list with no SpooledFile from which to derive that class?",
+   "options": [
+    "Add a distinct file-list reference model containing ordered SpooledFile keys and `disclosure_class`.",
+    "Extend each NodeExecution port reference to contain an ordered SpooledFile list plus a list-level class.",
+    "Derive the class from element SpooledFiles for non-empty lists and add a special empty-list field to NodeExecution.",
+    "Represent an empty file list as a StoredValue even though run files otherwise are never StoredValues."
+   ],
+   "default_guess": "Extend the NodeExecution port-reference union with an ordered SpooledFile-list reference carrying an explicit `disclosure_class`.",
+   "witness": {
+    "initial": "A mapped function over an empty list has a `many` file output and receives an additional `personal_data` input.",
+    "events": [
+     "The node executes no elements.",
+     "Its one NodeExecution must name the empty file output with class `personal_data`."
+    ],
+    "outcomes": [
+     "The output is an empty SpooledFile list with no place to retain its class.",
+     "An implementation invents a list-reference object carrying `personal_data`."
+    ],
+    "observer": "An agent reading the trace is either correctly masked under A07 or sees an unclassified empty file output."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "deliver_input result for mapped inputs",
+   "kind": "underspecified_contract",
+   "text": "the signature returns a written reference or a misfit, so no caller can pass on an unchecked value or read an unwritten one",
+   "question": "For a `map_over` list, does `deliver_input` run once for the list or once per element, and what exact result represents several written element references and zero or more element-specific misfits?",
+   "options": [
+    "One call for the whole list returns an ordered result per element.",
+    "One call per element returns one reference or one misfit.",
+    "One call writes the whole-list reference, followed by separate calls that write and validate each element reference."
+   ],
+   "default_guess": "Use one call per element after a separate whole-list preflight; each call returns that element's written reference or misfit.",
+   "unit": "?"
+  },
+  {
+   "subject": "store capability used for derived values",
+   "kind": "unclear_dependency_call",
+   "text": "writing each through `store.record_change` before it is checked or passed on",
+   "question": "Must `run_values` call `store.record_change`, `store.put_value_bytes`, or both to persist a derived StoredValue, and which call owns the transaction containing its record and bytes?",
+   "options": [
+    "`record_change` internally publishes bytes and inserts the StoredValue; `run_values` calls only it.",
+    "`run_values` calls `put_value_bytes` first and then `record_change`, leaving possible unnamed bytes if the second call fails.",
+    "A State 5 typed change replaces both generic capabilities and atomically publishes the bytes and record."
+   ],
+   "default_guess": "Define a typed `record_change` operation that atomically publishes the bytes and inserts the StoredValue; treat `put_value_bytes` as an internal step of that store operation.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"map_over list fit and element delivery\",\"kind\":\"contradictory_delivery_semantics\",\"text\":\"A list delivered to a node's `map_over` port fits that port when every element fits it — an empty list always does — and each element enters the node as that port's value, validated against it as it enters, so a misfit concludes only that element; the list is never judged as one value of the port.\",\"question\":\"If one element misfits, is the list rejected because it does not fit, or is the list accepted as the mapping container while only that element concludes `contract_violation` and the other elements execute?\",\"options\":[\"Reject the entire list and execute no elements.\",\"Accept the mapping container, execute fitting elements, and record only each misfitting element `contract_violation`.\",\"Create a node-level failure in addition to the per-element conclusions.\"],\"default_guess\":\"Accept the mapping container, execute fitting elements, and record each misfitting element `contract_violation`.\",\"witness\":{\"initial\":\"A mapped function has a `map_over` integer input and receives `[1, \\\"x\\\"]`.\",\"events\":[\"`runs` asks `run_values` to deliver the list to the mapped node.\",\"The fit relation evaluates the two elements.\"],\"outcomes\":[\"Because `fits(list, map_over_port)` is false, no element executes and the receiving node is concluded `contract_violation`.\",\"Element 0 receives `1` and executes; element 1 alone concludes `contract_violation` for `\\\"x\\\"`.\"],\"observer\":\"The trace reader sees either no successful element execution or one successful element execution.\"}},{\"subject\":\"mapped-list depth ceiling\",\"kind\":\"missing_owner\",\"text\":\"measuring every delivered list of a mapped node against `stored_value_bytes_max` before any of them is written or delivered (A15 rule 4)\",\"question\":\"Which module measures a mapped list against `json_depth_max`, and at what point relative to writing and delivery?\",\"options\":[\"`run_values` measures both `stored_value_bytes_max` and `json_depth_max` before any list is written or delivered.\",\"`canonical_values` performs the depth check when constructing canonical bytes, with `run_values` interpreting the result.\",\"`run_graph` performs the depth check while deriving the mapped node's conclusion.\"],\"default_guess\":\"`run_values` measures both ceilings before any mapped list is written or delivered, using `canonical_values.json_depth`.\",\"witness\":{\"initial\":\"A mapped node's element outputs are individually within all limits, but their assembled JSON array nests deeper than `json_depth_max`.\",\"events\":[\"`run_graph` requests assembly of the mapped outputs.\",\"`run_values` measures only the byte size named by its ownership text.\"],\"outcomes\":[\"The list is delivered because no named module applies the depth ceiling.\",\"The list is rejected before writing or delivery and the mapped node is derived failed.\"],\"observer\":\"A downstream node or flow-output reader either receives the list or sees the run fail.\"}},{\"subject\":\"empty mapped output persistence\",\"kind\":\"two_possible_writers\",\"text\":\"The empty list of a mapped node over an empty list is built by `run_values.empty_list_outputs` and written by `runs` with the node's one NodeExecution (A13 rule 6).\",\"question\":\"Does `runs` or `run_values` own writing the empty-list StoredValue and its bytes, and must that write share the NodeExecution transaction?\",\"options\":[\"`run_values` writes the StoredValue and returns its reference; `runs` later writes the NodeExecution.\",\"`run_values` returns an unwritten value draft and `runs` writes the StoredValue and NodeExecution atomically.\",\"`runs` asks `run_values` to add both the StoredValue and NodeExecution through a single store change.\"],\"default_guess\":\"`run_values` returns a fully formed unwritten value draft, and `runs` writes it atomically with the empty-map NodeExecution.\",\"witness\":{\"initial\":\"A mapped node receives an empty list and has one value output.\",\"events\":[\"`run_values.empty_list_outputs` constructs the empty output.\",\"A store failure occurs between the possible StoredValue write and the NodeExecution write.\"],\"outcomes\":[\"An unreferenced durable StoredValue remains because `run_values` wrote it first.\",\"No StoredValue remains because `runs` writes it in the same transaction as the NodeExecution.\"],\"observer\":\"A store inspector or recovery pass sees either an orphan StoredValue or no change.\"}},{\"subject\":\"non-empty mapped list reference\",\"kind\":\"unrepresentable_receipt\",\"text\":\"It is written when it is first delivered — to a node's input or to a flow output; a list no edge takes is never written —, never in an element's own store change, which for an operation element is `effects'`, and named, like any value, by the records that receive it.\",\"question\":\"When a non-empty list is delivered to a mapped node, which record names the list StoredValue, given that the mapped node has no node-level NodeExecution and each element's NodeExecution receives and names an individual element value?\",\"options\":[\"Each element NodeExecution names both the whole list and its own element.\",\"The Run record or another delivery record names the whole list.\",\"No record names the whole list when its only consumer is a mapped node; only the derived element StoredValues are written.\",\"The list is not written for a mapped-node delivery unless it also reaches a flow output or non-mapped `many` input.\"],\"default_guess\":\"Introduce an explicit durable list reference on the run or delivery state; element NodeExecutions continue to name only their individual inputs.\",\"witness\":{\"initial\":\"A mapped producer emits `[10, 20]`, and its only outgoing edge feeds another node's `map_over` port.\",\"events\":[\"The downstream mapped node receives the produced list.\",\"Its two elements execute and write NodeExecutions naming scalar inputs `10` and `20`.\"],\"outcomes\":[\"The whole-list StoredValue is written but no record names it.\",\"A record not specified by the texts names the whole-list StoredValue.\"],\"observer\":\"A trace reader attempting to reconstruct which stored list was delivered cannot obtain the same answer from the specified records.\"}},{\"subject\":\"file-list reference and class\",\"kind\":\"missing_model\",\"text\":\"A file list a mapped node produces is its elements' SpooledFiles in element order, each keeping its own record; the reference naming the list carries the list's class (A13 rule 6) and is derived from the elements' records like a value list (M21).\",\"question\":\"What is the model and serialized shape of the reference that names a file list and carries its class, especially for an empty list with no SpooledFile from which to derive that class?\",\"options\":[\"Add a distinct file-list reference model containing ordered SpooledFile keys and `disclosure_class`.\",\"Extend each NodeExecution port reference to contain an ordered SpooledFile list plus a list-level class.\",\"Derive the class from element SpooledFiles for non-empty lists and add a special empty-list field to NodeExecution.\",\"Represent an empty file list as a StoredValue even though run files otherwise are never StoredValues.\"],\"default_guess\":\"Extend the NodeExecution port-reference union with an ordered SpooledFile-list reference carrying an explicit `disclosure_class`.\",\"witness\":{\"initial\":\"A mapped function over an empty list has a `many` file output and receives an additional `personal_data` input.\",\"events\":[\"The node executes no elements.\",\"Its one NodeExecution must name the empty file output with class `personal_data`.\"],\"outcomes\":[\"The output is an empty SpooledFile list with no place to retain its class.\",\"An implementation invents a list-reference object carrying `personal_data`.\"],\"observer\":\"An agent reading the trace is either correctly masked under A07 or sees an unclassified empty file output.\"}},{\"subject\":\"deliver_input result for mapped inputs\",\"kind\":\"underspecified_contract\",\"text\":\"the signature returns a written reference or a misfit, so no caller can pass on an unchecked value or read an unwritten one\",\"question\":\"For a `map_over` list, does `deliver_input` run once for the list or once per element, and what exact result represents several written element references and zero or more element-specific misfits?\",\"options\":[\"One call for the whole list returns an ordered result per element.\",\"One call per element returns one reference or one misfit.\",\"One call writes the whole-list reference, followed by separate calls that write and validate each element reference.\"],\"default_guess\":\"Use one call per element after a separate whole-list preflight; each call returns that element's written reference or misfit.\"},{\"subject\":\"store capability used for derived values\",\"kind\":\"unclear_dependency_call\",\"text\":\"writing each through `store.record_change` before it is checked or passed on\",\"question\":\"Must `run_values` call `store.record_change`, `store.put_value_bytes`, or both to persist a derived StoredValue, and which call owns the transaction containing its record and bytes?\",\"options\":[\"`record_change` internally publishes bytes and inserts the StoredValue; `run_values` calls only it.\",\"`run_values` calls `put_value_bytes` first and then `record_change`, leaving possible unnamed bytes if the second call fails.\",\"A State 5 typed change replaces both generic capabilities and atomically publishes the bytes and record.\"],\"default_guess\":\"Define a typed `record_change` operation that atomically publishes the bytes and inserts the StoredValue; treat `put_value_bytes` as an internal step of that store operation.\"}]}",
+ "set_aside": []
+}
