@@ -321,6 +321,10 @@ symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused
 6. No module other than the store module opens the database or opens, names or
    passes a transaction.
    [witness: verification:kernel_a18_store_module_sole_transaction_owner]
+7. A spooled file no record names, left by an execution whose record the store
+   refused, is replaced at its position when recovery executes the element
+   again; once a record names it, a later start leaves it unchanged.
+   [witness: verification:kernel_a18_unnamed_spool_file_replaced_named_kept]
 
 ### Consequence
 

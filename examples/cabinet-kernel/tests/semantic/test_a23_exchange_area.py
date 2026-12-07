@@ -17,15 +17,16 @@ Fixture surface used here:
 - ``issue_contract_version``, ``add_trial_case``, ``submit_implementation``,
   ``try_implementation``, ``read_slot`` and ``read_contract_version``, as in
   the A03 witnesses;
-- ``sandbox_executions()`` (``exchange_directory`` of each execution) and
-  ``host_scratch_directory()``;
+- ``sandbox_executions()`` (``exchange_directory`` and
+  ``exchange_area_entries`` of each execution) and ``host_scratch_directory()``;
 - ``restart()``, ``stop()``, ``KernelStopped``;
 - ``exchange_area``: the exchange area's path below the data directory
   (``STORE_EXCHANGE_AREA_DIRECTORY``), written by a test only while the
   kernel is stopped;
 - ``kill_during_sandbox_execution(nth)`` and the handle it returns;
-- ``faults.unremovable_exchange_entry(name)`` and
-  ``faults.environment_setup_fails(nth)``.
+- ``faults.unremovable_exchange_entry(name)``,
+  ``faults.environment_setup_fails(nth)`` and ``faults.place_entry(relative_path,
+  content=None)``.
 """
 
 import json
@@ -144,10 +145,11 @@ def test_kernel_death_leaves_no_environment_process(semantic_runtime):
 def test_start_removes_exchange_leftovers(semantic_runtime):
     """[witness: verification:kernel_a23_start_removes_exchange_leftovers]
 
-    A23 Required test 2: A directory, a file and a symbolic link to a file
-    outside the data directory, placed in the exchange area while the kernel
-    is stopped, are gone once the kernel accepts requests; the link's target
-    stays.
+    A23 Required test 2: A directory, a file, a named pipe and a symbolic link
+    to a file outside the data directory, placed in the exchange area while
+    the kernel is stopped, are gone once the kernel accepts requests; the
+    link's target stays, and a file and a directory placed beside the area in
+    the data directory are unchanged.
     """
     # Something in the store outside the exchange area, to see it kept.
     cv = _function(semantic_runtime, "a23_leftovers")
@@ -161,6 +163,12 @@ def test_start_removes_exchange_leftovers(semantic_runtime):
     (kept_directory / "inner.txt").write_text("kept too\n", encoding="utf-8")
 
     area = semantic_runtime.exchange_area
+    # Beside the area, in the data directory: outside the area, so the start
+    # leaves them as they are (A18 rule 4: nothing else is removed).
+    beside_file = semantic_runtime.faults.place_entry("a23-beside.txt", b"beside\n")
+    beside_directory = semantic_runtime.faults.place_entry("a23-beside-directory")
+    (beside_directory / "inner.txt").write_bytes(b"beside too\n")
+    assert beside_file.parent == area.parent == beside_directory.parent
     left_directory = area / "left-directory"
     left_directory.mkdir()
     (left_directory / "file.txt").write_text("left\n", encoding="utf-8")
@@ -183,6 +191,9 @@ def test_start_removes_exchange_leftovers(semantic_runtime):
     assert target.read_text(encoding="utf-8") == "kept\n"
     assert _entries(kept_directory) == ["inner.txt"]
     assert (kept_directory / "inner.txt").read_text(encoding="utf-8") == "kept too\n"
+    assert beside_file.read_bytes() == b"beside\n"
+    assert _entries(beside_directory) == ["inner.txt"]
+    assert (beside_directory / "inner.txt").read_bytes() == b"beside too\n"
     # A23 rule 3: the removal touches nothing outside the area — the store
     # still holds what it held.
     assert semantic_runtime.read_contract_version(cv).contract_version_id == cv
@@ -227,7 +238,8 @@ def test_concluded_execution_leaves_no_directory(semantic_runtime):
     confirmed — a `crashed` one whose environment could not be set up
     included (A03 rule 5) — its exchange directory no longer exists while the
     kernel goes on accepting requests, and while no execution is in progress
-    the exchange area holds no exchange directory the kernel made.
+    the exchange area holds no exchange directory the kernel made; while one
+    is in progress the area holds only that execution's exchange directory.
     """
     cv = _function(semantic_runtime, "a23_concluded")
     # Counted from here: the start probe's execution (A03 rule 8) is before.
@@ -250,6 +262,11 @@ def test_concluded_execution_leaves_no_directory(semantic_runtime):
     for observed in executions:
         # A23 rule 1: the exchange directory was made in the exchange area.
         assert os.path.dirname(observed.exchange_directory) == area
+        # While it ran, the area held that directory and nothing else: the
+        # execution before it left none behind.
+        assert observed.exchange_area_entries == [
+            os.path.basename(observed.exchange_directory)
+        ]
         # A03 rule 7, A23: a concluded execution leaves no directory.
         assert not os.path.lexists(observed.exchange_directory)
 

@@ -490,6 +490,10 @@ file_outlives_run -> captured_as_fixture
    the mapped node's own, and one per skipped and per `upstream_failed` node; an
    owner's resolution of an unknown outcome adds none.
    [witness: verification:kernel_a15_one_record_per_conclusion]
+7. A function execution whose NodeExecution the store refused leaves no record
+   and stops the kernel; recovery executes the element again, and its record
+   carries attempt number 1, as if the unrecorded execution had never been.
+   [witness: verification:kernel_a15_unrecorded_execution_runs_again]
 
 ### Consequence
 
