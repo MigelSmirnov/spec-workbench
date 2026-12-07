@@ -1,0 +1,141 @@
+{
+ "open_points": [
+  {
+   "subject": "A23 outside-area safety guarantee",
+   "kind": "invariant_test_gap",
+   "text": "this removal touches nothing outside that area",
+   "question": "What must the Required tests show to establish that startup cleanup changes nothing outside the exchange area, beyond preserving the one symbolic-link target named by test 2?",
+   "options": [
+    "Show that the link target and independent files, directories and metadata outside the exchange area remain unchanged.",
+    "Require only the symbolic-link-target check already stated in test 2."
+   ],
+   "default_guess": "Add an explicit test with independent outside sentinels and require all of them to remain unchanged.",
+   "witness": {
+    "initial": "The stopped kernel has cleanup entries in the exchange area, a symbolic link there to one outside file, and a separate outside directory and file not reachable through that link.",
+    "events": [
+     "The kernel performs the next-start exchange-area cleanup.",
+     "The required A23 checks are run."
+    ],
+    "outcomes": [
+     "The checks assert that both the link target and the independent outside objects remain unchanged.",
+     "The checks assert only that the link target remains, leaving the broader outside-area guarantee untested."
+    ],
+    "observer": "The factory check and an owner whose unrelated outside object is modified by a faulty cleanup."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "INV-A23-1 ownership of exchange directories during active execution",
+   "kind": "invariant_test_gap",
+   "text": "while the kernel accepts requests, every exchange directory it made in that area belongs to an execution in progress",
+   "question": "Which Required tests item must show the ownership relation while an execution is actually in progress, rather than only showing that no kernel-made exchange directory remains when the kernel is idle?",
+   "options": [
+    "During an active execution, assert that every kernel-made exchange directory belongs to a currently executing attempt and that no pooled or stray directory exists.",
+    "Treat the idle-area assertion in test 4 as sufficient evidence for the entire ownership clause."
+   ],
+   "default_guess": "Add an active-execution case that asserts the directory-to-execution relation.",
+   "witness": {
+    "initial": "The kernel accepts requests and has no execution in progress.",
+    "events": [
+     "The kernel creates an unused exchange directory as a pool.",
+     "A real execution starts and receives a different exchange directory.",
+     "The real execution ends; the kernel removes both directories before becoming idle."
+    ],
+    "outcomes": [
+     "A test of the invariant during the real execution fails because the pooled directory belongs to no execution in progress.",
+     "The stated idle-only portion of test 4 passes because both directories are gone when no execution remains."
+    ],
+    "observer": "The invariant check author and the owner inspecting transient exchange-area contents."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 cleanup across mounted filesystem entries",
+   "kind": "boundary_semantics",
+   "text": "The next start removes everything left in the exchange area, entries of any kind, before the start check of A03 rule 8, and this removal touches nothing outside that area",
+   "question": "If a mount or bind mount appears below the exchange-area path, are its mounted contents inside the area and removable, or outside content that cleanup must never touch; and must startup refuse instead?",
+   "options": [
+    "Treat every filesystem boundary below the exchange area as outside content: do not traverse it, remove the mount entry only when safely possible, and otherwise refuse startup naming it.",
+    "Treat lexical descendants as inside the exchange area and remove mounted contents recursively.",
+    "Declare mounted entries invalid and always refuse startup without altering either the mount or its contents."
+   ],
+   "default_guess": "Never traverse a filesystem boundary; preserve its contents and refuse startup if the entry cannot be removed safely.",
+   "witness": {
+    "initial": "While the kernel is stopped, a host directory containing a file is bind-mounted at a directory below the exchange area.",
+    "events": [
+     "The kernel starts and applies A23 cleanup.",
+     "Cleanup encounters the mounted directory."
+    ],
+    "outcomes": [
+     "The kernel preserves the mounted file and refuses startup or safely removes only the mount entry.",
+     "The kernel traverses the lexical descendant and deletes the mounted file as part of removing everything in the exchange area."
+    ],
+    "observer": "The host owner whose mounted file either survives or is deleted."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 failed-start path result shape",
+   "kind": "later_layer_choice",
+   "text": "the reason of its failed start names that entry by its full path",
+   "question": "In what exact result or failure field does the full path appear, and what path representation does that field use?",
+   "options": [
+    "A dedicated absolute-path field in a typed failed-start result.",
+    "A structured failure-detail object containing an absolute path.",
+    "A rendered absolute path embedded in the human-readable reason."
+   ],
+   "default_guess": "Use a dedicated typed absolute-path field in addition to the readable reason.",
+   "decision_owner": "state6_exact_contracts",
+   "consequences": [
+    "A dedicated field lets callers identify the entry without parsing prose.",
+    "A structured detail is extensible but makes the failure contract larger.",
+    "Embedding the path only in prose couples callers and checks to message formatting."
+   ],
+   "requirement": "the reason of its failed start names that entry by its full path",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 safe cleanup procedure",
+   "kind": "later_layer_choice",
+   "text": "a symbolic link left there is removed as a link and never followed, so its target stays",
+   "question": "Which hidden cleanup procedure will enforce the no-follow and outside-area guarantees while recursively removing exchange-area entries?",
+   "options": [
+    "Descriptor-relative traversal anchored at an already opened exchange-area directory, rejecting filesystem-boundary changes.",
+    "A recursive deletion facility configured and verified not to follow symbolic links.",
+    "A platform-specific sandbox cleanup primitive with the same guarantees."
+   ],
+   "default_guess": "Use descriptor-relative traversal anchored at the exchange-area directory.",
+   "decision_owner": "generation",
+   "consequences": [
+    "Descriptor-relative traversal best resists path replacement races but requires more platform-specific code.",
+    "A library routine is simpler but must have verified link and race semantics.",
+    "A platform primitive can provide stronger containment but increases deployment coupling."
+   ],
+   "requirement": "this removal touches nothing outside that area: a symbolic link left there is removed as a link and never followed, so its target stays",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 delivery of the failed-start reason",
+   "kind": "later_layer_choice",
+   "text": "so that the owner can find it on the host",
+   "question": "Through which deployment-visible channel does the owner receive the failed-start reason when the kernel never starts its request surface?",
+   "options": [
+    "Process stderr captured by the service manager or container runtime.",
+    "A structured service-manager startup failure or status record.",
+    "A protected host log or diagnostic file."
+   ],
+   "default_guess": "Emit it on stderr for capture by the service manager, with access restricted to the host owner.",
+   "decision_owner": "deploy",
+   "consequences": [
+    "Stderr is portable but depends on correct service-manager capture and access control.",
+    "Structured service status improves automation but is supervisor-specific.",
+    "A diagnostic file is directly inspectable but introduces lifecycle, permission and stale-file concerns."
+   ],
+   "requirement": "the reason of its failed start names that entry by its full path, so that the owner can find it on the host",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A23 outside-area safety guarantee\",\"kind\":\"invariant_test_gap\",\"text\":\"this removal touches nothing outside that area\",\"question\":\"What must the Required tests show to establish that startup cleanup changes nothing outside the exchange area, beyond preserving the one symbolic-link target named by test 2?\",\"options\":[\"Show that the link target and independent files, directories and metadata outside the exchange area remain unchanged.\",\"Require only the symbolic-link-target check already stated in test 2.\"],\"default_guess\":\"Add an explicit test with independent outside sentinels and require all of them to remain unchanged.\",\"witness\":{\"initial\":\"The stopped kernel has cleanup entries in the exchange area, a symbolic link there to one outside file, and a separate outside directory and file not reachable through that link.\",\"events\":[\"The kernel performs the next-start exchange-area cleanup.\",\"The required A23 checks are run.\"],\"outcomes\":[\"The checks assert that both the link target and the independent outside objects remain unchanged.\",\"The checks assert only that the link target remains, leaving the broader outside-area guarantee untested.\"],\"observer\":\"The factory check and an owner whose unrelated outside object is modified by a faulty cleanup.\"}},{\"subject\":\"INV-A23-1 ownership of exchange directories during active execution\",\"kind\":\"invariant_test_gap\",\"text\":\"while the kernel accepts requests, every exchange directory it made in that area belongs to an execution in progress\",\"question\":\"Which Required tests item must show the ownership relation while an execution is actually in progress, rather than only showing that no kernel-made exchange directory remains when the kernel is idle?\",\"options\":[\"During an active execution, assert that every kernel-made exchange directory belongs to a currently executing attempt and that no pooled or stray directory exists.\",\"Treat the idle-area assertion in test 4 as sufficient evidence for the entire ownership clause.\"],\"default_guess\":\"Add an active-execution case that asserts the directory-to-execution relation.\",\"witness\":{\"initial\":\"The kernel accepts requests and has no execution in progress.\",\"events\":[\"The kernel creates an unused exchange directory as a pool.\",\"A real execution starts and receives a different exchange directory.\",\"The real execution ends; the kernel removes both directories before becoming idle.\"],\"outcomes\":[\"A test of the invariant during the real execution fails because the pooled directory belongs to no execution in progress.\",\"The stated idle-only portion of test 4 passes because both directories are gone when no execution remains.\"],\"observer\":\"The invariant check author and the owner inspecting transient exchange-area contents.\"}},{\"subject\":\"A23 cleanup across mounted filesystem entries\",\"kind\":\"boundary_semantics\",\"text\":\"The next start removes everything left in the exchange area, entries of any kind, before the start check of A03 rule 8, and this removal touches nothing outside that area\",\"question\":\"If a mount or bind mount appears below the exchange-area path, are its mounted contents inside the area and removable, or outside content that cleanup must never touch; and must startup refuse instead?\",\"options\":[\"Treat every filesystem boundary below the exchange area as outside content: do not traverse it, remove the mount entry only when safely possible, and otherwise refuse startup naming it.\",\"Treat lexical descendants as inside the exchange area and remove mounted contents recursively.\",\"Declare mounted entries invalid and always refuse startup without altering either the mount or its contents.\"],\"default_guess\":\"Never traverse a filesystem boundary; preserve its contents and refuse startup if the entry cannot be removed safely.\",\"witness\":{\"initial\":\"While the kernel is stopped, a host directory containing a file is bind-mounted at a directory below the exchange area.\",\"events\":[\"The kernel starts and applies A23 cleanup.\",\"Cleanup encounters the mounted directory.\"],\"outcomes\":[\"The kernel preserves the mounted file and refuses startup or safely removes only the mount entry.\",\"The kernel traverses the lexical descendant and deletes the mounted file as part of removing everything in the exchange area.\"],\"observer\":\"The host owner whose mounted file either survives or is deleted.\"}},{\"subject\":\"A23 failed-start path result shape\",\"kind\":\"later_layer_choice\",\"text\":\"the reason of its failed start names that entry by its full path\",\"question\":\"In what exact result or failure field does the full path appear, and what path representation does that field use?\",\"options\":[\"A dedicated absolute-path field in a typed failed-start result.\",\"A structured failure-detail object containing an absolute path.\",\"A rendered absolute path embedded in the human-readable reason.\"],\"default_guess\":\"Use a dedicated typed absolute-path field in addition to the readable reason.\",\"decision_owner\":\"state6_exact_contracts\",\"consequences\":[\"A dedicated field lets callers identify the entry without parsing prose.\",\"A structured detail is extensible but makes the failure contract larger.\",\"Embedding the path only in prose couples callers and checks to message formatting.\"],\"requirement\":\"the reason of its failed start names that entry by its full path\"},{\"subject\":\"A23 safe cleanup procedure\",\"kind\":\"later_layer_choice\",\"text\":\"a symbolic link left there is removed as a link and never followed, so its target stays\",\"question\":\"Which hidden cleanup procedure will enforce the no-follow and outside-area guarantees while recursively removing exchange-area entries?\",\"options\":[\"Descriptor-relative traversal anchored at an already opened exchange-area directory, rejecting filesystem-boundary changes.\",\"A recursive deletion facility configured and verified not to follow symbolic links.\",\"A platform-specific sandbox cleanup primitive with the same guarantees.\"],\"default_guess\":\"Use descriptor-relative traversal anchored at the exchange-area directory.\",\"decision_owner\":\"generation\",\"consequences\":[\"Descriptor-relative traversal best resists path replacement races but requires more platform-specific code.\",\"A library routine is simpler but must have verified link and race semantics.\",\"A platform primitive can provide stronger containment but increases deployment coupling.\"],\"requirement\":\"this removal touches nothing outside that area: a symbolic link left there is removed as a link and never followed, so its target stays\"},{\"subject\":\"A23 delivery of the failed-start reason\",\"kind\":\"later_layer_choice\",\"text\":\"so that the owner can find it on the host\",\"question\":\"Through which deployment-visible channel does the owner receive the failed-start reason when the kernel never starts its request surface?\",\"options\":[\"Process stderr captured by the service manager or container runtime.\",\"A structured service-manager startup failure or status record.\",\"A protected host log or diagnostic file.\"],\"default_guess\":\"Emit it on stderr for capture by the service manager, with access restricted to the host owner.\",\"decision_owner\":\"deploy\",\"consequences\":[\"Stderr is portable but depends on correct service-manager capture and access control.\",\"Structured service status improves automation but is supervisor-specific.\",\"A diagnostic file is directly inspectable but introduces lifecycle, permission and stale-file concerns.\"],\"requirement\":\"the reason of its failed start names that entry by its full path, so that the owner can find it on the host\"}]}",
+ "set_aside": []
+}

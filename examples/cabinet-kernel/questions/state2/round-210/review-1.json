@@ -1,0 +1,128 @@
+{
+ "open_points": [
+  {
+   "subject": "A23/A18 classification of a symbolic link occupying the exchange-area path",
+   "kind": "boundary ambiguity",
+   "text": "A link in the exchange area does not stop the start, as a link elsewhere in the data directory does (A18 rule 2)",
+   "question": "If the exchange-area entry itself is a symbolic link, is it inside the exchange area and removed without following it, or outside the area and therefore a reason to refuse startup?",
+   "options": [
+    "Refuse startup because the link is not inside the directory it replaces.",
+    "Remove the link itself without following it, recreate the exchange area, and continue startup."
+   ],
+   "default_guess": "Refuse startup and report the full path of the exchange-area link.",
+   "witness": {
+    "initial": "The configured data directory contains an exchange-area pathname that is a symbolic link to a directory outside the data directory.",
+    "events": [
+     "The owner starts the kernel.",
+     "The kernel classifies the symbolic link before cleaning the exchange area."
+    ],
+    "outcomes": [
+     "The link counts as outside the exchange area, so startup is refused and its external target is untouched.",
+     "The link counts as the exchange-area entry, so it is unlinked without being followed, a real exchange directory is created, and startup succeeds."
+    ],
+    "observer": "The owner sees either a failed start or a running kernel."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 failed-start reason for a nested cleanup failure",
+   "kind": "refusal target ambiguity",
+   "text": "When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path",
+   "question": "When failure to remove a nested entry consequently makes its ancestor directory unremovable too, which entry must the reason name: the original failing entry, the ancestor whose removal finally failed, or every implicated entry?",
+   "options": [
+    "Name the deepest entry whose removal first failed.",
+    "Name the ancestor directory that remains and prevents completion.",
+    "Name every implicated entry, including the first failure and remaining ancestors."
+   ],
+   "default_guess": "Name the deepest entry whose removal first failed.",
+   "witness": {
+    "initial": "The exchange area contains /data/exchange/run-17/locked-input; removing locked-input fails, after which removing run-17 also fails because it is not empty.",
+    "events": [
+     "The owner starts the kernel.",
+     "The kernel tries to remove locked-input and receives a removal error.",
+     "The kernel then cannot remove run-17 and refuses startup."
+    ],
+    "outcomes": [
+     "The failed-start reason names /data/exchange/run-17/locked-input by its full path.",
+     "The failed-start reason names /data/exchange/run-17 by its full path."
+    ],
+    "observer": "The owner sees different paths and investigates a different filesystem entry."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 INV-A23-1 successful-start cleanup coverage",
+   "kind": "invariant test underspecified",
+   "text": "A directory, a file and a symbolic link to a file outside the data directory, placed in the exchange area while the kernel is stopped, are gone once the kernel accepts requests; the link's target stays.",
+   "question": "What must the Required tests show for the invariant that no entry left in the exchange area survives a successful start, given that the test names only a directory, regular file and symbolic link while the rule requires removal of entries of any kind?",
+   "options": [
+    "Those three entry kinds are the complete required evidence.",
+    "The test must also cover every other entry kind the supported host can contain there.",
+    "The invariant must be narrowed to the three named entry kinds."
+   ],
+   "default_guess": "Require coverage of every filesystem entry kind that the supported deployment can place in the exchange area, while preserving the rule that entries of any kind are removed.",
+   "witness": {
+    "initial": "While the kernel is stopped, the exchange area contains a FIFO in addition to the three entry kinds named by the test.",
+    "events": [
+     "The owner starts the kernel.",
+     "The cleanup handles the directory, regular file and symbolic link correctly but leaves the FIFO.",
+     "The kernel begins accepting requests."
+    ],
+    "outcomes": [
+     "The implementation passes the stated Required test because all three named entry kinds are gone.",
+     "The implementation fails INV-A23-1 because an entry from the earlier kernel state survived the successful start."
+    ],
+    "observer": "A factory check or the owner inspecting the exchange area sees the disagreement."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 symbolic-link refusal invariant",
+   "kind": "invariant test underspecified",
+   "text": "A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.",
+   "question": "What must be shown for the changed invariant covering every symbolic link inside the data directory but outside the exchange area, when the Required test exercises only the value area?",
+   "options": [
+    "A value-area link is sufficient evidence for every outside-exchange location.",
+    "Required tests must cover each materially distinct outside-exchange location, including the run spool and top-level store entries.",
+    "The invariant must be narrowed to the value area."
+   ],
+   "default_guess": "Add required evidence for each materially distinct outside-exchange location while retaining the broad refusal invariant.",
+   "witness": {
+    "initial": "The implementation refuses symbolic links in the value area but permits one in the run spool.",
+    "events": [
+     "A symbolic link is placed in the run spool while the kernel is stopped.",
+     "The owner starts the kernel."
+    ],
+    "outcomes": [
+     "Startup succeeds because the only required symbolic-link test concerns the value area.",
+     "Startup is refused because the formal invariant covers the run spool as an outside-exchange part of the data directory."
+    ],
+    "observer": "The owner sees either a successful or refused start."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 failed-start result contract",
+   "kind": "later-layer contract choice",
+   "text": "the reason of its failed start names that entry by its full path, so that the owner can find it on the host",
+   "question": "How must the failed-start result expose the required full path to its caller?",
+   "options": [
+    "A dedicated structured path field.",
+    "A stable reason code plus the path in a separate detail object.",
+    "Human-readable reason text containing the path."
+   ],
+   "default_guess": "Use a stable reason code and a dedicated structured path field.",
+   "decision_owner": "State 5",
+   "consequences": [
+    "A dedicated field lets callers display or inspect the path without parsing text.",
+    "A reason code plus detail preserves machine dispatch and extensible failure information.",
+    "Text alone is simplest but makes reliable extraction and localization harder."
+   ],
+   "requirement": "the reason of its failed start names that entry by its full path, so that the owner can find it on the host",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A23/A18 classification of a symbolic link occupying the exchange-area path\",\"kind\":\"boundary ambiguity\",\"text\":\"A link in the exchange area does not stop the start, as a link elsewhere in the data directory does (A18 rule 2)\",\"question\":\"If the exchange-area entry itself is a symbolic link, is it inside the exchange area and removed without following it, or outside the area and therefore a reason to refuse startup?\",\"options\":[\"Refuse startup because the link is not inside the directory it replaces.\",\"Remove the link itself without following it, recreate the exchange area, and continue startup.\"],\"default_guess\":\"Refuse startup and report the full path of the exchange-area link.\",\"witness\":{\"initial\":\"The configured data directory contains an exchange-area pathname that is a symbolic link to a directory outside the data directory.\",\"events\":[\"The owner starts the kernel.\",\"The kernel classifies the symbolic link before cleaning the exchange area.\"],\"outcomes\":[\"The link counts as outside the exchange area, so startup is refused and its external target is untouched.\",\"The link counts as the exchange-area entry, so it is unlinked without being followed, a real exchange directory is created, and startup succeeds.\"],\"observer\":\"The owner sees either a failed start or a running kernel.\"}},{\"subject\":\"A23 failed-start reason for a nested cleanup failure\",\"kind\":\"refusal target ambiguity\",\"text\":\"When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path\",\"question\":\"When failure to remove a nested entry consequently makes its ancestor directory unremovable too, which entry must the reason name: the original failing entry, the ancestor whose removal finally failed, or every implicated entry?\",\"options\":[\"Name the deepest entry whose removal first failed.\",\"Name the ancestor directory that remains and prevents completion.\",\"Name every implicated entry, including the first failure and remaining ancestors.\"],\"default_guess\":\"Name the deepest entry whose removal first failed.\",\"witness\":{\"initial\":\"The exchange area contains /data/exchange/run-17/locked-input; removing locked-input fails, after which removing run-17 also fails because it is not empty.\",\"events\":[\"The owner starts the kernel.\",\"The kernel tries to remove locked-input and receives a removal error.\",\"The kernel then cannot remove run-17 and refuses startup.\"],\"outcomes\":[\"The failed-start reason names /data/exchange/run-17/locked-input by its full path.\",\"The failed-start reason names /data/exchange/run-17 by its full path.\"],\"observer\":\"The owner sees different paths and investigates a different filesystem entry.\"}},{\"subject\":\"A23 INV-A23-1 successful-start cleanup coverage\",\"kind\":\"invariant test underspecified\",\"text\":\"A directory, a file and a symbolic link to a file outside the data directory, placed in the exchange area while the kernel is stopped, are gone once the kernel accepts requests; the link's target stays.\",\"question\":\"What must the Required tests show for the invariant that no entry left in the exchange area survives a successful start, given that the test names only a directory, regular file and symbolic link while the rule requires removal of entries of any kind?\",\"options\":[\"Those three entry kinds are the complete required evidence.\",\"The test must also cover every other entry kind the supported host can contain there.\",\"The invariant must be narrowed to the three named entry kinds.\"],\"default_guess\":\"Require coverage of every filesystem entry kind that the supported deployment can place in the exchange area, while preserving the rule that entries of any kind are removed.\",\"witness\":{\"initial\":\"While the kernel is stopped, the exchange area contains a FIFO in addition to the three entry kinds named by the test.\",\"events\":[\"The owner starts the kernel.\",\"The cleanup handles the directory, regular file and symbolic link correctly but leaves the FIFO.\",\"The kernel begins accepting requests.\"],\"outcomes\":[\"The implementation passes the stated Required test because all three named entry kinds are gone.\",\"The implementation fails INV-A23-1 because an entry from the earlier kernel state survived the successful start.\"],\"observer\":\"A factory check or the owner inspecting the exchange area sees the disagreement.\"}},{\"subject\":\"A18 symbolic-link refusal invariant\",\"kind\":\"invariant test underspecified\",\"text\":\"A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.\",\"question\":\"What must be shown for the changed invariant covering every symbolic link inside the data directory but outside the exchange area, when the Required test exercises only the value area?\",\"options\":[\"A value-area link is sufficient evidence for every outside-exchange location.\",\"Required tests must cover each materially distinct outside-exchange location, including the run spool and top-level store entries.\",\"The invariant must be narrowed to the value area.\"],\"default_guess\":\"Add required evidence for each materially distinct outside-exchange location while retaining the broad refusal invariant.\",\"witness\":{\"initial\":\"The implementation refuses symbolic links in the value area but permits one in the run spool.\",\"events\":[\"A symbolic link is placed in the run spool while the kernel is stopped.\",\"The owner starts the kernel.\"],\"outcomes\":[\"Startup succeeds because the only required symbolic-link test concerns the value area.\",\"Startup is refused because the formal invariant covers the run spool as an outside-exchange part of the data directory.\"],\"observer\":\"The owner sees either a successful or refused start.\"}},{\"subject\":\"A23 failed-start result contract\",\"kind\":\"later-layer contract choice\",\"text\":\"the reason of its failed start names that entry by its full path, so that the owner can find it on the host\",\"question\":\"How must the failed-start result expose the required full path to its caller?\",\"options\":[\"A dedicated structured path field.\",\"A stable reason code plus the path in a separate detail object.\",\"Human-readable reason text containing the path.\"],\"default_guess\":\"Use a stable reason code and a dedicated structured path field.\",\"decision_owner\":\"State 5\",\"consequences\":[\"A dedicated field lets callers display or inspect the path without parsing text.\",\"A reason code plus detail preserves machine dispatch and extensible failure information.\",\"Text alone is simplest but makes reliable extraction and localization harder.\"],\"requirement\":\"the reason of its failed start names that entry by its full path, so that the owner can find it on the host\"}]}",
+ "set_aside": []
+}
