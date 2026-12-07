@@ -130,11 +130,11 @@ digest_mismatch -> operation_failed(binding_stale) AND nothing_sent
    the store is not the answer. A proposal failing a check of rule 5 is refused
    whatever its port order.
    [witness: verification:kernel_a08_proposal_ports_out_of_name_order]
-9. A binding whose port carries one count bound — `minLength`, `maxLength`,
-   `minItems` or `maxItems` — given as `1`, and one giving it as `1.0`, are
-   proposed and accepted, and a service answer at the bound succeeds while one
-   outside it fails; the same bound given as `1.5` is refused at proposal and
-   no binding is recorded.
+9. For each count bound — `minLength`, `maxLength`, `minItems` and `maxItems`
+   — on an output port, a binding giving it as `1` and one giving it as `1.0`
+   are proposed and accepted; a service answer at the bound lets the run
+   succeed and one outside it fails the run. Given as `1.5` the bound is
+   refused at proposal and no binding is recorded.
    [witness: verification:kernel_a08_binding_schema_count_bound]
 
 ### Consequence

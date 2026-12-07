@@ -1,0 +1,154 @@
+{
+ "open_points": [
+  {
+   "subject": "A02 run admission for a schema-invalid input",
+   "kind": "missing required result",
+   "text": "At a run's start an input that fits its port's supported schema is accepted, and one that does not fit it is refused.",
+   "question": "When a run input does not fit its schema, is the start rejected without creating a Run or trace records, or is a durable refused run created?",
+   "options": [
+    "Reject the start and record no Run or related records.",
+    "Create a Run whose final status records the refusal.",
+    "Record some audit evidence but no Run."
+   ],
+   "default_guess": "Reject the start atomically and record no Run or related records.",
+   "witness": {
+    "initial": "A proven active flow has one input port, and the submitted value does not fit that port's schema.",
+    "events": [
+     "An owner or agent requests `run a flow` with the invalid input.",
+     "The kernel performs the run-start schema check."
+    ],
+    "outcomes": [
+     "The request is refused and no Run exists.",
+     "A durable Run or refusal record exists for the rejected start."
+    ],
+    "observer": "The caller listing runs or trace records after the refusal."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A02 supported JSON Schema subset",
+   "kind": "later-layer product choice",
+   "text": "Contracts whose port schemas use the supported subset — nested `properties`, `items`, `enum`, `const` and the scalar bounds — are issued; a schema that is not a JSON object, uses a keyword outside the subset or gives a keyword a value of the wrong form is refused.",
+   "question": "What is the complete keyword set called “the supported subset,” what are the named scalar bounds, and what validation and applicability semantics do these keywords have?",
+   "options": [
+    "Adopt a specified JSON Schema dialect's semantics for an explicitly enumerated subset.",
+    "Define custom semantics for the listed keywords and explicitly enumerate every additional scalar bound.",
+    "Permit the keywords only with selected schema types and refuse otherwise-applicable but type-inapplicable combinations."
+   ],
+   "default_guess": "Use an explicitly enumerated subset with standard JSON Schema semantics and refuse malformed keyword values.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "The accepted schema language and the values accepted at trial and run time follow the selected dialect.",
+    "Custom semantics require every keyword's validation, nesting and numeric rules to be stated independently.",
+    "Applicability restrictions change whether schemas such as `minLength` on a non-string type are issued or refused."
+   ],
+   "requirement": "every `value_schema` is within the supported schema subset (State 6)",
+   "unit": "?"
+  },
+  {
+   "subject": "A16 filtered pagination termination",
+   "kind": "ambiguous result",
+   "text": "Listing flow versions filtered by one `flow_id`, over two pages with versions of another flow interleaved in the store, returns that flow's versions newest first, each exactly once, and the continuation token runs out after the last.",
+   "question": "If the page containing the last matching version is full, must that page omit the continuation token, or may it return a token that produces one final empty page without a token?",
+   "options": [
+    "Look ahead through older records and omit the token on the page containing the last match.",
+    "Return a token whenever the page is full; the next request may return an empty terminal page.",
+    "Return a token only when at least one older matching record is already known to exist."
+   ],
+   "default_guess": "Omit the token on the page containing the last matching version.",
+   "witness": {
+    "initial": "Exactly `page_size` versions match the requested `flow_id`; older records exist but all belong to another flow.",
+    "events": [
+     "The caller requests the first filtered page.",
+     "The page returns every matching version."
+    ],
+    "outcomes": [
+     "The full page has no continuation token because no matching item remains.",
+     "The full page has a token; following it returns an empty page with no token."
+    ],
+    "observer": "The pagination client, which either finishes immediately or must make another request."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 outputs of a cancelled run",
+   "kind": "contradictory required result",
+   "text": "The owner cancels a run waiting on `owner_approval` or `outcome_unknown` whose flow output comes from the waiting operation node, or from a node after it: the answer is `cancelled` and names every flow output once, `not_produced`, or `skipped_by_guard` when a guard disabled its only edge;",
+   "question": "When another independent flow output was produced before cancellation, must the cancelled run return that produced value, or label every output with `not_produced` or `skipped_by_guard`?",
+   "options": [
+    "Preserve and return every already-produced output; use the two reasons only for unproduced outputs.",
+    "On cancellation replace every flow output with one of the two reasons.",
+    "Restrict this test to flows in which no independent output has already been produced."
+   ],
+   "default_guess": "Preserve already-produced outputs and use `not_produced` or `skipped_by_guard` only for outputs that were not produced.",
+   "witness": {
+    "initial": "A run has two independent branches: one has already produced flow output `summary`; the other waits for owner approval and is the sole source of flow output `receipt`.",
+    "events": [
+     "The first branch produces `summary`.",
+     "The second branch reaches `owner_approval`.",
+     "The owner cancels the run."
+    ],
+    "outcomes": [
+     "A13 rule 7 returns the produced `summary` value and marks `receipt` `not_produced`.",
+     "The new A14 test is implemented as assigning `not_produced` or `skipped_by_guard` to every flow output, so the produced `summary` value is absent."
+    ],
+    "observer": "The owner inspecting the cancellation response or the run after restart."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 restart consistency assertion",
+   "kind": "vague required test",
+   "text": "the kernel keeps serving, and after a restart `get_run` and a `list_records(run)` page give the same answer.",
+   "question": "What exact facts must remain the same: each operation's result before versus after restart, the output classifications shown by both operations, or literal equality between the differently typed `get_run` and `list_records(run)` responses?",
+   "options": [
+    "Require `get_run` before and after restart to expose the same cancelled status and output classifications, and require the record page before and after restart to contain the same records.",
+    "Require only that both operations independently remain semantically consistent with the cancelled run.",
+    "Require literal equality of a shared projection returned by both operations."
+   ],
+   "default_guess": "Compare each operation with itself across restart and require both to agree on the cancelled run's status and derived output classifications.",
+   "witness": {
+    "initial": "A cancelled run has an immutable trace and one unproduced flow output.",
+    "events": [
+     "The caller reads `get_run` and `list_records(run)`.",
+     "The kernel restarts.",
+     "The caller reads both operations again."
+    ],
+    "outcomes": [
+     "The test compares each operation's own pre-restart and post-restart projection.",
+     "The test attempts to compare the complete `get_run` response directly with the record-list page."
+    ],
+    "observer": "The factory-check author and later implementers writing incompatible assertions."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 path in an unremovable-leftover start failure",
+   "kind": "ambiguous representation",
+   "text": "When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path, so that the owner can find it on the host.",
+   "question": "What representation is “its full path”: the absolute lexical path under the configured exchange area, a normalized path, or a resolved/canonical host path?",
+   "options": [
+    "Report the absolute lexical path formed from the configured exchange-area path and the entry name, without resolving symbolic links.",
+    "Normalize `.` and `..` components but do not follow symbolic links.",
+    "Resolve the path canonically on the host before reporting it."
+   ],
+   "default_guess": "Report an absolute lexical path under the exchange area without following or resolving symbolic links.",
+   "witness": {
+    "initial": "The configured data-directory spelling contains a `..` component, and an unremovable entry in its exchange area is a symbolic link to a target elsewhere.",
+    "events": [
+     "The kernel starts and tries to remove the entry.",
+     "Removal fails and startup reports the offending entry."
+    ],
+    "outcomes": [
+     "The reason reports the lexical absolute path of the link inside the exchange area.",
+     "The reason reports a normalized or resolved path, potentially naming the external target instead."
+    ],
+    "observer": "The owner locating the entry named by the failed-start reason."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A02 run admission for a schema-invalid input\",\"kind\":\"missing required result\",\"text\":\"At a run's start an input that fits its port's supported schema is accepted, and one that does not fit it is refused.\",\"question\":\"When a run input does not fit its schema, is the start rejected without creating a Run or trace records, or is a durable refused run created?\",\"options\":[\"Reject the start and record no Run or related records.\",\"Create a Run whose final status records the refusal.\",\"Record some audit evidence but no Run.\"],\"default_guess\":\"Reject the start atomically and record no Run or related records.\",\"witness\":{\"initial\":\"A proven active flow has one input port, and the submitted value does not fit that port's schema.\",\"events\":[\"An owner or agent requests `run a flow` with the invalid input.\",\"The kernel performs the run-start schema check.\"],\"outcomes\":[\"The request is refused and no Run exists.\",\"A durable Run or refusal record exists for the rejected start.\"],\"observer\":\"The caller listing runs or trace records after the refusal.\"}},{\"subject\":\"A02 supported JSON Schema subset\",\"kind\":\"later-layer product choice\",\"text\":\"Contracts whose port schemas use the supported subset — nested `properties`, `items`, `enum`, `const` and the scalar bounds — are issued; a schema that is not a JSON object, uses a keyword outside the subset or gives a keyword a value of the wrong form is refused.\",\"question\":\"What is the complete keyword set called “the supported subset,” what are the named scalar bounds, and what validation and applicability semantics do these keywords have?\",\"options\":[\"Adopt a specified JSON Schema dialect's semantics for an explicitly enumerated subset.\",\"Define custom semantics for the listed keywords and explicitly enumerate every additional scalar bound.\",\"Permit the keywords only with selected schema types and refuse otherwise-applicable but type-inapplicable combinations.\"],\"default_guess\":\"Use an explicitly enumerated subset with standard JSON Schema semantics and refuse malformed keyword values.\",\"decision_owner\":\"State 6\",\"consequences\":[\"The accepted schema language and the values accepted at trial and run time follow the selected dialect.\",\"Custom semantics require every keyword's validation, nesting and numeric rules to be stated independently.\",\"Applicability restrictions change whether schemas such as `minLength` on a non-string type are issued or refused.\"],\"requirement\":\"every `value_schema` is within the supported schema subset (State 6)\"},{\"subject\":\"A16 filtered pagination termination\",\"kind\":\"ambiguous result\",\"text\":\"Listing flow versions filtered by one `flow_id`, over two pages with versions of another flow interleaved in the store, returns that flow's versions newest first, each exactly once, and the continuation token runs out after the last.\",\"question\":\"If the page containing the last matching version is full, must that page omit the continuation token, or may it return a token that produces one final empty page without a token?\",\"options\":[\"Look ahead through older records and omit the token on the page containing the last match.\",\"Return a token whenever the page is full; the next request may return an empty terminal page.\",\"Return a token only when at least one older matching record is already known to exist.\"],\"default_guess\":\"Omit the token on the page containing the last matching version.\",\"witness\":{\"initial\":\"Exactly `page_size` versions match the requested `flow_id`; older records exist but all belong to another flow.\",\"events\":[\"The caller requests the first filtered page.\",\"The page returns every matching version.\"],\"outcomes\":[\"The full page has no continuation token because no matching item remains.\",\"The full page has a token; following it returns an empty page with no token.\"],\"observer\":\"The pagination client, which either finishes immediately or must make another request.\"}},{\"subject\":\"A14 outputs of a cancelled run\",\"kind\":\"contradictory required result\",\"text\":\"The owner cancels a run waiting on `owner_approval` or `outcome_unknown` whose flow output comes from the waiting operation node, or from a node after it: the answer is `cancelled` and names every flow output once, `not_produced`, or `skipped_by_guard` when a guard disabled its only edge;\",\"question\":\"When another independent flow output was produced before cancellation, must the cancelled run return that produced value, or label every output with `not_produced` or `skipped_by_guard`?\",\"options\":[\"Preserve and return every already-produced output; use the two reasons only for unproduced outputs.\",\"On cancellation replace every flow output with one of the two reasons.\",\"Restrict this test to flows in which no independent output has already been produced.\"],\"default_guess\":\"Preserve already-produced outputs and use `not_produced` or `skipped_by_guard` only for outputs that were not produced.\",\"witness\":{\"initial\":\"A run has two independent branches: one has already produced flow output `summary`; the other waits for owner approval and is the sole source of flow output `receipt`.\",\"events\":[\"The first branch produces `summary`.\",\"The second branch reaches `owner_approval`.\",\"The owner cancels the run.\"],\"outcomes\":[\"A13 rule 7 returns the produced `summary` value and marks `receipt` `not_produced`.\",\"The new A14 test is implemented as assigning `not_produced` or `skipped_by_guard` to every flow output, so the produced `summary` value is absent.\"],\"observer\":\"The owner inspecting the cancellation response or the run after restart.\"}},{\"subject\":\"A14 restart consistency assertion\",\"kind\":\"vague required test\",\"text\":\"the kernel keeps serving, and after a restart `get_run` and a `list_records(run)` page give the same answer.\",\"question\":\"What exact facts must remain the same: each operation's result before versus after restart, the output classifications shown by both operations, or literal equality between the differently typed `get_run` and `list_records(run)` responses?\",\"options\":[\"Require `get_run` before and after restart to expose the same cancelled status and output classifications, and require the record page before and after restart to contain the same records.\",\"Require only that both operations independently remain semantically consistent with the cancelled run.\",\"Require literal equality of a shared projection returned by both operations.\"],\"default_guess\":\"Compare each operation with itself across restart and require both to agree on the cancelled run's status and derived output classifications.\",\"witness\":{\"initial\":\"A cancelled run has an immutable trace and one unproduced flow output.\",\"events\":[\"The caller reads `get_run` and `list_records(run)`.\",\"The kernel restarts.\",\"The caller reads both operations again.\"],\"outcomes\":[\"The test compares each operation's own pre-restart and post-restart projection.\",\"The test attempts to compare the complete `get_run` response directly with the record-list page.\"],\"observer\":\"The factory-check author and later implementers writing incompatible assertions.\"}},{\"subject\":\"A23 path in an unremovable-leftover start failure\",\"kind\":\"ambiguous representation\",\"text\":\"When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path, so that the owner can find it on the host.\",\"question\":\"What representation is “its full path”: the absolute lexical path under the configured exchange area, a normalized path, or a resolved/canonical host path?\",\"options\":[\"Report the absolute lexical path formed from the configured exchange-area path and the entry name, without resolving symbolic links.\",\"Normalize `.` and `..` components but do not follow symbolic links.\",\"Resolve the path canonically on the host before reporting it.\"],\"default_guess\":\"Report an absolute lexical path under the exchange area without following or resolving symbolic links.\",\"witness\":{\"initial\":\"The configured data-directory spelling contains a `..` component, and an unremovable entry in its exchange area is a symbolic link to a target elsewhere.\",\"events\":[\"The kernel starts and tries to remove the entry.\",\"Removal fails and startup reports the offending entry.\"],\"outcomes\":[\"The reason reports the lexical absolute path of the link inside the exchange area.\",\"The reason reports a normalized or resolved path, potentially naming the external target instead.\"],\"observer\":\"The owner locating the entry named by the failed-start reason.\"}}]}",
+ "set_aside": []
+}

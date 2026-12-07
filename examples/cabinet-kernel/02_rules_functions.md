@@ -145,11 +145,11 @@ issued(contract) -> outputs != empty AND unique_port_names AND classes_on_inputs
    [witness: verification:kernel_a02_no_output_port_refused]
 7. A contract with two input ports of the same name is refused.
    [witness: verification:kernel_a02_port_names_unique_per_direction]
-8. A contract whose input port carries one count bound — `minLength`,
-   `maxLength`, `minItems` or `maxItems` — given as `1`, and one giving it as
-   `1.0`, are issued and judge alike: a trial input at the bound is accepted and
-   executes, one outside it is refused. The same bound given as `1.5` is
-   refused and nothing is recorded.
+8. For each count bound — `minLength`, `maxLength`, `minItems` and `maxItems`
+   — on an input port, a contract giving it as `1` and one giving it as `1.0`
+   are issued and judge alike: a trial input at the bound is accepted and
+   executes, one outside it is refused. Given as `1.5` the bound is refused
+   and nothing is recorded.
    [witness: verification:kernel_a02_contract_schema_count_bound]
 9. Contracts whose port schemas use the supported subset — nested `properties`,
    `items`, `enum`, `const` and the scalar bounds — are issued; a schema that is

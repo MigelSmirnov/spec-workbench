@@ -90,8 +90,8 @@ not review fields, classes or formats, so each is the agent's and says why.
    (a non-empty array of distinct scalars), `const` (one scalar), `properties`
    and `required` (for `object`), `additionalProperties` (`true` or `false`
    only), `items` (one schema, for `array`), `minItems`, `maxItems`,
-   `minLength`, `maxLength` (each a whole number, `1.0` the same bound as `1`;
-   owner, 2026-12-07), `minimum` and `maximum`. Any other keyword —
+   `minLength`, `maxLength` (each a non-negative whole number, `1.0` the same
+   bound as `1`; owner, 2026-12-07), `minimum` and `maximum`. Any other keyword —
    `$ref`, `pattern`, `format`, `oneOf`, `anyOf`, `allOf`, `not` among them —
    or a count bound with a fraction is outside the subset. One judgement,
    `schema_supported`, decides it: A02 refuses such a schema in a contract

@@ -367,8 +367,9 @@ startup: in_flight -> unknown; running runs advanced by kernel before surface op
     [witness: verification:kernel_a14_ended_run_has_no_waiting_points]
 12. The owner cancels a run waiting on `owner_approval` or `outcome_unknown`
     whose flow output comes from the waiting operation node, or from a node
-    after it: the answer is `cancelled` and names every flow output once,
-    `not_produced`, or `skipped_by_guard` when a guard disabled its only edge;
+    after it: the answer is `cancelled` and names that output once with the
+    reason A13 rule 7 gives an output not produced — `not_produced`, or
+    `skipped_by_guard` when a guard disabled its only edge;
     the kernel keeps serving, and after a restart `get_run` and a
     `list_records(run)` page give the same answer.
     [witness: verification:kernel_a14_cancel_with_unproduced_output]
