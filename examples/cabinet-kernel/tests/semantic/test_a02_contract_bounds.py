@@ -274,10 +274,13 @@ def test_contract_schema_count_bound(semantic_runtime, keyword, bound):
     assert getattr(verdict, "value", verdict) == "admitted"
     flow = "a02_count_run"
     composed = semantic_runtime.compose_flow_version(
-        flow, purpose="Contract count bound", inputs=inputs, outputs=[],
+        flow, purpose="Contract count bound", inputs=inputs, outputs=[_output()],
         nodes=[{"node_id": "f", "kind": "function", "contract_version_id": contract,
                 "binding_id": None, "map_over": None}],
+        # A05 rule 6: a function output that reaches nothing fails the proof.
         edges=[{"from_node": "", "from_port": "x", "to_node": "f", "to_port": "x",
+                "guard": None},
+               {"from_node": "f", "from_port": "y", "to_node": "", "to_port": "y",
                 "guard": None}],
         constants=[],
     )
