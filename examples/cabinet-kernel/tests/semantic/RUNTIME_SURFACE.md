@@ -103,7 +103,7 @@ the witnesses the next section lists for it.
 | `host` | host conditions for the next start: `remove_bubblewrap()`, `set_env(name, value)` |
 | `sandbox_executions()` | per sandbox execution, observed from outside it: `network_interfaces`, `mounts` (host paths), `exchange_directory`, `processes_left` after completion |
 | `sandbox_runtime_paths()` | the host paths the release mounts read-only as the sandbox runtime: the `SANDBOX_RUNTIME_PATHS` constant of `data_provider` (decision 25) |
-| `faults` | injected faults: `unconfirmed_cleanup(nth=1)` (the nth sandbox execution from now cannot confirm its cleanup), `place_symlink(relative_path, target)` |
+| `faults` | injected faults: `unconfirmed_cleanup(nth=1)` (the nth sandbox execution from now cannot confirm its cleanup), `place_symlink(relative_path, target)`, `unremovable_exchange_entry(name)` (while the kernel is stopped, makes an entry `name` directly in the exchange area that the kernel process cannot remove, and returns its full path; the fixture removes it after the test), `environment_setup_fails(nth=1)` (the environment of the nth sandbox execution from now cannot be set up: its process ends abnormally before the code loads, and its exchange directory is the one the kernel made) |
 | `manifest` | the platform manifest the installation reads: `write_record(service_id, record, *, revision=None, file_name=None)` writes a record shaped as State 6 ManifestServiceRecord without `record_digest` in the platform's raw form (instance class as `class`, instances keyed by name; extra members of a capability, such as `note`, and an `exposed_as` without `http_api` written as given) at `revision` (default: the configured one) under `file_name` (default `<service_id>.json`); `write_record_text(...)` writes raw text; `new_revision()` makes a later revision starting as a copy of the configured one |
 | `stub_service()` | an HTTP service on loopback: `base_url`, `authority`; `on(method, path, status=200, json=None, body=None, headers=None, action=None)` sets the answer of a route, `action` one of `drop_after_request` (close after reading the request, no status line), `refuse_connection`, `redirect` (with `Location` in `headers`), `kill_kernel` (SIGKILL the kernel once the request arrived, before answering), `hold`; `set_down(flag)`; `requests` (method, target, headers as on the wire, body, peer) |
 | `store_dump()` | every byte the store holds (database and value area), for "appears in no record" |
@@ -119,6 +119,9 @@ the witnesses the next section lists for it.
 | `kernel_sources()` | the generated kernel's module sources, `{module path: text}` |
 | `release` | what the generated release declares: `ceilings` (`{name: value}`), `dependencies` (`{name: version}`, the `RELEASE_PYTHON_DEPENDENCIES` constant), `sandbox_interpreter` (the `RELEASE_SANDBOX_INTERPRETER` constant), all read from `data_provider` (decision 25) |
 | `host_scratch_directory()` | a host directory (`pathlib.Path`) outside the data directory that the kernel process could write and the test can read |
+| `stop()` | stop the kernel process; it starts again at `restart()`, or at the next call or capability that needs it, as at the first start |
+| `exchange_area` | the exchange area's path (`pathlib.Path`): `STORE_EXCHANGE_AREA_DIRECTORY` of `data_provider` below `data_directory` (A23); a test writes entries into it only while the kernel is stopped |
+| `kill_during_sandbox_execution(nth=1)` | SIGKILL the kernel while its nth sandbox execution counted from now runs the submitted code in its environment; the call in progress raises `KernelStopped`. Returns a handle: `processes_at_kill` (the environment's processes running when the kernel was killed, as pid and argv), `processes_now()` (those of them still running), `exchange_directory` (the host path of that execution's exchange directory) |
 
 ## Places the surface cannot reach yet
 
@@ -227,6 +230,10 @@ is not written around.
 | `kernel_a20_json_depth_over_ceiling_refused` | `mcp_request` with `raw=` (a message nested deeper than the test process builds), `installation.agent_token`, `kernel_exited()` |
 | `kernel_a16_agent_code_not_run_in_kernel` | `host_scratch_directory()`: where a marker would appear if the kernel process imported or evaluated agent code |
 | `kernel_a22_idle_client_does_not_hold_entrance` | `mcp_connection()`: two clients, the first holding its connection open after its answer |
+| `kernel_a23_kernel_death_leaves_no_environment_process` | `kill_during_sandbox_execution()`, `KernelStopped`, `exchange_area`, `restart()`: the environment's processes observed after the kernel was killed under them |
+| `kernel_a23_start_removes_exchange_leftovers` | `stop()`, `exchange_area`, `host_scratch_directory()`, `restart()`: entries placed in the exchange area while the kernel is stopped |
+| `kernel_a23_unremovable_leftover_stops_start` | `stop()`, `exchange_area`, `faults.unremovable_exchange_entry()`, `restart()`: an entry the kernel cannot remove, and the failed start |
+| `kernel_a23_concluded_execution_leaves_no_directory` | `sandbox_executions()`, `exchange_area`, `faults.environment_setup_fails()`: the exchange directories of concluded executions, and the area while idle |
 
 
 ## Capture capability witness (A04/R11)
