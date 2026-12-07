@@ -2889,7 +2889,7 @@ The run's answer as it rests or ended.
 
 ### Observable effect
 
-An approved effect is attempted in this request (A10 rule 3): the pre-send checks are repeated first, and when one fails nothing is sent and the element concludes `operation_failed` (A09 rule 6); otherwise the send concludes as A09 classifies it, `service_unreachable` with nothing sent among its outcomes.
+The approved element is reached again in this request (A10 rule 3); whether a request then leaves the kernel, and how the element concludes or waits, are decided there as for any reach — the pre-send checks (A09 rule 6), the authority that covers the request as built now (A10), and A09's classification of a send.
 
 ### Enforces
 
