@@ -876,3 +876,32 @@ def test_tools_list_serves_every_operation(semantic_runtime):
     assert again["tools"] == answer["tools"]
     assert semantic_runtime.kernel_exited() is None
     assert _list_slots(semantic_runtime, author_token) is not None
+
+
+def test_flow_versions_filtered_across_pages(semantic_runtime):
+    """[witness: verification:kernel_a16_flow_versions_filtered_across_pages]"""
+    def compose(flow_id, port):
+        result = semantic_runtime.compose_flow_version(
+            flow_id, purpose="A16 filtered paging", inputs=[_port(port, "input", TEXT, "open")],
+            outputs=[], nodes=[], edges=[], constants=[],
+        )
+        return result.flow_version.flow_version_id
+
+    target = "a16_target"
+    oldest = compose(target, "x")
+    compose("a16_other", "other_x")
+    middle = compose(target, "y")
+    newest = compose(target, "z")
+    compose("a16_other", "other_y")
+
+    by_flow = _equals("flow_id", target)
+    first = semantic_runtime.page_records("flow_version", by_flow, page_size=2)
+    assert [(v.flow_id, v.flow_version_id) for v in first.records.flow_versions] == [
+        (target, newest), (target, middle),
+    ]
+    assert first.continuation_token is not None
+    last = semantic_runtime.page_records(
+        "flow_version", by_flow, page_size=2, continuation_token=first.continuation_token,
+    )
+    assert [(v.flow_id, v.flow_version_id) for v in last.records.flow_versions] == [(target, oldest)]
+    assert last.continuation_token is None

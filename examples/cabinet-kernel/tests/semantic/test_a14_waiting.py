@@ -43,7 +43,7 @@ received requests are listed in ``stub.requests``; ``set_down``, ``action``
 ``"drop_after_request"`` and ``"kill_kernel"``), ``manifest.write_record``,
 ``installation.select_instance``, ``installation.set_credential``,
 ``run_spool(run_id)``, ``kill_on_sandbox_start(nth)``, ``KernelStopped``,
-``restart()`` and ``clock.advance``.
+``kernel_exited()``, ``restart()`` and ``clock.advance``.
 """
 
 import base64
@@ -1099,3 +1099,177 @@ def test_ended_run_has_no_waiting_points(semantic_runtime):
     assert _v(last.status) == "succeeded"
     assert _waits(semantic_runtime.read_run(run.run_id)) == []
     assert len(notify.requests) == 3
+
+
+VERDICT = '{"enum":["new","duplicate"]}'
+
+SCREEN_CODE = """
+def run(inputs):
+    verdict = "duplicate" if inputs["x"].startswith("dup") else "new"
+    return {"item": inputs["x"], "verdict": verdict}
+"""
+
+
+def _named_outputs(run):
+    """Every output the answer names: (port, kind, value text or reason)."""
+    return [
+        (
+            o.port,
+            _v(o.output_kind),
+            o.value.json_text if _v(o.output_kind) == "produced" else _v(o.reason),
+        )
+        for o in run.outputs
+    ]
+
+
+def test_cancel_with_unproduced_output(semantic_runtime):
+    """[witness: verification:kernel_a14_cancel_with_unproduced_output]
+
+    Proposed A14 Required test (open_questions Q1): the owner cancels a run
+    resting `awaiting_approval` or `pending` while one of its flow outputs is
+    not produced yet — it comes from the waiting operation node or from a node
+    after it. The answer is `cancelled` and names every flow output once, the
+    unproduced one `not_produced`, or `skipped_by_guard` when a guard disabled
+    its only edge (A13 rule 7, A14 rule 3); the kernel keeps serving, and after
+    a restart the run is read and listed as before.
+    """
+    ledger = _service(semantic_runtime, "ledger", [("post_entry", "POST", "/entries", "state-transition")])
+    ledger.on("POST", "/entries", json={"entry_id": "e-1"})
+    vault = _service(semantic_runtime, "vault", [("save_record", "POST", "/records", "draft-write")])
+    vault.on("POST", "/records", action="drop_after_request")
+
+    upper = _upper_function(semantic_runtime)
+    screen = _function(
+        semantic_runtime,
+        "screen",
+        [_port("x", "input", TEXT, "open")],
+        [_port("item", "output", TEXT), _port("verdict", "output", VERDICT)],
+        SCREEN_CODE,
+        [_json("x", "first")],
+    )
+    note = [_port("note", "input", TEXT, "open")]
+    post = _binding(semantic_runtime, "ledger", "post_entry", note, [_port("entry_id", "output", TEXT, "open")])
+    save = _binding(semantic_runtime, "vault", "save_record", note, [_port("record_id", "output", TEXT, "open")])
+    word = [_port("word", "input", TEXT, "open")]
+
+    # The output comes from the operation node that waits for approval.
+    _active_flow(
+        semantic_runtime,
+        "a14_q1_from_waiting",
+        inputs=word,
+        outputs=[_port("entry", "output", TEXT)],
+        nodes=[_op_node("post", post)],
+        edges=[_edge("", "word", "post", "note"), _edge("post", "entry_id", "", "entry")],
+    )
+    # The output comes from a node after the waiting one; a second output is
+    # produced before the run rests.
+    _active_flow(
+        semantic_runtime,
+        "a14_q1_after_waiting",
+        inputs=word,
+        outputs=[_port("echo", "output", TEXT), _port("shout", "output", TEXT)],
+        nodes=[
+            _fn_node("a_echo", upper),
+            _op_node("b_post", post),
+            _fn_node("c_shout", upper),
+        ],
+        edges=[
+            _edge("", "word", "a_echo", "x"),
+            _edge("a_echo", "y", "", "echo"),
+            _edge("", "word", "b_post", "note"),
+            _edge("b_post", "entry_id", "c_shout", "x"),
+            _edge("c_shout", "y", "", "shout"),
+        ],
+    )
+    # The output comes from an operation whose outcome is unknown.
+    _active_flow(
+        semantic_runtime,
+        "a14_q1_unknown",
+        inputs=word,
+        outputs=[_port("record", "output", TEXT)],
+        nodes=[_op_node("save", save)],
+        edges=[_edge("", "word", "save", "note"), _edge("save", "record_id", "", "record")],
+    )
+    # Control: a guard disables the only edge into `item`; `entry` waits.
+    guarded = _edge("a_screen", "item", "", "item")
+    guarded["guard"] = {"guard_port": "verdict", "guard_value": '"new"'}
+    _active_flow(
+        semantic_runtime,
+        "a14_q1_guarded",
+        inputs=word,
+        outputs=[_port("entry", "output", TEXT), _port("item", "output", TEXT)],
+        nodes=[_fn_node("a_screen", screen), _op_node("b_post", post)],
+        edges=[
+            _edge("", "word", "a_screen", "x"),
+            guarded,
+            _edge("", "word", "b_post", "note"),
+            _edge("b_post", "entry_id", "", "entry"),
+        ],
+    )
+
+    from_waiting = semantic_runtime.start_run("a14_q1_from_waiting", inputs=[_json("word", "entry")])
+    after_waiting = semantic_runtime.start_run("a14_q1_after_waiting", inputs=[_json("word", "entry")])
+    unknown = semantic_runtime.start_run("a14_q1_unknown", inputs=[_json("word", "record")])
+    guarded_run = semantic_runtime.start_run("a14_q1_guarded", inputs=[_json("word", "dup-17")])
+
+    # Each run rests with its output not produced; a resting run names only
+    # the outputs produced so far (A13 rule 7).
+    assert _v(from_waiting.status) == "awaiting_approval"
+    assert _waits(from_waiting)[0][:3] == ("post", None, "owner_approval")
+    assert _named_outputs(from_waiting) == []
+    assert _v(after_waiting.status) == "awaiting_approval"
+    assert _named_outputs(after_waiting) == [("echo", "produced", '"ENTRY"')]
+    assert _v(unknown.status) == "pending"
+    assert _waits(unknown) == [("save", None, "outcome_unknown", None)]
+    assert _named_outputs(unknown) == []
+    assert _v(guarded_run.status) == "awaiting_approval"
+    assert _steps(_trace(semantic_runtime, guarded_run.run_id), "a_screen") == [(1, "succeeded")]
+    assert _named_outputs(guarded_run) == []
+    assert ledger.requests == []
+    assert len(vault.requests) == 1
+
+    expected = {
+        from_waiting.run_id: [("entry", "missing", "not_produced")],
+        after_waiting.run_id: [
+            ("echo", "produced", '"ENTRY"'),
+            ("shout", "missing", "not_produced"),
+        ],
+        unknown.run_id: [("record", "missing", "not_produced")],
+        guarded_run.run_id: [
+            ("entry", "missing", "not_produced"),
+            ("item", "missing", "skipped_by_guard"),
+        ],
+    }
+
+    # A14 rule 3: the owner's cancel ends each run `cancelled`; A13 rule 7:
+    # an ended run names every flow output port exactly once, in port name
+    # order, an unproduced one with its reason.
+    answers = {}
+    for run_id in expected:
+        cancelled = semantic_runtime.cancel_run(run_id)
+        assert _v(cancelled.status) == "cancelled", run_id
+        assert _actor(cancelled.cancelled_by) == ("owner", None)
+        assert cancelled.waiting == ()
+        assert _named_outputs(cancelled) == expected[run_id], run_id
+        answers[run_id] = cancelled
+
+    # The kernel keeps serving: it did not stop, and every read answers the
+    # same run.
+    assert semantic_runtime.kernel_exited() is None
+    for run_id, cancelled in answers.items():
+        assert semantic_runtime.read_run(run_id) == cancelled
+    listed = {r.run_id: r for r in semantic_runtime.page_records("run", None, page_size=200).records.runs}
+    assert {run_id: _v(listed[run_id].status) for run_id in expected} == dict.fromkeys(expected, "cancelled")
+
+    # After a restart the cancelled runs are read and listed as before: a
+    # get_run of each, and a list_records page holding them.
+    assert semantic_runtime.restart().started is True
+    for run_id, cancelled in answers.items():
+        assert semantic_runtime.read_run(run_id) == cancelled
+    listed = {r.run_id: r for r in semantic_runtime.page_records("run", None, page_size=200).records.runs}
+    assert {run_id: _v(listed[run_id].status) for run_id in expected} == dict.fromkeys(expected, "cancelled")
+    assert semantic_runtime.kernel_exited() is None
+
+    # Nothing was sent after the cancel (A14 rule 3).
+    assert ledger.requests == []
+    assert len(vault.requests) == 1

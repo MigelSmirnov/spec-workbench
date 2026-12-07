@@ -194,6 +194,7 @@ is not written around.
 | `kernel_a14_spool_emptied_on_succeeded_refused` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `run_spool()` |
 | `kernel_a14_recovery_completes_before_surface` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, stub action `kill_kernel`, `KernelStopped`, `restart()`, `clock.set` |
 | `kernel_a14_ended_run_has_no_waiting_points` | `manifest.write_record`, `installation.select_instance`, `installation.set_credential`, `stub_service()` |
+| `kernel_a14_cancel_with_unproduced_output` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, stub action `drop_after_request`, `stub.requests`, `kernel_exited()`, `restart()` |
 | `kernel_a15_node_execution_immutable` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.set_down`, stub action `drop_after_request`, `restart()` |
 | `kernel_a15_failure_detail_bounded_no_secret` | `store_dump()` |
 | `kernel_a15_spool_file_ceiling` | `run_spool()` |

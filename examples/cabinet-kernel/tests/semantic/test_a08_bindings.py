@@ -31,6 +31,8 @@ Fixture surface used here:
   ``installation.set_credential``, ``stub_service`` and ``restart``.
 """
 
+import json
+
 import pytest
 
 TEXT = '{"type":"string"}'
@@ -531,3 +533,38 @@ def test_proposal_ports_out_of_name_order(semantic_runtime):
     assert sorted(b.binding_id for b in _bindings(semantic_runtime)) == sorted(
         [earlier.binding_id, answer.binding_id]
     )
+
+
+@pytest.mark.parametrize("bound", [1, 1.0, 1.5], ids=["integer", "decimal", "fraction"])
+@pytest.mark.parametrize("keyword", ["minLength", "maxLength", "minItems", "maxItems"])
+def test_binding_schema_count_bound(semantic_runtime, keyword, bound):
+    """[witness: verification:kernel_a08_binding_schema_count_bound]"""
+    array = keyword.endswith("Items")
+    schema = json.dumps({"type": "array" if array else "string", keyword: bound})
+    outputs = [_port("draft_id", "output", schema)]
+    value = ["x"] if array else "x"
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/drafts", status=200, json={"draft_id": value})
+    operation = _capability("create_draft", ["POST /drafts"], "draft-write")
+    semantic_runtime.manifest.write_record(SERVICE, _record(SERVICE, [operation], stub.base_url))
+    _install(semantic_runtime, SERVICE)
+
+    if bound == 1.5:
+        with pytest.raises(Exception) as exc:
+            semantic_runtime.propose_binding(SERVICE, "create_draft", DRAFT_INPUTS, outputs)
+        assert exc.value.code == "refused"
+        assert list(_bindings(semantic_runtime)) == []
+        return
+
+    binding = semantic_runtime.propose_binding(SERVICE, "create_draft", DRAFT_INPUTS, outputs)
+    semantic_runtime.accept_binding(binding.binding_id)
+    flow = _operation_flow(semantic_runtime, "a08_schema_count", binding.binding_id, DRAFT_INPUTS, outputs)
+    run = semantic_runtime.start_run(flow, [_value("title", '"draft"')])
+    assert len(stub.requests) == 1
+    assert _enum(run.status) == "succeeded"
+
+    outside = value[:0] if keyword.startswith("min") else value * 2
+    stub.on("POST", "/drafts", status=200, json={"draft_id": outside})
+    invalid = semantic_runtime.start_run(flow, [_value("title", '"draft"')])
+    assert len(stub.requests) == 2
+    assert _enum(invalid.status) == "failed"

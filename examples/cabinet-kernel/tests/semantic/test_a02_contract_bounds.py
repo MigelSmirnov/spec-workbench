@@ -26,6 +26,8 @@ A refusal is read by its code and, where A02 rule 2 makes the reason name a
 field, by its reason.
 """
 
+import json
+
 import pytest
 
 NUMBER = '{"type":"integer"}'
@@ -234,3 +236,119 @@ def test_port_names_unique_per_direction(semantic_runtime):
     contract_version = semantic_runtime.read_contract_version(issued)
     assert [p.name for p in contract_version.inputs] == ["x"]
     assert [p.name for p in contract_version.outputs] == ["x"]
+
+
+@pytest.mark.parametrize("bound", [1, 1.0, 1.5], ids=["integer", "decimal", "fraction"])
+@pytest.mark.parametrize("keyword", ["minLength", "maxLength", "minItems", "maxItems"])
+def test_contract_schema_count_bound(semantic_runtime, keyword, bound):
+    """[witness: verification:kernel_a02_contract_schema_count_bound]"""
+    array = keyword.endswith("Items")
+    schema = json.dumps({"type": "array" if array else "string", keyword: bound})
+    inputs = [_port("x", "input", schema, "open")]
+    slot = "a02_schema_count"
+    if bound == 1.5:
+        with pytest.raises(Exception) as exc:
+            _issue(semantic_runtime, slot, inputs=inputs)
+        assert exc.value.code == "refused"
+        _assert_nothing_recorded(semantic_runtime, slot)
+        return
+
+    contract = _issue(semantic_runtime, slot, inputs=inputs)
+
+    def trial(value):
+        return semantic_runtime.add_trial_case(contract, inputs=[
+            {"payload_kind": "json", "port": "x", "json_text": json.dumps(value)}
+        ])
+
+    value = ["x"] if array else "x"
+    assert trial(value).trial_case.contract_version_id == contract
+    with pytest.raises(Exception) as exc:
+        trial(value[:0] if keyword.startswith("min") else value * 2)
+    assert exc.value.code == "refused"
+
+    # The admitted function receives the bounded input in an ordinary run.
+    submission = semantic_runtime.submit_implementation(
+        contract, "def run(inputs):\n    return {'y': 1}\n"
+    )
+    verdict = submission.verdict.verdict
+    assert getattr(verdict, "value", verdict) == "admitted"
+    flow = "a02_count_run"
+    composed = semantic_runtime.compose_flow_version(
+        flow, purpose="Contract count bound", inputs=inputs, outputs=[_output()],
+        nodes=[{"node_id": "f", "kind": "function", "contract_version_id": contract,
+                "binding_id": None, "map_over": None}],
+        # A05 rule 6: a function output that reaches nothing fails the proof.
+        edges=[{"from_node": "", "from_port": "x", "to_node": "f", "to_port": "x",
+                "guard": None},
+               {"from_node": "f", "from_port": "y", "to_node": "", "to_port": "y",
+                "guard": None}],
+        constants=[],
+    )
+    assert composed.proof.proven
+    semantic_runtime.activate_flow_version(composed.flow_version.flow_version_id)
+    run = semantic_runtime.start_run(
+        flow, [{"payload_kind": "json", "port": "x", "json_text": json.dumps(value)}]
+    )
+    assert getattr(run.status, "value", run.status) == "succeeded"
+
+
+_SCHEMA_CASES = pytest.mark.parametrize(("schema", "value", "supported"), [
+    ({"type": "object", "required": ["x"], "additionalProperties": False,
+      "properties": {"x": {"type": "array", "items": {"enum": [1, "x"]}}}},
+     {"x": [1, "x"]}, True),
+    ({"const": None}, None, True),
+    ({"type": "number", "minimum": -0.5, "maximum": 0.5}, 0, True),
+    ([], 0, False),
+    ({"pattern": "x"}, "x", False),
+    ({"type": "tuple"}, [], False),
+    ({"enum": []}, None, False),
+    ({"enum": [[1]]}, [1], False),
+    ({"enum": [1, 1]}, 1, False),
+    ({"const": {}}, {}, False),
+    ({"type": "object", "properties": []}, {}, False),
+    ({"type": "object", "properties": {"x": {"format": "date"}}}, {}, False),
+    ({"type": "object", "required": [1]}, {}, False),
+    ({"type": "object", "required": "x"}, {}, False),
+    ({"type": "array", "minItems": True}, [], False),
+    ({"type": "number", "minimum": "0"}, 0, False),
+    ({"type": "object", "additionalProperties": 1}, {}, False),
+    ({"type": "array", "items": []}, [], False),
+], ids=["nested", "const-null", "number-range", "non-object", "unknown-keyword",
+        "unknown-type", "empty-enum", "structured-enum", "duplicate-enum",
+        "structured-const", "properties-list", "nested-keyword", "required-number",
+        "required-string", "boolean-count", "minimum-string", "additional-properties-number",
+        "items-list"])
+
+
+@_SCHEMA_CASES
+def test_contract_supported_schema_subset(semantic_runtime, schema, value, supported):
+    """[witness: verification:kernel_a02_contract_supported_schema_subset]"""
+    inputs = [_port("x", "input", json.dumps(schema), "open")]
+    if supported:
+        contract = _issue(semantic_runtime, "a02_subset", inputs=inputs)
+        assert semantic_runtime.read_contract_version(contract).inputs[0].name == "x"
+    else:
+        with pytest.raises(Exception) as exc:
+            _issue(semantic_runtime, "a02_subset", inputs=inputs)
+        assert exc.value.code == "refused"
+
+
+@_SCHEMA_CASES
+def test_run_supported_schema_subset(semantic_runtime, schema, value, supported):
+    """[witness: verification:kernel_a02_run_supported_schema_subset]"""
+    flow_id = "a02_subset_flow"
+    composed = semantic_runtime.compose_flow_version(
+        flow_id, purpose="Schema reader",
+        inputs=[_port("x", "input", json.dumps(schema), "open")],
+        outputs=[], nodes=[], edges=[], constants=[],
+    )
+    assert composed.proof.proven
+    semantic_runtime.activate_flow_version(composed.flow_version.flow_version_id)
+    payload = [{"payload_kind": "json", "port": "x", "json_text": json.dumps(value)}]
+    if supported:
+        run = semantic_runtime.start_run(flow_id, payload)
+        assert getattr(run.status, "value", run.status) == "succeeded"
+    else:
+        with pytest.raises(Exception) as exc:
+            semantic_runtime.start_run(flow_id, payload)
+        assert exc.value.code == "refused"
