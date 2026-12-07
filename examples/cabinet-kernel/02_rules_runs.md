@@ -75,7 +75,7 @@ worker.
    port holds its value — a mapped node's outputs exist only once it has
    concluded, so its dependants never start from part of them. A mapped node,
    once selected, takes its elements in list order, each once in the pass, and
-   runs every one that has no concluded record and does not wait — a concluded element is never executed again, and a record whose element still waits concludes nothing (rule 7), so an element whose wait ended runs again — before the next node is
+   runs every one that has no concluded record and does not wait — a concluded element is never executed again, and a record whose element still waits concludes nothing (rule 7), so an element whose wait ended without a conclusion — an approval given, a resume, an attempt resolved `not_applied` — runs again, while one whose wait ended in a conclusion (A11 rule 3, A10 rule 3) does not — before the next node is
    selected; an element that waits or fails does not stop the elements after it.
 3. At start, each flow input's value is delivered along every edge from that
    input, and each constant to its port (constants were validated when the
@@ -136,7 +136,7 @@ worker.
    `outcome_unknown` record the owner resolved concludes as A11 rule 3 says —
    succeeded, or failed with `applied_outputs_unknown` — and one not yet resolved
    waits. Readiness, rule 5 and this rule use that conclusion. A waiting element
-   can execute again once its wait ends (an approval, a resolution, a resume),
+   can execute again once its wait ends without a conclusion (rule 2),
    so M19's "no node can run any more" holds only when nothing waits: when nothing can
    execute and nothing waits, the run ends: `succeeded` when every node concluded
    succeeded or `skipped_by_guard`; otherwise `failed`.
