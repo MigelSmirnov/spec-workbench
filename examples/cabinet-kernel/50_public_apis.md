@@ -794,19 +794,24 @@ The data directory from the installation.
 
 ### Outputs
 
-An open store holding the exclusive lock.
+An open store holding the exclusive lock, and the full path of the exchange
+area of the data directory, whose place in it is fixed (A23).
 
 ### Observable effect
 
 The store's own temporary files — those it writes before a rename (A18 rule 4)
 — and the value bytes no record names are removed, and nothing else is; the database schema, the
-content-addressed area and the spool area are created inside the data
-directory when absent. A failed check creates and removes nothing.
+content-addressed area, the spool area and the exchange area are created
+inside the data directory when absent. The exchange area itself is checked as
+every entry of the directory is; nothing inside it is opened, checked or
+removed here, its content being the sandbox's (A23). A failed check creates and
+removes nothing.
 
 ### Enforces
 
-One process per directory; private directory; no symbolic link anywhere;
-nothing else is removed (A18 rules 1, 2, 4).
+One process per directory; private directory; no symbolic link anywhere
+outside the exchange area's content, the area's own entry included; nothing
+else is removed (A18 rules 1, 2, 4; A23).
 
 ### Errors
 
@@ -819,7 +824,7 @@ content-addressed area and the spool area when absent.
 ### State impact
 
 Takes the lock; removes temporary files only; creates the store's own areas
-when absent.
+and the exchange area when absent.
 
 ## `public_op:store.page_records`
 
@@ -1312,7 +1317,8 @@ name how it ended.
 ### Inputs
 
 Implementation code, the input values and file bytes by port, the contract's
-ports and ResourceBounds M04.
+ports and ResourceBounds M04. The exchange area is the one the start's
+successful `probe_sandbox` was given; no caller passes it.
 
 ### Outputs
 
@@ -1323,7 +1329,11 @@ used; a bounded `failure_detail` otherwise.
 
 ### Observable effect
 
-A fresh environment was created and, on every result but `crashed` with `cleanup_failed`, confirmed removed.
+A fresh environment was created, with its own new exchange directory made
+inside the exchange area and used by no other execution, and, on every result
+but `crashed` with `cleanup_failed`, confirmed removed. No process of the
+environment outlives the kernel process, however that process ends (A23
+rule 2).
 
 ### Enforces
 
@@ -1347,7 +1357,7 @@ Writes no record; runs a process.
 
 ### Owner
 
-`module:sandbox`. Check at start that bubblewrap is present and one probe execution succeeds.
+`module:sandbox`. At start, empty the exchange area, then check that bubblewrap is present and one probe execution succeeds.
 
 ### Callers
 
@@ -1355,7 +1365,7 @@ Writes no record; runs a process.
 
 ### Inputs
 
-Nothing.
+The full path of the exchange area, as `store.open_store` gives it.
 
 ### Outputs
 
@@ -1363,19 +1373,26 @@ Done.
 
 ### Observable effect
 
-None.
+Before the probe execution, everything that was inside the exchange area is
+removed: every entry is attempted, a link removed as a link and never
+followed, nothing outside the area touched and no other filesystem entered.
+When it succeeds, the area given is the one every later `execute_function` of
+this kernel process makes its exchange directories in (A23).
 
 ### Enforces
 
-`bubblewrap` present and one probe execution succeeds (A03 rule 8).
+The exchange area emptied before the probe (A23 rules 3 and 4); `bubblewrap`
+present and one probe execution succeeds (A03 rule 8).
 
 ### Errors
 
-`refused` naming what is missing; the start stops.
+`refused` naming what is missing; `refused` when an entry of the exchange area
+remains after every entry was attempted, naming by its full path the first
+that remains in the order of their full paths; the start stops either way.
 
 ### State impact
 
-Runs one probe process.
+Removes the exchange area's content; runs one probe process.
 
 ## `public_op:service_invoker.check_request_shape`
 
