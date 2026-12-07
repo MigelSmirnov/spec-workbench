@@ -1,0 +1,161 @@
+{
+ "open_points": [
+  {
+   "subject": "public_op:store.open_store",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "missing_boundary_behavior",
+   "text": "The exchange area itself is checked as every entry of the directory is; nothing inside it is opened, checked or removed here, its content being the sandbox's (A23).",
+   "question": "What must `open_store` do when the fixed exchange-area entry exists but is not a directory, or otherwise cannot serve as the private parent directory required by `probe_sandbox` and `execute_function`, and what failure may `surface` rely on?",
+   "options": [
+    "Refuse in `open_store`, naming the exchange-area path and the failed directory condition.",
+    "Return an operational/internal failure from `open_store`.",
+    "Let `open_store` succeed and let `probe_sandbox` diagnose the unusable entry."
+   ],
+   "default_guess": "Refuse in `open_store`, because success should guarantee that the returned path names the actual private exchange-area directory.",
+   "witness": {
+    "initial": "The data directory is private, contains no symbolic links, and the fixed exchange-area path is occupied by a regular file.",
+    "events": [
+     "`module:surface` calls `store.open_store`.",
+     "If it succeeds, `module:surface` passes the returned path to `sandbox.probe_sandbox`."
+    ],
+    "outcomes": [
+     "`open_store` treats the wrong entry kind as a failed directory check and refuses before returning a store.",
+     "`open_store` regards the regular file as an ordinary non-link entry, returns its path, and `probe_sandbox` later fails when treating it as an area."
+    ],
+    "observer": "`module:surface` and the owner observing which startup step and reason fail"
+   }
+  },
+  {
+   "subject": "public_op:store.open_store",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "missing_failure_contract",
+   "text": "A failed check creates and removes nothing.",
+   "question": "What result and effect guarantees apply when a mutation performed by `open_store` fails—such as removing a temporary file or unnamed value bytes, creating the exchange area, or creating another store area—rather than a check failing?",
+   "options": [
+    "Return `refused` and guarantee the whole call made no filesystem change.",
+    "Return an internal/operational failure; completed cleanup or creations may remain and the next start retries safely.",
+    "Return an internal/operational failure but roll back newly created areas while accepting that successful removals cannot be restored."
+   ],
+   "default_guess": "Return an internal/operational failure, stop startup, preserve any completed removals or creations, and make the next start retry idempotently.",
+   "witness": {
+    "initial": "The directory passes every check, contains two removable temporary files, and the filesystem fails while the second is removed or while the exchange area is created.",
+    "events": [
+     "`module:surface` calls `store.open_store`.",
+     "`open_store` successfully removes or creates something before the later filesystem operation fails."
+    ],
+    "outcomes": [
+     "The operation reports an internal failure and leaves the completed filesystem changes in place.",
+     "The operation reports `refused` or attempts rollback so that the caller is promised no change."
+    ],
+    "observer": "`module:surface` during startup and the next kernel start"
+   }
+  },
+  {
+   "subject": "public_op:sandbox.probe_sandbox",
+   "unit": "50_public_apis.md:`public_op:sandbox.probe_sandbox`",
+   "kind": "vague_failure",
+   "text": "`refused` naming what is missing; `refused` when an entry of the exchange area remains after every entry was attempted, naming by its full path the first that remains in the order of their full paths; the start stops either way.",
+   "question": "What refusal information must be returned when bubblewrap exists but the probe execution itself fails, and how are its possible timeout, resource, isolation, launch, or cleanup failures exposed to `surface`?",
+   "options": [
+    "Return one generic `refused` reason such as `sandbox_probe_failed`.",
+    "Preserve the probe execution's outcome and bounded detail in the refusal.",
+    "Define a closed refusal reason for each startup-probe failure class."
+   ],
+   "default_guess": "Return `refused` with a stable probe-failed reason plus the probe's bounded outcome/detail, without exposing a host path.",
+   "witness": {
+    "initial": "Bubblewrap is installed, but the probe process starts and exits abnormally before producing a successful result.",
+    "events": [
+     "`module:surface` calls `probe_sandbox` with an emptied exchange area.",
+     "The probe execution concludes `crashed`."
+    ],
+    "outcomes": [
+     "`probe_sandbox` returns a generic refusal saying only that the sandbox probe failed.",
+     "`probe_sandbox` returns a refusal identifying `crashed` and its bounded detail."
+    ],
+    "observer": "The startup caller and the owner diagnosing why the kernel did not start"
+   }
+  },
+  {
+   "subject": "store.open_store result representation",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "later_layer_choice",
+   "text": "An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).",
+   "question": "What exact State 6 contract form represents the two returned values?",
+   "decision_owner": "State 6",
+   "options": [
+    "A typed result model containing the open store and exchange-area path.",
+    "A tuple of the open store and path.",
+    "An open-store handle exposing the exchange-area path as a field."
+   ],
+   "consequences": [
+    "A result model makes both obligations explicit and extensible.",
+    "A tuple is smaller but makes position significant.",
+    "A field on the store handle couples the sandbox handoff to the store object."
+   ],
+   "requirement": "An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).",
+   "default_guess": "Use a typed result model with separate store and exchange-area-path fields."
+  },
+  {
+   "subject": "sandbox exchange-directory layout",
+   "unit": "50_public_apis.md:`public_op:sandbox.execute_function`",
+   "kind": "later_layer_choice",
+   "text": "A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution",
+   "question": "How are individual execution directories named and associated with executions inside the fixed exchange area?",
+   "decision_owner": "generation",
+   "options": [
+    "Use a fixed private child pattern with a newly allocated child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers.",
+    "Random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "default_guess": "Use randomly minted, non-secret names opened relative to the retained exchange-area directory handle."
+  },
+  {
+   "subject": "sandbox retention of the probed exchange area",
+   "unit": "50_public_apis.md:`public_op:sandbox.execute_function`",
+   "kind": "later_layer_choice",
+   "text": "The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.",
+   "question": "What generated mechanism retains the successfully probed area for later `execute_function` calls while preserving that callers do not pass it?",
+   "decision_owner": "generation",
+   "options": [
+    "Store it in module-private sandbox state established only by successful `probe_sandbox`.",
+    "Construct and retain a sandbox backend object during startup, then call its methods.",
+    "Inject a private backend/context into generated wiring while keeping it absent from the public operation contract."
+   ],
+   "consequences": [
+    "Module-private state is simple but makes initialization order implicit.",
+    "A backend object makes initialization explicit but changes the generated internal call form.",
+    "Private dependency injection improves testing but requires generated wiring and lifecycle ownership."
+   ],
+   "requirement": "The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.",
+   "default_guess": "Construct one sandbox backend during successful probing and retain it behind the module's public operations."
+  },
+  {
+   "subject": "execution-process lifetime enforcement",
+   "unit": "50_public_apis.md:`public_op:sandbox.execute_function`",
+   "kind": "later_layer_choice",
+   "text": "No process of the environment outlives the kernel process, however that process ends (A23 rule 2).",
+   "question": "Which generated containment mechanism enforces the process-lifetime guarantee even when the kernel is killed abruptly?",
+   "decision_owner": "generation",
+   "options": [
+    "Rely on the PID namespace and a parent-death mechanism configured before untrusted code starts.",
+    "Place every execution in a kernel-owned cgroup with release-time and startup checks.",
+    "Use another Linux containment primitive whose lifetime is tied independently to the kernel process."
+   ],
+   "consequences": [
+    "PID-namespace and parent-death handling is compact but must close setup races.",
+    "Cgroups give strong observability and cleanup control but add host setup and permission requirements.",
+    "Another primitive must still cover abrupt termination and descendants created by untrusted code."
+   ],
+   "requirement": "No process of the environment outlives the kernel process, however that process ends (A23 rule 2).",
+   "default_guess": "Use a PID namespace plus a race-safe parent-death mechanism established before loading code, and verify it in factory checks."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"public_op:store.open_store\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"missing_boundary_behavior\",\"text\":\"The exchange area itself is checked as every entry of the directory is; nothing inside it is opened, checked or removed here, its content being the sandbox's (A23).\",\"question\":\"What must `open_store` do when the fixed exchange-area entry exists but is not a directory, or otherwise cannot serve as the private parent directory required by `probe_sandbox` and `execute_function`, and what failure may `surface` rely on?\",\"options\":[\"Refuse in `open_store`, naming the exchange-area path and the failed directory condition.\",\"Return an operational/internal failure from `open_store`.\",\"Let `open_store` succeed and let `probe_sandbox` diagnose the unusable entry.\"],\"default_guess\":\"Refuse in `open_store`, because success should guarantee that the returned path names the actual private exchange-area directory.\",\"witness\":{\"initial\":\"The data directory is private, contains no symbolic links, and the fixed exchange-area path is occupied by a regular file.\",\"events\":[\"`module:surface` calls `store.open_store`.\",\"If it succeeds, `module:surface` passes the returned path to `sandbox.probe_sandbox`.\"],\"outcomes\":[\"`open_store` treats the wrong entry kind as a failed directory check and refuses before returning a store.\",\"`open_store` regards the regular file as an ordinary non-link entry, returns its path, and `probe_sandbox` later fails when treating it as an area.\"],\"observer\":\"`module:surface` and the owner observing which startup step and reason fail\"}},{\"subject\":\"public_op:store.open_store\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"missing_failure_contract\",\"text\":\"A failed check creates and removes nothing.\",\"question\":\"What result and effect guarantees apply when a mutation performed by `open_store` fails—such as removing a temporary file or unnamed value bytes, creating the exchange area, or creating another store area—rather than a check failing?\",\"options\":[\"Return `refused` and guarantee the whole call made no filesystem change.\",\"Return an internal/operational failure; completed cleanup or creations may remain and the next start retries safely.\",\"Return an internal/operational failure but roll back newly created areas while accepting that successful removals cannot be restored.\"],\"default_guess\":\"Return an internal/operational failure, stop startup, preserve any completed removals or creations, and make the next start retry idempotently.\",\"witness\":{\"initial\":\"The directory passes every check, contains two removable temporary files, and the filesystem fails while the second is removed or while the exchange area is created.\",\"events\":[\"`module:surface` calls `store.open_store`.\",\"`open_store` successfully removes or creates something before the later filesystem operation fails.\"],\"outcomes\":[\"The operation reports an internal failure and leaves the completed filesystem changes in place.\",\"The operation reports `refused` or attempts rollback so that the caller is promised no change.\"],\"observer\":\"`module:surface` during startup and the next kernel start\"}},{\"subject\":\"public_op:sandbox.probe_sandbox\",\"unit\":\"50_public_apis.md:`public_op:sandbox.probe_sandbox`\",\"kind\":\"vague_failure\",\"text\":\"`refused` naming what is missing; `refused` when an entry of the exchange area remains after every entry was attempted, naming by its full path the first that remains in the order of their full paths; the start stops either way.\",\"question\":\"What refusal information must be returned when bubblewrap exists but the probe execution itself fails, and how are its possible timeout, resource, isolation, launch, or cleanup failures exposed to `surface`?\",\"options\":[\"Return one generic `refused` reason such as `sandbox_probe_failed`.\",\"Preserve the probe execution's outcome and bounded detail in the refusal.\",\"Define a closed refusal reason for each startup-probe failure class.\"],\"default_guess\":\"Return `refused` with a stable probe-failed reason plus the probe's bounded outcome/detail, without exposing a host path.\",\"witness\":{\"initial\":\"Bubblewrap is installed, but the probe process starts and exits abnormally before producing a successful result.\",\"events\":[\"`module:surface` calls `probe_sandbox` with an emptied exchange area.\",\"The probe execution concludes `crashed`.\"],\"outcomes\":[\"`probe_sandbox` returns a generic refusal saying only that the sandbox probe failed.\",\"`probe_sandbox` returns a refusal identifying `crashed` and its bounded detail.\"],\"observer\":\"The startup caller and the owner diagnosing why the kernel did not start\"}},{\"subject\":\"store.open_store result representation\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"later_layer_choice\",\"text\":\"An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).\",\"question\":\"What exact State 6 contract form represents the two returned values?\",\"decision_owner\":\"State 6\",\"options\":[\"A typed result model containing the open store and exchange-area path.\",\"A tuple of the open store and path.\",\"An open-store handle exposing the exchange-area path as a field.\"],\"consequences\":[\"A result model makes both obligations explicit and extensible.\",\"A tuple is smaller but makes position significant.\",\"A field on the store handle couples the sandbox handoff to the store object.\"],\"requirement\":\"An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).\",\"default_guess\":\"Use a typed result model with separate store and exchange-area-path fields.\"},{\"subject\":\"sandbox exchange-directory layout\",\"unit\":\"50_public_apis.md:`public_op:sandbox.execute_function`\",\"kind\":\"later_layer_choice\",\"text\":\"A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution\",\"question\":\"How are individual execution directories named and associated with executions inside the fixed exchange area?\",\"decision_owner\":\"generation\",\"options\":[\"Use a fixed private child pattern with a newly allocated child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers.\",\"Random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"default_guess\":\"Use randomly minted, non-secret names opened relative to the retained exchange-area directory handle.\"},{\"subject\":\"sandbox retention of the probed exchange area\",\"unit\":\"50_public_apis.md:`public_op:sandbox.execute_function`\",\"kind\":\"later_layer_choice\",\"text\":\"The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.\",\"question\":\"What generated mechanism retains the successfully probed area for later `execute_function` calls while preserving that callers do not pass it?\",\"decision_owner\":\"generation\",\"options\":[\"Store it in module-private sandbox state established only by successful `probe_sandbox`.\",\"Construct and retain a sandbox backend object during startup, then call its methods.\",\"Inject a private backend/context into generated wiring while keeping it absent from the public operation contract.\"],\"consequences\":[\"Module-private state is simple but makes initialization order implicit.\",\"A backend object makes initialization explicit but changes the generated internal call form.\",\"Private dependency injection improves testing but requires generated wiring and lifecycle ownership.\"],\"requirement\":\"The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.\",\"default_guess\":\"Construct one sandbox backend during successful probing and retain it behind the module's public operations.\"},{\"subject\":\"execution-process lifetime enforcement\",\"unit\":\"50_public_apis.md:`public_op:sandbox.execute_function`\",\"kind\":\"later_layer_choice\",\"text\":\"No process of the environment outlives the kernel process, however that process ends (A23 rule 2).\",\"question\":\"Which generated containment mechanism enforces the process-lifetime guarantee even when the kernel is killed abruptly?\",\"decision_owner\":\"generation\",\"options\":[\"Rely on the PID namespace and a parent-death mechanism configured before untrusted code starts.\",\"Place every execution in a kernel-owned cgroup with release-time and startup checks.\",\"Use another Linux containment primitive whose lifetime is tied independently to the kernel process.\"],\"consequences\":[\"PID-namespace and parent-death handling is compact but must close setup races.\",\"Cgroups give strong observability and cleanup control but add host setup and permission requirements.\",\"Another primitive must still cover abrupt termination and descendants created by untrusted code.\"],\"requirement\":\"No process of the environment outlives the kernel process, however that process ends (A23 rule 2).\",\"default_guess\":\"Use a PID namespace plus a race-safe parent-death mechanism established before loading code, and verify it in factory checks.\"}]}",
+ "set_aside": []
+}

@@ -1,0 +1,222 @@
+{
+ "open_points": [
+  {
+   "subject": "store.open_store exchange-area entry validation",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "missing_refusal",
+   "text": "The exchange area itself is checked as\nevery entry of the directory is; nothing inside it is opened, checked or\nremoved here",
+   "question": "What must `open_store` do when the fixed exchange-area path already names a non-directory entry, or a directory whose ownership or permissions are not private to the kernel user?",
+   "options": [
+    "Refuse unless the entry is a real private directory owned by the kernel user.",
+    "Replace a non-directory entry and repair permissions.",
+    "Accept any non-symbolic-link entry and let `probe_sandbox` fail later."
+   ],
+   "default_guess": "Refuse unless the exchange-area entry itself is a real private directory owned by the kernel user, without opening its contents.",
+   "witness": {
+    "initial": "The private data directory exists, but the fixed exchange-area path is an ordinary file.",
+    "events": [
+     "`module:surface` calls `store.open_store`.",
+     "If it succeeds, `module:surface` passes the returned path to `sandbox.probe_sandbox`."
+    ],
+    "outcomes": [
+     "An implementation reads “area” and “private directory” as requiring `open_store` to refuse the ordinary file.",
+     "Another reads “checked as every entry” as only applying the stated privacy and symbolic-link checks and returns the file path, leaving the failure to the sandbox."
+    ],
+    "observer": "The startup caller sees either an `open_store` refusal or a later sandbox failure."
+   }
+  },
+  {
+   "subject": "store.open_store exchange-area creation failure",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "missing_failure_contract",
+   "text": "the database schema, the\ncontent-addressed area, the spool area and the exchange area are created\ninside the data directory when absent.",
+   "question": "What public failure and state effect must callers rely on if the exchange area is absent but cannot be created after other checks or creations have succeeded?",
+   "options": [
+    "Return `refused`, naming the exchange-area creation failure, with no created areas left behind.",
+    "Return an internal/store failure; already completed creations remain.",
+    "Return an internal/store failure and roll back every area created by this call."
+   ],
+   "default_guess": "Return an internal/store failure; any safely completed directory creations remain, while no store is returned.",
+   "witness": {
+    "initial": "The data directory passes its checks; the store-owned areas can be created, but creation at the fixed exchange-area path fails.",
+    "events": [
+     "`module:surface` calls `store.open_store`.",
+     "The implementation creates one or more store-owned areas before attempting the exchange area."
+    ],
+    "outcomes": [
+     "One implementation reports `refused` and removes the newly created areas to preserve an all-or-nothing reading.",
+     "Another reports an internal failure and leaves the successfully created areas in place."
+    ],
+    "observer": "`module:surface` sees a different failure class, and the host owner sees different filesystem state after the failed start."
+   }
+  },
+  {
+   "subject": "store.open_store startup removals",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "missing_failure_contract",
+   "text": "The store's own temporary files — those it writes before a rename (A18 rule 4)\n— and the value bytes no record names are removed, and nothing else is",
+   "question": "What result and partial-effect guarantee applies when one of these required removals fails?",
+   "options": [
+    "Refuse startup after attempting every eligible removal; already removed entries stay removed.",
+    "Stop at the first removal failure and return `refused`; earlier removals stay removed.",
+    "Return an internal/store failure, with no guarantee that eligible entries already removed are restored."
+   ],
+   "default_guess": "Attempt every eligible removal, then return an internal/store failure if any remains; completed removals are not rolled back.",
+   "witness": {
+    "initial": "Two removable orphan entries exist, but the host makes one removal fail.",
+    "events": [
+     "`module:surface` calls `store.open_store`.",
+     "The store performs its startup cleanup."
+    ],
+    "outcomes": [
+     "A careful implementation treats inability to satisfy the promised cleanup as `refused` and may stop at the failing entry.",
+     "Another treats it as an internal store error and may continue cleaning other eligible entries."
+    ],
+    "observer": "`module:surface` sees a different failure, and the host owner sees whether the other orphan was removed."
+   }
+  },
+  {
+   "subject": "sandbox.probe_sandbox repeated invocation",
+   "unit": "50_public_apis.md:`public_op:sandbox.probe_sandbox`",
+   "kind": "missing_lifecycle_rule",
+   "text": "When it succeeds, the area given is the one every later `execute_function` of\nthis kernel process makes its exchange directories in (A23).",
+   "question": "May `probe_sandbox` be called successfully more than once in one kernel process, especially with a different exchange-area path; if so, which successful call binds later executions?",
+   "options": [
+    "Only the first call may succeed; every later call is refused.",
+    "A repeat with the same path is idempotent, but a different path is refused.",
+    "Every successful call replaces the bound area for subsequent executions."
+   ],
+   "default_guess": "Allow an idempotent repeat with the same canonical path and refuse a different path.",
+   "witness": {
+    "initial": "No exchange area is bound in a newly started kernel process, and two valid empty exchange areas A and B exist.",
+    "events": [
+     "`module:surface` calls `probe_sandbox(A)` and it succeeds.",
+     "`module:surface` calls `probe_sandbox(B)` and it also succeeds.",
+     "A caller invokes `execute_function`."
+    ],
+    "outcomes": [
+     "The first success promises that every later execution uses A.",
+     "The second success promises that every later execution uses B."
+    ],
+    "observer": "The host owner sees in which area the execution directory is created."
+   }
+  },
+  {
+   "subject": "sandbox.probe_sandbox removal-failure precedence",
+   "unit": "50_public_apis.md:`public_op:sandbox.probe_sandbox`",
+   "kind": "ambiguous_determinism",
+   "text": "naming by its full path the first\nthat remains in the order of their full paths",
+   "question": "What total comparison orders full paths, including names not decodable as Unicode, so every implementation reports the same remaining entry?",
+   "options": [
+    "Unicode code-point order after a specified lossless path decoding.",
+    "Raw filesystem-byte order.",
+    "Platform path-string order, with an explicit representation for undecodable names."
+   ],
+   "default_guess": "Use raw filesystem-byte order and encode the selected full path losslessly in the startup diagnostic.",
+   "witness": {
+    "initial": "Two entries remain unremovable: one named with bytes that are not valid UTF-8 and one named `z`.",
+    "events": [
+     "`probe_sandbox` attempts every entry as required.",
+     "Both entries remain and it must select the first full path."
+    ],
+    "outcomes": [
+     "An implementation ordering raw path bytes reports the invalid-UTF-8 name.",
+     "An implementation decoding with replacement or escaping before comparison reports `z` or a different escaped name first."
+    ],
+    "observer": "The startup operator sees a different path named as the cause of refusal."
+   }
+  },
+  {
+   "subject": "sandbox.probe_sandbox failed probe cleanup",
+   "unit": "50_public_apis.md:`public_op:sandbox.probe_sandbox`",
+   "kind": "missing_failure_contract",
+   "text": "`refused` naming what is missing; `refused` when an entry of the exchange area\nremains after every entry was attempted, naming by its full path the first\nthat remains in the order of their full paths; the start stops either way.",
+   "question": "What must `probe_sandbox` return and what cleanup effects must it guarantee if its own probe environment starts but fails, or if that probe's processes or exchange directory cannot be confirmed removed?",
+   "options": [
+    "Apply the normal execution cleanup contract: report cleanup failure distinctly, require process termination, and stop startup.",
+    "Return `refused` naming the failed probe while allowing its exchange content to remain for the next start to remove.",
+    "Return `refused` only after confirming the probe process and directory are gone; inability to confirm is an internal stop condition."
+   ],
+   "default_guess": "Use the normal execution cleanup rule: no probe process may survive; confirmed cleanup permits a `refused` probe result, while unconfirmed cleanup is a distinct internal stop condition equivalent to `cleanup_failed`.",
+   "witness": {
+    "initial": "The exchange area was emptied successfully and the probe environment was launched.",
+    "events": [
+     "The probe fails before demonstrating a successful execution.",
+     "Its child process is reaped, but removal of its new exchange directory cannot be confirmed."
+    ],
+    "outcomes": [
+     "One implementation returns the listed `refused` result and leaves the directory for the next start.",
+     "Another applies A03 rule 7, reports an unconfirmed-cleanup stop rather than an ordinary refusal, and exposes no ordinary `probe_sandbox` result."
+    ],
+    "observer": "`module:surface` sees a different failure category, and the startup operator sees whether the failure is diagnosed as a missing/broken sandbox or cleanup failure."
+   }
+  },
+  {
+   "subject": "exchange-area on-disk location",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "later_layer_choice",
+   "text": "the full path of the exchange\narea of the data directory, whose place in it is fixed (A23).",
+   "question": "Which fixed child location inside the data directory represents the exchange area?",
+   "options": [
+    "A fixed private child such as `exchange`.",
+    "A fixed hidden child such as `.exchange`.",
+    "A backend-private deterministic child name reserved by the store layout."
+   ],
+   "default_guess": "Use a fixed private child named `exchange`.",
+   "decision_owner": "7",
+   "consequences": [
+    "The chosen child name becomes part of the store's on-disk compatibility and collision rules.",
+    "A hidden or backend-private name reduces accidental user interaction but makes host diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1)."
+  },
+  {
+   "subject": "per-execution exchange-directory naming",
+   "unit": "50_public_apis.md:`public_op:sandbox.execute_function`",
+   "kind": "later_layer_choice",
+   "text": "with its own new exchange directory made\ninside the exchange area and used by no other execution",
+   "question": "How are collision-free per-execution directory names generated and associated with an execution?",
+   "options": [
+    "Names derived from non-secret execution identifiers.",
+    "Randomly minted names with collision retry.",
+    "A backend-private deterministic counter or layout."
+   ],
+   "default_guess": "Use randomly minted private names with collision-safe creation and retry.",
+   "decision_owner": "7",
+   "consequences": [
+    "Identifier-derived names improve diagnosis but expose execution identifiers in the filesystem.",
+    "Random names avoid exposing identifiers but require reliable internal association and collision handling.",
+    "Counter-based names are simple but require process-local uniqueness and careful restart behavior."
+   ],
+   "requirement": "with its own new exchange directory made\ninside the exchange area and used by no other execution"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"store.open_store\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"contradictory_effect\",\"text\":\"inside it `open_store` creates the database schema, the\\ncontent-addressed area and the spool area when absent.\",\"question\":\"Must this Errors passage also promise creation of the exchange area, as the Outputs, Observable effect and State impact passages do, or is the exchange area not created by `open_store`?\",\"options\":[\"`open_store` creates all four areas, including the exchange area, and the Errors passage must say so.\",\"`open_store` does not create the exchange area, and the other three passages must assign its creation elsewhere.\"],\"default_guess\":\"`open_store` creates the exchange area and the Errors passage is corrected to include it.\",\"witness\":{\"initial\":\"A valid private data directory exists with none of the four child areas.\",\"events\":[\"`module:surface` calls `store.open_store`.\"],\"outcomes\":[\"The Outputs, Observable effect and State impact require the exchange area to exist when the call succeeds.\",\"The Errors passage enumerates only the database schema, content-addressed area and spool area as children `open_store` creates.\"],\"observer\":\"`module:surface` and the following `sandbox.probe_sandbox` call see whether the returned exchange path exists.\"}},{\"subject\":\"store.open_store exchange-area entry validation\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"missing_refusal\",\"text\":\"The exchange area itself is checked as\\nevery entry of the directory is; nothing inside it is opened, checked or\\nremoved here\",\"question\":\"What must `open_store` do when the fixed exchange-area path already names a non-directory entry, or a directory whose ownership or permissions are not private to the kernel user?\",\"options\":[\"Refuse unless the entry is a real private directory owned by the kernel user.\",\"Replace a non-directory entry and repair permissions.\",\"Accept any non-symbolic-link entry and let `probe_sandbox` fail later.\"],\"default_guess\":\"Refuse unless the exchange-area entry itself is a real private directory owned by the kernel user, without opening its contents.\",\"witness\":{\"initial\":\"The private data directory exists, but the fixed exchange-area path is an ordinary file.\",\"events\":[\"`module:surface` calls `store.open_store`.\",\"If it succeeds, `module:surface` passes the returned path to `sandbox.probe_sandbox`.\"],\"outcomes\":[\"An implementation reads “area” and “private directory” as requiring `open_store` to refuse the ordinary file.\",\"Another reads “checked as every entry” as only applying the stated privacy and symbolic-link checks and returns the file path, leaving the failure to the sandbox.\"],\"observer\":\"The startup caller sees either an `open_store` refusal or a later sandbox failure.\"}},{\"subject\":\"store.open_store exchange-area creation failure\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"missing_failure_contract\",\"text\":\"the database schema, the\\ncontent-addressed area, the spool area and the exchange area are created\\ninside the data directory when absent.\",\"question\":\"What public failure and state effect must callers rely on if the exchange area is absent but cannot be created after other checks or creations have succeeded?\",\"options\":[\"Return `refused`, naming the exchange-area creation failure, with no created areas left behind.\",\"Return an internal/store failure; already completed creations remain.\",\"Return an internal/store failure and roll back every area created by this call.\"],\"default_guess\":\"Return an internal/store failure; any safely completed directory creations remain, while no store is returned.\",\"witness\":{\"initial\":\"The data directory passes its checks; the store-owned areas can be created, but creation at the fixed exchange-area path fails.\",\"events\":[\"`module:surface` calls `store.open_store`.\",\"The implementation creates one or more store-owned areas before attempting the exchange area.\"],\"outcomes\":[\"One implementation reports `refused` and removes the newly created areas to preserve an all-or-nothing reading.\",\"Another reports an internal failure and leaves the successfully created areas in place.\"],\"observer\":\"`module:surface` sees a different failure class, and the host owner sees different filesystem state after the failed start.\"}},{\"subject\":\"store.open_store startup removals\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"missing_failure_contract\",\"text\":\"The store's own temporary files — those it writes before a rename (A18 rule 4)\\n— and the value bytes no record names are removed, and nothing else is\",\"question\":\"What result and partial-effect guarantee applies when one of these required removals fails?\",\"options\":[\"Refuse startup after attempting every eligible removal; already removed entries stay removed.\",\"Stop at the first removal failure and return `refused`; earlier removals stay removed.\",\"Return an internal/store failure, with no guarantee that eligible entries already removed are restored.\"],\"default_guess\":\"Attempt every eligible removal, then return an internal/store failure if any remains; completed removals are not rolled back.\",\"witness\":{\"initial\":\"Two removable orphan entries exist, but the host makes one removal fail.\",\"events\":[\"`module:surface` calls `store.open_store`.\",\"The store performs its startup cleanup.\"],\"outcomes\":[\"A careful implementation treats inability to satisfy the promised cleanup as `refused` and may stop at the failing entry.\",\"Another treats it as an internal store error and may continue cleaning other eligible entries.\"],\"observer\":\"`module:surface` sees a different failure, and the host owner sees whether the other orphan was removed.\"}},{\"subject\":\"sandbox.probe_sandbox repeated invocation\",\"unit\":\"50_public_apis.md:`public_op:sandbox.probe_sandbox`\",\"kind\":\"missing_lifecycle_rule\",\"text\":\"When it succeeds, the area given is the one every later `execute_function` of\\nthis kernel process makes its exchange directories in (A23).\",\"question\":\"May `probe_sandbox` be called successfully more than once in one kernel process, especially with a different exchange-area path; if so, which successful call binds later executions?\",\"options\":[\"Only the first call may succeed; every later call is refused.\",\"A repeat with the same path is idempotent, but a different path is refused.\",\"Every successful call replaces the bound area for subsequent executions.\"],\"default_guess\":\"Allow an idempotent repeat with the same canonical path and refuse a different path.\",\"witness\":{\"initial\":\"No exchange area is bound in a newly started kernel process, and two valid empty exchange areas A and B exist.\",\"events\":[\"`module:surface` calls `probe_sandbox(A)` and it succeeds.\",\"`module:surface` calls `probe_sandbox(B)` and it also succeeds.\",\"A caller invokes `execute_function`.\"],\"outcomes\":[\"The first success promises that every later execution uses A.\",\"The second success promises that every later execution uses B.\"],\"observer\":\"The host owner sees in which area the execution directory is created.\"}},{\"subject\":\"sandbox.probe_sandbox removal-failure precedence\",\"unit\":\"50_public_apis.md:`public_op:sandbox.probe_sandbox`\",\"kind\":\"ambiguous_determinism\",\"text\":\"naming by its full path the first\\nthat remains in the order of their full paths\",\"question\":\"What total comparison orders full paths, including names not decodable as Unicode, so every implementation reports the same remaining entry?\",\"options\":[\"Unicode code-point order after a specified lossless path decoding.\",\"Raw filesystem-byte order.\",\"Platform path-string order, with an explicit representation for undecodable names.\"],\"default_guess\":\"Use raw filesystem-byte order and encode the selected full path losslessly in the startup diagnostic.\",\"witness\":{\"initial\":\"Two entries remain unremovable: one named with bytes that are not valid UTF-8 and one named `z`.\",\"events\":[\"`probe_sandbox` attempts every entry as required.\",\"Both entries remain and it must select the first full path.\"],\"outcomes\":[\"An implementation ordering raw path bytes reports the invalid-UTF-8 name.\",\"An implementation decoding with replacement or escaping before comparison reports `z` or a different escaped name first.\"],\"observer\":\"The startup operator sees a different path named as the cause of refusal.\"}},{\"subject\":\"sandbox.probe_sandbox failed probe cleanup\",\"unit\":\"50_public_apis.md:`public_op:sandbox.probe_sandbox`\",\"kind\":\"missing_failure_contract\",\"text\":\"`refused` naming what is missing; `refused` when an entry of the exchange area\\nremains after every entry was attempted, naming by its full path the first\\nthat remains in the order of their full paths; the start stops either way.\",\"question\":\"What must `probe_sandbox` return and what cleanup effects must it guarantee if its own probe environment starts but fails, or if that probe's processes or exchange directory cannot be confirmed removed?\",\"options\":[\"Apply the normal execution cleanup contract: report cleanup failure distinctly, require process termination, and stop startup.\",\"Return `refused` naming the failed probe while allowing its exchange content to remain for the next start to remove.\",\"Return `refused` only after confirming the probe process and directory are gone; inability to confirm is an internal stop condition.\"],\"default_guess\":\"Use the normal execution cleanup rule: no probe process may survive; confirmed cleanup permits a `refused` probe result, while unconfirmed cleanup is a distinct internal stop condition equivalent to `cleanup_failed`.\",\"witness\":{\"initial\":\"The exchange area was emptied successfully and the probe environment was launched.\",\"events\":[\"The probe fails before demonstrating a successful execution.\",\"Its child process is reaped, but removal of its new exchange directory cannot be confirmed.\"],\"outcomes\":[\"One implementation returns the listed `refused` result and leaves the directory for the next start.\",\"Another applies A03 rule 7, reports an unconfirmed-cleanup stop rather than an ordinary refusal, and exposes no ordinary `probe_sandbox` result.\"],\"observer\":\"`module:surface` sees a different failure category, and the startup operator sees whether the failure is diagnosed as a missing/broken sandbox or cleanup failure.\"}},{\"subject\":\"exchange-area on-disk location\",\"unit\":\"50_public_apis.md:`public_op:store.open_store`\",\"kind\":\"later_layer_choice\",\"text\":\"the full path of the exchange\\narea of the data directory, whose place in it is fixed (A23).\",\"question\":\"Which fixed child location inside the data directory represents the exchange area?\",\"options\":[\"A fixed private child such as `exchange`.\",\"A fixed hidden child such as `.exchange`.\",\"A backend-private deterministic child name reserved by the store layout.\"],\"default_guess\":\"Use a fixed private child named `exchange`.\",\"decision_owner\":\"7\",\"consequences\":[\"The chosen child name becomes part of the store's on-disk compatibility and collision rules.\",\"A hidden or backend-private name reduces accidental user interaction but makes host diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\"},{\"subject\":\"per-execution exchange-directory naming\",\"unit\":\"50_public_apis.md:`public_op:sandbox.execute_function`\",\"kind\":\"later_layer_choice\",\"text\":\"with its own new exchange directory made\\ninside the exchange area and used by no other execution\",\"question\":\"How are collision-free per-execution directory names generated and associated with an execution?\",\"options\":[\"Names derived from non-secret execution identifiers.\",\"Randomly minted names with collision retry.\",\"A backend-private deterministic counter or layout.\"],\"default_guess\":\"Use randomly minted private names with collision-safe creation and retry.\",\"decision_owner\":\"7\",\"consequences\":[\"Identifier-derived names improve diagnosis but expose execution identifiers in the filesystem.\",\"Random names avoid exposing identifiers but require reliable internal association and collision handling.\",\"Counter-based names are simple but require process-local uniqueness and careful restart behavior.\"],\"requirement\":\"with its own new exchange directory made\\ninside the exchange area and used by no other execution\"}]}",
+ "set_aside": [
+  {
+   "subject": "store.open_store",
+   "unit": "50_public_apis.md:`public_op:store.open_store`",
+   "kind": "contradictory_effect",
+   "text": "inside it `open_store` creates the database schema, the\ncontent-addressed area and the spool area when absent.",
+   "question": "Must this Errors passage also promise creation of the exchange area, as the Outputs, Observable effect and State impact passages do, or is the exchange area not created by `open_store`?",
+   "options": [
+    "`open_store` creates all four areas, including the exchange area, and the Errors passage must say so.",
+    "`open_store` does not create the exchange area, and the other three passages must assign its creation elsewhere."
+   ],
+   "default_guess": "`open_store` creates the exchange area and the Errors passage is corrected to include it.",
+   "witness": {
+    "initial": "A valid private data directory exists with none of the four child areas.",
+    "events": [
+     "`module:surface` calls `store.open_store`."
+    ],
+    "outcomes": [
+     "The Outputs, Observable effect and State impact require the exchange area to exist when the call succeeds.",
+     "The Errors passage enumerates only the database schema, content-addressed area and spool area as children `open_store` creates."
+    ],
+    "observer": "`module:surface` and the following `sandbox.probe_sandbox` call see whether the returned exchange path exists."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

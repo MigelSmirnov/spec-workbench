@@ -1,0 +1,183 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:public_op:store.open_store\",\"subject\":\"creation of the exchange area\",\"kind\":\"missing_failure_contract\",\"text\":\"the database schema, the content-addressed area, the spool area and the exchange area are created inside the data directory when absent. A failed check creates and removes nothing.\",\"question\":\"If creating the exchange area fails after another absent store area has been created or cleanup has removed files, what failure does `open_store` return, and must it roll back those earlier effects?\",\"options\":[\"Return `refused` and restore the data directory to its pre-call state.\",\"Return `refused` but retain completed cleanup and any areas already created.\",\"Treat the filesystem failure as `internal_error`, retaining completed effects.\"],\"default_guess\":\"Return `refused`, retain completed cleanup and already-created areas, and create no open-store result.\",\"witness\":{\"initial\":\"A valid private data directory exists; the store areas and exchange area are absent; creating ordinary store areas succeeds but creating the exchange area fails.\",\"events\":[\"`module:surface` calls `store.open_store`.\",\"`module:store` removes eligible leftovers and creates one or more store areas.\",\"Creation of the exchange area fails.\"],\"outcomes\":[\"`open_store` rolls back every creation and removal because the failure is treated as a failed check.\",\"`open_store` leaves completed removals and created areas because only failed checks have the no-effects guarantee.\"],\"observer\":\"The installer inspecting the data directory and the next kernel start.\"}},{\"unit\":\"50_public_apis.md:public_op:store.open_store\",\"subject\":\"existing exchange-area entry\",\"kind\":\"missing_validation\",\"text\":\"The exchange area itself is checked as every entry of the directory is; nothing inside it is opened, checked or removed here, its content being the sandbox's (A23).\",\"question\":\"What must `open_store` do when the fixed exchange-area path already exists as a non-symbolic-link object that is not a directory, or as a directory whose own ownership or permissions are invalid?\",\"options\":[\"Refuse in `open_store`, naming the invalid exchange-area entry.\",\"Return its path and let `probe_sandbox` refuse when it cannot enumerate or empty it.\",\"Replace a wrong-type empty entry with a private directory.\"],\"default_guess\":\"Refuse in `open_store`, naming the exchange-area entry, without replacing it or inspecting its content.\",\"witness\":{\"initial\":\"The data directory is private and contains a regular file at the fixed exchange-area path; it is not a symbolic link.\",\"events\":[\"`module:surface` calls `store.open_store`.\",\"If it succeeds, `module:surface` passes the returned path to `sandbox.probe_sandbox`.\"],\"outcomes\":[\"`open_store` refuses because an exchange area must itself be a private directory.\",\"`open_store` succeeds because the entry is neither a symbolic link nor expressly forbidden, and `probe_sandbox` later refuses or raises while treating it as a directory.\"],\"observer\":\"The startup controller and the installer, who see a different failing module and reason.\"}},{\"unit\":\"50_public_apis.md:public_op:sandbox.probe_sandbox\",\"subject\":\"failed sandbox probe\",\"kind\":\"missing_failure_contract\",\"text\":\"`refused` naming what is missing; `refused` when an entry of the exchange area remains after every entry was attempted, naming by its full path the first that remains in the order of their full paths; the start stops either way.\",\"question\":\"What result and caller-visible reason are required when bubblewrap is present but the probe execution fails for a reason that is not a missing component, including an execution outcome such as `timeout`, `resource_exhausted`, `sandbox_violation`, `crashed`, or unconfirmed cleanup?\",\"options\":[\"Return `refused` with a bounded reason identifying the probe outcome.\",\"Return `refused` only for an absent prerequisite and use `internal_error` or a stop-required result for other probe failures.\",\"Define distinct startup refusal reasons for each probe outcome, with unconfirmed cleanup requiring process stop.\"],\"default_guess\":\"Return `refused` with a bounded probe-failure reason, except unconfirmed cleanup, which propagates stop-required and terminates the start.\",\"witness\":{\"initial\":\"The exchange area is empty and bubblewrap is installed, but the probe process starts and exits abnormally after setup.\",\"events\":[\"`module:surface` calls `sandbox.probe_sandbox`.\",\"The probe execution concludes `crashed` without identifying anything that is missing.\"],\"outcomes\":[\"`probe_sandbox` returns `refused` with a probe-failed reason and startup stops normally.\",\"`probe_sandbox` treats the unexpected probe outcome as `internal_error` or stop-required because the stated refusal only names something missing.\"],\"observer\":\"The host starting the kernel and the installer diagnosing the failed start.\"}},{\"unit\":\"50_public_apis.md:public_op:store.open_store\",\"subject\":\"fixed exchange-area filesystem location\",\"kind\":\"later_layer_choice\",\"text\":\"An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).\",\"question\":\"Which exact child path of the data directory is the exchange area, and how is that fixed layout represented?\",\"decision_owner\":\"State 7\",\"options\":[\"Use a fixed private child such as `exchange`.\",\"Use a fixed hidden child such as `.exchange`.\",\"Use another backend-private deterministic child name fixed by the release.\"],\"consequences\":[\"The selected name becomes on-disk compatibility visible to operators and backup tooling.\",\"A hidden name reduces casual interference but remains filesystem compatibility.\",\"A backend-private name offers flexibility only until generated code and deployed stores depend on it.\"],\"requirement\":\"An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).\",\"default_guess\":\"Use a fixed private child named `exchange`.\"},{\"unit\":\"50_public_apis.md:public_op:sandbox.execute_function\",\"subject\":\"retention of the probed exchange-area binding\",\"kind\":\"later_layer_choice\",\"text\":\"The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.\",\"question\":\"How does the sandbox retain and expose the successful probe's exchange-area binding to later `execute_function` calls, and what happens if execution is attempted before a successful probe?\",\"decision_owner\":\"State 6\",\"options\":[\"Keep module-private initialized state and refuse execution before initialization.\",\"Return a sandbox context from `probe_sandbox` and make later calls methods or closures over it while preserving that ordinary callers do not pass the path.\",\"Construct the sandbox module with the exchange path during startup and let `probe_sandbox` mark that instance ready.\"],\"consequences\":[\"Module-private state gives the smallest call surface but requires explicit initialization and test-reset semantics.\",\"A returned context makes lifecycle state explicit but changes the exact API form of the stated `Done` result.\",\"Construction-time injection avoids mutable global state but requires the generated module boundary to represent a sandbox instance.\"],\"requirement\":\"The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.\",\"default_guess\":\"Keep module-private initialized state, and refuse or raise an internal lifecycle error if `execute_function` is reached before a successful probe.\"},{\"unit\":\"50_public_apis.md:public_op:sandbox.execute_function\",\"subject\":\"allocation of per-execution exchange directories\",\"kind\":\"later_layer_choice\",\"text\":\"A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution\",\"question\":\"How are collision-free per-execution directory names allocated and associated with an execution?\",\"decision_owner\":\"State 7\",\"options\":[\"Use a cryptographically random private name and retry collisions.\",\"Use a kernel-local monotonic identifier encoded into the name.\",\"Use a deterministic name derived from a non-secret execution identity plus collision checks.\"],\"consequences\":[\"Random names avoid exposing record identities but require an entropy source outside the sandbox and collision handling.\",\"Monotonic names simplify diagnosis but require lifecycle state and expose execution ordering.\",\"Derived names simplify association with records but can expose identifiers and must handle retries of the same execution safely.\"],\"requirement\":\"A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution\",\"default_guess\":\"Use a securely random private name created atomically, retrying on collision.\"},{\"unit\":\"50_public_apis.md:public_op:sandbox.execute_function\",\"subject\":\"process-lifetime enforcement\",\"kind\":\"later_layer_choice\",\"text\":\"No process of the environment outlives the kernel process, however that process ends (A23 rule 2).\",\"question\":\"Which host mechanism enforces that all execution processes die when the kernel exits normally, crashes, or is forcibly killed?\",\"decision_owner\":\"State 7\",\"options\":[\"Rely on the PID namespace init process plus parent-death signalling and pidfd-based supervision.\",\"Place every execution in a cgroup configured and supervised so its processes are killed with the kernel.\",\"Use a dedicated supervisor process or equivalent host primitive whose lifetime is coupled to the kernel.\"],\"consequences\":[\"PID-namespace and parent-death mechanisms minimize external state but require careful handling of descendants and abrupt parent death.\",\"Cgroups give strong descendant accounting but add host setup, cleanup and permission requirements.\",\"A supervisor can centralize cleanup but introduces another process whose own lifetime guarantee must be established.\"],\"requirement\":\"No process of the environment outlives the kernel process, however that process ends (A23 rule 2).\",\"default_guess\":\"Use PID-namespace isolation combined with parent-death signalling and pidfd-based supervision, verified by the required kill-during-execution test.\"},{\"unit\":\"50_public_apis.md:public_op:sandbox.probe_sandbox\",\"subject\":\"exchange-area removal procedure\",\"kind\":\"later_layer_choice\",\"text\":\"Before the probe execution, everything that was inside the exchange area is removed: every entry is attempted, a link removed as a link and never followed, nothing outside the area touched and no other filesystem entered.\",\"question\":\"Which descriptor-relative traversal and mount-boundary procedure implements the required exhaustive removal without following links or entering another filesystem?\",\"decision_owner\":\"State 7\",\"options\":[\"Walk descriptor-relative in lexical order, recurse only into directories on the exchange area's filesystem, then remove entries post-order.\",\"Attempt top-level descriptor-relative removals and recursively process only entries that fail because they are non-empty directories.\",\"Use a platform filesystem-removal primitive wrapped with explicit no-follow and same-filesystem checks.\"],\"consequences\":[\"A full post-order walk is easiest to reason about but performs the most metadata reads.\",\"Failure-driven recursion may reduce work but complicates deterministic accounting of every remaining entry.\",\"A library primitive reduces code but is acceptable only if its no-follow and filesystem-boundary semantics meet the guarantee exactly.\"],\"requirement\":\"Before the probe execution, everything that was inside the exchange area is removed: every entry is attempted, a link removed as a link and never followed, nothing outside the area touched and no other filesystem entered.\",\"default_guess\":\"Use descriptor-relative post-order traversal with no-follow opens, same-filesystem checks, and continue after every removal failure.\"}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis.md:public_op:store.open_store",
+   "subject": "creation of the exchange area",
+   "kind": "missing_failure_contract",
+   "text": "the database schema, the content-addressed area, the spool area and the exchange area are created inside the data directory when absent. A failed check creates and removes nothing.",
+   "question": "If creating the exchange area fails after another absent store area has been created or cleanup has removed files, what failure does `open_store` return, and must it roll back those earlier effects?",
+   "options": [
+    "Return `refused` and restore the data directory to its pre-call state.",
+    "Return `refused` but retain completed cleanup and any areas already created.",
+    "Treat the filesystem failure as `internal_error`, retaining completed effects."
+   ],
+   "default_guess": "Return `refused`, retain completed cleanup and already-created areas, and create no open-store result.",
+   "witness": {
+    "initial": "A valid private data directory exists; the store areas and exchange area are absent; creating ordinary store areas succeeds but creating the exchange area fails.",
+    "events": [
+     "`module:surface` calls `store.open_store`.",
+     "`module:store` removes eligible leftovers and creates one or more store areas.",
+     "Creation of the exchange area fails."
+    ],
+    "outcomes": [
+     "`open_store` rolls back every creation and removal because the failure is treated as a failed check.",
+     "`open_store` leaves completed removals and created areas because only failed checks have the no-effects guarantee."
+    ],
+    "observer": "The installer inspecting the data directory and the next kernel start."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:store.open_store",
+   "subject": "existing exchange-area entry",
+   "kind": "missing_validation",
+   "text": "The exchange area itself is checked as every entry of the directory is; nothing inside it is opened, checked or removed here, its content being the sandbox's (A23).",
+   "question": "What must `open_store` do when the fixed exchange-area path already exists as a non-symbolic-link object that is not a directory, or as a directory whose own ownership or permissions are invalid?",
+   "options": [
+    "Refuse in `open_store`, naming the invalid exchange-area entry.",
+    "Return its path and let `probe_sandbox` refuse when it cannot enumerate or empty it.",
+    "Replace a wrong-type empty entry with a private directory."
+   ],
+   "default_guess": "Refuse in `open_store`, naming the exchange-area entry, without replacing it or inspecting its content.",
+   "witness": {
+    "initial": "The data directory is private and contains a regular file at the fixed exchange-area path; it is not a symbolic link.",
+    "events": [
+     "`module:surface` calls `store.open_store`.",
+     "If it succeeds, `module:surface` passes the returned path to `sandbox.probe_sandbox`."
+    ],
+    "outcomes": [
+     "`open_store` refuses because an exchange area must itself be a private directory.",
+     "`open_store` succeeds because the entry is neither a symbolic link nor expressly forbidden, and `probe_sandbox` later refuses or raises while treating it as a directory."
+    ],
+    "observer": "The startup controller and the installer, who see a different failing module and reason."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:sandbox.probe_sandbox",
+   "subject": "failed sandbox probe",
+   "kind": "missing_failure_contract",
+   "text": "`refused` naming what is missing; `refused` when an entry of the exchange area remains after every entry was attempted, naming by its full path the first that remains in the order of their full paths; the start stops either way.",
+   "question": "What result and caller-visible reason are required when bubblewrap is present but the probe execution fails for a reason that is not a missing component, including an execution outcome such as `timeout`, `resource_exhausted`, `sandbox_violation`, `crashed`, or unconfirmed cleanup?",
+   "options": [
+    "Return `refused` with a bounded reason identifying the probe outcome.",
+    "Return `refused` only for an absent prerequisite and use `internal_error` or a stop-required result for other probe failures.",
+    "Define distinct startup refusal reasons for each probe outcome, with unconfirmed cleanup requiring process stop."
+   ],
+   "default_guess": "Return `refused` with a bounded probe-failure reason, except unconfirmed cleanup, which propagates stop-required and terminates the start.",
+   "witness": {
+    "initial": "The exchange area is empty and bubblewrap is installed, but the probe process starts and exits abnormally after setup.",
+    "events": [
+     "`module:surface` calls `sandbox.probe_sandbox`.",
+     "The probe execution concludes `crashed` without identifying anything that is missing."
+    ],
+    "outcomes": [
+     "`probe_sandbox` returns `refused` with a probe-failed reason and startup stops normally.",
+     "`probe_sandbox` treats the unexpected probe outcome as `internal_error` or stop-required because the stated refusal only names something missing."
+    ],
+    "observer": "The host starting the kernel and the installer diagnosing the failed start."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:store.open_store",
+   "subject": "fixed exchange-area filesystem location",
+   "kind": "later_layer_choice",
+   "text": "An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).",
+   "question": "Which exact child path of the data directory is the exchange area, and how is that fixed layout represented?",
+   "decision_owner": "State 7",
+   "options": [
+    "Use a fixed private child such as `exchange`.",
+    "Use a fixed hidden child such as `.exchange`.",
+    "Use another backend-private deterministic child name fixed by the release."
+   ],
+   "consequences": [
+    "The selected name becomes on-disk compatibility visible to operators and backup tooling.",
+    "A hidden name reduces casual interference but remains filesystem compatibility.",
+    "A backend-private name offers flexibility only until generated code and deployed stores depend on it."
+   ],
+   "requirement": "An open store holding the exclusive lock, and the full path of the exchange area of the data directory, whose place in it is fixed (A23).",
+   "default_guess": "Use a fixed private child named `exchange`."
+  },
+  {
+   "unit": "50_public_apis.md:public_op:sandbox.execute_function",
+   "subject": "retention of the probed exchange-area binding",
+   "kind": "later_layer_choice",
+   "text": "The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.",
+   "question": "How does the sandbox retain and expose the successful probe's exchange-area binding to later `execute_function` calls, and what happens if execution is attempted before a successful probe?",
+   "decision_owner": "State 6",
+   "options": [
+    "Keep module-private initialized state and refuse execution before initialization.",
+    "Return a sandbox context from `probe_sandbox` and make later calls methods or closures over it while preserving that ordinary callers do not pass the path.",
+    "Construct the sandbox module with the exchange path during startup and let `probe_sandbox` mark that instance ready."
+   ],
+   "consequences": [
+    "Module-private state gives the smallest call surface but requires explicit initialization and test-reset semantics.",
+    "A returned context makes lifecycle state explicit but changes the exact API form of the stated `Done` result.",
+    "Construction-time injection avoids mutable global state but requires the generated module boundary to represent a sandbox instance."
+   ],
+   "requirement": "The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.",
+   "default_guess": "Keep module-private initialized state, and refuse or raise an internal lifecycle error if `execute_function` is reached before a successful probe."
+  },
+  {
+   "unit": "50_public_apis.md:public_op:sandbox.execute_function",
+   "subject": "allocation of per-execution exchange directories",
+   "kind": "later_layer_choice",
+   "text": "A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution",
+   "question": "How are collision-free per-execution directory names allocated and associated with an execution?",
+   "decision_owner": "State 7",
+   "options": [
+    "Use a cryptographically random private name and retry collisions.",
+    "Use a kernel-local monotonic identifier encoded into the name.",
+    "Use a deterministic name derived from a non-secret execution identity plus collision checks."
+   ],
+   "consequences": [
+    "Random names avoid exposing record identities but require an entropy source outside the sandbox and collision handling.",
+    "Monotonic names simplify diagnosis but require lifecycle state and expose execution ordering.",
+    "Derived names simplify association with records but can expose identifiers and must handle retries of the same execution safely."
+   ],
+   "requirement": "A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution",
+   "default_guess": "Use a securely random private name created atomically, retrying on collision."
+  },
+  {
+   "unit": "50_public_apis.md:public_op:sandbox.execute_function",
+   "subject": "process-lifetime enforcement",
+   "kind": "later_layer_choice",
+   "text": "No process of the environment outlives the kernel process, however that process ends (A23 rule 2).",
+   "question": "Which host mechanism enforces that all execution processes die when the kernel exits normally, crashes, or is forcibly killed?",
+   "decision_owner": "State 7",
+   "options": [
+    "Rely on the PID namespace init process plus parent-death signalling and pidfd-based supervision.",
+    "Place every execution in a cgroup configured and supervised so its processes are killed with the kernel.",
+    "Use a dedicated supervisor process or equivalent host primitive whose lifetime is coupled to the kernel."
+   ],
+   "consequences": [
+    "PID-namespace and parent-death mechanisms minimize external state but require careful handling of descendants and abrupt parent death.",
+    "Cgroups give strong descendant accounting but add host setup, cleanup and permission requirements.",
+    "A supervisor can centralize cleanup but introduces another process whose own lifetime guarantee must be established."
+   ],
+   "requirement": "No process of the environment outlives the kernel process, however that process ends (A23 rule 2).",
+   "default_guess": "Use PID-namespace isolation combined with parent-death signalling and pidfd-based supervision, verified by the required kill-during-execution test."
+  },
+  {
+   "unit": "50_public_apis.md:public_op:sandbox.probe_sandbox",
+   "subject": "exchange-area removal procedure",
+   "kind": "later_layer_choice",
+   "text": "Before the probe execution, everything that was inside the exchange area is removed: every entry is attempted, a link removed as a link and never followed, nothing outside the area touched and no other filesystem entered.",
+   "question": "Which descriptor-relative traversal and mount-boundary procedure implements the required exhaustive removal without following links or entering another filesystem?",
+   "decision_owner": "State 7",
+   "options": [
+    "Walk descriptor-relative in lexical order, recurse only into directories on the exchange area's filesystem, then remove entries post-order.",
+    "Attempt top-level descriptor-relative removals and recursively process only entries that fail because they are non-empty directories.",
+    "Use a platform filesystem-removal primitive wrapped with explicit no-follow and same-filesystem checks."
+   ],
+   "consequences": [
+    "A full post-order walk is easiest to reason about but performs the most metadata reads.",
+    "Failure-driven recursion may reduce work but complicates deterministic accounting of every remaining entry.",
+    "A library primitive reduces code but is acceptable only if its no-follow and filesystem-boundary semantics meet the guarantee exactly."
+   ],
+   "requirement": "Before the probe execution, everything that was inside the exchange area is removed: every entry is attempted, a link removed as a link and never followed, nothing outside the area touched and no other filesystem entered.",
+   "default_guess": "Use descriptor-relative post-order traversal with no-follow opens, same-filesystem checks, and continue after every removal failure."
+  }
+ ]
+}
