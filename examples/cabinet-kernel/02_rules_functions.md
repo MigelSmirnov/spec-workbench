@@ -330,19 +330,46 @@ Accepted from proposal P-002; reviewer: owner.
 
 ### Normative rules
 
-1. When an execution's cleanup could not be confirmed and the kernel process stopped (A03 rule 7), or the kernel process ended in the middle of an execution, no process of that execution's environment is left running once the kernel process has ended, so its exchange directory, which may hold the function's inputs, is the only thing that can be left, and only inside the exchange area of the data directory, where every exchange directory is made. The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area; when one cannot be removed the kernel does not start, and the reason of its failed start names that directory.
+1. Every exchange directory of the sandbox is made in the exchange area of the
+   data directory (A18 rule 2), never in a directory shared with other programs.
+2. No process of an execution's environment is left running once the kernel
+   process has ended, whether the execution's cleanup could not be confirmed and
+   the kernel process stopped (A03 rule 7) or the kernel process ended in the
+   middle of the execution. What can be left is the content of the exchange
+   area, which may hold the inputs of functions.
+3. The next start removes everything left in the exchange area, entries of any
+   kind, before the start check of A03 rule 8, and removes nothing outside that
+   area: a symbolic link left there is removed as a link and never followed, so
+   its target stays. A link in the exchange area does not stop the start, as a
+   link elsewhere in the data directory does (A18 rule 2): what an execution made
+   there is removed with the rest.
+4. When an entry of the exchange area cannot be removed, the kernel does not
+   start, and the reason of its failed start names that entry.
 
 ### Formal invariants
 
-- INV-A23-1: No process of an environment outlives the kernel process, and no exchange directory left by an earlier kernel process survives a start that succeeds: while the kernel accepts requests, its exchange area holds only the exchange directories of executions in progress.
+- INV-A23-1: No process of an environment outlives the kernel process; no entry
+  left in the exchange area by an earlier kernel process survives a start that
+  succeeds; and while the kernel accepts requests, every exchange directory it
+  made in that area belongs to an execution in progress.
 
 ### Required tests
 
-1. INV-A23-1: When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.
+1. INV-A23-1: When the kernel process is killed during an execution, no process
+   of that environment remains.
+2. INV-A23-1: A directory, a file and a symbolic link to a file outside the data
+   directory, placed in the exchange area while the kernel is stopped, are gone
+   once the kernel accepts requests; the link's target and everything outside
+   the exchange area stay.
+3. INV-A23-1: An entry of the exchange area that the kernel cannot remove makes
+   the start fail with a reason naming it, and no request is accepted.
+4. INV-A23-1: Once an execution has concluded with its cleanup confirmed, its
+   exchange directory no longer exists while the kernel goes on accepting
+   requests.
 
 ### Consequence
 
-- module:sandbox owns it, beside the start check of A03 rule 8. It amends A18: the data directory holds the exchange area beside the database, the value area and the run spool (rule 2), and the removals at start (rule 4) include the leftover exchange directories, which, unlike a spool directory, stop the start when they cannot be removed, because they may hold function inputs of a personal class (A07). Decided by the owner on 2026-12-07 for State 5 round-188 T3.
+- module:sandbox owns it, beside the start check of A03 rule 8. It amends A18: the data directory holds the exchange area beside the database, the value area and the run spool (rule 2), and the removals at start (rule 4) include what is left in the exchange area, which, unlike a spool directory, stops the start when it cannot be removed, because they may hold function inputs of a personal class (A07). Decided by the owner on 2026-12-07 for State 5 round-188 T3.
 
 ## Accepted decision A04 — admission runs the whole corpus in one order; a submission activates what it admits
 

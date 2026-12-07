@@ -266,7 +266,7 @@ concurrent connections.
    exchange directory of the sandbox is made (A23). The directory and everything in it
    are private to the kernel's user; the kernel refuses to start otherwise. Every
    file of the directory is opened without following symbolic links; a link
-   found at start stops the start, and one found later makes that store call
+   found at start outside the exchange area stops the start, and one found later makes that store call
    fail with nothing written.
 3. Only the store module opens the database. Every change is one call to the
    store module and one transaction inside it; callers never open, name or pass a
@@ -284,10 +284,10 @@ concurrent connections.
    value bytes no record names (left by a failed call, K-10; owner,
    2026-10-07) and
    the spool directories of runs that ended and do not keep their spool (A14) are
-   removed, and so are the exchange directories left in the exchange area (A23);
+   removed, and so is everything left in the exchange area (A23);
    nothing else is. A spool directory that cannot be removed does not
    stop the start: it stays, never served, until a later start removes it. A
-   leftover exchange directory that cannot be removed stops the start (A23).
+   leftover in the exchange area that cannot be removed stops the start (A23).
 5. Backup and restore are an operational procedure outside the kernel (K-10); the
    kernel detects no restore and keeps no continuity counter.
 
