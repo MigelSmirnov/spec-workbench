@@ -27,7 +27,7 @@
     "resolve_service_credential": "(service_id: str) -> ResolvedCredential",
     "selected_instance_name": "(service_id: str) -> str | None",
     "execute_function": "(code: str, inputs: tuple[PortPayload, ...], input_ports: tuple[Port, ...], output_ports: tuple[Port, ...], bounds: ResourceBounds) -> SandboxResult",
-    "probe_sandbox": "() -> None",
+    "probe_sandbox": "(exchange_area: str) -> None",
     "check_request_shape": "(http_method: HttpMethod, path: str, input_ports: tuple[Port, ...], output_ports: tuple[Port, ...]) -> RequestShapeFit",
     "prepare_request": "(operation: ManifestOperation, instance_name: str | None, input_ports: tuple[Port, ...], output_ports: tuple[Port, ...], inputs: tuple[PortPayload, ...]) -> PrepareResult",
     "send_prepared_request": "(request: PreparedRequest, effect_class: EffectClass) -> SendResult",
@@ -438,11 +438,12 @@
     "record_change: [DETERMINISM_OR_ORDERING] The records one change writes take their store positions with every StoredValue first, in the order the variant names them, then the other records in the order the field-assignment note of its variant lists them, the elements of a list of records in list order (a RecordRunProgressChange's executions in (node_id, map_index) order), so positions never depend on record type or database insertion order.",
     "record_change: [PATH_OR_ARTIFACT_POLICY] Durability order: every file a change names is published, fsynced and its directory fsynced before the change is committed, and the SQLite database runs with synchronous FULL, so after a power loss a committed record never names a missing or partial file; a file published by a change that then failed stays unnamed: a value file until the next start removes it, a spooled file until it is replaced at its position or its run's spool is removed (A18 rule 4).",
     "record_change: [SECURITY_BOUNDARY] Content records and trace records (contract versions, implementations, trial cases, trial executions, admission verdicts, activations, flow versions, flow activations, stored values, node executions, spooled files) are never updated or deleted once written, nor is a Slot or a Flow; only the lifecycle fields of Run, OperationBinding, EffectApproval, StandingGrant and EffectAttempt records change — the fields the field-assignment notes of the variants set, a run's resumptions included —, and only through record_change.",
-    "open_store: [BEHAVIOR] MUST run, in this order, stopping at the first failure: take an exclusive non-blocking lock on data_directory itself, opened as a directory without following links and held for the life of the process, so the lock creates no file; check that data_directory and everything inside it are owned by the process's effective user and grant no permission to group or others; walk the directory without following links and find no symbolic link; then open the database file inside data_directory as the module's one SQLite connection with synchronous FULL, after os.lstat finds that path no symbolic link; create its tables with create_store_schema, which leaves existing tables as they are; then remove the temporary files an interrupted publish left in the content-addressed area and every file of that area whose digest no StoredValue names — a trial case's file fixture is itself a StoredValue of file carriage (M21), so no other record names a value file —, which is a digest for which list_stored_value_rows_by_value_digest answers no row, and create the content-addressed area when absent; last, call remove_spool_temporaries for data_directory, which creates the spool area when absent and removes the temporaries of an interrupted spool publish, re-raising its SpoolInternalError as StoreInternalError.",
-    "open_store: [SECURITY_BOUNDARY] Every file and directory the module creates inside data_directory — the database file and its journal, the content-addressed area, its temporaries and its value files — MUST be created owned by the process's effective user and granting no permission to group or others, so that the privacy check of the next start passes on the kernel's own files (A18 rule 2).",
+    "open_store: [BEHAVIOR] MUST run, in this order, stopping at the first failure: take an exclusive non-blocking lock on data_directory itself, opened as a directory without following links and held for the life of the process, so the lock creates no file; check that data_directory and everything inside it, apart from what is inside the exchange area, are owned by the process's effective user and grant no permission to group or others; walk the directory without following links, never entering the exchange area, and find no symbolic link, the exchange area's own entry included, and, when that entry exists, find it a directory; then open the database file inside data_directory as the module's one SQLite connection with synchronous FULL, after os.lstat finds that path no symbolic link; create its tables with create_store_schema, which leaves existing tables as they are; then remove the temporary files an interrupted publish left in the content-addressed area and every file of that area whose digest no StoredValue names — a trial case's file fixture is itself a StoredValue of file carriage (M21), so no other record names a value file —, which is a digest for which list_stored_value_rows_by_value_digest answers no row, and create the content-addressed area when absent; then make the exchange area when absent, as its path note says; last, call remove_spool_temporaries for data_directory, which creates the spool area when absent and removes the temporaries of an interrupted spool publish, re-raising its SpoolInternalError as StoreInternalError.",
+    "open_store: [SECURITY_BOUNDARY] Every file and directory the module creates inside data_directory — the database file and its journal, the content-addressed area, its temporaries and its value files, and the exchange area — MUST be created owned by the process's effective user and granting no permission to group or others, so that the privacy check of the next start passes on the kernel's own files (A18 rule 2).",
     "open_store: [PATH_OR_ARTIFACT_POLICY] MUST keep the content-addressed area as the directory named by the imported STORE_VALUE_AREA_DIRECTORY constant directly inside data_directory, a value's bytes in the file named by its value_digest directly inside that area (decision 25).",
-    "open_store: [VALIDATION_ERROR] MUST raise RefusedError whose reason names the failed check: data_directory does not exist (it is never created here), lock held by another process, directory not private (naming the first offending path), or symbolic link found (naming its path); it removes and creates nothing when a check fails.",
-    "open_store: [RETURN_SHAPE] Returns StoreOpened with data_directory and temporary_files_removed, the count of temporary files removed from the content-addressed area plus the count remove_spool_temporaries returns, unnamed value files not counted; no record, named value file or spool is removed by this call; the spools of ended runs are removed later in the start sequence, by run recovery (A18 rule 4).",
+    "open_store: [PATH_OR_ARTIFACT_POLICY] MUST keep the exchange area as the directory named by the imported STORE_EXCHANGE_AREA_DIRECTORY constant directly inside data_directory, made when absent as every directory the module creates is, and MUST never touch anything inside it: its content is the sandbox's (A23). The area's own entry is checked as every entry of data_directory is, and when it exists and is not a directory open_store raises RefusedError naming its path.",
+    "open_store: [VALIDATION_ERROR] MUST raise RefusedError whose reason names the failed check: data_directory does not exist (it is never created here), lock held by another process, directory not private (naming the first offending path), symbolic link found (naming its path), or the exchange area's entry not a directory (naming its path); it removes and creates nothing when a check fails.",
+    "open_store: [RETURN_SHAPE] Returns StoreOpened with data_directory, exchange_area — os.path.abspath of the exchange area's path — and temporary_files_removed, the count of temporary files removed from the content-addressed area plus the count remove_spool_temporaries returns, unnamed value files not counted; no record, named value file or spool is removed by this call; the spools of ended runs are removed later in the start sequence, by run recovery (A18 rule 4).",
     "page_records: [BEHAVIOR] MUST return records of record_type only, newest first in reverse store order, that match record_filter when one is given: an equals filter keeps records whose named field equals value, an in_set filter records whose field equals one of values; for node executions the field executed_implementation matches the implementation_id of an executed implementation and executed_binding the binding_id of an executed binding, and a node execution without executed matches neither.",
     "page_records: [BEHAVIOR] MUST read the rows of record_type in store order with the one StoreRepository page operation of the row model that holds records of record_type, named page_, then that row model's name without its Row suffix in snake_case, then _rows, and never ask the database for a limit, a range or a set condition: with no filter it calls that operation with None as field and value, with an equals filter with the filter's field and value, and with an in_set filter once per value, merging those lists by store_position without repeating a row; it then reverses that order, keeps the rows whose store_position is below the token's position, and returns the records of the first page_size of them. A record_type whose row model has no page operation raises InvalidRequestError before any read.",
     "page_records: [DETERMINISM_OR_ORDERING] With a continuation_token MUST return only records strictly below the store position decode_continuation_token gives for the same record_type and record_filter, so a record written meanwhile, having a higher position, never shifts, repeats or hides an item; the filter is evaluated on the records as they are at this call, so a record whose filtered field changed since an earlier page is judged by its current value; page_size may differ between pages.",
@@ -519,6 +520,7 @@
     "execute_function: [SECURITY_BOUNDARY] Agent code is untrusted: it MUST only ever run inside a fresh bubblewrap environment created for that one execution, never in the kernel process and never through a faster path, and the environment never receives a credential (A03 rule 1, decision 25).",
     "execute_function: [SECURITY_BOUNDARY] MUST start bubblewrap with new user, PID, IPC, UTS and network namespaces and no network interface but the new namespace's own loopback, which bubblewrap brings up, with no capability option, the environment cleared and then set exactly to the imported SANDBOX_ENVIRONMENT constant, exactly the host paths of the imported SANDBOX_RUNTIME_PATHS constant bound read-only, inside the new root the symbolic links of the imported SANDBOX_ROOT_SYMLINKS constant (each name linking to its target, made by bubblewrap --symlink), one fresh private exchange directory bound read-write, bubblewrap's own fresh proc mounted at the imported SANDBOX_PROC_MOUNT constant and minimal dev mounts, and no other host directory; the child dies with its parent, and the runner is the init of the new PID namespace (bubblewrap --as-pid-1), so bubblewrap exits only after the host kernel has killed and reaped every other process of that namespace. The interpreter it starts there is os.path.realpath(sys.executable), the kernel's own CPython under a path of the imported SANDBOX_RUNTIME_PATHS constant, never a launcher such as a virtual environment's.",
     "execute_function: [SECURITY_BOUNDARY] Every descriptor the environment needs from the parent — the write end of the runner's channel, the --info-fd pipe — MUST reach bubblewrap by inheritance, passed with subprocess pass_fds, and keeps the number it has in the parent: the module never renumbers a descriptor (no os.dup2, no preexec_fn), --info-fd names the pipe's own number, and the runner learns the channel's number from runner_arguments. bubblewrap has no option naming a descriptor to keep. The sandboxed process's standard input, standard output and standard error MUST be connected to /dev/null, so nothing the code prints is read, kept or counted; code that writes without end concludes timeout (A03 rules 5 and 6).",
+    "execute_function: [PATH_OR_ARTIFACT_POLICY] MUST make the execution's exchange directory with tempfile.mkdtemp inside the exchange area probe_sandbox kept — a new directory with a random name that carries no execution identifier, private to the process's user and used by no other execution — and never in any other directory (A23); run_start_sequence runs probe_sandbox before any execution, so the area is kept whenever this function runs.",
     "execute_function: [BEHAVIOR] MUST write into the exchange directory the runner_source text, the code, and every input — a value port's canonical JSON, a file port's bytes, a many file port one file per element in list order — and start the interpreter on the runner file: the command bubblewrap runs is the resolved interpreter path, then the runner file's path inside the environment — runner.py in the exchange directory, /exchange/runner.py —, then the two runner_arguments, in that order, of a RunnerLaunch naming those files by their paths inside the environment, the output ports, the bounds and the channel's descriptor number; it MUST close its own copy of the channel's write end once bubblewrap has started, read the channel while the environment runs until it closes or its bound below is passed, and decode what it read with read_runner_report. It reads at most eight times bounds.output_bytes plus 1 048 576 bytes (room for base64, JSON escaping, trap lines and the failure); when the runner writes more it stops reading, kills the environment as for its wall deadline, decodes what it read and observes channel_over_bound, so the execution concludes resource_exhausted. The parent sets no setrlimit limit: there the process limit would count every process of the user on the host and bubblewrap could not create its namespace (EAGAIN).",
     "execute_function: [BEHAVIOR] The parent MUST enforce from outside a wall deadline, the monotonic_ns reading taken when the environment starts plus bounds.wall_time_ms in nanoseconds and held in a local variable of execute_function only, after which — once a later monotonic_ns reading reaches it — it kills every process of the environment by sending SIGKILL, through a pidfd, to the environment's PID-namespace init, the child-pid bubblewrap reports on --info-fd — not to bubblewrap itself or its process group — and then waits for bubblewrap to exit. It waits for bubblewrap with os.wait4 on its pid, once, and takes from that one call both the exit status and the peak memory: memory_bytes is the rusage's ru_maxrss times 1024, which on Linux covers bubblewrap and every descendant it waited for; it reads no /proc file and polls nothing for memory. It MUST return judge_execution of an ExecutionObservation of what it saw — whether the deadline passed, whether the runner exited abnormally (killed by a signal, SIGXFSZ included, or a non-zero status), whether cleanup was confirmed, whether it stopped reading the channel at its bound (channel_over_bound), the elapsed wall_time_ms, the peak memory_bytes and the decoded report — with the output ports and the bounds.",
     "execute_function: [BEHAVIOR] bubblewrap's --info-fd report is one JSON object. The module MUST read that pipe while the environment runs and take child-pid as soon as the bytes read so far parse as that object, then stop reading the pipe; it never waits for the pipe to close, since a descendant of bubblewrap may still hold its write end until the environment ends. It opens the pidfd of that child-pid at once, and a wall deadline or channel bound passed before the report arrived is acted on when it arrives. If opening the pidfd, or sending SIGKILL through it, raises ProcessLookupError, the init has already exited: nothing is killed, nothing is raised, and the module goes on to wait for bubblewrap as always.",
@@ -529,9 +531,10 @@
     "judge_execution: [PROVENANCE] failure_detail MUST hold only the report's failure, the type and message of an exception that escaped module loading or run, cut to at most the imported RELEASE_CEILING_FAILURE_DETAIL_BYTES_MAX constant bytes at a UTF-8 character boundary; it holds nothing the code printed; it is None for succeeded and when no exception escaped.",
     "judge_execution: [BEHAVIOR] When cleanup was not confirmed the outputs are discarded and the result is outcome crashed with detail_code cleanup_failed of = models.DetailCode, whatever else was observed.",
     "judge_execution: [RETURN_SHAPE] Returns SandboxResult with the outcome, outputs only for succeeded as PortPayload entries in output port name order (a value as a JsonPayload of its canonical JSON bytes, a file as a FilePayload of its bytes, a many file port as a FileListPayload whose contents are the tuple of its files' bytes in list order), resources_used with elapsed wall_time_ms, peak memory_bytes and the output count as output_bytes, failure_detail, detail_code None except for cleanup_failed, and stop_required true exactly for cleanup_failed and false otherwise.",
+    "probe_sandbox: [BEHAVIOR] MUST first empty exchange_area (A23): attempt to remove every entry directly inside it, in the order of their names compared as bytes (os.fsencode), a directory together with everything below it, removing a symbolic link as a link and never following one, and never entering a directory whose st_dev differs from exchange_area's, which stays as an entry it cannot remove; it goes on to the next entry after one fails and removes nothing outside exchange_area. When an entry still exists after every entry was attempted, MUST raise SandboxUnavailableError naming the first such entry in that order by its full path written with repr, so no byte of its name is lost. Only then MUST it keep exchange_area as the area every later execute_function of the process makes its exchange directory in — a module-level value set here and nowhere else — and run the checks of its validation note, the probe execution among them making its exchange directory there.",
     "probe_sandbox: [VALIDATION_ERROR] MUST raise SandboxUnavailableError naming what is missing when the bubblewrap executable, bwrap, cannot be found on the process's PATH, when bwrap --version, which prints \"bubblewrap\" and the version, names a version other than the imported RELEASE_BWRAP_VERSION constant, when the resolved interpreter path os.path.realpath(sys.executable) lies under no path of the imported SANDBOX_RUNTIME_PATHS constant, when that interpreter, the one execute_function starts inside bubblewrap, run once through bwrap with the same read-only bindings of the imported SANDBOX_RUNTIME_PATHS constant and the same links of the imported SANDBOX_ROOT_SYMLINKS constant to print platform.python_implementation() and platform.python_version() joined by one space, does not print exactly the imported RELEASE_SANDBOX_INTERPRETER constant, or when one probe execution through execute_function of a minimal implementation with no ports, under bounds equal to the imported RELEASE_CEILING_WALL_TIME_MS, RELEASE_CEILING_MEMORY_BYTES, RELEASE_CEILING_OUTPUT_BYTES and RELEASE_CEILING_PROCESS_COUNT constants, does not end succeeded, naming its outcome.",
     "probe_sandbox: [BEHAVIOR] The probe's code MUST define a top-level run that takes one argument, the dict of its inputs, which for the probe is empty, and returns an empty dict, since the runner calls the run of every implementation with that one argument (A03); a run that takes no argument crashes the probe.",
-    "probe_sandbox: [RETURN_SHAPE] Returns None only when every check of its validation note holds — bwrap found, its version and the sandbox interpreter equal to the release's, and the probe execution succeeded; it writes no record.",
+    "probe_sandbox: [RETURN_SHAPE] Returns None only when exchange_area was emptied and every check of its validation note holds — bwrap found, its version and the sandbox interpreter equal to the release's, and the probe execution succeeded; it writes no record.",
     "prepare_request: [DEPENDENCY_BOUNDARY] Reads nothing from the installation except the credential through resolve_service_credential, reads and writes no record, and decides neither authority nor staleness.",
     "check_request_shape: [VALIDATION_ERROR] Judges the ports by their declarations alone, in this order, and answers with fits false and a reason naming the first failing rule: first every placeholder segment of the path, the placeholders taken in name order by Unicode code point, must name an input port whose value_schema declares type string or integer; then, only for an http_method whose row of the imported HTTP_METHOD_BODIES constant has carries_body false, input ports in name order by Unicode code point must have no file carriage and every input that is not a placeholder must have a value_schema whose type is string, integer, number, boolean or null, or array whose items declare one of those types; then an output port of file carriage must be the only output port and must have cardinality one.",
     "check_request_shape: [BEHAVIOR] A placeholder is a whole path segment written as an opening brace, a non-empty name containing no brace and no slash, and a closing brace; for an http_method whose row of the imported HTTP_METHOD_BODIES constant has carries_body, any value_schema of a non-placeholder input is accepted.",
@@ -737,7 +740,7 @@
     "serve_kernel: [DEPENDENCY_BOUNDARY] The entrance is the standard library's http.server.HTTPServer, which serves one request at a time, never a threading or forking server; the surface imports nothing outside the CPython 3.12 standard library except BaseModel from pydantic, the one third-party package, pinned by the release in the imported RELEASE_PYTHON_DEPENDENCIES constant, on which the models and the store repository are emitted and which the surface uses to recognise and serialise models (60_contracts.md decisions 22, 25 and 27).",
     "serve_kernel: [BEHAVIOR] Only a POST to the path equal to the imported MCP_ENDPOINT_PATH constant reaches answer_request; any other method on that path is answered 405, any other path 404, and a request carrying an Origin header 403, each without a body and without calling answer_request; no Mcp-Session-Id header is ever sent, one presented is ignored, and no event stream is opened.",
     "serve_kernel: [FIELD_PROJECTION] An empty result of answer_request is answered 202 without a body; any other result is answered 200 with Content-Type application/json and the result as the body. The internal_error answer sent before the process ends is the JSON-RPC error response of answer_request with code -32603, message internal_error and the RefusalAnswer from translate_failure as data, its id read from the body by the same rule as answer_request.",
-    "run_start_sequence: [ORCHESTRATION] MUST call, in exactly this order and each exactly once: load_installation with config_path; check_installed_instances with the loaded Installation; open_store with that Installation's data_directory; probe_sandbox; recover_in_flight_attempts; recover_running_runs (A03 rule 8, A09 rule 1, A14 rule 5, A18).",
+    "run_start_sequence: [ORCHESTRATION] MUST call, in exactly this order and each exactly once: load_installation with config_path; check_installed_instances with the loaded Installation; open_store with that Installation's data_directory; probe_sandbox with the exchange_area of the StoreOpened open_store returned; recover_in_flight_attempts; recover_running_runs (A03 rule 8, A09 rule 1, A14 rule 5, A18, A23).",
     "run_start_sequence: [VALIDATION_ERROR] Every step is required: the first step that raises — InstallationRejectedError, RefusedError from the instance check, a store refusal, SandboxUnavailableError, StopRequiredError or any other exception — stops the sequence there and propagates unchanged to the caller, the same exception with its own reason; before it propagates MUST write the failing step's name — load_installation, check_installed_instances, open_store, probe_sandbox, recover_in_flight_attempts or recover_running_runs — as one line to standard error, so the step is named there and the reason stays the exception's own; no later step runs and nothing is retried or skipped.",
     "run_start_sequence: [RETURN_SHAPE] Returns the Installation that load_installation returned, after every step succeeded.",
     "answer_request: [SECURITY_BOUNDARY] MUST check one request in exactly this order, the first failure deciding: the byte length of request_bytes is within the imported RELEASE_CEILING_SURFACE_REQUEST_BYTES_MAX constant, else invalid_request; authenticate_token with presented_token gives an Actor, else unauthorized with one fixed reason that reveals nothing about any record; the depth check of the request message below, else invalid_request; for tools/call, the message names a catalogue operation, fits that operation's request model as fit_request decides, called with that request model and the canonical_bytes of the arguments' JSON text, holds every bound below, measured on the fitted request before any JSON text in it is replaced, and has every JSON text it carries then made canonical by the replacement below, else invalid_request; the actor may call that operation by the actor table, else raise NotPermittedError; only then is the operation's handler called (A16 rule 1). initialize, ping and tools/list name no catalogue operation and are answered after the depth check, as the note on methods says.",
@@ -1732,6 +1735,7 @@
       "identity": "value",
       "fields": {
         "data_directory": "str",
+        "exchange_area": "str",
         "temporary_files_removed": "int"
       }
     },
@@ -4116,6 +4120,158 @@
           "value_type": "string",
           "value": "production"
         },
+        "EDGE_DELIVERY_RULES": {
+          "value_type": "record_tuple",
+          "row_model": "EdgeDeliveryRule",
+          "key": [
+            "source_succeeded",
+            "guard_present",
+            "guard_matches"
+          ],
+          "total": true,
+          "value": [
+            {
+              "source_succeeded": false,
+              "guard_present": false,
+              "guard_matches": false,
+              "delivery": "undecided"
+            },
+            {
+              "source_succeeded": false,
+              "guard_present": false,
+              "guard_matches": true,
+              "delivery": "undecided"
+            },
+            {
+              "source_succeeded": false,
+              "guard_present": true,
+              "guard_matches": false,
+              "delivery": "undecided"
+            },
+            {
+              "source_succeeded": false,
+              "guard_present": true,
+              "guard_matches": true,
+              "delivery": "undecided"
+            },
+            {
+              "source_succeeded": true,
+              "guard_present": false,
+              "guard_matches": false,
+              "delivery": "enabled"
+            },
+            {
+              "source_succeeded": true,
+              "guard_present": false,
+              "guard_matches": true,
+              "delivery": "enabled"
+            },
+            {
+              "source_succeeded": true,
+              "guard_present": true,
+              "guard_matches": false,
+              "delivery": "disabled"
+            },
+            {
+              "source_succeeded": true,
+              "guard_present": true,
+              "guard_matches": true,
+              "delivery": "enabled"
+            }
+          ]
+        },
+        "EXECUTION_STATUS_CONCLUSIONS": {
+          "value_type": "record_tuple",
+          "row_model": "StatusConclusion",
+          "key": [
+            "status"
+          ],
+          "total": true,
+          "value": [
+            {
+              "status": "succeeded",
+              "conclusion": "succeeded"
+            },
+            {
+              "status": "contract_violation",
+              "conclusion": "failed"
+            },
+            {
+              "status": "sandbox_violation",
+              "conclusion": "failed"
+            },
+            {
+              "status": "timeout",
+              "conclusion": "failed"
+            },
+            {
+              "status": "resource_exhausted",
+              "conclusion": "failed"
+            },
+            {
+              "status": "crashed",
+              "conclusion": "failed"
+            },
+            {
+              "status": "refused_by_owner",
+              "conclusion": "refused"
+            },
+            {
+              "status": "operation_refused",
+              "conclusion": "failed"
+            },
+            {
+              "status": "operation_failed",
+              "conclusion": "failed"
+            },
+            {
+              "status": "service_unreachable",
+              "conclusion": "waiting"
+            },
+            {
+              "status": "outcome_unknown",
+              "conclusion": "waiting"
+            },
+            {
+              "status": "skipped_by_guard",
+              "conclusion": "skipped_by_guard"
+            },
+            {
+              "status": "upstream_failed",
+              "conclusion": "upstream_failed"
+            }
+          ]
+        },
+        "HTTP_METHOD_BODIES": {
+          "value_type": "record_tuple",
+          "row_model": "HttpMethodBody",
+          "key": [
+            "method"
+          ],
+          "total": true,
+          "value": [
+            {
+              "method": "GET",
+              "carries_body": false
+            },
+            {
+              "method": "POST",
+              "carries_body": true
+            },
+            {
+              "method": "PUT",
+              "carries_body": true
+            },
+            {
+              "method": "PATCH",
+              "carries_body": true
+            },
+            {
+              "method": "DELETE",
+              "carries_body": false
+            }
+          ]
+        },
         "INSTANCE_SETTABLE_HEADER_NAMES": {
           "value_type": "string_tuple",
           "value": [
@@ -4131,9 +4287,126 @@
             "content-length"
           ]
         },
+        "LISTABLE_RECORD_TYPES": {
+          "value_type": "record_tuple",
+          "row_model": "RecordTypeListing",
+          "key": [
+            "record_type"
+          ],
+          "total": true,
+          "value": [
+            {
+              "record_type": "slot",
+              "listable": true
+            },
+            {
+              "record_type": "contract_version",
+              "listable": true
+            },
+            {
+              "record_type": "implementation",
+              "listable": true
+            },
+            {
+              "record_type": "trial_case",
+              "listable": true
+            },
+            {
+              "record_type": "trial_execution",
+              "listable": true
+            },
+            {
+              "record_type": "admission_verdict",
+              "listable": true
+            },
+            {
+              "record_type": "activation",
+              "listable": false
+            },
+            {
+              "record_type": "binding",
+              "listable": true
+            },
+            {
+              "record_type": "flow",
+              "listable": true
+            },
+            {
+              "record_type": "flow_version",
+              "listable": true
+            },
+            {
+              "record_type": "flow_activation",
+              "listable": false
+            },
+            {
+              "record_type": "run",
+              "listable": true
+            },
+            {
+              "record_type": "node_execution",
+              "listable": true
+            },
+            {
+              "record_type": "stored_value",
+              "listable": false
+            },
+            {
+              "record_type": "spooled_file",
+              "listable": false
+            },
+            {
+              "record_type": "approval",
+              "listable": true
+            },
+            {
+              "record_type": "grant",
+              "listable": true
+            },
+            {
+              "record_type": "effect_attempt",
+              "listable": true
+            }
+          ]
+        },
         "MANIFEST_RECORD_FILE_SUFFIX": {
           "value_type": "string",
           "value": ".json"
+        },
+        "MCP_CATALOGUE_OPERATIONS": {
+          "value_type": "string_tuple",
+          "value": [
+            "issue_contract_version",
+            "add_trial_case",
+            "submit_implementation",
+            "try_implementation",
+            "capture_failed_execution",
+            "roll_back_slot",
+            "propose_binding",
+            "accept_binding",
+            "compose_flow_version",
+            "prove_flow_version",
+            "activate_flow_version",
+            "start_run",
+            "resume_run",
+            "release_run",
+            "decide_effect_approval",
+            "resolve_unknown_outcome",
+            "cancel_run",
+            "grant_standing_approval",
+            "revoke_standing_approval",
+            "get_slot",
+            "get_repair_view",
+            "get_contract_version",
+            "get_implementation",
+            "get_binding",
+            "get_flow",
+            "get_flow_version",
+            "get_run",
+            "list_records",
+            "read_spooled_file",
+            "read_fixture_file"
+          ]
         },
         "MCP_ENDPOINT_PATH": {
           "value_type": "string",
@@ -4150,6 +4423,171 @@
         "MCP_SERVER_VERSION": {
           "value_type": "string",
           "value": "1"
+        },
+        "MCP_TOOL_INPUT_SCHEMAS": {
+          "value_type": "string_mapping",
+          "value": {
+            "issue_contract_version": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"},\"purpose\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"outputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"resource_bounds\":{\"type\":\"object\",\"properties\":{\"wall_time_ms\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"memory_bytes\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"output_bytes\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"process_count\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}},\"required\":[],\"additionalProperties\":false}},\"required\":[\"slot_id\",\"inputs\",\"outputs\",\"resource_bounds\"],\"additionalProperties\":false}",
+            "add_trial_case": "{\"type\":\"object\",\"properties\":{\"contract_version_id\":{\"type\":\"string\"},\"inputs\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"json\"},\"port\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"json_text\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file\"},\"port\":{\"type\":\"string\"},\"content_base64\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"content_base64\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file_list\"},\"port\":{\"type\":\"string\"},\"contents_base64\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"payload_kind\",\"port\",\"contents_base64\"],\"additionalProperties\":false}]}},\"expected_outputs\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"json\"},\"port\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"json_text\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file\"},\"port\":{\"type\":\"string\"},\"content_base64\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"content_base64\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file_list\"},\"port\":{\"type\":\"string\"},\"contents_base64\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"payload_kind\",\"port\",\"contents_base64\"],\"additionalProperties\":false}]}},{\"type\":\"null\"}]}},\"required\":[\"contract_version_id\",\"inputs\"],\"additionalProperties\":false}",
+            "submit_implementation": "{\"type\":\"object\",\"properties\":{\"contract_version_id\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"contract_version_id\",\"code\"],\"additionalProperties\":false}",
+            "try_implementation": "{\"type\":\"object\",\"properties\":{\"implementation_id\":{\"type\":\"string\"},\"trial_case_ids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"implementation_id\",\"trial_case_ids\"],\"additionalProperties\":false}",
+            "capture_failed_execution": "{\"type\":\"object\",\"properties\":{\"execution\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"},\"node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"attempt_number\":{\"type\":\"integer\"}},\"required\":[\"run_id\",\"node_id\",\"attempt_number\"],\"additionalProperties\":false},\"contract_version_id\":{\"type\":\"string\"}},\"required\":[\"execution\",\"contract_version_id\"],\"additionalProperties\":false}",
+            "roll_back_slot": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"},\"implementation_id\":{\"type\":\"string\"}},\"required\":[\"slot_id\",\"implementation_id\"],\"additionalProperties\":false}",
+            "propose_binding": "{\"type\":\"object\",\"properties\":{\"service_id\":{\"type\":\"string\"},\"operation_name\":{\"type\":\"string\"},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"outputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}}},\"required\":[\"service_id\",\"operation_name\",\"inputs\",\"outputs\"],\"additionalProperties\":false}",
+            "accept_binding": "{\"type\":\"object\",\"properties\":{\"binding_id\":{\"type\":\"string\"}},\"required\":[\"binding_id\"],\"additionalProperties\":false}",
+            "compose_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"},\"purpose\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"outputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"nodes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"node_id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\",\"enum\":[\"function\",\"operation\"]},\"contract_version_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"binding_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"map_over\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"node_id\",\"kind\"],\"additionalProperties\":false}},\"edges\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"from_node\":{\"type\":\"string\"},\"from_port\":{\"type\":\"string\"},\"to_node\":{\"type\":\"string\"},\"to_port\":{\"type\":\"string\"},\"guard\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"guard_port\":{\"type\":\"string\"},\"guard_value\":{\"type\":\"string\"}},\"required\":[\"guard_port\",\"guard_value\"],\"additionalProperties\":false},{\"type\":\"null\"}]}},\"required\":[\"from_node\",\"from_port\",\"to_node\",\"to_port\"],\"additionalProperties\":false}},\"constants\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"to_node\":{\"type\":\"string\"},\"to_port\":{\"type\":\"string\"},\"value_schema\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"},\"disclosure_class\":{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]}},\"required\":[\"to_node\",\"to_port\",\"value_schema\",\"json_text\",\"disclosure_class\"],\"additionalProperties\":false}}},\"required\":[\"flow_id\",\"inputs\",\"outputs\",\"nodes\",\"edges\",\"constants\"],\"additionalProperties\":false}",
+            "prove_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_version_id\":{\"type\":\"string\"}},\"required\":[\"flow_version_id\"],\"additionalProperties\":false}",
+            "activate_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_version_id\":{\"type\":\"string\"}},\"required\":[\"flow_version_id\"],\"additionalProperties\":false}",
+            "start_run": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"json\"},\"port\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"json_text\"],\"additionalProperties\":false}}},\"required\":[\"flow_id\",\"inputs\"],\"additionalProperties\":false}",
+            "resume_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
+            "release_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
+            "decide_effect_approval": "{\"type\":\"object\",\"properties\":{\"approval_id\":{\"type\":\"string\"},\"decision\":{\"type\":\"string\",\"enum\":[\"approve\",\"refuse\"]}},\"required\":[\"approval_id\",\"decision\"],\"additionalProperties\":false}",
+            "resolve_unknown_outcome": "{\"type\":\"object\",\"properties\":{\"attempt\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"},\"node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"attempt_number\":{\"type\":\"integer\"}},\"required\":[\"run_id\",\"node_id\",\"attempt_number\"],\"additionalProperties\":false},\"resolution\":{\"type\":\"string\",\"enum\":[\"applied\",\"not_applied\"]}},\"required\":[\"attempt\",\"resolution\"],\"additionalProperties\":false}",
+            "cancel_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
+            "grant_standing_approval": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"},\"node_id\":{\"type\":\"string\"}},\"required\":[\"flow_id\",\"node_id\"],\"additionalProperties\":false}",
+            "revoke_standing_approval": "{\"type\":\"object\",\"properties\":{\"grant_id\":{\"type\":\"string\"}},\"required\":[\"grant_id\"],\"additionalProperties\":false}",
+            "get_slot": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"}},\"required\":[\"slot_id\"],\"additionalProperties\":false}",
+            "get_repair_view": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"slot_id\"],\"additionalProperties\":false}",
+            "get_contract_version": "{\"type\":\"object\",\"properties\":{\"contract_version_id\":{\"type\":\"string\"}},\"required\":[\"contract_version_id\"],\"additionalProperties\":false}",
+            "get_implementation": "{\"type\":\"object\",\"properties\":{\"implementation_id\":{\"type\":\"string\"}},\"required\":[\"implementation_id\"],\"additionalProperties\":false}",
+            "get_binding": "{\"type\":\"object\",\"properties\":{\"binding_id\":{\"type\":\"string\"}},\"required\":[\"binding_id\"],\"additionalProperties\":false}",
+            "get_flow": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"}},\"required\":[\"flow_id\"],\"additionalProperties\":false}",
+            "get_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_version_id\":{\"type\":\"string\"}},\"required\":[\"flow_version_id\"],\"additionalProperties\":false}",
+            "get_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
+            "list_records": "{\"type\":\"object\",\"properties\":{\"record_type\":{\"type\":\"string\",\"enum\":[\"slot\",\"contract_version\",\"implementation\",\"trial_case\",\"trial_execution\",\"admission_verdict\",\"activation\",\"binding\",\"flow\",\"flow_version\",\"flow_activation\",\"run\",\"node_execution\",\"stored_value\",\"spooled_file\",\"approval\",\"grant\",\"effect_attempt\"]},\"record_filter\":{\"anyOf\":[{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"equals\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\"]},\"value\":{\"type\":\"string\"}},\"required\":[\"filter_kind\",\"field\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"in_set\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\"]},\"values\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"filter_kind\",\"field\",\"values\"],\"additionalProperties\":false}]},{\"type\":\"null\"}]},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"record_type\"],\"additionalProperties\":false}",
+            "read_spooled_file": "{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"},\"producer_node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"attempt_number\":{\"type\":\"integer\"},\"producer_port\":{\"type\":\"string\"},\"list_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}},\"required\":[\"run_id\",\"producer_node_id\",\"attempt_number\",\"producer_port\"],\"additionalProperties\":false}},\"required\":[\"file\"],\"additionalProperties\":false}",
+            "read_fixture_file": "{\"type\":\"object\",\"properties\":{\"value_id\":{\"type\":\"string\"}},\"required\":[\"value_id\"],\"additionalProperties\":false}"
+          }
+        },
+        "NODE_CONCLUSION_EFFECTS": {
+          "value_type": "record_tuple",
+          "row_model": "ConclusionEffect",
+          "key": [
+            "conclusion"
+          ],
+          "total": true,
+          "value": [
+            {
+              "conclusion": "succeeded",
+              "lets_run_succeed": true,
+              "fails_dependants": false
+            },
+            {
+              "conclusion": "failed",
+              "lets_run_succeed": false,
+              "fails_dependants": true
+            },
+            {
+              "conclusion": "waiting",
+              "lets_run_succeed": false,
+              "fails_dependants": false
+            },
+            {
+              "conclusion": "refused",
+              "lets_run_succeed": false,
+              "fails_dependants": false
+            },
+            {
+              "conclusion": "skipped_by_guard",
+              "lets_run_succeed": true,
+              "fails_dependants": false
+            },
+            {
+              "conclusion": "upstream_failed",
+              "lets_run_succeed": false,
+              "fails_dependants": true
+            }
+          ]
+        },
+        "PAGE_FILTERS": {
+          "value_type": "record_tuple",
+          "row_model": "PageFilter",
+          "key": [
+            "record_type",
+            "field"
+          ],
+          "value": [
+            {
+              "record_type": "contract_version",
+              "field": "slot_id"
+            },
+            {
+              "record_type": "implementation",
+              "field": "contract_version_id"
+            },
+            {
+              "record_type": "trial_case",
+              "field": "contract_version_id"
+            },
+            {
+              "record_type": "trial_execution",
+              "field": "implementation_id"
+            },
+            {
+              "record_type": "trial_execution",
+              "field": "trial_case_id"
+            },
+            {
+              "record_type": "admission_verdict",
+              "field": "implementation_id"
+            },
+            {
+              "record_type": "binding",
+              "field": "status"
+            },
+            {
+              "record_type": "binding",
+              "field": "service_id"
+            },
+            {
+              "record_type": "flow_version",
+              "field": "flow_id"
+            },
+            {
+              "record_type": "run",
+              "field": "flow_version_id"
+            },
+            {
+              "record_type": "run",
+              "field": "status"
+            },
+            {
+              "record_type": "node_execution",
+              "field": "run_id"
+            },
+            {
+              "record_type": "node_execution",
+              "field": "executed_implementation"
+            },
+            {
+              "record_type": "node_execution",
+              "field": "executed_binding"
+            },
+            {
+              "record_type": "approval",
+              "field": "run_id"
+            },
+            {
+              "record_type": "approval",
+              "field": "status"
+            },
+            {
+              "record_type": "grant",
+              "field": "flow_version_id"
+            },
+            {
+              "record_type": "grant",
+              "field": "status"
+            },
+            {
+              "record_type": "effect_attempt",
+              "field": "run_id"
+            },
+            {
+              "record_type": "effect_attempt",
+              "field": "status"
+            }
+          ]
         },
         "PLAIN_HTTP_INSTANCE_CLASSES": {
           "value_type": "string_tuple",
@@ -4250,11 +4688,9 @@
             "PYTHONHASHSEED": "0"
           }
         },
-        "SANDBOX_RUNTIME_PATHS": {
-          "value_type": "string_tuple",
-          "value": [
-            "/usr"
-          ]
+        "SANDBOX_PROC_MOUNT": {
+          "value_type": "string",
+          "value": "/proc"
         },
         "SANDBOX_ROOT_SYMLINKS": {
           "value_type": "string_mapping",
@@ -4264,9 +4700,11 @@
             "/lib64": "usr/lib64"
           }
         },
-        "SANDBOX_PROC_MOUNT": {
-          "value_type": "string",
-          "value": "/proc"
+        "SANDBOX_RUNTIME_PATHS": {
+          "value_type": "string_tuple",
+          "value": [
+            "/usr"
+          ]
         },
         "SANDBOX_TRAPPED_CLASS": {
           "value_type": "string",
@@ -4346,6 +4784,10 @@
           "value_type": "string",
           "value": "^[a-z0-9_]+\\Z"
         },
+        "STORE_EXCHANGE_AREA_DIRECTORY": {
+          "value_type": "string",
+          "value": "exchange"
+        },
         "STORE_RUN_ID_TOKEN_BYTES": {
           "value_type": "positive_integer",
           "value": 16
@@ -4357,198 +4799,6 @@
         "STORE_VALUE_AREA_DIRECTORY": {
           "value_type": "string",
           "value": "values"
-        },
-        "EXECUTION_STATUS_CONCLUSIONS": {
-          "value_type": "record_tuple",
-          "row_model": "StatusConclusion",
-          "key": [
-            "status"
-          ],
-          "total": true,
-          "value": [
-            {
-              "status": "succeeded",
-              "conclusion": "succeeded"
-            },
-            {
-              "status": "contract_violation",
-              "conclusion": "failed"
-            },
-            {
-              "status": "sandbox_violation",
-              "conclusion": "failed"
-            },
-            {
-              "status": "timeout",
-              "conclusion": "failed"
-            },
-            {
-              "status": "resource_exhausted",
-              "conclusion": "failed"
-            },
-            {
-              "status": "crashed",
-              "conclusion": "failed"
-            },
-            {
-              "status": "refused_by_owner",
-              "conclusion": "refused"
-            },
-            {
-              "status": "operation_refused",
-              "conclusion": "failed"
-            },
-            {
-              "status": "operation_failed",
-              "conclusion": "failed"
-            },
-            {
-              "status": "service_unreachable",
-              "conclusion": "waiting"
-            },
-            {
-              "status": "outcome_unknown",
-              "conclusion": "waiting"
-            },
-            {
-              "status": "skipped_by_guard",
-              "conclusion": "skipped_by_guard"
-            },
-            {
-              "status": "upstream_failed",
-              "conclusion": "upstream_failed"
-            }
-          ]
-        },
-        "HTTP_METHOD_BODIES": {
-          "value_type": "record_tuple",
-          "row_model": "HttpMethodBody",
-          "key": [
-            "method"
-          ],
-          "total": true,
-          "value": [
-            {
-              "method": "GET",
-              "carries_body": false
-            },
-            {
-              "method": "POST",
-              "carries_body": true
-            },
-            {
-              "method": "PUT",
-              "carries_body": true
-            },
-            {
-              "method": "PATCH",
-              "carries_body": true
-            },
-            {
-              "method": "DELETE",
-              "carries_body": false
-            }
-          ]
-        },
-        "NODE_CONCLUSION_EFFECTS": {
-          "value_type": "record_tuple",
-          "row_model": "ConclusionEffect",
-          "key": [
-            "conclusion"
-          ],
-          "total": true,
-          "value": [
-            {
-              "conclusion": "succeeded",
-              "lets_run_succeed": true,
-              "fails_dependants": false
-            },
-            {
-              "conclusion": "failed",
-              "lets_run_succeed": false,
-              "fails_dependants": true
-            },
-            {
-              "conclusion": "waiting",
-              "lets_run_succeed": false,
-              "fails_dependants": false
-            },
-            {
-              "conclusion": "refused",
-              "lets_run_succeed": false,
-              "fails_dependants": false
-            },
-            {
-              "conclusion": "skipped_by_guard",
-              "lets_run_succeed": true,
-              "fails_dependants": false
-            },
-            {
-              "conclusion": "upstream_failed",
-              "lets_run_succeed": false,
-              "fails_dependants": true
-            }
-          ]
-        },
-        "EDGE_DELIVERY_RULES": {
-          "value_type": "record_tuple",
-          "row_model": "EdgeDeliveryRule",
-          "key": [
-            "source_succeeded",
-            "guard_present",
-            "guard_matches"
-          ],
-          "total": true,
-          "value": [
-            {
-              "source_succeeded": false,
-              "guard_present": false,
-              "guard_matches": false,
-              "delivery": "undecided"
-            },
-            {
-              "source_succeeded": false,
-              "guard_present": false,
-              "guard_matches": true,
-              "delivery": "undecided"
-            },
-            {
-              "source_succeeded": false,
-              "guard_present": true,
-              "guard_matches": false,
-              "delivery": "undecided"
-            },
-            {
-              "source_succeeded": false,
-              "guard_present": true,
-              "guard_matches": true,
-              "delivery": "undecided"
-            },
-            {
-              "source_succeeded": true,
-              "guard_present": false,
-              "guard_matches": false,
-              "delivery": "enabled"
-            },
-            {
-              "source_succeeded": true,
-              "guard_present": false,
-              "guard_matches": true,
-              "delivery": "enabled"
-            },
-            {
-              "source_succeeded": true,
-              "guard_present": true,
-              "guard_matches": false,
-              "delivery": "disabled"
-            },
-            {
-              "source_succeeded": true,
-              "guard_present": true,
-              "guard_matches": true,
-              "delivery": "enabled"
-            }
-          ]
         },
         "WAIT_REASON_RESTING_STATUSES": {
           "value_type": "record_tuple",
@@ -4571,248 +4821,6 @@
               "resting_status": "pending"
             }
           ]
-        },
-        "PAGE_FILTERS": {
-          "value_type": "record_tuple",
-          "row_model": "PageFilter",
-          "key": [
-            "record_type",
-            "field"
-          ],
-          "value": [
-            {
-              "record_type": "contract_version",
-              "field": "slot_id"
-            },
-            {
-              "record_type": "implementation",
-              "field": "contract_version_id"
-            },
-            {
-              "record_type": "trial_case",
-              "field": "contract_version_id"
-            },
-            {
-              "record_type": "trial_execution",
-              "field": "implementation_id"
-            },
-            {
-              "record_type": "trial_execution",
-              "field": "trial_case_id"
-            },
-            {
-              "record_type": "admission_verdict",
-              "field": "implementation_id"
-            },
-            {
-              "record_type": "binding",
-              "field": "status"
-            },
-            {
-              "record_type": "binding",
-              "field": "service_id"
-            },
-            {
-              "record_type": "flow_version",
-              "field": "flow_id"
-            },
-            {
-              "record_type": "run",
-              "field": "flow_version_id"
-            },
-            {
-              "record_type": "run",
-              "field": "status"
-            },
-            {
-              "record_type": "node_execution",
-              "field": "run_id"
-            },
-            {
-              "record_type": "node_execution",
-              "field": "executed_implementation"
-            },
-            {
-              "record_type": "node_execution",
-              "field": "executed_binding"
-            },
-            {
-              "record_type": "approval",
-              "field": "run_id"
-            },
-            {
-              "record_type": "approval",
-              "field": "status"
-            },
-            {
-              "record_type": "grant",
-              "field": "flow_version_id"
-            },
-            {
-              "record_type": "grant",
-              "field": "status"
-            },
-            {
-              "record_type": "effect_attempt",
-              "field": "run_id"
-            },
-            {
-              "record_type": "effect_attempt",
-              "field": "status"
-            }
-          ]
-        },
-        "LISTABLE_RECORD_TYPES": {
-          "value_type": "record_tuple",
-          "row_model": "RecordTypeListing",
-          "key": [
-            "record_type"
-          ],
-          "total": true,
-          "value": [
-            {
-              "record_type": "slot",
-              "listable": true
-            },
-            {
-              "record_type": "contract_version",
-              "listable": true
-            },
-            {
-              "record_type": "implementation",
-              "listable": true
-            },
-            {
-              "record_type": "trial_case",
-              "listable": true
-            },
-            {
-              "record_type": "trial_execution",
-              "listable": true
-            },
-            {
-              "record_type": "admission_verdict",
-              "listable": true
-            },
-            {
-              "record_type": "activation",
-              "listable": false
-            },
-            {
-              "record_type": "binding",
-              "listable": true
-            },
-            {
-              "record_type": "flow",
-              "listable": true
-            },
-            {
-              "record_type": "flow_version",
-              "listable": true
-            },
-            {
-              "record_type": "flow_activation",
-              "listable": false
-            },
-            {
-              "record_type": "run",
-              "listable": true
-            },
-            {
-              "record_type": "node_execution",
-              "listable": true
-            },
-            {
-              "record_type": "stored_value",
-              "listable": false
-            },
-            {
-              "record_type": "spooled_file",
-              "listable": false
-            },
-            {
-              "record_type": "approval",
-              "listable": true
-            },
-            {
-              "record_type": "grant",
-              "listable": true
-            },
-            {
-              "record_type": "effect_attempt",
-              "listable": true
-            }
-          ]
-        },
-        "MCP_CATALOGUE_OPERATIONS": {
-          "value_type": "string_tuple",
-          "value": [
-            "issue_contract_version",
-            "add_trial_case",
-            "submit_implementation",
-            "try_implementation",
-            "capture_failed_execution",
-            "roll_back_slot",
-            "propose_binding",
-            "accept_binding",
-            "compose_flow_version",
-            "prove_flow_version",
-            "activate_flow_version",
-            "start_run",
-            "resume_run",
-            "release_run",
-            "decide_effect_approval",
-            "resolve_unknown_outcome",
-            "cancel_run",
-            "grant_standing_approval",
-            "revoke_standing_approval",
-            "get_slot",
-            "get_repair_view",
-            "get_contract_version",
-            "get_implementation",
-            "get_binding",
-            "get_flow",
-            "get_flow_version",
-            "get_run",
-            "list_records",
-            "read_spooled_file",
-            "read_fixture_file"
-          ]
-        },
-        "MCP_TOOL_INPUT_SCHEMAS": {
-          "value_type": "string_mapping",
-          "value": {
-            "issue_contract_version": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"},\"purpose\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"outputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"resource_bounds\":{\"type\":\"object\",\"properties\":{\"wall_time_ms\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"memory_bytes\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"output_bytes\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"process_count\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}},\"required\":[],\"additionalProperties\":false}},\"required\":[\"slot_id\",\"inputs\",\"outputs\",\"resource_bounds\"],\"additionalProperties\":false}",
-            "add_trial_case": "{\"type\":\"object\",\"properties\":{\"contract_version_id\":{\"type\":\"string\"},\"inputs\":{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"json\"},\"port\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"json_text\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file\"},\"port\":{\"type\":\"string\"},\"content_base64\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"content_base64\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file_list\"},\"port\":{\"type\":\"string\"},\"contents_base64\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"payload_kind\",\"port\",\"contents_base64\"],\"additionalProperties\":false}]}},\"expected_outputs\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"json\"},\"port\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"json_text\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file\"},\"port\":{\"type\":\"string\"},\"content_base64\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"content_base64\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"file_list\"},\"port\":{\"type\":\"string\"},\"contents_base64\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"payload_kind\",\"port\",\"contents_base64\"],\"additionalProperties\":false}]}},{\"type\":\"null\"}]}},\"required\":[\"contract_version_id\",\"inputs\"],\"additionalProperties\":false}",
-            "submit_implementation": "{\"type\":\"object\",\"properties\":{\"contract_version_id\":{\"type\":\"string\"},\"code\":{\"type\":\"string\"}},\"required\":[\"contract_version_id\",\"code\"],\"additionalProperties\":false}",
-            "try_implementation": "{\"type\":\"object\",\"properties\":{\"implementation_id\":{\"type\":\"string\"},\"trial_case_ids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"implementation_id\",\"trial_case_ids\"],\"additionalProperties\":false}",
-            "capture_failed_execution": "{\"type\":\"object\",\"properties\":{\"execution\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"},\"node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"attempt_number\":{\"type\":\"integer\"}},\"required\":[\"run_id\",\"node_id\",\"attempt_number\"],\"additionalProperties\":false},\"contract_version_id\":{\"type\":\"string\"}},\"required\":[\"execution\",\"contract_version_id\"],\"additionalProperties\":false}",
-            "roll_back_slot": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"},\"implementation_id\":{\"type\":\"string\"}},\"required\":[\"slot_id\",\"implementation_id\"],\"additionalProperties\":false}",
-            "propose_binding": "{\"type\":\"object\",\"properties\":{\"service_id\":{\"type\":\"string\"},\"operation_name\":{\"type\":\"string\"},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"outputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}}},\"required\":[\"service_id\",\"operation_name\",\"inputs\",\"outputs\"],\"additionalProperties\":false}",
-            "accept_binding": "{\"type\":\"object\",\"properties\":{\"binding_id\":{\"type\":\"string\"}},\"required\":[\"binding_id\"],\"additionalProperties\":false}",
-            "compose_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"},\"purpose\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"outputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"direction\":{\"type\":\"string\",\"enum\":[\"input\",\"output\"]},\"value_schema\":{\"type\":\"string\"},\"carriage\":{\"type\":\"string\",\"enum\":[\"value\",\"file\"]},\"media_type\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"cardinality\":{\"type\":\"string\",\"enum\":[\"one\",\"many\"]},\"disclosure_class\":{\"anyOf\":[{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]},{\"type\":\"null\"}]}},\"required\":[\"name\",\"direction\",\"value_schema\",\"carriage\",\"cardinality\"],\"additionalProperties\":false}},\"nodes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"node_id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\",\"enum\":[\"function\",\"operation\"]},\"contract_version_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"binding_id\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"map_over\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"node_id\",\"kind\"],\"additionalProperties\":false}},\"edges\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"from_node\":{\"type\":\"string\"},\"from_port\":{\"type\":\"string\"},\"to_node\":{\"type\":\"string\"},\"to_port\":{\"type\":\"string\"},\"guard\":{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"guard_port\":{\"type\":\"string\"},\"guard_value\":{\"type\":\"string\"}},\"required\":[\"guard_port\",\"guard_value\"],\"additionalProperties\":false},{\"type\":\"null\"}]}},\"required\":[\"from_node\",\"from_port\",\"to_node\",\"to_port\"],\"additionalProperties\":false}},\"constants\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"to_node\":{\"type\":\"string\"},\"to_port\":{\"type\":\"string\"},\"value_schema\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"},\"disclosure_class\":{\"type\":\"string\",\"enum\":[\"open\",\"business_confidential\",\"personal_data\"]}},\"required\":[\"to_node\",\"to_port\",\"value_schema\",\"json_text\",\"disclosure_class\"],\"additionalProperties\":false}}},\"required\":[\"flow_id\",\"inputs\",\"outputs\",\"nodes\",\"edges\",\"constants\"],\"additionalProperties\":false}",
-            "prove_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_version_id\":{\"type\":\"string\"}},\"required\":[\"flow_version_id\"],\"additionalProperties\":false}",
-            "activate_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_version_id\":{\"type\":\"string\"}},\"required\":[\"flow_version_id\"],\"additionalProperties\":false}",
-            "start_run": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"},\"inputs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"payload_kind\":{\"const\":\"json\"},\"port\":{\"type\":\"string\"},\"json_text\":{\"type\":\"string\"}},\"required\":[\"payload_kind\",\"port\",\"json_text\"],\"additionalProperties\":false}}},\"required\":[\"flow_id\",\"inputs\"],\"additionalProperties\":false}",
-            "resume_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
-            "release_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
-            "decide_effect_approval": "{\"type\":\"object\",\"properties\":{\"approval_id\":{\"type\":\"string\"},\"decision\":{\"type\":\"string\",\"enum\":[\"approve\",\"refuse\"]}},\"required\":[\"approval_id\",\"decision\"],\"additionalProperties\":false}",
-            "resolve_unknown_outcome": "{\"type\":\"object\",\"properties\":{\"attempt\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"},\"node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"attempt_number\":{\"type\":\"integer\"}},\"required\":[\"run_id\",\"node_id\",\"attempt_number\"],\"additionalProperties\":false},\"resolution\":{\"type\":\"string\",\"enum\":[\"applied\",\"not_applied\"]}},\"required\":[\"attempt\",\"resolution\"],\"additionalProperties\":false}",
-            "cancel_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
-            "grant_standing_approval": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"},\"node_id\":{\"type\":\"string\"}},\"required\":[\"flow_id\",\"node_id\"],\"additionalProperties\":false}",
-            "revoke_standing_approval": "{\"type\":\"object\",\"properties\":{\"grant_id\":{\"type\":\"string\"}},\"required\":[\"grant_id\"],\"additionalProperties\":false}",
-            "get_slot": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"}},\"required\":[\"slot_id\"],\"additionalProperties\":false}",
-            "get_repair_view": "{\"type\":\"object\",\"properties\":{\"slot_id\":{\"type\":\"string\"},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"slot_id\"],\"additionalProperties\":false}",
-            "get_contract_version": "{\"type\":\"object\",\"properties\":{\"contract_version_id\":{\"type\":\"string\"}},\"required\":[\"contract_version_id\"],\"additionalProperties\":false}",
-            "get_implementation": "{\"type\":\"object\",\"properties\":{\"implementation_id\":{\"type\":\"string\"}},\"required\":[\"implementation_id\"],\"additionalProperties\":false}",
-            "get_binding": "{\"type\":\"object\",\"properties\":{\"binding_id\":{\"type\":\"string\"}},\"required\":[\"binding_id\"],\"additionalProperties\":false}",
-            "get_flow": "{\"type\":\"object\",\"properties\":{\"flow_id\":{\"type\":\"string\"}},\"required\":[\"flow_id\"],\"additionalProperties\":false}",
-            "get_flow_version": "{\"type\":\"object\",\"properties\":{\"flow_version_id\":{\"type\":\"string\"}},\"required\":[\"flow_version_id\"],\"additionalProperties\":false}",
-            "get_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
-            "list_records": "{\"type\":\"object\",\"properties\":{\"record_type\":{\"type\":\"string\",\"enum\":[\"slot\",\"contract_version\",\"implementation\",\"trial_case\",\"trial_execution\",\"admission_verdict\",\"activation\",\"binding\",\"flow\",\"flow_version\",\"flow_activation\",\"run\",\"node_execution\",\"stored_value\",\"spooled_file\",\"approval\",\"grant\",\"effect_attempt\"]},\"record_filter\":{\"anyOf\":[{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"equals\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\"]},\"value\":{\"type\":\"string\"}},\"required\":[\"filter_kind\",\"field\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"in_set\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\"]},\"values\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"filter_kind\",\"field\",\"values\"],\"additionalProperties\":false}]},{\"type\":\"null\"}]},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"record_type\"],\"additionalProperties\":false}",
-            "read_spooled_file": "{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"},\"producer_node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"attempt_number\":{\"type\":\"integer\"},\"producer_port\":{\"type\":\"string\"},\"list_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}},\"required\":[\"run_id\",\"producer_node_id\",\"attempt_number\",\"producer_port\"],\"additionalProperties\":false}},\"required\":[\"file\"],\"additionalProperties\":false}",
-            "read_fixture_file": "{\"type\":\"object\",\"properties\":{\"value_id\":{\"type\":\"string\"}},\"required\":[\"value_id\"],\"additionalProperties\":false}"
-          }
         }
       }
     },
@@ -8077,6 +8085,7 @@
         "SANDBOX_TRAPPED_WITHOUT_ARGUMENT",
         "SANDBOX_UNSEEDED_CONSTRUCTOR",
         "SERVICE_ID_PATTERN",
+        "STORE_EXCHANGE_AREA_DIRECTORY",
         "STORE_RUN_ID_TOKEN_BYTES",
         "STORE_SPOOL_AREA_DIRECTORY",
         "STORE_VALUE_AREA_DIRECTORY",
@@ -10196,6 +10205,7 @@
       "SANDBOX_TRAPPED_WITHOUT_ARGUMENT",
       "SANDBOX_UNSEEDED_CONSTRUCTOR",
       "SERVICE_ID_PATTERN",
+      "STORE_EXCHANGE_AREA_DIRECTORY",
       "STORE_RUN_ID_TOKEN_BYTES",
       "STORE_SPOOL_AREA_DIRECTORY",
       "STORE_VALUE_AREA_DIRECTORY",

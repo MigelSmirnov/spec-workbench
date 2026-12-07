@@ -375,6 +375,11 @@ each on 2026-10-10.
       `STORE_VALUE_AREA_DIRECTORY` ("values") with a value's bytes named by
       its digest, the spool area `STORE_SPOOL_AREA_DIRECTORY` ("spool") with
       one directory per `run_id`, both directly inside `data_directory`.
+      The exchange area (A23, 2026-12-07) is `STORE_EXCHANGE_AREA_DIRECTORY`
+      ("exchange"), also directly inside it: `open_store` makes it and
+      names its full path in `StoreOpened.exchange_area`, and
+      `probe_sandbox(exchange_area)` empties it before the probe and keeps it
+      for every later `execute_function` of the process.
     - *Smaller points.* An answer writes a field that is None as `null`,
       never omitting it; `probe_sandbox` looks for `bwrap` on the process's
       `PATH`; the fixture's one wrapper process between the kernel and
