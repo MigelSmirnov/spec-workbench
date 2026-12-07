@@ -1,0 +1,308 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "store.open_store exchange-area result",
+   "kind": "missing_boundary",
+   "text": "An open store holding the exclusive lock.",
+   "question": "What result may surface rely on to obtain the exchange area's fixed path and hand it to sandbox, as the accepted start boundary requires? State 5 must promise that the path is supplied; its exact result shape belongs to State 6.",
+   "options": [
+    "Return the open store together with the exchange-area path.",
+    "Return a start/store context that exposes both the open store and the exchange-area path."
+   ],
+   "default_guess": "Return the open store together with the exchange-area path.",
+   "witness": {
+    "initial": "The data directory is valid and the exchange area exists.",
+    "events": [
+     "surface calls store.open_store.",
+     "surface must next call sandbox.probe_sandbox with the exchange area."
+    ],
+    "outcomes": [
+     "One implementation returns only an opaque store, leaving surface to derive the path.",
+     "Another returns the fixed exchange-area path with the store."
+    ],
+    "observer": "sandbox, which either receives the authoritative path or a path guessed by surface"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "store.open_store exchange-area creation and root checks",
+   "kind": "missing_effect",
+   "text": "the database schema, the content-addressed area and the spool area are created inside the data directory when absent.",
+   "question": "Must open_store also create the exchange area when absent, check the area itself for the data-directory privacy and no-follow requirements, and leave its contents untouched for sandbox to remove?",
+   "options": [
+    "Create and check the exchange-area root, but never inspect or remove its contents.",
+    "Require the exchange-area root to pre-exist and only check it."
+   ],
+   "default_guess": "Create and check the exchange-area root, but never inspect or remove its contents.",
+   "witness": {
+    "initial": "A valid private data directory exists without an exchange-area child.",
+    "events": [
+     "surface starts the kernel and calls store.open_store."
+    ],
+    "outcomes": [
+     "The store creates the exchange area and start continues.",
+     "The store refuses or returns without an area, so sandbox cannot perform A23 cleanup."
+    ],
+    "observer": "the host starting the kernel"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "store.open_store symbolic-link policy",
+   "kind": "contradiction",
+   "text": "One process per directory; private directory; no symbolic link anywhere; nothing else is removed (A18 rules 1, 2, 4).",
+   "question": "Replace the unconditional symbolic-link promise with the accepted boundary: a link outside the exchange area stops open_store, while a link inside the exchange area is left for sandbox to unlink without following it.",
+   "options": [
+    "Refuse links outside the exchange area and do not inspect entries inside it.",
+    "Refuse every link, including links inside the exchange area."
+   ],
+   "default_guess": "Refuse links outside the exchange area and do not inspect entries inside it.",
+   "witness": {
+    "initial": "The stopped kernel's exchange area contains a symbolic link to a file outside the data directory; the target exists.",
+    "events": [
+     "surface calls store.open_store before sandbox cleanup."
+    ],
+    "outcomes": [
+     "Following the quoted State 5 contract, store refuses the start because a symbolic link exists.",
+     "Following A23 and A18 as amended, store accepts the area root and sandbox removes the link without following it; the target remains."
+    ],
+    "observer": "the owner, who sees whether the kernel starts and whether the target remains"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox.probe_sandbox exchange-area input",
+   "kind": "missing_boundary",
+   "text": "Nothing.",
+   "question": "State which exchange-area locator probe_sandbox receives from surface after open_store, and state that this is the fixed area subsequently used for every execution.",
+   "options": [
+    "probe_sandbox receives the fixed exchange-area path and establishes it for later execute_function calls.",
+    "Every execute_function call receives the same fixed exchange-area path separately."
+   ],
+   "default_guess": "probe_sandbox receives the fixed exchange-area path and establishes it for later execute_function calls.",
+   "witness": {
+    "initial": "The installation uses data directory D and store has fixed D's exchange-area path.",
+    "events": [
+     "surface calls sandbox.probe_sandbox.",
+     "Later runs call sandbox.execute_function."
+    ],
+    "outcomes": [
+     "Sandbox uses the path handed by store for cleanup and every execution directory.",
+     "Sandbox derives or chooses another area because its public operation accepted no path."
+    ],
+    "observer": "the owner inspecting D after a start or interrupted execution"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox.probe_sandbox start cleanup",
+   "kind": "contradiction",
+   "text": "None.",
+   "question": "Replace the no-effect promise with the required effect: before the bubblewrap probe, remove every entry inside the handed exchange area, unlink links without following them, touch nothing outside the area, and proceed only when the area is empty.",
+   "options": [
+    "Make cleanup the first effect of probe_sandbox, followed by the probe.",
+    "Add a separate sandbox start-cleanup operation before probe_sandbox."
+   ],
+   "default_guess": "Make cleanup the first effect of probe_sandbox, followed by the probe.",
+   "witness": {
+    "initial": "While the kernel is stopped, the exchange area contains a directory, a file, and a link to an external target.",
+    "events": [
+     "surface calls sandbox.probe_sandbox during the next start."
+    ],
+    "outcomes": [
+     "Following “Observable effect None”, all entries remain when the probe completes.",
+     "Following A23, all three entries are gone before the probe runs and the external target remains."
+    ],
+    "observer": "the owner and the first execution accepted after start"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox.probe_sandbox cleanup failure",
+   "kind": "missing_failure",
+   "text": "`refused` naming what is missing; the start stops.",
+   "question": "What failure does probe_sandbox return when an exchange-area entry cannot be removed, and how does its reason carry that entry's full host path so serve_kernel can report it on standard error?",
+   "options": [
+    "Return `refused` with a bounded reason containing the full path of the unremovable entry.",
+    "Return a distinct internal start failure that surface reports with the full path."
+   ],
+   "default_guess": "Return `refused` with a bounded reason containing the full path of the unremovable entry.",
+   "witness": {
+    "initial": "The exchange area contains an entry that the kernel cannot remove.",
+    "events": [
+     "surface calls sandbox.probe_sandbox during start."
+    ],
+    "outcomes": [
+     "One implementation treats only a missing bubblewrap/probe as `refused` and maps removal failure to a detail-free internal error.",
+     "Another returns a start refusal whose reason names the entry by its full path."
+    ],
+    "observer": "the owner reading the failed start on standard error"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox.execute_function exchange-directory placement",
+   "kind": "missing_effect",
+   "text": "A fresh environment was created and, on every result but `crashed` with `cleanup_failed`, confirmed removed.",
+   "question": "Add the boundary guarantee that every execution's fresh exchange directory is created inside the fixed exchange area supplied at start and belongs to that execution while it is in progress.",
+   "options": [
+    "execute_function always allocates its directory under the established exchange area.",
+    "The caller allocates an exchange directory there and passes it to execute_function."
+   ],
+   "default_guess": "execute_function always allocates its directory under the established exchange area.",
+   "witness": {
+    "initial": "The kernel has started with exchange area D/exchange.",
+    "events": [
+     "runs calls sandbox.execute_function for one function element."
+    ],
+    "outcomes": [
+     "A careful implementation creates the directory under D/exchange.",
+     "Another creates it in a system temporary directory because the State 5 operation names no placement obligation."
+    ],
+    "observer": "the host after the kernel is killed during the execution"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox process lifetime after kernel termination",
+   "kind": "missing_effect",
+   "text": "Writes no record; runs a process.",
+   "question": "Which sandbox public obligation states that no process of an execution environment can survive the kernel process, including when the kernel is killed mid-execution and execute_function never returns?",
+   "options": [
+    "Make this an unconditional effect guarantee of execute_function.",
+    "Establish the guarantee during probe_sandbox for every environment later launched by execute_function."
+   ],
+   "default_guess": "Make this an unconditional effect guarantee of execute_function.",
+   "witness": {
+    "initial": "A function execution has spawned the maximum permitted child processes and is still running.",
+    "events": [
+     "The host kills the kernel process before execute_function returns."
+    ],
+    "outcomes": [
+     "The environment's processes terminate with the kernel.",
+     "The child processes continue because cleanup was specified only for calls that return a result."
+    ],
+    "observer": "the host process supervisor and owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A23 cleanup failure effects",
+   "kind": "missing_required_effect",
+   "text": "When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path, so that the owner can find it on the host.",
+   "question": "When cleanup encounters an unremovable entry, must it stop immediately, or continue removing every other removable entry before failing the start?",
+   "decision_owner": "2",
+   "options": [
+    "Stop at the first unremovable entry, leaving entries not yet visited.",
+    "Attempt every entry, remove all removable entries, then fail because at least one remains."
+   ],
+   "consequences": [
+    "Stopping early minimizes work but leaves the failed-start filesystem dependent on traversal order.",
+    "Best-effort cleanup removes more personal inputs but may encounter several failures and requires a rule for which path is reported."
+   ],
+   "default_guess": "Attempt every entry, remove all removable entries, then fail because at least one remains.",
+   "witness": {
+    "initial": "The exchange area contains removable entry A and unremovable entry B.",
+    "events": [
+     "The host starts the kernel.",
+     "sandbox performs A23 cleanup."
+    ],
+    "outcomes": [
+     "A remains because cleanup encounters B and stops.",
+     "A is removed even though B makes the start fail."
+    ],
+    "observer": "the owner inspecting the exchange area after the failed start"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A23 cleanup failure precedence",
+   "kind": "missing_precedence",
+   "text": "When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path, so that the owner can find it on the host.",
+   "question": "If several entries cannot be removed, which entry's full path must the failed-start reason name?",
+   "decision_owner": "2",
+   "options": [
+    "The first in a specified deterministic path order.",
+    "The first encountered in filesystem traversal order.",
+    "The smallest full path by Unicode code-point order."
+   ],
+   "consequences": [
+    "A specified order makes the failure reproducible and testable.",
+    "Filesystem traversal order is simpler but can report different paths on different runs or filesystems.",
+    "Code-point order agrees with other design precedence rules but requires collecting or sorting entries."
+   ],
+   "default_guess": "The smallest full path by Unicode code-point order.",
+   "witness": {
+    "initial": "Two exchange-area entries, B and A, are both unremovable.",
+    "events": [
+     "The host starts the kernel twice without changing the entries."
+    ],
+    "outcomes": [
+     "The reason names A.",
+     "The reason names B."
+    ],
+    "observer": "the owner diagnosing the failed start"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "exchange-area and directory layout",
+   "kind": "later_choice",
+   "text": "the exchange area",
+   "question": "Which private on-disk name and per-execution directory layout will implement the already accepted fixed exchange-area boundary?",
+   "decision_owner": "7",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers; random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "default_guess": "Use a fixed private child such as `.exchange` and randomly minted per-execution child names."
+  },
+  {
+   "unit": "context",
+   "subject": "safe recursive exchange-area removal",
+   "kind": "later_choice",
+   "text": "removes everything left in the exchange area",
+   "question": "Which hidden removal procedure will guarantee bounded-to-area traversal and unlink symbolic links without following them?",
+   "decision_owner": "7",
+   "options": [
+    "Use descriptor-relative traversal with no-follow opens and unlink entries relative to already opened directories.",
+    "Use path-based lstat/unlink traversal with explicit containment checks."
+   ],
+   "consequences": [
+    "Descriptor-relative traversal is more resistant to rename and symlink races but is more involved.",
+    "Path-based traversal is simpler but requires careful race handling to preserve the no-follow and containment guarantees."
+   ],
+   "requirement": "The next start removes everything left in the exchange area, entries of any kind, before the start check of A03 rule 8, and this removal touches nothing outside that area: a symbolic link left there is removed as a link and never followed, so its target stays.",
+   "default_guess": "Use descriptor-relative traversal with no-follow opens and unlink entries relative to already opened directories."
+  },
+  {
+   "unit": "context",
+   "subject": "environment death with the kernel",
+   "kind": "later_choice",
+   "text": "No process of an execution's environment is left running once the kernel process has ended",
+   "question": "Which sandbox mechanism will enforce environment death even when the kernel receives an uncatchable termination and cannot execute cleanup code?",
+   "decision_owner": "7",
+   "options": [
+    "Use bubblewrap's parent-death behavior together with PID-namespace containment.",
+    "Place each environment in a host-managed cgroup or equivalent supervisor-owned lifetime boundary.",
+    "Combine a parent-death signal with an external supervisor as a backstop."
+   ],
+   "consequences": [
+    "Parent-death behavior is local and simple but must cover descendants and setup races.",
+    "A cgroup or supervisor gives a stronger external lifetime boundary but adds host integration.",
+    "Combining both reduces race exposure but increases implementation and deployment complexity."
+   ],
+   "requirement": "No process of an execution's environment is left running once the kernel process has ended, whether the execution's cleanup could not be confirmed and the kernel process stopped (A03 rule 7) or the kernel process ended in the middle of the execution.",
+   "default_guess": "Use bubblewrap parent-death behavior with PID-namespace containment and verify the setup has no window in which descendants can escape."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"store.open_store exchange-area result\",\"kind\":\"missing_boundary\",\"text\":\"An open store holding the exclusive lock.\",\"question\":\"What result may surface rely on to obtain the exchange area's fixed path and hand it to sandbox, as the accepted start boundary requires? State 5 must promise that the path is supplied; its exact result shape belongs to State 6.\",\"options\":[\"Return the open store together with the exchange-area path.\",\"Return a start/store context that exposes both the open store and the exchange-area path.\"],\"default_guess\":\"Return the open store together with the exchange-area path.\",\"witness\":{\"initial\":\"The data directory is valid and the exchange area exists.\",\"events\":[\"surface calls store.open_store.\",\"surface must next call sandbox.probe_sandbox with the exchange area.\"],\"outcomes\":[\"One implementation returns only an opaque store, leaving surface to derive the path.\",\"Another returns the fixed exchange-area path with the store.\"],\"observer\":\"sandbox, which either receives the authoritative path or a path guessed by surface\"}},{\"unit\":\"context\",\"subject\":\"store.open_store exchange-area creation and root checks\",\"kind\":\"missing_effect\",\"text\":\"the database schema, the content-addressed area and the spool area are created inside the data directory when absent.\",\"question\":\"Must open_store also create the exchange area when absent, check the area itself for the data-directory privacy and no-follow requirements, and leave its contents untouched for sandbox to remove?\",\"options\":[\"Create and check the exchange-area root, but never inspect or remove its contents.\",\"Require the exchange-area root to pre-exist and only check it.\"],\"default_guess\":\"Create and check the exchange-area root, but never inspect or remove its contents.\",\"witness\":{\"initial\":\"A valid private data directory exists without an exchange-area child.\",\"events\":[\"surface starts the kernel and calls store.open_store.\"],\"outcomes\":[\"The store creates the exchange area and start continues.\",\"The store refuses or returns without an area, so sandbox cannot perform A23 cleanup.\"],\"observer\":\"the host starting the kernel\"}},{\"unit\":\"context\",\"subject\":\"store.open_store symbolic-link policy\",\"kind\":\"contradiction\",\"text\":\"One process per directory; private directory; no symbolic link anywhere; nothing else is removed (A18 rules 1, 2, 4).\",\"question\":\"Replace the unconditional symbolic-link promise with the accepted boundary: a link outside the exchange area stops open_store, while a link inside the exchange area is left for sandbox to unlink without following it.\",\"options\":[\"Refuse links outside the exchange area and do not inspect entries inside it.\",\"Refuse every link, including links inside the exchange area.\"],\"default_guess\":\"Refuse links outside the exchange area and do not inspect entries inside it.\",\"witness\":{\"initial\":\"The stopped kernel's exchange area contains a symbolic link to a file outside the data directory; the target exists.\",\"events\":[\"surface calls store.open_store before sandbox cleanup.\"],\"outcomes\":[\"Following the quoted State 5 contract, store refuses the start because a symbolic link exists.\",\"Following A23 and A18 as amended, store accepts the area root and sandbox removes the link without following it; the target remains.\"],\"observer\":\"the owner, who sees whether the kernel starts and whether the target remains\"}},{\"unit\":\"context\",\"subject\":\"sandbox.probe_sandbox exchange-area input\",\"kind\":\"missing_boundary\",\"text\":\"Nothing.\",\"question\":\"State which exchange-area locator probe_sandbox receives from surface after open_store, and state that this is the fixed area subsequently used for every execution.\",\"options\":[\"probe_sandbox receives the fixed exchange-area path and establishes it for later execute_function calls.\",\"Every execute_function call receives the same fixed exchange-area path separately.\"],\"default_guess\":\"probe_sandbox receives the fixed exchange-area path and establishes it for later execute_function calls.\",\"witness\":{\"initial\":\"The installation uses data directory D and store has fixed D's exchange-area path.\",\"events\":[\"surface calls sandbox.probe_sandbox.\",\"Later runs call sandbox.execute_function.\"],\"outcomes\":[\"Sandbox uses the path handed by store for cleanup and every execution directory.\",\"Sandbox derives or chooses another area because its public operation accepted no path.\"],\"observer\":\"the owner inspecting D after a start or interrupted execution\"}},{\"unit\":\"context\",\"subject\":\"sandbox.probe_sandbox start cleanup\",\"kind\":\"contradiction\",\"text\":\"None.\",\"question\":\"Replace the no-effect promise with the required effect: before the bubblewrap probe, remove every entry inside the handed exchange area, unlink links without following them, touch nothing outside the area, and proceed only when the area is empty.\",\"options\":[\"Make cleanup the first effect of probe_sandbox, followed by the probe.\",\"Add a separate sandbox start-cleanup operation before probe_sandbox.\"],\"default_guess\":\"Make cleanup the first effect of probe_sandbox, followed by the probe.\",\"witness\":{\"initial\":\"While the kernel is stopped, the exchange area contains a directory, a file, and a link to an external target.\",\"events\":[\"surface calls sandbox.probe_sandbox during the next start.\"],\"outcomes\":[\"Following “Observable effect None”, all entries remain when the probe completes.\",\"Following A23, all three entries are gone before the probe runs and the external target remains.\"],\"observer\":\"the owner and the first execution accepted after start\"}},{\"unit\":\"context\",\"subject\":\"sandbox.probe_sandbox cleanup failure\",\"kind\":\"missing_failure\",\"text\":\"`refused` naming what is missing; the start stops.\",\"question\":\"What failure does probe_sandbox return when an exchange-area entry cannot be removed, and how does its reason carry that entry's full host path so serve_kernel can report it on standard error?\",\"options\":[\"Return `refused` with a bounded reason containing the full path of the unremovable entry.\",\"Return a distinct internal start failure that surface reports with the full path.\"],\"default_guess\":\"Return `refused` with a bounded reason containing the full path of the unremovable entry.\",\"witness\":{\"initial\":\"The exchange area contains an entry that the kernel cannot remove.\",\"events\":[\"surface calls sandbox.probe_sandbox during start.\"],\"outcomes\":[\"One implementation treats only a missing bubblewrap/probe as `refused` and maps removal failure to a detail-free internal error.\",\"Another returns a start refusal whose reason names the entry by its full path.\"],\"observer\":\"the owner reading the failed start on standard error\"}},{\"unit\":\"context\",\"subject\":\"sandbox.execute_function exchange-directory placement\",\"kind\":\"missing_effect\",\"text\":\"A fresh environment was created and, on every result but `crashed` with `cleanup_failed`, confirmed removed.\",\"question\":\"Add the boundary guarantee that every execution's fresh exchange directory is created inside the fixed exchange area supplied at start and belongs to that execution while it is in progress.\",\"options\":[\"execute_function always allocates its directory under the established exchange area.\",\"The caller allocates an exchange directory there and passes it to execute_function.\"],\"default_guess\":\"execute_function always allocates its directory under the established exchange area.\",\"witness\":{\"initial\":\"The kernel has started with exchange area D/exchange.\",\"events\":[\"runs calls sandbox.execute_function for one function element.\"],\"outcomes\":[\"A careful implementation creates the directory under D/exchange.\",\"Another creates it in a system temporary directory because the State 5 operation names no placement obligation.\"],\"observer\":\"the host after the kernel is killed during the execution\"}},{\"unit\":\"context\",\"subject\":\"sandbox process lifetime after kernel termination\",\"kind\":\"missing_effect\",\"text\":\"Writes no record; runs a process.\",\"question\":\"Which sandbox public obligation states that no process of an execution environment can survive the kernel process, including when the kernel is killed mid-execution and execute_function never returns?\",\"options\":[\"Make this an unconditional effect guarantee of execute_function.\",\"Establish the guarantee during probe_sandbox for every environment later launched by execute_function.\"],\"default_guess\":\"Make this an unconditional effect guarantee of execute_function.\",\"witness\":{\"initial\":\"A function execution has spawned the maximum permitted child processes and is still running.\",\"events\":[\"The host kills the kernel process before execute_function returns.\"],\"outcomes\":[\"The environment's processes terminate with the kernel.\",\"The child processes continue because cleanup was specified only for calls that return a result.\"],\"observer\":\"the host process supervisor and owner\"}},{\"unit\":\"context\",\"subject\":\"A23 cleanup failure effects\",\"kind\":\"missing_required_effect\",\"text\":\"When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path, so that the owner can find it on the host.\",\"question\":\"When cleanup encounters an unremovable entry, must it stop immediately, or continue removing every other removable entry before failing the start?\",\"decision_owner\":\"2\",\"options\":[\"Stop at the first unremovable entry, leaving entries not yet visited.\",\"Attempt every entry, remove all removable entries, then fail because at least one remains.\"],\"consequences\":[\"Stopping early minimizes work but leaves the failed-start filesystem dependent on traversal order.\",\"Best-effort cleanup removes more personal inputs but may encounter several failures and requires a rule for which path is reported.\"],\"default_guess\":\"Attempt every entry, remove all removable entries, then fail because at least one remains.\",\"witness\":{\"initial\":\"The exchange area contains removable entry A and unremovable entry B.\",\"events\":[\"The host starts the kernel.\",\"sandbox performs A23 cleanup.\"],\"outcomes\":[\"A remains because cleanup encounters B and stops.\",\"A is removed even though B makes the start fail.\"],\"observer\":\"the owner inspecting the exchange area after the failed start\"}},{\"unit\":\"context\",\"subject\":\"A23 cleanup failure precedence\",\"kind\":\"missing_precedence\",\"text\":\"When an entry of the exchange area cannot be removed, the kernel does not start, and the reason of its failed start names that entry by its full path, so that the owner can find it on the host.\",\"question\":\"If several entries cannot be removed, which entry's full path must the failed-start reason name?\",\"decision_owner\":\"2\",\"options\":[\"The first in a specified deterministic path order.\",\"The first encountered in filesystem traversal order.\",\"The smallest full path by Unicode code-point order.\"],\"consequences\":[\"A specified order makes the failure reproducible and testable.\",\"Filesystem traversal order is simpler but can report different paths on different runs or filesystems.\",\"Code-point order agrees with other design precedence rules but requires collecting or sorting entries.\"],\"default_guess\":\"The smallest full path by Unicode code-point order.\",\"witness\":{\"initial\":\"Two exchange-area entries, B and A, are both unremovable.\",\"events\":[\"The host starts the kernel twice without changing the entries.\"],\"outcomes\":[\"The reason names A.\",\"The reason names B.\"],\"observer\":\"the owner diagnosing the failed start\"}},{\"unit\":\"context\",\"subject\":\"exchange-area and directory layout\",\"kind\":\"later_choice\",\"text\":\"the exchange area\",\"question\":\"Which private on-disk name and per-execution directory layout will implement the already accepted fixed exchange-area boundary?\",\"decision_owner\":\"7\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers; random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"default_guess\":\"Use a fixed private child such as `.exchange` and randomly minted per-execution child names.\"},{\"unit\":\"context\",\"subject\":\"safe recursive exchange-area removal\",\"kind\":\"later_choice\",\"text\":\"removes everything left in the exchange area\",\"question\":\"Which hidden removal procedure will guarantee bounded-to-area traversal and unlink symbolic links without following them?\",\"decision_owner\":\"7\",\"options\":[\"Use descriptor-relative traversal with no-follow opens and unlink entries relative to already opened directories.\",\"Use path-based lstat/unlink traversal with explicit containment checks.\"],\"consequences\":[\"Descriptor-relative traversal is more resistant to rename and symlink races but is more involved.\",\"Path-based traversal is simpler but requires careful race handling to preserve the no-follow and containment guarantees.\"],\"requirement\":\"The next start removes everything left in the exchange area, entries of any kind, before the start check of A03 rule 8, and this removal touches nothing outside that area: a symbolic link left there is removed as a link and never followed, so its target stays.\",\"default_guess\":\"Use descriptor-relative traversal with no-follow opens and unlink entries relative to already opened directories.\"},{\"unit\":\"context\",\"subject\":\"environment death with the kernel\",\"kind\":\"later_choice\",\"text\":\"No process of an execution's environment is left running once the kernel process has ended\",\"question\":\"Which sandbox mechanism will enforce environment death even when the kernel receives an uncatchable termination and cannot execute cleanup code?\",\"decision_owner\":\"7\",\"options\":[\"Use bubblewrap's parent-death behavior together with PID-namespace containment.\",\"Place each environment in a host-managed cgroup or equivalent supervisor-owned lifetime boundary.\",\"Combine a parent-death signal with an external supervisor as a backstop.\"],\"consequences\":[\"Parent-death behavior is local and simple but must cover descendants and setup races.\",\"A cgroup or supervisor gives a stronger external lifetime boundary but adds host integration.\",\"Combining both reduces race exposure but increases implementation and deployment complexity.\"],\"requirement\":\"No process of an execution's environment is left running once the kernel process has ended, whether the execution's cleanup could not be confirmed and the kernel process stopped (A03 rule 7) or the kernel process ended in the middle of the execution.\",\"default_guess\":\"Use bubblewrap parent-death behavior with PID-namespace containment and verify the setup has no window in which descendants can escape.\"}]}",
+ "set_aside": []
+}

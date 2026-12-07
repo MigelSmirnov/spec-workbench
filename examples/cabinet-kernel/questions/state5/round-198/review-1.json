@@ -1,0 +1,193 @@
+{
+ "open_points": [
+  {
+   "subject": "store.open_store exchange-area handoff",
+   "kind": "missing_boundary",
+   "text": "An open store holding the exclusive lock.",
+   "question": "Must `store.open_store` also make the fixed exchange-area path available to `surface`, so `surface` can hand it to `sandbox.probe_sandbox`? State 5 must state that guarantee; State 6 may choose its exact return shape.",
+   "options": [
+    "Return the open store together with the exchange-area path.",
+    "Make the path an explicit property or capability of the returned open store."
+   ],
+   "default_guess": "Return the open store and the exchange-area path together.",
+   "witness": {
+    "initial": "The data directory is valid and the exchange area exists.",
+    "events": [
+     "surface calls store.open_store.",
+     "surface must next call sandbox.probe_sandbox with the exchange-area path required by State 3."
+    ],
+    "outcomes": [
+     "The returned boundary result exposes the path, so surface passes it to sandbox.",
+     "The returned result exposes only the store, so surface reconstructs or discovers the path itself."
+    ],
+    "observer": "The generated surface and store modules, whose independently chosen path rules may disagree."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox.probe_sandbox exchange-area input",
+   "kind": "contradictory_input",
+   "text": "Nothing.",
+   "question": "Must `sandbox.probe_sandbox` receive the exchange-area path handed through the start, as required by the accepted State 3 boundary?",
+   "options": [
+    "Take the exchange-area path as an input.",
+    "Use a previously established sandbox configuration capability that was explicitly given that path."
+   ],
+   "default_guess": "Take the exchange-area path as an explicit input.",
+   "witness": {
+    "initial": "store.open_store has fixed and named the exchange-area path.",
+    "events": [
+     "surface begins the sandbox start step.",
+     "surface calls sandbox.probe_sandbox."
+    ],
+    "outcomes": [
+     "surface supplies the store-named path and sandbox cleans that area.",
+     "probe_sandbox takes no input and sandbox guesses or independently derives the area."
+    ],
+    "observer": "The owner when the wrong directory is cleaned or the required area is left uncleared."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "store.open_store creation and validation of the exchange area",
+   "kind": "missing_boundary",
+   "text": "The store's own temporary files — those it writes before a rename (A18 rule 4) — and the value bytes no record names are removed, and nothing else is; the database schema, the content-addressed area and the spool area are created inside the data directory when absent. A failed check creates and removes nothing.",
+   "question": "Must `store.open_store` create the exchange area when absent, validate the area itself as a private non-link entry, and return its fixed path without opening, checking or removing its contents?",
+   "options": [
+    "Create and validate the exchange area in `open_store`, while leaving its contents exclusively to sandbox.",
+    "Require deployment to pre-create it and make `open_store` only validate it."
+   ],
+   "default_guess": "Create and validate the exchange area in `open_store`, consistently with the other store-owned areas.",
+   "witness": {
+    "initial": "A valid private data directory exists, but its exchange area does not.",
+    "events": [
+     "surface calls store.open_store.",
+     "surface proceeds to the sandbox start step."
+    ],
+    "outcomes": [
+     "open_store creates the exchange area and supplies its path.",
+     "open_store succeeds without creating it, leaving sandbox to create it or fail."
+    ],
+    "observer": "The host operator and the sandbox module at startup."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "store.open_store symbolic-link scope",
+   "kind": "contradiction",
+   "text": "One process per directory; private directory; no symbolic link anywhere; nothing else is removed (A18 rules 1, 2, 4).",
+   "question": "Must this become a scoped guarantee that links outside the exchange area stop the start, while entries inside it—including symbolic links—are left for sandbox to remove without following them?",
+   "options": [
+    "Exclude the exchange area's contents from `open_store` link checks.",
+    "Have `open_store` remove exchange contents safely before checking links elsewhere."
+   ],
+   "default_guess": "Exclude the exchange area's contents from store checks and let sandbox remove them, as State 3 assigns ownership.",
+   "witness": {
+    "initial": "The stopped kernel's exchange area contains a symbolic link to a file outside the data directory; the target exists.",
+    "events": [
+     "The host starts the kernel.",
+     "surface calls store.open_store before sandbox.probe_sandbox."
+    ],
+    "outcomes": [
+     "The quoted `no symbolic link anywhere` obligation makes open_store refuse the start.",
+     "A23 requires the link itself to be removed, its target preserved, and the link not to stop a successful start."
+    ],
+    "observer": "The host operator; the external target also differs by whether it is preserved."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox.probe_sandbox startup cleanup and ordering",
+   "kind": "missing_effect",
+   "text": "`bubblewrap` present and one probe execution succeeds (A03 rule 8).",
+   "question": "Must the enforcement also guarantee that, before running the probe, sandbox removes every entry in the supplied exchange area, never follows a link, touches nothing outside the area, and runs the probe only after that removal succeeds?",
+   "options": [
+    "Make exchange-area cleanup the first enforced part of `probe_sandbox`.",
+    "Introduce a separate sandbox cleanup capability that surface must call immediately before `probe_sandbox`."
+   ],
+   "default_guess": "Make cleanup the first phase of `probe_sandbox`, matching the accepted start sequence.",
+   "witness": {
+    "initial": "The stopped kernel's exchange area contains an old function-input file.",
+    "events": [
+     "surface calls sandbox.probe_sandbox.",
+     "The probe succeeds and surface later opens the MCP entrance."
+    ],
+    "outcomes": [
+     "The probe first removes the old file, so no earlier exchange entry survives the successful start.",
+     "The probe checks only bubblewrap and succeeds while the old input remains."
+    ],
+    "observer": "A later sandbox execution and the owner inspecting the host data directory."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox.probe_sandbox observable filesystem effect",
+   "kind": "contradiction",
+   "text": "None.",
+   "question": "What must this become to disclose the required removal of all exchange-area contents as an observable effect of the start step?",
+   "options": [
+    "State that the supplied exchange area is emptied safely before the probe.",
+    "Move the cleanup to a separately named sandbox operation and state its effect there."
+   ],
+   "default_guess": "State that the supplied exchange area is emptied safely before the probe.",
+   "witness": {
+    "initial": "The exchange area contains a directory, a file and a symbolic link.",
+    "events": [
+     "surface invokes the sandbox start step.",
+     "The start succeeds."
+    ],
+    "outcomes": [
+     "Following `None`, the operation has no observable filesystem effect.",
+     "Following A23, all three entries are gone while the link target remains."
+    ],
+    "observer": "The host operator."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox.probe_sandbox cleanup failure",
+   "kind": "missing_failure",
+   "text": "`refused` naming what is missing; the start stops.",
+   "question": "Must the error contract also require refusal when an exchange-area entry cannot be removed, with the reason naming that entry by its full path, before any probe is run or request accepted?",
+   "options": [
+    "Add the unremovable-entry refusal and full-path diagnostic to `probe_sandbox`.",
+    "Assign cleanup to a separate sandbox operation with that failure contract."
+   ],
+   "default_guess": "Add the refusal to `probe_sandbox` because it owns cleanup before the probe.",
+   "witness": {
+    "initial": "The exchange area contains an entry the kernel cannot remove.",
+    "events": [
+     "surface calls the sandbox start step.",
+     "The cleanup attempt reaches that entry."
+    ],
+    "outcomes": [
+     "The operation refuses with the entry's full path and no request is accepted.",
+     "The stated errors cover only something missing, so an implementation may continue, return an unspecified refusal, or omit the path."
+    ],
+    "observer": "The host operator diagnosing the failed start."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exchange-area and per-execution directory layout",
+   "kind": "later_layer_choice",
+   "text": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "question": "Which concrete filesystem naming and association scheme should generation use for the fixed exchange area and its per-execution directories?",
+   "decision_owner": "7",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers; random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "default_guess": "Use a fixed private `exchange` child of the data directory and randomly minted per-execution child names.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"store.open_store exchange-area handoff\",\"kind\":\"missing_boundary\",\"text\":\"An open store holding the exclusive lock.\",\"question\":\"Must `store.open_store` also make the fixed exchange-area path available to `surface`, so `surface` can hand it to `sandbox.probe_sandbox`? State 5 must state that guarantee; State 6 may choose its exact return shape.\",\"options\":[\"Return the open store together with the exchange-area path.\",\"Make the path an explicit property or capability of the returned open store.\"],\"default_guess\":\"Return the open store and the exchange-area path together.\",\"witness\":{\"initial\":\"The data directory is valid and the exchange area exists.\",\"events\":[\"surface calls store.open_store.\",\"surface must next call sandbox.probe_sandbox with the exchange-area path required by State 3.\"],\"outcomes\":[\"The returned boundary result exposes the path, so surface passes it to sandbox.\",\"The returned result exposes only the store, so surface reconstructs or discovers the path itself.\"],\"observer\":\"The generated surface and store modules, whose independently chosen path rules may disagree.\"}},{\"subject\":\"sandbox.probe_sandbox exchange-area input\",\"kind\":\"contradictory_input\",\"text\":\"Nothing.\",\"question\":\"Must `sandbox.probe_sandbox` receive the exchange-area path handed through the start, as required by the accepted State 3 boundary?\",\"options\":[\"Take the exchange-area path as an input.\",\"Use a previously established sandbox configuration capability that was explicitly given that path.\"],\"default_guess\":\"Take the exchange-area path as an explicit input.\",\"witness\":{\"initial\":\"store.open_store has fixed and named the exchange-area path.\",\"events\":[\"surface begins the sandbox start step.\",\"surface calls sandbox.probe_sandbox.\"],\"outcomes\":[\"surface supplies the store-named path and sandbox cleans that area.\",\"probe_sandbox takes no input and sandbox guesses or independently derives the area.\"],\"observer\":\"The owner when the wrong directory is cleaned or the required area is left uncleared.\"}},{\"subject\":\"store.open_store creation and validation of the exchange area\",\"kind\":\"missing_boundary\",\"text\":\"The store's own temporary files — those it writes before a rename (A18 rule 4) — and the value bytes no record names are removed, and nothing else is; the database schema, the content-addressed area and the spool area are created inside the data directory when absent. A failed check creates and removes nothing.\",\"question\":\"Must `store.open_store` create the exchange area when absent, validate the area itself as a private non-link entry, and return its fixed path without opening, checking or removing its contents?\",\"options\":[\"Create and validate the exchange area in `open_store`, while leaving its contents exclusively to sandbox.\",\"Require deployment to pre-create it and make `open_store` only validate it.\"],\"default_guess\":\"Create and validate the exchange area in `open_store`, consistently with the other store-owned areas.\",\"witness\":{\"initial\":\"A valid private data directory exists, but its exchange area does not.\",\"events\":[\"surface calls store.open_store.\",\"surface proceeds to the sandbox start step.\"],\"outcomes\":[\"open_store creates the exchange area and supplies its path.\",\"open_store succeeds without creating it, leaving sandbox to create it or fail.\"],\"observer\":\"The host operator and the sandbox module at startup.\"}},{\"subject\":\"store.open_store symbolic-link scope\",\"kind\":\"contradiction\",\"text\":\"One process per directory; private directory; no symbolic link anywhere; nothing else is removed (A18 rules 1, 2, 4).\",\"question\":\"Must this become a scoped guarantee that links outside the exchange area stop the start, while entries inside it—including symbolic links—are left for sandbox to remove without following them?\",\"options\":[\"Exclude the exchange area's contents from `open_store` link checks.\",\"Have `open_store` remove exchange contents safely before checking links elsewhere.\"],\"default_guess\":\"Exclude the exchange area's contents from store checks and let sandbox remove them, as State 3 assigns ownership.\",\"witness\":{\"initial\":\"The stopped kernel's exchange area contains a symbolic link to a file outside the data directory; the target exists.\",\"events\":[\"The host starts the kernel.\",\"surface calls store.open_store before sandbox.probe_sandbox.\"],\"outcomes\":[\"The quoted `no symbolic link anywhere` obligation makes open_store refuse the start.\",\"A23 requires the link itself to be removed, its target preserved, and the link not to stop a successful start.\"],\"observer\":\"The host operator; the external target also differs by whether it is preserved.\"}},{\"subject\":\"sandbox.probe_sandbox startup cleanup and ordering\",\"kind\":\"missing_effect\",\"text\":\"`bubblewrap` present and one probe execution succeeds (A03 rule 8).\",\"question\":\"Must the enforcement also guarantee that, before running the probe, sandbox removes every entry in the supplied exchange area, never follows a link, touches nothing outside the area, and runs the probe only after that removal succeeds?\",\"options\":[\"Make exchange-area cleanup the first enforced part of `probe_sandbox`.\",\"Introduce a separate sandbox cleanup capability that surface must call immediately before `probe_sandbox`.\"],\"default_guess\":\"Make cleanup the first phase of `probe_sandbox`, matching the accepted start sequence.\",\"witness\":{\"initial\":\"The stopped kernel's exchange area contains an old function-input file.\",\"events\":[\"surface calls sandbox.probe_sandbox.\",\"The probe succeeds and surface later opens the MCP entrance.\"],\"outcomes\":[\"The probe first removes the old file, so no earlier exchange entry survives the successful start.\",\"The probe checks only bubblewrap and succeeds while the old input remains.\"],\"observer\":\"A later sandbox execution and the owner inspecting the host data directory.\"}},{\"subject\":\"sandbox.probe_sandbox observable filesystem effect\",\"kind\":\"contradiction\",\"text\":\"None.\",\"question\":\"What must this become to disclose the required removal of all exchange-area contents as an observable effect of the start step?\",\"options\":[\"State that the supplied exchange area is emptied safely before the probe.\",\"Move the cleanup to a separately named sandbox operation and state its effect there.\"],\"default_guess\":\"State that the supplied exchange area is emptied safely before the probe.\",\"witness\":{\"initial\":\"The exchange area contains a directory, a file and a symbolic link.\",\"events\":[\"surface invokes the sandbox start step.\",\"The start succeeds.\"],\"outcomes\":[\"Following `None`, the operation has no observable filesystem effect.\",\"Following A23, all three entries are gone while the link target remains.\"],\"observer\":\"The host operator.\"}},{\"subject\":\"sandbox.probe_sandbox cleanup failure\",\"kind\":\"missing_failure\",\"text\":\"`refused` naming what is missing; the start stops.\",\"question\":\"Must the error contract also require refusal when an exchange-area entry cannot be removed, with the reason naming that entry by its full path, before any probe is run or request accepted?\",\"options\":[\"Add the unremovable-entry refusal and full-path diagnostic to `probe_sandbox`.\",\"Assign cleanup to a separate sandbox operation with that failure contract.\"],\"default_guess\":\"Add the refusal to `probe_sandbox` because it owns cleanup before the probe.\",\"witness\":{\"initial\":\"The exchange area contains an entry the kernel cannot remove.\",\"events\":[\"surface calls the sandbox start step.\",\"The cleanup attempt reaches that entry.\"],\"outcomes\":[\"The operation refuses with the entry's full path and no request is accepted.\",\"The stated errors cover only something missing, so an implementation may continue, return an unspecified refusal, or omit the path.\"],\"observer\":\"The host operator diagnosing the failed start.\"}},{\"subject\":\"exchange-area and per-execution directory layout\",\"kind\":\"later_layer_choice\",\"text\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"question\":\"Which concrete filesystem naming and association scheme should generation use for the fixed exchange area and its per-execution directories?\",\"decision_owner\":\"7\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers; random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"default_guess\":\"Use a fixed private `exchange` child of the data directory and randomly minted per-execution child names.\"}]}",
+ "set_aside": []
+}

@@ -1,0 +1,83 @@
+{
+ "open_points": [
+  {
+   "subject": "context",
+   "kind": "missing start step",
+   "text": "`module:store` takes the lock, checks the data directory and removes temporary files and the spools it is told to (A18). `module:sandbox` probes the sandbox (A03 rule 8).",
+   "question": "How does `capability:surface.serve_kernel` obtain the exchange-area path from `capability:store.open_store`, pass it to `capability:sandbox.probe_sandbox`, and require the sandbox to empty that area before performing the probe?",
+   "options": [
+    "`open_store` returns the exchange-area path; `serve_kernel` passes it to `probe_sandbox`, which empties the area before probing",
+    "Add a separate sandbox cleanup capability between `open_store` and `probe_sandbox`",
+    "Treat exchange cleanup as an unnamed side effect of one of the existing calls"
+   ],
+   "default_guess": "`open_store` returns the exchange-area path and `serve_kernel` passes it to `probe_sandbox`, which empties the area before probing.",
+   "witness": {
+    "initial": "The kernel is stopped and the exchange area contains an ordinary file left by an interrupted execution.",
+    "events": [
+     "The host starts the kernel.",
+     "`surface.serve_kernel` calls `store.open_store`.",
+     "`surface.serve_kernel` calls `sandbox.probe_sandbox`."
+    ],
+    "outcomes": [
+     "The file is removed before the probe and the kernel accepts requests only after the exchange area is empty.",
+     "The probe succeeds without the unspecified cleanup or path handoff, and the kernel accepts requests while the old file remains."
+    ],
+    "observer": "The owner inspecting the data directory, and any test of a successful start's exchange-area postcondition."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "contradictory symlink handling",
+   "text": "`capability:store.open_store`: the exclusive lock, private directory, no symbolic link, removal of temporary files and of value bytes no record names (A18 rules 1, 2, 4).",
+   "question": "Does “no symbolic link” exclude links inside the exchange area, which A23 requires the sandbox to unlink without following, or does `open_store` stop before that cleanup can occur?",
+   "options": [
+    "`open_store` rejects links only outside the exchange area; a link inside it is later unlinked by `sandbox.probe_sandbox`",
+    "`open_store` rejects every link in the data directory, including one inside the exchange area"
+   ],
+   "default_guess": "Limit `open_store`'s symlink refusal to entries outside the exchange area and let `sandbox.probe_sandbox` unlink entries inside it.",
+   "witness": {
+    "initial": "The kernel is stopped; the exchange area contains a symbolic link to a file outside the data directory.",
+    "events": [
+     "The host starts the kernel.",
+     "`surface.serve_kernel` calls `store.open_store` before `sandbox.probe_sandbox`."
+    ],
+    "outcomes": [
+     "`open_store` permits the link in the exchange area; the sandbox removes the link without following it, the target remains, and start continues.",
+     "`open_store` applies “no symbolic link” to the whole data directory and stops the start before sandbox cleanup."
+    ],
+    "observer": "The owner sees either a running kernel with the external target intact or a failed start caused by the exchange-area link."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context",
+   "kind": "missing failure outcome",
+   "text": "`capability:sandbox.probe_sandbox`: `bubblewrap` is present and one probe execution succeeds (A03 rule 8).",
+   "question": "What exact failure does this start step produce when an exchange-area entry cannot be removed, including whether the start reason must expose that entry's full host path despite the ordinary response rule against host paths?",
+   "options": [
+    "The sandbox cleanup fails the start, names the unremovable entry by full path in the start failure, accepts no request, and does not run the probe",
+    "The start fails only as a generic sandbox-probe failure without the entry path",
+    "The unremovable entry is treated like an unremovable ended-run spool and start continues"
+   ],
+   "default_guess": "Fail before running the probe, accept no request, and report the unremovable entry's full path as the start reason; this is a host start diagnostic, not a surface response.",
+   "witness": {
+    "initial": "The kernel is stopped and the exchange area contains an entry that the kernel cannot remove.",
+    "events": [
+     "The host starts the kernel.",
+     "`store.open_store` succeeds and supplies the exchange-area path.",
+     "`sandbox.probe_sandbox` attempts the unspecified pre-probe cleanup."
+    ],
+    "outcomes": [
+     "The process exits nonzero before probing or accepting requests, and the owner receives a reason naming the entry's full path.",
+     "The process either reports only a generic probe failure or continues as it does for an unremovable run spool, leaving the owner without the required actionable result."
+    ],
+    "observer": "The owner starting the kernel."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context\",\"kind\":\"missing start step\",\"text\":\"`module:store` takes the lock, checks the data directory and removes temporary files and the spools it is told to (A18). `module:sandbox` probes the sandbox (A03 rule 8).\",\"question\":\"How does `capability:surface.serve_kernel` obtain the exchange-area path from `capability:store.open_store`, pass it to `capability:sandbox.probe_sandbox`, and require the sandbox to empty that area before performing the probe?\",\"options\":[\"`open_store` returns the exchange-area path; `serve_kernel` passes it to `probe_sandbox`, which empties the area before probing\",\"Add a separate sandbox cleanup capability between `open_store` and `probe_sandbox`\",\"Treat exchange cleanup as an unnamed side effect of one of the existing calls\"],\"default_guess\":\"`open_store` returns the exchange-area path and `serve_kernel` passes it to `probe_sandbox`, which empties the area before probing.\",\"witness\":{\"initial\":\"The kernel is stopped and the exchange area contains an ordinary file left by an interrupted execution.\",\"events\":[\"The host starts the kernel.\",\"`surface.serve_kernel` calls `store.open_store`.\",\"`surface.serve_kernel` calls `sandbox.probe_sandbox`.\"],\"outcomes\":[\"The file is removed before the probe and the kernel accepts requests only after the exchange area is empty.\",\"The probe succeeds without the unspecified cleanup or path handoff, and the kernel accepts requests while the old file remains.\"],\"observer\":\"The owner inspecting the data directory, and any test of a successful start's exchange-area postcondition.\"}},{\"subject\":\"context\",\"kind\":\"contradictory symlink handling\",\"text\":\"`capability:store.open_store`: the exclusive lock, private directory, no symbolic link, removal of temporary files and of value bytes no record names (A18 rules 1, 2, 4).\",\"question\":\"Does “no symbolic link” exclude links inside the exchange area, which A23 requires the sandbox to unlink without following, or does `open_store` stop before that cleanup can occur?\",\"options\":[\"`open_store` rejects links only outside the exchange area; a link inside it is later unlinked by `sandbox.probe_sandbox`\",\"`open_store` rejects every link in the data directory, including one inside the exchange area\"],\"default_guess\":\"Limit `open_store`'s symlink refusal to entries outside the exchange area and let `sandbox.probe_sandbox` unlink entries inside it.\",\"witness\":{\"initial\":\"The kernel is stopped; the exchange area contains a symbolic link to a file outside the data directory.\",\"events\":[\"The host starts the kernel.\",\"`surface.serve_kernel` calls `store.open_store` before `sandbox.probe_sandbox`.\"],\"outcomes\":[\"`open_store` permits the link in the exchange area; the sandbox removes the link without following it, the target remains, and start continues.\",\"`open_store` applies “no symbolic link” to the whole data directory and stops the start before sandbox cleanup.\"],\"observer\":\"The owner sees either a running kernel with the external target intact or a failed start caused by the exchange-area link.\"}},{\"subject\":\"context\",\"kind\":\"missing failure outcome\",\"text\":\"`capability:sandbox.probe_sandbox`: `bubblewrap` is present and one probe execution succeeds (A03 rule 8).\",\"question\":\"What exact failure does this start step produce when an exchange-area entry cannot be removed, including whether the start reason must expose that entry's full host path despite the ordinary response rule against host paths?\",\"options\":[\"The sandbox cleanup fails the start, names the unremovable entry by full path in the start failure, accepts no request, and does not run the probe\",\"The start fails only as a generic sandbox-probe failure without the entry path\",\"The unremovable entry is treated like an unremovable ended-run spool and start continues\"],\"default_guess\":\"Fail before running the probe, accept no request, and report the unremovable entry's full path as the start reason; this is a host start diagnostic, not a surface response.\",\"witness\":{\"initial\":\"The kernel is stopped and the exchange area contains an entry that the kernel cannot remove.\",\"events\":[\"The host starts the kernel.\",\"`store.open_store` succeeds and supplies the exchange-area path.\",\"`sandbox.probe_sandbox` attempts the unspecified pre-probe cleanup.\"],\"outcomes\":[\"The process exits nonzero before probing or accepting requests, and the owner receives a reason naming the entry's full path.\",\"The process either reports only a generic probe failure or continues as it does for an unremovable run spool, leaving the owner without the required actionable result.\"],\"observer\":\"The owner starting the kernel.\"}}]}",
+ "set_aside": []
+}

@@ -1,0 +1,112 @@
+{
+ "open_points": [
+  {
+   "subject": "context — flow:start_and_recover_kernel boundary and step 5",
+   "kind": "missing start step",
+   "text": "`module:sandbox` probes the sandbox (A03 rule 8). ... `capability:sandbox.probe_sandbox`: `bubblewrap` is present and one probe execution succeeds (A03 rule 8).",
+   "question": "Where in this flow does `module:surface` require `module:sandbox` to remove every entry left in the exchange area before performing the sandbox probe?",
+   "options": [
+    "`capability:sandbox.probe_sandbox` first empties the exchange area and then performs the probe, as State 3 says",
+    "Add a separate sandbox cleanup capability before `capability:sandbox.probe_sandbox`",
+    "Do not clean the exchange area in this start flow"
+   ],
+   "default_guess": "Make emptying the exchange area the first part of `capability:sandbox.probe_sandbox`, before the probe.",
+   "witness": {
+    "initial": "The kernel is stopped and the exchange area contains a file left by an interrupted execution.",
+    "events": [
+     "The host starts the kernel.",
+     "`capability:surface.serve_kernel` completes State 4 steps 2–4.",
+     "`capability:sandbox.probe_sandbox` performs a successful bubblewrap probe.",
+     "The surface begins accepting requests."
+    ],
+    "outcomes": [
+     "The leftover file was removed before the probe, so a successful start leaves the exchange area clean.",
+     "The file was never addressed by the listed steps and survives a successful start."
+    ],
+    "observer": "The owner inspecting the host, and any later sandbox execution using the exchange area."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context — flow:start_and_recover_kernel crossing models and steps 4–5",
+   "kind": "missing handoff",
+   "text": "`capability:store.open_store`: the exclusive lock, private directory, no symbolic link, removal of temporary files and of value bytes no record names (A18 rules 1, 2, 4). `capability:sandbox.probe_sandbox`: `bubblewrap` is present and one probe execution succeeds (A03 rule 8).",
+   "question": "How does the exchange-area path named by `capability:store.open_store` cross to the sandbox operation that empties it?",
+   "options": [
+    "`store.open_store` returns the exchange-area path to `surface`, which passes it to `sandbox.probe_sandbox`",
+    "`sandbox.probe_sandbox` derives the path independently from the installation's data directory",
+    "Introduce another capability that supplies the exchange-area path"
+   ],
+   "default_guess": "Have `store.open_store` return the path to `surface`, which passes it to `sandbox.probe_sandbox`, matching State 3.",
+   "witness": {
+    "initial": "The configured data directory is `/data/kernel`, and `store.open_store` establishes its exchange area at `/data/kernel/exchange`.",
+    "events": [
+     "The host starts the kernel.",
+     "`store.open_store` names `/data/kernel/exchange`.",
+     "`surface` calls the sandbox probe without a specified exchange-area argument."
+    ],
+    "outcomes": [
+     "The sandbox receives `/data/kernel/exchange` and removes its contents.",
+     "The sandbox derives or assumes a different location, leaving `/data/kernel/exchange` untouched."
+    ],
+    "observer": "The owner inspecting the exchange area after the kernel accepts requests."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context — flow:start_and_recover_kernel errors",
+   "kind": "unstated failure outcome",
+   "text": "Each start check failing stops the start and names why: ... sandbox missing or probe failing (`module:sandbox`).",
+   "question": "What exactly happens when an entry inside the exchange area cannot be removed during start, including which module produces the failure and whether the reason contains the entry's full path?",
+   "options": [
+    "`module:sandbox` fails `probe_sandbox`; `surface` stops the start, accepts no request, and the reason names the unremovable entry by full path",
+    "Treat it like an unremovable ended-run spool and continue starting",
+    "Stop generically without identifying the entry",
+    "Have `module:store` produce the failure"
+   ],
+   "default_guess": "`module:sandbox` produces a failed-start result naming the entry by full path; `surface` ends the process non-zero before accepting requests.",
+   "witness": {
+    "initial": "The kernel is stopped and `/data/kernel/exchange/stuck` cannot be removed.",
+    "events": [
+     "The host starts the kernel.",
+     "The start reaches exchange-area cleanup.",
+     "Removal of `/data/kernel/exchange/stuck` fails."
+    ],
+    "outcomes": [
+     "The start fails, no request is accepted, and the owner is told the full path `/data/kernel/exchange/stuck`.",
+     "The start continues, or fails with only a generic sandbox-probe reason that does not identify the entry."
+    ],
+    "observer": "The owner starting and repairing the kernel."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context — flow:start_and_recover_kernel step 4 and errors",
+   "kind": "symlink contradiction",
+   "text": "`capability:store.open_store`: the exclusive lock, private directory, no symbolic link ... Each start check failing stops the start and names why: ... a symbolic link (`module:store`).",
+   "question": "Does the stated symbolic-link refusal exclude links inside the exchange area, which A23 requires the sandbox to remove as links without following them?",
+   "options": [
+    "Exclude the exchange area: `store` refuses links elsewhere, while `sandbox` unlinks links inside the exchange area and continues",
+    "Refuse every symbolic link in the data directory, including one inside the exchange area"
+   ],
+   "default_guess": "Exclude links inside the exchange area from `store`'s refusal and let `sandbox` remove them without following their targets.",
+   "witness": {
+    "initial": "While the kernel is stopped, `/data/kernel/exchange/link` is a symbolic link to `/outside/target`.",
+    "events": [
+     "The host starts the kernel.",
+     "`capability:store.open_store` checks the data directory.",
+     "The start reaches the exchange-area handling."
+    ],
+    "outcomes": [
+     "Under the unqualified State 4 text, `module:store` finds a symbolic link and stops the start.",
+     "Under A23, the link is removed as a link, `/outside/target` remains, the probe runs, and the start may succeed."
+    ],
+    "observer": "The owner starting the kernel; the difference is also visible in whether `/outside/target` remains and whether requests are accepted."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context — flow:start_and_recover_kernel boundary and step 5\",\"kind\":\"missing start step\",\"text\":\"`module:sandbox` probes the sandbox (A03 rule 8). ... `capability:sandbox.probe_sandbox`: `bubblewrap` is present and one probe execution succeeds (A03 rule 8).\",\"question\":\"Where in this flow does `module:surface` require `module:sandbox` to remove every entry left in the exchange area before performing the sandbox probe?\",\"options\":[\"`capability:sandbox.probe_sandbox` first empties the exchange area and then performs the probe, as State 3 says\",\"Add a separate sandbox cleanup capability before `capability:sandbox.probe_sandbox`\",\"Do not clean the exchange area in this start flow\"],\"default_guess\":\"Make emptying the exchange area the first part of `capability:sandbox.probe_sandbox`, before the probe.\",\"witness\":{\"initial\":\"The kernel is stopped and the exchange area contains a file left by an interrupted execution.\",\"events\":[\"The host starts the kernel.\",\"`capability:surface.serve_kernel` completes State 4 steps 2–4.\",\"`capability:sandbox.probe_sandbox` performs a successful bubblewrap probe.\",\"The surface begins accepting requests.\"],\"outcomes\":[\"The leftover file was removed before the probe, so a successful start leaves the exchange area clean.\",\"The file was never addressed by the listed steps and survives a successful start.\"],\"observer\":\"The owner inspecting the host, and any later sandbox execution using the exchange area.\"}},{\"subject\":\"context — flow:start_and_recover_kernel crossing models and steps 4–5\",\"kind\":\"missing handoff\",\"text\":\"`capability:store.open_store`: the exclusive lock, private directory, no symbolic link, removal of temporary files and of value bytes no record names (A18 rules 1, 2, 4). `capability:sandbox.probe_sandbox`: `bubblewrap` is present and one probe execution succeeds (A03 rule 8).\",\"question\":\"How does the exchange-area path named by `capability:store.open_store` cross to the sandbox operation that empties it?\",\"options\":[\"`store.open_store` returns the exchange-area path to `surface`, which passes it to `sandbox.probe_sandbox`\",\"`sandbox.probe_sandbox` derives the path independently from the installation's data directory\",\"Introduce another capability that supplies the exchange-area path\"],\"default_guess\":\"Have `store.open_store` return the path to `surface`, which passes it to `sandbox.probe_sandbox`, matching State 3.\",\"witness\":{\"initial\":\"The configured data directory is `/data/kernel`, and `store.open_store` establishes its exchange area at `/data/kernel/exchange`.\",\"events\":[\"The host starts the kernel.\",\"`store.open_store` names `/data/kernel/exchange`.\",\"`surface` calls the sandbox probe without a specified exchange-area argument.\"],\"outcomes\":[\"The sandbox receives `/data/kernel/exchange` and removes its contents.\",\"The sandbox derives or assumes a different location, leaving `/data/kernel/exchange` untouched.\"],\"observer\":\"The owner inspecting the exchange area after the kernel accepts requests.\"}},{\"subject\":\"context — flow:start_and_recover_kernel errors\",\"kind\":\"unstated failure outcome\",\"text\":\"Each start check failing stops the start and names why: ... sandbox missing or probe failing (`module:sandbox`).\",\"question\":\"What exactly happens when an entry inside the exchange area cannot be removed during start, including which module produces the failure and whether the reason contains the entry's full path?\",\"options\":[\"`module:sandbox` fails `probe_sandbox`; `surface` stops the start, accepts no request, and the reason names the unremovable entry by full path\",\"Treat it like an unremovable ended-run spool and continue starting\",\"Stop generically without identifying the entry\",\"Have `module:store` produce the failure\"],\"default_guess\":\"`module:sandbox` produces a failed-start result naming the entry by full path; `surface` ends the process non-zero before accepting requests.\",\"witness\":{\"initial\":\"The kernel is stopped and `/data/kernel/exchange/stuck` cannot be removed.\",\"events\":[\"The host starts the kernel.\",\"The start reaches exchange-area cleanup.\",\"Removal of `/data/kernel/exchange/stuck` fails.\"],\"outcomes\":[\"The start fails, no request is accepted, and the owner is told the full path `/data/kernel/exchange/stuck`.\",\"The start continues, or fails with only a generic sandbox-probe reason that does not identify the entry.\"],\"observer\":\"The owner starting and repairing the kernel.\"}},{\"subject\":\"context — flow:start_and_recover_kernel step 4 and errors\",\"kind\":\"symlink contradiction\",\"text\":\"`capability:store.open_store`: the exclusive lock, private directory, no symbolic link ... Each start check failing stops the start and names why: ... a symbolic link (`module:store`).\",\"question\":\"Does the stated symbolic-link refusal exclude links inside the exchange area, which A23 requires the sandbox to remove as links without following them?\",\"options\":[\"Exclude the exchange area: `store` refuses links elsewhere, while `sandbox` unlinks links inside the exchange area and continues\",\"Refuse every symbolic link in the data directory, including one inside the exchange area\"],\"default_guess\":\"Exclude links inside the exchange area from `store`'s refusal and let `sandbox` remove them without following their targets.\",\"witness\":{\"initial\":\"While the kernel is stopped, `/data/kernel/exchange/link` is a symbolic link to `/outside/target`.\",\"events\":[\"The host starts the kernel.\",\"`capability:store.open_store` checks the data directory.\",\"The start reaches the exchange-area handling.\"],\"outcomes\":[\"Under the unqualified State 4 text, `module:store` finds a symbolic link and stops the start.\",\"Under A23, the link is removed as a link, `/outside/target` remains, the probe runs, and the start may succeed.\"],\"observer\":\"The owner starting the kernel; the difference is also visible in whether `/outside/target` remains and whether requests are accepted.\"}}]}",
+ "set_aside": []
+}
