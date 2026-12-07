@@ -338,13 +338,14 @@ Accepted from proposal P-002; reviewer: owner.
    middle of the execution. What can be left is the content of the exchange
    area, which may hold the inputs of functions.
 3. The next start removes everything left in the exchange area, entries of any
-   kind, before the start check of A03 rule 8, and removes nothing outside that
-   area: a symbolic link left there is removed as a link and never followed, so
-   its target stays. A link in the exchange area does not stop the start, as a
+   kind, before the start check of A03 rule 8, and this removal touches nothing
+   outside that area: a symbolic link left there is removed as a link and never
+   followed, so its target stays. A link in the exchange area does not stop the start, as a
    link elsewhere in the data directory does (A18 rule 2): what an execution made
    there is removed with the rest.
 4. When an entry of the exchange area cannot be removed, the kernel does not
-   start, and the reason of its failed start names that entry.
+   start, and the reason of its failed start names that entry by its full path,
+   so that the owner can find it on the host.
 
 ### Formal invariants
 
@@ -359,13 +360,15 @@ Accepted from proposal P-002; reviewer: owner.
    of that environment remains.
 2. INV-A23-1: A directory, a file and a symbolic link to a file outside the data
    directory, placed in the exchange area while the kernel is stopped, are gone
-   once the kernel accepts requests; the link's target and everything outside
-   the exchange area stay.
+   once the kernel accepts requests; the link's target stays.
 3. INV-A23-1: An entry of the exchange area that the kernel cannot remove makes
-   the start fail with a reason naming it, and no request is accepted.
-4. INV-A23-1: Once an execution has concluded with its cleanup confirmed, its
-   exchange directory no longer exists while the kernel goes on accepting
-   requests.
+   the start fail with a reason naming it by its full path, and no request is
+   accepted.
+4. INV-A23-1: Once an execution has concluded with its cleanup confirmed — a
+   `crashed` one whose environment could not be set up included (A03 rule 5) —
+   its exchange directory no longer exists while the kernel goes on accepting
+   requests, and while no execution is in progress the exchange area holds no
+   exchange directory the kernel made.
 
 ### Consequence
 

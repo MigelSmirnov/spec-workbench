@@ -297,7 +297,7 @@ concurrent connections.
 processes_on(data_directory) <= 1
 store_change -> one_call AND one_transaction IN store_module
 file_published -> complete AND digest_verified AND never_overwritten
-symlink_inside(data_directory) -> refused
+symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused
 ```
 
 ### Required tests
