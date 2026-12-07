@@ -322,8 +322,6 @@ A03-5: cleanup_unconfirmed -> outcome = crashed AND detail = cleanup_failed
 Agent code stays untrusted forever at no cost: it can compute and do nothing
 else, and every way it can end has one name.
 
-
-
 ## Accepted decision A23 — no exchange directory outlives a start
 
 Source: A03 — An execution completes only after every process of the environment is reaped and the exchange directory is removed.
