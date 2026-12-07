@@ -20,7 +20,7 @@ is the one mapping;
 | A05 | `flows` | `canonical_values`, `bindings` |
 | A06 | `flows` | `surface` |
 | A07 | `surface` | `canonical_values`, `flows`, `runs`, `run_values`, `functions`, `effects` |
-| A08 | `bindings` | `installation`, `service_invoker`, `effects`, `data_provider` |
+| A08 | `bindings` | `installation`, `service_invoker`, `effects`, `data_provider`, `canonical_values` |
 | A09 | `service_invoker` | `bindings`, `effects`, `installation`, `data_provider`, `surface` |
 | A10 | `effects` | `service_invoker`, `runs`, `surface` |
 | A11 | `effects` | `runs`, `run_graph`, `store` |
@@ -477,7 +477,9 @@ STORE_EXCHANGE_AREA_DIRECTORY
 A01 rules 1 and 4: canonical JSON (RFC 8785), the one measure of a JSON text's
 depth (A20 rule 1), and the SHA-256 identities of
 content records and values computed from it, with order-free lists sorted as
-A01 rule 1 says. The supported `value_schema` subset and validation of a value
+A01 rule 1 says. The supported `value_schema` subset — the one judgement
+whether a schema is within it, asked when a contract version is issued (A02
+rule 1) and when a binding is proposed (A08 rule 5) — and validation of a value
 against a port: presence, carriage, schema, size, a `many` value as an array
 of fitting elements, in that order (A04 rule 1, A12 rule 1, A13 rule 3). The
 highest class of a set (A07 rule 3), compared by the disclosure-class order
@@ -503,6 +505,7 @@ sorting keys of each content record, the schema subset interpreter.
 canonical_bytes
 json_depth
 content_identity
+schema_supported
 fit_port_value
 highest_disclosure_class
 ```

@@ -62,7 +62,10 @@ is.
    a key field of rule 4 is not a `value` input port of the proposal; or the ports do not fit
    the request shape of A09 rules 2 and 3, in that order, ports taken in name
    order; or its ports break a rule A02 sets for contract ports — unique names
-   per direction, a media type exactly on `file` ports — or leave out the class
+   per direction, a media type exactly on `file` ports, a `value_schema` within
+   the supported schema subset with whole-number count bounds (A02 rule 1), so
+   that a binding accepted is never refused at a send for its own schemas
+   (owner, 2026-12-07) — or leave out the class
    M01 requires on each binding input and output. The proposer
    names only service, operation and ports; effect class and key fields are
    copied from the manifest (M11).
@@ -92,6 +95,7 @@ record_path = manifest_location / service_id + ".json" AT manifest_revision
 record_digest = sha256(canonical_json(capability_entry(operation_name)))
 invocable(op) <-> count(op.exposed_as.http_api) = 1
 effect_class(op) != read AND key_field NOT IN input_ports -> proposal_refused
+value_schema(port) NOT IN supported_subset -> proposal_refused
 send(node) -> digest_now(binding) = binding.record_digest
 digest_mismatch -> operation_failed(binding_stale) AND nothing_sent
 ```
@@ -126,6 +130,12 @@ digest_mismatch -> operation_failed(binding_stale) AND nothing_sent
    the store is not the answer. A proposal failing a check of rule 5 is refused
    whatever its port order.
    [witness: verification:kernel_a08_proposal_ports_out_of_name_order]
+9. A binding whose port carries one count bound — `minLength`, `maxLength`,
+   `minItems` or `maxItems` — given as `1`, and one giving it as `1.0`, are
+   proposed and accepted, and a service answer at the bound succeeds while one
+   outside it fails; the same bound given as `1.5` is refused at proposal and
+   no binding is recorded.
+   [witness: verification:kernel_a08_binding_schema_count_bound]
 
 ### Consequence
 

@@ -107,7 +107,9 @@ refused.
 1. A contract version is issued only when: every port name is unique within its
    direction; every input port declares a disclosure class and no output port
    declares one (M01); a `file` port declares exactly one media type and a `value`
-   port none; every `value_schema` is within the supported schema subset (State 6);
+   port none; every `value_schema` is within the supported schema subset (State 6),
+   whose count bounds — `minItems`, `maxItems`, `minLength`, `maxLength` — are
+   whole numbers, `1.0` being the same bound as `1` (owner, 2026-12-07);
    there is at least one output port; and every field of ResourceBounds M04 is a
    positive integer not above the release ceiling of the same name (A20). When
    several conditions fail, the first in this list is named.
@@ -143,6 +145,20 @@ issued(contract) -> outputs != empty AND unique_port_names AND classes_on_inputs
    [witness: verification:kernel_a02_no_output_port_refused]
 7. A contract with two input ports of the same name is refused.
    [witness: verification:kernel_a02_port_names_unique_per_direction]
+8. A contract whose input port carries one count bound — `minLength`,
+   `maxLength`, `minItems` or `maxItems` — given as `1`, and one giving it as
+   `1.0`, are issued and judge alike: a trial input at the bound is accepted and
+   executes, one outside it is refused. The same bound given as `1.5` is
+   refused and nothing is recorded.
+   [witness: verification:kernel_a02_contract_schema_count_bound]
+9. Contracts whose port schemas use the supported subset — nested `properties`,
+   `items`, `enum`, `const` and the scalar bounds — are issued; a schema that is
+   not a JSON object, uses a keyword outside the subset or gives a keyword a
+   value of the wrong form is refused.
+   [witness: verification:kernel_a02_contract_supported_schema_subset]
+10. At a run's start an input that fits its port's supported schema is
+    accepted, and one that does not fit it is refused.
+    [witness: verification:kernel_a02_run_supported_schema_subset]
 
 ### Consequence
 
@@ -358,17 +374,21 @@ Accepted from proposal P-002; reviewer: owner.
 
 1. INV-A23-1: When the kernel process is killed during an execution, no process
    of that environment remains.
+   [witness: verification:kernel_a23_kernel_death_leaves_no_environment_process]
 2. INV-A23-1: A directory, a file and a symbolic link to a file outside the data
    directory, placed in the exchange area while the kernel is stopped, are gone
    once the kernel accepts requests; the link's target stays.
+   [witness: verification:kernel_a23_start_removes_exchange_leftovers]
 3. INV-A23-1: An entry of the exchange area that the kernel cannot remove makes
    the start fail with a reason naming it by its full path, and no request is
    accepted.
+   [witness: verification:kernel_a23_unremovable_leftover_stops_start]
 4. INV-A23-1: Once an execution has concluded with its cleanup confirmed — a
    `crashed` one whose environment could not be set up included (A03 rule 5) —
    its exchange directory no longer exists while the kernel goes on accepting
    requests, and while no execution is in progress the exchange area holds no
    exchange directory the kernel made.
+   [witness: verification:kernel_a23_concluded_execution_leaves_no_directory]
 
 ### Consequence
 

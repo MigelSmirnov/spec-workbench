@@ -523,6 +523,46 @@ list values keep their order (A01 rule 1).
 
 Pure; touches no record.
 
+## `public_op:canonical_values.schema_supported`
+
+### Owner
+
+`module:canonical_values`. Judge whether one `value_schema` text is within the
+supported schema subset.
+
+### Callers
+
+`module:functions`, `module:bindings`.
+
+### Inputs
+
+One port's `value_schema` text.
+
+### Outputs
+
+Whether it is within the subset: a JSON object using only the supported
+keywords, each in its form, nested schemas by the same rule, and every count
+bound — `minItems`, `maxItems`, `minLength`, `maxLength` — a whole number,
+`1.0` judged as `1` (A02 rule 1).
+
+### Observable effect
+
+None.
+
+### Enforces
+
+One subset for issuing a contract version (A02 rule 1), proposing a binding
+(A08 rule 5) and fitting a value (`fit_port_value`), so a schema accepted
+where it enters is never refused later for itself.
+
+### Errors
+
+None: a schema outside the subset is a result; the caller refuses.
+
+### State impact
+
+Pure; touches no record.
+
 ## `public_op:canonical_values.fit_port_value`
 
 ### Owner

@@ -58,8 +58,9 @@ corpus (A04 rule 1), trying, admission and the kernel's activation (A04 rules
 2–4, 6). `module:sandbox` executes the agent's code and owns how an execution
 ends (A03); `module:sandbox_runner` owns what happens inside the environment —
 the runner's text, its command line and the report it sends (decision 32).
-`module:canonical_values` computes identities, fits values to
-ports and orders disclosure classes; it decides nothing about what a failed fit
+`module:canonical_values` computes identities, judges whether a
+schema is within the supported subset, fits values to ports and orders
+disclosure classes; it decides nothing about what a failed fit
 means. `module:store` holds every record and every byte; it decides
 nothing.
 
@@ -85,7 +86,8 @@ AdmissionVerdict M08 and Activation M09 are written by `module:functions`.
    (A01 rule 4), without the A02 rule 1 checks, which bind only a new version —
    so an equal one is returned even after a release lowered a ceiling below its
    bounds (A20 rule 4). A new version is checked against the A02 rule 1
-   conditions in their order, naming the first failure; a bound above its
+   conditions in their order, naming the first failure, each port's schema
+   judged by `capability:canonical_values.schema_supported`; a bound above its
    ceiling or omitted is refused, never clamped (A02 rule 2). Then one
    `capability:store.record_change` writes the ContractVersion, and the Slot
    when the name is new, and makes it the slot's current contract version.
@@ -216,7 +218,8 @@ proposal checks in their order, the digest pin and acceptance (A08).
 `module:service_invoker` owns the request-shape rules a binding's ports must
 satisfy (A09 rules 2 and 3) and offers them to `module:bindings`; it sends
 nothing in this flow. `module:canonical_values` measures the manifest
-record's depth and computes the digest of the operation's capability entry.
+record's depth, judges whether each port's schema is within the supported
+subset and computes the digest of the operation's capability entry.
 
 `module:installation` gives the token list, the manifest source and the
 selected instance.
@@ -246,7 +249,9 @@ come from the installation.
    `api_base_url` and no repeated or invalid required header, key fields as
    `value` input ports (A08 rule 4),
    request shape through `capability:service_invoker.check_request_shape`, then
-   the contract-port rules and classes of M01.
+   the contract-port rules — each port's schema within the supported subset,
+   judged by `capability:canonical_values.schema_supported` (A02 rule 1) — and
+   classes of M01.
 2. **Pin.** `module:bindings` computes `record_digest` of the one capability
    entry with `capability:canonical_values.content_identity` (A08 rule 2),
    and writes the Binding `proposed` with effect class, key fields and digest

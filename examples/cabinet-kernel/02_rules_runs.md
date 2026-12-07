@@ -365,6 +365,13 @@ startup: in_flight -> unknown; running runs advanced by kernel before surface op
     waiting; one whose elements are all approved, each send answered with
     success and nothing downstream, ends `succeeded` with none.
     [witness: verification:kernel_a14_ended_run_has_no_waiting_points]
+12. The owner cancels a run waiting on `owner_approval` or `outcome_unknown`
+    whose flow output comes from the waiting operation node, or from a node
+    after it: the answer is `cancelled` and names every flow output once,
+    `not_produced`, or `skipped_by_guard` when a guard disabled its only edge;
+    the kernel keeps serving, and after a restart `get_run` and a
+    `list_records(run)` page give the same answer.
+    [witness: verification:kernel_a14_cancel_with_unproduced_output]
 
 ### Consequence
 

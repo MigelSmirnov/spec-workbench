@@ -152,6 +152,11 @@ page_size <= page_size_max
 13. `tools/list` answers every catalogue operation's schema, those whose request
     holds a discriminated union included, and the kernel keeps serving.
     [witness: verification:kernel_a16_tools_list_serves_every_operation]
+14. Listing flow versions filtered by one `flow_id`, over two pages with
+    versions of another flow interleaved in the store, returns that flow's
+    versions newest first, each exactly once, and the continuation token runs
+    out after the last.
+    [witness: verification:kernel_a16_flow_versions_filtered_across_pages]
 
 ### Consequence
 

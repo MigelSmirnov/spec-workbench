@@ -90,11 +90,14 @@ not review fields, classes or formats, so each is the agent's and says why.
    (a non-empty array of distinct scalars), `const` (one scalar), `properties`
    and `required` (for `object`), `additionalProperties` (`true` or `false`
    only), `items` (one schema, for `array`), `minItems`, `maxItems`,
-   `minLength`, `maxLength`, `minimum` and `maximum`. Any other keyword —
+   `minLength`, `maxLength` (each a whole number, `1.0` the same bound as `1`;
+   owner, 2026-12-07), `minimum` and `maximum`. Any other keyword —
    `$ref`, `pattern`, `format`, `oneOf`, `anyOf`, `allOf`, `not` among them —
-   is outside the subset: A02 refuses it in a contract version, and
-   `fit_port_value` answers that no value fits it, so a binding or flow port
-   written outside the subset can never deliver. `integer` means a canonical
+   or a count bound with a fraction is outside the subset. One judgement,
+   `schema_supported`, decides it: A02 refuses such a schema in a contract
+   version and A08 rule 5 in a binding proposal, and `fit_port_value` answers
+   that no value fits it, so a flow port written outside the subset can never
+   deliver. `integer` means a canonical
    number without a fraction. A closed set (A05 guards) is a schema with `enum`
    or `const`. A `file` port's `value_schema` is the empty schema `{}`; its fit
    is its media type (State 5, `fit_port_value`).
