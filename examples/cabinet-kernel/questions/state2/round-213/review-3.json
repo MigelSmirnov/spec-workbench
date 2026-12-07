@@ -1,0 +1,265 @@
+{
+ "open_points": [
+  {
+   "unit": "A15",
+   "subject": "kernel time authority for all written instants",
+   "kind": "missing_decision",
+   "text": "Either record starts and ends at one instant, the time of its conclusion, read once from the kernel clock (A19).",
+   "question": "What is the kernel clock, what representation and precision does every stored instant use, and how many readings does each operation that writes fresh timestamps take, given that no A19 decision is supplied?",
+   "options": [
+    "UTC wall clock represented as a timezone-aware datetime, read once per mutating operation and shared by all records it writes",
+    "UTC epoch integer with a fixed unit and precision, read once per written record",
+    "Store/database-generated timestamps, potentially read separately for each record"
+   ],
+   "default_guess": "Use a timezone-aware UTC datetime with fixed microsecond precision and one reading per mutating operation, shared by every record that operation writes.",
+   "witness": {
+    "initial": "The host wall clock and local timezone differ from UTC, and one request creates several timestamped records.",
+    "events": [
+     "An agent submits an implementation and admission creates executions, a verdict and an activation.",
+     "The owner inspects their stored times."
+    ],
+    "outcomes": [
+     "One implementation stores one UTC instant shared by all records created by the request.",
+     "Another stores local or separately sampled instants, so the records differ in representation or ordering."
+    ],
+    "observer": "The owner or an agent inspecting the records"
+   }
+  },
+  {
+   "unit": "A14",
+   "subject": "Required test 12 cancellation output completeness",
+   "kind": "required_test_gap",
+   "text": "the answer is `cancelled` and names that output once with the\n    reason A13 rule 7 gives an output not produced — `not_produced`, or\n    `skipped_by_guard` when a guard disabled its only edge;",
+   "question": "Must this test show that a cancelled run names every flow output exactly once, including outputs other than the one downstream of the waiting element, as A13 rule 7 requires?",
+   "options": [
+    "Require every flow output exactly once, with its produced value or derived reason",
+    "Require only the singled-out unproduced output and leave other outputs outside this test"
+   ],
+   "default_guess": "Require every flow output exactly once.",
+   "witness": {
+    "initial": "A run has flow output `blocked` downstream of an operation waiting for approval and independent flow output `ready`, which was already produced.",
+    "events": [
+     "The owner cancels the run.",
+     "The owner reads the cancellation answer and later reads it again after restart."
+    ],
+    "outcomes": [
+     "The answer contains only `blocked: not_produced`, satisfying the changed singular wording.",
+     "The answer contains both `blocked: not_produced` and the produced value of `ready`, each exactly once."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "output_bytes classification for a non-canonicalizable returned value",
+   "kind": "ambiguous_outcome",
+   "text": "The output count is the sum of the canonical JSON bytes of every\n   `value` output — for an output that has none, the bytes of its JSON text as\n   returned — and the bytes of every `file` output of the one call of `run` —",
+   "question": "What bytes are counted, and which outcome wins, when the Python value returned for a value port has neither canonical JSON bytes nor a defined “JSON text as returned”?",
+   "options": [
+    "Count the bounded raw runner serialization before parsing; an excess is `resource_exhausted`, otherwise validation yields `contract_violation`",
+    "Treat absence of canonical JSON immediately as `contract_violation` and do not apply `output_bytes` to that value",
+    "Treat failure to serialize the returned Python object as `crashed`"
+   ],
+   "default_guess": "Use a bounded raw runner encoding for the output-size check, then classify a within-limit non-canonicalizable value as `contract_violation`.",
+   "witness": {
+    "initial": "A contract has one value output and an implementation returns a Python object that cannot be represented by the supported JSON form.",
+    "events": [
+     "An agent tries the implementation.",
+     "The sandbox runner attempts to report the returned object."
+    ],
+    "outcomes": [
+     "The execution concludes `contract_violation` because the output is not a valid port value.",
+     "The execution concludes `crashed` because serialization failed, or `resource_exhausted` if an implementation counts a large raw representation first."
+    ],
+    "observer": "The agent reading the TrialExecution"
+   }
+  },
+  {
+   "unit": "A07",
+   "subject": "binding output disclosure-class invariant",
+   "kind": "required_test_gap",
+   "text": "class(binding_output) = declared_class(binding)",
+   "question": "Which Required tests item must show, at proof time and run time, that a binding output takes its declared class regardless of the classes of its inputs?",
+   "options": [
+    "Add a test whose input class differs from the binding output's declared class and assert the declared class at proof and run time",
+    "Treat the rule as untested and rely on implementation review"
+   ],
+   "default_guess": "Add the explicit proof-time and run-time test.",
+   "witness": {
+    "initial": "A binding accepts a `personal_data` input but declares an `open` output.",
+    "events": [
+     "A flow sends personal data to the operation and exposes its output.",
+     "An agent inspects the run output."
+    ],
+    "outcomes": [
+     "The output has the binding's declared class `open`, so the agent receives its content.",
+     "The output inherits `personal_data` from the input, so the agent receives only digest and class."
+    ],
+    "observer": "The agent"
+   }
+  },
+  {
+   "unit": "A07",
+   "subject": "personal-data redaction invariant across every listed surface",
+   "kind": "required_test_gap",
+   "text": "value_to_agent AND class = personal_data -> (digest, class) only",
+   "question": "Must Required tests demonstrate this invariant for trial cases, TrialExecutions and trace records as well as run results and approval previews?",
+   "options": [
+    "Test every listed surface that can return a personal-data value or file",
+    "Test only run results and approval previews and leave the other surfaces implicit"
+   ],
+   "default_guess": "Test every listed surface, including personal-data file metadata restrictions.",
+   "witness": {
+    "initial": "A personal-data value appears in a trial case and its TrialExecution, while run-result and approval-preview redaction work correctly.",
+    "events": [
+     "An agent inspects the trial evidence.",
+     "The surface returns the trial input or output."
+    ],
+    "outcomes": [
+     "The agent receives only digest and class.",
+     "The agent receives the personal-data content because only run and preview paths implemented redaction."
+    ],
+    "observer": "The agent"
+   }
+  },
+  {
+   "unit": "A01",
+   "subject": "caller-supplied content identities invariant",
+   "kind": "required_test_gap",
+   "text": "caller_supplied(content_identity) -> refused",
+   "question": "Does the required evidence cover every content-derived identity named by rule 1, or only `contract_version_id` as Required test 2 currently states?",
+   "options": [
+    "Parameterize the test over `contract_version_id`, `implementation_id`, `trial_case_id`, `flow_version_id` and `value_id`",
+    "Narrow the invariant to contract identities only",
+    "Use the contract identity as a representative test for all content identities"
+   ],
+   "default_guess": "Parameterize the refusal test over every caller-suppliable content identity.",
+   "witness": {
+    "initial": "The contract-ID refusal is implemented, but implementation submission also accepts an optional caller-provided `implementation_id`.",
+    "events": [
+     "An agent submits code with a fabricated `implementation_id`.",
+     "The kernel records or returns the implementation."
+    ],
+    "outcomes": [
+     "The request is refused under the invariant.",
+     "The supplied identity is accepted because the only required test exercised `contract_version_id`."
+    ],
+    "observer": "The submitting agent"
+   }
+  },
+  {
+   "unit": "A18",
+   "subject": "symlink refusal throughout the data directory",
+   "kind": "required_test_gap",
+   "text": "symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused",
+   "question": "What Required tests item shows the invariant for areas other than the value area, such as the database, run spool, trial fixtures and temporary-file locations?",
+   "options": [
+    "Test representative symlinks in every distinct store-controlled area outside the exchange area",
+    "Narrow the invariant to the value area",
+    "Keep only the existing value-area example as representative evidence"
+   ],
+   "default_guess": "Test every distinct path-handling implementation outside the exchange area.",
+   "witness": {
+    "initial": "The value area rejects symbolic links, but a run-spool position is a link to a host file.",
+    "events": [
+     "A node produces a file at that spool position.",
+     "The store publishes the file."
+    ],
+    "outcomes": [
+     "The store call refuses with nothing written.",
+     "The link is followed and the host target is overwritten even though the existing value-area test passes."
+    ],
+    "observer": "The owner or host operator"
+   }
+  },
+  {
+   "unit": "A15",
+   "subject": "NodeExecution payload exclusion invariant",
+   "kind": "required_test_gap",
+   "text": "payload IN node_execution -> never",
+   "question": "Which Required tests item must show that NodeExecution records contain no value bytes, file bytes, credential, header value or other payload, rather than only testing bounded failure detail?",
+   "options": [
+    "Add a structural trace test covering successful value and file executions and an operation using credentials and headers",
+    "Treat the failure-detail test as sufficient evidence for every payload field"
+   ],
+   "default_guess": "Add a structural test that inspects every NodeExecution payload-bearing path.",
+   "witness": {
+    "initial": "A successful operation uses a credential and returns a value and file; failure-detail handling is correct.",
+    "events": [
+     "The operation completes.",
+     "An agent or owner reads its NodeExecution."
+    ],
+    "outcomes": [
+     "The record contains only identities and file facts.",
+     "The record accidentally embeds output bytes or a request header value while all existing A15 tests still pass."
+    ],
+    "observer": "The trace reader"
+   }
+  },
+  {
+   "unit": "A20",
+   "subject": "json_depth invariant at every ingress",
+   "kind": "required_test_gap",
+   "text": "json_depth(text) <= json_depth_max for each JSON text where it enters the kernel, measured whole, without recursion, before any other walk",
+   "question": "Which Required tests must show the invariant for function outputs, service answers, mapped lists, configuration and manifest records, rather than only request arguments and run inputs?",
+   "options": [
+    "Add cases for every ingress category enumerated by rule 1",
+    "Narrow the invariant to surface requests and run inputs",
+    "Use the existing request test as representative evidence for all parsers"
+   ],
+   "default_guess": "Add at least one bounded negative case for each distinct parser or ingress path."
+  },
+  {
+   "unit": "A20",
+   "subject": "cross-release immutability of stored_value_bytes_max and json_depth_max",
+   "kind": "later_layer_choice",
+   "text": "stored_value_bytes_max, json_depth_max -> unchanged by every release (trace derivation, A13)",
+   "question": "What release check will prevent a later release from changing either trace-derivation ceiling without first supplying the separately required migration/read rule?",
+   "decision_owner": "factory_checks",
+   "options": [
+    "Compare the new release constants with the prior accepted release and reject an unexplained change",
+    "Require a manually maintained compatibility declaration reviewed during release",
+    "Leave compatibility to release authors without an automated check"
+   ],
+   "consequences": [
+    "Directly enforces the invariant across releases",
+    "Can enforce it if the declaration is complete, but adds a manual failure mode",
+    "Allows historical runs to be reinterpreted differently"
+   ],
+   "requirement": "Two ceilings no release changes: `stored_value_bytes_max`\n   and `json_depth_max` also decide a mapped list's failure, which no record\n   states and every reader of the trace derives again (A13 rule 6, A15 rule 4), so a\n   changed value would reread runs already ended.",
+   "default_guess": "Use a factory check comparing these two constants with the prior accepted release."
+  },
+  {
+   "unit": "A20",
+   "subject": "Linux-only release invariant",
+   "kind": "later_layer_choice",
+   "text": "host = linux",
+   "question": "What evidence establishes that a release is built and admitted only for Linux while preserving the rule that the kernel itself does not probe general host semantics?",
+   "decision_owner": "deploy",
+   "options": [
+    "Restrict build and deployment targets to Linux and verify target metadata in factory checks",
+    "Rely only on deployment documentation",
+    "Add a kernel runtime host check"
+   ],
+   "consequences": [
+    "Preserves the Linux-only guarantee without adding unsupported runtime probes",
+    "Leaves accidental non-Linux deployment possible",
+    "Changes the stated rule that unsupported host behavior is not tested by the kernel"
+   ],
+   "requirement": "A release runs on Linux and\n   on no other host, no version named (owner, 2026-10-18).",
+   "default_guess": "Restrict release artifacts and deployment targets to Linux, with factory metadata validation."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "delivery of the trapped-entry-point policy to generated code",
+   "kind": "standard_violation",
+   "text": "Release build: the frozen list of trapped standard-library entry points —\n  closed: A03 rule 4 lists them, and the release passes them as data (A20).",
+   "rule": "| константа или таблица политики: пороги, имена, префиксы, закрытые наборы, таблицы правил | константа поставщика данных (§6.10) | `the imported X constant` | имя символа и его тип |",
+   "section": "15.3.1",
+   "question": "The passage must name the trapped-entry-point table as a data-provider constant using the required `the imported X constant` form, rather than saying only that the release passes it as data."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A15\",\"subject\":\"kernel time authority for all written instants\",\"kind\":\"missing_decision\",\"text\":\"Either record starts and ends at one instant, the time of its conclusion, read once from the kernel clock (A19).\",\"question\":\"What is the kernel clock, what representation and precision does every stored instant use, and how many readings does each operation that writes fresh timestamps take, given that no A19 decision is supplied?\",\"options\":[\"UTC wall clock represented as a timezone-aware datetime, read once per mutating operation and shared by all records it writes\",\"UTC epoch integer with a fixed unit and precision, read once per written record\",\"Store/database-generated timestamps, potentially read separately for each record\"],\"default_guess\":\"Use a timezone-aware UTC datetime with fixed microsecond precision and one reading per mutating operation, shared by every record that operation writes.\",\"witness\":{\"initial\":\"The host wall clock and local timezone differ from UTC, and one request creates several timestamped records.\",\"events\":[\"An agent submits an implementation and admission creates executions, a verdict and an activation.\",\"The owner inspects their stored times.\"],\"outcomes\":[\"One implementation stores one UTC instant shared by all records created by the request.\",\"Another stores local or separately sampled instants, so the records differ in representation or ordering.\"],\"observer\":\"The owner or an agent inspecting the records\"}},{\"unit\":\"A14\",\"subject\":\"Required test 12 cancellation output completeness\",\"kind\":\"required_test_gap\",\"text\":\"the answer is `cancelled` and names that output once with the\\n    reason A13 rule 7 gives an output not produced — `not_produced`, or\\n    `skipped_by_guard` when a guard disabled its only edge;\",\"question\":\"Must this test show that a cancelled run names every flow output exactly once, including outputs other than the one downstream of the waiting element, as A13 rule 7 requires?\",\"options\":[\"Require every flow output exactly once, with its produced value or derived reason\",\"Require only the singled-out unproduced output and leave other outputs outside this test\"],\"default_guess\":\"Require every flow output exactly once.\",\"witness\":{\"initial\":\"A run has flow output `blocked` downstream of an operation waiting for approval and independent flow output `ready`, which was already produced.\",\"events\":[\"The owner cancels the run.\",\"The owner reads the cancellation answer and later reads it again after restart.\"],\"outcomes\":[\"The answer contains only `blocked: not_produced`, satisfying the changed singular wording.\",\"The answer contains both `blocked: not_produced` and the produced value of `ready`, each exactly once.\"],\"observer\":\"The owner\"}},{\"unit\":\"A03\",\"subject\":\"output_bytes classification for a non-canonicalizable returned value\",\"kind\":\"ambiguous_outcome\",\"text\":\"The output count is the sum of the canonical JSON bytes of every\\n   `value` output — for an output that has none, the bytes of its JSON text as\\n   returned — and the bytes of every `file` output of the one call of `run` —\",\"question\":\"What bytes are counted, and which outcome wins, when the Python value returned for a value port has neither canonical JSON bytes nor a defined “JSON text as returned”?\",\"options\":[\"Count the bounded raw runner serialization before parsing; an excess is `resource_exhausted`, otherwise validation yields `contract_violation`\",\"Treat absence of canonical JSON immediately as `contract_violation` and do not apply `output_bytes` to that value\",\"Treat failure to serialize the returned Python object as `crashed`\"],\"default_guess\":\"Use a bounded raw runner encoding for the output-size check, then classify a within-limit non-canonicalizable value as `contract_violation`.\",\"witness\":{\"initial\":\"A contract has one value output and an implementation returns a Python object that cannot be represented by the supported JSON form.\",\"events\":[\"An agent tries the implementation.\",\"The sandbox runner attempts to report the returned object.\"],\"outcomes\":[\"The execution concludes `contract_violation` because the output is not a valid port value.\",\"The execution concludes `crashed` because serialization failed, or `resource_exhausted` if an implementation counts a large raw representation first.\"],\"observer\":\"The agent reading the TrialExecution\"}},{\"unit\":\"A07\",\"subject\":\"binding output disclosure-class invariant\",\"kind\":\"required_test_gap\",\"text\":\"class(binding_output) = declared_class(binding)\",\"question\":\"Which Required tests item must show, at proof time and run time, that a binding output takes its declared class regardless of the classes of its inputs?\",\"options\":[\"Add a test whose input class differs from the binding output's declared class and assert the declared class at proof and run time\",\"Treat the rule as untested and rely on implementation review\"],\"default_guess\":\"Add the explicit proof-time and run-time test.\",\"witness\":{\"initial\":\"A binding accepts a `personal_data` input but declares an `open` output.\",\"events\":[\"A flow sends personal data to the operation and exposes its output.\",\"An agent inspects the run output.\"],\"outcomes\":[\"The output has the binding's declared class `open`, so the agent receives its content.\",\"The output inherits `personal_data` from the input, so the agent receives only digest and class.\"],\"observer\":\"The agent\"}},{\"unit\":\"A07\",\"subject\":\"personal-data redaction invariant across every listed surface\",\"kind\":\"required_test_gap\",\"text\":\"value_to_agent AND class = personal_data -> (digest, class) only\",\"question\":\"Must Required tests demonstrate this invariant for trial cases, TrialExecutions and trace records as well as run results and approval previews?\",\"options\":[\"Test every listed surface that can return a personal-data value or file\",\"Test only run results and approval previews and leave the other surfaces implicit\"],\"default_guess\":\"Test every listed surface, including personal-data file metadata restrictions.\",\"witness\":{\"initial\":\"A personal-data value appears in a trial case and its TrialExecution, while run-result and approval-preview redaction work correctly.\",\"events\":[\"An agent inspects the trial evidence.\",\"The surface returns the trial input or output.\"],\"outcomes\":[\"The agent receives only digest and class.\",\"The agent receives the personal-data content because only run and preview paths implemented redaction.\"],\"observer\":\"The agent\"}},{\"unit\":\"A01\",\"subject\":\"caller-supplied content identities invariant\",\"kind\":\"required_test_gap\",\"text\":\"caller_supplied(content_identity) -> refused\",\"question\":\"Does the required evidence cover every content-derived identity named by rule 1, or only `contract_version_id` as Required test 2 currently states?\",\"options\":[\"Parameterize the test over `contract_version_id`, `implementation_id`, `trial_case_id`, `flow_version_id` and `value_id`\",\"Narrow the invariant to contract identities only\",\"Use the contract identity as a representative test for all content identities\"],\"default_guess\":\"Parameterize the refusal test over every caller-suppliable content identity.\",\"witness\":{\"initial\":\"The contract-ID refusal is implemented, but implementation submission also accepts an optional caller-provided `implementation_id`.\",\"events\":[\"An agent submits code with a fabricated `implementation_id`.\",\"The kernel records or returns the implementation.\"],\"outcomes\":[\"The request is refused under the invariant.\",\"The supplied identity is accepted because the only required test exercised `contract_version_id`.\"],\"observer\":\"The submitting agent\"}},{\"unit\":\"A18\",\"subject\":\"symlink refusal throughout the data directory\",\"kind\":\"required_test_gap\",\"text\":\"symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused\",\"question\":\"What Required tests item shows the invariant for areas other than the value area, such as the database, run spool, trial fixtures and temporary-file locations?\",\"options\":[\"Test representative symlinks in every distinct store-controlled area outside the exchange area\",\"Narrow the invariant to the value area\",\"Keep only the existing value-area example as representative evidence\"],\"default_guess\":\"Test every distinct path-handling implementation outside the exchange area.\",\"witness\":{\"initial\":\"The value area rejects symbolic links, but a run-spool position is a link to a host file.\",\"events\":[\"A node produces a file at that spool position.\",\"The store publishes the file.\"],\"outcomes\":[\"The store call refuses with nothing written.\",\"The link is followed and the host target is overwritten even though the existing value-area test passes.\"],\"observer\":\"The owner or host operator\"}},{\"unit\":\"A15\",\"subject\":\"NodeExecution payload exclusion invariant\",\"kind\":\"required_test_gap\",\"text\":\"payload IN node_execution -> never\",\"question\":\"Which Required tests item must show that NodeExecution records contain no value bytes, file bytes, credential, header value or other payload, rather than only testing bounded failure detail?\",\"options\":[\"Add a structural trace test covering successful value and file executions and an operation using credentials and headers\",\"Treat the failure-detail test as sufficient evidence for every payload field\"],\"default_guess\":\"Add a structural test that inspects every NodeExecution payload-bearing path.\",\"witness\":{\"initial\":\"A successful operation uses a credential and returns a value and file; failure-detail handling is correct.\",\"events\":[\"The operation completes.\",\"An agent or owner reads its NodeExecution.\"],\"outcomes\":[\"The record contains only identities and file facts.\",\"The record accidentally embeds output bytes or a request header value while all existing A15 tests still pass.\"],\"observer\":\"The trace reader\"}},{\"unit\":\"A20\",\"subject\":\"json_depth invariant at every ingress\",\"kind\":\"required_test_gap\",\"text\":\"json_depth(text) <= json_depth_max for each JSON text where it enters the kernel, measured whole, without recursion, before any other walk\",\"question\":\"Which Required tests must show the invariant for function outputs, service answers, mapped lists, configuration and manifest records, rather than only request arguments and run inputs?\",\"options\":[\"Add cases for every ingress category enumerated by rule 1\",\"Narrow the invariant to surface requests and run inputs\",\"Use the existing request test as representative evidence for all parsers\"],\"default_guess\":\"Add at least one bounded negative case for each distinct parser or ingress path.\"},{\"unit\":\"A20\",\"subject\":\"cross-release immutability of stored_value_bytes_max and json_depth_max\",\"kind\":\"later_layer_choice\",\"text\":\"stored_value_bytes_max, json_depth_max -> unchanged by every release (trace derivation, A13)\",\"question\":\"What release check will prevent a later release from changing either trace-derivation ceiling without first supplying the separately required migration/read rule?\",\"decision_owner\":\"factory_checks\",\"options\":[\"Compare the new release constants with the prior accepted release and reject an unexplained change\",\"Require a manually maintained compatibility declaration reviewed during release\",\"Leave compatibility to release authors without an automated check\"],\"consequences\":[\"Directly enforces the invariant across releases\",\"Can enforce it if the declaration is complete, but adds a manual failure mode\",\"Allows historical runs to be reinterpreted differently\"],\"requirement\":\"Two ceilings no release changes: `stored_value_bytes_max`\\n   and `json_depth_max` also decide a mapped list's failure, which no record\\n   states and every reader of the trace derives again (A13 rule 6, A15 rule 4), so a\\n   changed value would reread runs already ended.\",\"default_guess\":\"Use a factory check comparing these two constants with the prior accepted release.\"},{\"unit\":\"A20\",\"subject\":\"Linux-only release invariant\",\"kind\":\"later_layer_choice\",\"text\":\"host = linux\",\"question\":\"What evidence establishes that a release is built and admitted only for Linux while preserving the rule that the kernel itself does not probe general host semantics?\",\"decision_owner\":\"deploy\",\"options\":[\"Restrict build and deployment targets to Linux and verify target metadata in factory checks\",\"Rely only on deployment documentation\",\"Add a kernel runtime host check\"],\"consequences\":[\"Preserves the Linux-only guarantee without adding unsupported runtime probes\",\"Leaves accidental non-Linux deployment possible\",\"Changes the stated rule that unsupported host behavior is not tested by the kernel\"],\"requirement\":\"A release runs on Linux and\\n   on no other host, no version named (owner, 2026-10-18).\",\"default_guess\":\"Restrict release artifacts and deployment targets to Linux, with factory metadata validation.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"delivery of the trapped-entry-point policy to generated code\",\"kind\":\"standard_violation\",\"text\":\"Release build: the frozen list of trapped standard-library entry points —\\n  closed: A03 rule 4 lists them, and the release passes them as data (A20).\",\"rule\":\"| константа или таблица политики: пороги, имена, префиксы, закрытые наборы, таблицы правил | константа поставщика данных (§6.10) | `the imported X constant` | имя символа и его тип |\",\"section\":\"15.3.1\",\"question\":\"The passage must name the trapped-entry-point table as a data-provider constant using the required `the imported X constant` form, rather than saying only that the release passes it as data.\"}]}",
+ "set_aside": []
+}

@@ -1,0 +1,111 @@
+{
+ "open_points": [
+  {
+   "subject": "flow-port admission to canonical_values.schema_supported",
+   "kind": "missing_boundary_decision",
+   "text": "`module:functions`, `module:bindings`.",
+   "question": "Must flow-version input and output port schemas also be checked with `schema_supported` when composed, and which module owns that check?",
+   "options": [
+    "`module:flows` calls `schema_supported` for every flow port and refuses composition when any schema is unsupported.",
+    "Only flow-port schemas that will be validated at runtime are checked; schemas used solely for equality or output description may remain opaque.",
+    "Flow ports may use schemas beyond the supported subset, and `fit_port_value` must interpret those additional schemas."
+   ],
+   "default_guess": "Have `module:flows` validate every flow port with `schema_supported` before recording the version.",
+   "decision_owner": "State 2",
+   "consequences": [
+    "Checking every flow port gives one schema language throughout the product and adds a composition refusal not currently specified.",
+    "Selective checking requires a precise classification of which flow ports can reach runtime validation and permits different schema languages within one flow.",
+    "Allowing broader flow schemas expands the required validator and defeats the stated single supported subset."
+   ],
+   "witness": {
+    "initial": "No contract or binding is involved; an agent proposes a flow whose input and output ports both use `{\"type\":\"string\",\"pattern\":\"^a$\"}` and whose only edge connects that input directly to that output.",
+    "events": [
+     "The agent asks `module:flows` to compose the version.",
+     "The agent proves or activates the version.",
+     "A caller starts a run with the value `\"b\"`."
+    ],
+    "outcomes": [
+     "One implementation refuses composition because `pattern` is outside the supported subset.",
+     "Another records the flow because no stated flow-composition check calls `schema_supported`, then must either ignore `pattern` or invent how `fit_port_value` handles it at run start."
+    ],
+    "observer": "The composing agent and the caller starting the run"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "supported value_schema subset",
+   "kind": "later_layer_choice",
+   "text": "a JSON object using only the supported\nkeywords, each in its form, nested schemas by the same rule",
+   "question": "What exact keyword set, keyword value forms, nesting locations, and validation semantics constitute the supported schema subset?",
+   "options": [
+    "Define the smallest fixed subset needed by the named guarantees, including `type`, nested `properties` and `items`, `enum`, `const`, and the stated scalar and count bounds.",
+    "Define a broader explicitly enumerated JSON Schema subset, with every accepted keyword and interaction listed.",
+    "Adopt an identified JSON Schema dialect but explicitly prohibit every keyword outside a fixed allowlist."
+   ],
+   "default_guess": "Define a fixed, exhaustively enumerated subset in State 6 and reject every unlisted keyword or wrong-form value.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A minimal subset keeps validation small but refuses more author schemas.",
+    "A broader subset increases interoperability and substantially increases validator and conformance-test scope.",
+    "A named dialect plus allowlist provides standard semantics but adds a dependency on the selected dialect's precise rules."
+   ],
+   "requirement": "Contracts whose port schemas use the supported subset — nested `properties`,\n   `items`, `enum`, `const` and the scalar bounds — are issued; a schema that is\n   not a JSON object, uses a keyword outside the subset or gives a keyword a\n   value of the wrong form is refused.",
+   "unit": "?"
+  },
+  {
+   "subject": "schema_supported contract representation",
+   "kind": "later_layer_choice",
+   "text": "One port's `value_schema` text.",
+   "question": "What exact State 6 signature carries the already-canonical schema to `schema_supported`, and how is the yes/no result represented?",
+   "options": [
+    "Accept canonical JSON bytes and return a boolean.",
+    "Accept a parsed schema value and return a boolean.",
+    "Accept canonical JSON bytes and return a tagged supported/unsupported verdict, optionally carrying diagnostic facts that callers do not branch on."
+   ],
+   "default_guess": "Accept canonical JSON bytes and return a boolean, leaving the caller to identify the port and conclude the refusal.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "Canonical bytes preserve the convention that lower modules receive canonical JSON and avoid reparsing ambiguity at the boundary.",
+    "A parsed value reduces parsing inside this operation but requires another module to own parsing and its failure boundary.",
+    "A tagged verdict can improve diagnostics but creates a larger inter-module result contract than callers currently require."
+   ],
+   "requirement": "One port's `value_schema` text.",
+   "unit": "?"
+  },
+  {
+   "subject": "schema compatibility across kernel releases",
+   "kind": "later_layer_choice",
+   "text": "One subset for issuing a contract version (A02 rule 1), proposing a binding\n(A08 rule 5) and fitting a value (`fit_port_value`), so a schema accepted\nwhere it enters is never refused later for itself.",
+   "question": "How must generated code preserve this guarantee when a later release changes or extends the supported schema subset or its validator?",
+   "options": [
+    "Keep every previously accepted schema and its validation semantics supported permanently.",
+    "Persist or derive a schema-language version and dispatch stored schemas to the matching validator.",
+    "Reject deployment or startup of a release that cannot validate every schema already stored, requiring an explicit compatible migration first."
+   ],
+   "default_guess": "Keep previously accepted schemas and their semantics supported; additions may extend the subset but must not reinterpret stored schemas.",
+   "decision_owner": "generation",
+   "consequences": [
+    "Permanent backward compatibility makes stored contracts and bindings portable across upgrades but grows the validator over time.",
+    "Versioned validation isolates semantic changes but requires a durable version discriminator and multiple validators.",
+    "Deployment preflight keeps one validator but makes incompatible upgrades operationally blocking and requires a separately designed migration."
+   ],
+   "requirement": "One subset for issuing a contract version (A02 rule 1), proposing a binding\n(A08 rule 5) and fitting a value (`fit_port_value`), so a schema accepted\nwhere it enters is never refused later for itself.",
+   "witness": {
+    "initial": "A stored contract version and accepted binding contain a schema accepted by release R1.",
+    "events": [
+     "The owner restarts the same store under release R2.",
+     "A run supplies a value governed by the stored contract schema or receives a service value governed by the stored binding schema."
+    ],
+    "outcomes": [
+     "A backward-compatible implementation validates the value with the R1 meaning and continues.",
+     "An implementation using only R2's changed subset or semantics refuses or judges the same stored schema differently."
+    ],
+    "observer": "The run caller and the owner inspecting the trace"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"flow-port admission to canonical_values.schema_supported\",\"kind\":\"missing_boundary_decision\",\"text\":\"`module:functions`, `module:bindings`.\",\"question\":\"Must flow-version input and output port schemas also be checked with `schema_supported` when composed, and which module owns that check?\",\"options\":[\"`module:flows` calls `schema_supported` for every flow port and refuses composition when any schema is unsupported.\",\"Only flow-port schemas that will be validated at runtime are checked; schemas used solely for equality or output description may remain opaque.\",\"Flow ports may use schemas beyond the supported subset, and `fit_port_value` must interpret those additional schemas.\"],\"default_guess\":\"Have `module:flows` validate every flow port with `schema_supported` before recording the version.\",\"decision_owner\":\"State 2\",\"consequences\":[\"Checking every flow port gives one schema language throughout the product and adds a composition refusal not currently specified.\",\"Selective checking requires a precise classification of which flow ports can reach runtime validation and permits different schema languages within one flow.\",\"Allowing broader flow schemas expands the required validator and defeats the stated single supported subset.\"],\"witness\":{\"initial\":\"No contract or binding is involved; an agent proposes a flow whose input and output ports both use `{\\\"type\\\":\\\"string\\\",\\\"pattern\\\":\\\"^a$\\\"}` and whose only edge connects that input directly to that output.\",\"events\":[\"The agent asks `module:flows` to compose the version.\",\"The agent proves or activates the version.\",\"A caller starts a run with the value `\\\"b\\\"`.\"],\"outcomes\":[\"One implementation refuses composition because `pattern` is outside the supported subset.\",\"Another records the flow because no stated flow-composition check calls `schema_supported`, then must either ignore `pattern` or invent how `fit_port_value` handles it at run start.\"],\"observer\":\"The composing agent and the caller starting the run\"}},{\"subject\":\"supported value_schema subset\",\"kind\":\"later_layer_choice\",\"text\":\"a JSON object using only the supported\\nkeywords, each in its form, nested schemas by the same rule\",\"question\":\"What exact keyword set, keyword value forms, nesting locations, and validation semantics constitute the supported schema subset?\",\"options\":[\"Define the smallest fixed subset needed by the named guarantees, including `type`, nested `properties` and `items`, `enum`, `const`, and the stated scalar and count bounds.\",\"Define a broader explicitly enumerated JSON Schema subset, with every accepted keyword and interaction listed.\",\"Adopt an identified JSON Schema dialect but explicitly prohibit every keyword outside a fixed allowlist.\"],\"default_guess\":\"Define a fixed, exhaustively enumerated subset in State 6 and reject every unlisted keyword or wrong-form value.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A minimal subset keeps validation small but refuses more author schemas.\",\"A broader subset increases interoperability and substantially increases validator and conformance-test scope.\",\"A named dialect plus allowlist provides standard semantics but adds a dependency on the selected dialect's precise rules.\"],\"requirement\":\"Contracts whose port schemas use the supported subset — nested `properties`,\\n   `items`, `enum`, `const` and the scalar bounds — are issued; a schema that is\\n   not a JSON object, uses a keyword outside the subset or gives a keyword a\\n   value of the wrong form is refused.\"},{\"subject\":\"schema_supported contract representation\",\"kind\":\"later_layer_choice\",\"text\":\"One port's `value_schema` text.\",\"question\":\"What exact State 6 signature carries the already-canonical schema to `schema_supported`, and how is the yes/no result represented?\",\"options\":[\"Accept canonical JSON bytes and return a boolean.\",\"Accept a parsed schema value and return a boolean.\",\"Accept canonical JSON bytes and return a tagged supported/unsupported verdict, optionally carrying diagnostic facts that callers do not branch on.\"],\"default_guess\":\"Accept canonical JSON bytes and return a boolean, leaving the caller to identify the port and conclude the refusal.\",\"decision_owner\":\"State 6\",\"consequences\":[\"Canonical bytes preserve the convention that lower modules receive canonical JSON and avoid reparsing ambiguity at the boundary.\",\"A parsed value reduces parsing inside this operation but requires another module to own parsing and its failure boundary.\",\"A tagged verdict can improve diagnostics but creates a larger inter-module result contract than callers currently require.\"],\"requirement\":\"One port's `value_schema` text.\"},{\"subject\":\"schema compatibility across kernel releases\",\"kind\":\"later_layer_choice\",\"text\":\"One subset for issuing a contract version (A02 rule 1), proposing a binding\\n(A08 rule 5) and fitting a value (`fit_port_value`), so a schema accepted\\nwhere it enters is never refused later for itself.\",\"question\":\"How must generated code preserve this guarantee when a later release changes or extends the supported schema subset or its validator?\",\"options\":[\"Keep every previously accepted schema and its validation semantics supported permanently.\",\"Persist or derive a schema-language version and dispatch stored schemas to the matching validator.\",\"Reject deployment or startup of a release that cannot validate every schema already stored, requiring an explicit compatible migration first.\"],\"default_guess\":\"Keep previously accepted schemas and their semantics supported; additions may extend the subset but must not reinterpret stored schemas.\",\"decision_owner\":\"generation\",\"consequences\":[\"Permanent backward compatibility makes stored contracts and bindings portable across upgrades but grows the validator over time.\",\"Versioned validation isolates semantic changes but requires a durable version discriminator and multiple validators.\",\"Deployment preflight keeps one validator but makes incompatible upgrades operationally blocking and requires a separately designed migration.\"],\"requirement\":\"One subset for issuing a contract version (A02 rule 1), proposing a binding\\n(A08 rule 5) and fitting a value (`fit_port_value`), so a schema accepted\\nwhere it enters is never refused later for itself.\",\"witness\":{\"initial\":\"A stored contract version and accepted binding contain a schema accepted by release R1.\",\"events\":[\"The owner restarts the same store under release R2.\",\"A run supplies a value governed by the stored contract schema or receives a service value governed by the stored binding schema.\"],\"outcomes\":[\"A backward-compatible implementation validates the value with the R1 meaning and continues.\",\"An implementation using only R2's changed subset or semantics refuses or judges the same stored schema differently.\"],\"observer\":\"The run caller and the owner inspecting the trace\"}}]}",
+ "set_aside": []
+}

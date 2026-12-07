@@ -1,0 +1,357 @@
+{
+ "open_points": [
+  {
+   "unit": "A15",
+   "subject": "source and representation of kernel timestamps",
+   "kind": "missing_decision",
+   "text": "Either record starts and ends at one instant, the time of its conclusion, read once from the kernel clock (A19).",
+   "question": "What is the kernel clock referred to by the absent A19 decision; what representation, precision and timezone do written instants use; how are equal or backward-moving readings handled; and how many readings does every timestamp-writing operation take?",
+   "options": [
+    "Use a UTC system-wall-clock instant with a fixed datetime representation and one reading per operation or event.",
+    "Use a monotonic source for comparisons and a UTC wall clock for persisted instants, defining their relationship.",
+    "Use a declared external time authority and define its persisted representation."
+   ],
+   "default_guess": "Use timezone-aware UTC instants at fixed microsecond precision, read once per logical event, and never use persisted wall-clock order as the store order.",
+   "witness": {
+    "initial": "A kernel is running on a host whose wall clock can be adjusted backward.",
+    "events": [
+     "An agent submits an implementation and the kernel writes submitted_at.",
+     "The host clock moves backward.",
+     "The kernel records an activation and a NodeExecution."
+    ],
+    "outcomes": [
+     "The records contain UTC wall-clock instants that may decrease while store order remains authoritative.",
+     "The kernel clamps or substitutes monotonic time so persisted instants never decrease."
+    ],
+    "observer": "An owner or agent inspecting the records"
+   }
+  },
+  {
+   "unit": "A07",
+   "subject": "disclosure class of an inputless trial case's expected output",
+   "kind": "undefined_empty_maximum",
+   "text": "a trial case's input its contract input port's class and its expected output the highest class of the case's inputs.",
+   "question": "What disclosure class does an expected output receive when the contract has no input ports?",
+   "options": [
+    "Use `open`, matching the rule for an inputless function output.",
+    "Refuse expected outputs for inputless trial cases.",
+    "Assign another explicitly chosen class."
+   ],
+   "default_guess": "Use `open`.",
+   "witness": {
+    "initial": "A valid contract has no input ports and one value output.",
+    "events": [
+     "An author adds a trial case with an expected output.",
+     "An agent later reads the case."
+    ],
+    "outcomes": [
+     "The expected output has class `open` and its content is visible to the agent.",
+     "The case is refused or the expected output has a different class and may be redacted."
+    ],
+    "observer": "The authoring and inspecting agent"
+   }
+  },
+  {
+   "unit": "A07",
+   "subject": "execution class when an execution names no inputs",
+   "kind": "undefined_empty_maximum",
+   "text": "The class of an execution is the highest class among the values and files its NodeExecution or TrialExecution names as inputs",
+   "question": "What is the execution class when a NodeExecution or TrialExecution names no input values or files?",
+   "options": [
+    "Use `open`.",
+    "Derive the class from outputs when present.",
+    "Leave such executions without a class."
+   ],
+   "default_guess": "Use `open`, raising an operation's failure-detail class by its declared output classes as the existing rule requires.",
+   "witness": {
+    "initial": "An inputless function raises with a non-empty failure detail.",
+    "events": [
+     "The kernel records its TrialExecution.",
+     "An agent inspects the failure."
+    ],
+    "outcomes": [
+     "The execution class defaults to `open`, so the bounded detail is returned.",
+     "The execution class is absent or derived differently, so the detail is hidden or represented differently."
+    ],
+    "observer": "The inspecting agent"
+   }
+  },
+  {
+   "unit": "A02",
+   "subject": "domain of JSON Schema count bounds",
+   "kind": "ambiguous_constraint",
+   "text": "Given as `1.5` the bound is refused and nothing is recorded.",
+   "question": "Are negative integral count bounds such as `-1` refused, or does “whole numbers” permit them?",
+   "options": [
+    "Require non-negative integral JSON numbers, including integral spellings such as `1.0`.",
+    "Permit every integral JSON number, including negative values.",
+    "Defer the numeric domain to State 6's supported-schema syntax."
+   ],
+   "default_guess": "Require non-negative integral JSON numbers, consistent with JSON Schema count-bound semantics.",
+   "witness": {
+    "initial": "An author submits a contract whose input schema contains `minLength: -1`.",
+    "events": [
+     "The kernel validates the contract version."
+    ],
+    "outcomes": [
+     "The contract is refused because count bounds must be non-negative.",
+     "The contract is issued because `-1` is an integral number."
+    ],
+    "observer": "The authoring agent"
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "output-byte accounting for a value without canonical JSON bytes",
+   "kind": "undefined_measurement",
+   "text": "for an output that has none, the bytes of its JSON text as returned",
+   "question": "What exact byte sequence is counted when a Python output has no canonical JSON representation, and therefore no canonical JSON bytes or necessarily any JSON text?",
+   "options": [
+    "Count the runner protocol's fixed JSON serialization of the returned value and define how serialization failures are represented.",
+    "Classify an unrepresentable output as `contract_violation` before output-byte accounting.",
+    "Count a specified deterministic diagnostic encoding of the returned object."
+   ],
+   "default_guess": "Attempt a bounded deterministic JSON encoding; if no JSON text can be produced, conclude `contract_violation` without inventing a representation.",
+   "witness": {
+    "initial": "A contract has a value output and a low `output_bytes` bound.",
+    "events": [
+     "Its implementation returns a large Python value containing a `set`, which has no JSON representation."
+    ],
+    "outcomes": [
+     "The execution is `contract_violation` because no JSON text exists to count.",
+     "A runner-specific representation exceeds the bound, so the execution is `resource_exhausted`, which has precedence."
+    ],
+    "observer": "The caller and trace reader"
+   }
+  },
+  {
+   "unit": "A07",
+   "subject": "declared class of a binding output independent of its inputs",
+   "kind": "invariant_test_gap",
+   "text": "class(binding_output) = declared_class(binding)",
+   "question": "Which Required tests item must show that a binding output takes its declared class even when the operation receives inputs of a different, including higher, class?",
+   "options": [
+    "Add a test sending a higher-class input to a binding with a lower declared output class and assert the declared output class.",
+    "Narrow or remove the formal invariant.",
+    "Extend an existing test so it explicitly asserts this independence."
+   ],
+   "default_guess": "Add the explicit contrasting-class test."
+  },
+  {
+   "unit": "A07",
+   "subject": "personal-data redaction across every agent-visible surface",
+   "kind": "invariant_test_gap",
+   "text": "value_to_agent AND class = personal_data -> (digest, class) only",
+   "question": "Which Required tests item must show the invariant for all named surfaces, including trial cases, TrialExecutions and trace records, rather than only run inspection and an approval preview?",
+   "options": [
+    "Add a table-driven test covering every agent-visible surface named by rule 4.",
+    "Narrow the invariant to the surfaces currently tested.",
+    "State that one shared response projection is tested once and prove every surface uses it."
+   ],
+   "default_guess": "Use a shared projection guarantee plus a table-driven test enumerating every surface."
+  },
+  {
+   "unit": "A20",
+   "subject": "over-ceiling behavior for every bounded kind",
+   "kind": "invariant_test_gap",
+   "text": "over_ceiling -> refusal_or_failure (never truncation)",
+   "question": "Which Required tests item must show the invariant for code, values, files, requests, service responses and outputs, rather than only for an oversized request?",
+   "options": [
+    "Add a matrix test covering each bounded kind.",
+    "Narrow the formal invariant to request size.",
+    "Bind the invariant to a common ceiling-enforcement check and test each distinct outcome class."
+   ],
+   "default_guess": "Add a matrix covering each distinct input and outcome path."
+  },
+  {
+   "unit": "A20",
+   "subject": "depth enforcement at every JSON ingress",
+   "kind": "invariant_test_gap",
+   "text": "json_depth(text) <= json_depth_max for each JSON text where it enters the kernel, measured whole, without recursion, before any other walk",
+   "question": "Which Required tests item must show this for function outputs, service answers, mapped lists, configuration and manifest records as well as requests and run inputs?",
+   "options": [
+    "Add a table-driven test for every ingress listed in rule 1.",
+    "Narrow the invariant to the two ingress paths currently tested.",
+    "Provide a factory check proving all ingress paths call one bounded depth scanner, with outcome tests per category."
+   ],
+   "default_guess": "Add outcome tests for each ingress category and a factory check for common scanner use."
+  },
+  {
+   "unit": "A20",
+   "subject": "stored records are never depth-measured again",
+   "kind": "invariant_test_gap",
+   "text": "stored record -> never measured again",
+   "question": "Which Required tests item must show that reading or replaying an already stored record does not reapply the current depth check?",
+   "options": [
+    "Add a test that stores a boundary-depth record and later reads and reuses it without another measurement.",
+    "Remove the formal invariant.",
+    "Prove through a factory check that depth scanning is reachable only from ingress paths."
+   ],
+   "default_guess": "Use both a behavioral boundary test and a factory reachability check."
+  },
+  {
+   "unit": "A20",
+   "subject": "release immutability of two ceilings",
+   "kind": "invariant_test_gap",
+   "text": "stored_value_bytes_max, json_depth_max -> unchanged by every release (trace derivation, A13)",
+   "question": "Which Required tests item must show that later releases cannot change these two constants without first supplying the separately required run-reading decision?",
+   "options": [
+    "Add a release-to-release compatibility gate.",
+    "Replace the invariant with a documented release procedure not claimed as a tested invariant.",
+    "Store the applicable values in run records and revise the invariant."
+   ],
+   "default_guess": "Add a release compatibility gate comparing these constants with the previous supported release."
+  },
+  {
+   "unit": "A20",
+   "subject": "Linux-only host invariant",
+   "kind": "invariant_test_gap",
+   "text": "host = linux",
+   "question": "Which Required tests item must show the Linux-only release constraint?",
+   "options": [
+    "Add a build or startup test refusing non-Linux hosts.",
+    "Treat supported-host selection as a deployment check and remove it from formal runtime invariants.",
+    "Build artifacts only for Linux and have factory checks assert the target."
+   ],
+   "default_guess": "Make this a factory/build target check while preserving the quoted Linux-only requirement."
+  },
+  {
+   "unit": "A15",
+   "subject": "NodeExecution contains no payload",
+   "kind": "invariant_test_gap",
+   "text": "payload IN node_execution -> never",
+   "question": "Which Required tests item must show that NodeExecution records contain no value bytes, file bytes, credential, header value or other payload, rather than merely checking one bounded failure detail?",
+   "options": [
+    "Add a record-shape test with value, file, credential and header canaries.",
+    "Narrow the invariant to the currently tested failure-detail behavior.",
+    "Use a model-schema gate plus canary tests for fields that can carry opaque text."
+   ],
+   "default_guess": "Use a closed record-schema check and canary tests."
+  },
+  {
+   "unit": "A15",
+   "subject": "spooled-file ownership by exactly one run",
+   "kind": "invariant_test_gap",
+   "text": "spooled_file -> belongs_to(one run) AND size <= spool_file_bytes_max",
+   "question": "Which Required tests item must show the `belongs_to(one run)` part of this invariant?",
+   "options": [
+    "Add a test proving a SpooledFile cannot be named or served through another run.",
+    "Narrow the invariant to the tested size bound.",
+    "Prove run scoping through a store-schema or factory check."
+   ],
+   "default_guess": "Add a cross-run access test and a store-schema ownership check."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "owner inspection operation for spooled-file bytes",
+   "kind": "later_layer_choice",
+   "text": "State 5: the inspection operation through which the owner reads a spooled file's bytes (A10 rule 2) — its request, its size and paging limits; once the run's spool is emptied or released the bytes are gone and the request is refused.",
+   "question": "What State 5 operation, request fields, response form, size limit and paging behavior expose a still-retained spooled file to the owner?",
+   "decision_owner": "state5",
+   "options": [
+    "Return bounded byte ranges with offset and length.",
+    "Return fixed-size paged chunks with continuation tokens.",
+    "Allow only whole-file reads up to an explicit response ceiling."
+   ],
+   "consequences": [
+    "Byte ranges support large files and random access but add range validation.",
+    "Paged chunks reuse paging concepts but require stable chunk semantics.",
+    "Whole-file reads are simplest but cannot serve files larger than the chosen response ceiling."
+   ],
+   "requirement": "once the run's spool is emptied or released the bytes are gone and the request is refused.",
+   "default_guess": "Use bounded byte ranges and refuse reads after spool removal."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "supported JSON Schema subset",
+   "kind": "later_layer_choice",
+   "text": "State 6: the supported JSON Schema subset and the syntax of idempotency-key fields, as State 1 carries; canonical bytes are RFC 8785 (A01).",
+   "question": "Which exact JSON Schema keywords, forms and interactions comprise the supported subset?",
+   "decision_owner": "state6",
+   "options": [
+    "Define a small closed structural subset with explicit keyword types and nesting rules.",
+    "Adopt a named JSON Schema draft subset by reference plus exclusions.",
+    "Define separate request-validation and stored-port-schema subsets."
+   ],
+   "consequences": [
+    "A small closed subset is deterministic but supports fewer schemas.",
+    "A draft-based subset is familiar but imports more semantics and versioning risk.",
+    "Separate subsets increase flexibility but complicate equality and validation guarantees."
+   ],
+   "requirement": "every `value_schema` is within the supported schema subset (State 6), whose count bounds — `minItems`, `maxItems`, `minLength`, `maxLength` — are whole numbers, `1.0` being the same bound as `1` (owner, 2026-12-07);",
+   "default_guess": "Define one small, closed subset used consistently by contracts, bindings and runtime validation."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "syntax of a plain idempotency-key field name",
+   "kind": "later_layer_choice",
+   "text": "The rest of the syntax is State 6's.",
+   "question": "What exact character grammar, length bound and normalization rule define a “plain field name” in an idempotency key?",
+   "decision_owner": "state6",
+   "options": [
+    "Use the same bounded identifier grammar as port names.",
+    "Use a dedicated ASCII identifier grammar.",
+    "Allow any bounded Unicode port name without normalization."
+   ],
+   "consequences": [
+    "Reusing port-name grammar avoids two identifier systems.",
+    "ASCII grammar simplifies manifest parsing but may exclude valid port names.",
+    "Unicode permits broader names but requires precise code-point and normalization rules."
+   ],
+   "requirement": "each name must equal the name of one `value` input port of the proposal — a file is never a key field.",
+   "default_guess": "Use exactly the port-name grammar and compare names without normalization."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "closed refusal and operation-failure reason codes",
+   "kind": "later_layer_choice",
+   "text": "State 5: the closed set of reason codes a refusal or an `operation_failed` detail names — only where a caller acts on the difference (K-17); State 2 fixes which check is named first.",
+   "question": "Which distinct checks receive distinct public codes, and which collapse to a common refusal with explanatory text?",
+   "decision_owner": "state5",
+   "options": [
+    "One code per caller-actionable branch and one generic code for the rest.",
+    "One code per named State 2 check.",
+    "A small category code plus a bounded structured reason."
+   ],
+   "consequences": [
+    "Actionable-only codes preserve K-17 and keep clients stable.",
+    "Per-check codes expose maximum detail but enlarge the public contract.",
+    "Category plus structured reason balances stability and diagnostics but adds schema."
+   ],
+   "requirement": "A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace.",
+   "default_guess": "Use stable category codes only for caller-actionable differences, with bounded diagnostic reasons otherwise."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "continuation-token encoding",
+   "kind": "later_layer_choice",
+   "text": "State 6: the encoding of a list continuation token (A16 rule 6 fixes its meaning: a store position).",
+   "question": "How is the store position encoded and validated as a continuation token?",
+   "decision_owner": "state6",
+   "options": [
+    "An opaque authenticated encoding of record type and position.",
+    "A plain bounded integer position.",
+    "A versioned base64url encoding without authentication."
+   ],
+   "consequences": [
+    "Authenticated opaque tokens prevent tampering but require a signing authority.",
+    "Plain integers are simple but expose store positions and permit arbitrary probes.",
+    "Versioned opaque encodings permit evolution but still require strict malformed-token handling."
+   ],
+   "requirement": "The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.",
+   "default_guess": "Use a versioned opaque encoding containing record type and store position, with strict validation."
+  },
+  {
+   "unit": "A03",
+   "subject": "delivery of the frozen trap-entry-point list to generated code",
+   "kind": "standard_violation",
+   "text": "Release build: the frozen list of trapped standard-library entry points —\n  closed: A03 rule 4 lists them, and the release passes them as data (A20).",
+   "rule": "У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).",
+   "section": "15.3.1",
+   "question": "The passage must name the trap table through one permitted path—normally an imported data-provider constant with an explicit symbol name—instead of saying only that the release “passes” it as data."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A15\",\"subject\":\"source and representation of kernel timestamps\",\"kind\":\"missing_decision\",\"text\":\"Either record starts and ends at one instant, the time of its conclusion, read once from the kernel clock (A19).\",\"question\":\"What is the kernel clock referred to by the absent A19 decision; what representation, precision and timezone do written instants use; how are equal or backward-moving readings handled; and how many readings does every timestamp-writing operation take?\",\"options\":[\"Use a UTC system-wall-clock instant with a fixed datetime representation and one reading per operation or event.\",\"Use a monotonic source for comparisons and a UTC wall clock for persisted instants, defining their relationship.\",\"Use a declared external time authority and define its persisted representation.\"],\"default_guess\":\"Use timezone-aware UTC instants at fixed microsecond precision, read once per logical event, and never use persisted wall-clock order as the store order.\",\"witness\":{\"initial\":\"A kernel is running on a host whose wall clock can be adjusted backward.\",\"events\":[\"An agent submits an implementation and the kernel writes submitted_at.\",\"The host clock moves backward.\",\"The kernel records an activation and a NodeExecution.\"],\"outcomes\":[\"The records contain UTC wall-clock instants that may decrease while store order remains authoritative.\",\"The kernel clamps or substitutes monotonic time so persisted instants never decrease.\"],\"observer\":\"An owner or agent inspecting the records\"}},{\"unit\":\"A07\",\"subject\":\"disclosure class of an inputless trial case's expected output\",\"kind\":\"undefined_empty_maximum\",\"text\":\"a trial case's input its contract input port's class and its expected output the highest class of the case's inputs.\",\"question\":\"What disclosure class does an expected output receive when the contract has no input ports?\",\"options\":[\"Use `open`, matching the rule for an inputless function output.\",\"Refuse expected outputs for inputless trial cases.\",\"Assign another explicitly chosen class.\"],\"default_guess\":\"Use `open`.\",\"witness\":{\"initial\":\"A valid contract has no input ports and one value output.\",\"events\":[\"An author adds a trial case with an expected output.\",\"An agent later reads the case.\"],\"outcomes\":[\"The expected output has class `open` and its content is visible to the agent.\",\"The case is refused or the expected output has a different class and may be redacted.\"],\"observer\":\"The authoring and inspecting agent\"}},{\"unit\":\"A07\",\"subject\":\"execution class when an execution names no inputs\",\"kind\":\"undefined_empty_maximum\",\"text\":\"The class of an execution is the highest class among the values and files its NodeExecution or TrialExecution names as inputs\",\"question\":\"What is the execution class when a NodeExecution or TrialExecution names no input values or files?\",\"options\":[\"Use `open`.\",\"Derive the class from outputs when present.\",\"Leave such executions without a class.\"],\"default_guess\":\"Use `open`, raising an operation's failure-detail class by its declared output classes as the existing rule requires.\",\"witness\":{\"initial\":\"An inputless function raises with a non-empty failure detail.\",\"events\":[\"The kernel records its TrialExecution.\",\"An agent inspects the failure.\"],\"outcomes\":[\"The execution class defaults to `open`, so the bounded detail is returned.\",\"The execution class is absent or derived differently, so the detail is hidden or represented differently.\"],\"observer\":\"The inspecting agent\"}},{\"unit\":\"A02\",\"subject\":\"domain of JSON Schema count bounds\",\"kind\":\"ambiguous_constraint\",\"text\":\"Given as `1.5` the bound is refused and nothing is recorded.\",\"question\":\"Are negative integral count bounds such as `-1` refused, or does “whole numbers” permit them?\",\"options\":[\"Require non-negative integral JSON numbers, including integral spellings such as `1.0`.\",\"Permit every integral JSON number, including negative values.\",\"Defer the numeric domain to State 6's supported-schema syntax.\"],\"default_guess\":\"Require non-negative integral JSON numbers, consistent with JSON Schema count-bound semantics.\",\"witness\":{\"initial\":\"An author submits a contract whose input schema contains `minLength: -1`.\",\"events\":[\"The kernel validates the contract version.\"],\"outcomes\":[\"The contract is refused because count bounds must be non-negative.\",\"The contract is issued because `-1` is an integral number.\"],\"observer\":\"The authoring agent\"}},{\"unit\":\"A03\",\"subject\":\"output-byte accounting for a value without canonical JSON bytes\",\"kind\":\"undefined_measurement\",\"text\":\"for an output that has none, the bytes of its JSON text as returned\",\"question\":\"What exact byte sequence is counted when a Python output has no canonical JSON representation, and therefore no canonical JSON bytes or necessarily any JSON text?\",\"options\":[\"Count the runner protocol's fixed JSON serialization of the returned value and define how serialization failures are represented.\",\"Classify an unrepresentable output as `contract_violation` before output-byte accounting.\",\"Count a specified deterministic diagnostic encoding of the returned object.\"],\"default_guess\":\"Attempt a bounded deterministic JSON encoding; if no JSON text can be produced, conclude `contract_violation` without inventing a representation.\",\"witness\":{\"initial\":\"A contract has a value output and a low `output_bytes` bound.\",\"events\":[\"Its implementation returns a large Python value containing a `set`, which has no JSON representation.\"],\"outcomes\":[\"The execution is `contract_violation` because no JSON text exists to count.\",\"A runner-specific representation exceeds the bound, so the execution is `resource_exhausted`, which has precedence.\"],\"observer\":\"The caller and trace reader\"}},{\"unit\":\"A07\",\"subject\":\"declared class of a binding output independent of its inputs\",\"kind\":\"invariant_test_gap\",\"text\":\"class(binding_output) = declared_class(binding)\",\"question\":\"Which Required tests item must show that a binding output takes its declared class even when the operation receives inputs of a different, including higher, class?\",\"options\":[\"Add a test sending a higher-class input to a binding with a lower declared output class and assert the declared output class.\",\"Narrow or remove the formal invariant.\",\"Extend an existing test so it explicitly asserts this independence.\"],\"default_guess\":\"Add the explicit contrasting-class test.\"},{\"unit\":\"A07\",\"subject\":\"personal-data redaction across every agent-visible surface\",\"kind\":\"invariant_test_gap\",\"text\":\"value_to_agent AND class = personal_data -> (digest, class) only\",\"question\":\"Which Required tests item must show the invariant for all named surfaces, including trial cases, TrialExecutions and trace records, rather than only run inspection and an approval preview?\",\"options\":[\"Add a table-driven test covering every agent-visible surface named by rule 4.\",\"Narrow the invariant to the surfaces currently tested.\",\"State that one shared response projection is tested once and prove every surface uses it.\"],\"default_guess\":\"Use a shared projection guarantee plus a table-driven test enumerating every surface.\"},{\"unit\":\"A20\",\"subject\":\"over-ceiling behavior for every bounded kind\",\"kind\":\"invariant_test_gap\",\"text\":\"over_ceiling -> refusal_or_failure (never truncation)\",\"question\":\"Which Required tests item must show the invariant for code, values, files, requests, service responses and outputs, rather than only for an oversized request?\",\"options\":[\"Add a matrix test covering each bounded kind.\",\"Narrow the formal invariant to request size.\",\"Bind the invariant to a common ceiling-enforcement check and test each distinct outcome class.\"],\"default_guess\":\"Add a matrix covering each distinct input and outcome path.\"},{\"unit\":\"A20\",\"subject\":\"depth enforcement at every JSON ingress\",\"kind\":\"invariant_test_gap\",\"text\":\"json_depth(text) <= json_depth_max for each JSON text where it enters the kernel, measured whole, without recursion, before any other walk\",\"question\":\"Which Required tests item must show this for function outputs, service answers, mapped lists, configuration and manifest records as well as requests and run inputs?\",\"options\":[\"Add a table-driven test for every ingress listed in rule 1.\",\"Narrow the invariant to the two ingress paths currently tested.\",\"Provide a factory check proving all ingress paths call one bounded depth scanner, with outcome tests per category.\"],\"default_guess\":\"Add outcome tests for each ingress category and a factory check for common scanner use.\"},{\"unit\":\"A20\",\"subject\":\"stored records are never depth-measured again\",\"kind\":\"invariant_test_gap\",\"text\":\"stored record -> never measured again\",\"question\":\"Which Required tests item must show that reading or replaying an already stored record does not reapply the current depth check?\",\"options\":[\"Add a test that stores a boundary-depth record and later reads and reuses it without another measurement.\",\"Remove the formal invariant.\",\"Prove through a factory check that depth scanning is reachable only from ingress paths.\"],\"default_guess\":\"Use both a behavioral boundary test and a factory reachability check.\"},{\"unit\":\"A20\",\"subject\":\"release immutability of two ceilings\",\"kind\":\"invariant_test_gap\",\"text\":\"stored_value_bytes_max, json_depth_max -> unchanged by every release (trace derivation, A13)\",\"question\":\"Which Required tests item must show that later releases cannot change these two constants without first supplying the separately required run-reading decision?\",\"options\":[\"Add a release-to-release compatibility gate.\",\"Replace the invariant with a documented release procedure not claimed as a tested invariant.\",\"Store the applicable values in run records and revise the invariant.\"],\"default_guess\":\"Add a release compatibility gate comparing these constants with the previous supported release.\"},{\"unit\":\"A20\",\"subject\":\"Linux-only host invariant\",\"kind\":\"invariant_test_gap\",\"text\":\"host = linux\",\"question\":\"Which Required tests item must show the Linux-only release constraint?\",\"options\":[\"Add a build or startup test refusing non-Linux hosts.\",\"Treat supported-host selection as a deployment check and remove it from formal runtime invariants.\",\"Build artifacts only for Linux and have factory checks assert the target.\"],\"default_guess\":\"Make this a factory/build target check while preserving the quoted Linux-only requirement.\"},{\"unit\":\"A15\",\"subject\":\"NodeExecution contains no payload\",\"kind\":\"invariant_test_gap\",\"text\":\"payload IN node_execution -> never\",\"question\":\"Which Required tests item must show that NodeExecution records contain no value bytes, file bytes, credential, header value or other payload, rather than merely checking one bounded failure detail?\",\"options\":[\"Add a record-shape test with value, file, credential and header canaries.\",\"Narrow the invariant to the currently tested failure-detail behavior.\",\"Use a model-schema gate plus canary tests for fields that can carry opaque text.\"],\"default_guess\":\"Use a closed record-schema check and canary tests.\"},{\"unit\":\"A15\",\"subject\":\"spooled-file ownership by exactly one run\",\"kind\":\"invariant_test_gap\",\"text\":\"spooled_file -> belongs_to(one run) AND size <= spool_file_bytes_max\",\"question\":\"Which Required tests item must show the `belongs_to(one run)` part of this invariant?\",\"options\":[\"Add a test proving a SpooledFile cannot be named or served through another run.\",\"Narrow the invariant to the tested size bound.\",\"Prove run scoping through a store-schema or factory check.\"],\"default_guess\":\"Add a cross-run access test and a store-schema ownership check.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"owner inspection operation for spooled-file bytes\",\"kind\":\"later_layer_choice\",\"text\":\"State 5: the inspection operation through which the owner reads a spooled file's bytes (A10 rule 2) — its request, its size and paging limits; once the run's spool is emptied or released the bytes are gone and the request is refused.\",\"question\":\"What State 5 operation, request fields, response form, size limit and paging behavior expose a still-retained spooled file to the owner?\",\"decision_owner\":\"state5\",\"options\":[\"Return bounded byte ranges with offset and length.\",\"Return fixed-size paged chunks with continuation tokens.\",\"Allow only whole-file reads up to an explicit response ceiling.\"],\"consequences\":[\"Byte ranges support large files and random access but add range validation.\",\"Paged chunks reuse paging concepts but require stable chunk semantics.\",\"Whole-file reads are simplest but cannot serve files larger than the chosen response ceiling.\"],\"requirement\":\"once the run's spool is emptied or released the bytes are gone and the request is refused.\",\"default_guess\":\"Use bounded byte ranges and refuse reads after spool removal.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"supported JSON Schema subset\",\"kind\":\"later_layer_choice\",\"text\":\"State 6: the supported JSON Schema subset and the syntax of idempotency-key fields, as State 1 carries; canonical bytes are RFC 8785 (A01).\",\"question\":\"Which exact JSON Schema keywords, forms and interactions comprise the supported subset?\",\"decision_owner\":\"state6\",\"options\":[\"Define a small closed structural subset with explicit keyword types and nesting rules.\",\"Adopt a named JSON Schema draft subset by reference plus exclusions.\",\"Define separate request-validation and stored-port-schema subsets.\"],\"consequences\":[\"A small closed subset is deterministic but supports fewer schemas.\",\"A draft-based subset is familiar but imports more semantics and versioning risk.\",\"Separate subsets increase flexibility but complicate equality and validation guarantees.\"],\"requirement\":\"every `value_schema` is within the supported schema subset (State 6), whose count bounds — `minItems`, `maxItems`, `minLength`, `maxLength` — are whole numbers, `1.0` being the same bound as `1` (owner, 2026-12-07);\",\"default_guess\":\"Define one small, closed subset used consistently by contracts, bindings and runtime validation.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"syntax of a plain idempotency-key field name\",\"kind\":\"later_layer_choice\",\"text\":\"The rest of the syntax is State 6's.\",\"question\":\"What exact character grammar, length bound and normalization rule define a “plain field name” in an idempotency key?\",\"decision_owner\":\"state6\",\"options\":[\"Use the same bounded identifier grammar as port names.\",\"Use a dedicated ASCII identifier grammar.\",\"Allow any bounded Unicode port name without normalization.\"],\"consequences\":[\"Reusing port-name grammar avoids two identifier systems.\",\"ASCII grammar simplifies manifest parsing but may exclude valid port names.\",\"Unicode permits broader names but requires precise code-point and normalization rules.\"],\"requirement\":\"each name must equal the name of one `value` input port of the proposal — a file is never a key field.\",\"default_guess\":\"Use exactly the port-name grammar and compare names without normalization.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"closed refusal and operation-failure reason codes\",\"kind\":\"later_layer_choice\",\"text\":\"State 5: the closed set of reason codes a refusal or an `operation_failed` detail names — only where a caller acts on the difference (K-17); State 2 fixes which check is named first.\",\"question\":\"Which distinct checks receive distinct public codes, and which collapse to a common refusal with explanatory text?\",\"decision_owner\":\"state5\",\"options\":[\"One code per caller-actionable branch and one generic code for the rest.\",\"One code per named State 2 check.\",\"A small category code plus a bounded structured reason.\"],\"consequences\":[\"Actionable-only codes preserve K-17 and keep clients stable.\",\"Per-check codes expose maximum detail but enlarge the public contract.\",\"Category plus structured reason balances stability and diagnostics but adds schema.\"],\"requirement\":\"A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace.\",\"default_guess\":\"Use stable category codes only for caller-actionable differences, with bounded diagnostic reasons otherwise.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"continuation-token encoding\",\"kind\":\"later_layer_choice\",\"text\":\"State 6: the encoding of a list continuation token (A16 rule 6 fixes its meaning: a store position).\",\"question\":\"How is the store position encoded and validated as a continuation token?\",\"decision_owner\":\"state6\",\"options\":[\"An opaque authenticated encoding of record type and position.\",\"A plain bounded integer position.\",\"A versioned base64url encoding without authentication.\"],\"consequences\":[\"Authenticated opaque tokens prevent tampering but require a signing authority.\",\"Plain integers are simple but expose store positions and permit arbitrary probes.\",\"Versioned opaque encodings permit evolution but still require strict malformed-token handling.\"],\"requirement\":\"The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.\",\"default_guess\":\"Use a versioned opaque encoding containing record type and store position, with strict validation.\"},{\"unit\":\"A03\",\"subject\":\"delivery of the frozen trap-entry-point list to generated code\",\"kind\":\"standard_violation\",\"text\":\"Release build: the frozen list of trapped standard-library entry points —\\n  closed: A03 rule 4 lists them, and the release passes them as data (A20).\",\"rule\":\"У значения, которое читает генерируемый код, ровно три пути; путь выбирается по тому, что это за значение, и у значения один дом (§15.4).\",\"section\":\"15.3.1\",\"question\":\"The passage must name the trap table through one permitted path—normally an imported data-provider constant with an explicit symbol name—instead of saying only that the release “passes” it as data.\"}]}",
+ "set_aside": []
+}
