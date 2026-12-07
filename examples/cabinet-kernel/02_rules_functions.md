@@ -322,6 +322,30 @@ A03-5: cleanup_unconfirmed -> outcome = crashed AND detail = cleanup_failed
 Agent code stays untrusted forever at no cost: it can compute and do nothing
 else, and every way it can end has one name.
 
+
+
+## Accepted decision A23 — no exchange directory outlives a start
+
+Source: A03 — An execution completes only after every process of the environment is reaped and the exchange directory is removed.
+
+Accepted from proposal P-002; reviewer: owner.
+
+### Normative rules
+
+1. When an execution's cleanup could not be confirmed and the kernel process stopped (A03 rule 7), or the kernel process ended in the middle of an execution, no process of that execution's environment is left running once the kernel process has ended, so its exchange directory, which may hold the function's inputs, is the only thing that can be left, and only inside the exchange area of the data directory, where every exchange directory is made. The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area; when one cannot be removed the kernel does not start, and the reason of its failed start names that directory.
+
+### Formal invariants
+
+- INV-A23-1: No process of an environment outlives the kernel process, and no exchange directory left by an earlier kernel process survives a start that succeeds: while the kernel accepts requests, its exchange area holds only the exchange directories of executions in progress.
+
+### Required tests
+
+1. INV-A23-1: When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.
+
+### Consequence
+
+- module:sandbox owns it, beside the start check of A03 rule 8. It amends A18: the data directory holds the exchange area beside the database, the value area and the run spool (rule 2), and the removals at start (rule 4) include the leftover exchange directories, which, unlike a spool directory, stop the start when they cannot be removed, because they may hold function inputs of a personal class (A07). Decided by the owner on 2026-12-07 for State 5 round-188 T3.
+
 ## Accepted decision A04 — admission runs the whole corpus in one order; a submission activates what it admits
 
 Reuses cabinet-flow decisions 07, 08 and 09, narrowed by K-05 (no withdrawal, no copying)

@@ -261,8 +261,9 @@ concurrent connections.
 1. The kernel is one process. At start it takes an exclusive lock in the data
    directory; a second process on the same directory refuses to start.
 2. The data directory holds one SQLite database with every kernel record, a
-   content-addressed area of value bytes and file fixtures named by digest, and
-   the run spool, one subdirectory per run. The directory and everything in it
+   content-addressed area of value bytes and file fixtures named by digest,
+   the run spool, one subdirectory per run, and the exchange area, where every
+   exchange directory of the sandbox is made (A23). The directory and everything in it
    are private to the kernel's user; the kernel refuses to start otherwise. Every
    file of the directory is opened without following symbolic links; a link
    found at start stops the start, and one found later makes that store call
@@ -283,8 +284,10 @@ concurrent connections.
    value bytes no record names (left by a failed call, K-10; owner,
    2026-10-07) and
    the spool directories of runs that ended and do not keep their spool (A14) are
-   removed; nothing else is. A spool directory that cannot be removed does not
-   stop the start: it stays, never served, until a later start removes it.
+   removed, and so are the exchange directories left in the exchange area (A23);
+   nothing else is. A spool directory that cannot be removed does not
+   stop the start: it stays, never served, until a later start removes it. A
+   leftover exchange directory that cannot be removed stops the start (A23).
 5. Backup and restore are an operational procedure outside the kernel (K-10); the
    kernel detects no restore and keeps no continuity counter.
 
