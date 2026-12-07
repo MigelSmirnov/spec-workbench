@@ -2889,7 +2889,7 @@ The run's answer as it rests or ended.
 
 ### Observable effect
 
-An approved effect is sent in this request (A10 rule 3).
+An approved effect is sent in this request (A10 rule 3), unless the pre-send checks repeated before it fail: then nothing is sent and the element concludes `operation_failed` (A09 rule 6).
 
 ### Enforces
 
@@ -3018,7 +3018,7 @@ stays, unreported, and is removed again at the next start —; runs left
 First names spools to remove (A14 rule 4); then derives every run not ended —
 `running`, `awaiting_approval`, `pending` — from its records, oldest first,
 rewriting a lagging status or waiting point of a run that still waits; an
-operation element whose wait no longer holds (its approval approved — a
+operation element whose wait no longer holds and that no record concluded since (its approval approved — a
 refused one ends the run `refused` —, its attempt
 resolved `not_applied`) is not reached and so is ready, which leaves its run
 `running`; then advances, as the kernel, every run left `running`, reaching

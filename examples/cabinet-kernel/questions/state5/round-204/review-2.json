@@ -1,0 +1,127 @@
+{
+ "open_points": [
+  {
+   "subject": "run_graph.plan_run and effects.operation_element_conclusion",
+   "kind": "missing_boundary_state",
+   "text": "an operation element's conclusion is `effects.operation_element_conclusion`'s (A11 rule 3)",
+   "question": "What must the callee report so `plan_run` can distinguish a current wait, a wait that ended without a conclusion and is ready to run again, and a wait that ended in a conclusion that must never run again?",
+   "options": [
+    "`effects.operation_element_conclusion` returns distinct waiting, ready-without-conclusion and concluded states.",
+    "`run_graph.plan_run` derives approval and attempt wait transitions itself, while the effects operation reports conclusions only.",
+    "`runs` supplies `plan_run` with the elements whose waits the current approval, resolution or resume ended without a conclusion."
+   ],
+   "default_guess": "Use distinct waiting, ready-without-conclusion and concluded states from `effects.operation_element_conclusion`, leaving `plan_run` responsible for readiness.",
+   "witness": {
+    "initial": "An operation element has one `outcome_unknown` NodeExecution and its EffectAttempt is `unknown`.",
+    "events": [
+     "The owner resolves the attempt `not_applied`.",
+     "`runs` calls `run_graph.plan_run` before a fresh approval has been requested."
+    ],
+    "outcomes": [
+     "The effects result is read as still waiting under A11's wording, so `plan_run` returns no ready element and no fresh approval is requested.",
+     "The effects result is read as no conclusion and no current wait, so `plan_run` returns the element ready and `runs` requests the fresh approval required by A11."
+    ],
+    "observer": "The owner sees either a new approval request or a run that remains pending without one."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "runs.continue_after_approval observable effect",
+   "kind": "incompatible_promise",
+   "text": "An approved effect is sent in this request (A10 rule 3).",
+   "question": "Must this promise say that approval causes the element to be reached, with a send only when the rebuilt request still matches and all pre-send checks pass?",
+   "options": [
+    "Promise only that the element is reached; it may send, conclude on a pre-send failure, or wait on a new approval if the request changed.",
+    "Keep the send promise but restrict it explicitly to an approval whose request digest still matches and whose pre-send checks pass."
+   ],
+   "default_guess": "Promise that the element is reached and make sending conditional on matching authority and successful pre-send checks.",
+   "witness": {
+    "initial": "A run waits on a requested approval for an effect, and the approval preview records request digest D1.",
+    "events": [
+     "The kernel restarts after the selected instance's required header changes, so rebuilding the request produces digest D2.",
+     "The owner approves the existing approval."
+    ],
+    "outcomes": [
+     "The quoted promise requires an effect request to be sent in the approval call.",
+     "A10 requires the D1 approval to remain unused and authorizes no D2 send; the element requests a new approval instead."
+    ],
+    "observer": "The service sees either a request or none, and the owner sees either an attempted effect or another approval request."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "runs.recover_running_runs wait precedence",
+   "kind": "ambiguous_recovery_obligation",
+   "text": "an operation element whose wait no longer holds (its approval approved — a refused one ends the run `refused` —, its attempt resolved `not_applied`) is not reached and so is ready, which leaves its run `running`",
+   "question": "During recovery, do an existing concluded NodeExecution or a newer requested approval take precedence over the older event that ended the previous wait, so that only an element with neither a conclusion nor a current wait is made ready?",
+   "options": [
+    "First derive the element's current conclusion and current wait; make it ready only when both are absent.",
+    "Treat every approved approval or resolved-`not_applied` attempt as making the element ready, then let reaching it rediscover any conclusion or newer wait.",
+    "Have `effects.operation_element_conclusion` return the authoritative current state and require recovery to use it without separately interpreting approval or attempt events."
+   ],
+   "default_guess": "Derive the authoritative current conclusion and wait first; a concluded element is never ready, and a newer requested approval remains a wait.",
+   "witness": {
+    "initial": "An element waits for approval.",
+    "events": [
+     "The owner approves it.",
+     "A pre-send check fails and writes a concluding `operation_failed` NodeExecution while the approval remains `approved` and unused.",
+     "The stored Run status is left lagging and startup recovery derives it again."
+    ],
+    "outcomes": [
+     "Recovery keys on the approved approval and makes the element ready, allowing the pre-send path to run again.",
+     "Recovery gives the concluded NodeExecution precedence and never executes the element again, as changed A13 rule 2 requires."
+    ],
+    "observer": "The owner sees a different recovered status and trace progression; the service may see a request after the failed pre-send condition is later repaired."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "module:sandbox startup boundary",
+   "kind": "missing_boundary",
+   "text": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "question": "Which State 5 operation owns this startup handoff, what must its caller supply, and what may the caller rely on the sandbox to create and clean within that supplied exchange area?",
+   "options": [
+    "A sandbox startup/check operation receives the already resolved exchange area and owns all per-execution directories beneath it.",
+    "A sandbox initialization boundary receives an opaque exchange-area capability from the module that opened the data directory.",
+    "The general kernel startup operation passes the resolved exchange area while sandbox execution operations rely on the initialized value."
+   ],
+   "default_guess": "Define a sandbox initialization/start-check boundary that receives the resolved exchange area once and makes the sandbox solely responsible for per-execution directories beneath it.",
+   "witness": {
+    "initial": "Kernel startup has opened and validated a private data directory containing its fixed exchange area.",
+    "events": [
+     "Startup initializes the sandbox.",
+     "The first function execution asks the sandbox for an exchange directory."
+    ],
+    "outcomes": [
+     "The sandbox uses the handed exchange area, so A23 startup cleanup and execution cleanup govern the same location.",
+     "The sandbox derives or chooses a different location because State 5 exposes no handoff, leaving directories outside A23 cleanup."
+    ],
+    "observer": "The owner sees either complete cleanup on the next start or leftover function inputs in an ungoverned location."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox exchange-area physical layout",
+   "kind": "later_layer_choice",
+   "text": "the area's place in the data directory is fixed once",
+   "question": "What concrete private child layout identifies the exchange area and its per-execution directories?",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "default_guess": "Use a fixed private `exchange` child with randomly minted private children per execution.",
+   "decision_owner": "State 7",
+   "consequences": [
+    "A fixed layout becomes filesystem compatibility and is easiest to diagnose.",
+    "An identifier-derived layout may expose identifiers but makes execution association direct.",
+    "Random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"run_graph.plan_run and effects.operation_element_conclusion\",\"kind\":\"missing_boundary_state\",\"text\":\"an operation element's conclusion is `effects.operation_element_conclusion`'s (A11 rule 3)\",\"question\":\"What must the callee report so `plan_run` can distinguish a current wait, a wait that ended without a conclusion and is ready to run again, and a wait that ended in a conclusion that must never run again?\",\"options\":[\"`effects.operation_element_conclusion` returns distinct waiting, ready-without-conclusion and concluded states.\",\"`run_graph.plan_run` derives approval and attempt wait transitions itself, while the effects operation reports conclusions only.\",\"`runs` supplies `plan_run` with the elements whose waits the current approval, resolution or resume ended without a conclusion.\"],\"default_guess\":\"Use distinct waiting, ready-without-conclusion and concluded states from `effects.operation_element_conclusion`, leaving `plan_run` responsible for readiness.\",\"witness\":{\"initial\":\"An operation element has one `outcome_unknown` NodeExecution and its EffectAttempt is `unknown`.\",\"events\":[\"The owner resolves the attempt `not_applied`.\",\"`runs` calls `run_graph.plan_run` before a fresh approval has been requested.\"],\"outcomes\":[\"The effects result is read as still waiting under A11's wording, so `plan_run` returns no ready element and no fresh approval is requested.\",\"The effects result is read as no conclusion and no current wait, so `plan_run` returns the element ready and `runs` requests the fresh approval required by A11.\"],\"observer\":\"The owner sees either a new approval request or a run that remains pending without one.\"}},{\"subject\":\"runs.continue_after_approval observable effect\",\"kind\":\"incompatible_promise\",\"text\":\"An approved effect is sent in this request (A10 rule 3).\",\"question\":\"Must this promise say that approval causes the element to be reached, with a send only when the rebuilt request still matches and all pre-send checks pass?\",\"options\":[\"Promise only that the element is reached; it may send, conclude on a pre-send failure, or wait on a new approval if the request changed.\",\"Keep the send promise but restrict it explicitly to an approval whose request digest still matches and whose pre-send checks pass.\"],\"default_guess\":\"Promise that the element is reached and make sending conditional on matching authority and successful pre-send checks.\",\"witness\":{\"initial\":\"A run waits on a requested approval for an effect, and the approval preview records request digest D1.\",\"events\":[\"The kernel restarts after the selected instance's required header changes, so rebuilding the request produces digest D2.\",\"The owner approves the existing approval.\"],\"outcomes\":[\"The quoted promise requires an effect request to be sent in the approval call.\",\"A10 requires the D1 approval to remain unused and authorizes no D2 send; the element requests a new approval instead.\"],\"observer\":\"The service sees either a request or none, and the owner sees either an attempted effect or another approval request.\"}},{\"subject\":\"runs.recover_running_runs wait precedence\",\"kind\":\"ambiguous_recovery_obligation\",\"text\":\"an operation element whose wait no longer holds (its approval approved — a refused one ends the run `refused` —, its attempt resolved `not_applied`) is not reached and so is ready, which leaves its run `running`\",\"question\":\"During recovery, do an existing concluded NodeExecution or a newer requested approval take precedence over the older event that ended the previous wait, so that only an element with neither a conclusion nor a current wait is made ready?\",\"options\":[\"First derive the element's current conclusion and current wait; make it ready only when both are absent.\",\"Treat every approved approval or resolved-`not_applied` attempt as making the element ready, then let reaching it rediscover any conclusion or newer wait.\",\"Have `effects.operation_element_conclusion` return the authoritative current state and require recovery to use it without separately interpreting approval or attempt events.\"],\"default_guess\":\"Derive the authoritative current conclusion and wait first; a concluded element is never ready, and a newer requested approval remains a wait.\",\"witness\":{\"initial\":\"An element waits for approval.\",\"events\":[\"The owner approves it.\",\"A pre-send check fails and writes a concluding `operation_failed` NodeExecution while the approval remains `approved` and unused.\",\"The stored Run status is left lagging and startup recovery derives it again.\"],\"outcomes\":[\"Recovery keys on the approved approval and makes the element ready, allowing the pre-send path to run again.\",\"Recovery gives the concluded NodeExecution precedence and never executes the element again, as changed A13 rule 2 requires.\"],\"observer\":\"The owner sees a different recovered status and trace progression; the service may see a request after the failed pre-send condition is later repaired.\"}},{\"subject\":\"module:sandbox startup boundary\",\"kind\":\"missing_boundary\",\"text\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"question\":\"Which State 5 operation owns this startup handoff, what must its caller supply, and what may the caller rely on the sandbox to create and clean within that supplied exchange area?\",\"options\":[\"A sandbox startup/check operation receives the already resolved exchange area and owns all per-execution directories beneath it.\",\"A sandbox initialization boundary receives an opaque exchange-area capability from the module that opened the data directory.\",\"The general kernel startup operation passes the resolved exchange area while sandbox execution operations rely on the initialized value.\"],\"default_guess\":\"Define a sandbox initialization/start-check boundary that receives the resolved exchange area once and makes the sandbox solely responsible for per-execution directories beneath it.\",\"witness\":{\"initial\":\"Kernel startup has opened and validated a private data directory containing its fixed exchange area.\",\"events\":[\"Startup initializes the sandbox.\",\"The first function execution asks the sandbox for an exchange directory.\"],\"outcomes\":[\"The sandbox uses the handed exchange area, so A23 startup cleanup and execution cleanup govern the same location.\",\"The sandbox derives or chooses a different location because State 5 exposes no handoff, leaving directories outside A23 cleanup.\"],\"observer\":\"The owner sees either complete cleanup on the next start or leftover function inputs in an ungoverned location.\"}},{\"subject\":\"sandbox exchange-area physical layout\",\"kind\":\"later_layer_choice\",\"text\":\"the area's place in the data directory is fixed once\",\"question\":\"What concrete private child layout identifies the exchange area and its per-execution directories?\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"default_guess\":\"Use a fixed private `exchange` child with randomly minted private children per execution.\",\"decision_owner\":\"State 7\",\"consequences\":[\"A fixed layout becomes filesystem compatibility and is easiest to diagnose.\",\"An identifier-derived layout may expose identifiers but makes execution association direct.\",\"Random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\"}]}",
+ "set_aside": []
+}

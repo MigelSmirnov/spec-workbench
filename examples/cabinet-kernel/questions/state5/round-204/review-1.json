@@ -1,0 +1,146 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "module:sandbox exchange-area startup boundary",
+   "kind": "missing_boundary_contract",
+   "text": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "question": "Which sandbox-owned startup operation receives the already fixed exchange-area location, which startup module calls it, and what success or start-stopping failure may that caller rely on after leftover removal and the sandbox probe?",
+   "options": [
+    "A sandbox initialization operation accepts the fixed exchange-area location and returns done or a start-stopping failure.",
+    "The data-directory owner exposes the exchange area and calls a sandbox preparation operation with it.",
+    "The startup orchestrator supplies the fixed exchange-area location separately to cleanup and execution operations."
+   ],
+   "consequences": [
+    "A single sandbox initialization boundary makes ownership and startup ordering explicit.",
+    "A data-directory boundary centralizes path opening but must still make sandbox ownership of cleanup and execution directories explicit.",
+    "Separate calls require a guarantee that both receive exactly the same fixed location and cannot diverge."
+   ],
+   "default_guess": "Use one sandbox-owned startup initialization operation, called by the startup orchestrator with the fixed exchange-area location, which completes cleanup and the probe before returning success and otherwise stops startup with the required reason.",
+   "witness": {
+    "initial": "The data directory is open and its exchange area contains a leftover personal-data file from a killed execution.",
+    "events": [
+     "The startup module chooses the exchange-area location.",
+     "The sandbox performs A23 cleanup and later creates an execution directory."
+    ],
+    "outcomes": [
+     "Startup passes the chosen fixed location to the sandbox; the sandbox removes the leftover and creates every execution directory in that same area.",
+     "Startup and the sandbox derive locations independently; they choose different children, so startup succeeds while the original leftover survives or execution directories appear outside the cleaned area."
+    ],
+    "observer": "The owner inspecting the host and the next function execution see the difference."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "exchange-area filesystem layout",
+   "kind": "later_layer_choice",
+   "text": "the area's place in the data directory is fixed once",
+   "question": "What concrete private child layout identifies the exchange area and its per-execution directories?",
+   "decision_owner": 7,
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers.",
+    "Names derived from execution identifiers simplify diagnosis but expose those identifiers in host paths.",
+    "Random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "default_guess": "Use a fixed private `exchange` child of the data directory and randomly minted private children for executions."
+  },
+  {
+   "unit": "context",
+   "subject": "public_op:run_graph.plan_run element-state result",
+   "kind": "ambiguous_result_semantics",
+   "text": "The conclusion of every element",
+   "question": "What result does `plan_run` expose for an element that has no conclusion, and how does that result distinguish an element that still waits from one whose wait ended without a conclusion and must run again?",
+   "options": [
+    "Return an explicit state for each element: concluded, waiting, or unconcluded-and-runnable.",
+    "Return conclusions only and expose waiting and runnable elements in separate result collections.",
+    "Return an optional conclusion plus an independently explicit current wait state."
+   ],
+   "consequences": [
+    "An explicit three-way state lets `runs` apply the changed A13 rule without reconstructing hidden effect state.",
+    "Separate collections work only if their disjointness and completeness are guaranteed.",
+    "An optional conclusion is insufficient unless absence is disambiguated between waiting and runnable."
+   ],
+   "default_guess": "Return an optional conclusion together with an explicit wait state, so no conclusion plus no wait means runnable.",
+   "witness": {
+    "initial": "An operation element has a NodeExecution `outcome_unknown`; its EffectAttempt is later resolved `not_applied`, so the old wait ended but the element has no conclusion.",
+    "events": [
+     "`module:runs` asks `run_graph.plan_run` where the run stands.",
+     "`plan_run` consults `effects.operation_element_conclusion`."
+    ],
+    "outcomes": [
+     "The result marks the element unconcluded and runnable, so it is reached again and requests a fresh approval.",
+     "The result treats the existing `outcome_unknown` record as a conclusion or an ongoing wait, so the element is not reached again."
+    ],
+    "observer": "The owner sees either a fresh approval request or a run that remains pending."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "public_op:run_graph.plan_run next-ready mapped elements",
+   "kind": "ambiguous_result_membership",
+   "text": "the next ready node with its elements",
+   "question": "For a mapped node, does the returned element collection contain every map element or only elements that have no conclusion and do not currently wait?",
+   "options": [
+    "Return only the elements eligible to execute in this pass.",
+    "Return every element together with an explicit per-element state that the caller must filter.",
+    "Return separate ordered collections for runnable, waiting and concluded elements."
+   ],
+   "consequences": [
+    "Returning only eligible elements makes the caller's execution obligation direct.",
+    "Returning all elements requires a public filtering obligation or concluded elements may execute again.",
+    "Separate collections are explicit but enlarge the boundary result."
+   ],
+   "default_guess": "Return only runnable elements, in list order, while reporting waiting and concluded states separately.",
+   "witness": {
+    "initial": "A mapped node has two elements: index 0 already concluded `succeeded`; index 1 had an unknown attempt resolved `not_applied` and is runnable again.",
+    "events": [
+     "`plan_run` selects the mapped node as next ready.",
+     "`runs` executes the elements supplied by the plan."
+    ],
+    "outcomes": [
+     "The plan supplies only index 1, so index 0 is not repeated.",
+     "The plan supplies both indices and the caller interprets them as runnable, so index 0 executes a second time."
+    ],
+    "observer": "The trace reader sees an extra execution for index 0, and a service may see a duplicate request if the mapped node is an operation."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "public_op:runs.recover_running_runs resolved-applied elements",
+   "kind": "missing_recovery_boundary_behavior",
+   "text": "an operation element whose wait no longer holds (its approval approved — a refused one ends the run `refused` —, its attempt resolved `not_applied`) is not reached and so is ready",
+   "question": "Must recovery treat an `outcome_unknown` attempt resolved `applied` as the A11 conclusion and never make that element ready again, including success for a binding without outputs and failure with `applied_outputs_unknown` for one with outputs?",
+   "options": [
+    "Yes; resolved `applied` is a conclusion and recovery must not reach the element again.",
+    "Treat every ended wait as making the element ready again.",
+    "Delegate the distinction to `run_graph.plan_run` or `effects.operation_element_conclusion`, with that boundary explicitly guaranteeing the A11 result."
+   ],
+   "consequences": [
+    "The first and third options preserve A11 and prevent a duplicate effect.",
+    "Treating every ended wait as runnable can resend an effect the owner said was applied."
+   ],
+   "default_guess": "Delegate the classification to the planning/effects boundary, require it to return the A11 conclusion for resolved `applied`, and never reach that element again.",
+   "witness": {
+    "initial": "A non-read operation with no output ports has an `outcome_unknown` NodeExecution, and the owner resolved its EffectAttempt `applied`; the subsequent run-progress write was lost before restart.",
+    "events": [
+     "The kernel starts and `recover_running_runs` derives the non-ended run.",
+     "Recovery decides whether the operation element is concluded or ready."
+    ],
+    "outcomes": [
+     "Recovery reads the two records together, counts the element succeeded and advances only downstream work.",
+     "Recovery treats the ended wait as readiness and sends the operation again."
+    ],
+    "observer": "The service observes either one applied effect or a duplicate effect; the owner also sees different trace and run results."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"module:sandbox exchange-area startup boundary\",\"kind\":\"missing_boundary_contract\",\"text\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"question\":\"Which sandbox-owned startup operation receives the already fixed exchange-area location, which startup module calls it, and what success or start-stopping failure may that caller rely on after leftover removal and the sandbox probe?\",\"options\":[\"A sandbox initialization operation accepts the fixed exchange-area location and returns done or a start-stopping failure.\",\"The data-directory owner exposes the exchange area and calls a sandbox preparation operation with it.\",\"The startup orchestrator supplies the fixed exchange-area location separately to cleanup and execution operations.\"],\"consequences\":[\"A single sandbox initialization boundary makes ownership and startup ordering explicit.\",\"A data-directory boundary centralizes path opening but must still make sandbox ownership of cleanup and execution directories explicit.\",\"Separate calls require a guarantee that both receive exactly the same fixed location and cannot diverge.\"],\"default_guess\":\"Use one sandbox-owned startup initialization operation, called by the startup orchestrator with the fixed exchange-area location, which completes cleanup and the probe before returning success and otherwise stops startup with the required reason.\",\"witness\":{\"initial\":\"The data directory is open and its exchange area contains a leftover personal-data file from a killed execution.\",\"events\":[\"The startup module chooses the exchange-area location.\",\"The sandbox performs A23 cleanup and later creates an execution directory.\"],\"outcomes\":[\"Startup passes the chosen fixed location to the sandbox; the sandbox removes the leftover and creates every execution directory in that same area.\",\"Startup and the sandbox derive locations independently; they choose different children, so startup succeeds while the original leftover survives or execution directories appear outside the cleaned area.\"],\"observer\":\"The owner inspecting the host and the next function execution see the difference.\"}},{\"unit\":\"context\",\"subject\":\"exchange-area filesystem layout\",\"kind\":\"later_layer_choice\",\"text\":\"the area's place in the data directory is fixed once\",\"question\":\"What concrete private child layout identifies the exchange area and its per-execution directories?\",\"decision_owner\":7,\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers.\",\"Names derived from execution identifiers simplify diagnosis but expose those identifiers in host paths.\",\"Random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"default_guess\":\"Use a fixed private `exchange` child of the data directory and randomly minted private children for executions.\"},{\"unit\":\"context\",\"subject\":\"public_op:run_graph.plan_run element-state result\",\"kind\":\"ambiguous_result_semantics\",\"text\":\"The conclusion of every element\",\"question\":\"What result does `plan_run` expose for an element that has no conclusion, and how does that result distinguish an element that still waits from one whose wait ended without a conclusion and must run again?\",\"options\":[\"Return an explicit state for each element: concluded, waiting, or unconcluded-and-runnable.\",\"Return conclusions only and expose waiting and runnable elements in separate result collections.\",\"Return an optional conclusion plus an independently explicit current wait state.\"],\"consequences\":[\"An explicit three-way state lets `runs` apply the changed A13 rule without reconstructing hidden effect state.\",\"Separate collections work only if their disjointness and completeness are guaranteed.\",\"An optional conclusion is insufficient unless absence is disambiguated between waiting and runnable.\"],\"default_guess\":\"Return an optional conclusion together with an explicit wait state, so no conclusion plus no wait means runnable.\",\"witness\":{\"initial\":\"An operation element has a NodeExecution `outcome_unknown`; its EffectAttempt is later resolved `not_applied`, so the old wait ended but the element has no conclusion.\",\"events\":[\"`module:runs` asks `run_graph.plan_run` where the run stands.\",\"`plan_run` consults `effects.operation_element_conclusion`.\"],\"outcomes\":[\"The result marks the element unconcluded and runnable, so it is reached again and requests a fresh approval.\",\"The result treats the existing `outcome_unknown` record as a conclusion or an ongoing wait, so the element is not reached again.\"],\"observer\":\"The owner sees either a fresh approval request or a run that remains pending.\"}},{\"unit\":\"context\",\"subject\":\"public_op:run_graph.plan_run next-ready mapped elements\",\"kind\":\"ambiguous_result_membership\",\"text\":\"the next ready node with its elements\",\"question\":\"For a mapped node, does the returned element collection contain every map element or only elements that have no conclusion and do not currently wait?\",\"options\":[\"Return only the elements eligible to execute in this pass.\",\"Return every element together with an explicit per-element state that the caller must filter.\",\"Return separate ordered collections for runnable, waiting and concluded elements.\"],\"consequences\":[\"Returning only eligible elements makes the caller's execution obligation direct.\",\"Returning all elements requires a public filtering obligation or concluded elements may execute again.\",\"Separate collections are explicit but enlarge the boundary result.\"],\"default_guess\":\"Return only runnable elements, in list order, while reporting waiting and concluded states separately.\",\"witness\":{\"initial\":\"A mapped node has two elements: index 0 already concluded `succeeded`; index 1 had an unknown attempt resolved `not_applied` and is runnable again.\",\"events\":[\"`plan_run` selects the mapped node as next ready.\",\"`runs` executes the elements supplied by the plan.\"],\"outcomes\":[\"The plan supplies only index 1, so index 0 is not repeated.\",\"The plan supplies both indices and the caller interprets them as runnable, so index 0 executes a second time.\"],\"observer\":\"The trace reader sees an extra execution for index 0, and a service may see a duplicate request if the mapped node is an operation.\"}},{\"unit\":\"context\",\"subject\":\"public_op:runs.recover_running_runs resolved-applied elements\",\"kind\":\"missing_recovery_boundary_behavior\",\"text\":\"an operation element whose wait no longer holds (its approval approved — a refused one ends the run `refused` —, its attempt resolved `not_applied`) is not reached and so is ready\",\"question\":\"Must recovery treat an `outcome_unknown` attempt resolved `applied` as the A11 conclusion and never make that element ready again, including success for a binding without outputs and failure with `applied_outputs_unknown` for one with outputs?\",\"options\":[\"Yes; resolved `applied` is a conclusion and recovery must not reach the element again.\",\"Treat every ended wait as making the element ready again.\",\"Delegate the distinction to `run_graph.plan_run` or `effects.operation_element_conclusion`, with that boundary explicitly guaranteeing the A11 result.\"],\"consequences\":[\"The first and third options preserve A11 and prevent a duplicate effect.\",\"Treating every ended wait as runnable can resend an effect the owner said was applied.\"],\"default_guess\":\"Delegate the classification to the planning/effects boundary, require it to return the A11 conclusion for resolved `applied`, and never reach that element again.\",\"witness\":{\"initial\":\"A non-read operation with no output ports has an `outcome_unknown` NodeExecution, and the owner resolved its EffectAttempt `applied`; the subsequent run-progress write was lost before restart.\",\"events\":[\"The kernel starts and `recover_running_runs` derives the non-ended run.\",\"Recovery decides whether the operation element is concluded or ready.\"],\"outcomes\":[\"Recovery reads the two records together, counts the element succeeded and advances only downstream work.\",\"Recovery treats the ended wait as readiness and sends the operation again.\"],\"observer\":\"The service observes either one applied effect or a duplicate effect; the owner also sees different trace and run results.\"}}]}",
+ "set_aside": []
+}
