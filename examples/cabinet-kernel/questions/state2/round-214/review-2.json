@@ -1,0 +1,94 @@
+{
+ "open_points": [
+  {
+   "unit": "A13",
+   "subject": "run termination while another element waits",
+   "kind": "contradiction",
+   "text": "A waiting element can execute again once its wait ends (an approval, a resolution, a resume),\n   so M19's \"no node can run any more\" holds only when nothing waits: when nothing can\n   execute and nothing waits, the run ends: `succeeded` when every node concluded\n   succeeded or `skipped_by_guard`; otherwise `failed`.",
+   "question": "When some node has failed, another element is waiting, and no element can execute in the current request, must the run remain `pending` or end `failed` as M19 says: \"The run is `failed` when no node can run any more and some node failed\"?",
+   "options": [
+    "The run remains resting while any element waits; M19 must be qualified accordingly.",
+    "The run ends `failed` whenever no node can currently run and any node failed, even if another element waits."
+   ],
+   "default_guess": "The run remains resting while any element waits, and M19 must receive the same explicit qualification.",
+   "witness": {
+    "initial": "A run has two independent branches; one operation has failed and another read operation is waiting on `service_unreachable`.",
+    "events": [
+     "The kernel finishes every other executable node in the request.",
+     "No node can currently execute, but the unreachable element still has a WaitingPoint."
+    ],
+    "outcomes": [
+     "A13 leaves the run `pending` because something waits.",
+     "M19 ends the run `failed` because no node can run and some node failed."
+    ],
+    "observer": "The owner or agent inspecting the run status."
+   }
+  },
+  {
+   "unit": "A13",
+   "subject": "execution after approval, resolution or resume",
+   "kind": "ambiguous_retry",
+   "text": "A waiting element can execute again once its wait ends (an approval, a resolution, a resume),",
+   "question": "For each waiting reason, does ending the wait cause a new execution, a first execution, or no execution: approval of an unsent element, resume after `service_unreachable`, resolution of `outcome_unknown` as `applied`, resolution as `not_applied`, and resolution as `applied_outputs_unknown`?",
+   "options": [
+    "Approval permits the first send; resume retries `service_unreachable`; `applied` and `applied_outputs_unknown` resolutions never resend; `not_applied` may resend only after fresh approval.",
+    "Every listed event makes the waiting element execute again.",
+    "Only resume causes execution; approval and resolution merely change stored conclusions."
+   ],
+   "default_guess": "Apply the first option, matching A09, A11 and A14, and replace the blanket sentence with reason-specific rules.",
+   "witness": {
+    "initial": "A non-read operation has a stored `outcome_unknown` NodeExecution and EffectAttempt.",
+    "events": [
+     "The owner resolves the attempt as `applied`.",
+     "Run advancement continues inside the resolution request."
+    ],
+    "outcomes": [
+     "The stored unknown counts as succeeded and no second HTTP request is sent.",
+     "The phrase \"can execute again once its wait ends\" permits another execution and a duplicate HTTP request."
+    ],
+    "observer": "The microservice and the trace reader."
+   }
+  },
+  {
+   "unit": "A15",
+   "subject": "NodeExecution storage failure after a concluded attempt",
+   "kind": "incompatible_guarantees",
+   "text": "(concluded_attempt AND record_stored) | skip | upstream_failed -> exactly_one_node_execution",
+   "question": "May a concluded non-function attempt leave no NodeExecution when its record-store call fails, or is the no-record exception limited to the function execution expressly named in rule 1? The invariant now permits any concluded attempt with `record_stored` false, while rule 1 states that every concluded attempt writes exactly one and names only the function-store-refusal exception.",
+   "options": [
+    "Only the stated function exception may leave no NodeExecution; other attempt conclusions must have a guaranteed durable record or be treated as not concluded.",
+    "Any attempt whose NodeExecution store call fails may leave no record; the retry and recovery result must be specified for reads and effects.",
+    "Read attempts may leave no record and be retried, while effect attempts recover from their durable EffectAttempt; state this split explicitly."
+   ],
+   "default_guess": "Use the third option and state it explicitly, because effects have a pre-send EffectAttempt while reads do not.",
+   "witness": {
+    "initial": "A read operation receives a valid successful HTTP response, but the store refuses the call that would write its NodeExecution.",
+    "events": [
+     "The kernel sends `internal_error` and stops under A14 rule 7.",
+     "The kernel restarts and derives the run from stored records."
+    ],
+    "outcomes": [
+     "Rule 1 requires exactly one NodeExecution, although the failed store call could not write it.",
+     "The changed invariant permits no NodeExecution because `record_stored` is false, allowing recovery to send the read again."
+    ],
+    "observer": "The microservice sees whether a second request occurs, and the trace reader sees whether the first attempt exists."
+   }
+  },
+  {
+   "unit": "A18",
+   "subject": "published-file invariant coverage",
+   "kind": "invariant_test_gap",
+   "text": "file_published -> complete AND digest_verified AND (named_by_a_record -> never_overwritten)",
+   "question": "Which Required tests item must explicitly show the changed conditional guarantee that a completed file named by a record is never overwritten? The current crash test requires only a complete value file, and the equal-bytes test does not state that the file is record-named or exercise an attempted replacement after naming.",
+   "options": [
+    "Add a required case that publishes and records a file, attempts replacement, and shows the original file remains unchanged.",
+    "Amend an existing Required tests item to state that its published file is named by a record and remains unchanged after an attempted overwrite.",
+    "Remove the conditional clause from the formal invariants if it is not a required tested guarantee."
+   ],
+   "default_guess": "Add or amend a Required tests item to exercise a record-named file and an attempted overwrite."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A13\",\"subject\":\"run termination while another element waits\",\"kind\":\"contradiction\",\"text\":\"A waiting element can execute again once its wait ends (an approval, a resolution, a resume),\\n   so M19's \\\"no node can run any more\\\" holds only when nothing waits: when nothing can\\n   execute and nothing waits, the run ends: `succeeded` when every node concluded\\n   succeeded or `skipped_by_guard`; otherwise `failed`.\",\"question\":\"When some node has failed, another element is waiting, and no element can execute in the current request, must the run remain `pending` or end `failed` as M19 says: \\\"The run is `failed` when no node can run any more and some node failed\\\"?\",\"options\":[\"The run remains resting while any element waits; M19 must be qualified accordingly.\",\"The run ends `failed` whenever no node can currently run and any node failed, even if another element waits.\"],\"default_guess\":\"The run remains resting while any element waits, and M19 must receive the same explicit qualification.\",\"witness\":{\"initial\":\"A run has two independent branches; one operation has failed and another read operation is waiting on `service_unreachable`.\",\"events\":[\"The kernel finishes every other executable node in the request.\",\"No node can currently execute, but the unreachable element still has a WaitingPoint.\"],\"outcomes\":[\"A13 leaves the run `pending` because something waits.\",\"M19 ends the run `failed` because no node can run and some node failed.\"],\"observer\":\"The owner or agent inspecting the run status.\"}},{\"unit\":\"A13\",\"subject\":\"execution after approval, resolution or resume\",\"kind\":\"ambiguous_retry\",\"text\":\"A waiting element can execute again once its wait ends (an approval, a resolution, a resume),\",\"question\":\"For each waiting reason, does ending the wait cause a new execution, a first execution, or no execution: approval of an unsent element, resume after `service_unreachable`, resolution of `outcome_unknown` as `applied`, resolution as `not_applied`, and resolution as `applied_outputs_unknown`?\",\"options\":[\"Approval permits the first send; resume retries `service_unreachable`; `applied` and `applied_outputs_unknown` resolutions never resend; `not_applied` may resend only after fresh approval.\",\"Every listed event makes the waiting element execute again.\",\"Only resume causes execution; approval and resolution merely change stored conclusions.\"],\"default_guess\":\"Apply the first option, matching A09, A11 and A14, and replace the blanket sentence with reason-specific rules.\",\"witness\":{\"initial\":\"A non-read operation has a stored `outcome_unknown` NodeExecution and EffectAttempt.\",\"events\":[\"The owner resolves the attempt as `applied`.\",\"Run advancement continues inside the resolution request.\"],\"outcomes\":[\"The stored unknown counts as succeeded and no second HTTP request is sent.\",\"The phrase \\\"can execute again once its wait ends\\\" permits another execution and a duplicate HTTP request.\"],\"observer\":\"The microservice and the trace reader.\"}},{\"unit\":\"A15\",\"subject\":\"NodeExecution storage failure after a concluded attempt\",\"kind\":\"incompatible_guarantees\",\"text\":\"(concluded_attempt AND record_stored) | skip | upstream_failed -> exactly_one_node_execution\",\"question\":\"May a concluded non-function attempt leave no NodeExecution when its record-store call fails, or is the no-record exception limited to the function execution expressly named in rule 1? The invariant now permits any concluded attempt with `record_stored` false, while rule 1 states that every concluded attempt writes exactly one and names only the function-store-refusal exception.\",\"options\":[\"Only the stated function exception may leave no NodeExecution; other attempt conclusions must have a guaranteed durable record or be treated as not concluded.\",\"Any attempt whose NodeExecution store call fails may leave no record; the retry and recovery result must be specified for reads and effects.\",\"Read attempts may leave no record and be retried, while effect attempts recover from their durable EffectAttempt; state this split explicitly.\"],\"default_guess\":\"Use the third option and state it explicitly, because effects have a pre-send EffectAttempt while reads do not.\",\"witness\":{\"initial\":\"A read operation receives a valid successful HTTP response, but the store refuses the call that would write its NodeExecution.\",\"events\":[\"The kernel sends `internal_error` and stops under A14 rule 7.\",\"The kernel restarts and derives the run from stored records.\"],\"outcomes\":[\"Rule 1 requires exactly one NodeExecution, although the failed store call could not write it.\",\"The changed invariant permits no NodeExecution because `record_stored` is false, allowing recovery to send the read again.\"],\"observer\":\"The microservice sees whether a second request occurs, and the trace reader sees whether the first attempt exists.\"}},{\"unit\":\"A18\",\"subject\":\"published-file invariant coverage\",\"kind\":\"invariant_test_gap\",\"text\":\"file_published -> complete AND digest_verified AND (named_by_a_record -> never_overwritten)\",\"question\":\"Which Required tests item must explicitly show the changed conditional guarantee that a completed file named by a record is never overwritten? The current crash test requires only a complete value file, and the equal-bytes test does not state that the file is record-named or exercise an attempted replacement after naming.\",\"options\":[\"Add a required case that publishes and records a file, attempts replacement, and shows the original file remains unchanged.\",\"Amend an existing Required tests item to state that its published file is named by a record and remains unchanged after an attempted overwrite.\",\"Remove the conditional clause from the formal invariants if it is not a required tested guarantee.\"],\"default_guess\":\"Add or amend a Required tests item to exercise a record-named file and an attempted overwrite.\"}]}",
+ "set_aside": []
+}

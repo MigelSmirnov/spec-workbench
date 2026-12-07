@@ -1,0 +1,83 @@
+{
+ "open_points": [
+  {
+   "subject": "sandbox start-up exchange-area handoff and cleanup",
+   "kind": "missing_boundary_operation",
+   "text": "The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.",
+   "question": "What public sandbox operation receives the exchange-area path returned by `store.open_store`, removes every leftover entry before probing, reports an unremovable entry by full path, and retains the path for later executions; and which start-up module calls it?",
+   "options": [
+    "Define `sandbox.probe_sandbox(exchange_area)` and require `surface` to call it after `store.open_store` and before recovery or accepting requests.",
+    "Make `store.open_store` remove exchange-area contents and pass the cleaned path to a separate sandbox probe, changing the stated ownership and `open_store` effect.",
+    "Use an unstated initialization procedure to inject the path and perform cleanup."
+   ],
+   "default_guess": "Define `sandbox.probe_sandbox(exchange_area)`, owned by `module:sandbox` and called by `module:surface` immediately after `store.open_store`; it removes all exchange-area contents without following links, refuses with the full path of the first unremovable entry, probes the sandbox, and retains the path for `execute_function`.",
+   "witness": {
+    "initial": "The previous kernel process ended during an execution, leaving a directory and a symbolic link in the exchange area.",
+    "events": [
+     "`module:surface` calls `store.open_store`, which returns the exchange-area path but deliberately does not inspect or remove its contents.",
+     "Start-up must prepare and probe `module:sandbox` before recovery and before accepting requests."
+    ],
+    "outcomes": [
+     "A sandbox start-up operation receives the path, removes both leftovers without following the link, and start succeeds.",
+     "No specified boundary call transfers the path or owns cleanup, so an implementation either leaves the leftovers in place or invents a private call and failure contract."
+    ],
+    "observer": "The owner sees either a successful clean start, an unsafe start with old function inputs present, or an implementation-specific start failure."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "request-time store failure after an execution",
+   "kind": "missing_required_effect",
+   "text": "the module returns it as `internal_error` and `module:surface` answers without detail",
+   "question": "Must every request-time `internal_error` caused by a failed store change also tell `module:surface` to end the kernel process after sending the answer, and what inter-module result carries that obligation?",
+   "options": [
+    "Every such result includes or is paired with `stop_required`; `surface` sends `internal_error` and then terminates.",
+    "`surface` treats any returned `internal_error` as requiring termination without a separate result.",
+    "Only the cleanup-specific `stop_required` terminates the process, so ordinary store failures leave it serving."
+   ],
+   "default_guess": "Make termination an explicit accompanying result for every failed request-time store change: `surface` answers `internal_error` and then ends the process, while preserving the distinct cleanup-specific rule about whether the execution record was stored.",
+   "witness": {
+    "initial": "A function execution concludes, but the store call that would write its NodeExecution fails and stores no record.",
+    "events": [
+     "`module:runs` receives the failed store result.",
+     "`module:surface` sends the caller an `internal_error`.",
+     "A subsequent request arrives before any restart unless the process was required to stop."
+    ],
+    "outcomes": [
+     "The process ends after the answer; the next start derives the run and executes the recordless function element again.",
+     "The process keeps serving with the run's stored status behind the execution that occurred and without start-up recovery having repaired it."
+    ],
+    "observer": "The caller of the next request and readers of the run trace see whether recovery occurred."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "store.put_value_bytes pre-existing unnamed digest collision",
+   "kind": "missing_failure_contract",
+   "text": "`refused` when digest or size do not match; `internal_error` on a link or I/O failure, nothing published.",
+   "question": "What result must `store.put_value_bytes` return when a complete, digest-checked but unnamed file already exists at the target digest and the new bytes have the same expected digest and size but are not byte-for-byte equal, given that the completed file may not be overwritten?",
+   "options": [
+    "Return `internal_error`, preserve the existing file, and trigger the ordinary store-failure shutdown rule.",
+    "Return `refused` with a bounded integrity-collision reason and preserve the existing file.",
+    "Return success and reuse the existing bytes solely because the digest and size match."
+   ],
+   "default_guess": "Compare the bytes when an existing target is found; if they differ, preserve the target and return `internal_error` as a store-integrity failure.",
+   "witness": {
+    "initial": "A prior failed caller left complete bytes A unnamed in the content-addressed area; bytes B are different but have the same SHA-256 digest and size, a case the texts do not exclude.",
+    "events": [
+     "A later caller invokes `store.put_value_bytes` with B and that shared expected digest and size.",
+     "The operation finds the completed unnamed file containing A and may not overwrite it."
+    ],
+    "outcomes": [
+     "The operation returns `internal_error` and preserves A.",
+     "The operation returns `refused`, or reports success while preserving and later serving A instead of B."
+    ],
+    "observer": "The calling module sees a different result code and shutdown obligation; if success is reported, a later reader receives different bytes from those the caller published."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"sandbox start-up exchange-area handoff and cleanup\",\"kind\":\"missing_boundary_operation\",\"text\":\"The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.\",\"question\":\"What public sandbox operation receives the exchange-area path returned by `store.open_store`, removes every leftover entry before probing, reports an unremovable entry by full path, and retains the path for later executions; and which start-up module calls it?\",\"options\":[\"Define `sandbox.probe_sandbox(exchange_area)` and require `surface` to call it after `store.open_store` and before recovery or accepting requests.\",\"Make `store.open_store` remove exchange-area contents and pass the cleaned path to a separate sandbox probe, changing the stated ownership and `open_store` effect.\",\"Use an unstated initialization procedure to inject the path and perform cleanup.\"],\"default_guess\":\"Define `sandbox.probe_sandbox(exchange_area)`, owned by `module:sandbox` and called by `module:surface` immediately after `store.open_store`; it removes all exchange-area contents without following links, refuses with the full path of the first unremovable entry, probes the sandbox, and retains the path for `execute_function`.\",\"witness\":{\"initial\":\"The previous kernel process ended during an execution, leaving a directory and a symbolic link in the exchange area.\",\"events\":[\"`module:surface` calls `store.open_store`, which returns the exchange-area path but deliberately does not inspect or remove its contents.\",\"Start-up must prepare and probe `module:sandbox` before recovery and before accepting requests.\"],\"outcomes\":[\"A sandbox start-up operation receives the path, removes both leftovers without following the link, and start succeeds.\",\"No specified boundary call transfers the path or owns cleanup, so an implementation either leaves the leftovers in place or invents a private call and failure contract.\"],\"observer\":\"The owner sees either a successful clean start, an unsafe start with old function inputs present, or an implementation-specific start failure.\"}},{\"subject\":\"request-time store failure after an execution\",\"kind\":\"missing_required_effect\",\"text\":\"the module returns it as `internal_error` and `module:surface` answers without detail\",\"question\":\"Must every request-time `internal_error` caused by a failed store change also tell `module:surface` to end the kernel process after sending the answer, and what inter-module result carries that obligation?\",\"options\":[\"Every such result includes or is paired with `stop_required`; `surface` sends `internal_error` and then terminates.\",\"`surface` treats any returned `internal_error` as requiring termination without a separate result.\",\"Only the cleanup-specific `stop_required` terminates the process, so ordinary store failures leave it serving.\"],\"default_guess\":\"Make termination an explicit accompanying result for every failed request-time store change: `surface` answers `internal_error` and then ends the process, while preserving the distinct cleanup-specific rule about whether the execution record was stored.\",\"witness\":{\"initial\":\"A function execution concludes, but the store call that would write its NodeExecution fails and stores no record.\",\"events\":[\"`module:runs` receives the failed store result.\",\"`module:surface` sends the caller an `internal_error`.\",\"A subsequent request arrives before any restart unless the process was required to stop.\"],\"outcomes\":[\"The process ends after the answer; the next start derives the run and executes the recordless function element again.\",\"The process keeps serving with the run's stored status behind the execution that occurred and without start-up recovery having repaired it.\"],\"observer\":\"The caller of the next request and readers of the run trace see whether recovery occurred.\"}},{\"subject\":\"store.put_value_bytes pre-existing unnamed digest collision\",\"kind\":\"missing_failure_contract\",\"text\":\"`refused` when digest or size do not match; `internal_error` on a link or I/O failure, nothing published.\",\"question\":\"What result must `store.put_value_bytes` return when a complete, digest-checked but unnamed file already exists at the target digest and the new bytes have the same expected digest and size but are not byte-for-byte equal, given that the completed file may not be overwritten?\",\"options\":[\"Return `internal_error`, preserve the existing file, and trigger the ordinary store-failure shutdown rule.\",\"Return `refused` with a bounded integrity-collision reason and preserve the existing file.\",\"Return success and reuse the existing bytes solely because the digest and size match.\"],\"default_guess\":\"Compare the bytes when an existing target is found; if they differ, preserve the target and return `internal_error` as a store-integrity failure.\",\"witness\":{\"initial\":\"A prior failed caller left complete bytes A unnamed in the content-addressed area; bytes B are different but have the same SHA-256 digest and size, a case the texts do not exclude.\",\"events\":[\"A later caller invokes `store.put_value_bytes` with B and that shared expected digest and size.\",\"The operation finds the completed unnamed file containing A and may not overwrite it.\"],\"outcomes\":[\"The operation returns `internal_error` and preserves A.\",\"The operation returns `refused`, or reports success while preserving and later serving A instead of B.\"],\"observer\":\"The calling module sees a different result code and shutdown obligation; if success is reported, a later reader receives different bytes from those the caller published.\"}}]}",
+ "set_aside": []
+}

@@ -1,0 +1,114 @@
+{
+ "open_points": [
+  {
+   "subject": "A13 retry eligibility after a wait",
+   "kind": "contradiction",
+   "text": "A mapped node, once selected, takes its elements in list order, each once in the pass, and runs every one that has no concluded record and does not wait — a concluded element is never executed again — before the next node is selected; an element that waits or fails does not stop the elements after it.\n\nA waiting element can execute again once its wait ends (an approval, a resolution, a resume),",
+   "question": "Which waiting cases may execute or send again despite already having a concluded NodeExecution, and which instead conclude from the human decision without another execution?",
+   "options": [
+    "An approval wait has no concluded execution and executes for the first time after approval; service_unreachable may retry with a new NodeExecution; outcome_unknown resolved applied never retries; outcome_unknown resolved not_applied may retry only after fresh approval.",
+    "No element with a concluded NodeExecution ever executes again; resume and resolution only reinterpret the existing record.",
+    "Every waiting element executes again after any approval, resolution or resume, including an outcome_unknown resolved applied."
+   ],
+   "default_guess": "An approval wait executes for the first time, service_unreachable retries, and outcome_unknown follows its resolution without retry unless resolved not_applied and later freshly approved.",
+   "witness": {
+    "initial": "A non-read operation has a stored NodeExecution with status outcome_unknown and its EffectAttempt is unknown.",
+    "events": [
+     "The owner resolves the EffectAttempt as applied.",
+     "A request advances the run."
+    ],
+    "outcomes": [
+     "The existing outcome_unknown execution counts as succeeded or failed under A11 rule 3 and no HTTP request is sent again.",
+     "The element executes again because its resolution ended its wait."
+    ],
+    "observer": "The owner sees either no further service call or a duplicate service call and an additional execution record."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A15 formal invariant record_stored predicate",
+   "kind": "vague_invariant",
+   "text": "(concluded_attempt AND record_stored) | skip | upstream_failed -> exactly_one_node_execution",
+   "question": "What exactly does record_stored mean, and what must hold when storing the NodeExecution fails?",
+   "options": [
+    "record_stored means that this attempt's NodeExecution was committed; a failed write leaves no NodeExecution and consumes no attempt_number.",
+    "record_stored means that any record associated with the attempt was stored, including an EffectAttempt, so an operation may still owe a NodeExecution.",
+    "record_stored is only a postcondition guard and the invariant imposes no requirement on numbering or recovery after a failed NodeExecution write."
+   ],
+   "default_guess": "It means the NodeExecution itself committed; failure leaves no NodeExecution, consumes no attempt_number, stops the kernel, and recovery may reuse that ordinal where retry is permitted.",
+   "witness": {
+    "initial": "A function element has two stored NodeExecutions, numbered 1 and 2.",
+    "events": [
+     "Its next execution concludes, but the store refuses the NodeExecution write.",
+     "The kernel restarts and recovery executes the function again successfully."
+    ],
+    "outcomes": [
+     "The failed write consumes no number and the recovered record has attempt_number 3.",
+     "The failed write implicitly consumes number 3 and the recovered record has attempt_number 4."
+    ],
+    "observer": "A trace reader and the capture operation see different attempt_number identities."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A15 Required tests for failed record storage and attempt numbering",
+   "kind": "invariant_test_gap",
+   "text": "A run with a three-element mapped node, a skipped node and an\n   `upstream_failed` node holds exactly one NodeExecution per element, none of\n   the mapped node's own, and one per skipped and per `upstream_failed` node; an\n   owner's resolution of an unknown outcome adds none.",
+   "question": "Which Required tests item must show the changed record_stored condition and the received guarantee that an execution whose record write fails leaves no record, takes no attempt_number, and is retried using the next ordinal derived from stored NodeExecutions?",
+   "options": [
+    "Extend this item with a refused NodeExecution write, restart, and recovered record whose ordinal ignores the unrecorded execution.",
+    "Add a separate Required tests item dedicated to failed record storage and ordinal reuse.",
+    "Declare that failed-record recovery and numbering are not asserted by any State 2 Required test."
+   ],
+   "default_guess": "Add a separate Required tests item covering the failed write, absence of a record and number, restart, and recovered record ordinal.",
+   "unit": "?"
+  },
+  {
+   "subject": "A18 Required test for the conditional no-overwrite guarantee",
+   "kind": "invariant_test_gap",
+   "text": "A value write whose bytes do not match their digest or size publishes no\n   file; writing equal bytes again leaves the published file unchanged.",
+   "question": "Must this test establish that the existing file is named by a committed record and that it is not rewritten or replaced, rather than merely showing that equal final bytes remain?",
+   "options": [
+    "Use a file already named by a committed record and require proof that no overwrite or replacement occurred.",
+    "Check only final byte equality, which permits rewriting the file with identical bytes.",
+    "Exercise both a record-named file that must not be overwritten and an unnamed failed-call artifact that may be reused or replaced."
+   ],
+   "default_guess": "Exercise both cases and state explicitly that the record-named file is neither rewritten nor replaced; leave the checking mechanism to factory_checks.",
+   "witness": {
+    "initial": "A complete digest-verified value file exists at its final path and is named by a committed StoredValue record.",
+    "events": [
+     "The kernel is asked to store the same bytes again."
+    ],
+    "outcomes": [
+     "The existing file is reused without an overwrite.",
+     "The kernel overwrites or atomically replaces it with identical bytes, so content-only inspection still passes."
+    ],
+    "observer": "A factory check capable of observing replacement or write activity sees the difference."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 handling of a published file that no record names",
+   "kind": "later_layer_choice",
+   "text": "file_published -> complete AND digest_verified AND (named_by_a_record -> never_overwritten)",
+   "question": "Which permitted strategy should generated storage code use for a complete, digest-verified published file that no record names and for which the normative rules do not prescribe a specific category-specific action?",
+   "decision_owner": "generation",
+   "options": [
+    "Reuse the existing verified file.",
+    "Atomically replace it with another complete, digest-verified file.",
+    "Remove the confirmed-unreferenced file before publishing the replacement."
+   ],
+   "consequences": [
+    "Reuse minimizes writes but requires verifying that the existing artifact is the intended one.",
+    "Atomic replacement is simple for retries but changes file identity and metadata.",
+    "Removal followed by publication creates a temporary absence and requires the unreferenced check to be reliable."
+   ],
+   "requirement": "file_published -> complete AND digest_verified AND (named_by_a_record -> never_overwritten)",
+   "default_guess": "Reuse a verified content-addressed artifact; atomically replace an unnamed positional spool artifact, while never overwriting anything already named by a record.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A13 retry eligibility after a wait\",\"kind\":\"contradiction\",\"text\":\"A mapped node, once selected, takes its elements in list order, each once in the pass, and runs every one that has no concluded record and does not wait — a concluded element is never executed again — before the next node is selected; an element that waits or fails does not stop the elements after it.\\n\\nA waiting element can execute again once its wait ends (an approval, a resolution, a resume),\",\"question\":\"Which waiting cases may execute or send again despite already having a concluded NodeExecution, and which instead conclude from the human decision without another execution?\",\"options\":[\"An approval wait has no concluded execution and executes for the first time after approval; service_unreachable may retry with a new NodeExecution; outcome_unknown resolved applied never retries; outcome_unknown resolved not_applied may retry only after fresh approval.\",\"No element with a concluded NodeExecution ever executes again; resume and resolution only reinterpret the existing record.\",\"Every waiting element executes again after any approval, resolution or resume, including an outcome_unknown resolved applied.\"],\"default_guess\":\"An approval wait executes for the first time, service_unreachable retries, and outcome_unknown follows its resolution without retry unless resolved not_applied and later freshly approved.\",\"witness\":{\"initial\":\"A non-read operation has a stored NodeExecution with status outcome_unknown and its EffectAttempt is unknown.\",\"events\":[\"The owner resolves the EffectAttempt as applied.\",\"A request advances the run.\"],\"outcomes\":[\"The existing outcome_unknown execution counts as succeeded or failed under A11 rule 3 and no HTTP request is sent again.\",\"The element executes again because its resolution ended its wait.\"],\"observer\":\"The owner sees either no further service call or a duplicate service call and an additional execution record.\"}},{\"subject\":\"A15 formal invariant record_stored predicate\",\"kind\":\"vague_invariant\",\"text\":\"(concluded_attempt AND record_stored) | skip | upstream_failed -> exactly_one_node_execution\",\"question\":\"What exactly does record_stored mean, and what must hold when storing the NodeExecution fails?\",\"options\":[\"record_stored means that this attempt's NodeExecution was committed; a failed write leaves no NodeExecution and consumes no attempt_number.\",\"record_stored means that any record associated with the attempt was stored, including an EffectAttempt, so an operation may still owe a NodeExecution.\",\"record_stored is only a postcondition guard and the invariant imposes no requirement on numbering or recovery after a failed NodeExecution write.\"],\"default_guess\":\"It means the NodeExecution itself committed; failure leaves no NodeExecution, consumes no attempt_number, stops the kernel, and recovery may reuse that ordinal where retry is permitted.\",\"witness\":{\"initial\":\"A function element has two stored NodeExecutions, numbered 1 and 2.\",\"events\":[\"Its next execution concludes, but the store refuses the NodeExecution write.\",\"The kernel restarts and recovery executes the function again successfully.\"],\"outcomes\":[\"The failed write consumes no number and the recovered record has attempt_number 3.\",\"The failed write implicitly consumes number 3 and the recovered record has attempt_number 4.\"],\"observer\":\"A trace reader and the capture operation see different attempt_number identities.\"}},{\"subject\":\"A15 Required tests for failed record storage and attempt numbering\",\"kind\":\"invariant_test_gap\",\"text\":\"A run with a three-element mapped node, a skipped node and an\\n   `upstream_failed` node holds exactly one NodeExecution per element, none of\\n   the mapped node's own, and one per skipped and per `upstream_failed` node; an\\n   owner's resolution of an unknown outcome adds none.\",\"question\":\"Which Required tests item must show the changed record_stored condition and the received guarantee that an execution whose record write fails leaves no record, takes no attempt_number, and is retried using the next ordinal derived from stored NodeExecutions?\",\"options\":[\"Extend this item with a refused NodeExecution write, restart, and recovered record whose ordinal ignores the unrecorded execution.\",\"Add a separate Required tests item dedicated to failed record storage and ordinal reuse.\",\"Declare that failed-record recovery and numbering are not asserted by any State 2 Required test.\"],\"default_guess\":\"Add a separate Required tests item covering the failed write, absence of a record and number, restart, and recovered record ordinal.\"},{\"subject\":\"A18 Required test for the conditional no-overwrite guarantee\",\"kind\":\"invariant_test_gap\",\"text\":\"A value write whose bytes do not match their digest or size publishes no\\n   file; writing equal bytes again leaves the published file unchanged.\",\"question\":\"Must this test establish that the existing file is named by a committed record and that it is not rewritten or replaced, rather than merely showing that equal final bytes remain?\",\"options\":[\"Use a file already named by a committed record and require proof that no overwrite or replacement occurred.\",\"Check only final byte equality, which permits rewriting the file with identical bytes.\",\"Exercise both a record-named file that must not be overwritten and an unnamed failed-call artifact that may be reused or replaced.\"],\"default_guess\":\"Exercise both cases and state explicitly that the record-named file is neither rewritten nor replaced; leave the checking mechanism to factory_checks.\",\"witness\":{\"initial\":\"A complete digest-verified value file exists at its final path and is named by a committed StoredValue record.\",\"events\":[\"The kernel is asked to store the same bytes again.\"],\"outcomes\":[\"The existing file is reused without an overwrite.\",\"The kernel overwrites or atomically replaces it with identical bytes, so content-only inspection still passes.\"],\"observer\":\"A factory check capable of observing replacement or write activity sees the difference.\"}},{\"subject\":\"A18 handling of a published file that no record names\",\"kind\":\"later_layer_choice\",\"text\":\"file_published -> complete AND digest_verified AND (named_by_a_record -> never_overwritten)\",\"question\":\"Which permitted strategy should generated storage code use for a complete, digest-verified published file that no record names and for which the normative rules do not prescribe a specific category-specific action?\",\"decision_owner\":\"generation\",\"options\":[\"Reuse the existing verified file.\",\"Atomically replace it with another complete, digest-verified file.\",\"Remove the confirmed-unreferenced file before publishing the replacement.\"],\"consequences\":[\"Reuse minimizes writes but requires verifying that the existing artifact is the intended one.\",\"Atomic replacement is simple for retries but changes file identity and metadata.\",\"Removal followed by publication creates a temporary absence and requires the unreferenced check to be reliable.\"],\"requirement\":\"file_published -> complete AND digest_verified AND (named_by_a_record -> never_overwritten)\",\"default_guess\":\"Reuse a verified content-addressed artifact; atomically replace an unnamed positional spool artifact, while never overwriting anything already named by a record.\"}]}",
+ "set_aside": []
+}

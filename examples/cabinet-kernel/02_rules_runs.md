@@ -75,7 +75,7 @@ worker.
    port holds its value — a mapped node's outputs exist only once it has
    concluded, so its dependants never start from part of them. A mapped node,
    once selected, takes its elements in list order, each once in the pass, and
-   runs every one that has no concluded record and does not wait — a concluded element is never executed again — before the next node is
+   runs every one that has no concluded record and does not wait — a concluded element is never executed again, and a record whose element still waits concludes nothing (rule 7), so an element whose wait ended runs again — before the next node is
    selected; an element that waits or fails does not stop the elements after it.
 3. At start, each flow input's value is delivered along every edge from that
    input, and each constant to its port (constants were validated when the
