@@ -1,0 +1,233 @@
+{
+ "open_points": [
+  {
+   "subject": "exchange-area location shared by `store` and `sandbox`",
+   "kind": "unowned shared path",
+   "text": "except the data directory's exchange area, which is `sandbox`'s alone (A23): the store module leaves it out of every check and removal of its own and never opens anything in it.",
+   "question": "Who owns the exchange area's stable relative name or path, and how may `store` identify the subtree it must exclude when that path is owned by `sandbox`, which `store` may not know?",
+   "options": [
+    "A shared constant owned by `data_provider` and imported by both modules",
+    "A path owned by `store` and exposed to `sandbox`",
+    "A path computed by `surface` and passed independently to both modules"
+   ],
+   "default_guess": "Define one release-fixed relative name in `data_provider`; `surface` passes the configured data-directory root to both modules.",
+   "witness": {
+    "initial": "The data directory contains both store temporaries and an exchange subtree, but no text fixes the exchange subtree's relative name.",
+    "events": [
+     "`store.open_store` identifies paths to check and remove.",
+     "`sandbox.probe_sandbox` identifies the area to empty."
+    ],
+    "outcomes": [
+     "Both modules choose the same boundary and the exchange contents are preserved until `sandbox` removes them.",
+     "The modules choose different boundaries, so `store` checks or removes the real exchange area or `sandbox` empties another directory."
+    ],
+    "observer": "The owner, through failed startup or loss of exchange contents"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "`sandbox` access to the configured data directory",
+   "kind": "missing dependency",
+   "text": "`models`, `data_provider`, `canonical_values` (output fit), `clock` (monotonic\nreadings for the wall deadline), `sandbox_runner`.",
+   "question": "How does `sandbox` obtain the installation's `data_directory` needed to own and empty its exchange area when `installation` is absent from `sandbox`'s `Knows` list and no capability parameter or retained initialization state is stated?",
+   "options": [
+    "`surface` passes the data-directory path to `probe_sandbox`, and `sandbox` retains it for later executions",
+    "Every `execute_function` and `probe_sandbox` call receives the path",
+    "Add `installation` to `sandbox`'s allowed dependencies"
+   ],
+   "default_guess": "Have `surface` pass the path to `probe_sandbox`, which initializes and retains the exchange-area root for subsequent executions.",
+   "witness": {
+    "initial": "Two kernel installations use different data directories.",
+    "events": [
+     "`surface` loads one installation and calls `sandbox.probe_sandbox`.",
+     "A later run calls `sandbox.execute_function` without a stated path argument."
+    ],
+    "outcomes": [
+     "`sandbox` uses the selected installation's exchange area.",
+     "`sandbox` uses a compiled, process-current-directory, or otherwise guessed location."
+    ],
+    "observer": "The owner, because the wrong directory is emptied or used"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exchange-area root lifecycle",
+   "kind": "undefined lifecycle",
+   "text": "A23: the exchange area of the data directory,\nwhere every exchange directory is made, and its emptying at start",
+   "question": "Who creates the exchange-area root, when is it created, and what happens on a fresh installation where it is absent?",
+   "options": [
+    "`sandbox.probe_sandbox` creates it securely when absent",
+    "`store.open_store` creates the root but never opens its contents",
+    "An absent root is a startup failure requiring the installer to create it"
+   ],
+   "default_guess": "Let `sandbox.probe_sandbox` create it with owner-only permissions before emptying it.",
+   "witness": {
+    "initial": "A valid fresh data directory has a database/value layout but no exchange-area root yet.",
+    "events": [
+     "The owner starts the kernel for the first time."
+    ],
+    "outcomes": [
+     "Startup creates the exchange area and proceeds to the probe.",
+     "Startup refuses because the area is absent."
+    ],
+    "observer": "The owner starting a fresh installation"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exchange-area root type and symbolic-link handling",
+   "kind": "boundary ambiguity",
+   "text": "every entry removed, a link as a link and never followed, nothing\noutside the area touched",
+   "question": "Does “a link as a link” cover only entries below the exchange-area root, or also the exchange-area path itself when that path is a symbolic link; and what must happen when the root is a file or another non-directory object?",
+   "options": [
+    "Refuse startup if the root is a symlink or non-directory",
+    "Unlink the root object and recreate a private directory",
+    "Treat a symlink target as the exchange area"
+   ],
+   "default_guess": "Never follow or traverse the root when it is a symlink or non-directory; refuse startup and name its full path.",
+   "witness": {
+    "initial": "The path chosen for the exchange-area root is a symbolic link to a directory outside the data directory.",
+    "events": [
+     "The owner starts the kernel.",
+     "`sandbox.probe_sandbox` attempts the required emptying."
+    ],
+    "outcomes": [
+     "Startup refuses without touching the target because the root is not a real directory.",
+     "The implementation treats the root link like a removable exchange entry, unlinks and recreates it, then starts."
+    ],
+    "observer": "The owner and the owner of the link target"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "privacy check for the exchange-area root",
+   "kind": "contradictory ownership",
+   "text": "the store module\nleaves it out of every check and removal of its own and never opens anything in it.",
+   "question": "Which module enforces A18's requirement that the data directory and everything in it be private for the exchange-area root, given that A18's primary owner `store` is forbidden to check it and `sandbox`'s section names emptying but no ownership or permission check?",
+   "options": [
+    "`sandbox` owns and performs the exchange root's owner and mode checks",
+    "`store` may inspect the root's metadata but not its contents",
+    "The privacy requirement is evaluated only after contents are removed and excludes the exchange root itself"
+   ],
+   "default_guess": "Assign the exchange root's ownership, mode and real-directory checks explicitly to `sandbox`.",
+   "witness": {
+    "initial": "The exchange-area root exists, is empty, and is mode 0777.",
+    "events": [
+     "The owner starts the kernel.",
+     "`store.open_store` deliberately excludes the area.",
+     "`sandbox.probe_sandbox` finds nothing to remove and the sandbox probe succeeds."
+    ],
+    "outcomes": [
+     "A18's privacy rule refuses startup.",
+     "The stated module responsibilities allow startup because no owning module performs that check."
+    ],
+    "observer": "The owner and any local user able to access the exchange area"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ordering of exchange cleanup against earlier startup failures",
+   "kind": "start-order contradiction",
+   "text": "`store.open_store`, which takes the lock,\n  checks links and removes temporary files; `sandbox.probe_sandbox`, which\n  first removes everything left in the exchange area (A23);",
+   "question": "Must the next startup attempt empty the exchange area even when `store.open_store` fails first, or is A23's “next start removes everything” required only after all earlier startup steps succeed?",
+   "options": [
+    "Move exchange emptying before `store.open_store`",
+    "Keep the stated order and permit earlier failures to leave the exchange area untouched",
+    "Split startup so the lock is taken first but exchange cleanup precedes store checks and removals"
+   ],
+   "default_guess": "Take the exclusive lock first, then empty the exchange area before store validation that can abort startup.",
+   "witness": {
+    "initial": "The exchange area contains a leftover personal-data input, and the value area contains a symbolic link that makes `store.open_store` fail.",
+    "events": [
+     "The owner attempts the next kernel start."
+    ],
+    "outcomes": [
+     "A23 is applied to that startup attempt, so the exchange input is removed before startup fails.",
+     "The stated `surface` order stops in `store.open_store`, so the exchange input remains after the failed start."
+    ],
+    "observer": "The owner inspecting the host after the failed startup"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "selection of the reported undeletable entry",
+   "kind": "unspecified order",
+   "text": "every entry removed, a link as a link and never followed, nothing\noutside the area touched — the start stopping, with the full path of the entry,\nwhen one cannot be removed.",
+   "question": "When several entries cannot be removed, in what traversal order are entries attempted, which entry's path is reported, and are removable siblings processed before startup stops?",
+   "options": [
+    "Deterministic depth-first order by pathname bytes, reporting the first failed object",
+    "Deterministic order by Unicode code point, reporting the first failed object",
+    "Filesystem enumeration order, stopping at its first failure",
+    "Attempt all entries and report a deterministic smallest failed path"
+   ],
+   "default_guess": "Attempt all removable entries in deterministic pathname-byte order and report the first failed path in that same order.",
+   "witness": {
+    "initial": "The exchange area contains removable file `b` and undeletable directories `a` and `c`.",
+    "events": [
+     "The owner starts the kernel.",
+     "The startup cleanup traverses the area."
+    ],
+    "outcomes": [
+     "The reason names `a`, and the same removable entries are deleted on every host.",
+     "The reason names whichever failure the filesystem enumerates first, with different residual contents."
+    ],
+    "observer": "The owner reading the startup failure and inspecting the remaining area"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "representation of an undeletable entry's full path",
+   "kind": "undefined diagnostic encoding",
+   "text": "the start stopping, with the full path of the entry,\nwhen one cannot be removed.",
+   "question": "How is the required full path represented when a Linux entry name is not valid UTF-8, and must the representation be reversible so the owner can locate the exact entry?",
+   "options": [
+    "A reversible escaped byte-path",
+    "UTF-8 with replacement characters",
+    "A raw byte field in a typed startup failure",
+    "Refuse or ignore non-UTF-8 entry names"
+   ],
+   "default_guess": "Use a reversible escaped byte-path in the startup diagnostic and retain the raw path internally.",
+   "witness": {
+    "initial": "While the kernel is stopped, an undeletable entry with a non-UTF-8 byte in its name is placed in the exchange area.",
+    "events": [
+     "The owner starts the kernel.",
+     "Cleanup fails on that entry and constructs the required reason."
+    ],
+    "outcomes": [
+     "The reason reversibly identifies the exact host pathname.",
+     "The reason contains a replacement character and can identify several different paths or none exactly."
+    ],
+    "observer": "The owner trying to find and remove the entry"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "startup-failure contract between `sandbox` and `surface`",
+   "kind": "undefined failure contract",
+   "text": "the start stopping, with the full path of the entry,\nwhen one cannot be removed.",
+   "question": "Which module constructs and exposes the failed-start reason, and how does `probe_sandbox` communicate the full path and stop requirement to `surface.serve_kernel` without turning it into an unexpected internal error?",
+   "options": [
+    "`probe_sandbox` returns a typed startup result containing the path and failure code",
+    "`probe_sandbox` raises a dedicated typed exception handled by `surface`",
+    "`sandbox` writes the diagnostic and terminates startup itself"
+   ],
+   "default_guess": "Make `probe_sandbox` return a typed failure containing a code and the exact path; `surface` renders the startup diagnostic and accepts no request.",
+   "witness": {
+    "initial": "One exchange entry cannot be removed.",
+    "events": [
+     "`surface.serve_kernel` calls `sandbox.probe_sandbox`.",
+     "The cleanup detects the failure."
+    ],
+    "outcomes": [
+     "A typed expected failure stops startup and names the entry.",
+     "A generic exception is sanitized as an internal error or loses the required path."
+    ],
+    "observer": "The owner reading the failed-start reason"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"exchange-area location shared by `store` and `sandbox`\",\"kind\":\"unowned shared path\",\"text\":\"except the data directory's exchange area, which is `sandbox`'s alone (A23): the store module leaves it out of every check and removal of its own and never opens anything in it.\",\"question\":\"Who owns the exchange area's stable relative name or path, and how may `store` identify the subtree it must exclude when that path is owned by `sandbox`, which `store` may not know?\",\"options\":[\"A shared constant owned by `data_provider` and imported by both modules\",\"A path owned by `store` and exposed to `sandbox`\",\"A path computed by `surface` and passed independently to both modules\"],\"default_guess\":\"Define one release-fixed relative name in `data_provider`; `surface` passes the configured data-directory root to both modules.\",\"witness\":{\"initial\":\"The data directory contains both store temporaries and an exchange subtree, but no text fixes the exchange subtree's relative name.\",\"events\":[\"`store.open_store` identifies paths to check and remove.\",\"`sandbox.probe_sandbox` identifies the area to empty.\"],\"outcomes\":[\"Both modules choose the same boundary and the exchange contents are preserved until `sandbox` removes them.\",\"The modules choose different boundaries, so `store` checks or removes the real exchange area or `sandbox` empties another directory.\"],\"observer\":\"The owner, through failed startup or loss of exchange contents\"}},{\"subject\":\"`sandbox` access to the configured data directory\",\"kind\":\"missing dependency\",\"text\":\"`models`, `data_provider`, `canonical_values` (output fit), `clock` (monotonic\\nreadings for the wall deadline), `sandbox_runner`.\",\"question\":\"How does `sandbox` obtain the installation's `data_directory` needed to own and empty its exchange area when `installation` is absent from `sandbox`'s `Knows` list and no capability parameter or retained initialization state is stated?\",\"options\":[\"`surface` passes the data-directory path to `probe_sandbox`, and `sandbox` retains it for later executions\",\"Every `execute_function` and `probe_sandbox` call receives the path\",\"Add `installation` to `sandbox`'s allowed dependencies\"],\"default_guess\":\"Have `surface` pass the path to `probe_sandbox`, which initializes and retains the exchange-area root for subsequent executions.\",\"witness\":{\"initial\":\"Two kernel installations use different data directories.\",\"events\":[\"`surface` loads one installation and calls `sandbox.probe_sandbox`.\",\"A later run calls `sandbox.execute_function` without a stated path argument.\"],\"outcomes\":[\"`sandbox` uses the selected installation's exchange area.\",\"`sandbox` uses a compiled, process-current-directory, or otherwise guessed location.\"],\"observer\":\"The owner, because the wrong directory is emptied or used\"}},{\"subject\":\"exchange-area root lifecycle\",\"kind\":\"undefined lifecycle\",\"text\":\"A23: the exchange area of the data directory,\\nwhere every exchange directory is made, and its emptying at start\",\"question\":\"Who creates the exchange-area root, when is it created, and what happens on a fresh installation where it is absent?\",\"options\":[\"`sandbox.probe_sandbox` creates it securely when absent\",\"`store.open_store` creates the root but never opens its contents\",\"An absent root is a startup failure requiring the installer to create it\"],\"default_guess\":\"Let `sandbox.probe_sandbox` create it with owner-only permissions before emptying it.\",\"witness\":{\"initial\":\"A valid fresh data directory has a database/value layout but no exchange-area root yet.\",\"events\":[\"The owner starts the kernel for the first time.\"],\"outcomes\":[\"Startup creates the exchange area and proceeds to the probe.\",\"Startup refuses because the area is absent.\"],\"observer\":\"The owner starting a fresh installation\"}},{\"subject\":\"exchange-area root type and symbolic-link handling\",\"kind\":\"boundary ambiguity\",\"text\":\"every entry removed, a link as a link and never followed, nothing\\noutside the area touched\",\"question\":\"Does “a link as a link” cover only entries below the exchange-area root, or also the exchange-area path itself when that path is a symbolic link; and what must happen when the root is a file or another non-directory object?\",\"options\":[\"Refuse startup if the root is a symlink or non-directory\",\"Unlink the root object and recreate a private directory\",\"Treat a symlink target as the exchange area\"],\"default_guess\":\"Never follow or traverse the root when it is a symlink or non-directory; refuse startup and name its full path.\",\"witness\":{\"initial\":\"The path chosen for the exchange-area root is a symbolic link to a directory outside the data directory.\",\"events\":[\"The owner starts the kernel.\",\"`sandbox.probe_sandbox` attempts the required emptying.\"],\"outcomes\":[\"Startup refuses without touching the target because the root is not a real directory.\",\"The implementation treats the root link like a removable exchange entry, unlinks and recreates it, then starts.\"],\"observer\":\"The owner and the owner of the link target\"}},{\"subject\":\"privacy check for the exchange-area root\",\"kind\":\"contradictory ownership\",\"text\":\"the store module\\nleaves it out of every check and removal of its own and never opens anything in it.\",\"question\":\"Which module enforces A18's requirement that the data directory and everything in it be private for the exchange-area root, given that A18's primary owner `store` is forbidden to check it and `sandbox`'s section names emptying but no ownership or permission check?\",\"options\":[\"`sandbox` owns and performs the exchange root's owner and mode checks\",\"`store` may inspect the root's metadata but not its contents\",\"The privacy requirement is evaluated only after contents are removed and excludes the exchange root itself\"],\"default_guess\":\"Assign the exchange root's ownership, mode and real-directory checks explicitly to `sandbox`.\",\"witness\":{\"initial\":\"The exchange-area root exists, is empty, and is mode 0777.\",\"events\":[\"The owner starts the kernel.\",\"`store.open_store` deliberately excludes the area.\",\"`sandbox.probe_sandbox` finds nothing to remove and the sandbox probe succeeds.\"],\"outcomes\":[\"A18's privacy rule refuses startup.\",\"The stated module responsibilities allow startup because no owning module performs that check.\"],\"observer\":\"The owner and any local user able to access the exchange area\"}},{\"subject\":\"ordering of exchange cleanup against earlier startup failures\",\"kind\":\"start-order contradiction\",\"text\":\"`store.open_store`, which takes the lock,\\n  checks links and removes temporary files; `sandbox.probe_sandbox`, which\\n  first removes everything left in the exchange area (A23);\",\"question\":\"Must the next startup attempt empty the exchange area even when `store.open_store` fails first, or is A23's “next start removes everything” required only after all earlier startup steps succeed?\",\"options\":[\"Move exchange emptying before `store.open_store`\",\"Keep the stated order and permit earlier failures to leave the exchange area untouched\",\"Split startup so the lock is taken first but exchange cleanup precedes store checks and removals\"],\"default_guess\":\"Take the exclusive lock first, then empty the exchange area before store validation that can abort startup.\",\"witness\":{\"initial\":\"The exchange area contains a leftover personal-data input, and the value area contains a symbolic link that makes `store.open_store` fail.\",\"events\":[\"The owner attempts the next kernel start.\"],\"outcomes\":[\"A23 is applied to that startup attempt, so the exchange input is removed before startup fails.\",\"The stated `surface` order stops in `store.open_store`, so the exchange input remains after the failed start.\"],\"observer\":\"The owner inspecting the host after the failed startup\"}},{\"subject\":\"selection of the reported undeletable entry\",\"kind\":\"unspecified order\",\"text\":\"every entry removed, a link as a link and never followed, nothing\\noutside the area touched — the start stopping, with the full path of the entry,\\nwhen one cannot be removed.\",\"question\":\"When several entries cannot be removed, in what traversal order are entries attempted, which entry's path is reported, and are removable siblings processed before startup stops?\",\"options\":[\"Deterministic depth-first order by pathname bytes, reporting the first failed object\",\"Deterministic order by Unicode code point, reporting the first failed object\",\"Filesystem enumeration order, stopping at its first failure\",\"Attempt all entries and report a deterministic smallest failed path\"],\"default_guess\":\"Attempt all removable entries in deterministic pathname-byte order and report the first failed path in that same order.\",\"witness\":{\"initial\":\"The exchange area contains removable file `b` and undeletable directories `a` and `c`.\",\"events\":[\"The owner starts the kernel.\",\"The startup cleanup traverses the area.\"],\"outcomes\":[\"The reason names `a`, and the same removable entries are deleted on every host.\",\"The reason names whichever failure the filesystem enumerates first, with different residual contents.\"],\"observer\":\"The owner reading the startup failure and inspecting the remaining area\"}},{\"subject\":\"representation of an undeletable entry's full path\",\"kind\":\"undefined diagnostic encoding\",\"text\":\"the start stopping, with the full path of the entry,\\nwhen one cannot be removed.\",\"question\":\"How is the required full path represented when a Linux entry name is not valid UTF-8, and must the representation be reversible so the owner can locate the exact entry?\",\"options\":[\"A reversible escaped byte-path\",\"UTF-8 with replacement characters\",\"A raw byte field in a typed startup failure\",\"Refuse or ignore non-UTF-8 entry names\"],\"default_guess\":\"Use a reversible escaped byte-path in the startup diagnostic and retain the raw path internally.\",\"witness\":{\"initial\":\"While the kernel is stopped, an undeletable entry with a non-UTF-8 byte in its name is placed in the exchange area.\",\"events\":[\"The owner starts the kernel.\",\"Cleanup fails on that entry and constructs the required reason.\"],\"outcomes\":[\"The reason reversibly identifies the exact host pathname.\",\"The reason contains a replacement character and can identify several different paths or none exactly.\"],\"observer\":\"The owner trying to find and remove the entry\"}},{\"subject\":\"startup-failure contract between `sandbox` and `surface`\",\"kind\":\"undefined failure contract\",\"text\":\"the start stopping, with the full path of the entry,\\nwhen one cannot be removed.\",\"question\":\"Which module constructs and exposes the failed-start reason, and how does `probe_sandbox` communicate the full path and stop requirement to `surface.serve_kernel` without turning it into an unexpected internal error?\",\"options\":[\"`probe_sandbox` returns a typed startup result containing the path and failure code\",\"`probe_sandbox` raises a dedicated typed exception handled by `surface`\",\"`sandbox` writes the diagnostic and terminates startup itself\"],\"default_guess\":\"Make `probe_sandbox` return a typed failure containing a code and the exact path; `surface` renders the startup diagnostic and accepts no request.\",\"witness\":{\"initial\":\"One exchange entry cannot be removed.\",\"events\":[\"`surface.serve_kernel` calls `sandbox.probe_sandbox`.\",\"The cleanup detects the failure.\"],\"outcomes\":[\"A typed expected failure stops startup and names the entry.\",\"A generic exception is sanitized as an internal error or loses the required path.\"],\"observer\":\"The owner reading the failed-start reason\"}}]}",
+ "set_aside": []
+}

@@ -1,0 +1,112 @@
+{
+ "open_points": [
+  {
+   "subject": "exchange-area location and dependency",
+   "kind": "missing shared owner",
+   "text": "except the\ndata directory's exchange area, which is `sandbox`'s alone (A23): the store module\nleaves it out of every check and removal of its own and never opens anything in it.",
+   "question": "Who owns the exchange area's stable name or locator, and how do `store` identify the area it must exclude and `sandbox` obtain the data-directory location without either depending on a module outside its `Knows` set?",
+   "options": [
+    "A lower shared module owns a fixed exchange-area name imported by both `store` and `sandbox`",
+    "`store` exposes the exchange-area location to `sandbox`",
+    "`surface` derives the location from the installation and passes it to both modules",
+    "`sandbox` owns the name and `store` is allowed a dependency on `sandbox`"
+   ],
+   "default_guess": "Put a fixed exchange-area name in `data_provider`; pass the installation's data-directory root into both start capabilities, and let each derive the same child path.",
+   "witness": {
+    "initial": "An installation names `/srv/kernel` as its data directory, with no pre-existing exchange area.",
+    "events": [
+     "`surface` loads the installation.",
+     "`store.open_store` must know which child to omit.",
+     "`sandbox.probe_sandbox` must know which child to empty and use."
+    ],
+    "outcomes": [
+     "The implementation chooses `/srv/kernel/exchange`.",
+     "The implementation chooses `/srv/kernel/sandbox-exchange`."
+    ],
+    "observer": "The operator inspecting the data directory, and any later module or migration that must find the area."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exchange-area root lifecycle",
+   "kind": "missing root-state rule",
+   "text": "A23: the exchange area of the data directory,\nwhere every exchange directory is made, and its emptying at start, before the\nprobe — every entry removed, a link as a link and never followed, nothing\noutside the area touched — the start stopping, with the full path of the entry,\nwhen one cannot be removed.",
+   "question": "Who creates the exchange-area root, and what must startup do when that root is absent, is a regular file, is a symbolic link, or has unsafe ownership or permissions?",
+   "options": [
+    "`sandbox` creates a missing private directory and refuses every wrong-kind or unsafe existing root",
+    "Every missing or invalid root stops startup",
+    "`store` creates and validates the root before handing control to `sandbox`",
+    "An existing root of any kind is removed without following it and replaced"
+   ],
+   "default_guess": "Have `sandbox` create a missing root with owner-only permissions; refuse an existing symlink, non-directory, wrong-owner, or non-private root without following or replacing it.",
+   "witness": {
+    "initial": "The configured data directory is valid, but the exchange-area pathname is absent.",
+    "events": [
+     "The kernel reaches the exchange-area emptying step.",
+     "`sandbox.probe_sandbox` needs a directory in which to inspect and later create execution directories."
+    ],
+    "outcomes": [
+     "The kernel creates the area and starts successfully.",
+     "The kernel treats the missing required area as a failed start."
+    ],
+    "observer": "The owner starting the kernel."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 privacy obligation for the exchange area",
+   "kind": "unowned invariant",
+   "text": "the store module\nleaves it out of every check and removal of its own and never opens anything in it.",
+   "question": "Does A18's requirement that the data directory and everything in it be private apply to the exchange-area root and its contents; if so, which module checks it, given that `store` skips every check there and `sandbox` does not list the A18 privacy check among what it owns?",
+   "options": [
+    "`sandbox` enforces A18 ownership and permission checks for the exchange-area root and every entry",
+    "The exchange area is carved out of A18's per-entry privacy check, relying only on the data-directory permissions",
+    "`store` checks the exchange-area root's ownership and permissions but never opens or traverses its contents",
+    "Startup removes contents first and validates only the resulting empty root"
+   ],
+   "default_guess": "Make `sandbox` enforce owner-only ownership and permissions on the root it creates or reuses; remove leftovers without following links, then revalidate the root before the probe.",
+   "witness": {
+    "initial": "The data-directory root is private, but the empty exchange-area directory already exists with mode 0755.",
+    "events": [
+     "`store.open_store` deliberately omits the exchange area from every check.",
+     "`sandbox.probe_sandbox` finds no entry to remove and the sandbox probe succeeds."
+    ],
+    "outcomes": [
+     "Startup succeeds because A23 requires only emptying and the private parent prevents relevant access.",
+     "Startup fails because A18 says the data directory and everything in it must be private."
+    ],
+    "observer": "The owner starting the kernel."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "exchange-area cleanup failure ordering",
+   "kind": "nondeterministic failure",
+   "text": "every entry removed, a link as a link and never followed, nothing\noutside the area touched — the start stopping, with the full path of the entry,\nwhen one cannot be removed.",
+   "question": "In what deterministic traversal order are nested entries removed, does cleanup stop at the first failure or continue, and which full path is reported when several entries cannot be removed?",
+   "options": [
+    "Traverse in a specified deterministic postorder and stop at its first failure",
+    "Attempt every entry and report the lexicographically smallest full path that failed",
+    "Use filesystem enumeration order and stop at the first failure",
+    "Attempt every entry and report an aggregate bounded failure"
+   ],
+   "default_guess": "Traverse children in Unicode code-point order, directories postorder; attempt all safe removals and report the smallest full path among entries that could not be removed.",
+   "witness": {
+    "initial": "The exchange area contains removable entry `m` and entries `a` and `z` whose removals fail.",
+    "events": [
+     "The kernel starts and begins A23 cleanup.",
+     "The cleanup encounters the three entries in an implementation-chosen order."
+    ],
+    "outcomes": [
+     "It reports the full path of `a`, with `m` removed.",
+     "It reports the full path of `z`, possibly before attempting `m`."
+    ],
+    "observer": "The owner reading the failed-start reason and inspecting what remains before the next start."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"exchange-area location and dependency\",\"kind\":\"missing shared owner\",\"text\":\"except the\\ndata directory's exchange area, which is `sandbox`'s alone (A23): the store module\\nleaves it out of every check and removal of its own and never opens anything in it.\",\"question\":\"Who owns the exchange area's stable name or locator, and how do `store` identify the area it must exclude and `sandbox` obtain the data-directory location without either depending on a module outside its `Knows` set?\",\"options\":[\"A lower shared module owns a fixed exchange-area name imported by both `store` and `sandbox`\",\"`store` exposes the exchange-area location to `sandbox`\",\"`surface` derives the location from the installation and passes it to both modules\",\"`sandbox` owns the name and `store` is allowed a dependency on `sandbox`\"],\"default_guess\":\"Put a fixed exchange-area name in `data_provider`; pass the installation's data-directory root into both start capabilities, and let each derive the same child path.\",\"witness\":{\"initial\":\"An installation names `/srv/kernel` as its data directory, with no pre-existing exchange area.\",\"events\":[\"`surface` loads the installation.\",\"`store.open_store` must know which child to omit.\",\"`sandbox.probe_sandbox` must know which child to empty and use.\"],\"outcomes\":[\"The implementation chooses `/srv/kernel/exchange`.\",\"The implementation chooses `/srv/kernel/sandbox-exchange`.\"],\"observer\":\"The operator inspecting the data directory, and any later module or migration that must find the area.\"}},{\"subject\":\"exchange-area root lifecycle\",\"kind\":\"missing root-state rule\",\"text\":\"A23: the exchange area of the data directory,\\nwhere every exchange directory is made, and its emptying at start, before the\\nprobe — every entry removed, a link as a link and never followed, nothing\\noutside the area touched — the start stopping, with the full path of the entry,\\nwhen one cannot be removed.\",\"question\":\"Who creates the exchange-area root, and what must startup do when that root is absent, is a regular file, is a symbolic link, or has unsafe ownership or permissions?\",\"options\":[\"`sandbox` creates a missing private directory and refuses every wrong-kind or unsafe existing root\",\"Every missing or invalid root stops startup\",\"`store` creates and validates the root before handing control to `sandbox`\",\"An existing root of any kind is removed without following it and replaced\"],\"default_guess\":\"Have `sandbox` create a missing root with owner-only permissions; refuse an existing symlink, non-directory, wrong-owner, or non-private root without following or replacing it.\",\"witness\":{\"initial\":\"The configured data directory is valid, but the exchange-area pathname is absent.\",\"events\":[\"The kernel reaches the exchange-area emptying step.\",\"`sandbox.probe_sandbox` needs a directory in which to inspect and later create execution directories.\"],\"outcomes\":[\"The kernel creates the area and starts successfully.\",\"The kernel treats the missing required area as a failed start.\"],\"observer\":\"The owner starting the kernel.\"}},{\"subject\":\"A18 privacy obligation for the exchange area\",\"kind\":\"unowned invariant\",\"text\":\"the store module\\nleaves it out of every check and removal of its own and never opens anything in it.\",\"question\":\"Does A18's requirement that the data directory and everything in it be private apply to the exchange-area root and its contents; if so, which module checks it, given that `store` skips every check there and `sandbox` does not list the A18 privacy check among what it owns?\",\"options\":[\"`sandbox` enforces A18 ownership and permission checks for the exchange-area root and every entry\",\"The exchange area is carved out of A18's per-entry privacy check, relying only on the data-directory permissions\",\"`store` checks the exchange-area root's ownership and permissions but never opens or traverses its contents\",\"Startup removes contents first and validates only the resulting empty root\"],\"default_guess\":\"Make `sandbox` enforce owner-only ownership and permissions on the root it creates or reuses; remove leftovers without following links, then revalidate the root before the probe.\",\"witness\":{\"initial\":\"The data-directory root is private, but the empty exchange-area directory already exists with mode 0755.\",\"events\":[\"`store.open_store` deliberately omits the exchange area from every check.\",\"`sandbox.probe_sandbox` finds no entry to remove and the sandbox probe succeeds.\"],\"outcomes\":[\"Startup succeeds because A23 requires only emptying and the private parent prevents relevant access.\",\"Startup fails because A18 says the data directory and everything in it must be private.\"],\"observer\":\"The owner starting the kernel.\"}},{\"subject\":\"exchange-area cleanup failure ordering\",\"kind\":\"nondeterministic failure\",\"text\":\"every entry removed, a link as a link and never followed, nothing\\noutside the area touched — the start stopping, with the full path of the entry,\\nwhen one cannot be removed.\",\"question\":\"In what deterministic traversal order are nested entries removed, does cleanup stop at the first failure or continue, and which full path is reported when several entries cannot be removed?\",\"options\":[\"Traverse in a specified deterministic postorder and stop at its first failure\",\"Attempt every entry and report the lexicographically smallest full path that failed\",\"Use filesystem enumeration order and stop at the first failure\",\"Attempt every entry and report an aggregate bounded failure\"],\"default_guess\":\"Traverse children in Unicode code-point order, directories postorder; attempt all safe removals and report the smallest full path among entries that could not be removed.\",\"witness\":{\"initial\":\"The exchange area contains removable entry `m` and entries `a` and `z` whose removals fail.\",\"events\":[\"The kernel starts and begins A23 cleanup.\",\"The cleanup encounters the three entries in an implementation-chosen order.\"],\"outcomes\":[\"It reports the full path of `a`, with `m` removed.\",\"It reports the full path of `z`, possibly before attempting `m`.\"],\"observer\":\"The owner reading the failed-start reason and inspecting what remains before the next start.\"}}]}",
+ "set_aside": []
+}
