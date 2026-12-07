@@ -1,0 +1,84 @@
+{
+ "open_points": [
+  {
+   "unit": "A18",
+   "subject": "classification of a symbolic link occupying the exchange-area pathname",
+   "kind": "boundary ambiguity",
+   "text": "except for what is inside the exchange area, which the start removes whatever\n   it is (A23 rule 3), the area itself being private like every other entry.",
+   "question": "If the directory entry at the exchange-area pathname is itself a symbolic link, is it the protected exchange area whose contents are cleaned, a link inside that area to be unlinked, or a link outside the area that must stop the start?",
+   "options": [
+    "Refuse the start because the exchange-area pathname itself is outside, not inside, the area.",
+    "Unlink the exchange-area symlink without following it, create a private real exchange-area directory, and continue.",
+    "Treat the symlink target as the exchange area and clean it."
+   ],
+   "default_guess": "Refuse the start without following the link and name the exchange-area pathname.",
+   "witness": {
+    "initial": "The data directory is otherwise valid, but its exchange-area pathname is a symbolic link to an existing directory outside the data directory.",
+    "events": [
+     "The owner starts the kernel.",
+     "The startup code classifies the symbolic link relative to the exchange-area boundary."
+    ],
+    "outcomes": [
+     "The link is outside the exchange area, so A18 rule 2 stops the start.",
+     "The link is the exchange-area entry, so A23 rule 3 removes it as a link and startup can recreate the area and continue."
+    ],
+    "observer": "The owner sees either a failed start or a kernel accepting requests."
+   }
+  },
+  {
+   "unit": "A23",
+   "subject": "cleanup of a mounted filesystem within the exchange area",
+   "kind": "safety boundary ambiguity",
+   "text": "The next start removes everything left in the exchange area, entries of any\n   kind, before the start check of A03 rule 8, and this removal touches nothing\n   outside that area",
+   "question": "Must startup refuse without traversing a filesystem mount found below the exchange area, or may it traverse and delete the mounted filesystem's contents as paths inside the area?",
+   "options": [
+    "Never cross a mount boundary; fail the start and name the mount point as the entry that cannot safely be removed.",
+    "Traverse the mounted tree because its visible paths are inside the exchange area, then start if cleanup succeeds.",
+    "Require deployment to make such mounts impossible and specify the required result if that assumption is violated."
+   ],
+   "default_guess": "Do not cross the mount boundary; fail the start and name the mount point.",
+   "witness": {
+    "initial": "While the kernel is stopped, a directory below the exchange area is made a mount point for a filesystem whose files are also reachable outside the data directory.",
+    "events": [
+     "The owner starts the kernel.",
+     "Startup recursively cleans the exchange area."
+    ],
+    "outcomes": [
+     "Cleanup detects the mount, leaves its external contents untouched, and refuses the start.",
+     "Cleanup descends through the mount, deletes its files, and then accepts requests."
+    ],
+    "observer": "The owner sees whether startup succeeds, and the owner of the mounted filesystem sees whether its files were deleted."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A18\",\"subject\":\"classification of a symbolic link occupying the exchange-area pathname\",\"kind\":\"boundary ambiguity\",\"text\":\"except for what is inside the exchange area, which the start removes whatever\\n   it is (A23 rule 3), the area itself being private like every other entry.\",\"question\":\"If the directory entry at the exchange-area pathname is itself a symbolic link, is it the protected exchange area whose contents are cleaned, a link inside that area to be unlinked, or a link outside the area that must stop the start?\",\"options\":[\"Refuse the start because the exchange-area pathname itself is outside, not inside, the area.\",\"Unlink the exchange-area symlink without following it, create a private real exchange-area directory, and continue.\",\"Treat the symlink target as the exchange area and clean it.\"],\"default_guess\":\"Refuse the start without following the link and name the exchange-area pathname.\",\"witness\":{\"initial\":\"The data directory is otherwise valid, but its exchange-area pathname is a symbolic link to an existing directory outside the data directory.\",\"events\":[\"The owner starts the kernel.\",\"The startup code classifies the symbolic link relative to the exchange-area boundary.\"],\"outcomes\":[\"The link is outside the exchange area, so A18 rule 2 stops the start.\",\"The link is the exchange-area entry, so A23 rule 3 removes it as a link and startup can recreate the area and continue.\"],\"observer\":\"The owner sees either a failed start or a kernel accepting requests.\"}},{\"unit\":\"A23\",\"subject\":\"cleanup of a mounted filesystem within the exchange area\",\"kind\":\"safety boundary ambiguity\",\"text\":\"The next start removes everything left in the exchange area, entries of any\\n   kind, before the start check of A03 rule 8, and this removal touches nothing\\n   outside that area\",\"question\":\"Must startup refuse without traversing a filesystem mount found below the exchange area, or may it traverse and delete the mounted filesystem's contents as paths inside the area?\",\"options\":[\"Never cross a mount boundary; fail the start and name the mount point as the entry that cannot safely be removed.\",\"Traverse the mounted tree because its visible paths are inside the exchange area, then start if cleanup succeeds.\",\"Require deployment to make such mounts impossible and specify the required result if that assumption is violated.\"],\"default_guess\":\"Do not cross the mount boundary; fail the start and name the mount point.\",\"witness\":{\"initial\":\"While the kernel is stopped, a directory below the exchange area is made a mount point for a filesystem whose files are also reachable outside the data directory.\",\"events\":[\"The owner starts the kernel.\",\"Startup recursively cleans the exchange area.\"],\"outcomes\":[\"Cleanup detects the mount, leaves its external contents untouched, and refuses the start.\",\"Cleanup descends through the mount, deletes its files, and then accepts requests.\"],\"observer\":\"The owner sees whether startup succeeds, and the owner of the mounted filesystem sees whether its files were deleted.\"}},{\"unit\":\"A18\",\"subject\":\"Required tests for the symlink refusal invariant\",\"kind\":\"invariant test scope\",\"text\":\"A symbolic link in the value area stops the start; one placed there after\\n   the start makes the store call that meets it fail with nothing written.\\n   [witness: verification:kernel_a18_symlink_in_data_dir_refused]\",\"question\":\"What must the Required tests show for the full invariant `symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused`, beyond the value-area example—particularly links in the database, run-spool, and other non-exchange paths, both at startup and when encountered later?\",\"options\":[\"State that the test must demonstrate refusal for every non-exchange region and for both startup and later encounters.\",\"State a general boundary property that covers every path below the data directory except descendants of the exchange area.\",\"Narrow the formal invariant to the value area, leaving other locations outside its guarantee.\"],\"default_guess\":\"Require a boundary-wide property covering every path inside the data directory except descendants of the exchange area, at startup and when encountered later.\",\"witness\":{\"initial\":\"An implementation checks the value area as the listed test requires but does not reject a symbolic link in the run spool.\",\"events\":[\"Factory checks run `verification:kernel_a18_symlink_in_data_dir_refused` with a value-area link.\",\"The owner starts the same implementation with a link in the run spool.\"],\"outcomes\":[\"The listed Required test is treated as sufficient and passes, although the implementation accepts the spool link contrary to the formal invariant.\",\"The invariant's full scope is required to be shown, so the implementation fails verification before release.\"],\"observer\":\"The factory reviewer sees pass versus failure, and the owner may see the kernel accept an invalid data directory.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "A18",
+   "subject": "Required tests for the symlink refusal invariant",
+   "kind": "invariant test scope",
+   "text": "A symbolic link in the value area stops the start; one placed there after\n   the start makes the store call that meets it fail with nothing written.\n   [witness: verification:kernel_a18_symlink_in_data_dir_refused]",
+   "question": "What must the Required tests show for the full invariant `symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused`, beyond the value-area example—particularly links in the database, run-spool, and other non-exchange paths, both at startup and when encountered later?",
+   "options": [
+    "State that the test must demonstrate refusal for every non-exchange region and for both startup and later encounters.",
+    "State a general boundary property that covers every path below the data directory except descendants of the exchange area.",
+    "Narrow the formal invariant to the value area, leaving other locations outside its guarantee."
+   ],
+   "default_guess": "Require a boundary-wide property covering every path inside the data directory except descendants of the exchange area, at startup and when encountered later.",
+   "witness": {
+    "initial": "An implementation checks the value area as the listed test requires but does not reject a symbolic link in the run spool.",
+    "events": [
+     "Factory checks run `verification:kernel_a18_symlink_in_data_dir_refused` with a value-area link.",
+     "The owner starts the same implementation with a link in the run spool."
+    ],
+    "outcomes": [
+     "The listed Required test is treated as sufficient and passes, although the implementation accepts the spool link contrary to the formal invariant.",
+     "The invariant's full scope is required to be shown, so the implementation fails verification before release."
+    ],
+    "observer": "The factory reviewer sees pass versus failure, and the owner may see the kernel accept an invalid data directory."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
