@@ -1,0 +1,259 @@
+{
+ "open_points": [
+  {
+   "subject": "A23 startup cleanup versus A18 single-process exclusion",
+   "kind": "precedence",
+   "text": "The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area",
+   "question": "Must a starting process acquire A18's exclusive data-directory lock and establish that no kernel is using the store before it examines or removes exchange directories?",
+   "options": [
+    "Acquire the exclusive lock first; a competing start refuses without touching the exchange area",
+    "Clean the exchange area before trying the lock",
+    "Allow cleanup and lock acquisition to overlap while somehow protecting directories of active executions"
+   ],
+   "default_guess": "Acquire the exclusive lock first and make a competing start leave every exchange directory untouched.",
+   "witness": {
+    "initial": "Kernel A holds the data-directory lock and has an execution in progress with an exchange directory.",
+    "events": [
+     "Kernel B attempts to start on the same data directory.",
+     "Kernel B reaches exchange cleanup before or after attempting the exclusive lock."
+    ],
+    "outcomes": [
+     "Kernel B first fails to acquire the lock, refuses to start, and leaves Kernel A's active exchange directory untouched.",
+     "Kernel B removes Kernel A's exchange directory and only afterward refuses because the lock is held."
+    ],
+    "observer": "Kernel A's execution and the operator starting Kernel B"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 cleanup of several undeletable exchange directories",
+   "kind": "failure_selection",
+   "text": "when one cannot be removed the kernel does not start, and the reason of its failed start names that directory",
+   "question": "If two or more leftover exchange directories cannot be removed, which directory or directories must the failed-start reason name?",
+   "options": [
+    "Name every directory that could not be removed",
+    "Name the first directory in a specified deterministic order",
+    "Name any one directory encountered by the cleanup"
+   ],
+   "default_guess": "Inspect in a deterministic name order and name the first directory that cannot be removed.",
+   "witness": {
+    "initial": "The stopped kernel's exchange area contains two leftover directories, both undeletable.",
+    "events": [
+     "The next kernel start attempts the required cleanup.",
+     "Cleanup encounters the two failures in an implementation-dependent traversal order."
+    ],
+    "outcomes": [
+     "The failed-start reason names the first directory in lexical order.",
+     "The failed-start reason names whichever directory the filesystem returns first."
+    ],
+    "observer": "The operator reading the failed-start reason"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 symlink refusal versus A23 removal of a leftover tree",
+   "kind": "precedence",
+   "text": "a link found at start stops the start",
+   "question": "If a removable leftover exchange directory contains a symbolic link, must the start fail because the link was found, or may startup unlink the link without following it, remove the leftover directory, and continue?",
+   "options": [
+    "Any symbolic link anywhere in the leftover exchange tree stops the start",
+    "A symbolic link inside a tree scheduled for deletion may be unlinked without following it and does not by itself stop the start",
+    "The tree is removed, but the start still fails because a link was encountered"
+   ],
+   "default_guess": "Any symbolic link found in the data directory at startup stops the start, even inside a leftover exchange directory.",
+   "witness": {
+    "initial": "The kernel is stopped and a leftover exchange directory contains an otherwise harmless symbolic link.",
+    "events": [
+     "The next start inspects and cleans the exchange area."
+    ],
+    "outcomes": [
+     "A18 is applied first: startup stops because it found the link.",
+     "A23 cleanup is applied first: the link is unlinked without being followed, the directory is removed, and startup succeeds."
+    ],
+    "observer": "The operator and clients waiting for the kernel to accept requests"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 handling of a symlink introduced in the exchange area after startup",
+   "kind": "refusal_scope",
+   "text": "a link found at start stops the start, and one found later makes that store call fail with nothing written",
+   "question": "What required outcome applies when the sandbox or exchange cleanup, rather than a store call, encounters a symbolic link introduced into an exchange directory after startup?",
+   "options": [
+    "Fail the affected execution with nothing read or written through the link",
+    "Stop the kernel after returning an internal error",
+    "Treat every exchange filesystem action as part of the store call and fail that call",
+    "Permit safe unlinking of the link without following it"
+   ],
+   "default_guess": "Fail the affected execution without following the link or publishing any result, then remove the exchange directory if that can be done safely.",
+   "witness": {
+    "initial": "The kernel is accepting requests and an execution has an exchange directory.",
+    "events": [
+     "An actor with access as the kernel's OS user replaces an exchange entry with a symbolic link.",
+     "The sandbox or its cleanup encounters the link; no store call is currently opening that entry."
+    ],
+    "outcomes": [
+     "The execution is refused or failed without following the link.",
+     "The link rule is applied only to store calls, leaving the sandbox path with no specified outcome."
+    ],
+    "observer": "The run caller and the operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "INV-A23-1 under modification of the exchange area while the kernel runs",
+   "kind": "invariant_scope",
+   "text": "while the kernel accepts requests, its exchange area holds only the exchange directories of executions in progress",
+   "question": "Does this invariant assume that nothing else acting as the kernel's OS user modifies the exchange area, or must the kernel detect and respond to a foreign directory, file, or link created there while requests are accepted?",
+   "options": [
+    "State an environmental exclusivity assumption for the exchange area",
+    "Detect an unexpected entry and stop accepting requests",
+    "Detect and remove an unexpected entry when safe",
+    "Define such external modification as outside admissible histories"
+   ],
+   "default_guess": "Make exclusive kernel ownership of the exchange area an explicit admissibility assumption and still refuse or stop if an unexpected entry is detected.",
+   "witness": {
+    "initial": "The kernel is accepting requests and has no execution in progress.",
+    "events": [
+     "The host or another program running as the same OS user creates a directory in the exchange area.",
+     "A client sends another request."
+    ],
+    "outcomes": [
+     "The kernel continues accepting requests while the invariant is false.",
+     "The kernel detects the foreign entry and stops or refuses further service."
+    ],
+    "observer": "The client and host operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "INV-A23-1 Required tests",
+   "kind": "invariant_test_gap",
+   "text": "When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.",
+   "question": "What Required tests item shows the remaining clause of INV-A23-1: that while requests are accepted the exchange area contains only directories of executions currently in progress, including removal after an ordinary execution completes and the required response to an unexpected live entry?",
+   "options": [
+    "Extend this item with an ordinary-completion and live-area inspection case",
+    "Add a separate Required tests item for the live exchange-area clause",
+    "Narrow the invariant to only the killed-process and successful-start properties already tested"
+   ],
+   "default_guess": "Add a separate test covering creation during execution, removal before completion is reported, and absence of non-current entries while the surface remains open.",
+   "unit": "?"
+  },
+  {
+   "subject": "A18 symlink invariant after adding the exchange area",
+   "kind": "invariant_test_gap",
+   "text": "A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.",
+   "question": "Now that the exchange area is inside the data directory, what Required tests item shows `symlink_inside(data_directory) -> refused` for a link in the exchange area, including a link encountered by sandbox cleanup rather than by a store call?",
+   "options": [
+    "Extend A18 test 4 to every data-directory area, including exchange",
+    "Add an A23 test specifically for startup and live exchange-area links",
+    "Narrow the formal invariant so it covers only paths opened by the store module"
+   ],
+   "default_guess": "Add an A23 exchange-area symlink test and retain the data-directory-wide invariant.",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 process-lifetime guarantee",
+   "kind": "later_mechanism",
+   "text": "no process of that execution's environment is left running once the kernel process has ended",
+   "question": "Which mechanism guarantees this even when the kernel is terminated abruptly or killed with an uncatchable signal?",
+   "decision_owner": "deploy",
+   "options": [
+    "Run each environment in a service-manager or cgroup scope that is killed independently when the kernel disappears",
+    "Use a sandbox supervisor that owns and reaps the environment and has a parent-death guarantee",
+    "Use operating-system parent-death and process-group facilities directly from generated sandbox code"
+   ],
+   "consequences": [
+    "A deployment-level scope can cover descendants and abrupt kernel death, but the deployment must prove its lifecycle coupling",
+    "A supervisor centralizes cleanup, but it must itself survive or be managed strongly enough to enforce the guarantee",
+    "Direct primitives reduce components but are platform-specific and must close fork, exec, and race cases"
+   ],
+   "requirement": "no process of that execution's environment is left running once the kernel process has ended",
+   "default_guess": "Use a deployment-managed process or cgroup scope with a sandbox supervisor, and verify that the scope is killed when the kernel disappears.",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 exchange-area and directory layout",
+   "kind": "later_mechanism",
+   "text": "only inside the exchange area of the data directory, where every exchange directory is made",
+   "question": "What concrete path, naming scheme, and ownership convention will generation use for the exchange area and its per-execution directories?",
+   "decision_owner": "generation",
+   "options": [
+    "A fixed private subdirectory and names derived from non-secret execution identifiers",
+    "A fixed private subdirectory with randomly minted directory names recorded only for the active execution",
+    "A generated backend-private layout not exposed as a contract"
+   ],
+   "consequences": [
+    "Derived names simplify diagnosis but can expose identifiers in filesystem names",
+    "Random names reduce meaningful filesystem metadata but require reliable association with active executions",
+    "A backend-private layout preserves flexibility but makes operational diagnosis and failed-start naming less direct"
+   ],
+   "requirement": "only inside the exchange area of the data directory, where every exchange directory is made",
+   "default_guess": "Use one fixed private exchange subdirectory and randomly minted per-execution names associated with active executions in memory or durable execution state.",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 safe bounded cleanup",
+   "kind": "later_mechanism",
+   "text": "The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area",
+   "question": "Which generated cleanup procedure proves that recursive removal cannot escape the exchange area through renamed path components, mount points, or symbolic links?",
+   "decision_owner": "generation",
+   "options": [
+    "Descriptor-relative traversal with no-follow operations and verified directory identities",
+    "Validated absolute paths followed by a conventional recursive remover",
+    "One separately mounted exchange filesystem that is cleared or recreated as a unit"
+   ],
+   "consequences": [
+    "Descriptor-relative traversal best preserves the boundary under path races but is more platform-specific",
+    "Path validation is simpler but is unsafe unless race resistance is established",
+    "A separate mount gives a strong boundary but adds deployment requirements and mount-specific failure modes"
+   ],
+   "requirement": "The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area",
+   "default_guess": "Use descriptor-relative, no-follow traversal rooted at an already opened exchange-area directory.",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 failed-start reason contract",
+   "kind": "later_contract",
+   "text": "the reason of its failed start names that directory",
+   "question": "In what result field and representation must the failed-start reason identify the directory?",
+   "decision_owner": "state5",
+   "options": [
+    "An exchange-area-relative directory name",
+    "A structured exchange-directory identifier",
+    "The full filesystem path"
+   ],
+   "consequences": [
+    "A relative name is actionable without exposing the data-directory path",
+    "A structured identifier is stable across layout changes but requires an identifier-to-path operational mapping",
+    "A full path is easiest for an operator to locate but exposes installation layout"
+   ],
+   "requirement": "the reason of its failed start names that directory",
+   "default_guess": "Return a structured failure code with the exchange-area-relative directory name.",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 Required tests execution method",
+   "kind": "later_test_mechanism",
+   "text": "When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.",
+   "question": "How will the checks create a descendant process, kill the kernel, prove the descendant is gone, make one exchange directory reliably undeletable, and prove that an outside sentinel was not removed?",
+   "decision_owner": "factory_checks",
+   "options": [
+    "A privileged integration check using real process and filesystem permissions",
+    "A platform-specific deployment check plus an unprivileged filesystem integration check",
+    "A deterministic fault-injection backend combined with one real end-to-end containment check"
+   ],
+   "consequences": [
+    "A privileged integration check is closest to production but may be slow and environment-sensitive",
+    "Split checks isolate concerns but require evidence that their composition covers the accepted guarantee",
+    "Fault injection is deterministic, while the additional real check is still needed to establish operating-system behavior"
+   ],
+   "requirement": "When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.",
+   "default_guess": "Use deterministic cleanup fault injection for result branches and a real deployment-level containment test for abrupt kernel death.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A23 startup cleanup versus A18 single-process exclusion\",\"kind\":\"precedence\",\"text\":\"The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area\",\"question\":\"Must a starting process acquire A18's exclusive data-directory lock and establish that no kernel is using the store before it examines or removes exchange directories?\",\"options\":[\"Acquire the exclusive lock first; a competing start refuses without touching the exchange area\",\"Clean the exchange area before trying the lock\",\"Allow cleanup and lock acquisition to overlap while somehow protecting directories of active executions\"],\"default_guess\":\"Acquire the exclusive lock first and make a competing start leave every exchange directory untouched.\",\"witness\":{\"initial\":\"Kernel A holds the data-directory lock and has an execution in progress with an exchange directory.\",\"events\":[\"Kernel B attempts to start on the same data directory.\",\"Kernel B reaches exchange cleanup before or after attempting the exclusive lock.\"],\"outcomes\":[\"Kernel B first fails to acquire the lock, refuses to start, and leaves Kernel A's active exchange directory untouched.\",\"Kernel B removes Kernel A's exchange directory and only afterward refuses because the lock is held.\"],\"observer\":\"Kernel A's execution and the operator starting Kernel B\"}},{\"subject\":\"A23 cleanup of several undeletable exchange directories\",\"kind\":\"failure_selection\",\"text\":\"when one cannot be removed the kernel does not start, and the reason of its failed start names that directory\",\"question\":\"If two or more leftover exchange directories cannot be removed, which directory or directories must the failed-start reason name?\",\"options\":[\"Name every directory that could not be removed\",\"Name the first directory in a specified deterministic order\",\"Name any one directory encountered by the cleanup\"],\"default_guess\":\"Inspect in a deterministic name order and name the first directory that cannot be removed.\",\"witness\":{\"initial\":\"The stopped kernel's exchange area contains two leftover directories, both undeletable.\",\"events\":[\"The next kernel start attempts the required cleanup.\",\"Cleanup encounters the two failures in an implementation-dependent traversal order.\"],\"outcomes\":[\"The failed-start reason names the first directory in lexical order.\",\"The failed-start reason names whichever directory the filesystem returns first.\"],\"observer\":\"The operator reading the failed-start reason\"}},{\"subject\":\"A18 symlink refusal versus A23 removal of a leftover tree\",\"kind\":\"precedence\",\"text\":\"a link found at start stops the start\",\"question\":\"If a removable leftover exchange directory contains a symbolic link, must the start fail because the link was found, or may startup unlink the link without following it, remove the leftover directory, and continue?\",\"options\":[\"Any symbolic link anywhere in the leftover exchange tree stops the start\",\"A symbolic link inside a tree scheduled for deletion may be unlinked without following it and does not by itself stop the start\",\"The tree is removed, but the start still fails because a link was encountered\"],\"default_guess\":\"Any symbolic link found in the data directory at startup stops the start, even inside a leftover exchange directory.\",\"witness\":{\"initial\":\"The kernel is stopped and a leftover exchange directory contains an otherwise harmless symbolic link.\",\"events\":[\"The next start inspects and cleans the exchange area.\"],\"outcomes\":[\"A18 is applied first: startup stops because it found the link.\",\"A23 cleanup is applied first: the link is unlinked without being followed, the directory is removed, and startup succeeds.\"],\"observer\":\"The operator and clients waiting for the kernel to accept requests\"}},{\"subject\":\"A18 handling of a symlink introduced in the exchange area after startup\",\"kind\":\"refusal_scope\",\"text\":\"a link found at start stops the start, and one found later makes that store call fail with nothing written\",\"question\":\"What required outcome applies when the sandbox or exchange cleanup, rather than a store call, encounters a symbolic link introduced into an exchange directory after startup?\",\"options\":[\"Fail the affected execution with nothing read or written through the link\",\"Stop the kernel after returning an internal error\",\"Treat every exchange filesystem action as part of the store call and fail that call\",\"Permit safe unlinking of the link without following it\"],\"default_guess\":\"Fail the affected execution without following the link or publishing any result, then remove the exchange directory if that can be done safely.\",\"witness\":{\"initial\":\"The kernel is accepting requests and an execution has an exchange directory.\",\"events\":[\"An actor with access as the kernel's OS user replaces an exchange entry with a symbolic link.\",\"The sandbox or its cleanup encounters the link; no store call is currently opening that entry.\"],\"outcomes\":[\"The execution is refused or failed without following the link.\",\"The link rule is applied only to store calls, leaving the sandbox path with no specified outcome.\"],\"observer\":\"The run caller and the operator\"}},{\"subject\":\"INV-A23-1 under modification of the exchange area while the kernel runs\",\"kind\":\"invariant_scope\",\"text\":\"while the kernel accepts requests, its exchange area holds only the exchange directories of executions in progress\",\"question\":\"Does this invariant assume that nothing else acting as the kernel's OS user modifies the exchange area, or must the kernel detect and respond to a foreign directory, file, or link created there while requests are accepted?\",\"options\":[\"State an environmental exclusivity assumption for the exchange area\",\"Detect an unexpected entry and stop accepting requests\",\"Detect and remove an unexpected entry when safe\",\"Define such external modification as outside admissible histories\"],\"default_guess\":\"Make exclusive kernel ownership of the exchange area an explicit admissibility assumption and still refuse or stop if an unexpected entry is detected.\",\"witness\":{\"initial\":\"The kernel is accepting requests and has no execution in progress.\",\"events\":[\"The host or another program running as the same OS user creates a directory in the exchange area.\",\"A client sends another request.\"],\"outcomes\":[\"The kernel continues accepting requests while the invariant is false.\",\"The kernel detects the foreign entry and stops or refuses further service.\"],\"observer\":\"The client and host operator\"}},{\"subject\":\"INV-A23-1 Required tests\",\"kind\":\"invariant_test_gap\",\"text\":\"When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.\",\"question\":\"What Required tests item shows the remaining clause of INV-A23-1: that while requests are accepted the exchange area contains only directories of executions currently in progress, including removal after an ordinary execution completes and the required response to an unexpected live entry?\",\"options\":[\"Extend this item with an ordinary-completion and live-area inspection case\",\"Add a separate Required tests item for the live exchange-area clause\",\"Narrow the invariant to only the killed-process and successful-start properties already tested\"],\"default_guess\":\"Add a separate test covering creation during execution, removal before completion is reported, and absence of non-current entries while the surface remains open.\"},{\"subject\":\"A18 symlink invariant after adding the exchange area\",\"kind\":\"invariant_test_gap\",\"text\":\"A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.\",\"question\":\"Now that the exchange area is inside the data directory, what Required tests item shows `symlink_inside(data_directory) -> refused` for a link in the exchange area, including a link encountered by sandbox cleanup rather than by a store call?\",\"options\":[\"Extend A18 test 4 to every data-directory area, including exchange\",\"Add an A23 test specifically for startup and live exchange-area links\",\"Narrow the formal invariant so it covers only paths opened by the store module\"],\"default_guess\":\"Add an A23 exchange-area symlink test and retain the data-directory-wide invariant.\"},{\"subject\":\"A23 process-lifetime guarantee\",\"kind\":\"later_mechanism\",\"text\":\"no process of that execution's environment is left running once the kernel process has ended\",\"question\":\"Which mechanism guarantees this even when the kernel is terminated abruptly or killed with an uncatchable signal?\",\"decision_owner\":\"deploy\",\"options\":[\"Run each environment in a service-manager or cgroup scope that is killed independently when the kernel disappears\",\"Use a sandbox supervisor that owns and reaps the environment and has a parent-death guarantee\",\"Use operating-system parent-death and process-group facilities directly from generated sandbox code\"],\"consequences\":[\"A deployment-level scope can cover descendants and abrupt kernel death, but the deployment must prove its lifecycle coupling\",\"A supervisor centralizes cleanup, but it must itself survive or be managed strongly enough to enforce the guarantee\",\"Direct primitives reduce components but are platform-specific and must close fork, exec, and race cases\"],\"requirement\":\"no process of that execution's environment is left running once the kernel process has ended\",\"default_guess\":\"Use a deployment-managed process or cgroup scope with a sandbox supervisor, and verify that the scope is killed when the kernel disappears.\"},{\"subject\":\"A23 exchange-area and directory layout\",\"kind\":\"later_mechanism\",\"text\":\"only inside the exchange area of the data directory, where every exchange directory is made\",\"question\":\"What concrete path, naming scheme, and ownership convention will generation use for the exchange area and its per-execution directories?\",\"decision_owner\":\"generation\",\"options\":[\"A fixed private subdirectory and names derived from non-secret execution identifiers\",\"A fixed private subdirectory with randomly minted directory names recorded only for the active execution\",\"A generated backend-private layout not exposed as a contract\"],\"consequences\":[\"Derived names simplify diagnosis but can expose identifiers in filesystem names\",\"Random names reduce meaningful filesystem metadata but require reliable association with active executions\",\"A backend-private layout preserves flexibility but makes operational diagnosis and failed-start naming less direct\"],\"requirement\":\"only inside the exchange area of the data directory, where every exchange directory is made\",\"default_guess\":\"Use one fixed private exchange subdirectory and randomly minted per-execution names associated with active executions in memory or durable execution state.\"},{\"subject\":\"A23 safe bounded cleanup\",\"kind\":\"later_mechanism\",\"text\":\"The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area\",\"question\":\"Which generated cleanup procedure proves that recursive removal cannot escape the exchange area through renamed path components, mount points, or symbolic links?\",\"decision_owner\":\"generation\",\"options\":[\"Descriptor-relative traversal with no-follow operations and verified directory identities\",\"Validated absolute paths followed by a conventional recursive remover\",\"One separately mounted exchange filesystem that is cleared or recreated as a unit\"],\"consequences\":[\"Descriptor-relative traversal best preserves the boundary under path races but is more platform-specific\",\"Path validation is simpler but is unsafe unless race resistance is established\",\"A separate mount gives a strong boundary but adds deployment requirements and mount-specific failure modes\"],\"requirement\":\"The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area\",\"default_guess\":\"Use descriptor-relative, no-follow traversal rooted at an already opened exchange-area directory.\"},{\"subject\":\"A23 failed-start reason contract\",\"kind\":\"later_contract\",\"text\":\"the reason of its failed start names that directory\",\"question\":\"In what result field and representation must the failed-start reason identify the directory?\",\"decision_owner\":\"state5\",\"options\":[\"An exchange-area-relative directory name\",\"A structured exchange-directory identifier\",\"The full filesystem path\"],\"consequences\":[\"A relative name is actionable without exposing the data-directory path\",\"A structured identifier is stable across layout changes but requires an identifier-to-path operational mapping\",\"A full path is easiest for an operator to locate but exposes installation layout\"],\"requirement\":\"the reason of its failed start names that directory\",\"default_guess\":\"Return a structured failure code with the exchange-area-relative directory name.\"},{\"subject\":\"A23 Required tests execution method\",\"kind\":\"later_test_mechanism\",\"text\":\"When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.\",\"question\":\"How will the checks create a descendant process, kill the kernel, prove the descendant is gone, make one exchange directory reliably undeletable, and prove that an outside sentinel was not removed?\",\"decision_owner\":\"factory_checks\",\"options\":[\"A privileged integration check using real process and filesystem permissions\",\"A platform-specific deployment check plus an unprivileged filesystem integration check\",\"A deterministic fault-injection backend combined with one real end-to-end containment check\"],\"consequences\":[\"A privileged integration check is closest to production but may be slow and environment-sensitive\",\"Split checks isolate concerns but require evidence that their composition covers the accepted guarantee\",\"Fault injection is deterministic, while the additional real check is still needed to establish operating-system behavior\"],\"requirement\":\"When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.\",\"default_guess\":\"Use deterministic cleanup fault injection for result branches and a real deployment-level containment test for abrupt kernel death.\"}]}",
+ "set_aside": []
+}

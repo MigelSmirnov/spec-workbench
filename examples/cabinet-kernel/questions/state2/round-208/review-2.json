@@ -1,0 +1,171 @@
+{
+ "open_points": [
+  {
+   "subject": "A23 exchange-area initialization",
+   "kind": "missing_start_result",
+   "text": "the exchange area of the data directory, where every exchange directory is made",
+   "question": "What must a start do when the data directory is otherwise valid but the exchange area is absent or is not a directory?",
+   "options": [
+    "Create the missing exchange area securely, but refuse a wrong-kind existing entry",
+    "Refuse whenever the exchange area is absent or has the wrong kind",
+    "Recreate an absent or wrong-kind entry after removing the existing entry"
+   ],
+   "default_guess": "Create it when absent; refuse without altering it when an existing entry has the wrong kind.",
+   "witness": {
+    "initial": "The data directory is private, contains the database, value area and spool, but has no exchange-area entry.",
+    "events": [
+     "The owner starts the kernel."
+    ],
+    "outcomes": [
+     "The kernel creates the exchange area and starts accepting requests.",
+     "The kernel refuses to start because the required exchange area is absent."
+    ],
+    "observer": "The owner starting the kernel"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "INV-A23-1 under entries introduced while running",
+   "kind": "missing_runtime_outcome",
+   "text": "while the kernel accepts requests, its exchange area holds only the exchange directories of executions in progress",
+   "question": "If an entry that is not the directory of an execution in progress appears in the exchange area after startup, what required outcome restores or preserves this invariant?",
+   "options": [
+    "Stop accepting requests and stop the kernel with a stated failure",
+    "Remove the unexpected entry without following links and continue",
+    "Refuse only the operation that encounters it while the kernel otherwise continues"
+   ],
+   "default_guess": "Stop accepting requests and stop the kernel; do not silently delete an entry whose ownership is unknown.",
+   "witness": {
+    "initial": "The kernel is accepting requests and no execution is in progress.",
+    "events": [
+     "A process running as the kernel's user creates a regular file or unrelated directory in the exchange area.",
+     "A client sends the next request."
+    ],
+    "outcomes": [
+     "The kernel stops or refuses further service because the exchange-area invariant was broken.",
+     "The kernel removes the entry or merely refuses one operation and continues accepting requests."
+    ],
+    "observer": "The client and the owner inspecting the data directory"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 failed-start reason with several leftovers",
+   "kind": "undecided_failure_selection",
+   "text": "when one cannot be removed the kernel does not start, and the reason of its failed start names that directory",
+   "question": "When two or more leftover exchange directories cannot be removed, which directory or directories must the failed-start reason name?",
+   "options": [
+    "Name every unremovable directory in a deterministic order",
+    "Name the first directory in a specified deterministic order",
+    "Name any one unremovable directory"
+   ],
+   "default_guess": "Name every unremovable directory in deterministic pathname order.",
+   "witness": {
+    "initial": "Two leftover exchange directories are both unremovable.",
+    "events": [
+     "The owner starts the kernel.",
+     "Startup attempts exchange-area cleanup."
+    ],
+    "outcomes": [
+     "The failure names both directories.",
+     "The failure names only one directory, with the selected directory depending on traversal order."
+    ],
+    "observer": "The owner reading the failed-start reason"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A23 cleanup failure and A14 startup recovery",
+   "kind": "ambiguous_failed_start_effects",
+   "text": "The next start removes every exchange directory left in that area before the start check of A03 rule 8; when one cannot be removed the kernel does not start",
+   "question": "On an attempted start that fails because a leftover exchange directory cannot be removed, must A14 rule 5 already have changed in-flight attempts, derived runs and advanced running runs, or must the store remain untouched by recovery?",
+   "options": [
+    "Exchange cleanup is a prerequisite; failed cleanup leaves A14 recovery unapplied",
+    "Perform derivation and status repair but do not advance runs before exchange cleanup succeeds",
+    "Perform all A14 recovery and advancement even though the start ultimately fails"
+   ],
+   "default_guess": "Treat exchange cleanup as a prerequisite and leave recovery unapplied when it fails.",
+   "witness": {
+    "initial": "The store contains an in_flight EffectAttempt and a running run, and the exchange area contains an unremovable leftover directory.",
+    "events": [
+     "The owner attempts to start the kernel.",
+     "The start fails on exchange cleanup.",
+     "The owner later fixes the directory and starts the kernel again."
+    ],
+    "outcomes": [
+     "Before the successful start, the EffectAttempt is still in_flight and the run has not been advanced.",
+     "The failed start already changed the EffectAttempt to unknown, repaired records, or advanced the run."
+    ],
+    "observer": "The owner inspecting the run and its records after the failed start"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "INV-A23-1 Required tests",
+   "kind": "incomplete_invariant_test",
+   "text": "INV-A23-1: When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.",
+   "question": "What Required tests item must show the invariant's runtime clause that, while requests are accepted, every exchange directory belongs to an execution still in progress, including removal after ordinary execution completion and the response to an unexpected entry introduced after startup?",
+   "options": [
+    "Extend this item with ordinary-completion and runtime-unexpected-entry histories",
+    "Add a separate Required tests item for the runtime exclusivity clause"
+   ],
+   "default_guess": "Add a separate Required tests item covering ordinary cleanup and an unexpected runtime entry.",
+   "unit": "?"
+  },
+  {
+   "subject": "A18 symlink invariant after adding the exchange area",
+   "kind": "incomplete_invariant_test",
+   "text": "A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.",
+   "question": "What must the Required tests show for a symbolic link in or below the newly added exchange area, given the formal invariant `symlink_inside(data_directory) -> refused` and startup's recursive removal of exchange directories?",
+   "options": [
+    "Add exchange-area cases at startup and after startup, showing no target outside the data directory is touched",
+    "Generalize the test from the value area to representative entries in every data-directory area"
+   ],
+   "default_guess": "Add explicit exchange-area startup and runtime cases, including a link whose target is outside the data directory.",
+   "unit": "?"
+  },
+  {
+   "subject": "A23 failed-start directory identifier",
+   "kind": "later_contract_choice",
+   "text": "the reason of its failed start names that directory",
+   "question": "In the failed-start result contract, how is the offending directory identified?",
+   "options": [
+    "An absolute filesystem path",
+    "A path relative to the data directory",
+    "Only the exchange-directory child name or opaque identifier"
+   ],
+   "default_guess": "Use a path relative to the data directory.",
+   "decision_owner": "State 5",
+   "consequences": [
+    "An absolute path is immediately actionable but exposes host layout and is less portable.",
+    "A relative path is unambiguous within the installation without exposing the data-directory prefix.",
+    "A child name or opaque identifier minimizes disclosure but requires separate context to locate the entry."
+   ],
+   "requirement": "when one cannot be removed the kernel does not start, and the reason of its failed start names that directory.",
+   "unit": "?"
+  },
+  {
+   "subject": "exchange-area filesystem name",
+   "kind": "later_layout_choice",
+   "text": "the run spool, one subdirectory per run, and the exchange area, where every exchange directory of the sandbox is made",
+   "question": "What concrete child name and value path does generated code use for the exchange area?",
+   "options": [
+    "A fixed imported provider constant naming a child of the data directory",
+    "A new installation setting represented through the settings model",
+    "A fixed generated implementation-private child name"
+   ],
+   "default_guess": "Use a fixed imported provider constant naming a direct child of the data directory.",
+   "decision_owner": "generation",
+   "consequences": [
+    "A provider constant gives the layout value one explicit home and keeps it consistent across modules.",
+    "A new installation setting makes the layout deploy-configurable but expands the configuration model and validation obligations.",
+    "An implementation-private literal avoids configuration but lets separate generated modules silently choose different names unless generation centralizes it."
+   ],
+   "requirement": "only inside the exchange area of the data directory, where every exchange directory is made.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A23 exchange-area initialization\",\"kind\":\"missing_start_result\",\"text\":\"the exchange area of the data directory, where every exchange directory is made\",\"question\":\"What must a start do when the data directory is otherwise valid but the exchange area is absent or is not a directory?\",\"options\":[\"Create the missing exchange area securely, but refuse a wrong-kind existing entry\",\"Refuse whenever the exchange area is absent or has the wrong kind\",\"Recreate an absent or wrong-kind entry after removing the existing entry\"],\"default_guess\":\"Create it when absent; refuse without altering it when an existing entry has the wrong kind.\",\"witness\":{\"initial\":\"The data directory is private, contains the database, value area and spool, but has no exchange-area entry.\",\"events\":[\"The owner starts the kernel.\"],\"outcomes\":[\"The kernel creates the exchange area and starts accepting requests.\",\"The kernel refuses to start because the required exchange area is absent.\"],\"observer\":\"The owner starting the kernel\"}},{\"subject\":\"INV-A23-1 under entries introduced while running\",\"kind\":\"missing_runtime_outcome\",\"text\":\"while the kernel accepts requests, its exchange area holds only the exchange directories of executions in progress\",\"question\":\"If an entry that is not the directory of an execution in progress appears in the exchange area after startup, what required outcome restores or preserves this invariant?\",\"options\":[\"Stop accepting requests and stop the kernel with a stated failure\",\"Remove the unexpected entry without following links and continue\",\"Refuse only the operation that encounters it while the kernel otherwise continues\"],\"default_guess\":\"Stop accepting requests and stop the kernel; do not silently delete an entry whose ownership is unknown.\",\"witness\":{\"initial\":\"The kernel is accepting requests and no execution is in progress.\",\"events\":[\"A process running as the kernel's user creates a regular file or unrelated directory in the exchange area.\",\"A client sends the next request.\"],\"outcomes\":[\"The kernel stops or refuses further service because the exchange-area invariant was broken.\",\"The kernel removes the entry or merely refuses one operation and continues accepting requests.\"],\"observer\":\"The client and the owner inspecting the data directory\"}},{\"subject\":\"A23 failed-start reason with several leftovers\",\"kind\":\"undecided_failure_selection\",\"text\":\"when one cannot be removed the kernel does not start, and the reason of its failed start names that directory\",\"question\":\"When two or more leftover exchange directories cannot be removed, which directory or directories must the failed-start reason name?\",\"options\":[\"Name every unremovable directory in a deterministic order\",\"Name the first directory in a specified deterministic order\",\"Name any one unremovable directory\"],\"default_guess\":\"Name every unremovable directory in deterministic pathname order.\",\"witness\":{\"initial\":\"Two leftover exchange directories are both unremovable.\",\"events\":[\"The owner starts the kernel.\",\"Startup attempts exchange-area cleanup.\"],\"outcomes\":[\"The failure names both directories.\",\"The failure names only one directory, with the selected directory depending on traversal order.\"],\"observer\":\"The owner reading the failed-start reason\"}},{\"subject\":\"A23 cleanup failure and A14 startup recovery\",\"kind\":\"ambiguous_failed_start_effects\",\"text\":\"The next start removes every exchange directory left in that area before the start check of A03 rule 8; when one cannot be removed the kernel does not start\",\"question\":\"On an attempted start that fails because a leftover exchange directory cannot be removed, must A14 rule 5 already have changed in-flight attempts, derived runs and advanced running runs, or must the store remain untouched by recovery?\",\"options\":[\"Exchange cleanup is a prerequisite; failed cleanup leaves A14 recovery unapplied\",\"Perform derivation and status repair but do not advance runs before exchange cleanup succeeds\",\"Perform all A14 recovery and advancement even though the start ultimately fails\"],\"default_guess\":\"Treat exchange cleanup as a prerequisite and leave recovery unapplied when it fails.\",\"witness\":{\"initial\":\"The store contains an in_flight EffectAttempt and a running run, and the exchange area contains an unremovable leftover directory.\",\"events\":[\"The owner attempts to start the kernel.\",\"The start fails on exchange cleanup.\",\"The owner later fixes the directory and starts the kernel again.\"],\"outcomes\":[\"Before the successful start, the EffectAttempt is still in_flight and the run has not been advanced.\",\"The failed start already changed the EffectAttempt to unknown, repaired records, or advanced the run.\"],\"observer\":\"The owner inspecting the run and its records after the failed start\"}},{\"subject\":\"INV-A23-1 Required tests\",\"kind\":\"incomplete_invariant_test\",\"text\":\"INV-A23-1: When the kernel process is killed during an execution, no process of that environment remains; an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests, and nothing outside the exchange area is removed; an exchange directory there that the kernel cannot remove makes the start fail with a reason naming it, and no request is accepted.\",\"question\":\"What Required tests item must show the invariant's runtime clause that, while requests are accepted, every exchange directory belongs to an execution still in progress, including removal after ordinary execution completion and the response to an unexpected entry introduced after startup?\",\"options\":[\"Extend this item with ordinary-completion and runtime-unexpected-entry histories\",\"Add a separate Required tests item for the runtime exclusivity clause\"],\"default_guess\":\"Add a separate Required tests item covering ordinary cleanup and an unexpected runtime entry.\"},{\"subject\":\"A18 symlink invariant after adding the exchange area\",\"kind\":\"incomplete_invariant_test\",\"text\":\"A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.\",\"question\":\"What must the Required tests show for a symbolic link in or below the newly added exchange area, given the formal invariant `symlink_inside(data_directory) -> refused` and startup's recursive removal of exchange directories?\",\"options\":[\"Add exchange-area cases at startup and after startup, showing no target outside the data directory is touched\",\"Generalize the test from the value area to representative entries in every data-directory area\"],\"default_guess\":\"Add explicit exchange-area startup and runtime cases, including a link whose target is outside the data directory.\"},{\"subject\":\"A23 failed-start directory identifier\",\"kind\":\"later_contract_choice\",\"text\":\"the reason of its failed start names that directory\",\"question\":\"In the failed-start result contract, how is the offending directory identified?\",\"options\":[\"An absolute filesystem path\",\"A path relative to the data directory\",\"Only the exchange-directory child name or opaque identifier\"],\"default_guess\":\"Use a path relative to the data directory.\",\"decision_owner\":\"State 5\",\"consequences\":[\"An absolute path is immediately actionable but exposes host layout and is less portable.\",\"A relative path is unambiguous within the installation without exposing the data-directory prefix.\",\"A child name or opaque identifier minimizes disclosure but requires separate context to locate the entry.\"],\"requirement\":\"when one cannot be removed the kernel does not start, and the reason of its failed start names that directory.\"},{\"subject\":\"exchange-area filesystem name\",\"kind\":\"later_layout_choice\",\"text\":\"the run spool, one subdirectory per run, and the exchange area, where every exchange directory of the sandbox is made\",\"question\":\"What concrete child name and value path does generated code use for the exchange area?\",\"options\":[\"A fixed imported provider constant naming a child of the data directory\",\"A new installation setting represented through the settings model\",\"A fixed generated implementation-private child name\"],\"default_guess\":\"Use a fixed imported provider constant naming a direct child of the data directory.\",\"decision_owner\":\"generation\",\"consequences\":[\"A provider constant gives the layout value one explicit home and keeps it consistent across modules.\",\"A new installation setting makes the layout deploy-configurable but expands the configuration model and validation obligations.\",\"An implementation-private literal avoids configuration but lets separate generated modules silently choose different names unless generation centralizes it.\"],\"requirement\":\"only inside the exchange area of the data directory, where every exchange directory is made.\"}]}",
+ "set_aside": []
+}

@@ -1,0 +1,295 @@
+{
+ "open_points": [
+  {
+   "unit": "A14",
+   "subject": "ordering of exchange cleanup and startup run recovery",
+   "kind": "required_precedence",
+   "text": "On start, before the surface accepts a request, the kernel turns every `in_flight` EffectAttempt into `unknown` (A11 rule 4) and then derives every run that has not ended — `running`, `awaiting_approval` or `pending` — again from its records, oldest first in store order, rewriting a stored status or waiting point that lags them (a decided approval, a resolved attempt, an outcome whose run change was lost), and advances, as the kernel actor, every run that derivation leaves `running`",
+   "question": "Must A23's removal of leftover exchange directories finish before A14 recovery can advance a running run and create a new exchange directory, or must cleanup distinguish the directories present at startup from directories created by recovery?",
+   "options": [
+    "Complete all A23 cleanup before any A14 recovery execution starts.",
+    "Allow recovery first but delete only a snapshot of directories known to be leftovers.",
+    "Allow cleanup and recovery without an explicit ordering rule."
+   ],
+   "default_guess": "Complete A23 cleanup before advancing any recovered run.",
+   "witness": {
+    "initial": "A crash leaves a running function record state and its old exchange directory.",
+    "events": [
+     "The kernel starts.",
+     "A14 recovery decides that the function must execute again and creates an exchange directory.",
+     "A23 startup cleanup removes exchange directories."
+    ],
+    "outcomes": [
+     "Cleanup runs first, removes only the old directory, and the recovered execution proceeds in its new directory.",
+     "Recovery runs first and cleanup can remove the directory being used by the new execution."
+    ],
+    "observer": "The recovered run and its caller see success versus a failed or corrupted execution."
+   }
+  },
+  {
+   "unit": "A23",
+   "subject": "unexpected non-directory entries in the exchange area",
+   "kind": "startup_outcome",
+   "text": "The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area; when one cannot be removed the kernel does not start, and the reason of its failed start names that directory.",
+   "question": "What must startup do when the exchange area contains an entry that is not an exchange directory, such as a regular file or socket?",
+   "options": [
+    "Refuse startup and name the unexpected entry.",
+    "Remove every entry contained in the exchange area.",
+    "Ignore non-directory entries and start."
+   ],
+   "default_guess": "Refuse startup and name the unexpected entry, because ignoring it would leave the formal invariant false.",
+   "witness": {
+    "initial": "While the kernel is stopped, a regular file is placed directly in the exchange area.",
+    "events": [
+     "The operator starts the kernel.",
+     "Startup enumerates the exchange area."
+    ],
+    "outcomes": [
+     "Startup refuses because the unexpected entry cannot be classified as a leftover exchange directory.",
+     "Startup ignores the file and accepts requests with a non-execution entry still in the exchange area."
+    ],
+    "observer": "The operator sees the startup result, and inspection of the data directory reveals whether the file remains."
+   }
+  },
+  {
+   "unit": "A18",
+   "subject": "absent exchange area on a new or upgraded data directory",
+   "kind": "startup_outcome",
+   "text": "the run spool, one subdirectory per run, and the exchange area, where every exchange directory of the sandbox is made (A23).",
+   "question": "If the data directory is otherwise valid but has no exchange area, must startup create it or refuse to start?",
+   "options": [
+    "Create the exchange area with the required protection and continue.",
+    "Refuse startup because the required data-directory structure is incomplete."
+   ],
+   "default_guess": "Create it securely, including when opening an installation created before A23.",
+   "witness": {
+    "initial": "An existing valid installation predates A23 and has no exchange-area subdirectory.",
+    "events": [
+     "The installation is upgraded.",
+     "The operator starts the new kernel."
+    ],
+    "outcomes": [
+     "The kernel creates the exchange area and starts.",
+     "The kernel refuses because the exchange area is absent."
+    ],
+    "observer": "The operator sees whether the upgraded installation starts without manual migration."
+   }
+  },
+  {
+   "unit": "A18",
+   "subject": "privacy condition for the exchange area and its contents",
+   "kind": "refusal_boundary",
+   "text": "The directory and everything in it are private to the kernel's user; the kernel refuses to start otherwise.",
+   "question": "What observable ownership and access conditions count as “private to the kernel's user,” especially for exchange directories that may contain function inputs?",
+   "options": [
+    "Require ownership by the kernel user and no group or other permission bits.",
+    "Require that no other principal has effective access, including through ACLs, regardless of the exact mode bits.",
+    "Use a platform-specific private-directory check whose acceptance boundary is declared elsewhere."
+   ],
+   "default_guess": "Require kernel-user ownership and no effective access for any other principal, including ACL access.",
+   "witness": {
+    "initial": "The exchange area is owned by the kernel user with mode 0700, but an ACL grants another user read access.",
+    "events": [
+     "The operator starts the kernel.",
+     "Startup evaluates whether the data directory is private."
+    ],
+    "outcomes": [
+     "Startup refuses because another principal has effective access.",
+     "Startup accepts because the ordinary Unix mode bits are private."
+    ],
+    "observer": "The operator sees the startup result, and the ACL-authorized user can distinguish whether function inputs become readable."
+   }
+  },
+  {
+   "unit": "A23",
+   "subject": "runtime portion of INV-A23-1",
+   "kind": "invariant_test_gap",
+   "text": "an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests",
+   "question": "What Required tests item shows the invariant's additional claim that, while requests are accepted, the exchange area contains only directories of executions currently in progress?",
+   "options": [
+    "Test that completed executions leave no exchange directory while the same kernel continues serving.",
+    "Test that an unexpected directory appearing during service is removed or causes a defined refusal.",
+    "Narrow the invariant to the startup property that the existing test actually demonstrates."
+   ],
+   "default_guess": "Test both completion cleanup and the absence of non-execution directories while the kernel remains available.",
+   "witness": {
+    "initial": "Startup cleanup passes and the surface accepts requests.",
+    "events": [
+     "An execution creates an exchange directory and completes.",
+     "The kernel continues accepting requests."
+    ],
+    "outcomes": [
+     "The directory is removed at completion, so the runtime invariant holds.",
+     "The directory remains until the next start, while the stated startup test still passes."
+    ],
+    "observer": "A filesystem inspection and the next execution see whether stale input-bearing data remains."
+   }
+  },
+  {
+   "unit": "A23",
+   "subject": "timing of environment-process termination after kernel death",
+   "kind": "safety_timing",
+   "text": "no process of that execution's environment is left running once the kernel process has ended",
+   "question": "Does this require there to be no observable interval after kernel termination in which an environment process remains, or is eventual termination allowed; if eventual termination is allowed, what bound and time source define it?",
+   "options": [
+    "No environment process may be observable after kernel termination is observed.",
+    "Environment processes may remain for a fixed bounded grace interval.",
+    "Eventual unbounded cleanup is sufficient."
+   ],
+   "default_guess": "Require that no environment process is observable after kernel termination is observed.",
+   "witness": {
+    "initial": "An execution has a live environment child when the kernel is forcibly terminated.",
+    "events": [
+     "The kernel process exits.",
+     "An observer immediately checks the child and checks again later."
+    ],
+    "outcomes": [
+     "The child is already gone at the first observation.",
+     "The child survives briefly and is reaped later."
+    ],
+    "observer": "The host operator and any resource or security monitor see the difference."
+   }
+  },
+  {
+   "unit": "A23",
+   "subject": "filesystem name and layout of exchange directories",
+   "kind": "later_layer_choice",
+   "text": "the exchange area, where every exchange directory of the sandbox is made",
+   "question": "What concrete subdirectory name and per-execution layout should generated code use for the exchange area?",
+   "decision_owner": "generation",
+   "options": [
+    "Use a fixed visible subdirectory such as `exchange` with one child per execution.",
+    "Use a fixed hidden subdirectory such as `.exchange` with one child per execution.",
+    "Use another deterministic internal layout that remains wholly below the data directory."
+   ],
+   "consequences": [
+    "The name becomes visible to operators, backups and upgrades and must remain stable for later releases.",
+    "A hidden name reduces casual exposure but still becomes persistent filesystem compatibility surface.",
+    "A more complex layout can reduce collisions but increases migration and inspection complexity."
+   ],
+   "requirement": "the exchange area, where every exchange directory of the sandbox is made",
+   "default_guess": "Use one fixed, documented subdirectory with unguessable per-execution child names."
+  },
+  {
+   "unit": "A23",
+   "subject": "representation of the failed-start reason that names an exchange directory",
+   "kind": "later_layer_choice",
+   "text": "the reason of its failed start names that directory.",
+   "question": "How must the startup failure identify the directory to callers?",
+   "decision_owner": "State 5",
+   "options": [
+    "Return its path relative to the data directory.",
+    "Return its absolute filesystem path.",
+    "Return an opaque exchange-directory identifier that maps to the path in operator diagnostics."
+   ],
+   "consequences": [
+    "A relative path identifies the target without exposing the installation's absolute location.",
+    "An absolute path is easiest for an operator to locate but may disclose host layout through the surface.",
+    "An opaque identifier limits disclosure but requires a separate operator-visible mapping."
+   ],
+   "requirement": "the reason of its failed start names that directory.",
+   "default_guess": "Return a data-directory-relative path in the failure reason."
+  },
+  {
+   "unit": "A23",
+   "subject": "forced-termination case used to verify process cleanup",
+   "kind": "later_layer_choice",
+   "text": "When the kernel process is killed during an execution, no process of that environment remains",
+   "question": "Which termination cases must the witness check use to demonstrate this guarantee?",
+   "decision_owner": "factory_checks",
+   "options": [
+    "Use an uncatchable forced termination while environment processes are live.",
+    "Use an ordinary termination signal that permits kernel cleanup.",
+    "Exercise both graceful and uncatchable termination."
+   ],
+   "consequences": [
+    "Uncatchable termination tests the strongest reading and requires an external lifetime mechanism.",
+    "Graceful termination can pass through an in-process cleanup handler and does not prove behavior after abrupt death.",
+    "Both cases give broader evidence but make the check more platform-dependent."
+   ],
+   "requirement": "When the kernel process is killed during an execution, no process of that environment remains",
+   "default_guess": "Use an uncatchable forced termination while at least one environment child is confirmed live."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A18\",\"subject\":\"startup handling of a symlink inside a leftover exchange directory\",\"kind\":\"refusal_precedence\",\"text\":\"Every file of the directory is opened without following symbolic links; a link found at start stops the start, and one found later makes that store call fail with nothing written.\",\"question\":\"If startup cleanup finds a symbolic link inside a removable leftover exchange directory, must startup refuse because a link was found, or may it safely remove the exchange directory and continue?\",\"options\":[\"Refuse startup whenever cleanup encounters the link.\",\"Remove the exchange directory without following the link and continue if removal succeeds.\"],\"default_guess\":\"Refuse startup because A18 states an unconditional start-time refusal.\",\"witness\":{\"initial\":\"The stopped kernel's exchange area contains one leftover exchange directory with a symbolic link inside it; removing the directory without following the link would succeed.\",\"events\":[\"The operator starts the kernel.\",\"Startup cleanup encounters the symbolic link while processing the leftover exchange directory.\"],\"outcomes\":[\"Startup stops because a link was found at start.\",\"Startup safely removes the leftover directory and accepts requests.\"],\"observer\":\"The operator sees whether startup succeeds.\"}},{\"unit\":\"A14\",\"subject\":\"ordering of exchange cleanup and startup run recovery\",\"kind\":\"required_precedence\",\"text\":\"On start, before the surface accepts a request, the kernel turns every `in_flight` EffectAttempt into `unknown` (A11 rule 4) and then derives every run that has not ended — `running`, `awaiting_approval` or `pending` — again from its records, oldest first in store order, rewriting a stored status or waiting point that lags them (a decided approval, a resolved attempt, an outcome whose run change was lost), and advances, as the kernel actor, every run that derivation leaves `running`\",\"question\":\"Must A23's removal of leftover exchange directories finish before A14 recovery can advance a running run and create a new exchange directory, or must cleanup distinguish the directories present at startup from directories created by recovery?\",\"options\":[\"Complete all A23 cleanup before any A14 recovery execution starts.\",\"Allow recovery first but delete only a snapshot of directories known to be leftovers.\",\"Allow cleanup and recovery without an explicit ordering rule.\"],\"default_guess\":\"Complete A23 cleanup before advancing any recovered run.\",\"witness\":{\"initial\":\"A crash leaves a running function record state and its old exchange directory.\",\"events\":[\"The kernel starts.\",\"A14 recovery decides that the function must execute again and creates an exchange directory.\",\"A23 startup cleanup removes exchange directories.\"],\"outcomes\":[\"Cleanup runs first, removes only the old directory, and the recovered execution proceeds in its new directory.\",\"Recovery runs first and cleanup can remove the directory being used by the new execution.\"],\"observer\":\"The recovered run and its caller see success versus a failed or corrupted execution.\"}},{\"unit\":\"A23\",\"subject\":\"unexpected non-directory entries in the exchange area\",\"kind\":\"startup_outcome\",\"text\":\"The next start removes every exchange directory left in that area before the start check of A03 rule 8, and removes nothing outside that area; when one cannot be removed the kernel does not start, and the reason of its failed start names that directory.\",\"question\":\"What must startup do when the exchange area contains an entry that is not an exchange directory, such as a regular file or socket?\",\"options\":[\"Refuse startup and name the unexpected entry.\",\"Remove every entry contained in the exchange area.\",\"Ignore non-directory entries and start.\"],\"default_guess\":\"Refuse startup and name the unexpected entry, because ignoring it would leave the formal invariant false.\",\"witness\":{\"initial\":\"While the kernel is stopped, a regular file is placed directly in the exchange area.\",\"events\":[\"The operator starts the kernel.\",\"Startup enumerates the exchange area.\"],\"outcomes\":[\"Startup refuses because the unexpected entry cannot be classified as a leftover exchange directory.\",\"Startup ignores the file and accepts requests with a non-execution entry still in the exchange area.\"],\"observer\":\"The operator sees the startup result, and inspection of the data directory reveals whether the file remains.\"}},{\"unit\":\"A18\",\"subject\":\"absent exchange area on a new or upgraded data directory\",\"kind\":\"startup_outcome\",\"text\":\"the run spool, one subdirectory per run, and the exchange area, where every exchange directory of the sandbox is made (A23).\",\"question\":\"If the data directory is otherwise valid but has no exchange area, must startup create it or refuse to start?\",\"options\":[\"Create the exchange area with the required protection and continue.\",\"Refuse startup because the required data-directory structure is incomplete.\"],\"default_guess\":\"Create it securely, including when opening an installation created before A23.\",\"witness\":{\"initial\":\"An existing valid installation predates A23 and has no exchange-area subdirectory.\",\"events\":[\"The installation is upgraded.\",\"The operator starts the new kernel.\"],\"outcomes\":[\"The kernel creates the exchange area and starts.\",\"The kernel refuses because the exchange area is absent.\"],\"observer\":\"The operator sees whether the upgraded installation starts without manual migration.\"}},{\"unit\":\"A18\",\"subject\":\"privacy condition for the exchange area and its contents\",\"kind\":\"refusal_boundary\",\"text\":\"The directory and everything in it are private to the kernel's user; the kernel refuses to start otherwise.\",\"question\":\"What observable ownership and access conditions count as “private to the kernel's user,” especially for exchange directories that may contain function inputs?\",\"options\":[\"Require ownership by the kernel user and no group or other permission bits.\",\"Require that no other principal has effective access, including through ACLs, regardless of the exact mode bits.\",\"Use a platform-specific private-directory check whose acceptance boundary is declared elsewhere.\"],\"default_guess\":\"Require kernel-user ownership and no effective access for any other principal, including ACL access.\",\"witness\":{\"initial\":\"The exchange area is owned by the kernel user with mode 0700, but an ACL grants another user read access.\",\"events\":[\"The operator starts the kernel.\",\"Startup evaluates whether the data directory is private.\"],\"outcomes\":[\"Startup refuses because another principal has effective access.\",\"Startup accepts because the ordinary Unix mode bits are private.\"],\"observer\":\"The operator sees the startup result, and the ACL-authorized user can distinguish whether function inputs become readable.\"}},{\"unit\":\"A18\",\"subject\":\"scope of processes_on(data_directory) after the exchange area was added\",\"kind\":\"invariant_ambiguity\",\"text\":\"processes_on(data_directory) <= 1\",\"question\":\"Does `processes_on(data_directory)` count only kernel processes that own the store, or every process using any part of the data directory, including sandbox processes using exchange directories?\",\"options\":[\"Count only kernel processes associated with the same data directory.\",\"Count every process accessing any path below the data directory.\",\"Replace the invariant with an explicitly defined kernel-process predicate.\"],\"default_guess\":\"Count only kernel processes and rewrite the invariant to say so.\",\"witness\":{\"initial\":\"One kernel is running a function whose isolated environment contains more than one permitted process and uses an exchange directory below the data directory.\",\"events\":[\"The function starts a permitted child process.\",\"The kernel and sandbox processes simultaneously use their respective resources.\"],\"outcomes\":[\"The invariant holds because only one kernel process is counted.\",\"The invariant fails because multiple processes are using paths below the data directory.\"],\"observer\":\"The invariant check and implementers of the sandbox and store see different admissibility results.\"}},{\"unit\":\"A18\",\"subject\":\"required test for symlinks in the newly added exchange area\",\"kind\":\"invariant_test_gap\",\"text\":\"A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.\",\"question\":\"What Required tests item must show the required behavior for a symbolic link in the exchange area, now that the formal invariant covers every symlink inside the data directory?\",\"options\":[\"Extend this test to cover a startup symlink in a leftover exchange directory.\",\"Add a separate exchange-area symlink test that also resolves its precedence with A23 cleanup.\",\"Narrow the formal invariant so it intentionally applies only to store-managed areas.\"],\"default_guess\":\"Add a separate exchange-area startup test after deciding whether cleanup or symlink refusal takes precedence.\",\"witness\":{\"initial\":\"The value-area symlink test passes, but a leftover exchange directory contains a symlink.\",\"events\":[\"The invariant suite runs only the stated value-area case.\",\"The kernel starts against the exchange-area case.\"],\"outcomes\":[\"The implementation refuses the exchange-area symlink, satisfying the broad invariant.\",\"The implementation removes or follows it differently while all stated A18 tests still pass.\"],\"observer\":\"The invariant suite misses behavior visible to the operator and filesystem owner.\"}},{\"unit\":\"A23\",\"subject\":\"runtime portion of INV-A23-1\",\"kind\":\"invariant_test_gap\",\"text\":\"an exchange directory placed in the exchange area while the kernel is stopped is gone once the kernel accepts requests\",\"question\":\"What Required tests item shows the invariant's additional claim that, while requests are accepted, the exchange area contains only directories of executions currently in progress?\",\"options\":[\"Test that completed executions leave no exchange directory while the same kernel continues serving.\",\"Test that an unexpected directory appearing during service is removed or causes a defined refusal.\",\"Narrow the invariant to the startup property that the existing test actually demonstrates.\"],\"default_guess\":\"Test both completion cleanup and the absence of non-execution directories while the kernel remains available.\",\"witness\":{\"initial\":\"Startup cleanup passes and the surface accepts requests.\",\"events\":[\"An execution creates an exchange directory and completes.\",\"The kernel continues accepting requests.\"],\"outcomes\":[\"The directory is removed at completion, so the runtime invariant holds.\",\"The directory remains until the next start, while the stated startup test still passes.\"],\"observer\":\"A filesystem inspection and the next execution see whether stale input-bearing data remains.\"}},{\"unit\":\"A23\",\"subject\":\"timing of environment-process termination after kernel death\",\"kind\":\"safety_timing\",\"text\":\"no process of that execution's environment is left running once the kernel process has ended\",\"question\":\"Does this require there to be no observable interval after kernel termination in which an environment process remains, or is eventual termination allowed; if eventual termination is allowed, what bound and time source define it?\",\"options\":[\"No environment process may be observable after kernel termination is observed.\",\"Environment processes may remain for a fixed bounded grace interval.\",\"Eventual unbounded cleanup is sufficient.\"],\"default_guess\":\"Require that no environment process is observable after kernel termination is observed.\",\"witness\":{\"initial\":\"An execution has a live environment child when the kernel is forcibly terminated.\",\"events\":[\"The kernel process exits.\",\"An observer immediately checks the child and checks again later.\"],\"outcomes\":[\"The child is already gone at the first observation.\",\"The child survives briefly and is reaped later.\"],\"observer\":\"The host operator and any resource or security monitor see the difference.\"}},{\"unit\":\"A23\",\"subject\":\"filesystem name and layout of exchange directories\",\"kind\":\"later_layer_choice\",\"text\":\"the exchange area, where every exchange directory of the sandbox is made\",\"question\":\"What concrete subdirectory name and per-execution layout should generated code use for the exchange area?\",\"decision_owner\":\"generation\",\"options\":[\"Use a fixed visible subdirectory such as `exchange` with one child per execution.\",\"Use a fixed hidden subdirectory such as `.exchange` with one child per execution.\",\"Use another deterministic internal layout that remains wholly below the data directory.\"],\"consequences\":[\"The name becomes visible to operators, backups and upgrades and must remain stable for later releases.\",\"A hidden name reduces casual exposure but still becomes persistent filesystem compatibility surface.\",\"A more complex layout can reduce collisions but increases migration and inspection complexity.\"],\"requirement\":\"the exchange area, where every exchange directory of the sandbox is made\",\"default_guess\":\"Use one fixed, documented subdirectory with unguessable per-execution child names.\"},{\"unit\":\"A23\",\"subject\":\"representation of the failed-start reason that names an exchange directory\",\"kind\":\"later_layer_choice\",\"text\":\"the reason of its failed start names that directory.\",\"question\":\"How must the startup failure identify the directory to callers?\",\"decision_owner\":\"State 5\",\"options\":[\"Return its path relative to the data directory.\",\"Return its absolute filesystem path.\",\"Return an opaque exchange-directory identifier that maps to the path in operator diagnostics.\"],\"consequences\":[\"A relative path identifies the target without exposing the installation's absolute location.\",\"An absolute path is easiest for an operator to locate but may disclose host layout through the surface.\",\"An opaque identifier limits disclosure but requires a separate operator-visible mapping.\"],\"requirement\":\"the reason of its failed start names that directory.\",\"default_guess\":\"Return a data-directory-relative path in the failure reason.\"},{\"unit\":\"A23\",\"subject\":\"forced-termination case used to verify process cleanup\",\"kind\":\"later_layer_choice\",\"text\":\"When the kernel process is killed during an execution, no process of that environment remains\",\"question\":\"Which termination cases must the witness check use to demonstrate this guarantee?\",\"decision_owner\":\"factory_checks\",\"options\":[\"Use an uncatchable forced termination while environment processes are live.\",\"Use an ordinary termination signal that permits kernel cleanup.\",\"Exercise both graceful and uncatchable termination.\"],\"consequences\":[\"Uncatchable termination tests the strongest reading and requires an external lifetime mechanism.\",\"Graceful termination can pass through an in-process cleanup handler and does not prove behavior after abrupt death.\",\"Both cases give broader evidence but make the check more platform-dependent.\"],\"requirement\":\"When the kernel process is killed during an execution, no process of that environment remains\",\"default_guess\":\"Use an uncatchable forced termination while at least one environment child is confirmed live.\"}]}",
+ "set_aside": [
+  {
+   "unit": "A18",
+   "subject": "startup handling of a symlink inside a leftover exchange directory",
+   "kind": "refusal_precedence",
+   "text": "Every file of the directory is opened without following symbolic links; a link found at start stops the start, and one found later makes that store call fail with nothing written.",
+   "question": "If startup cleanup finds a symbolic link inside a removable leftover exchange directory, must startup refuse because a link was found, or may it safely remove the exchange directory and continue?",
+   "options": [
+    "Refuse startup whenever cleanup encounters the link.",
+    "Remove the exchange directory without following the link and continue if removal succeeds."
+   ],
+   "default_guess": "Refuse startup because A18 states an unconditional start-time refusal.",
+   "witness": {
+    "initial": "The stopped kernel's exchange area contains one leftover exchange directory with a symbolic link inside it; removing the directory without following the link would succeed.",
+    "events": [
+     "The operator starts the kernel.",
+     "Startup cleanup encounters the symbolic link while processing the leftover exchange directory."
+    ],
+    "outcomes": [
+     "Startup stops because a link was found at start.",
+     "Startup safely removes the leftover directory and accepts requests."
+    ],
+    "observer": "The operator sees whether startup succeeds."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A18",
+   "subject": "scope of processes_on(data_directory) after the exchange area was added",
+   "kind": "invariant_ambiguity",
+   "text": "processes_on(data_directory) <= 1",
+   "question": "Does `processes_on(data_directory)` count only kernel processes that own the store, or every process using any part of the data directory, including sandbox processes using exchange directories?",
+   "options": [
+    "Count only kernel processes associated with the same data directory.",
+    "Count every process accessing any path below the data directory.",
+    "Replace the invariant with an explicitly defined kernel-process predicate."
+   ],
+   "default_guess": "Count only kernel processes and rewrite the invariant to say so.",
+   "witness": {
+    "initial": "One kernel is running a function whose isolated environment contains more than one permitted process and uses an exchange directory below the data directory.",
+    "events": [
+     "The function starts a permitted child process.",
+     "The kernel and sandbox processes simultaneously use their respective resources."
+    ],
+    "outcomes": [
+     "The invariant holds because only one kernel process is counted.",
+     "The invariant fails because multiple processes are using paths below the data directory."
+    ],
+    "observer": "The invariant check and implementers of the sandbox and store see different admissibility results."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A18",
+   "subject": "required test for symlinks in the newly added exchange area",
+   "kind": "invariant_test_gap",
+   "text": "A symbolic link in the value area stops the start; one placed there after the start makes the store call that meets it fail with nothing written.",
+   "question": "What Required tests item must show the required behavior for a symbolic link in the exchange area, now that the formal invariant covers every symlink inside the data directory?",
+   "options": [
+    "Extend this test to cover a startup symlink in a leftover exchange directory.",
+    "Add a separate exchange-area symlink test that also resolves its precedence with A23 cleanup.",
+    "Narrow the formal invariant so it intentionally applies only to store-managed areas."
+   ],
+   "default_guess": "Add a separate exchange-area startup test after deciding whether cleanup or symlink refusal takes precedence.",
+   "witness": {
+    "initial": "The value-area symlink test passes, but a leftover exchange directory contains a symlink.",
+    "events": [
+     "The invariant suite runs only the stated value-area case.",
+     "The kernel starts against the exchange-area case."
+    ],
+    "outcomes": [
+     "The implementation refuses the exchange-area symlink, satisfying the broad invariant.",
+     "The implementation removes or follows it differently while all stated A18 tests still pass."
+    ],
+    "observer": "The invariant suite misses behavior visible to the operator and filesystem owner."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
