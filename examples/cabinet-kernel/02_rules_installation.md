@@ -264,7 +264,9 @@ concurrent connections.
    content-addressed area of value bytes and file fixtures named by digest,
    the run spool, one subdirectory per run, and the exchange area, where every
    exchange directory of the sandbox is made (A23). The directory and everything in it
-   are private to the kernel's user; the kernel refuses to start otherwise. Every
+   are private to the kernel's user; the kernel refuses to start otherwise —
+   except for what is inside the exchange area, which the start removes whatever
+   it is (A23 rule 3), the area itself being private like every other entry. Every
    file of the directory is opened without following symbolic links; a link
    found at start outside the exchange area stops the start, and one found later makes that store call
    fail with nothing written.
