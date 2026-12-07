@@ -1,6 +1,6 @@
 # State 3 — Cabinet Kernel module responsibilities
 
-Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A22. A module
+Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A23. A module
 owns one hidden mechanism and has one reason to change; its public surface is
 smaller than what it hides. Each accepted decision has one primary owner, the
 module that holds the decision's central mechanism, and consumers. Ownership is
@@ -34,10 +34,13 @@ is the one mapping;
 | A19 | `clock` | `sandbox`, `service_invoker`, `functions`, `effects`, `runs`, `bindings`, `flows` |
 | A20 | `data_provider` | `canonical_values`, `functions`, `sandbox`, `sandbox_runner`, `service_invoker`, `store`, `runs`, `run_values`, `surface`, `installation`, `bindings`, `store_spool` |
 | A22 | `surface` | — |
+| A23 | `sandbox` | `store`, `surface` |
 
 The kernel is one process with one writer (K-17), so modules are not services:
 they are the parts of one program, and only the store module — `store` and its
-two companions below — touches the database and the data directory. `store` holds the connection and the transaction and decides
+two companions below — touches the database and the data directory, except the
+data directory's exchange area, which is `sandbox`'s alone (A23): the store module
+leaves it out of every check and removal of its own and never opens anything in it. `store` holds the connection and the transaction and decides
 which record goes into which row; the row statements themselves are executed by
 `store_persistence`, its companion, which only `store` calls, over that
 connection (below). The run spool's files are written, read and removed by
@@ -292,7 +295,8 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
 - **Start.** `surface.serve_kernel` runs the start in this order:
   `installation.load_installation`; `bindings.check_installed_instances`;
   `store.open_store`, which takes the lock,
-  checks links and removes temporary files; `sandbox.probe_sandbox`;
+  checks links and removes temporary files; `sandbox.probe_sandbox`, which
+  first removes everything left in the exchange area (A23);
   `effects.recover_in_flight_attempts`; `runs.recover_running_runs`, which first
   names to `store.remove_run_spool` every ended run that no longer keeps its
   spool (A14 rule 4), then derives again every run not ended — `running`,
@@ -810,7 +814,11 @@ the command line `sandbox_runner` gives; the wall deadline and the output
 count kept from outside, the closed outcome order, the bounded
 `failure_detail`, confirmed cleanup, reporting an execution whose cleanup
 cannot be confirmed as `crashed` with `cleanup_failed` (above, "Unconfirmed
-cleanup"), and the start probe. What happens inside the environment is
+cleanup"), and the start probe. A23: the exchange area of the data directory,
+where every exchange directory is made, and its emptying at start, before the
+probe — every entry removed, a link as a link and never followed, nothing
+outside the area touched — the start stopping, with the full path of the entry,
+when one cannot be removed. What happens inside the environment is
 `sandbox_runner`'s (above, "The runner").
 
 ### Knows
@@ -826,7 +834,7 @@ records before `surface` stops; the runner's text, traps or limits.
 
 ### Hides
 
-Namespaces and mounts, the exchange directory, descriptor inheritance, the
+Namespaces and mounts, the exchange area and its directories, descriptor inheritance, the
 wall deadline and the kill through a pidfd, process reaping.
 
 ### Candidate public capabilities
@@ -1222,9 +1230,9 @@ the stop of an unconfirmed cleanup, after that module has written its record
 `personal_data` value or file only as digest and class, and a classified
 `failure_detail` only as length and class (A07 rules 4 and 5). The order of
 process start, every step required, as "Start" above lists it: installation,
-the installed instances, store, sandbox probe, `in_flight` recovery, run
-recovery, and only then the first request (A03 rule 8, A09 rule 1, A14 rule 5,
-A18).
+the installed instances, store, the exchange area's emptying and the sandbox
+probe, `in_flight` recovery, run recovery, and only then the first request
+(A03 rule 8, A09 rule 1, A14 rule 5, A18, A23).
 
 ### Knows
 
