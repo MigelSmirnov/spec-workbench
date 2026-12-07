@@ -303,7 +303,7 @@ concurrent connections.
 ```text
 processes_on(data_directory) <= 1
 store_change -> one_call AND one_transaction IN store_module
-file_published -> complete AND digest_verified AND never_overwritten
+file_published -> complete AND digest_verified AND (named_by_a_record -> never_overwritten)
 symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused
 ```
 

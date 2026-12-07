@@ -136,8 +136,8 @@ worker.
    `outcome_unknown` record the owner resolved concludes as A11 rule 3 says —
    succeeded, or failed with `applied_outputs_unknown` — and one not yet resolved
    waits. Readiness, rule 5 and this rule use that conclusion. A waiting element
-   can still execute, so M19's "no node can run any more" holds only when
-   nothing waits: when nothing can
+   can execute again once its wait ends (an approval, a resolution, a resume),
+   so M19's "no node can run any more" holds only when nothing waits: when nothing can
    execute and nothing waits, the run ends: `succeeded` when every node concluded
    succeeded or `skipped_by_guard`; otherwise `failed`.
    Run outputs (M19) hold only produced values. A run that rests returns the
@@ -458,7 +458,7 @@ spool, files only as fixtures beyond a run.
 ### Formal invariants
 
 ```text
-concluded_attempt | skip | upstream_failed -> exactly_one_node_execution
+(concluded_attempt AND record_stored) | skip | upstream_failed -> exactly_one_node_execution
 node_execution immutable
 payload IN node_execution -> never
 spooled_file -> belongs_to(one run) AND size <= spool_file_bytes_max
@@ -508,7 +508,9 @@ state named and must be closed there:
 - State 6: the supported JSON Schema subset and the syntax of idempotency-key
   fields, as State 1 carries; canonical bytes are RFC 8785 (A01).
 - Release build: the frozen list of trapped standard-library entry points —
-  closed: A03 rule 4 lists them, and the release passes them as data (A20).
+  closed: A03 rule 4 lists them, and the release passes them as data (A20):
+  the imported SANDBOX_TRAPPED_FUNCTIONS, SANDBOX_TRAPPED_WITHOUT_ARGUMENT,
+  SANDBOX_TRAPPED_CLASS and SANDBOX_UNSEEDED_CONSTRUCTOR constants.
 - State 5: the closed set of reason codes a refusal or an `operation_failed`
   detail names — only where a caller acts on the difference (K-17); State 2 fixes
   which check is named first.

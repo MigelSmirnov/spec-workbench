@@ -404,7 +404,8 @@ plain `http` and the class an absent or unknown one counts as (A09 rule 4); the
 headers the kernel sets itself and the one of them an instance may set instead
 (A08 rule 5); the form of a `service_id` and the file name suffix of a service
 record (A08 rule 1); the name of the exchange area inside the data directory
-(A23). Emitted as module constants (SPEC_STANDARD 15.3.1);
+(A23); the keywords of the supported schema subset, its count bounds and the
+type names a `type` may give (A02 rule 1). Emitted as module constants (SPEC_STANDARD 15.3.1);
 nothing overrides them. Closed sets that are a model's — classes, statuses,
 HTTP methods — are `models` enumerations, and the field names of a manifest
 record are the fields of its model, not constants. What code reads about the
@@ -461,6 +462,9 @@ LISTABLE_RECORD_TYPES
 MCP_CATALOGUE_OPERATIONS
 MCP_TOOL_INPUT_SCHEMAS
 PAGE_FILTERS
+SCHEMA_COUNT_BOUND_KEYWORDS
+SCHEMA_SUPPORTED_KEYWORDS
+SCHEMA_TYPE_NAMES
 STORE_EXCHANGE_AREA_DIRECTORY
 ```
 
