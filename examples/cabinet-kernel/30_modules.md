@@ -39,8 +39,11 @@ is the one mapping;
 The kernel is one process with one writer (K-17), so modules are not services:
 they are the parts of one program, and only the store module — `store` and its
 two companions below — touches the database and the data directory, except the
-data directory's exchange area, which is `sandbox`'s alone (A23): the store module
-leaves it out of every check and removal of its own and never opens anything in it. `store` holds the connection and the transaction and decides
+data directory's exchange area, whose content is `sandbox`'s alone (A23): `store`
+fixes the area's place in the data directory, makes the area when it opens the
+directory and checks the area itself as it checks every entry there (A18 rule 2),
+and names its path when it opens the store; the store module never opens, checks
+or removes anything inside it. `store` holds the connection and the transaction and decides
 which record goes into which row; the row statements themselves are executed by
 `store_persistence`, its companion, which only `store` calls, over that
 connection (below). The run spool's files are written, read and removed by
@@ -295,8 +298,9 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
 - **Start.** `surface.serve_kernel` runs the start in this order:
   `installation.load_installation`; `bindings.check_installed_instances`;
   `store.open_store`, which takes the lock,
-  checks links and removes temporary files; `sandbox.probe_sandbox`, which
-  first removes everything left in the exchange area (A23);
+  checks links and removes temporary files, and names the exchange area's path;
+  `sandbox.probe_sandbox`, handed that path, which first removes everything
+  left in the exchange area (A23);
   `effects.recover_in_flight_attempts`; `runs.recover_running_runs`, which first
   names to `store.remove_run_spool` every ended run that no longer keeps its
   spool (A14 rule 4), then derives again every run not ended — `running`,
