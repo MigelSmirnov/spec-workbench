@@ -343,3 +343,31 @@ def test_l4_restated_list_blocks_when_written_by_member_names():
     assert [f["code"] for f in _l4(note, "m", index)] == ["addressed_enumeration_restated"]
     algorithm = {**note, "text": "f: [BEHAVIOR] = models.Level: LOW when idle; MID when busy; HIGH when full"}
     assert _l4(algorithm, "m", index) == []
+
+
+def test_a_blocking_lint_finding_blocks_the_notes_gate_and_admission(monkeypatch, tmp_path):
+    """Owner's decision 2026-12-08: the lint is a gate, not a report."""
+    from notes_authoring import lint as lint_module
+    from notes_workbench import gate
+    from factory_admission_workbench import service
+
+    finding = {"rule": "L3", "code": "uncovered_data_signal", "severity": "block", "path": "80_notes.md",
+               "line": 1, "scope": "f", "module": "m", "message": "number '7' is not covered",
+               "signal": "number", "edit": "python tools/design_data_room.py <case> set_constant X"}
+    report = {"summary": {"notes": 1, "blocks": 1, "reports": 0, "by_rule": {"L3:uncovered_data_signal": 1}},
+              "findings": [finding]}
+    monkeypatch.setattr(lint_module, "lint_project", lambda project: report)
+    [blocked] = gate._data_lint(tmp_path)
+    assert (blocked["severity"], blocked["code"], blocked["scope"]) == ("block", "data_lint_L3_uncovered_data_signal", "f")
+    assert blocked["hint"].startswith("python tools/design_data_room.py")
+    check = service._notes_data_lint_check(tmp_path)
+    assert (check.check_id, check.status) == ("FA025", "BLOCK")
+
+    def unprojected(project):
+        from spec_projection_workbench.model import SpecProjectionError
+        raise SpecProjectionError("the authored sources do not project")
+
+    monkeypatch.setattr(lint_module, "lint_project", unprojected)
+    assert gate._data_lint(tmp_path) == []  # earlier phases block it
+    assert service._notes_data_lint_check(tmp_path).status == "BLOCK"  # admission does not wait for them
+    assert service._notes_data_lint_check(None).status == "NOT_APPLICABLE"

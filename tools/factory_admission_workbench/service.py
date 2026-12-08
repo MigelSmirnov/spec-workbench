@@ -656,6 +656,43 @@ def _behavior_checks_check(case_root: Path | None) -> AdmissionCheck:
     )
 
 
+def _notes_data_lint_check(case_root: Path | None) -> AdmissionCheck:
+    """FA025: no note of the case carries data the lint blocks (notes_authoring.lint).
+
+    Owner's decision 2026-12-08. The lint was a report and the case's rounds
+    wrote 80_notes.md around it: cabinet-kernel was exported with 209
+    blocking findings, a member-by-member table of an enumeration in the prose
+    of schema_within_subset among them (SPEC_STANDARD §15.2). Recomputed here,
+    strictly: sources that do not project, or a lint that cannot run, block.
+    """
+    if case_root is None:
+        return AdmissionCheck("FA025", CHECK_NOT_APPLICABLE,
+                              "Explicit --spec admission has no Workbench notes to lint.", {})
+    from notes_authoring.lint import lint_project
+
+    try:
+        report = lint_project(case_root)
+    except Exception as exc:
+        return AdmissionCheck("FA025", CHECK_BLOCK,
+                              f"The notes data lint could not run: {type(exc).__name__}: {exc}.", {})
+    summary = report["summary"]
+    if summary["blocks"]:
+        first = [
+            f"{item.get('path')}:{item.get('line')} {item.get('scope')} {item['rule']} {item.get('signal') or item['code']}"
+            for item in report["findings"] if item["severity"] == "block"
+        ][:10]
+        return AdmissionCheck(
+            "FA025", CHECK_BLOCK,
+            f"{summary['blocks']} notes carry data the lint blocks "
+            f"({', '.join(f'{rule} {count}' for rule, count in summary['by_rule'].items())}); "
+            "python tools/design_notes_lint.py <case> lists them with their edits.",
+            {"summary": summary, "first": first},
+        )
+    return AdmissionCheck("FA025", CHECK_PASS,
+                          f"No note carries data the lint blocks ({summary['notes']} notes).",
+                          {"summary": summary})
+
+
 def _imports_closure_check(case_root: Path | None, factory_root: Path) -> AdmissionCheck:
     """FA022: every internal import of the exported specification is an author's decision.
 
@@ -1494,6 +1531,7 @@ def check(
         _projection_drift_check(case_root),
         _imports_closure_check(case_root, factory_root),
         _behavior_checks_check(case_root),
+        _notes_data_lint_check(case_root),
     ]
     validation_check, validation_report = _factory_validation_check(factory_root, source)
     inspector_check, inspector_report = _factory_inspector_check(

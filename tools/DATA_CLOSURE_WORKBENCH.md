@@ -11,8 +11,9 @@
 (`notes_workbench/factory_addresses.py`). M2, M4 (`notes_authoring/index.py`),
 M3 (`notes_authoring/signals.py`), M6 (`notes_authoring/binding.py`) и lint
 L2–L5 (`notes_authoring/lint.py`, отчёт `tools/design_notes_lint.py`) — без
-модели, с регрессиями §10 (`tests/test_notes_authoring.py`). Lint пока
-отчёт, не гейт. Пишущему агенту инструменты отдаёт MCP `tools/workbench_mcp`
+модели, с регрессиями §10 (`tests/test_notes_authoring.py`). С 2026-12-08
+(решение владельца) блокирующая находка lint — гейт: notes gate State 7
+(`notes_workbench/gate.py`) и приёмка Stage 9 (`FA025`). Пишущему агенту инструменты отдаёт MCP `tools/workbench_mcp`
 (решение Q4): `resolve_data_address` (M1), `find_value_homes` (M2),
 `find_absence` (M4), `module_notes` (M6) и `check_note_draft` — черновик
 note через L1–L5. Среда: `design_notes.py --author-prompt` (задание агенту,
