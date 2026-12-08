@@ -155,6 +155,29 @@ def test_m_e1_field_names_do_not_count_and_m_e5_shared_members_need_their_enum()
     assert [s.enum for s in detect("an Outcome: ok, lost or late", enums) if s.kind == "enum_members"] == ["Outcome"]
 
 
+
+def test_m_e1_counts_members_named_by_their_member_name():
+    """SPEC_STANDARD §15.3.1 names a member by its NAME; on 2026-12-08 a note
+    of schema_within_subset wrote nine members of = models.SchemaValueForm as
+    TYPE_NAME, DISTINCT_SCALARS, ... and M-E1, matching values only, saw none."""
+    enums = {"Form": ("type_name", "distinct_scalars", "count")}
+    names = {"Form": {"type_name": "TYPE_NAME", "distinct_scalars": "DISTINCT_SCALARS", "count": "COUNT"}}
+    text = "the TYPE_NAME member, a name; the DISTINCT_SCALARS member, scalars; the COUNT member, a count"
+    assert not [s for s in detect(text, enums) if s.kind == "enum_members"]
+    found = [s for s in detect(text, enums, member_names=names) if s.kind == "enum_members"]
+    assert [(s.enum, s.items) for s in found] == [("Form", ("type_name", "distinct_scalars", "count"))]
+    mixed = "type_name, then DISTINCT_SCALARS, then count"
+    assert [s.items for s in detect(mixed, enums, member_names=names) if s.kind == "enum_members"] == [
+        ("type_name", "distinct_scalars", "count")]
+
+
+def test_member_order_reads_values_and_member_names():
+    from notes_authoring.signals import member_order
+    names = {"open": "OPEN", "closed": "CLOSED"}
+    assert member_order("CLOSED before open", ("open", "closed"), names) == ["closed", "open"]
+    assert member_order("CLOSED before open", ("open", "closed")) == ["open"]
+
+
 # ── M2, M4 ────────────────────────────────────────────────────────────────
 
 SPEC = {
@@ -310,3 +333,13 @@ def test_a_value_without_a_home_names_the_data_room_form(kernel):
     scalar = [f for f in l3 if f["signal"] in ("number", "quoted")]
     assert scalar and all("design_data_room.py <case> set_constant" in f["edit"] for f in scalar)
     assert all("edit" not in f for f in l3 if f["signal"] not in ("number", "quoted"))
+
+
+def test_l4_restated_list_blocks_when_written_by_member_names():
+    from notes_authoring.lint import _l4
+    index = SpecIndex.build({"models": {"Level": {"kind": "enum", "values": ["low", "mid", "high"]}}})
+    note = {"text": "f: [BEHAVIOR] by the declared order of = models.Level (LOW, then MID, then HIGH)",
+            "path": "x", "line": 1, "scope": "f"}
+    assert [f["code"] for f in _l4(note, "m", index)] == ["addressed_enumeration_restated"]
+    algorithm = {**note, "text": "f: [BEHAVIOR] = models.Level: LOW when idle; MID when busy; HIGH when full"}
+    assert _l4(algorithm, "m", index) == []

@@ -25,7 +25,7 @@ from typing import Any
 
 from notes_authoring import binding
 from notes_authoring.index import SpecIndex
-from notes_authoring.signals import Signal, addressed_models, detect, member_order
+from notes_authoring.signals import Signal, addressed_models, detect, member_order, member_spellings
 
 REPORT_SCHEMA = "spec_workbench_notes_lint.v1"
 SHARED_SPAN_WORDS = 10  # M-D1
@@ -60,7 +60,7 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
     text = note["text"]
     addressed = addressed_models(text)
     out = []
-    for signal in detect(text, index.enums, index.names(), index.field_names()):
+    for signal in detect(text, index.enums, index.names(), index.field_names(), index.member_names):
         if signal.kind in ("number", "quoted"):
             value = signal.text.strip()
             own_member = any(value in index.enums.get(name, ()) for name in addressed)
@@ -96,10 +96,11 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
 _PURE_GAP_RE = re.compile(r"[\s,;:()\-–—]*(?:(?:then|and|or)[\s,;:()\-–—]*)*")
 
 
-def _restated_without_conditions(text: str, members: list[str]) -> bool:
+def _restated_without_conditions(text: str, members: list[str], names: dict[str, str] | None = None) -> bool:
     positions = []
     for member in members:
-        m = re.search(rf"(?<![\w.]){re.escape(member)}(?![\w])", text)
+        spelled = "|".join(re.escape(s) for s in member_spellings(member, names))
+        m = re.search(rf"(?<![\w.])(?:{spelled})(?![\w])", text)
         if m is None:
             return False
         positions.append((m.start(), m.end()))
@@ -115,8 +116,9 @@ def _l4(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[dict
         members = index.enums.get(name)
         if not members or len(members) < 2:
             continue
-        present = member_order(text, members)
-        if len(present) == len(members) and _restated_without_conditions(text, present):
+        names = index.member_names.get(name)
+        present = member_order(text, members, names)
+        if len(present) == len(members) and _restated_without_conditions(text, present, names):
             out.append(_finding(
                 "L4", "addressed_enumeration_restated", "block", note, module,
                 f"every member of = models.{name} is restated next to its address with no condition "
@@ -128,7 +130,7 @@ def _l4(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[dict
         members = index.enums.get(name)
         if not members:
             continue
-        present = member_order(text[claim.end():], members)
+        present = member_order(text[claim.end():], members, index.member_names.get(name))
         declared = [member for member in members if member in present]
         if present != declared:
             out.append(_finding(
