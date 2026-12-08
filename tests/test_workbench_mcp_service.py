@@ -92,3 +92,40 @@ def test_list_cases_maps_factory_projects(tmp_path: Path) -> None:
     assert "cabinet-web-backend" in by_id
     assert by_id["cabinet-web-backend"]["factory_project"] == "Cabinet_web"
     assert service.resolve_case_for_factory_project(ROOT, "Cabinet_web") == "cabinet-web-backend"
+
+
+def _git_repo(path, factory: bool):
+    import subprocess
+    path.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    if factory:
+        (path / "factory_control").mkdir()
+    return path
+
+
+def test_session_in_a_factory_checkout_names_the_factory_root(tmp_path) -> None:
+    from workbench_mcp import service
+
+    line = _git_repo(tmp_path / "line", factory=True)
+    (line / "projects").mkdir()
+    env: dict[str, str] = {}
+    assert service.adopt_session_factory_root(env, line / "projects") == "session_cwd"
+    assert env[service.FACTORY_ROOT_ENV] == str(line.resolve())
+
+
+def test_explicit_factory_root_outranks_the_session(tmp_path) -> None:
+    from workbench_mcp import service
+
+    line = _git_repo(tmp_path / "line", factory=True)
+    env = {service.FACTORY_ROOT_ENV: "/pinned"}
+    assert service.adopt_session_factory_root(env, line) == "env"
+    assert env[service.FACTORY_ROOT_ENV] == "/pinned"
+
+
+def test_session_outside_the_factory_keeps_sibling_discovery(tmp_path) -> None:
+    from workbench_mcp import service
+
+    for cwd in (tmp_path, _git_repo(tmp_path / "workbench", factory=False)):
+        env: dict[str, str] = {}
+        assert service.adopt_session_factory_root(env, cwd) == "sibling"
+        assert service.FACTORY_ROOT_ENV not in env

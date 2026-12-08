@@ -25,20 +25,39 @@ from typing import Any
 
 from notes_authoring import binding
 from notes_authoring.index import SpecIndex
-from notes_authoring.signals import Signal, addressed_models, detect, member_order
+from notes_authoring import judge
+from notes_authoring.judge import note_sha
+from notes_authoring.signals import Signal, addressed_models, detect, member_order, member_spellings
 
 REPORT_SCHEMA = "spec_workbench_notes_lint.v1"
 SHARED_SPAN_WORDS = 10  # M-D1
 ORDER_CLAIM_RE = re.compile(r"(?:in this order of|declared order of)\s*=\s*models\.(?P<name>[A-Za-z_][A-Za-z0-9_]*)")
+# A note that gives each member of an addressed enumeration its own rule claims
+# the whole enumeration: "each member of = models.X as follows". An order claim
+# ("in this order of", M-E3) may check a subset; "the declared order of" walks
+# the order. Neither claims every member.
+COVERAGE_CLAIM_RE = re.compile(
+    r"(?:each|every) member of\s*=\s*models\.(?P<name>[A-Za-z_][A-Za-z0-9_]*)")
 _WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|\d+")
+
+
+# The signals whose form only raises the question (notes_authoring.judge): a
+# number, a list, quoted text, members of an enumeration, a literal equal to a
+# home. Every other blocking finding is certain.
+SUSPECT_SIGNALS = frozenset({"number", "list", "quoted", "enum_members"})
 
 
 def _finding(rule: str, code: str, severity: str, note: dict[str, Any], module: str | None,
              message: str, **evidence: Any) -> dict[str, Any]:
+    suspect = rule == "L2" or code == "addressed_enum_correspondence" or (
+        rule == "L3" and evidence.get("signal") in SUSPECT_SIGNALS)
     return {
         "rule": rule, "code": code, "severity": severity,
         "path": note.get("path"), "line": note.get("line"), "scope": note.get("scope"),
-        "module": module, "message": message, **evidence,
+        "module": module, "message": message,
+        "certainty": "suspect" if suspect else "certain",
+        "note_sha": note_sha(note.get("scope"), note.get("text", "")),
+        **evidence,
     }
 
 
@@ -60,7 +79,7 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
     text = note["text"]
     addressed = addressed_models(text)
     out = []
-    for signal in detect(text, index.enums, index.names(), index.field_names()):
+    for signal in detect(text, index.enums, index.names(), index.field_names(), index.member_names):
         if signal.kind in ("number", "quoted"):
             value = signal.text.strip()
             own_member = any(value in index.enums.get(name, ()) for name in addressed)
@@ -73,6 +92,24 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
                     signal=signal.kind, value=value, homes=homes,
                 ))
                 continue
+        if signal.kind == "enum_members" and signal.enum in addressed:
+            # F4 (each member with a runtime condition: an algorithm) and F6/F7
+            # (member -> value or category: a table, Q9-b/c) read alike; the
+            # judge tells them apart. L4 takes the bare restatement (F3).
+            names = index.member_names.get(signal.enum)
+            members = index.enums.get(signal.enum, ())
+            if not (len(member_order(text, members, names)) == len(members)
+                    and _restated_without_conditions(text, list(members), names)):
+                out.append(_finding(
+                    "L3", "addressed_enum_correspondence", "block", note, module,
+                    f"{len(signal.items)} members of = models.{signal.enum} are each given something: an "
+                    "algorithm over runtime conditions (F4) is prose; a member -> value or category "
+                    "correspondence (F6, F7) is a data-room table (Q9-b/c).",
+                    signal=signal.kind, value=signal.text, items=list(signal.items), enum=signal.enum,
+                    edit=f"python tools/design_data_room.py <case> create <NAME> --row-model <Model> "
+                         f"--key <field of type {signal.enum}> --total  # if a correspondence",
+                ))
+            continue
         if not _covered(signal, text, index):
             extra = {}
             if signal.kind in ("number", "quoted"):
@@ -96,10 +133,11 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
 _PURE_GAP_RE = re.compile(r"[\s,;:()\-–—]*(?:(?:then|and|or)[\s,;:()\-–—]*)*")
 
 
-def _restated_without_conditions(text: str, members: list[str]) -> bool:
+def _restated_without_conditions(text: str, members: list[str], names: dict[str, str] | None = None) -> bool:
     positions = []
     for member in members:
-        m = re.search(rf"(?<![\w.]){re.escape(member)}(?![\w])", text)
+        spelled = "|".join(re.escape(s) for s in member_spellings(member, names))
+        m = re.search(rf"(?<![\w.])(?:{spelled})(?![\w])", text)
         if m is None:
             return False
         positions.append((m.start(), m.end()))
@@ -115,20 +153,39 @@ def _l4(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[dict
         members = index.enums.get(name)
         if not members or len(members) < 2:
             continue
-        present = member_order(text, members)
-        if len(present) == len(members) and _restated_without_conditions(text, present):
+        names = index.member_names.get(name)
+        present = member_order(text, members, names)
+        if len(present) == len(members) and _restated_without_conditions(text, present, names):
             out.append(_finding(
                 "L4", "addressed_enumeration_restated", "block", note, module,
                 f"every member of = models.{name} is restated next to its address with no condition "
                 "between them (M-E2, form F3).",
                 enum=name, members=present,
             ))
+    for claim in COVERAGE_CLAIM_RE.finditer(text):
+        # Owner 2026-12-08: a rule per member stays prose (SPEC_STANDARD §6.10:
+        # a member's function is no data, a table of checks would be a language
+        # inside the language); what a total table would give — a new member
+        # cannot go without its rule — this check gives the prose.
+        name = claim.group("name")
+        members = index.enums.get(name)
+        if not members:
+            continue
+        present = member_order(text[claim.end():], members, index.member_names.get(name))
+        missing = [member for member in members if member not in present]
+        if present and missing:
+            out.append(_finding(
+                "L4", "claimed_members_incomplete", "block", note, module,
+                f"the note gives each member of = models.{name} its rule and names no rule for "
+                f"{', '.join(missing)}: give each its rule (by its member name, §15.3.1) or drop the claim.",
+                enum=name, missing=missing,
+            ))
     for claim in ORDER_CLAIM_RE.finditer(text):
         name = claim.group("name")
         members = index.enums.get(name)
         if not members:
             continue
-        present = member_order(text[claim.end():], members)
+        present = member_order(text[claim.end():], members, index.member_names.get(name))
         declared = [member for member in members if member in present]
         if present != declared:
             out.append(_finding(
@@ -284,10 +341,12 @@ def lint(notes: list[dict[str, Any]], spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def lint_project(project: Path) -> dict[str, Any]:
+def lint_project(project: Path, *, judged: bool = True) -> dict[str, Any]:
     """Lint every `80_notes*.md` of a case (decision Q12) against the
-    in-memory projection of its authored sources (decision Q1)."""
+    in-memory projection of its authored sources (decision Q1); with
+    ``judged`` each suspect settled by its judgement (notes_authoring.judge)."""
     from notes_workbench import language
     from spec_projection_workbench import projected_spec
 
-    return lint(language.authored_notes(project), projected_spec(project))
+    report = lint(language.authored_notes(project), projected_spec(project))
+    return judge.apply(report, judge.load(project)) if judged else report

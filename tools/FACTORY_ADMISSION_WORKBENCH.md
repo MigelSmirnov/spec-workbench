@@ -121,6 +121,13 @@ nobody made.
   the Factory cannot call; and at least one check remains for the Factory's
   required properties and determinism gate (`tools/design_behavior_checks.py`,
   recomputed as `FA022` is). Explicit `--spec` admission is not applicable.
+- `FA025` — no note of the case carries data the notes lint blocks
+  (`tools/notes_authoring/lint.py`, L2–L6; report `tools/design_notes_lint.py`),
+  recomputed strictly: sources that do not project or a lint that cannot run
+  block. The State 7 notes gate carries the same findings. Owner's decision
+  2026-12-08: the lint was a report, rounds wrote `80_notes.md` around it, and
+  cabinet-kernel was exported with 209 blocking findings. Explicit `--spec`
+  admission is not applicable.
 
 `FA019` exists because a late decision passed every other check. On
 2026-10-10 Cabinet Kernel decision 25 added a note allowing pydantic to a
