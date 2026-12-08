@@ -1,0 +1,90 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "sandbox execution serialization",
+   "kind": "missing_boundary_obligation",
+   "text": "A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution, and, on every result but `crashed` with `cleanup_failed`, confirmed removed.",
+   "question": "Which module guarantees that two `execute_function` calls never overlap, so the exchange area holds only the one in-progress execution's directory: must every caller serialize calls, or must `module:sandbox` serialize them itself?",
+   "options": [
+    "Every caller of `sandbox.execute_function` guarantees that it never overlaps a call.",
+    "`module:sandbox` serializes all `execute_function` calls regardless of caller behavior."
+   ],
+   "default_guess": "Make `module:sandbox` serialize executions so the A23 invariant is enforced by the module that owns the exchange area.",
+   "witness": {
+    "initial": "The kernel is accepting requests, the exchange area is empty, and two function executions are ready through different sandbox callers or cases.",
+    "events": [
+     "The first caller starts `sandbox.execute_function`.",
+     "Before it finishes, the second caller invokes `sandbox.execute_function`."
+    ],
+    "outcomes": [
+     "The sandbox accepts both calls and the exchange area temporarily contains two execution directories.",
+     "The sandbox blocks or rejects overlap and the exchange area contains only the first execution's directory."
+    ],
+    "observer": "The A23 verification inspecting the exchange area while an execution is in progress."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "exchange-directory naming and layout",
+   "kind": "later_layer_choice",
+   "text": "The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.",
+   "question": "What private naming and layout procedure does the sandbox use for execution directories inside the fixed exchange area?",
+   "decision_owner": "State 7",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers.",
+    "Random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "default_guess": "Use randomly minted backend-private child names and expose none of them outside the sandbox implementation."
+  },
+  {
+   "unit": "context",
+   "subject": "store.spool_file attempt-number ownership",
+   "kind": "incompatible_boundary_promises",
+   "text": "The producing attempt — `run_id`, node, `map_index`, `attempt_number` — the port and `list_index`, the file's bytes and its port's media type.",
+   "question": "How does a function-execution caller obtain the authoritative prospective `attempt_number` required by `store.spool_file` before `record_change` exists, when State 5 also says that `store` assigns that number inside the later change, and how is the same number guaranteed on recovery so the unnamed file is replaced at its original position?",
+   "options": [
+    "The caller derives the next ordinal from records, supplies it to `spool_file`, and `record_change` validates and assigns that same ordinal.",
+    "`store.spool_file` derives or reserves the next ordinal and returns it for the later `record_change`.",
+    "The file publication and NodeExecution change are combined behind a store operation that owns the ordinal, while preserving the stated publication and transaction guarantees."
+   ],
+   "default_guess": "Have the store provide an authoritative prospective ordinal without consuming it, then require the later change to use that ordinal; the exact contract form belongs to State 6."
+  },
+  {
+   "unit": "context",
+   "subject": "function NodeExecution store failure",
+   "kind": "missing_failure_effect",
+   "text": "The module returns it as `internal_error` and `module:surface` answers without detail (A16 rule 7).",
+   "question": "When storing a function execution's NodeExecution fails, which module must propagate the mandatory stop effect, and must `module:surface` terminate the kernel immediately after sending the `internal_error` answer so no later request is accepted before recovery re-executes the element?",
+   "options": [
+    "Every orchestration caller returns a distinct process-stop obligation with the internal error, and `module:surface` answers once and terminates.",
+    "`module:surface` terminates after every answered `internal_error`, including this record failure.",
+    "`module:store` terminates the process when the NodeExecution change fails."
+   ],
+   "default_guess": "Make `module:surface` answer `internal_error` and then terminate for every internal error, preserving A14 rule 7 and ensuring recovery performs the retry.",
+   "witness": {
+    "initial": "A function element has executed and has no prior NodeExecution.",
+    "events": [
+     "Its caller asks `store.record_change` to write the concluding NodeExecution.",
+     "The store transaction fails and writes no record.",
+     "The surface sends the `internal_error` response.",
+     "A client attempts another request before any restart."
+    ],
+    "outcomes": [
+     "The kernel has terminated, so the request is not accepted; the next start recovers and executes the element again as attempt 1.",
+     "The kernel remains alive and accepts the next request even though recovery has not re-executed the unrecorded element."
+    ],
+    "observer": "The client making the next request and the A15 recovery verification."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"sandbox execution serialization\",\"kind\":\"missing_boundary_obligation\",\"text\":\"A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution, and, on every result but `crashed` with `cleanup_failed`, confirmed removed.\",\"question\":\"Which module guarantees that two `execute_function` calls never overlap, so the exchange area holds only the one in-progress execution's directory: must every caller serialize calls, or must `module:sandbox` serialize them itself?\",\"options\":[\"Every caller of `sandbox.execute_function` guarantees that it never overlaps a call.\",\"`module:sandbox` serializes all `execute_function` calls regardless of caller behavior.\"],\"default_guess\":\"Make `module:sandbox` serialize executions so the A23 invariant is enforced by the module that owns the exchange area.\",\"witness\":{\"initial\":\"The kernel is accepting requests, the exchange area is empty, and two function executions are ready through different sandbox callers or cases.\",\"events\":[\"The first caller starts `sandbox.execute_function`.\",\"Before it finishes, the second caller invokes `sandbox.execute_function`.\"],\"outcomes\":[\"The sandbox accepts both calls and the exchange area temporarily contains two execution directories.\",\"The sandbox blocks or rejects overlap and the exchange area contains only the first execution's directory.\"],\"observer\":\"The A23 verification inspecting the exchange area while an execution is in progress.\"}},{\"unit\":\"context\",\"subject\":\"exchange-directory naming and layout\",\"kind\":\"later_layer_choice\",\"text\":\"The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.\",\"question\":\"What private naming and layout procedure does the sandbox use for execution directories inside the fixed exchange area?\",\"decision_owner\":\"State 7\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers.\",\"Random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"default_guess\":\"Use randomly minted backend-private child names and expose none of them outside the sandbox implementation.\"},{\"unit\":\"context\",\"subject\":\"store.spool_file attempt-number ownership\",\"kind\":\"incompatible_boundary_promises\",\"text\":\"The producing attempt — `run_id`, node, `map_index`, `attempt_number` — the port and `list_index`, the file's bytes and its port's media type.\",\"question\":\"How does a function-execution caller obtain the authoritative prospective `attempt_number` required by `store.spool_file` before `record_change` exists, when State 5 also says that `store` assigns that number inside the later change, and how is the same number guaranteed on recovery so the unnamed file is replaced at its original position?\",\"options\":[\"The caller derives the next ordinal from records, supplies it to `spool_file`, and `record_change` validates and assigns that same ordinal.\",\"`store.spool_file` derives or reserves the next ordinal and returns it for the later `record_change`.\",\"The file publication and NodeExecution change are combined behind a store operation that owns the ordinal, while preserving the stated publication and transaction guarantees.\"],\"default_guess\":\"Have the store provide an authoritative prospective ordinal without consuming it, then require the later change to use that ordinal; the exact contract form belongs to State 6.\"},{\"unit\":\"context\",\"subject\":\"function NodeExecution store failure\",\"kind\":\"missing_failure_effect\",\"text\":\"The module returns it as `internal_error` and `module:surface` answers without detail (A16 rule 7).\",\"question\":\"When storing a function execution's NodeExecution fails, which module must propagate the mandatory stop effect, and must `module:surface` terminate the kernel immediately after sending the `internal_error` answer so no later request is accepted before recovery re-executes the element?\",\"options\":[\"Every orchestration caller returns a distinct process-stop obligation with the internal error, and `module:surface` answers once and terminates.\",\"`module:surface` terminates after every answered `internal_error`, including this record failure.\",\"`module:store` terminates the process when the NodeExecution change fails.\"],\"default_guess\":\"Make `module:surface` answer `internal_error` and then terminate for every internal error, preserving A14 rule 7 and ensuring recovery performs the retry.\",\"witness\":{\"initial\":\"A function element has executed and has no prior NodeExecution.\",\"events\":[\"Its caller asks `store.record_change` to write the concluding NodeExecution.\",\"The store transaction fails and writes no record.\",\"The surface sends the `internal_error` response.\",\"A client attempts another request before any restart.\"],\"outcomes\":[\"The kernel has terminated, so the request is not accepted; the next start recovers and executes the element again as attempt 1.\",\"The kernel remains alive and accepts the next request even though recovery has not re-executed the unrecorded element.\"],\"observer\":\"The client making the next request and the A15 recovery verification.\"}}]}",
+ "set_aside": []
+}

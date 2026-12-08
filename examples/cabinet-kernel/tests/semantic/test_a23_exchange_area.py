@@ -31,6 +31,7 @@ Fixture surface used here:
 
 import json
 import os
+import socket
 import time
 
 import pytest
@@ -145,8 +146,8 @@ def test_kernel_death_leaves_no_environment_process(semantic_runtime):
 def test_start_removes_exchange_leftovers(semantic_runtime):
     """[witness: verification:kernel_a23_start_removes_exchange_leftovers]
 
-    A23 Required test 2: A directory, a file, a named pipe and a symbolic link
-    to a file outside the data directory, placed in the exchange area while
+    A23 Required test 2: A directory, a file, a named pipe, a Unix-domain
+    socket and a symbolic link to a file outside the data directory, placed in the exchange area while
     the kernel is stopped, are gone once the kernel accepts requests; the
     link's target stays, and a file and a directory placed beside the area in
     the data directory are unchanged.
@@ -178,8 +179,15 @@ def test_start_removes_exchange_leftovers(semantic_runtime):
     (area / "left-file.txt").write_text("left\n", encoding="utf-8")
     os.symlink(target, area / "left-link")
     os.mkfifo(area / "left-fifo")
+    # A Unix-domain socket: bound, so the entry exists, and closed, so no
+    # process holds it.
+    left_socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    left_socket.bind(str(area / "left-socket"))
+    left_socket.close()
     # Control: the entries are there before the start.
-    assert _entries(area) == ["left-directory", "left-fifo", "left-file.txt", "left-link"]
+    assert _entries(area) == [
+        "left-directory", "left-fifo", "left-file.txt", "left-link", "left-socket"
+    ]
 
     started = semantic_runtime.restart()
     assert started.started is True

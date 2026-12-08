@@ -258,10 +258,11 @@ def test_unrecorded_execution_runs_again(semantic_runtime):
 def test_unnamed_spool_file_replaced_named_kept(semantic_runtime):
     """[witness: verification:kernel_a18_unnamed_spool_file_replaced_named_kept]
 
-    A18 Required test 7: A spooled file no record names, left by an execution
-    whose record the store refused, is replaced at its position when recovery
-    executes the element again; once a record names it, a later start leaves
-    it unchanged.
+    A18 Required test 7: A spooled file no record names, left by a function
+    execution whose record the store refused, is replaced at its position when
+    recovery executes that function element again and writes the same
+    position; once a record names the file, a start leaves it unchanged while
+    its run keeps its spool.
     """
     sized = _function(
         semantic_runtime,

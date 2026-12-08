@@ -1,0 +1,154 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "A18 required test 7 and start-up spool removal",
+   "kind": "contradiction",
+   "text": "A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.",
+   "question": "Is the promise that a named spooled file survives a later start limited to a run that still holds its spool, or must it survive even after the run has ended succeeded, refused or cancelled?",
+   "options": [
+    "Limit the promise to runs that still hold their spool; start removes named files of ended runs that keep none.",
+    "Keep every named spooled file across starts, including files of ended runs.",
+    "Define another narrower condition under which the named file is unchanged."
+   ],
+   "default_guess": "Limit it to runs that still hold their spool, preserving A14 rule 4 and A18 rule 4.",
+   "witness": {
+    "initial": "A running function produces a spooled file, its NodeExecution and SpooledFile records are stored, and the run later ends succeeded.",
+    "events": [
+     "The kernel stops.",
+     "The owner starts the kernel again."
+    ],
+    "outcomes": [
+     "The changed A18 test says that once a record names the file, the later start leaves it unchanged.",
+     "A14 rule 4 and A18 rule 4 require the start to remove the spool of the ended run because it keeps none."
+    ],
+    "observer": "The start-up verification inspecting the run spool sees whether the file remains."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "store.spool_file attempt position",
+   "kind": "missing boundary obligation",
+   "text": "The producing attempt — `run_id`, node, `map_index`, `attempt_number` — the port and `list_index`, the file's bytes and its port's media type.",
+   "question": "How does `runs` obtain the attempt number it must supply to `store.spool_file` before `store.record_change` assigns that NodeExecution's attempt number, especially when recovery must reuse number 1 after the earlier record was refused?",
+   "options": [
+    "Expose a store result that gives the element's next attempt number before spooling and guarantees it remains the number assigned by the following change.",
+    "Have `spool_file` allocate and return the attempt number, which `record_change` must reuse.",
+    "Stage the file without an attempt number and let `record_change` assign the number and publish it at the final position.",
+    "Let `runs` derive the next number from records, with an explicit store guarantee that the derived number remains valid until its change."
+   ],
+   "default_guess": "Stage the file by element and let `record_change` assign attempt number 1 and publish it at the numbered position atomically with the record.",
+   "witness": {
+    "initial": "A function element has no NodeExecution and is about to produce its first file output.",
+    "events": [
+     "`runs` must call `store.spool_file` before it can call `store.record_change`.",
+     "The spool call requires `attempt_number`.",
+     "The later record change is specified as the operation that assigns `attempt_number`."
+    ],
+    "outcomes": [
+     "One implementation guesses 1 from the absence of records and uses that position.",
+     "Another implementation cannot supply the unassigned number and introduces staging or a separate allocation step."
+    ],
+    "observer": "Recovery and the trace differ if the file is placed under a number other than the NodeExecution number assigned by the store."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "ordinary function NodeExecution store failure",
+   "kind": "missing failure propagation",
+   "text": "A failed store call changes no record (A18 rules 3-4); the module returns it as `internal_error` and `module:surface` answers without detail (A16 rule 7).",
+   "question": "When storing an ordinary function NodeExecution fails, what inter-module result obliges `module:surface` to answer `internal_error`, end the kernel process, and allow start-up recovery to execute the element again?",
+   "options": [
+    "Every `internal_error` answer makes `module:surface` end the process after answering.",
+    "The caller translates this store failure into `stop_required`, which surface masks as `internal_error` and then stops.",
+    "Add a distinct internal result carrying both `internal_error` and a mandatory-stop effect while keeping the public answer unchanged."
+   ],
+   "default_guess": "Return an internal mandatory-stop result, publicly answer `internal_error`, then end the process after the answer is sent.",
+   "witness": {
+    "initial": "A function execution succeeds normally, but `record_run_progress` fails before writing its NodeExecution.",
+    "events": [
+     "`runs` receives the store failure.",
+     "`module:surface` sends the request's answer.",
+     "A second request arrives unless the process is required to stop."
+    ],
+    "outcomes": [
+     "Reading only the quoted State 5 convention, surface answers `internal_error` and may continue serving.",
+     "A15 rule 7 requires the kernel to stop, and the next start must execute the element again with attempt number 1."
+    ],
+    "observer": "The caller sees whether a subsequent request is accepted before restart, and recovery sees whether the element is rerun."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "replacement of an unnamed spooled file under the run ceiling",
+   "kind": "missing check semantics",
+   "text": "A SpooledFile is named by its producing position alone (SpooledFileKey); a file already at that position that no SpooledFile record names — left by a change that failed — is replaced, and one a record names is never overwritten: that call is `internal_error`.",
+   "question": "When replacing an unnamed file at the same position, is its old size subtracted before enforcing `spool_run_bytes_max`, so the ceiling is checked against the spool's final contents rather than against old plus replacement bytes?",
+   "options": [
+    "Subtract the old unnamed file and check the final spool size; replacement succeeds when the final contents fit.",
+    "Count old and replacement bytes together until publication; the retry may be refused even though the final spool would fit.",
+    "Remove the old unnamed file first and then apply the ordinary ceiling check, accepting that an interrupted replacement can leave the position empty."
+   ],
+   "default_guess": "Check the final spool contents by replacing the old position's size with the new size, while preserving the old file until the new one is complete.",
+   "witness": {
+    "initial": "A run has 50 bytes at other positions and an unnamed 60-byte file at the recovering element's position; `spool_run_bytes_max` is 100.",
+    "events": [
+     "Recovery reruns the element.",
+     "The rerun produces a 40-byte file for the same position."
+    ],
+    "outcomes": [
+     "Final-size accounting replaces 60 with 40, leaves 90 bytes, and recovery succeeds.",
+     "Additive accounting observes 150 bytes and refuses the retry, so the required replacement does not occur."
+    ],
+    "observer": "The recovering run sees success or `resource_exhausted`, and the spool inspection sees whether the position was replaced."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "direct contents of the exchange area during execution",
+   "kind": "missing observable effect",
+   "text": "A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution, and, on every result but `crashed` with `cleanup_failed`, confirmed removed.",
+   "question": "Must the sandbox create exactly one direct child of the exchange area while an execution is in progress, placing every auxiliary file or directory inside that child, or may it create additional direct siblings?",
+   "options": [
+    "Exactly one direct child is allowed: the execution's exchange directory.",
+    "Auxiliary direct children are allowed while the execution runs.",
+    "Auxiliary paths are allowed only inside the execution's exchange directory."
+   ],
+   "default_guess": "Only the execution directory may be a direct child; all auxiliary paths belong inside it.",
+   "witness": {
+    "initial": "The exchange area is empty and the kernel accepts requests.",
+    "events": [
+     "A function execution begins.",
+     "The sandbox creates the execution directory and a separate direct-child staging directory."
+    ],
+    "outcomes": [
+     "The execute-function text can be read as satisfied because the execution has its own directory used by no other execution.",
+     "The changed A23 required test fails because the area holds more than only that execution's exchange directory."
+    ],
+    "observer": "The A23 verification inspecting the exchange area during execution sees the extra direct child."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "exchange-directory naming and layout",
+   "kind": "later-layer choice",
+   "text": "The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.",
+   "question": "What naming and association scheme should generation use for each execution's private exchange directory?",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "default_guess": "Use randomly minted backend-private child names and keep the association internal to the sandbox.",
+   "decision_owner": "7",
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers.",
+    "Random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "Every exchange directory of the sandbox is made in the exchange area of the data directory (A18 rule 2), never in a directory shared with other programs."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"A18 required test 7 and start-up spool removal\",\"kind\":\"contradiction\",\"text\":\"A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.\",\"question\":\"Is the promise that a named spooled file survives a later start limited to a run that still holds its spool, or must it survive even after the run has ended succeeded, refused or cancelled?\",\"options\":[\"Limit the promise to runs that still hold their spool; start removes named files of ended runs that keep none.\",\"Keep every named spooled file across starts, including files of ended runs.\",\"Define another narrower condition under which the named file is unchanged.\"],\"default_guess\":\"Limit it to runs that still hold their spool, preserving A14 rule 4 and A18 rule 4.\",\"witness\":{\"initial\":\"A running function produces a spooled file, its NodeExecution and SpooledFile records are stored, and the run later ends succeeded.\",\"events\":[\"The kernel stops.\",\"The owner starts the kernel again.\"],\"outcomes\":[\"The changed A18 test says that once a record names the file, the later start leaves it unchanged.\",\"A14 rule 4 and A18 rule 4 require the start to remove the spool of the ended run because it keeps none.\"],\"observer\":\"The start-up verification inspecting the run spool sees whether the file remains.\"}},{\"unit\":\"context\",\"subject\":\"store.spool_file attempt position\",\"kind\":\"missing boundary obligation\",\"text\":\"The producing attempt — `run_id`, node, `map_index`, `attempt_number` — the port and `list_index`, the file's bytes and its port's media type.\",\"question\":\"How does `runs` obtain the attempt number it must supply to `store.spool_file` before `store.record_change` assigns that NodeExecution's attempt number, especially when recovery must reuse number 1 after the earlier record was refused?\",\"options\":[\"Expose a store result that gives the element's next attempt number before spooling and guarantees it remains the number assigned by the following change.\",\"Have `spool_file` allocate and return the attempt number, which `record_change` must reuse.\",\"Stage the file without an attempt number and let `record_change` assign the number and publish it at the final position.\",\"Let `runs` derive the next number from records, with an explicit store guarantee that the derived number remains valid until its change.\"],\"default_guess\":\"Stage the file by element and let `record_change` assign attempt number 1 and publish it at the numbered position atomically with the record.\",\"witness\":{\"initial\":\"A function element has no NodeExecution and is about to produce its first file output.\",\"events\":[\"`runs` must call `store.spool_file` before it can call `store.record_change`.\",\"The spool call requires `attempt_number`.\",\"The later record change is specified as the operation that assigns `attempt_number`.\"],\"outcomes\":[\"One implementation guesses 1 from the absence of records and uses that position.\",\"Another implementation cannot supply the unassigned number and introduces staging or a separate allocation step.\"],\"observer\":\"Recovery and the trace differ if the file is placed under a number other than the NodeExecution number assigned by the store.\"}},{\"unit\":\"context\",\"subject\":\"ordinary function NodeExecution store failure\",\"kind\":\"missing failure propagation\",\"text\":\"A failed store call changes no record (A18 rules 3-4); the module returns it as `internal_error` and `module:surface` answers without detail (A16 rule 7).\",\"question\":\"When storing an ordinary function NodeExecution fails, what inter-module result obliges `module:surface` to answer `internal_error`, end the kernel process, and allow start-up recovery to execute the element again?\",\"options\":[\"Every `internal_error` answer makes `module:surface` end the process after answering.\",\"The caller translates this store failure into `stop_required`, which surface masks as `internal_error` and then stops.\",\"Add a distinct internal result carrying both `internal_error` and a mandatory-stop effect while keeping the public answer unchanged.\"],\"default_guess\":\"Return an internal mandatory-stop result, publicly answer `internal_error`, then end the process after the answer is sent.\",\"witness\":{\"initial\":\"A function execution succeeds normally, but `record_run_progress` fails before writing its NodeExecution.\",\"events\":[\"`runs` receives the store failure.\",\"`module:surface` sends the request's answer.\",\"A second request arrives unless the process is required to stop.\"],\"outcomes\":[\"Reading only the quoted State 5 convention, surface answers `internal_error` and may continue serving.\",\"A15 rule 7 requires the kernel to stop, and the next start must execute the element again with attempt number 1.\"],\"observer\":\"The caller sees whether a subsequent request is accepted before restart, and recovery sees whether the element is rerun.\"}},{\"unit\":\"context\",\"subject\":\"replacement of an unnamed spooled file under the run ceiling\",\"kind\":\"missing check semantics\",\"text\":\"A SpooledFile is named by its producing position alone (SpooledFileKey); a file already at that position that no SpooledFile record names — left by a change that failed — is replaced, and one a record names is never overwritten: that call is `internal_error`.\",\"question\":\"When replacing an unnamed file at the same position, is its old size subtracted before enforcing `spool_run_bytes_max`, so the ceiling is checked against the spool's final contents rather than against old plus replacement bytes?\",\"options\":[\"Subtract the old unnamed file and check the final spool size; replacement succeeds when the final contents fit.\",\"Count old and replacement bytes together until publication; the retry may be refused even though the final spool would fit.\",\"Remove the old unnamed file first and then apply the ordinary ceiling check, accepting that an interrupted replacement can leave the position empty.\"],\"default_guess\":\"Check the final spool contents by replacing the old position's size with the new size, while preserving the old file until the new one is complete.\",\"witness\":{\"initial\":\"A run has 50 bytes at other positions and an unnamed 60-byte file at the recovering element's position; `spool_run_bytes_max` is 100.\",\"events\":[\"Recovery reruns the element.\",\"The rerun produces a 40-byte file for the same position.\"],\"outcomes\":[\"Final-size accounting replaces 60 with 40, leaves 90 bytes, and recovery succeeds.\",\"Additive accounting observes 150 bytes and refuses the retry, so the required replacement does not occur.\"],\"observer\":\"The recovering run sees success or `resource_exhausted`, and the spool inspection sees whether the position was replaced.\"}},{\"unit\":\"context\",\"subject\":\"direct contents of the exchange area during execution\",\"kind\":\"missing observable effect\",\"text\":\"A fresh environment was created, with its own new exchange directory made inside the exchange area and used by no other execution, and, on every result but `crashed` with `cleanup_failed`, confirmed removed.\",\"question\":\"Must the sandbox create exactly one direct child of the exchange area while an execution is in progress, placing every auxiliary file or directory inside that child, or may it create additional direct siblings?\",\"options\":[\"Exactly one direct child is allowed: the execution's exchange directory.\",\"Auxiliary direct children are allowed while the execution runs.\",\"Auxiliary paths are allowed only inside the execution's exchange directory.\"],\"default_guess\":\"Only the execution directory may be a direct child; all auxiliary paths belong inside it.\",\"witness\":{\"initial\":\"The exchange area is empty and the kernel accepts requests.\",\"events\":[\"A function execution begins.\",\"The sandbox creates the execution directory and a separate direct-child staging directory.\"],\"outcomes\":[\"The execute-function text can be read as satisfied because the execution has its own directory used by no other execution.\",\"The changed A23 required test fails because the area holds more than only that execution's exchange directory.\"],\"observer\":\"The A23 verification inspecting the exchange area during execution sees the extra direct child.\"}},{\"unit\":\"context\",\"subject\":\"exchange-directory naming and layout\",\"kind\":\"later-layer choice\",\"text\":\"The exchange area is the one the start's successful `probe_sandbox` was given; no caller passes it.\",\"question\":\"What naming and association scheme should generation use for each execution's private exchange directory?\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"default_guess\":\"Use randomly minted backend-private child names and keep the association internal to the sandbox.\",\"decision_owner\":\"7\",\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers.\",\"Random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"Every exchange directory of the sandbox is made in the exchange area of the data directory (A18 rule 2), never in a directory shared with other programs.\"}]}",
+ "set_aside": []
+}

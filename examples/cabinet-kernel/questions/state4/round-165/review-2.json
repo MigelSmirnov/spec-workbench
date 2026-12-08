@@ -1,0 +1,82 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "kernel start exchange-area cleanup",
+   "kind": "missing operation",
+   "text": "`capability:store.open_store`: the exclusive lock, private directory, no symbolic link, removal of temporary files and of value bytes no record names (A18 rules 1, 2, 4).",
+   "question": "Which capability does `capability:surface.serve_kernel` call to remove every entry, including directories, files, named pipes and symbolic links, from the exchange area before `capability:sandbox.probe_sandbox`; which module owns it; and how does it preserve sibling entries and report an unremovable entry by full path?",
+   "options": [
+    "Add a sandbox capability between `open_store` and `probe_sandbox` that removes only exchange-area contents and fails the start on any unremovable entry.",
+    "Extend `store.open_store` to perform the exchange cleanup with those scope and failure rules.",
+    "Perform no explicit cleanup step, leaving the A23 obligations unrealised."
+   ],
+   "default_guess": "Add `capability:sandbox.clean_exchange_area`, called by `surface` after `store.open_store` and before `probe_sandbox`; unlink entries without following links, preserve everything outside the area, and stop the start naming the full path of the first entry that cannot be removed.",
+   "witness": {
+    "initial": "The stopped kernel's exchange area contains a directory, a file, a named pipe and a symbolic link to an external file; sibling file and directory entries exist beside the exchange area.",
+    "events": [
+     "The host starts the kernel.",
+     "`module:surface` calls the listed `open_store` step and then `probe_sandbox`, but the flow names no exchange-cleanup call."
+    ],
+    "outcomes": [
+     "An implementer folds cleanup into `open_store`: the exchange entries disappear, siblings and the link target remain, and the surface opens.",
+     "An implementer implements only the named removals: exchange leftovers remain, or the start fails without the A23 full-path failure contract."
+    ],
+    "observer": "The owner starting the kernel and inspecting the data directory."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "store refusal of a function NodeExecution",
+   "kind": "unstated failure outcome",
+   "text": "a store call that fails changes no record (A18 rules 3-4) and the request is answered as an internal error by `module:surface` (A16 rule 7)",
+   "question": "After the store refuses an ordinary function element's NodeExecution, must `module:surface` stop the kernel after sending the internal-error answer so startup recovery re-executes the unrecorded element, or may the process continue accepting requests?",
+   "options": [
+    "Answer `internal_error`, stop the kernel, and let startup recovery execute the element again with attempt number 1.",
+    "Answer `internal_error` but keep serving, leaving when and how the still-`running` run advances unspecified."
+   ],
+   "default_guess": "Stop the kernel immediately after the internal-error answer; on restart, recovery re-executes the element and assigns attempt number 1 because no NodeExecution took a number.",
+   "witness": {
+    "initial": "A run is `running`; its next function element executes successfully, but the store refuses the call that would write its NodeExecution.",
+    "events": [
+     "`module:runs` receives the function outcome and attempts to write the NodeExecution.",
+     "The store refuses the change, leaving no concluded record.",
+     "The surface sends the internal-error answer."
+    ],
+    "outcomes": [
+     "The process stops; the next start finds no conclusion, executes the element again and records attempt number 1.",
+     "The process remains open; a later request can encounter a lagging `running` run without the specified startup-recovery transition."
+    ],
+    "observer": "The caller of the next request and the trace reader."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "named spooled file on a later start",
+   "kind": "contradictory retention",
+   "text": "once a record names it, a later start leaves it unchanged.",
+   "question": "Is this promise limited to a spool that the run is still entitled to keep, or must a named spool file survive every later start even when its run ended `succeeded`, `refused` or `cancelled` and the recovery flow requires that spool to be removed?",
+   "options": [
+    "Limit “leaves it unchanged” to named files in spools that must still be retained, such as an unreleased failed run or a non-ended run.",
+    "Keep every named spool file across starts, contradicting the rules that empty or remove spools of ended runs that keep none.",
+    "Remove named files for ended runs that keep no spool, treating the changed test's sentence as implicitly qualified."
+   ],
+   "default_guess": "Qualify the sentence: a later start does not replace or delete a named file only while its run is non-ended or is a failed, unreleased run; ended runs that keep no spool are removed.",
+   "witness": {
+    "initial": "A function output file is spooled and named by its stored NodeExecution; the run then ends `succeeded`, but its post-record spool removal is interrupted, so the file remains when the process exits.",
+    "events": [
+     "The host starts the kernel again.",
+     "Recovery processes the ended run's leftover spool."
+    ],
+    "outcomes": [
+     "The changed A18 test is read literally, so the named file is left unchanged.",
+     "State 4 step 7 and A14 are followed, so the succeeded run's spool and the named file are removed."
+    ],
+    "observer": "The owner inspecting the run spool after restart."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"kernel start exchange-area cleanup\",\"kind\":\"missing operation\",\"text\":\"`capability:store.open_store`: the exclusive lock, private directory, no symbolic link, removal of temporary files and of value bytes no record names (A18 rules 1, 2, 4).\",\"question\":\"Which capability does `capability:surface.serve_kernel` call to remove every entry, including directories, files, named pipes and symbolic links, from the exchange area before `capability:sandbox.probe_sandbox`; which module owns it; and how does it preserve sibling entries and report an unremovable entry by full path?\",\"options\":[\"Add a sandbox capability between `open_store` and `probe_sandbox` that removes only exchange-area contents and fails the start on any unremovable entry.\",\"Extend `store.open_store` to perform the exchange cleanup with those scope and failure rules.\",\"Perform no explicit cleanup step, leaving the A23 obligations unrealised.\"],\"default_guess\":\"Add `capability:sandbox.clean_exchange_area`, called by `surface` after `store.open_store` and before `probe_sandbox`; unlink entries without following links, preserve everything outside the area, and stop the start naming the full path of the first entry that cannot be removed.\",\"witness\":{\"initial\":\"The stopped kernel's exchange area contains a directory, a file, a named pipe and a symbolic link to an external file; sibling file and directory entries exist beside the exchange area.\",\"events\":[\"The host starts the kernel.\",\"`module:surface` calls the listed `open_store` step and then `probe_sandbox`, but the flow names no exchange-cleanup call.\"],\"outcomes\":[\"An implementer folds cleanup into `open_store`: the exchange entries disappear, siblings and the link target remain, and the surface opens.\",\"An implementer implements only the named removals: exchange leftovers remain, or the start fails without the A23 full-path failure contract.\"],\"observer\":\"The owner starting the kernel and inspecting the data directory.\"}},{\"unit\":\"context\",\"subject\":\"store refusal of a function NodeExecution\",\"kind\":\"unstated failure outcome\",\"text\":\"a store call that fails changes no record (A18 rules 3-4) and the request is answered as an internal error by `module:surface` (A16 rule 7)\",\"question\":\"After the store refuses an ordinary function element's NodeExecution, must `module:surface` stop the kernel after sending the internal-error answer so startup recovery re-executes the unrecorded element, or may the process continue accepting requests?\",\"options\":[\"Answer `internal_error`, stop the kernel, and let startup recovery execute the element again with attempt number 1.\",\"Answer `internal_error` but keep serving, leaving when and how the still-`running` run advances unspecified.\"],\"default_guess\":\"Stop the kernel immediately after the internal-error answer; on restart, recovery re-executes the element and assigns attempt number 1 because no NodeExecution took a number.\",\"witness\":{\"initial\":\"A run is `running`; its next function element executes successfully, but the store refuses the call that would write its NodeExecution.\",\"events\":[\"`module:runs` receives the function outcome and attempts to write the NodeExecution.\",\"The store refuses the change, leaving no concluded record.\",\"The surface sends the internal-error answer.\"],\"outcomes\":[\"The process stops; the next start finds no conclusion, executes the element again and records attempt number 1.\",\"The process remains open; a later request can encounter a lagging `running` run without the specified startup-recovery transition.\"],\"observer\":\"The caller of the next request and the trace reader.\"}},{\"unit\":\"context\",\"subject\":\"named spooled file on a later start\",\"kind\":\"contradictory retention\",\"text\":\"once a record names it, a later start leaves it unchanged.\",\"question\":\"Is this promise limited to a spool that the run is still entitled to keep, or must a named spool file survive every later start even when its run ended `succeeded`, `refused` or `cancelled` and the recovery flow requires that spool to be removed?\",\"options\":[\"Limit “leaves it unchanged” to named files in spools that must still be retained, such as an unreleased failed run or a non-ended run.\",\"Keep every named spool file across starts, contradicting the rules that empty or remove spools of ended runs that keep none.\",\"Remove named files for ended runs that keep no spool, treating the changed test's sentence as implicitly qualified.\"],\"default_guess\":\"Qualify the sentence: a later start does not replace or delete a named file only while its run is non-ended or is a failed, unreleased run; ended runs that keep no spool are removed.\",\"witness\":{\"initial\":\"A function output file is spooled and named by its stored NodeExecution; the run then ends `succeeded`, but its post-record spool removal is interrupted, so the file remains when the process exits.\",\"events\":[\"The host starts the kernel again.\",\"Recovery processes the ended run's leftover spool.\"],\"outcomes\":[\"The changed A18 test is read literally, so the named file is left unchanged.\",\"State 4 step 7 and A14 are followed, so the succeeded run's spool and the named file are removed.\"],\"observer\":\"The owner inspecting the run spool after restart.\"}}]}",
+ "set_aside": []
+}

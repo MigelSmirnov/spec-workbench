@@ -1,0 +1,91 @@
+{
+ "open_points": [
+  {
+   "subject": "store.spool_file and store.record_change attempt-number ownership",
+   "kind": "incompatible_boundary_obligations",
+   "text": "The producing attempt — `run_id`, node, `map_index`, `attempt_number` — the port and `list_index`, the file's bytes and its port's media type.",
+   "question": "How does the caller obtain the `attempt_number` required to place a file before `store.record_change`, when `store.record_change` is also obligated to assign that number inside the later change, and what guarantees that recovery selects the identical position?",
+   "options": [
+    "`store.spool_file` derives the next ordinal without taking it, returns it with the file facts, and `record_change` must assign that same ordinal.",
+    "The caller derives and supplies the expected next ordinal from the trace, and both store operations verify it.",
+    "A store-owned preparation operation allocates the file position and later `record_change` consumes it without treating the preparation as an attempt."
+   ],
+   "default_guess": "Have `store.spool_file` derive and return the next ordinal without reserving it; serialized requests let `record_change` verify and assign the same ordinal.",
+   "witness": {
+    "initial": "A function element has no NodeExecution and is about to produce its first file output.",
+    "events": [
+     "`module:runs` receives the file bytes and must call `store.spool_file` before it can record the SpooledFile.",
+     "The caller must supply `attempt_number`, although no record has yet received one.",
+     "`store.record_change` then either records the execution or fails; after failure, recovery executes the element again and must replace the same unnamed file position."
+    ],
+    "outcomes": [
+     "An implementation predicts attempt 1, so recovery addresses and replaces the original unnamed file.",
+     "An implementation treats the number as unavailable until `record_change`, uses another temporary or minted position, and recovery does not address the original file."
+    ],
+    "observer": "The store and the owner inspecting disk usage after recovery"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ordinary function NodeExecution store failure",
+   "kind": "missing_failure_effect_contract",
+   "text": "A failed store call changes no record (A18 rules 3-4); the module returns it as `internal_error` and `module:surface` answers without detail (A16 rule 7).",
+   "question": "When a normal function execution completed but storing its NodeExecution fails, which module is obligated to cause the kernel process to end after the `internal_error` answer, and what internal result communicates that obligation up the call chain?",
+   "options": [
+    "The executing `functions` or `runs` operation returns `stop_required`, as for unconfirmed sandbox cleanup.",
+    "The operation returns `internal_error` with a separate must-stop indication that `module:surface` must honor.",
+    "`module:surface` must end the process after every `internal_error`, without a separate result from the caller."
+   ],
+   "default_guess": "Return `internal_error` plus an explicit must-stop indication, so the public answer remains `internal_error` while termination is a reliable inter-module obligation.",
+   "requirement": "A function execution whose NodeExecution the store refused leaves no record and stops the kernel; recovery executes the element again, and its record carries attempt number 1, as if the unrecorded execution had never been.",
+   "witness": {
+    "initial": "A function element has no prior NodeExecution and its sandbox execution concludes normally.",
+    "events": [
+     "`module:runs` or `module:functions` asks `store.record_change` to write the first NodeExecution.",
+     "The store transaction fails and writes no record.",
+     "`module:surface` answers `internal_error`."
+    ],
+    "outcomes": [
+     "The process ends, so startup recovery executes the recordless element again as attempt 1.",
+     "The process keeps accepting requests because only `stop_required` is specified to end it; another request can observe or advance the lagging run before recovery."
+    ],
+    "observer": "The next surface caller and the run's trace reader"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 named spooled-file restart behavior",
+   "kind": "contradictory_required_effects",
+   "text": "A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.",
+   "question": "Is the promise that a later start leaves a named spooled file unchanged limited to a run that still holds its spool, or does it also apply after the run ended or was released and an earlier removal failed?",
+   "options": [
+    "Limit it to files of runs that still hold their spool; startup removes named files of ended or released runs as A18 rule 4 requires.",
+    "Make every named spooled file survive startup, overriding startup cleanup for ended and released runs.",
+    "Distinguish recovery startup from later cleanup startup and state which one the sentence means."
+   ],
+   "default_guess": "Limit the promise to a run that still holds its spool; named files of ended or released runs remain subject to startup removal.",
+   "decision_owner": "State 2",
+   "consequences": [
+    "The first option preserves recovery evidence and the existing spool-lifetime rule.",
+    "The second option retains files beyond their promised lifetime and can expose bytes that should no longer be served.",
+    "The third option adds startup-history-dependent behavior that every caller and test must distinguish."
+   ],
+   "witness": {
+    "initial": "A SpooledFile record names a completed file; afterward its run ends `succeeded`, but the immediate spool removal fails.",
+    "events": [
+     "The kernel stops.",
+     "A later start performs startup cleanup."
+    ],
+    "outcomes": [
+     "A18 rule 4 requires the spool of the ended run to be removed.",
+     "The changed required-test sentence says that once a record names the file, a later start leaves it unchanged."
+    ],
+    "observer": "The owner inspecting the spool and the startup verification"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"store.spool_file and store.record_change attempt-number ownership\",\"kind\":\"incompatible_boundary_obligations\",\"text\":\"The producing attempt — `run_id`, node, `map_index`, `attempt_number` — the port and `list_index`, the file's bytes and its port's media type.\",\"question\":\"How does the caller obtain the `attempt_number` required to place a file before `store.record_change`, when `store.record_change` is also obligated to assign that number inside the later change, and what guarantees that recovery selects the identical position?\",\"options\":[\"`store.spool_file` derives the next ordinal without taking it, returns it with the file facts, and `record_change` must assign that same ordinal.\",\"The caller derives and supplies the expected next ordinal from the trace, and both store operations verify it.\",\"A store-owned preparation operation allocates the file position and later `record_change` consumes it without treating the preparation as an attempt.\"],\"default_guess\":\"Have `store.spool_file` derive and return the next ordinal without reserving it; serialized requests let `record_change` verify and assign the same ordinal.\",\"witness\":{\"initial\":\"A function element has no NodeExecution and is about to produce its first file output.\",\"events\":[\"`module:runs` receives the file bytes and must call `store.spool_file` before it can record the SpooledFile.\",\"The caller must supply `attempt_number`, although no record has yet received one.\",\"`store.record_change` then either records the execution or fails; after failure, recovery executes the element again and must replace the same unnamed file position.\"],\"outcomes\":[\"An implementation predicts attempt 1, so recovery addresses and replaces the original unnamed file.\",\"An implementation treats the number as unavailable until `record_change`, uses another temporary or minted position, and recovery does not address the original file.\"],\"observer\":\"The store and the owner inspecting disk usage after recovery\"}},{\"subject\":\"ordinary function NodeExecution store failure\",\"kind\":\"missing_failure_effect_contract\",\"text\":\"A failed store call changes no record (A18 rules 3-4); the module returns it as `internal_error` and `module:surface` answers without detail (A16 rule 7).\",\"question\":\"When a normal function execution completed but storing its NodeExecution fails, which module is obligated to cause the kernel process to end after the `internal_error` answer, and what internal result communicates that obligation up the call chain?\",\"options\":[\"The executing `functions` or `runs` operation returns `stop_required`, as for unconfirmed sandbox cleanup.\",\"The operation returns `internal_error` with a separate must-stop indication that `module:surface` must honor.\",\"`module:surface` must end the process after every `internal_error`, without a separate result from the caller.\"],\"default_guess\":\"Return `internal_error` plus an explicit must-stop indication, so the public answer remains `internal_error` while termination is a reliable inter-module obligation.\",\"requirement\":\"A function execution whose NodeExecution the store refused leaves no record and stops the kernel; recovery executes the element again, and its record carries attempt number 1, as if the unrecorded execution had never been.\",\"witness\":{\"initial\":\"A function element has no prior NodeExecution and its sandbox execution concludes normally.\",\"events\":[\"`module:runs` or `module:functions` asks `store.record_change` to write the first NodeExecution.\",\"The store transaction fails and writes no record.\",\"`module:surface` answers `internal_error`.\"],\"outcomes\":[\"The process ends, so startup recovery executes the recordless element again as attempt 1.\",\"The process keeps accepting requests because only `stop_required` is specified to end it; another request can observe or advance the lagging run before recovery.\"],\"observer\":\"The next surface caller and the run's trace reader\"}},{\"subject\":\"A18 named spooled-file restart behavior\",\"kind\":\"contradictory_required_effects\",\"text\":\"A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.\",\"question\":\"Is the promise that a later start leaves a named spooled file unchanged limited to a run that still holds its spool, or does it also apply after the run ended or was released and an earlier removal failed?\",\"options\":[\"Limit it to files of runs that still hold their spool; startup removes named files of ended or released runs as A18 rule 4 requires.\",\"Make every named spooled file survive startup, overriding startup cleanup for ended and released runs.\",\"Distinguish recovery startup from later cleanup startup and state which one the sentence means.\"],\"default_guess\":\"Limit the promise to a run that still holds its spool; named files of ended or released runs remain subject to startup removal.\",\"decision_owner\":\"State 2\",\"consequences\":[\"The first option preserves recovery evidence and the existing spool-lifetime rule.\",\"The second option retains files beyond their promised lifetime and can expose bytes that should no longer be served.\",\"The third option adds startup-history-dependent behavior that every caller and test must distinguish.\"],\"witness\":{\"initial\":\"A SpooledFile record names a completed file; afterward its run ends `succeeded`, but the immediate spool removal fails.\",\"events\":[\"The kernel stops.\",\"A later start performs startup cleanup.\"],\"outcomes\":[\"A18 rule 4 requires the spool of the ended run to be removed.\",\"The changed required-test sentence says that once a record names the file, a later start leaves it unchanged.\"],\"observer\":\"The owner inspecting the spool and the startup verification\"}}]}",
+ "set_aside": []
+}

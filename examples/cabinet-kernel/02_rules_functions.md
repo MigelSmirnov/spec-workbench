@@ -375,9 +375,9 @@ Accepted from proposal P-002; reviewer: owner.
 1. INV-A23-1: When the kernel process is killed during an execution, no process
    of that environment remains.
    [witness: verification:kernel_a23_kernel_death_leaves_no_environment_process]
-2. INV-A23-1: A directory, a file, a named pipe and a symbolic link to a file
-   outside the data directory, placed in the exchange area while the kernel is
-   stopped, are gone once the kernel accepts requests; the link's target stays,
+2. INV-A23-1: A directory, a file, a named pipe, a Unix-domain socket and a
+   symbolic link to a file outside the data directory, placed in the exchange
+   area while the kernel is stopped, are gone once the kernel accepts requests; the link's target stays,
    and a file and a directory placed beside the area in the data directory are
    unchanged.
    [witness: verification:kernel_a23_start_removes_exchange_leftovers]

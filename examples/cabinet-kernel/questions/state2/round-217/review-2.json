@@ -1,0 +1,106 @@
+{
+ "open_points": [
+  {
+   "subject": "A18 rule 7 scope",
+   "kind": "ambiguous recovery scope",
+   "text": "A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.",
+   "question": "Does \"an execution\" mean only a function execution, functions and read operations, or also a non-read operation whose EffectAttempt already says the request may have been applied?",
+   "options": [
+    "Limit re-execution to functions and read operations; recover non-read operations from their EffectAttempt without sending again.",
+    "Apply the rule to every node execution, including non-read operations, and send the operation again.",
+    "Limit the rule to function executions, matching A15 rule 1 and Required test 7."
+   ],
+   "default_guess": "Limit the rule to function executions; a non-read operation with an EffectAttempt must not be sent again merely because its NodeExecution was refused.",
+   "witness": {
+    "initial": "A non-read operation returns a successful file response; its EffectAttempt exists, but the store refuses the change that would record its NodeExecution, leaving the spooled file unnamed.",
+    "events": [
+     "The kernel stops after the store refusal.",
+     "Recovery turns any in_flight EffectAttempt into unknown and examines the element with no NodeExecution.",
+     "Recovery must decide whether A18 rule 7 requires executing the operation again."
+    ],
+    "outcomes": [
+     "The operation is sent a second time and its spooled output replaces the old file.",
+     "No second HTTP request is sent; recovery preserves the unknown/applied effect state and waits for or derives the required conclusion."
+    ],
+    "observer": "The microservice and the owner see whether the effect is performed twice."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 rule 7 and A14 spool lifecycle",
+   "kind": "contradictory required results",
+   "text": "once a record names it, a later start leaves it unchanged.",
+   "question": "Is this guarantee restricted to a run whose spool is still retained, or must a named spooled file survive every later start even after the run ends succeeded, refused or cancelled?",
+   "options": [
+    "Restrict the guarantee to files whose run still retains its spool; ended succeeded, refused and cancelled runs remove them under A14 rule 4.",
+    "Require every named spooled file to survive a later start, changing A14's spool-removal guarantee.",
+    "Specify a narrower witness history, such as a still-running or unreleased failed run, without asserting a universal survival rule."
+   ],
+   "default_guess": "Restrict it to a run whose spool is still retained.",
+   "witness": {
+    "initial": "A function produces a spooled file, its NodeExecution names the file, and the run then ends succeeded.",
+    "events": [
+     "A14 rule 4 empties the spool when the run ends succeeded.",
+     "The kernel is stopped and started again."
+    ],
+    "outcomes": [
+     "A18 rule 7 requires the named file to be present and unchanged after the later start.",
+     "A14 rule 4 requires the file to have been removed when the run ended, so it is absent at the later start."
+    ],
+    "observer": "The owner inspecting the run spool sees presence versus absence."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18 unnamed spool replacement",
+   "kind": "undefined replacement result",
+   "text": "A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again",
+   "question": "What must happen when the recovered execution does not produce a file at every old position, produces fewer list elements, or fails before producing output, and what observable fact constitutes \"replaced\" when it produces equal bytes?",
+   "options": [
+    "Delete every unnamed file of the unrecorded execution before rerunning, then retain only files actually produced by recovery.",
+    "Replace only positions recovery writes and leave unmatched old files unnamed and unread until normal spool cleanup.",
+    "Require recovery to replace every old position, making recovery fail if the new execution does not reproduce the same output shape.",
+    "Define replacement as a new filesystem object even when its bytes are equal.",
+    "Define replacement logically: the path contains the recovered execution's output and only its eventual record may name it, without requiring a changed inode."
+   ],
+   "default_guess": "Clear all unnamed positions belonging to the unrecorded execution before rerunning, and define the resulting files solely by what recovery actually produces.",
+   "witness": {
+    "initial": "An unrecorded function execution leaves two unnamed files at list indexes 0 and 1.",
+    "events": [
+     "The kernel restarts.",
+     "Recovery executes the function again with the same inputs.",
+     "The second execution produces only index 0, or fails before producing either file."
+    ],
+    "outcomes": [
+     "All stale positions are cleared, so index 1 is absent and no old bytes remain.",
+     "Only rewritten positions are replaced, so the old unnamed file at index 1 remains in the spool and may continue counting toward its ceiling."
+    ],
+    "observer": "The spool-ceiling logic and the owner inspecting an unreleased failed run see different retained files and possibly different outcomes."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A18/A15 spool-position contract",
+   "kind": "later-layer contract choice",
+   "text": "a position being the run, node, `map_index`, attempt number, port and list index (M22), which only a retry of the same attempt number writes again, after a restart left that attempt without a record.",
+   "question": "What identifier must the producer and spool module use for the position before a NodeExecution has been stored, given that an execution leaving no record takes no attempt number?",
+   "decision_owner": "state5",
+   "options": [
+    "The caller supplies the next prospective stored ordinal as a provisional spool-position component; it becomes the record's attempt number only if the record is stored.",
+    "The spool uses an opaque execution workspace identifier and the store later binds or moves its files to the stored attempt number.",
+    "The spool position omits attempt number until the NodeExecution is stored and recovery locates unnamed files through separate metadata."
+   ],
+   "consequences": [
+    "A provisional ordinal makes replacement at the same path simple, but the contract must distinguish reserving a position from assigning an attempt number to an execution.",
+    "An opaque workspace preserves the no-number rule directly, but requires a binding or move and a way for recovery to find the workspace.",
+    "Omitting the number avoids provisional numbering but changes the stated position identity and needs collision rules."
+   ],
+   "requirement": "an execution that leaves no record takes no number",
+   "default_guess": "Use the next prospective stored ordinal only as a provisional position key, explicitly stating that this does not assign an attempt number to the unrecorded execution.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A18 rule 7 scope\",\"kind\":\"ambiguous recovery scope\",\"text\":\"A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.\",\"question\":\"Does \\\"an execution\\\" mean only a function execution, functions and read operations, or also a non-read operation whose EffectAttempt already says the request may have been applied?\",\"options\":[\"Limit re-execution to functions and read operations; recover non-read operations from their EffectAttempt without sending again.\",\"Apply the rule to every node execution, including non-read operations, and send the operation again.\",\"Limit the rule to function executions, matching A15 rule 1 and Required test 7.\"],\"default_guess\":\"Limit the rule to function executions; a non-read operation with an EffectAttempt must not be sent again merely because its NodeExecution was refused.\",\"witness\":{\"initial\":\"A non-read operation returns a successful file response; its EffectAttempt exists, but the store refuses the change that would record its NodeExecution, leaving the spooled file unnamed.\",\"events\":[\"The kernel stops after the store refusal.\",\"Recovery turns any in_flight EffectAttempt into unknown and examines the element with no NodeExecution.\",\"Recovery must decide whether A18 rule 7 requires executing the operation again.\"],\"outcomes\":[\"The operation is sent a second time and its spooled output replaces the old file.\",\"No second HTTP request is sent; recovery preserves the unknown/applied effect state and waits for or derives the required conclusion.\"],\"observer\":\"The microservice and the owner see whether the effect is performed twice.\"}},{\"subject\":\"A18 rule 7 and A14 spool lifecycle\",\"kind\":\"contradictory required results\",\"text\":\"once a record names it, a later start leaves it unchanged.\",\"question\":\"Is this guarantee restricted to a run whose spool is still retained, or must a named spooled file survive every later start even after the run ends succeeded, refused or cancelled?\",\"options\":[\"Restrict the guarantee to files whose run still retains its spool; ended succeeded, refused and cancelled runs remove them under A14 rule 4.\",\"Require every named spooled file to survive a later start, changing A14's spool-removal guarantee.\",\"Specify a narrower witness history, such as a still-running or unreleased failed run, without asserting a universal survival rule.\"],\"default_guess\":\"Restrict it to a run whose spool is still retained.\",\"witness\":{\"initial\":\"A function produces a spooled file, its NodeExecution names the file, and the run then ends succeeded.\",\"events\":[\"A14 rule 4 empties the spool when the run ends succeeded.\",\"The kernel is stopped and started again.\"],\"outcomes\":[\"A18 rule 7 requires the named file to be present and unchanged after the later start.\",\"A14 rule 4 requires the file to have been removed when the run ended, so it is absent at the later start.\"],\"observer\":\"The owner inspecting the run spool sees presence versus absence.\"}},{\"subject\":\"A18 unnamed spool replacement\",\"kind\":\"undefined replacement result\",\"text\":\"A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again\",\"question\":\"What must happen when the recovered execution does not produce a file at every old position, produces fewer list elements, or fails before producing output, and what observable fact constitutes \\\"replaced\\\" when it produces equal bytes?\",\"options\":[\"Delete every unnamed file of the unrecorded execution before rerunning, then retain only files actually produced by recovery.\",\"Replace only positions recovery writes and leave unmatched old files unnamed and unread until normal spool cleanup.\",\"Require recovery to replace every old position, making recovery fail if the new execution does not reproduce the same output shape.\",\"Define replacement as a new filesystem object even when its bytes are equal.\",\"Define replacement logically: the path contains the recovered execution's output and only its eventual record may name it, without requiring a changed inode.\"],\"default_guess\":\"Clear all unnamed positions belonging to the unrecorded execution before rerunning, and define the resulting files solely by what recovery actually produces.\",\"witness\":{\"initial\":\"An unrecorded function execution leaves two unnamed files at list indexes 0 and 1.\",\"events\":[\"The kernel restarts.\",\"Recovery executes the function again with the same inputs.\",\"The second execution produces only index 0, or fails before producing either file.\"],\"outcomes\":[\"All stale positions are cleared, so index 1 is absent and no old bytes remain.\",\"Only rewritten positions are replaced, so the old unnamed file at index 1 remains in the spool and may continue counting toward its ceiling.\"],\"observer\":\"The spool-ceiling logic and the owner inspecting an unreleased failed run see different retained files and possibly different outcomes.\"}},{\"subject\":\"A18/A15 spool-position contract\",\"kind\":\"later-layer contract choice\",\"text\":\"a position being the run, node, `map_index`, attempt number, port and list index (M22), which only a retry of the same attempt number writes again, after a restart left that attempt without a record.\",\"question\":\"What identifier must the producer and spool module use for the position before a NodeExecution has been stored, given that an execution leaving no record takes no attempt number?\",\"decision_owner\":\"state5\",\"options\":[\"The caller supplies the next prospective stored ordinal as a provisional spool-position component; it becomes the record's attempt number only if the record is stored.\",\"The spool uses an opaque execution workspace identifier and the store later binds or moves its files to the stored attempt number.\",\"The spool position omits attempt number until the NodeExecution is stored and recovery locates unnamed files through separate metadata.\"],\"consequences\":[\"A provisional ordinal makes replacement at the same path simple, but the contract must distinguish reserving a position from assigning an attempt number to an execution.\",\"An opaque workspace preserves the no-number rule directly, but requires a binding or move and a way for recovery to find the workspace.\",\"Omitting the number avoids provisional numbering but changes the stated position identity and needs collision rules.\"],\"requirement\":\"an execution that leaves no record takes no number\",\"default_guess\":\"Use the next prospective stored ordinal only as a provisional position key, explicitly stating that this does not assign an attempt number to the unrecorded execution.\"}]}",
+ "set_aside": []
+}

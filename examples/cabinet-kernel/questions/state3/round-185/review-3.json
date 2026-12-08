@@ -1,0 +1,68 @@
+{
+ "open_points": [
+  {
+   "subject": "named spooled-file retention at start",
+   "kind": "contradiction",
+   "text": "A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.",
+   "question": "Is the promise that a later start leaves a named spooled file unchanged limited to a run that still retains its spool, or does it override the required removal of spools for succeeded, refused, cancelled or released failed runs?",
+   "options": [
+    "A later start preserves the file only while the run still retains its spool under A14 rule 4.",
+    "Every named spooled file must survive a later start regardless of the run's terminal or released state."
+   ],
+   "default_guess": "Limit the promise to a run that still retains its spool; normal spool-lifecycle removal still applies.",
+   "witness": {
+    "initial": "A failed run has a SpooledFile record naming a file in its retained spool.",
+    "events": [
+     "The owner releases the failed run, so A14 rule 4 requires its spool to be removed.",
+     "The kernel is stopped and later started."
+    ],
+    "outcomes": [
+     "The file is absent because release removed the spool and startup does not restore it.",
+     "The file remains unchanged because the new A18 passage says that once a record names it, a later start leaves it unchanged."
+    ],
+    "observer": "A filesystem-level recovery test or the owner inspecting whether the released spool still exists"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "attempt number used as a spool position",
+   "kind": "split_ownership",
+   "text": "`store` alone assigns `attempt_number`, inside the transaction that writes the record, as the ordinal of the element's NodeExecutions (A11 rule 1); no caller passes a number, `effects` included. The in-flight EffectAttempt is given the next ordinal when `store` writes it. A file spooled before its record is written — a function output, a `read` send's file — is named by the element's next ordinal, which the spooling module reads as the count of the element's NodeExecutions plus one; `store` writes the record under that ordinal only while it is still the next one, refusing the change otherwise, and passes no number of its own choosing.",
+   "question": "Who owns and exposes the next ordinal used in a SpooledFileKey: does `store` calculate and return it, or do `runs` and `effects` calculate it independently by reading NodeExecutions?",
+   "options": [
+    "`store` owns the calculation and returns or reserves the spool key without letting the caller choose the ordinal.",
+    "Each spooling module reads and counts NodeExecutions, calculates the ordinal, and passes that ordinal for spooling while `store` independently validates it when recording the execution."
+   ],
+   "default_guess": "Have `store` calculate and return the prospective spool key so the ordinal has one owner.",
+   "unit": "?"
+  },
+  {
+   "subject": "discard of files after a refused store change",
+   "kind": "ambiguous_scope",
+   "text": "the two spool ceilings of A20, checked on publishing, and discarding every file of the refused attempt;",
+   "question": "Does “the refused attempt” mean only an attempt whose spool publication was refused by a ceiling, or also an execution whose later NodeExecution store change was refused?",
+   "options": [
+    "Discard the attempt's files only when spool publication refuses one of the spool ceilings; files left by a later record-write failure remain for recovery to replace.",
+    "Discard the attempt's files after any refusal, including refusal of the store change that would write the NodeExecution."
+   ],
+   "default_guess": "Restrict this discard to a spool-ceiling refusal, preserving unnamed files after a NodeExecution write failure.",
+   "witness": {
+    "initial": "A function execution publishes a file successfully, but the store then refuses the change that would write its NodeExecution.",
+    "events": [
+     "`runs` propagates the store failure and the kernel stops.",
+     "Before recovery, the spool is inspected.",
+     "On the next start, recovery executes the element again and publishes to the same position."
+    ],
+    "outcomes": [
+     "The first unnamed file remains until recovery replaces it at that position, as the changed A18 requirement describes.",
+     "`store_spool` discarded the file as part of the refused attempt, so recovery creates a file at an empty position rather than replacing the leftover."
+    ],
+    "observer": "The A18 recovery verifier inspecting the spool before and during recovery"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"named spooled-file retention at start\",\"kind\":\"contradiction\",\"text\":\"A spooled file no record names, left by an execution whose record the store refused, is replaced at its position when recovery executes the element again; once a record names it, a later start leaves it unchanged.\",\"question\":\"Is the promise that a later start leaves a named spooled file unchanged limited to a run that still retains its spool, or does it override the required removal of spools for succeeded, refused, cancelled or released failed runs?\",\"options\":[\"A later start preserves the file only while the run still retains its spool under A14 rule 4.\",\"Every named spooled file must survive a later start regardless of the run's terminal or released state.\"],\"default_guess\":\"Limit the promise to a run that still retains its spool; normal spool-lifecycle removal still applies.\",\"witness\":{\"initial\":\"A failed run has a SpooledFile record naming a file in its retained spool.\",\"events\":[\"The owner releases the failed run, so A14 rule 4 requires its spool to be removed.\",\"The kernel is stopped and later started.\"],\"outcomes\":[\"The file is absent because release removed the spool and startup does not restore it.\",\"The file remains unchanged because the new A18 passage says that once a record names it, a later start leaves it unchanged.\"],\"observer\":\"A filesystem-level recovery test or the owner inspecting whether the released spool still exists\"}},{\"subject\":\"attempt number used as a spool position\",\"kind\":\"split_ownership\",\"text\":\"`store` alone assigns `attempt_number`, inside the transaction that writes the record, as the ordinal of the element's NodeExecutions (A11 rule 1); no caller passes a number, `effects` included. The in-flight EffectAttempt is given the next ordinal when `store` writes it. A file spooled before its record is written — a function output, a `read` send's file — is named by the element's next ordinal, which the spooling module reads as the count of the element's NodeExecutions plus one; `store` writes the record under that ordinal only while it is still the next one, refusing the change otherwise, and passes no number of its own choosing.\",\"question\":\"Who owns and exposes the next ordinal used in a SpooledFileKey: does `store` calculate and return it, or do `runs` and `effects` calculate it independently by reading NodeExecutions?\",\"options\":[\"`store` owns the calculation and returns or reserves the spool key without letting the caller choose the ordinal.\",\"Each spooling module reads and counts NodeExecutions, calculates the ordinal, and passes that ordinal for spooling while `store` independently validates it when recording the execution.\"],\"default_guess\":\"Have `store` calculate and return the prospective spool key so the ordinal has one owner.\"},{\"subject\":\"discard of files after a refused store change\",\"kind\":\"ambiguous_scope\",\"text\":\"the two spool ceilings of A20, checked on publishing, and discarding every file of the refused attempt;\",\"question\":\"Does “the refused attempt” mean only an attempt whose spool publication was refused by a ceiling, or also an execution whose later NodeExecution store change was refused?\",\"options\":[\"Discard the attempt's files only when spool publication refuses one of the spool ceilings; files left by a later record-write failure remain for recovery to replace.\",\"Discard the attempt's files after any refusal, including refusal of the store change that would write the NodeExecution.\"],\"default_guess\":\"Restrict this discard to a spool-ceiling refusal, preserving unnamed files after a NodeExecution write failure.\",\"witness\":{\"initial\":\"A function execution publishes a file successfully, but the store then refuses the change that would write its NodeExecution.\",\"events\":[\"`runs` propagates the store failure and the kernel stops.\",\"Before recovery, the spool is inspected.\",\"On the next start, recovery executes the element again and publishes to the same position.\"],\"outcomes\":[\"The first unnamed file remains until recovery replaces it at that position, as the changed A18 requirement describes.\",\"`store_spool` discarded the file as part of the refused attempt, so recovery creates a file at an empty position rather than replacing the leftover.\"],\"observer\":\"The A18 recovery verifier inspecting the spool before and during recovery\"}}]}",
+ "set_aside": []
+}
