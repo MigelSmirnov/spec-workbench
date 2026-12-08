@@ -25,6 +25,8 @@ from typing import Any
 
 from notes_authoring import binding
 from notes_authoring.index import SpecIndex
+from notes_authoring import judge
+from notes_authoring.judge import note_sha
 from notes_authoring.signals import Signal, addressed_models, detect, member_order, member_spellings
 
 REPORT_SCHEMA = "spec_workbench_notes_lint.v1"
@@ -39,12 +41,23 @@ COVERAGE_CLAIM_RE = re.compile(
 _WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|\d+")
 
 
+# The signals whose form only raises the question (notes_authoring.judge): a
+# number, a list, quoted text, members of an enumeration, a literal equal to a
+# home. Every other blocking finding is certain.
+SUSPECT_SIGNALS = frozenset({"number", "list", "quoted", "enum_members"})
+
+
 def _finding(rule: str, code: str, severity: str, note: dict[str, Any], module: str | None,
              message: str, **evidence: Any) -> dict[str, Any]:
+    suspect = rule == "L2" or code == "addressed_enum_correspondence" or (
+        rule == "L3" and evidence.get("signal") in SUSPECT_SIGNALS)
     return {
         "rule": rule, "code": code, "severity": severity,
         "path": note.get("path"), "line": note.get("line"), "scope": note.get("scope"),
-        "module": module, "message": message, **evidence,
+        "module": module, "message": message,
+        "certainty": "suspect" if suspect else "certain",
+        "note_sha": note_sha(note.get("scope"), note.get("text", "")),
+        **evidence,
     }
 
 
@@ -79,6 +92,24 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
                     signal=signal.kind, value=value, homes=homes,
                 ))
                 continue
+        if signal.kind == "enum_members" and signal.enum in addressed:
+            # F4 (each member with a runtime condition: an algorithm) and F6/F7
+            # (member -> value or category: a table, Q9-b/c) read alike; the
+            # judge tells them apart. L4 takes the bare restatement (F3).
+            names = index.member_names.get(signal.enum)
+            members = index.enums.get(signal.enum, ())
+            if not (len(member_order(text, members, names)) == len(members)
+                    and _restated_without_conditions(text, list(members), names)):
+                out.append(_finding(
+                    "L3", "addressed_enum_correspondence", "block", note, module,
+                    f"{len(signal.items)} members of = models.{signal.enum} are each given something: an "
+                    "algorithm over runtime conditions (F4) is prose; a member -> value or category "
+                    "correspondence (F6, F7) is a data-room table (Q9-b/c).",
+                    signal=signal.kind, value=signal.text, items=list(signal.items), enum=signal.enum,
+                    edit=f"python tools/design_data_room.py <case> create <NAME> --row-model <Model> "
+                         f"--key <field of type {signal.enum}> --total  # if a correspondence",
+                ))
+            continue
         if not _covered(signal, text, index):
             extra = {}
             if signal.kind in ("number", "quoted"):
@@ -310,10 +341,12 @@ def lint(notes: list[dict[str, Any]], spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def lint_project(project: Path) -> dict[str, Any]:
+def lint_project(project: Path, *, judged: bool = True) -> dict[str, Any]:
     """Lint every `80_notes*.md` of a case (decision Q12) against the
-    in-memory projection of its authored sources (decision Q1)."""
+    in-memory projection of its authored sources (decision Q1); with
+    ``judged`` each suspect settled by its judgement (notes_authoring.judge)."""
     from notes_workbench import language
     from spec_projection_workbench import projected_spec
 
-    return lint(language.authored_notes(project), projected_spec(project))
+    report = lint(language.authored_notes(project), projected_spec(project))
+    return judge.apply(report, judge.load(project)) if judged else report

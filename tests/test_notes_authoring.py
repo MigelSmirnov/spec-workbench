@@ -332,7 +332,8 @@ def test_a_value_without_a_home_names_the_data_room_form(kernel):
     l3 = [f for f in kernel["findings"] if f["rule"] == "L3"]
     scalar = [f for f in l3 if f["signal"] in ("number", "quoted")]
     assert scalar and all("design_data_room.py <case> set_constant" in f["edit"] for f in scalar)
-    assert all("edit" not in f for f in l3 if f["signal"] not in ("number", "quoted"))
+    assert all("edit" not in f for f in l3
+               if f["signal"] not in ("number", "quoted") and f["code"] == "uncovered_data_signal")
 
 
 def test_l4_restated_list_blocks_when_written_by_member_names():
@@ -373,6 +374,60 @@ def test_a_blocking_lint_finding_blocks_the_notes_gate_and_admission(monkeypatch
     assert service._notes_data_lint_check(None).status == "NOT_APPLICABLE"
 
 
+def test_an_addressed_enumeration_given_per_member_is_a_suspect_for_the_judge(kernel):
+    """F4 (judge_execution, read_records) and F6 read alike: the lint asks, the judge decides."""
+    found = {f["scope"]: f for f in kernel["findings"] if f["code"] == "addressed_enum_correspondence"}
+    assert {"judge_execution", "read_records"} <= set(found)
+    assert all(f["certainty"] == "suspect" and "design_data_room.py" in f["edit"] for f in found.values())
+    # the bare restatement (F3) stays L4's, certain
+    assert "highest_disclosure_class" not in found
+    l4 = [f for f in kernel["findings"] if f["rule"] == "L4"]
+    assert l4 and all(f["certainty"] == "certain" for f in l4)
+
+
+def test_a_judgement_settles_its_suspect_until_the_note_changes():
+    from notes_authoring import judge
+    from notes_authoring.lint import lint
+
+    spec = {"contracts": {"f": "(x: int) -> int"}, "module_functions": {"m": ["f"]}}
+    note = {"path": "80_notes.md", "line": 1, "scope": "f", "class": "BEHAVIOR",
+            "text": "MUST return x plus 7."}
+    report = lint([note], spec)
+    [suspect] = [f for f in report["findings"] if f.get("certainty") == "suspect"]
+    assert judge.apply(lint([note], spec), {})["findings"][0]["judgement"] == "missing"
+    judged = {judge.finding_key(suspect): {"verdict": "not_data", "reason": "wording", "form": "wording"}}
+    waiting = judge.apply(lint([note], spec), judged)
+    assert waiting["summary"]["blocks"] == 1 and waiting["summary"]["not_data_unconfirmed"] == 1
+    assert "confirm" in waiting["findings"][0]["edit"]  # the judge alone clears nothing
+    batch = judge.unconfirmed(lint([note], spec), judged)
+    with pytest.raises(ValueError):
+        judge.confirm(judged, batch, "not-the-digest")
+    assert judge.confirm(judged, batch, judge.batch_digest(batch)) == 1
+    cleared = judged
+    settled = judge.apply(lint([note], spec), cleared)
+    assert settled["summary"]["blocks"] == 0 and settled["findings"][0]["severity"] == "report"
+    data = {judge.finding_key(suspect): {"verdict": "data", "reason": "a bound", "home": "set_constant STEP"}}
+    blocked = judge.apply(lint([note], spec), data)
+    assert blocked["summary"]["blocks"] == 1 and blocked["findings"][0]["edit"] == "set_constant STEP"
+    edited = {**note, "text": "MUST return x plus 8."}
+    assert judge.apply(lint([edited], spec), cleared)["summary"]["blocks"] == 1  # a new text, a new question
+
+
+def test_the_judge_answer_parses_strictly():
+    from notes_authoring import judge
+    assert judge.parse('noise {"verdict": "data", "reason": "a bound", "home": "x"} tail')["verdict"] == "data"
+    for bad in ("no json", '{"verdict": "maybe", "reason": "r"}', '{"verdict": "data", "reason": ""}'):
+        with pytest.raises(ValueError):
+            judge.parse(bad)
+
+
+def test_the_judge_reads_the_rules_from_the_documents():
+    from notes_authoring import judge
+    text = judge.rules()
+    for marker in ("15.2", "Q7", "Q9-b", "F4", "F6"):
+        assert marker in text, marker
+
+
 def test_a_rule_per_member_must_cover_every_member():
     """Owner 2026-12-08: the per-member rule stays prose; a new member without its rule blocks."""
     from notes_authoring.lint import _l4
@@ -383,6 +438,6 @@ def test_a_rule_per_member_must_cover_every_member():
     assert _l4(full, "m", index) == []
     short = {**full, "text": full["text"].replace(" the FLAG member, a boolean.", "")}
     [found] = _l4(short, "m", index)
-    assert (found["code"], found["missing"]) == ("claimed_members_incomplete", ["flag"])
+    assert (found["code"], found["missing"], found["certainty"]) == ("claimed_members_incomplete", ["flag"], "certain")
     walk = {**full, "text": "MUST visit the classes in the declared order of = models.Form, starting at name."}
     assert _l4(walk, "m", index) == []
