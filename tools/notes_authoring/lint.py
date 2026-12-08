@@ -30,6 +30,12 @@ from notes_authoring.signals import Signal, addressed_models, detect, member_ord
 REPORT_SCHEMA = "spec_workbench_notes_lint.v1"
 SHARED_SPAN_WORDS = 10  # M-D1
 ORDER_CLAIM_RE = re.compile(r"(?:in this order of|declared order of)\s*=\s*models\.(?P<name>[A-Za-z_][A-Za-z0-9_]*)")
+# A note that gives each member of an addressed enumeration its own rule claims
+# the whole enumeration: "each member of = models.X as follows". An order claim
+# ("in this order of", M-E3) may check a subset; "the declared order of" walks
+# the order. Neither claims every member.
+COVERAGE_CLAIM_RE = re.compile(
+    r"(?:each|every) member of\s*=\s*models\.(?P<name>[A-Za-z_][A-Za-z0-9_]*)")
 _WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|\d+")
 
 
@@ -124,6 +130,24 @@ def _l4(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[dict
                 f"every member of = models.{name} is restated next to its address with no condition "
                 "between them (M-E2, form F3).",
                 enum=name, members=present,
+            ))
+    for claim in COVERAGE_CLAIM_RE.finditer(text):
+        # Owner 2026-12-08: a rule per member stays prose (SPEC_STANDARD §6.10:
+        # a member's function is no data, a table of checks would be a language
+        # inside the language); what a total table would give — a new member
+        # cannot go without its rule — this check gives the prose.
+        name = claim.group("name")
+        members = index.enums.get(name)
+        if not members:
+            continue
+        present = member_order(text[claim.end():], members, index.member_names.get(name))
+        missing = [member for member in members if member not in present]
+        if present and missing:
+            out.append(_finding(
+                "L4", "claimed_members_incomplete", "block", note, module,
+                f"the note gives each member of = models.{name} its rule and names no rule for "
+                f"{', '.join(missing)}: give each its rule (by its member name, §15.3.1) or drop the claim.",
+                enum=name, missing=missing,
             ))
     for claim in ORDER_CLAIM_RE.finditer(text):
         name = claim.group("name")

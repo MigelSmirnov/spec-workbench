@@ -371,3 +371,18 @@ def test_a_blocking_lint_finding_blocks_the_notes_gate_and_admission(monkeypatch
     assert gate._data_lint(tmp_path) == []  # earlier phases block it
     assert service._notes_data_lint_check(tmp_path).status == "BLOCK"  # admission does not wait for them
     assert service._notes_data_lint_check(None).status == "NOT_APPLICABLE"
+
+
+def test_a_rule_per_member_must_cover_every_member():
+    """Owner 2026-12-08: the per-member rule stays prose; a new member without its rule blocks."""
+    from notes_authoring.lint import _l4
+    index = SpecIndex.build({"models": {"Form": {"kind": "enum", "values": ["name", "count", "flag"]}}})
+    full = {"path": "x", "line": 1, "scope": "f", "text":
+            "MUST judge a value against each member of = models.Form as follows: the NAME member, a string; "
+            "the COUNT member, a whole number; the FLAG member, a boolean."}
+    assert _l4(full, "m", index) == []
+    short = {**full, "text": full["text"].replace(" the FLAG member, a boolean.", "")}
+    [found] = _l4(short, "m", index)
+    assert (found["code"], found["missing"]) == ("claimed_members_incomplete", ["flag"])
+    walk = {**full, "text": "MUST visit the classes in the declared order of = models.Form, starting at name."}
+    assert _l4(walk, "m", index) == []
