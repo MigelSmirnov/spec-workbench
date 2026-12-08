@@ -1,0 +1,103 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "public_op:store.open_store startup spool cleanup",
+   "kind": "contradiction",
+   "text": "The store's own temporary files — those it writes before a rename (A18 rule 4)\n— and the value bytes no record names are removed, and nothing else is;",
+   "question": "Must open_store also remove the spool directories of ended runs that keep no spool, while preserving every named spooled file of a run that still keeps its spool?",
+   "options": [
+    "Remove temporary files, unnamed value bytes, and spool directories of ended or released runs; preserve spools of runs that still keep them.",
+    "Remove only temporary files and unnamed value bytes, leaving every spool directory unchanged."
+   ],
+   "default_guess": "Remove spool directories of ended or released runs and preserve named files only while their runs keep their spools.",
+   "witness": {
+    "initial": "A succeeded run has a named spooled file because its post-commit spool removal failed.",
+    "events": [
+     "The kernel stops and module:surface starts it again.",
+     "module:surface calls store.open_store before accepting requests."
+    ],
+    "outcomes": [
+     "The quoted open_store obligation removes nothing except temporary files and unnamed value bytes, so the ended run's spool remains.",
+     "The conventions and A18 rule 4 require the spool of an ended run that keeps none to be removed at this start."
+    ],
+    "observer": "The owner inspecting the data directory, and any later attempt to account for retained spool bytes."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "publishing function file outputs to the run spool",
+   "kind": "missing_boundary_behavior",
+   "text": "`runs` and `store` apply them after the execution has otherwise\nsucceeded (A15 rules 3 and 4).",
+   "question": "Which public store operation publishes each successful function file output at its SpooledFile position, and what must callers be able to rely on when an unnamed completed file already occupies that position after the NodeExecution store change failed?",
+   "options": [
+    "Add a store-owned spool publication operation that atomically verifies and writes the file, replaces an existing unnamed file at the same position, and preserves a file already named by a record.",
+    "Make runs own direct spool filesystem writes.",
+    "Treat an existing completed file at the position as reusable without replacing it."
+   ],
+   "default_guess": "Add a store-owned spool publication operation; runs supplies the run and SpooledFile identity facts, bytes, digest and size, and may rely on replacement of an unnamed occupant but never overwrite of a named occupant.",
+   "witness": {
+    "initial": "A function succeeds and its file is published at attempt 1's spool position, but the store refuses the change that would write its NodeExecution, leaving the file unnamed.",
+    "events": [
+     "module:surface answers the internal error and the kernel restarts.",
+     "Recovery executes the same function element again with attempt number 1.",
+     "The second execution produces bytes for the same spool position."
+    ],
+    "outcomes": [
+     "A store operation replaces the unnamed occupant, so the eventual record names the second execution's bytes.",
+     "The writer treats the completed occupant as immutable or reusable, so the eventual record can name stale bytes from the unrecorded execution or the recovery fails."
+    ],
+    "observer": "The next node that reads the spooled file and the owner reading the recovered trace."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "module:surface handling of an ordinary internal_error",
+   "kind": "missing_boundary_behavior",
+   "text": "A failed store call changes no record (A18 rules 3-4); the\nmodule returns it as `internal_error` and `module:surface` answers without\ndetail (A16 rule 7).",
+   "question": "After answering an ordinary store internal_error, must module:surface end the kernel process so startup recovery runs before another request is accepted?",
+   "options": [
+    "Send the detail-free internal_error response and then end the kernel process.",
+    "Send the response and continue accepting requests.",
+    "End the process only for stop_required cleanup failures."
+   ],
+   "default_guess": "Send the response and then end the kernel process for every internal_error caused by a failed store change, as A14 rule 7 requires.",
+   "witness": {
+    "initial": "A function has published a spooled file, but the store refuses its NodeExecution change.",
+    "events": [
+     "The caller returns internal_error to module:surface.",
+     "module:surface sends the response.",
+     "A second request arrives before any restart unless module:surface terminates."
+    ],
+    "outcomes": [
+     "The process terminates, startup recovery re-executes the unrecorded function element, and replaces the unnamed spool file.",
+     "The process continues with the run's stored status behind its filesystem and execution history, so the next request observes or advances unrecovered state."
+    ],
+    "observer": "The caller of the next surface request and the owner inspecting the run."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "filesystem layout of the exchange area and execution directories",
+   "kind": "later_layer_choice",
+   "text": "An open store holding the exclusive lock, and the full path of the exchange\narea of the data directory, whose place in it is fixed (A23).",
+   "question": "What concrete private child name and per-execution naming scheme implement the fixed exchange-area location and unique execution directories?",
+   "decision_owner": "generation",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with a child derived from each non-secret execution identity.",
+    "Use a fixed exchange-area child with randomly minted execution-directory names.",
+    "Use another backend-private deterministic encoding of execution identities."
+   ],
+   "consequences": [
+    "Derived names simplify recovery and diagnosis but make execution identifiers part of filesystem compatibility and may expose them on the host.",
+    "Random names avoid exposing identifiers but require reliable association and make diagnosis less direct.",
+    "A private deterministic encoding reduces direct exposure but creates an encoding and compatibility rule the implementation must preserve."
+   ],
+   "requirement": "A fresh environment was created, with its own new exchange directory made\ninside the exchange area and used by no other execution, and, on every result\nbut `crashed` with `cleanup_failed`, confirmed removed.",
+   "default_guess": "Use the fixed private child `.exchange` and randomly minted, collision-checked child names for individual executions."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"public_op:store.open_store startup spool cleanup\",\"kind\":\"contradiction\",\"text\":\"The store's own temporary files — those it writes before a rename (A18 rule 4)\\n— and the value bytes no record names are removed, and nothing else is;\",\"question\":\"Must open_store also remove the spool directories of ended runs that keep no spool, while preserving every named spooled file of a run that still keeps its spool?\",\"options\":[\"Remove temporary files, unnamed value bytes, and spool directories of ended or released runs; preserve spools of runs that still keep them.\",\"Remove only temporary files and unnamed value bytes, leaving every spool directory unchanged.\"],\"default_guess\":\"Remove spool directories of ended or released runs and preserve named files only while their runs keep their spools.\",\"witness\":{\"initial\":\"A succeeded run has a named spooled file because its post-commit spool removal failed.\",\"events\":[\"The kernel stops and module:surface starts it again.\",\"module:surface calls store.open_store before accepting requests.\"],\"outcomes\":[\"The quoted open_store obligation removes nothing except temporary files and unnamed value bytes, so the ended run's spool remains.\",\"The conventions and A18 rule 4 require the spool of an ended run that keeps none to be removed at this start.\"],\"observer\":\"The owner inspecting the data directory, and any later attempt to account for retained spool bytes.\"}},{\"unit\":\"context\",\"subject\":\"publishing function file outputs to the run spool\",\"kind\":\"missing_boundary_behavior\",\"text\":\"`runs` and `store` apply them after the execution has otherwise\\nsucceeded (A15 rules 3 and 4).\",\"question\":\"Which public store operation publishes each successful function file output at its SpooledFile position, and what must callers be able to rely on when an unnamed completed file already occupies that position after the NodeExecution store change failed?\",\"options\":[\"Add a store-owned spool publication operation that atomically verifies and writes the file, replaces an existing unnamed file at the same position, and preserves a file already named by a record.\",\"Make runs own direct spool filesystem writes.\",\"Treat an existing completed file at the position as reusable without replacing it.\"],\"default_guess\":\"Add a store-owned spool publication operation; runs supplies the run and SpooledFile identity facts, bytes, digest and size, and may rely on replacement of an unnamed occupant but never overwrite of a named occupant.\",\"witness\":{\"initial\":\"A function succeeds and its file is published at attempt 1's spool position, but the store refuses the change that would write its NodeExecution, leaving the file unnamed.\",\"events\":[\"module:surface answers the internal error and the kernel restarts.\",\"Recovery executes the same function element again with attempt number 1.\",\"The second execution produces bytes for the same spool position.\"],\"outcomes\":[\"A store operation replaces the unnamed occupant, so the eventual record names the second execution's bytes.\",\"The writer treats the completed occupant as immutable or reusable, so the eventual record can name stale bytes from the unrecorded execution or the recovery fails.\"],\"observer\":\"The next node that reads the spooled file and the owner reading the recovered trace.\"}},{\"unit\":\"context\",\"subject\":\"module:surface handling of an ordinary internal_error\",\"kind\":\"missing_boundary_behavior\",\"text\":\"A failed store call changes no record (A18 rules 3-4); the\\nmodule returns it as `internal_error` and `module:surface` answers without\\ndetail (A16 rule 7).\",\"question\":\"After answering an ordinary store internal_error, must module:surface end the kernel process so startup recovery runs before another request is accepted?\",\"options\":[\"Send the detail-free internal_error response and then end the kernel process.\",\"Send the response and continue accepting requests.\",\"End the process only for stop_required cleanup failures.\"],\"default_guess\":\"Send the response and then end the kernel process for every internal_error caused by a failed store change, as A14 rule 7 requires.\",\"witness\":{\"initial\":\"A function has published a spooled file, but the store refuses its NodeExecution change.\",\"events\":[\"The caller returns internal_error to module:surface.\",\"module:surface sends the response.\",\"A second request arrives before any restart unless module:surface terminates.\"],\"outcomes\":[\"The process terminates, startup recovery re-executes the unrecorded function element, and replaces the unnamed spool file.\",\"The process continues with the run's stored status behind its filesystem and execution history, so the next request observes or advances unrecovered state.\"],\"observer\":\"The caller of the next surface request and the owner inspecting the run.\"}},{\"unit\":\"context\",\"subject\":\"filesystem layout of the exchange area and execution directories\",\"kind\":\"later_layer_choice\",\"text\":\"An open store holding the exclusive lock, and the full path of the exchange\\narea of the data directory, whose place in it is fixed (A23).\",\"question\":\"What concrete private child name and per-execution naming scheme implement the fixed exchange-area location and unique execution directories?\",\"decision_owner\":\"generation\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with a child derived from each non-secret execution identity.\",\"Use a fixed exchange-area child with randomly minted execution-directory names.\",\"Use another backend-private deterministic encoding of execution identities.\"],\"consequences\":[\"Derived names simplify recovery and diagnosis but make execution identifiers part of filesystem compatibility and may expose them on the host.\",\"Random names avoid exposing identifiers but require reliable association and make diagnosis less direct.\",\"A private deterministic encoding reduces direct exposure but creates an encoding and compatibility rule the implementation must preserve.\"],\"requirement\":\"A fresh environment was created, with its own new exchange directory made\\ninside the exchange area and used by no other execution, and, on every result\\nbut `crashed` with `cleanup_failed`, confirmed removed.\",\"default_guess\":\"Use the fixed private child `.exchange` and randomly minted, collision-checked child names for individual executions.\"}]}",
+ "set_aside": []
+}
