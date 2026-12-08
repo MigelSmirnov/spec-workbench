@@ -13,6 +13,10 @@ these scenarios to the generated public operations of State 5 — named here by
 their operation names, with arguments shaped as the State 6 models — without
 changing the assertions below. Each test gets a fresh, empty kernel store.
 
+Between the kernel's own end and ``restart()`` no kernel answers a call: a
+test reads there only what the fixture reads from outside the kernel, and the
+records once the restarted kernel has recovered.
+
 Fixture surface used here, as in the A15 witnesses:
 
 - ``issue_contract_version``, ``add_trial_case``, ``submit_implementation``
@@ -21,6 +25,8 @@ Fixture surface used here, as in the A15 witnesses:
   executions; ``read_spooled_file(file)``;
 - ``sandbox_executions()``, ``run_spool(run_id)``, ``kernel_exited()``,
   ``restart()``;
+- ``spooled_runs()``: the run_ids that have a spool directory, read from the
+  data directory while the kernel is stopped;
 - ``faults.node_execution_store_fails(nth)``: the store call writing the nth
   NodeExecution counted from now fails with nothing written, after the
   execution it records has published its files;
@@ -236,12 +242,9 @@ def test_unrecorded_execution_runs_again(semantic_runtime):
 
     _failed_store_stops_kernel(semantic_runtime, "a15_unrecorded", [_json("word", "ledger")])
 
-    # Control: the element did execute — one sandbox execution — so the empty
-    # trace below is the refused record's, not an execution that never ran.
+    # Control: the element did execute — one sandbox execution — so the one
+    # record below is not an execution that never ran before the kernel ended.
     assert len(semantic_runtime.sandbox_executions()) == baseline + 1
-    (run,) = _runs_of(semantic_runtime, flow_version)
-    # A15 rule 1: the refused record writes none.
-    assert _trace(semantic_runtime, run.run_id) == []
 
     assert semantic_runtime.restart().started is True
 
@@ -249,10 +252,11 @@ def test_unrecorded_execution_runs_again(semantic_runtime):
     # start probe (A03 rule 8) — and the run succeeds.
     assert len(semantic_runtime.sandbox_executions()) == baseline + 3
     (recovered,) = _runs_of(semantic_runtime, flow_version)
-    assert recovered.run_id == run.run_id
     assert _v(recovered.status) == "succeeded"
-    # M23: the attempt number counts recorded attempts only.
-    assert _steps(_trace(semantic_runtime, run.run_id), "f") == [(1, "succeeded")]
+    # A15 rule 1: the refused record wrote none, and nothing stands in for it —
+    # the trace holds the recovered execution's record alone. M23: the attempt
+    # number counts recorded attempts only.
+    assert _steps(_trace(semantic_runtime, recovered.run_id), "f") == [(1, "succeeded")]
 
 
 def test_unnamed_spool_file_replaced_named_kept(semantic_runtime):
@@ -296,11 +300,10 @@ def test_unnamed_spool_file_replaced_named_kept(semantic_runtime):
 
     _failed_store_stops_kernel(semantic_runtime, "a18_spool_replace", [_json("n", FILE_BYTES)])
 
-    (run,) = _runs_of(semantic_runtime, flow_version)
-    run_id = run.run_id
-    assert _trace(semantic_runtime, run_id) == []
-    # The execution published its file before its record was refused: a file
-    # no record names, at the position of attempt 1 (A15 rule 3).
+    # The kernel is stopped: the run is found by its spool directory. The
+    # execution published its file before its record was refused: a file no
+    # record names, at the position of attempt 1 (A15 rule 3).
+    (run_id,) = semantic_runtime.spooled_runs()
     (left,) = semantic_runtime.run_spool(run_id)
 
     # Other bytes of the same size at that position, which `check` would
@@ -313,10 +316,13 @@ def test_unnamed_spool_file_replaced_named_kept(semantic_runtime):
     # A18 rule 4: the retry of attempt 1 replaced the unnamed file at its
     # position, so the record names the file the function wrote and the next
     # node read those bytes and crashed on them.
+    (recovered,) = _runs_of(semantic_runtime, flow_version)
+    assert recovered.run_id == run_id
     trace = _trace(semantic_runtime, run_id)
+    # A15 rule 1: no record of the refused execution — the one record of
+    # `a_file` is the retry's.
     assert _steps(trace, "a_file") == [(1, "succeeded")]
     assert _steps(trace, "b_check") == [(1, "crashed")]
-    (recovered,) = _runs_of(semantic_runtime, flow_version)
     assert _v(recovered.status) == "failed"
     assert semantic_runtime.run_spool(run_id) == [left]
     (record,) = [e for e in trace if e.node_id == "a_file"]
