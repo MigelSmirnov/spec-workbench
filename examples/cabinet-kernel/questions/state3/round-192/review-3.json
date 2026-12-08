@@ -1,0 +1,157 @@
+{
+ "open_points": [
+  {
+   "subject": "decision-rule ownership",
+   "kind": "ownership_ambiguity",
+   "text": "a consumer owns exactly the rules and parts of the decision its own section below names, and the primary owner owns every rule of the decision that no other section names",
+   "question": "What counts as a consumer section naming and therefore owning a rule or part, and who owns it if two consumer sections name the same material?",
+   "options": [
+    "Every mention transfers ownership, allowing shared ownership",
+    "Only an explicit ownership statement transfers ownership",
+    "The primary owner retains ownership unless exactly one consumer is explicitly assigned the rule"
+   ],
+   "default_guess": "Only explicit responsibility language transfers ownership, and every rule has exactly one owner.",
+   "witness": {
+    "initial": "Two consumer sections refer to the same decision rule while describing their use of it.",
+    "events": [
+     "The first module implements the rule because its section names it.",
+     "The second module independently implements the same rule because its section also names it."
+    ],
+    "outcomes": [
+     "Both modules are treated as owners and may encode the rule separately.",
+     "Only the primary owner implements the rule; the consumers merely call or read it."
+    ],
+    "observer": "Maintainers and tests see different authorities when the rule changes."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "module cohesion boundary",
+   "kind": "vague_module_rule",
+   "text": "A module owns one hidden mechanism and has one reason to change",
+   "question": "What exact mechanism and change criterion determines whether responsibilities belong in one module or must be split?",
+   "options": [
+    "Treat every listed module as one mechanism regardless of its internal responsibilities",
+    "Split a module whenever its responsibilities can change independently",
+    "Treat the statement as non-normative architectural guidance"
+   ],
+   "default_guess": "Treat the listed module boundary as authoritative and the sentence as guidance, not a separately enforced invariant.",
+   "witness": {
+    "initial": "A listed module contains two internal responsibilities that can evolve independently.",
+    "events": [
+     "A later agent adds support for a new persistence representation affecting only one responsibility."
+    ],
+    "outcomes": [
+     "The agent keeps both responsibilities in the listed module because the module list is fixed.",
+     "The agent creates another module because there are now two reasons to change."
+    ],
+    "observer": "Dependency validation, maintainers and generated module layout see different module graphs."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "module public exports",
+   "kind": "undefined_export_boundary",
+   "text": "its public surface is smaller than what it hides",
+   "question": "Which symbols must be public, which must remain module-private, and what measurable condition makes the public surface sufficiently smaller?",
+   "options": [
+    "Export exactly the symbols directly imported through `imports.module_internal`",
+    "Export every operation other modules may reasonably need",
+    "Treat the statement as descriptive and let the later imports specification choose exports without a State 3 constraint"
+   ],
+   "default_guess": "Export only symbols required by declared direct consumers and keep all helpers private.",
+   "witness": {
+    "initial": "A module has one required operation and two reusable internal helpers.",
+    "events": [
+     "A later agent writes the module API and the imports catalogue."
+    ],
+    "outcomes": [
+     "Only the required operation is exported.",
+     "The operation and reusable helpers are exported."
+    ],
+    "observer": "The import projector and downstream module authors see different public APIs."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "store and installation startup interface",
+   "kind": "missing_dependency_bridge",
+   "text": "The list runs from the bottom of the stack up: a module may know only modules on earlier lines of the list, never one on a later line, and modules on one line do not know each other.",
+   "question": "Since `store` and `installation` are on the same line but the store must use the installation's `data_directory`, which allowed module supplies that fact and does `store` receive the scalar path or the complete Installation model?",
+   "options": [
+    "A later module such as `surface` reads installation data and passes only `data_directory` to `store`",
+    "An unlisted composition root passes only `data_directory` to `store`",
+    "A later module passes the complete Installation model to `store`"
+   ],
+   "default_guess": "A bootstrap function in `surface` obtains the installation and passes only the `data_directory` value to `store`.",
+   "witness": {
+    "initial": "The protected configuration selects data directory `/srv/cabinet`.",
+    "events": [
+     "The kernel starts.",
+     "The installation configuration is read.",
+     "The store must lock and open `/srv/cabinet` without knowing the same-level `installation` module."
+    ],
+    "outcomes": [
+     "`surface` extracts and injects the scalar path into `store`.",
+     "A separate, unlisted bootstrap component constructs both modules and injects the path."
+    ],
+    "observer": "Startup tests and dependency-graph validation see different owners and call paths."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "database schema and SQL statements",
+   "kind": "split_ownership",
+   "text": "`store` holds the connection and the transaction and decides which record goes into which row; the row statements themselves are executed by `store_persistence`, its companion, which only `store` calls, over that connection",
+   "question": "Which module owns the database schema, migrations, SQL text, column mapping and serialization needed to turn the store's record-to-row decision into executable row statements?",
+   "options": [
+    "`store` owns and constructs SQL plus parameters; `store_persistence` only executes them",
+    "`store_persistence` owns SQL, schema and column mapping; `store` selects a logical persistence operation",
+    "`store` owns schema and serialization while `store_persistence` owns statement construction and execution"
+   ],
+   "default_guess": "`store` owns logical record routing and transaction control; `store_persistence` owns schema-specific SQL, column mapping and statement execution.",
+   "witness": {
+    "initial": "A new Activation record must be persisted in a transaction.",
+    "events": [
+     "`store` decides that the record belongs in the activations row set.",
+     "`store` calls `store_persistence` over its connection."
+    ],
+    "outcomes": [
+     "`store` constructs the INSERT and parameters and asks `store_persistence` to execute them.",
+     "`store` calls a typed persistence operation and `store_persistence` constructs the INSERT and parameters."
+    ],
+    "observer": "Schema migrations, unit tests and maintainers see different owners for a storage-format change."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox exchange-area access",
+   "kind": "module_scope_ambiguity",
+   "text": "except the data directory's exchange area, whose content is `sandbox`'s alone",
+   "question": "Does `sandbox` here mean only the logical `sandbox` module, or the sandbox subsystem including the distinct `sandbox_runner` module that must operate inside the exchange directory?",
+   "options": [
+    "Only `sandbox` may create, inspect or remove exchange-area content; `sandbox_runner` receives data through another channel",
+    "`sandbox_runner` is a delegated part of the sandbox subsystem and may directly access exchange-area content",
+    "The child execution may access its exchange directory, but host-side `sandbox_runner` code may not manage the area"
+   ],
+   "default_guess": "Treat `sandbox_runner` as a delegated implementation component of `sandbox`, permitted to access only the current execution's exchange directory.",
+   "witness": {
+    "initial": "A function execution has a file input and must produce a file output in its private exchange directory.",
+    "events": [
+     "`sandbox` creates the exchange directory and invokes `sandbox_runner`.",
+     "The runner loads the submitted module and passes file bytes to it.",
+     "The produced bytes must be collected and cleanup confirmed."
+    ],
+    "outcomes": [
+     "`sandbox_runner` directly reads and writes the exchange directory as part of the sandbox subsystem.",
+     "Only `sandbox` handles directory content, while the runner exchanges bytes through a separate protocol."
+    ],
+    "observer": "Filesystem-access auditing and sandbox module tests see different permitted actors."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"decision-rule ownership\",\"kind\":\"ownership_ambiguity\",\"text\":\"a consumer owns exactly the rules and parts of the decision its own section below names, and the primary owner owns every rule of the decision that no other section names\",\"question\":\"What counts as a consumer section naming and therefore owning a rule or part, and who owns it if two consumer sections name the same material?\",\"options\":[\"Every mention transfers ownership, allowing shared ownership\",\"Only an explicit ownership statement transfers ownership\",\"The primary owner retains ownership unless exactly one consumer is explicitly assigned the rule\"],\"default_guess\":\"Only explicit responsibility language transfers ownership, and every rule has exactly one owner.\",\"witness\":{\"initial\":\"Two consumer sections refer to the same decision rule while describing their use of it.\",\"events\":[\"The first module implements the rule because its section names it.\",\"The second module independently implements the same rule because its section also names it.\"],\"outcomes\":[\"Both modules are treated as owners and may encode the rule separately.\",\"Only the primary owner implements the rule; the consumers merely call or read it.\"],\"observer\":\"Maintainers and tests see different authorities when the rule changes.\"}},{\"subject\":\"module cohesion boundary\",\"kind\":\"vague_module_rule\",\"text\":\"A module owns one hidden mechanism and has one reason to change\",\"question\":\"What exact mechanism and change criterion determines whether responsibilities belong in one module or must be split?\",\"options\":[\"Treat every listed module as one mechanism regardless of its internal responsibilities\",\"Split a module whenever its responsibilities can change independently\",\"Treat the statement as non-normative architectural guidance\"],\"default_guess\":\"Treat the listed module boundary as authoritative and the sentence as guidance, not a separately enforced invariant.\",\"witness\":{\"initial\":\"A listed module contains two internal responsibilities that can evolve independently.\",\"events\":[\"A later agent adds support for a new persistence representation affecting only one responsibility.\"],\"outcomes\":[\"The agent keeps both responsibilities in the listed module because the module list is fixed.\",\"The agent creates another module because there are now two reasons to change.\"],\"observer\":\"Dependency validation, maintainers and generated module layout see different module graphs.\"}},{\"subject\":\"module public exports\",\"kind\":\"undefined_export_boundary\",\"text\":\"its public surface is smaller than what it hides\",\"question\":\"Which symbols must be public, which must remain module-private, and what measurable condition makes the public surface sufficiently smaller?\",\"options\":[\"Export exactly the symbols directly imported through `imports.module_internal`\",\"Export every operation other modules may reasonably need\",\"Treat the statement as descriptive and let the later imports specification choose exports without a State 3 constraint\"],\"default_guess\":\"Export only symbols required by declared direct consumers and keep all helpers private.\",\"witness\":{\"initial\":\"A module has one required operation and two reusable internal helpers.\",\"events\":[\"A later agent writes the module API and the imports catalogue.\"],\"outcomes\":[\"Only the required operation is exported.\",\"The operation and reusable helpers are exported.\"],\"observer\":\"The import projector and downstream module authors see different public APIs.\"}},{\"subject\":\"store and installation startup interface\",\"kind\":\"missing_dependency_bridge\",\"text\":\"The list runs from the bottom of the stack up: a module may know only modules on earlier lines of the list, never one on a later line, and modules on one line do not know each other.\",\"question\":\"Since `store` and `installation` are on the same line but the store must use the installation's `data_directory`, which allowed module supplies that fact and does `store` receive the scalar path or the complete Installation model?\",\"options\":[\"A later module such as `surface` reads installation data and passes only `data_directory` to `store`\",\"An unlisted composition root passes only `data_directory` to `store`\",\"A later module passes the complete Installation model to `store`\"],\"default_guess\":\"A bootstrap function in `surface` obtains the installation and passes only the `data_directory` value to `store`.\",\"witness\":{\"initial\":\"The protected configuration selects data directory `/srv/cabinet`.\",\"events\":[\"The kernel starts.\",\"The installation configuration is read.\",\"The store must lock and open `/srv/cabinet` without knowing the same-level `installation` module.\"],\"outcomes\":[\"`surface` extracts and injects the scalar path into `store`.\",\"A separate, unlisted bootstrap component constructs both modules and injects the path.\"],\"observer\":\"Startup tests and dependency-graph validation see different owners and call paths.\"}},{\"subject\":\"database schema and SQL statements\",\"kind\":\"split_ownership\",\"text\":\"`store` holds the connection and the transaction and decides which record goes into which row; the row statements themselves are executed by `store_persistence`, its companion, which only `store` calls, over that connection\",\"question\":\"Which module owns the database schema, migrations, SQL text, column mapping and serialization needed to turn the store's record-to-row decision into executable row statements?\",\"options\":[\"`store` owns and constructs SQL plus parameters; `store_persistence` only executes them\",\"`store_persistence` owns SQL, schema and column mapping; `store` selects a logical persistence operation\",\"`store` owns schema and serialization while `store_persistence` owns statement construction and execution\"],\"default_guess\":\"`store` owns logical record routing and transaction control; `store_persistence` owns schema-specific SQL, column mapping and statement execution.\",\"witness\":{\"initial\":\"A new Activation record must be persisted in a transaction.\",\"events\":[\"`store` decides that the record belongs in the activations row set.\",\"`store` calls `store_persistence` over its connection.\"],\"outcomes\":[\"`store` constructs the INSERT and parameters and asks `store_persistence` to execute them.\",\"`store` calls a typed persistence operation and `store_persistence` constructs the INSERT and parameters.\"],\"observer\":\"Schema migrations, unit tests and maintainers see different owners for a storage-format change.\"}},{\"subject\":\"sandbox exchange-area access\",\"kind\":\"module_scope_ambiguity\",\"text\":\"except the data directory's exchange area, whose content is `sandbox`'s alone\",\"question\":\"Does `sandbox` here mean only the logical `sandbox` module, or the sandbox subsystem including the distinct `sandbox_runner` module that must operate inside the exchange directory?\",\"options\":[\"Only `sandbox` may create, inspect or remove exchange-area content; `sandbox_runner` receives data through another channel\",\"`sandbox_runner` is a delegated part of the sandbox subsystem and may directly access exchange-area content\",\"The child execution may access its exchange directory, but host-side `sandbox_runner` code may not manage the area\"],\"default_guess\":\"Treat `sandbox_runner` as a delegated implementation component of `sandbox`, permitted to access only the current execution's exchange directory.\",\"witness\":{\"initial\":\"A function execution has a file input and must produce a file output in its private exchange directory.\",\"events\":[\"`sandbox` creates the exchange directory and invokes `sandbox_runner`.\",\"The runner loads the submitted module and passes file bytes to it.\",\"The produced bytes must be collected and cleanup confirmed.\"],\"outcomes\":[\"`sandbox_runner` directly reads and writes the exchange directory as part of the sandbox subsystem.\",\"Only `sandbox` handles directory content, while the runner exchanges bytes through a separate protocol.\"],\"observer\":\"Filesystem-access auditing and sandbox module tests see different permitted actors.\"}}]}",
+ "set_aside": []
+}
