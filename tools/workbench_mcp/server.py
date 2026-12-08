@@ -15,6 +15,11 @@ Run (stdio transport):
 Register with Claude Code:
     claude mcp add workbench -- <spec-workbench>/tools/workbench_mcp/.venv/bin/python \\
         <spec-workbench>/tools/workbench_mcp/server.py
+
+The Factory checkout whose checks the answers read is the one the session was
+started in (Claude Code starts the server in the session's directory); do not
+pin SPEC_WORKBENCH_FACTORY_ROOT in a user-wide registration — a pin outlives
+its task. workbench_state names the checkout it used (factory_checkout).
 """
 from __future__ import annotations
 
@@ -71,6 +76,7 @@ report the discrepancy instead of following the tool.
 mcp = FastMCP("spec-workbench", instructions=_INSTRUCTIONS)
 
 _REPO_ROOT = authoring_pipeline.find_repo_root(Path(__file__).resolve().parent)
+_FACTORY_ROOT_SOURCE = service.adopt_session_factory_root()
 
 _ERRORS = (
     authoring_pipeline.AuthoringPipelineError,
@@ -108,6 +114,10 @@ def workbench_state(project: str) -> dict[str, Any]:
     """Current authoring state of one workbench case: canonical ref, the first
     not-ready design phase, and why it is not ready.
 
+    `factory_checkout` names the Factory checkout whose checks were read
+    (directory, branch, commit, root_source) and `gateway_commit` the
+    workbench commit answering: compare both with the line you work on.
+
     `authoring.diagnosis` is the whole case beside that phase: what every
     check of the standard leaves open per owning state, what could not be
     checked, and the Factory's spec check (design_diagnose in brief). The
@@ -119,9 +129,12 @@ def workbench_state(project: str) -> dict[str, Any]:
     repository work on the canonical project branch.
     """
     try:
-        return authoring_pipeline.project_next(_REPO_ROOT, project, with_diagnosis=True)
+        answer = authoring_pipeline.project_next(_REPO_ROOT, project, with_diagnosis=True)
     except _ERRORS as exc:
         return {"error": str(exc), "known_cases": _known_cases()}
+    answer["factory_checkout"] = service.factory_checkout(_REPO_ROOT, _FACTORY_ROOT_SOURCE)
+    answer["gateway_commit"] = service._git_out(_REPO_ROOT, "rev-parse", "--short", "HEAD")
+    return answer
 
 
 @mcp.tool()
