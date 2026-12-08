@@ -109,6 +109,7 @@ the witnesses the next section lists for it.
 | `store_dump()` | every byte the store holds (database and value area), for "appears in no record" |
 | `KernelStopped` | the exception a call in progress raises when the fixture killed the kernel under it |
 | `run_spool(run_id)` | the files left in the run's spool directory, `STORE_SPOOL_AREA_DIRECTORY/<run_id>/` below the data directory (decision 25), as a list of their paths relative to that directory (an empty list when it is gone) |
+| `spooled_runs()` | the run_ids that have a spool directory directly inside `STORE_SPOOL_AREA_DIRECTORY` below the data directory (decision 25), sorted; read from the data directory, so it answers while the kernel is stopped |
 | `spool_file_path(run_id, relative_path)` | the full path of a file of the run's spool, `relative_path` as `run_spool` lists it, for read-only inspection |
 | `kill_on_sandbox_start(nth=1)` | SIGKILL the kernel when its nth sandbox execution counted from now starts; the call in progress raises `KernelStopped` |
 | `surface_answers()` | the raw bytes of every answer the MCP entrance sent so far |
@@ -236,7 +237,7 @@ is not written around.
 | `kernel_a23_unremovable_leftover_stops_start` | `stop()`, `exchange_area`, `faults.unremovable_exchange_entry()`, `restart()`: an entry the kernel cannot remove, and the failed start |
 | `kernel_a23_concluded_execution_leaves_no_directory` | `sandbox_executions()` (`exchange_area_entries` included), `exchange_area`, `faults.environment_setup_fails()`: the exchange directories of concluded executions, and the area while idle |
 | `kernel_a15_unrecorded_execution_runs_again` | `faults.node_execution_store_fails()`, `sandbox_executions()`, `kernel_exited()`, `restart()`: a record the store refuses after the execution ran |
-| `kernel_a18_unnamed_spool_file_replaced_named_kept` | `faults.node_execution_store_fails()`, `kernel_exited()`, `run_spool()`, `faults.rewrite_spool_file()`, `spool_file_path()`, `restart()`: a spooled file left without a record, changed while the kernel is stopped |
+| `kernel_a18_unnamed_spool_file_replaced_named_kept` | `faults.node_execution_store_fails()`, `kernel_exited()`, `spooled_runs()`, `run_spool()`, `faults.rewrite_spool_file()`, `spool_file_path()`, `restart()`: a spooled file left without a record, changed while the kernel is stopped |
 
 
 ## Capture capability witness (A04/R11)
