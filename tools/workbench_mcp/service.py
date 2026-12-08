@@ -457,9 +457,10 @@ def check_note_draft(case_root: Path, note: str, factory_root: Path | None = Non
     """One draft note ``<scope>: [CLASS] text`` through what will judge it:
     the State 7 gate's own checks of one note (``gate.note_findings``; from
     standard_version 3 its address and class checks by the Factory's
-    resolver), then lint L2–L5 against the case's other notes. The lint is
-    the writing environment's acceptance, not yet a gate."""
-    from notes_authoring import binding
+    resolver), then lint L2–L5 against the case's other notes, each suspect
+    settled by the case's judgements (notes_authoring.judge) — the same
+    findings the State 7 gate and admission FA025 block on."""
+    from notes_authoring import binding, judge
     from notes_authoring.lint import lint
     from notes_workbench import factory_addresses, gate
 
@@ -476,7 +477,7 @@ def check_note_draft(case_root: Path, note: str, factory_root: Path | None = Non
         item.setdefault("rule", "gate")
         item["path"] = DRAFT_PATH
     spec = _surface(case_root)
-    report = lint(language.authored_notes(case_root) + [draft], spec)
+    report = judge.apply(lint(language.authored_notes(case_root) + [draft], spec), judge.load(case_root))
     findings += [f for f in report["findings"] if f["path"] == DRAFT_PATH]
     owners = binding.owners(spec)
     module = owners.get(draft["scope"]) or owners.get(draft["scope"].split(".", 1)[0])
