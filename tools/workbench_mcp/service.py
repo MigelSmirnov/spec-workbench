@@ -80,24 +80,6 @@ def adopt_session_factory_root(environ: dict[str, str] | None = None, cwd: Path 
     return "sibling"
 
 
-def factory_checkout(repo_root: Path, source: str) -> dict[str, Any]:
-    """Which Factory checkout the Factory-reading checks of this answer used."""
-    override = os.environ.get(FACTORY_ROOT_ENV)
-    if override:
-        root = Path(override).expanduser().resolve()
-    else:  # the tools' own sibling discovery, seen from the gateway's repository
-        root = next(
-            (c for c in (repo_root.parent / "code_factory", repo_root.parent.parent / "code_factory") if c.is_dir()),
-            repo_root.parent / "code_factory",
-        )
-    return {
-        "factory_dir": str(root),
-        "root_source": source,
-        "branch": _git_out(root, "branch", "--show-current"),
-        "commit": _git_out(root, "rev-parse", "--short", "HEAD"),
-    }
-
-
 def _load_json(path: Path) -> dict[str, Any] | None:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
