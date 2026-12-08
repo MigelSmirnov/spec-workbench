@@ -544,6 +544,10 @@ def run(inputs):
     # A03 rule 7: the kernel process stops.
     assert semantic_runtime.kernel_exited() is not None
 
+    # The exchange directory whose cleanup could not be confirmed is still
+    # there and the kernel process cannot remove it, so the next start
+    # refuses and names it (A23 rule 4); the owner removes it, as here.
+    semantic_runtime.faults.remove_unremovable_entries()
     started = semantic_runtime.restart()
     assert started.started is True
 
