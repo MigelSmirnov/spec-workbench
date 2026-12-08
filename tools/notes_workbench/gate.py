@@ -299,6 +299,40 @@ def _address_resolves(address: str, known: set[str]) -> bool:
     return any(address.startswith(item + ".") for item in known)
 
 
+def _data_lint(project: Path) -> list[dict[str, Any]]:
+    """The data lint of the notes (notes_authoring.lint, L2-L6) as gate findings.
+
+    Owner's decision 2026-12-08: the lint was a report, the case's rounds wrote
+    80_notes.md around it, and cabinet-kernel reached export with 209 blocking
+    findings, among them a member-by-member table of models.SchemaValueForm in
+    the prose of schema_within_subset (SPEC_STANDARD §15.2). A blocking lint
+    finding now blocks here, so State 7, assembly and admission refuse it.
+    """
+    from notes_authoring.lint import lint_project
+    from spec_projection_workbench.model import SpecProjectionError
+
+    try:
+        report = lint_project(project)
+    except SpecProjectionError:
+        # The sources do not project yet: the phases that make them project
+        # block before State 7, and admission runs the lint itself (FA025).
+        return []
+    except Exception as exc:  # a lint that cannot run is no pass
+        return [_finding("block", "notes_data_lint_failed",
+                         f"The notes data lint could not run: {type(exc).__name__}: {exc}")]
+    out = []
+    for item in report["findings"]:
+        if item["severity"] != "block":
+            continue
+        finding = _finding("block", f"data_lint_{item['rule']}_{item['code']}", item["message"],
+                           line=item.get("line"), scope=item.get("scope"))
+        finding["path"] = item.get("path")
+        if item.get("edit"):
+            finding["hint"] = item["edit"]
+        out.append(finding)
+    return out
+
+
 def _finding(severity: str, code: str, message: str, *, line: int | None = None, scope: str | None = None) -> dict[str, Any]:
     result: dict[str, Any] = {"severity": severity, "code": code, "message": message}
     if line is not None:
@@ -499,6 +533,9 @@ def coverage(project: Path) -> dict[str, Any]:
             findings.append(_finding("review", "duplicate_note", f"Duplicate note text; first occurrence is line {previous}.", line=note["line"], scope=note["scope"]))
         else:
             seen_text[key] = note["line"]
+
+    if path.is_file():
+        findings.extend(_data_lint(project))
 
     # the fence: a note that needs review is an undecided note; it blocks
     for item in findings:
