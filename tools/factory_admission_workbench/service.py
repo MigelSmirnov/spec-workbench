@@ -870,11 +870,12 @@ def _factory_validation_check(factory_root: Path, source: Path) -> tuple[Admissi
         report = _load_json(report_path)
     source_spec = _load_json(source)
     expected_sha = _canonical_spec_sha(source_spec)
+    # validate_spec exits 2 with status WARNINGS_ONLY when it finds warnings and
+    # no error; a warning does not refuse the specification.
     ready = (
-        report.get("status") == "PASS"
+        (report.get("status"), result.returncode) in {("PASS", 0), ("WARNINGS_ONLY", 2)}
         and report.get("summary", {}).get("error") == 0
         and report.get("spec_sha") == expected_sha
-        and result.returncode in (0, 2)
     )
     return AdmissionCheck(
         "FA005",
