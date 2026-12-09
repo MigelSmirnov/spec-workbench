@@ -1,6 +1,8 @@
 # State 3 — Cabinet Kernel module responsibilities
 
-Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A23. A module
+Draft of 2026-10-01. Derived from the accepted State 2 decisions A01–A23;
+A24–A26 (K-18 to K-21) were added on 2026-12-09 with the modules `catalogue`
+and `processes`. A module
 owns one hidden mechanism and has one reason to change; its public surface is
 smaller than what it hides. Each accepted decision has one primary owner, the
 module that holds the decision's central mechanism, and consumers. Ownership is
@@ -32,9 +34,12 @@ is the one mapping;
 | A17 | `installation` | `service_invoker`, `sandbox` |
 | A18 | `store` | `runs`, `surface`, `store_persistence`, `store_spool` |
 | A19 | `clock` | `sandbox`, `service_invoker`, `functions`, `effects`, `runs`, `bindings`, `flows` |
-| A20 | `data_provider` | `canonical_values`, `functions`, `sandbox`, `sandbox_runner`, `service_invoker`, `store`, `runs`, `run_values`, `surface`, `installation`, `bindings`, `store_spool` |
+| A20 | `data_provider` | `canonical_values`, `functions`, `sandbox`, `sandbox_runner`, `service_invoker`, `store`, `runs`, `run_values`, `surface`, `installation`, `bindings`, `store_spool`, `flows` |
 | A22 | `surface` | — |
 | A23 | `sandbox` | `store`, `surface`, `data_provider` |
+| A24 | `processes` | `store`, `canonical_values`, `clock`, `flows`, `runs`, `surface` |
+| A25 | `catalogue` | `store`, `canonical_values`, `clock`, `functions`, `flows`, `surface` |
+| A26 | `flows` | `run_graph`, `runs`, `effects`, `store`, `data_provider` |
 
 The kernel is one process with one writer (K-17), so modules are not services:
 they are the parts of one program, and only the store module — `store` and its
@@ -59,9 +64,10 @@ store, installation
 sandbox, service_invoker, run_values
 functions, bindings
 flows
-effects
+effects, catalogue
 run_graph
 runs
+processes
 surface
 ```
 
@@ -138,6 +144,25 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
   the contract version the caller named;
   `functions` copies those files' bytes after its checks and writes the
   file-carriage StoredValues for them (M21) and the TrialCase that names them.
+- **Processes and labels.** ProcessVersion M30 and ProcessActivation M32 are
+  written by `processes`, LabelSet M34 by `catalogue`, each through `store`.
+  A process state (A24) is derived by `processes` and written nowhere. It reads
+  runs through `runs.read_run` — status, executed version and the answer with
+  produced outputs (A13 rule 7) — and finds the runs of a step's flows through
+  `store.page_records` filtered by flow; flow versions, their ports and active
+  versions with their highest effect class through `flows`. `catalogue` reads
+  flows and their versions through `flows` and slots through
+  `functions.read_slot`; the highest effect class of a listed flow, with or
+  without an active version (M12), is computed by `flows` alone (above, "Class
+  orders").
+- **Store positions.** `store` gives every change its position (K-17) and
+  writes a run's `started_position` and `ended_position` (M19) in the change
+  that starts and the one that ends it; no caller passes a position.
+- **Node paths.** A node path and its element indexes (State 1) are formed by
+  `run_graph` for a run — which expands a flow node's graph and orders by node
+  path (A26 rules 7–8) — and by `flows` for a version: the proof's failure path
+  and a grant's target (A26 rules 2, 10). Every module that writes or reads a
+  record naming a node takes the address it is given and compares it whole.
 - **Inspection, traces and the repair view.** `surface`, which may know every
   module, assembles every read the State 0 inspect and read-a-trace actions
   list, and the repair view of one slot (A15 rule 6, K-12), from the owning
@@ -195,8 +220,8 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
   that become non-executable together: skips and upstream failures, derived by
   `run_graph` as drafts in that order and all written by `runs` in one call. An operation's concluding record is an executed record,
   not one of them; it is written first, in `effects`' own call, and the records
-  it makes non-executable follow in `runs`' next call, in (`node_id`,
-  `map_index`) order. `runs` then writes the run's status and waiting points and
+  it makes non-executable follow in `runs`' next call, in (node path, element
+  indexes) order (A15 rule 1). `runs` then writes the run's status and waiting points and
   returns the run as it now rests or ended; `surface` answers only after that.
 - **Attempt numbers.** `store` alone assigns `attempt_number`, inside the
   transaction that writes the record, as the ordinal of the element's
@@ -1059,7 +1084,11 @@ check_binding_current
 A05 and A06: composition of flow versions with its pre-proof refusals, the
 purpose rule of A01 rule 5 for flows, the nine-phase proof with the first
 failure, the highest effect class, and activation by the kernel or the owner.
-The proof-time reach of disclosure classes (A07 rule 2).
+The proof-time reach of disclosure classes (A07 rule 2). A26 rules 1–6 and 11:
+a flow node's ports, its proof through the named version, the classes at its
+boundary, mapping it, the expanded-node count against
+`flow_expanded_nodes_max`, and the effect classes inside it; K-20's several
+`map_over` ports in phase 5. The highest effect class of a listed flow (M12).
 
 ### Knows
 
@@ -1074,7 +1103,7 @@ Executing a flow, approvals or grants, or anything a run decides.
 ### Hides
 
 Graph checks, the fixed phase and edge orders, the can-both-deliver rule of
-guarded edges, cycle detection, class reach.
+guarded edges, cycle detection, class reach, the expanded-node count.
 
 ### Candidate public capabilities
 
@@ -1084,6 +1113,7 @@ read_flow_version
 prove_flow_version
 activate_flow_version
 active_flow_version
+flow_effect_class
 ```
 
 ### Depth assessment
@@ -1098,8 +1128,9 @@ active_flow_version
 A10 and A11: reaching an operation element in the order of A11 rule 1 —
 pre-send checks, authority, the in-flight record, the send, the outcome record
 — approvals and their coverage by `request_digest`, standing grants and their
-revocation, EffectAttempts — whose numbers `store` assigns ("Attempt numbers")
-—, the owner's resolution of an
+revocation — a grant naming one operation node by its node path in its flow
+version, never a flow node (A26 rule 10) —, EffectAttempts — whose numbers
+`store` assigns ("Attempt numbers") —, the owner's resolution of an
 unknown outcome, and turning `in_flight` into `unknown` at start.
 
 ### Knows
@@ -1143,15 +1174,17 @@ recover_in_flight_attempts
 
 ### Owns
 
-A13 rules 2, 4, 5, 7 and 8 as one derivation that writes nothing (decision
-32): from a run, its pinned flow version and its trace, the conclusion of every
-element — a function element's from its NodeExecution, an operation element's
+A13 rules 2, 4, 5, 7, 8 and 10 and A26 rules 7–8 as one derivation that
+writes nothing (decision 32): from a run, its pinned flow version — every flow
+node's graph expanded in its place, read through `flows.read_flow_version` by
+`runs` and passed in — and its trace, the conclusion of every element — a function element's from its NodeExecution, an operation element's
 from `effects.operation_element_conclusion` —, which nodes are ready and the
-next one by the smallest `node_id`, with its elements in list order and where
-each input comes from; whether each edge is enabled, disabled or not yet
+next one by the smallest node path, with its elements in list order — over
+several `map_over` ports the n-th of each, lists of unequal length refused
+(A13 rule 10) — and where each input comes from; whether each edge is enabled, disabled or not yet
 decided, the guard read from the `guard_port` of the edge's own source node
 (M15); the `skipped_by_guard` and `upstream_failed` records that became
-determined, as drafts in (`node_id`, `map_index`) order (A15 rule 1); the
+determined, as drafts in (node path, element indexes) order (A15 rule 1); the
 WaitingPoints (A14 rule 1); the status the run stops in; its produced outputs
 and the reason of every missing one.
 
@@ -1168,7 +1201,7 @@ the size measure of a list (`run_values`), or when the run is advanced (`runs`).
 
 ### Hides
 
-Readiness, the smallest-`node_id` choice, element order, guard evaluation, skip
+Readiness, the smallest-node-path choice, flow-node expansion, element order, guard evaluation, skip
 and upstream failure propagation, run conclusion.
 
 ### Candidate public capabilities
@@ -1198,6 +1231,9 @@ capturing a failed execution (A15 rule 5), and the trace: every NodeExecution
 other than the one `effects` writes to conclude an operation element by a
 send, a pre-send failure or the owner's refusal — `run_graph`'s drafts
 included —, and the class of function outputs and flow inputs (A07 rule 3).
+A26 rule 9: the start check and the pins cover the function nodes inside flow
+nodes, each by its node path; `runs` reads every named version of the pinned
+graph through `flows.read_flow_version` and passes them to `run_graph`.
 
 ### Knows
 
@@ -1238,6 +1274,87 @@ capture_failed_execution
 - hidden mechanism: a run moves only inside a request, in one order of steps,
   and every step is recorded before the next one
 
+## `catalogue`
+
+### Owns
+
+A25: setting the labels of a flow or a slot as a whole set, the no-change of
+an equal set, the refusals of an empty or repeated label, comparing labels by
+code point, and listing flows and slots by one label with the facts M02 and
+M12 name for an item.
+
+### Knows
+
+`models`, `data_provider`, `canonical_values`, `clock`, `store`, `functions`
+(slots and their current contract version and activation), `flows` (flows,
+their versions, active versions and `flow_effect_class`).
+
+### Must not own
+
+Any meaning of a label, any fact of a flow or slot it lists (`flows`,
+`functions`), or paging and actor checks (`surface`, `store`).
+
+### Hides
+
+The current set of a target as its last LabelSet, set comparison, the label
+filter over listed targets.
+
+### Candidate public capabilities
+
+```text
+set_labels
+list_flows
+list_slots
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: labels as plain text sets and one listing over flows and
+  slots, so the kernel never decides what a word means; kept apart from
+  `flows` and `functions` because it changes for a different reason and lists
+  both
+
+## `processes`
+
+### Owns
+
+A24: composing process versions with their refusals and the purpose rule of
+A01 rule 5, activation by the owner, and the state read — which runs qualify
+and count for a step, the order by store positions, the matching of
+alternatives, the seven step states in their order, and the subject's class
+(M33).
+
+### Knows
+
+`models`, `data_provider`, `canonical_values`, `clock`, `store`, `flows`
+(versions, ports, active versions, highest effect class), `runs`
+(`read_run`).
+
+### Must not own
+
+Starting, scheduling or retrying a run, any record about a run, approvals, or
+a run's own answer (`runs`, `run_graph`).
+
+### Hides
+
+Qualification and counting over the runs of a step's flows, the predecessor
+order by store positions, the precedence of step states.
+
+### Candidate public capabilities
+
+```text
+compose_process_version
+activate_process_version
+read_process_state
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: one answer to "where does this subject stand", the same
+  from the same records, without the kernel ever running a step
+
 ## `surface`
 
 ### Owns
@@ -1248,7 +1365,8 @@ bounds, the actor table of A16 rule 3, handling one request at a time to its
 end, run advancement included (A18 rule 3), and one request on each accepted
 connection, the connection ending with that request's answer, so no client holds
 the entrance between two answered requests (A22), paging parameters, the reads of
-inspection, traces and the repair view of a slot (A15 rule 6), and responses that
+inspection, traces and the repair view of a slot (A15 rule 6), the actions of
+A24 and A25 in its actor table, and responses that
 carry no secret, path or stack trace; ending the process when a module returns
 the stop of an unconfirmed cleanup, after that module has written its record
 (above, "Unconfirmed cleanup"). The single rule that an agent receives a
