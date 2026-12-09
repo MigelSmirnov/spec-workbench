@@ -23,9 +23,9 @@ RULE = "Нота без префикса запрещена."
 PASSAGE = "The record fits the size limit."
 
 
-def _listed(state: int) -> list[str]:
+def _listed(state: int) -> list[dict]:
     sequence = json.loads(documents.SEQUENCE.read_text(encoding="utf-8"))
-    return [d["section"] for p in sequence["phases"] if p.get("semantic_state") == state and p.get("question_scope")
+    return [d for p in sequence["phases"] if p.get("semantic_state") == state and p.get("question_scope")
             for d in p.get("docs") or [] if d.get("path") == STANDARD_DOC and d.get("section")]
 
 
@@ -35,7 +35,38 @@ def _listed(state: int) -> list[str]:
 @pytest.mark.parametrize("state", documents.question_states())
 def test_a_round_gets_exactly_the_standard_sections_its_phase_lists(state):
     sections = documents.standard_sections(state)
-    assert [s["text"] for s in sections] == [standard.section(ref)["text"] for ref in _listed(state)]
+    assert len(sections) == len(_listed(state))
+    for got, doc in zip(sections, _listed(state)):
+        whole = standard.section(doc["section"])["text"]
+        later = [f"- {r['rule']}" for r in doc.get("later_rules") or []]
+        kept = [line for line in whole.splitlines() if line.strip() not in later]
+        # every other line verbatim and in order; only the later rules are cut
+        assert got["text"].splitlines()[:len(kept)] == kept
+        assert all(rule not in got["text"] for rule in later)
+
+
+def test_state1_leaves_the_field_types_of_section_5_to_state6():
+    """cabinet-kernel State 1 round-76 judged eight models a standard_violation
+    of "every field with its type", which State 1's purpose leaves to the State 6
+    model closure. State 1 keeps §5's rules on kinds and identity."""
+    (section,) = documents.standard_sections(1)
+    assert "Указывай все поля с типами" not in section["text"]
+    assert "Модели должны совпадать с реальными dataclass" not in section["text"]
+    assert "обязана объявлять" in section["text"]  # the identity rule stays State 1's
+    assert "the type of every field (State 6)" in section["text"]
+    assert "Указывай все поля с типами" in standard.section("5. models")["text"]
+
+
+def test_a_later_rule_the_section_does_not_hold_is_refused(tmp_path):
+    sequence = json.loads(documents.SEQUENCE.read_text(encoding="utf-8"))
+    for phase in sequence["phases"]:
+        for doc in phase.get("docs") or []:
+            if doc.get("later_rules"):
+                doc["later_rules"] = [{"rule": "Нет такого правила", "state": 6, "about": "nothing"}]
+    path = tmp_path / "authoring_sequence.json"
+    path.write_text(json.dumps(sequence, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="Нет такого правила"):
+        documents.standard_sections(1, path)
 
 
 def test_state7_gets_its_four_sections_and_never_the_whole_standard():
@@ -64,8 +95,9 @@ def test_a_state_whose_phase_lists_no_section_is_asked_as_before():
 
 
 def test_a_document_state_that_lists_a_section_gives_it_to_its_reviewers(tmp_path):
-    instruction = prompts.ask_instruction(1, documents.question_scope(1), documents.standard_sections(1))
-    assert standard.section("5. models")["text"] in instruction and "standard_violation" in instruction
+    sections = documents.standard_sections(1)
+    instruction = prompts.ask_instruction(1, documents.question_scope(1), sections)
+    assert sections[0]["text"] in instruction and "standard_violation" in instruction
 
 
 # 2. The judge checks both quotes mechanically
