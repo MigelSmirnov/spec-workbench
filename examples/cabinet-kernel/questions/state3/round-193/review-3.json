@@ -1,0 +1,134 @@
+{
+ "open_points": [
+  {
+   "subject": "process-state run discovery",
+   "kind": "ownership_contradiction",
+   "text": "A process state (A24) is derived by `processes` and written nowhere. It reads runs through `runs.read_run` — status, executed version and the answer with produced outputs (A13 rule 7) — and finds the runs of a step's flows through `store.page_records` filtered by flow;",
+   "question": "How may `processes` discover candidate runs without deciding from raw Run records, which the general reading rule forbids: must `runs` own and export run enumeration, or is `processes` an explicit exception allowed to page Run records through `store`?",
+   "options": [
+    "Add a `runs` capability that enumerates run identities by flow and store order, then use `runs.read_run` for their meaning",
+    "Explicitly allow `processes` to page raw Run records through `store`",
+    "Have `surface` discover run identities and pass them to `processes`"
+   ],
+   "default_guess": "Add a minimal `runs` enumeration capability and keep all interpretation in `runs.read_run`.",
+   "unit": "?"
+  },
+  {
+   "subject": "process-state flow filter",
+   "kind": "missing_query_definition",
+   "text": "finds the runs of a step's flows through `store.page_records` filtered by flow",
+   "question": "What Run field and filter value implement “filtered by flow,” given that M19 stores `flow_version_id`, while a process step names `flow_id` and runs of every executed version can qualify?",
+   "options": [
+    "Resolve every version belonging to each step flow and filter Run records by the resulting `flow_version_id` set",
+    "Add or derive a `flow_id` field usable by the store filter",
+    "Use a `runs` capability whose contract accepts `flow_id` and hides the lookup"
+   ],
+   "default_guess": "Give `runs` a query by `flow_id` that internally resolves all of that flow's versions and returns runs in store order.",
+   "witness": {
+    "initial": "Flow F has versions v1 and v2; a process step names F; a succeeded run R executed v1; v2 is now active.",
+    "events": [
+     "The owner reads the process state for R's subject.",
+     "`processes` asks for runs “filtered by flow.”"
+    ],
+    "outcomes": [
+     "The filter covers every version of F, finds R, and the step is `done`.",
+     "The filter is implemented with the active or latest `flow_version_id` v2, misses R, and the step is not `done`."
+    ],
+    "observer": "The owner reading the process state"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessState subject class",
+   "kind": "missing_fact_provider",
+   "text": "the subject's class (M33)",
+   "question": "Which module supplies the highest disclosure class among every StoredValue having the subject digest, and through which allowed capability does `processes` obtain it without scanning raw StoredValue records?",
+   "options": [
+    "A value-owning capability returns the highest class for a digest",
+    "`store` receives an explicit semantic query for the highest class by digest",
+    "`processes` is explicitly allowed to page and interpret StoredValue records"
+   ],
+   "default_guess": "Add a value-domain capability that returns the highest disclosure class for a digest; do not make `store` or `processes` interpret raw StoredValue records.",
+   "witness": {
+    "initial": "The store holds two StoredValues with the same `value_digest`, one `open` and one `personal_data`.",
+    "events": [
+     "An agent reads an active process's state for that digest.",
+     "`processes` constructs the M33 subject fact."
+    ],
+    "outcomes": [
+     "The answer reports `personal_data` after considering every StoredValue of the digest.",
+     "The answer reports `open` from the particular value or run that was found, because no capability exposes the digest-wide class."
+    ],
+    "observer": "The agent reading the process state"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "catalogue target discovery",
+   "kind": "missing_capability_owner",
+   "text": "`catalogue` reads flows and their versions through `flows` and slots through `functions.read_slot`;",
+   "question": "How does `catalogue` discover all flow IDs and slot IDs, in creation-position order, when the listed `flows` and `functions` capabilities only read already-named objects and the raw-record rule prevents `catalogue` from discovering foreign records through `store`?",
+   "options": [
+    "Add minimal enumeration capabilities to `flows` and `functions`",
+    "Have `surface` page target records and pass their identities to `catalogue`",
+    "Explicitly permit `catalogue` to page raw Flow and Slot records"
+   ],
+   "default_guess": "Add enumeration capabilities owned by `flows` and `functions`, returning identities in creation-position order.",
+   "unit": "?"
+  },
+  {
+   "subject": "label-filtered listing and paging",
+   "kind": "split_responsibility",
+   "text": "Any meaning of a label, any fact of a flow or slot it lists (`flows`, `functions`), or paging and actor checks (`surface`, `store`).",
+   "question": "What is the call and ownership boundary that combines `catalogue`'s current-label filter with `surface`/`store` paging while preserving page size, creation-position order and continuation-token semantics?",
+   "options": [
+    "`surface` drives a cursor over target identities and asks `catalogue` for label membership until a page is full",
+    "`catalogue.list_flows` and `catalogue.list_slots` own filtered cursor traversal despite the stated paging prohibition",
+    "`store` performs a structural join/filter over target creation records and latest LabelSets"
+   ],
+   "default_guess": "Let `surface` own the cursor and page contract, while `catalogue` exposes a bounded query that returns matching target identities below a supplied position.",
+   "unit": "?"
+  },
+  {
+   "subject": "effect-class access by catalogue and processes",
+   "kind": "contradictory_boundary",
+   "text": "No other module looks at effect classes.",
+   "question": "Does this prohibition allow `catalogue` and `processes` to obtain and return a flow's highest effect class as an opaque value, as their A24/A25 responsibilities require, or must `flows` return a larger ready/list item that hides the effect-class value from them?",
+   "options": [
+    "Clarify that “looks at” means compares or derives; opaque transport by `catalogue` and `processes` is allowed",
+    "Make `flows` construct the complete effect-class-bearing portions of catalogue and process answers",
+    "Add `catalogue` and `processes` to the explicit list of modules allowed to look at effect classes"
+   ],
+   "default_guess": "Define “looks at” as deriving, comparing or branching; allow `catalogue` and `processes` to transport the value returned by `flows`.",
+   "witness": {
+    "initial": "A labelled flow has highest effect class `draft-write`, and an active process has a ready step using that flow.",
+    "events": [
+     "An agent lists the labelled flow.",
+     "The agent reads the process state."
+    ],
+    "outcomes": [
+     "`catalogue` and `processes` obtain the class from `flows` and both answers include `draft-write`, as A24 and A25 require.",
+     "They obey “No other module looks at effect classes” literally and omit the class or require an undocumented result-building operation in `flows`."
+    ],
+    "observer": "The agent receiving the listing and process-state answers"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "standing-grant node path",
+   "kind": "missing_handoff",
+   "text": "A node path and its element indexes (State 1) are formed by `run_graph` for a run — which expands a flow node's graph and orders by node path (A26 rules 7–8) — and by `flows` for a version: the proof's failure path and a grant's target (A26 rules 2, 10). Every module that writes or reads a record naming a node takes the address it is given and compares it whole.",
+   "question": "Which `flows` capability forms and validates a standing grant's operation-node path, who calls it, and how is the resulting address handed to `effects`, which owns grant creation?",
+   "options": [
+    "`effects` calls a new `flows` capability that resolves and validates the requested path",
+    "`surface` calls `flows` first and passes a validated address to `effects`",
+    "`effects` traverses the version returned by `flows.read_flow_version`, contrary to the statement that `flows` forms the path"
+   ],
+   "default_guess": "Add a `flows` capability that validates an operation-node path in a named active version and returns the canonical whole address for `effects`.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"process-state run discovery\",\"kind\":\"ownership_contradiction\",\"text\":\"A process state (A24) is derived by `processes` and written nowhere. It reads runs through `runs.read_run` — status, executed version and the answer with produced outputs (A13 rule 7) — and finds the runs of a step's flows through `store.page_records` filtered by flow;\",\"question\":\"How may `processes` discover candidate runs without deciding from raw Run records, which the general reading rule forbids: must `runs` own and export run enumeration, or is `processes` an explicit exception allowed to page Run records through `store`?\",\"options\":[\"Add a `runs` capability that enumerates run identities by flow and store order, then use `runs.read_run` for their meaning\",\"Explicitly allow `processes` to page raw Run records through `store`\",\"Have `surface` discover run identities and pass them to `processes`\"],\"default_guess\":\"Add a minimal `runs` enumeration capability and keep all interpretation in `runs.read_run`.\"},{\"subject\":\"process-state flow filter\",\"kind\":\"missing_query_definition\",\"text\":\"finds the runs of a step's flows through `store.page_records` filtered by flow\",\"question\":\"What Run field and filter value implement “filtered by flow,” given that M19 stores `flow_version_id`, while a process step names `flow_id` and runs of every executed version can qualify?\",\"options\":[\"Resolve every version belonging to each step flow and filter Run records by the resulting `flow_version_id` set\",\"Add or derive a `flow_id` field usable by the store filter\",\"Use a `runs` capability whose contract accepts `flow_id` and hides the lookup\"],\"default_guess\":\"Give `runs` a query by `flow_id` that internally resolves all of that flow's versions and returns runs in store order.\",\"witness\":{\"initial\":\"Flow F has versions v1 and v2; a process step names F; a succeeded run R executed v1; v2 is now active.\",\"events\":[\"The owner reads the process state for R's subject.\",\"`processes` asks for runs “filtered by flow.”\"],\"outcomes\":[\"The filter covers every version of F, finds R, and the step is `done`.\",\"The filter is implemented with the active or latest `flow_version_id` v2, misses R, and the step is not `done`.\"],\"observer\":\"The owner reading the process state\"}},{\"subject\":\"ProcessState subject class\",\"kind\":\"missing_fact_provider\",\"text\":\"the subject's class (M33)\",\"question\":\"Which module supplies the highest disclosure class among every StoredValue having the subject digest, and through which allowed capability does `processes` obtain it without scanning raw StoredValue records?\",\"options\":[\"A value-owning capability returns the highest class for a digest\",\"`store` receives an explicit semantic query for the highest class by digest\",\"`processes` is explicitly allowed to page and interpret StoredValue records\"],\"default_guess\":\"Add a value-domain capability that returns the highest disclosure class for a digest; do not make `store` or `processes` interpret raw StoredValue records.\",\"witness\":{\"initial\":\"The store holds two StoredValues with the same `value_digest`, one `open` and one `personal_data`.\",\"events\":[\"An agent reads an active process's state for that digest.\",\"`processes` constructs the M33 subject fact.\"],\"outcomes\":[\"The answer reports `personal_data` after considering every StoredValue of the digest.\",\"The answer reports `open` from the particular value or run that was found, because no capability exposes the digest-wide class.\"],\"observer\":\"The agent reading the process state\"}},{\"subject\":\"catalogue target discovery\",\"kind\":\"missing_capability_owner\",\"text\":\"`catalogue` reads flows and their versions through `flows` and slots through `functions.read_slot`;\",\"question\":\"How does `catalogue` discover all flow IDs and slot IDs, in creation-position order, when the listed `flows` and `functions` capabilities only read already-named objects and the raw-record rule prevents `catalogue` from discovering foreign records through `store`?\",\"options\":[\"Add minimal enumeration capabilities to `flows` and `functions`\",\"Have `surface` page target records and pass their identities to `catalogue`\",\"Explicitly permit `catalogue` to page raw Flow and Slot records\"],\"default_guess\":\"Add enumeration capabilities owned by `flows` and `functions`, returning identities in creation-position order.\"},{\"subject\":\"label-filtered listing and paging\",\"kind\":\"split_responsibility\",\"text\":\"Any meaning of a label, any fact of a flow or slot it lists (`flows`, `functions`), or paging and actor checks (`surface`, `store`).\",\"question\":\"What is the call and ownership boundary that combines `catalogue`'s current-label filter with `surface`/`store` paging while preserving page size, creation-position order and continuation-token semantics?\",\"options\":[\"`surface` drives a cursor over target identities and asks `catalogue` for label membership until a page is full\",\"`catalogue.list_flows` and `catalogue.list_slots` own filtered cursor traversal despite the stated paging prohibition\",\"`store` performs a structural join/filter over target creation records and latest LabelSets\"],\"default_guess\":\"Let `surface` own the cursor and page contract, while `catalogue` exposes a bounded query that returns matching target identities below a supplied position.\"},{\"subject\":\"effect-class access by catalogue and processes\",\"kind\":\"contradictory_boundary\",\"text\":\"No other module looks at effect classes.\",\"question\":\"Does this prohibition allow `catalogue` and `processes` to obtain and return a flow's highest effect class as an opaque value, as their A24/A25 responsibilities require, or must `flows` return a larger ready/list item that hides the effect-class value from them?\",\"options\":[\"Clarify that “looks at” means compares or derives; opaque transport by `catalogue` and `processes` is allowed\",\"Make `flows` construct the complete effect-class-bearing portions of catalogue and process answers\",\"Add `catalogue` and `processes` to the explicit list of modules allowed to look at effect classes\"],\"default_guess\":\"Define “looks at” as deriving, comparing or branching; allow `catalogue` and `processes` to transport the value returned by `flows`.\",\"witness\":{\"initial\":\"A labelled flow has highest effect class `draft-write`, and an active process has a ready step using that flow.\",\"events\":[\"An agent lists the labelled flow.\",\"The agent reads the process state.\"],\"outcomes\":[\"`catalogue` and `processes` obtain the class from `flows` and both answers include `draft-write`, as A24 and A25 require.\",\"They obey “No other module looks at effect classes” literally and omit the class or require an undocumented result-building operation in `flows`.\"],\"observer\":\"The agent receiving the listing and process-state answers\"}},{\"subject\":\"standing-grant node path\",\"kind\":\"missing_handoff\",\"text\":\"A node path and its element indexes (State 1) are formed by `run_graph` for a run — which expands a flow node's graph and orders by node path (A26 rules 7–8) — and by `flows` for a version: the proof's failure path and a grant's target (A26 rules 2, 10). Every module that writes or reads a record naming a node takes the address it is given and compares it whole.\",\"question\":\"Which `flows` capability forms and validates a standing grant's operation-node path, who calls it, and how is the resulting address handed to `effects`, which owns grant creation?\",\"options\":[\"`effects` calls a new `flows` capability that resolves and validates the requested path\",\"`surface` calls `flows` first and passes a validated address to `effects`\",\"`effects` traverses the version returned by `flows.read_flow_version`, contrary to the statement that `flows` forms the path\"],\"default_guess\":\"Add a `flows` capability that validates an operation-node path in a named active version and returns the canonical whole address for `effects`.\"}]}",
+ "set_aside": []
+}
