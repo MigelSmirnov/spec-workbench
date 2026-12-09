@@ -2142,7 +2142,10 @@ and 5 carried here.
     mapped, without repetition and in code-point order, so equal sets have
     one canonical form for the version's identity (A01 rule 1, K-20). The
     same holds for a ProcessStep's `flows` and `after` and for a
-    ProcessVersion's `steps`, ordered by `step_id` (M30, M31).
+    ProcessVersion's `steps`, ordered by `step_id` (M30, M31). A process
+    version's id is `content_identity` of a `ProcessVersionContent` — its
+    `process_id` and steps in that form —, as a flow version's is of its
+    `FlowVersionContent` (A01, M30).
 62. **Labels cross as a tuple of texts in the request's order**, repetitions
     kept, so `catalogue.set_labels` refuses a repetition (A25 rule 1); a
     LabelSet holds them in code-point order. `page_flows`, `page_slots` and
