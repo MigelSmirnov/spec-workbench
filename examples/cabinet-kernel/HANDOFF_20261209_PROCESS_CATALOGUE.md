@@ -27,7 +27,7 @@ The PR checklist is the status; this file says where to start.
 2. State 7 notes for the new functions (`design_notes.py --gate` lists 19):
    `processes`, `catalogue`, `flows.read_flow`, `flow_effect_class`,
    `page_flows`, `version_effect_class`, `functions.page_slots`,
-   `runs.runs_of_flow`, `store.classes_of_digest`, six `surface` handlers.
+   `runs.runs_of_flows`, `store.classes_of_digest`, six `surface` handlers.
    Take the rules of the stage from `design_authoring_next.py` once it names
    State 7 (its `read` and `ask` lines) and the standard from the workbench
    MCP `spec_standard`; do not write notes from memory of an earlier case.

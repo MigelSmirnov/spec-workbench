@@ -148,12 +148,12 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
 - **Processes and labels.** ProcessVersion M30 and ProcessActivation M32 are
   written by `processes`, LabelSet M34 by `catalogue`, each through `store`.
   A process state (A24) is derived by `processes` and written nowhere. Runs are
-  `runs`' records, so `runs.runs_of_flow` gives every run of one flow, all of
-  them, unpaged — each with its `run_id`, its executed flow version, its status, its
+  `runs`' records, so `runs.runs_of_flows` gives every run of the given flows,
+  all of them, unpaged, in one store order of their Run records — each with its `run_id`, its executed flow version, its status, its
   `started_position` and `ended_position`, the digest of its input value on
   every flow input port and of its output value on every produced flow output
-  port, and its WaitingPoints —; `processes` asks it once for each flow of
-  the version's steps. Flow versions, their ports and active versions with
+  port, and its WaitingPoints —; `processes` asks it once with every flow of
+  the version's steps; a run's flow is its executed version's. Flow versions, their ports and active versions with
   their highest effect class come from `flows`. StoredValues are `store`'s
   records, so `store.classes_of_digest` gives the classes of every StoredValue
   of one digest, empty when none is held — the subject's class is their
@@ -1286,7 +1286,7 @@ release_run
 recover_running_runs
 read_run
 capture_failed_execution
-runs_of_flow
+runs_of_flows
 ```
 
 ### Depth assessment
@@ -1350,7 +1350,7 @@ alternatives, the seven step states in their order, and the subject's class
 
 `models`, `data_provider`, `canonical_values`, `clock`, `store`, `flows`
 (versions, ports, active versions, highest effect class), `runs`
-(`runs_of_flow`).
+(`runs_of_flows`).
 
 ### Must not own
 

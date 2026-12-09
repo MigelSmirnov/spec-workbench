@@ -1,0 +1,113 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "runs.runs_of_flow legacy position obligations",
+   "kind": "contradictory_result",
+   "text": "For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.",
+   "question": "Must `runs_of_flow` preserve the required absence of `started_position` and `ended_position` for legacy runs, and the absence of `ended_position` for a current run, rather than promising both positions for every returned run?",
+   "options": [
+    "Return each position only when the Run model says it is present.",
+    "Return explicit unavailable markers while preserving the distinction between absent legacy positions and recorded positions.",
+    "Exclude legacy or unfinished runs, contradicting the operation's promise to return every run."
+   ],
+   "default_guess": "Return every run and preserve each position's model-defined absence.",
+   "witness": {
+    "initial": "The store contains a succeeded run created and ended before positions were kept, and a currently running modern run.",
+    "events": [
+     "module:processes calls `runs.runs_of_flow` for their flow."
+    ],
+    "outcomes": [
+     "The result omits both positions for the legacy run and omits only `ended_position` for the modern running run.",
+     "The result is required to contain both named positions for every run, forcing invented values or an internal error."
+    ],
+    "observer": "module:processes and any contract test of `runs.runs_of_flow`"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "global store order across runs of several step flows",
+   "kind": "missing_boundary_order",
+   "text": "For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.",
+   "question": "How can `processes.read_process_state` merge results from separate `runs_of_flow` calls into the single store order A24 requires when a step has several flows and legacy runs have no `started_position`?",
+   "options": [
+    "Make the runs operation accept several flows and return their runs in one merged store order.",
+    "Return every Run record's creation/store-order position as an internal ordering fact, including for legacy runs.",
+    "Add a separate runs-owned operation that merges or orders identified runs.",
+    "Define another deterministic ordering, which would require changing A24's accepted store-order guarantee."
+   ],
+   "consequences": [
+    "A multi-flow operation keeps ordering inside `runs` but changes its State 5 input obligation.",
+    "Exposing the Run record's position gives `processes` a merge key but enlarges the inter-module result contract.",
+    "A separate ordering operation adds another boundary and extra calls.",
+    "A different order conflicts with the earlier required result."
+   ],
+   "default_guess": "Have `runs` accept the relevant set of flows and return one globally store-ordered sequence.",
+   "witness": {
+    "initial": "One process step names flows `f1` and `f2`; legacy succeeded run R2 of `f2` was stored before legacy succeeded run R1 of `f1`; both count for the subject and neither has `started_position`.",
+    "events": [
+     "module:processes calls `runs.runs_of_flow` for `f1`.",
+     "module:processes calls `runs.runs_of_flow` for `f2`.",
+     "module:processes constructs the step's `done` result."
+    ],
+    "outcomes": [
+     "The caller concatenates results in the step's flow-id order and reports R1 before R2.",
+     "The caller concatenates in call order chosen differently and reports R2 before R1, which is the required store order."
+    ],
+    "observer": "The owner or agent reading ProcessState"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "classification of runs.runs_of_flow results",
+   "kind": "ambiguous_result_contract",
+   "text": "every operation returning a run, `release_run` among them, returns this one answer.",
+   "question": "Does `runs_of_flow` return canonical run answers governed by this convention, or process-only run summaries governed solely by its own Outputs section?",
+   "options": [
+    "Declare that `runs_of_flow` returns summaries and expressly exempt them from the canonical run-answer convention.",
+    "Return the complete canonical run answer for every run, plus the process-specific position and digest facts.",
+    "Redefine the convention to distinguish operations returning a Run from operations returning projections over runs."
+   ],
+   "consequences": [
+    "Summary results avoid unnecessary fields and value references but require an explicit boundary distinction.",
+    "Full run answers substantially enlarge an unpaged result and duplicate information `read_process_state` does not need.",
+    "A refined convention removes the ambiguity for this and future projection operations."
+   ],
+   "default_guess": "Declare `runs_of_flow` to return internal summaries, not canonical run answers.",
+   "witness": {
+    "initial": "A flow has one run with a starter, timestamps, produced outputs and a waiting point.",
+    "events": [
+     "module:processes calls `runs.runs_of_flow`."
+    ],
+    "outcomes": [
+     "It receives only the fields listed by `runs_of_flow`, including digests and positions.",
+     "It receives the canonical run answer as well, including starter, times and output references."
+    ],
+    "observer": "module:processes, the generated result model, and boundary contract tests"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "serialization of unavailable run positions",
+   "kind": "later_layer_choice",
+   "text": "For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.",
+   "question": "Once State 5 explicitly guarantees model-defined absence, how will State 6 represent an unavailable `started_position` or `ended_position`?",
+   "decision_owner": "State 6",
+   "options": [
+    "Omit the field when unavailable.",
+    "Include the field with a null value.",
+    "Use a discriminated position-availability shape that distinguishes recorded and unavailable positions."
+   ],
+   "consequences": [
+    "Omission follows the models' word “absent” but requires optional-field handling.",
+    "Null gives a stable field set but must not be interpreted as a store position.",
+    "A discriminated shape can expose provenance explicitly but increases contract complexity."
+   ],
+   "requirement": "A run started before the kernel kept these positions has no `started_position`, and none is made up; when it ends afterwards, the change that ends it records its `ended_position` as for any run. Such a run that ended before has neither: it is known only to have ended before every run whose `started_position` is recorded, and its order against another such run is not known (owner, 2026-12-09: the store is read as it is, not migrated);",
+   "default_guess": "Use optional omitted fields, preserving absence without inventing a position."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"runs.runs_of_flow legacy position obligations\",\"kind\":\"contradictory_result\",\"text\":\"For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.\",\"question\":\"Must `runs_of_flow` preserve the required absence of `started_position` and `ended_position` for legacy runs, and the absence of `ended_position` for a current run, rather than promising both positions for every returned run?\",\"options\":[\"Return each position only when the Run model says it is present.\",\"Return explicit unavailable markers while preserving the distinction between absent legacy positions and recorded positions.\",\"Exclude legacy or unfinished runs, contradicting the operation's promise to return every run.\"],\"default_guess\":\"Return every run and preserve each position's model-defined absence.\",\"witness\":{\"initial\":\"The store contains a succeeded run created and ended before positions were kept, and a currently running modern run.\",\"events\":[\"module:processes calls `runs.runs_of_flow` for their flow.\"],\"outcomes\":[\"The result omits both positions for the legacy run and omits only `ended_position` for the modern running run.\",\"The result is required to contain both named positions for every run, forcing invented values or an internal error.\"],\"observer\":\"module:processes and any contract test of `runs.runs_of_flow`\"}},{\"unit\":\"context\",\"subject\":\"global store order across runs of several step flows\",\"kind\":\"missing_boundary_order\",\"text\":\"For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.\",\"question\":\"How can `processes.read_process_state` merge results from separate `runs_of_flow` calls into the single store order A24 requires when a step has several flows and legacy runs have no `started_position`?\",\"options\":[\"Make the runs operation accept several flows and return their runs in one merged store order.\",\"Return every Run record's creation/store-order position as an internal ordering fact, including for legacy runs.\",\"Add a separate runs-owned operation that merges or orders identified runs.\",\"Define another deterministic ordering, which would require changing A24's accepted store-order guarantee.\"],\"consequences\":[\"A multi-flow operation keeps ordering inside `runs` but changes its State 5 input obligation.\",\"Exposing the Run record's position gives `processes` a merge key but enlarges the inter-module result contract.\",\"A separate ordering operation adds another boundary and extra calls.\",\"A different order conflicts with the earlier required result.\"],\"default_guess\":\"Have `runs` accept the relevant set of flows and return one globally store-ordered sequence.\",\"witness\":{\"initial\":\"One process step names flows `f1` and `f2`; legacy succeeded run R2 of `f2` was stored before legacy succeeded run R1 of `f1`; both count for the subject and neither has `started_position`.\",\"events\":[\"module:processes calls `runs.runs_of_flow` for `f1`.\",\"module:processes calls `runs.runs_of_flow` for `f2`.\",\"module:processes constructs the step's `done` result.\"],\"outcomes\":[\"The caller concatenates results in the step's flow-id order and reports R1 before R2.\",\"The caller concatenates in call order chosen differently and reports R2 before R1, which is the required store order.\"],\"observer\":\"The owner or agent reading ProcessState\"}},{\"unit\":\"context\",\"subject\":\"classification of runs.runs_of_flow results\",\"kind\":\"ambiguous_result_contract\",\"text\":\"every operation returning a run, `release_run` among them, returns this one answer.\",\"question\":\"Does `runs_of_flow` return canonical run answers governed by this convention, or process-only run summaries governed solely by its own Outputs section?\",\"options\":[\"Declare that `runs_of_flow` returns summaries and expressly exempt them from the canonical run-answer convention.\",\"Return the complete canonical run answer for every run, plus the process-specific position and digest facts.\",\"Redefine the convention to distinguish operations returning a Run from operations returning projections over runs.\"],\"consequences\":[\"Summary results avoid unnecessary fields and value references but require an explicit boundary distinction.\",\"Full run answers substantially enlarge an unpaged result and duplicate information `read_process_state` does not need.\",\"A refined convention removes the ambiguity for this and future projection operations.\"],\"default_guess\":\"Declare `runs_of_flow` to return internal summaries, not canonical run answers.\",\"witness\":{\"initial\":\"A flow has one run with a starter, timestamps, produced outputs and a waiting point.\",\"events\":[\"module:processes calls `runs.runs_of_flow`.\"],\"outcomes\":[\"It receives only the fields listed by `runs_of_flow`, including digests and positions.\",\"It receives the canonical run answer as well, including starter, times and output references.\"],\"observer\":\"module:processes, the generated result model, and boundary contract tests\"}},{\"unit\":\"context\",\"subject\":\"serialization of unavailable run positions\",\"kind\":\"later_layer_choice\",\"text\":\"For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.\",\"question\":\"Once State 5 explicitly guarantees model-defined absence, how will State 6 represent an unavailable `started_position` or `ended_position`?\",\"decision_owner\":\"State 6\",\"options\":[\"Omit the field when unavailable.\",\"Include the field with a null value.\",\"Use a discriminated position-availability shape that distinguishes recorded and unavailable positions.\"],\"consequences\":[\"Omission follows the models' word “absent” but requires optional-field handling.\",\"Null gives a stable field set but must not be interpreted as a store position.\",\"A discriminated shape can expose provenance explicitly but increases contract complexity.\"],\"requirement\":\"A run started before the kernel kept these positions has no `started_position`, and none is made up; when it ends afterwards, the change that ends it records its `ended_position` as for any run. Such a run that ended before has neither: it is known only to have ended before every run whose `started_position` is recorded, and its order against another such run is not known (owner, 2026-12-09: the store is read as it is, not migrated);\",\"default_guess\":\"Use optional omitted fields, preserving absence without inventing a position.\"}]}",
+ "set_aside": []
+}

@@ -517,7 +517,7 @@ None.
 
 ### Enforces
 
-A24 rules 3–8: the refusals in order, the subject's class as the highest of `store.classes_of_digest` through `canonical_values.highest_disclosure_class`, every run of each step's flows from `runs.runs_of_flow`, each executed version's ports from `flows.read_flow_version`, a `ready` step's flows from `flows.active_flow_version` and `flows.flow_effect_class`; one read between two changes (A18).
+A24 rules 3–8: the refusals in order, the subject's class as the highest of `store.classes_of_digest` through `canonical_values.highest_disclosure_class`, every run of the steps' flows from one `runs.runs_of_flows` call, in store order, each executed version's ports from `flows.read_flow_version`, a `ready` step's flows from `flows.active_flow_version` and `flows.flow_effect_class`; one read between two changes (A18).
 
 ### Errors
 
@@ -765,11 +765,11 @@ As `flows.page_flows`, on `slot_id`.
 
 Read-only.
 
-## `public_op:runs.runs_of_flow`
+## `public_op:runs.runs_of_flows`
 
 ### Owner
 
-`module:runs`. Every run of one flow, of every version, unpaged.
+`module:runs`. Every run of the given flows, of every version, unpaged, in one store order.
 
 ### Callers
 
@@ -777,11 +777,13 @@ Read-only.
 
 ### Inputs
 
-A flow.
+One or more distinct flows.
 
 ### Outputs
 
-For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.
+For each run of any of the flows, in the store order of the Run records — the
+order in which each Run record was first written, which a run started before the
+kernel kept `started_position` has too: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.
 
 ### Observable effect
 
@@ -789,11 +791,11 @@ None.
 
 ### Enforces
 
-Assembled from the Run records and the run's answer (A13 rule 7); nothing is paged or left out.
+Assembled from the Run records and the run's answer (A13 rule 7); nothing is paged or left out. The runs of all the flows come in one store order, so a caller orders them without any position of its own (A24 rules 6–7). That order is only the order of the answer: whether one run precedes another (A24 rule 5) is decided by `started_position` and `ended_position` alone, and for two runs that ended before the kernel kept them it stays not known (M19).
 
 ### Errors
 
-`unknown_reference`.
+`unknown_reference` for a flow not held.
 
 ### State impact
 

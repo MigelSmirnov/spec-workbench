@@ -1081,11 +1081,12 @@ leaves as the answer and is not stored.
    unknown process, one without an active version, and a digest for which
    `capability:store.classes_of_digest` returns nothing (A24 rule 3). It
    takes the subject's class as the highest of those classes
-   (`capability:canonical_values.highest_disclosure_class`). For each flow of
-   the version's steps it reads every run through
-   `capability:runs.runs_of_flow` and each executed version's ports through
+   (`capability:canonical_values.highest_disclosure_class`). It reads every run
+   of the flows of the version's steps in one call to
+   `capability:runs.runs_of_flows`, in the store order of their Run records,
+   and each executed version's flow and ports through
    `capability:flows.read_flow_version`; it qualifies and counts runs (A24
-   rules 4–5), comparing store positions, and gives each step its one state
+   rules 4–5), comparing `started_position` and `ended_position`, and gives each step its one state
    in A24 rule 6's order, a `ready` step with each of its flows whose active
    version (`capability:flows.active_flow_version`) has both the step's ports,
    that version and its highest effect class

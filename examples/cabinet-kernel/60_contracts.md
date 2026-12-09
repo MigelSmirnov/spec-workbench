@@ -2153,9 +2153,11 @@ and 5 carried here.
 63. **`flows.read_flow` answers `FlowSummary`**: the Flow and its versions'
     ids in store order, the last the version recorded last, which
     `catalogue` lists for a flow with no active version (M12).
-64. **`runs.runs_of_flow` answers `FlowRunFacts` with `ended_position: int |
-    None`**, `None` exactly while the run has not ended; every run is
-    returned and no position is made up. Port digests are per port, a tuple
+64. **`runs.runs_of_flows` answers `FlowRunFacts` with `ended_position: int |
+    None`**, `None` exactly while the run has not ended; every run of the
+    given flows is returned, in the store order of the Run records
+    (`RunsOfFlowVersions` over every version of those flows, merged by store
+    position without repeats), and no position is made up. Port digests are per port, a tuple
     for a `many` port.
 65. **`run_graph.plan_run` takes `named_versions`**, every flow version a
     flow node of the pinned graph names at any depth, read by `runs` through
