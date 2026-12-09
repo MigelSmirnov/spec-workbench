@@ -326,6 +326,10 @@ symlink_inside(data_directory) AND NOT inside(exchange_area) -> refused
    function element again and writes the same position; once a record names
    the file, a start leaves it unchanged while its run keeps its spool.
    [witness: verification:kernel_a18_unnamed_spool_file_replaced_named_kept]
+8. Two owner requests decide the same pending approval together. One
+   succeeds and one is refused. The service receives one request and the
+   store shows one used approval and one applied attempt naming it.
+   [witness: verification:kernel_a18_two_decisions_consume_one_approval]
 
 ### Consequence
 

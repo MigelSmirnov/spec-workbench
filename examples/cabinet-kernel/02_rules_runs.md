@@ -257,6 +257,12 @@ A13-10: mapped_over(empty_list) AND other_inputs_fit
     `upstream_failed`, the flow output behind it is not produced, and the run
     ends `failed`.
     [witness: verification:kernel_a13_value_list_ceiling_fails_node]
+13. A13-9, A13-10: Billing writes once and returns an empty list. A function
+    mapped over that output performs no sandbox execution. In a separate
+    flow, a gated external operation mapped over the same output requests no
+    approval and sends nothing. Both runs succeed, with a single succeeded
+    record without a map index for the mapped node and the flow output `[]`.
+    [witness: verification:kernel_a13_empty_list_from_billing]
 
 ### Consequence
 

@@ -864,3 +864,77 @@ def test_grant_bound_to_flow_version(semantic_runtime):
         "grant",
         current.grant_id,
     )
+
+
+def _start_invoice_notifications(rt, recipients):
+    """Billing supplies every Notify input, including a list of recipients."""
+    stub = rt.stub_service()
+    stub.on("POST", "/invoices", json={"recipients": recipients, "amount": 42, "invoice_id": "I-7"})
+    stub.on("POST", "/notify", json={"message_id": "first"})
+    _install_service(rt, stub, [
+        _capability("bill", "POST /invoices", "draft-write"),
+        _capability("notify", "POST /notify", "external-effect"),
+    ])
+    number = '{"type":"integer"}'
+    title = _port("title", "input", TEXT, "open")
+    fields = [("recipients", TEXT, "many"), ("amount", number, "one"), ("invoice_id", TEXT, "one")]
+    billing = rt.propose_binding(SERVICE, "bill", inputs=[title], outputs=[
+        _port(name, "output", schema, "open", cardinality=count) for name, schema, count in fields
+    ])
+    notify = rt.propose_binding(SERVICE, "notify", inputs=[
+        _port("recipient", "input", TEXT, "open"),
+        _port("amount", "input", number, "open"),
+        _port("invoice_id", "input", TEXT, "open"),
+    ], outputs=[_port("message_id", "output", TEXT, "open")])
+    bill_id = rt.accept_binding(billing.binding_id).binding_id
+    notify_id = rt.accept_binding(notify.binding_id).binding_id
+    flow = rt.compose_flow_version(
+        "invoice_notifications", purpose="Notify recipients of the issued invoice", inputs=[title],
+        outputs=[_port("ids", "output", TEXT, cardinality="many")],
+        nodes=[_op_node("bill", bill_id), _op_node("notify", notify_id, map_over="recipient")],
+        edges=[_edge("", "title", "bill", "title"), _edge("bill", "recipients", "notify", "recipient"),
+               _edge("bill", "amount", "notify", "amount"), _edge("bill", "invoice_id", "notify", "invoice_id"),
+               _edge("notify", "message_id", "", "ids")],
+        constants=[],
+    )
+    assert flow.proof.proven is True
+    rt.activate_flow_version(flow.flow_version.flow_version_id)
+    run = rt.start_run("invoice_notifications", _title("invoice"))
+    assert _v(run.status) == "awaiting_approval"
+    assert [r.target for r in stub.requests] == ["/invoices"]
+    return stub, run
+
+
+def test_restarted_approval_preserves_invoice(semantic_runtime):
+    """[witness: verification:kernel_a10_restarted_approval_preserves_invoice]"""
+    rt = semantic_runtime
+    stub, run = _start_invoice_notifications(rt, ["alice"])
+    (approval,) = _approvals(rt, run.run_id)
+    preview = approval.preview.request.body.json_text
+    assert json.loads(preview) == {"recipient": "alice", "amount": 42, "invoice_id": "I-7"}
+    assert rt.restart().started is True
+    done = rt.continue_after_approval(approval.approval_id, "approve")
+    assert _v(done.status) == "succeeded"
+    assert [r.target for r in stub.requests] == ["/invoices", "/notify"]
+    assert stub.requests[1].body == preview.encode("utf-8")
+    (decided,) = _approvals(rt, run.run_id)
+    assert (decided.approval_id, _v(decided.status)) == (approval.approval_id, "used")
+
+
+def test_reverse_approvals_keep_result_order(semantic_runtime):
+    """[witness: verification:kernel_a10_reverse_approvals_keep_result_order]"""
+    rt = semantic_runtime
+    stub, run = _start_invoice_notifications(rt, ["alice", "alice"])
+    by_index = {a.map_index: a for a in _approvals(rt, run.run_id)}
+    assert set(by_index) == {0, 1}
+    assert by_index[0].approval_id != by_index[1].approval_id
+    after_one = rt.continue_after_approval(by_index[1].approval_id, "approve")
+    assert _v(after_one.status) == "awaiting_approval"
+    assert [r.target for r in stub.requests] == ["/invoices", "/notify"]
+    stub.on("POST", "/notify", json={"message_id": "second"})
+    done = rt.continue_after_approval(by_index[0].approval_id, "approve")
+    assert _v(done.status) == "succeeded"
+    assert [r.target for r in stub.requests] == ["/invoices", "/notify", "/notify"]
+    assert stub.requests[1].body == stub.requests[2].body
+    (ids,) = done.outputs
+    assert json.loads(ids.value.json_text) == ["second", "first"]
