@@ -956,7 +956,13 @@ Candidate fields:
   exactly when the run has ended. They are recorded for every run, whether or
   not a process reads it; `started_at` and `ended_at` are clock instants and
   order nothing (State 2, A19 rule 3). A process state (M33) orders a step's
-  success before a later step's start by these positions alone (K-18);
+  success before a later step's start by these positions alone (K-18). A run
+  recorded before the kernel kept these positions has as `started_position`
+  the position of its Run record, which is the change that started it, and,
+  once ended, as `ended_position` its `started_position`: the change that
+  ended it is not known, so it precedes exactly the runs that started after
+  it — every run started since the update among them (owner, 2026-12-09:
+  the store is read as it is, not migrated);
 - `resumptions`: each resume of the run — who resumed it and when (K-15);
 - `released_by`, `released_at`: for a `failed` run, who released its spool and
   when; until then its spooled files stay (K-10).

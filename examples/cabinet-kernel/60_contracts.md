@@ -2165,6 +2165,19 @@ and 5 carried here.
     runs or flow versions that kind carries and the other tuple empty.
     `flows.version_effect_class` is the one internal seam the proof and a
     listing share (M12, A26 rule 11).
+67. **The store kept before K-18 to K-21 is read as it is; nothing is
+    migrated** (owner, 2026-12-09). A field these decisions add —
+    `enclosing`, `enclosing_nodes`, FlowNode's `flow_version_id` — holds
+    its empty value, `()` or `None`, in a record written before, and a
+    record read without it reads it so. A content identity leaves out such a
+    field while it holds its empty value, and gives `map_over` its earlier
+    form — `None` when empty, the one port's name as text when it holds one,
+    an array in code-point order only when it holds several — so every
+    identity computed before is computed again equal (A01 rules 1 and 4) and
+    composing a version held already returns it. A Run read without
+    positions takes them as M19 says. The alternatives were a migration at
+    start, which would change every flow version's identity, and an empty
+    store, which would lose the runs.
 
 ## Texts of earlier states changed by State 6
 
