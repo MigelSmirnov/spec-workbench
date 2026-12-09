@@ -1,0 +1,144 @@
+{
+ "open_points": [
+  {
+   "subject": "public_op:flows.flow_effect_class",
+   "kind": "missing_required_boundary_behavior",
+   "text": "or, with none active, that of its last version's operation nodes at every depth inside flow nodes, `read` when it has none.",
+   "question": "When the last version contains an operation node whose binding the kernel does not hold, what class must `flow_effect_class` return?",
+   "options": [
+    "Count the unheld binding as the highest effect class, as M12 requires.",
+    "Refuse with `unknown_reference`.",
+    "Ignore the unclassifiable node and return the highest class of the remaining nodes, or `read` if none remain."
+   ],
+   "default_guess": "Count an unheld binding as the highest effect class so the listing never understates the flow.",
+   "witness": {
+    "initial": "Flow `F` has no active version. Its last version is kept but unproven because an operation node names a binding the kernel does not hold.",
+    "events": [
+     "`module:catalogue` lists flows and calls `flows.flow_effect_class` for `F`.",
+     "`module:flows` examines the last version's operation nodes."
+    ],
+    "outcomes": [
+     "The missing binding counts as the highest class, so `F` is listed at the highest effect class, as M12 states.",
+     "The operation has no obtainable class under the State 5 wording, so a careful implementation refuses, ignores it, or returns `read`."
+    ],
+    "observer": "The caller of `catalogue.list_flows`, which sees either a conservative class or a refusal/understated class."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "public_op:flows.page_flows",
+   "kind": "caller_callee_contract_gap",
+   "text": "A page size, an optional continuation token, and an optional set of flow ids.",
+   "question": "What input lets `catalogue` supply the label as the continuation token's binding key, as `page_flows` later promises?",
+   "options": [
+    "Add an optional logical binding-key input whose value is the label.",
+    "Make `catalogue` call a separate store paging operation that accepts the binding key.",
+    "Make the continuation token itself establish the key without `page_flows` receiving it, which still requires specifying how the first page creates that binding."
+   ],
+   "default_guess": "Give `page_flows` an optional binding-key input and have `catalogue` pass the label.",
+   "witness": {
+    "initial": "Flows `F1` and `F2` currently carry label `review`; the caller requests the first page for that label with page size 1.",
+    "events": [
+     "`catalogue` derives `{F1,F2}` and calls `flows.page_flows`, receiving a continuation token.",
+     "Before page two, labels change and `catalogue` derives a different target set for `review`.",
+     "`catalogue` calls `flows.page_flows` for page two using only the inputs declared in its Inputs section."
+    ],
+    "outcomes": [
+     "An implementation assumes an unstated binding-key argument, recognizes `review`, and accepts the recomputed set under the original label binding.",
+     "An implementation follows the declared inputs, has no label to bind, and either binds to the old set, treats the token as position-only, or cannot perform the promised validation."
+    ],
+    "observer": "The listing caller, which sees a valid dynamic second page, a refusal, or paging under different token semantics."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "continuation-token binding in public_op:flows.page_flows",
+   "kind": "missing_failure_semantics",
+   "text": "`store` binds the token to the record type and that key, not to the set",
+   "question": "What must happen when a continuation token created for one binding key is later presented with another key or with no key?",
+   "options": [
+    "Refuse it as `invalid_request`.",
+    "Use its position with the newly supplied key.",
+    "Keep using the key bound into the token and ignore the newly supplied key.",
+    "Permit a token bound to a key only with that same key, but permit an unbound token with any key."
+   ],
+   "default_guess": "Refuse any mismatch, including bound versus unbound, as `invalid_request`.",
+   "witness": {
+    "initial": "A valid continuation token was returned for flows listed under label `red`.",
+    "events": [
+     "The caller presents that token in a listing for label `blue`.",
+     "Alternatively, the caller presents it in an unfiltered listing."
+    ],
+    "outcomes": [
+     "The store rejects the request because the supplied binding key differs from the token's key.",
+     "The store accepts the token as a position cursor and applies the new filter, producing a page from `blue` or all flows."
+    ],
+    "observer": "The surface caller, which sees either `invalid_request` or a page belonging to a different listing."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "catalogue.set_labels request contract form",
+   "kind": "later_layer_choice",
+   "text": "The target's kind and id, and the labels as the request lists them, a repetition kept, so that `catalogue` refuses it (A25 rule 1); taken as the whole new set (M34) once no label repeats.",
+   "question": "What State 6 contract form will carry labels while preserving repetitions until `catalogue` validates them?",
+   "options": [
+    "An ordered sequence of label strings.",
+    "A multiset represented as label/count entries.",
+    "A sequence wrapper that distinguishes the submitted list from the validated LabelSet."
+   ],
+   "default_guess": "Use an ordered sequence of strings at the boundary and convert it to a set only after empty-label and repetition checks pass.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A plain sequence is simple and preserves request order for deterministic error selection, but the validated result needs a separate set interpretation.",
+    "A multiset makes repetitions explicit but adds a more complex public request shape.",
+    "A wrapper makes the unvalidated-to-validated transition explicit but introduces another contract type."
+   ],
+   "requirement": "It is refused, the first failing in this order: the target is unknown (A16 rule 1); a label is empty; a label repeats.",
+   "unit": "?"
+  },
+  {
+   "subject": "continuation-token contract form",
+   "kind": "later_layer_choice",
+   "text": "When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set",
+   "question": "How will State 6 represent a continuation token that retains its store position while also being bound to a record type and label key?",
+   "options": [
+    "An opaque compound token carrying the position, record type and binding key.",
+    "A structured token with separately typed position, record type and binding-key fields.",
+    "A position-only token backed by persistent server-side token-binding state."
+   ],
+   "default_guess": "Use an opaque compound token whose decoded fields include the position, record type and optional binding key.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "An opaque compound token is self-contained and permits validation without new durable state, but requires a defined encoding and validation format.",
+    "A structured token exposes its components and is easier to inspect, but makes them part of the public serialized contract.",
+    "Server-side binding state preserves a position-only wire value but introduces token lifecycle, persistence and cleanup obligations not otherwise stated."
+   ],
+   "requirement": "The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.",
+   "unit": "?"
+  },
+  {
+   "subject": "record_change payload for ending a run",
+   "kind": "later_layer_choice",
+   "text": "`store` adds `ended_position`, the position of this change, when it ends the run",
+   "question": "How will State 6 distinguish an ending `record_run_progress` payload from non-final progress while ensuring that no caller supplies `ended_position`?",
+   "options": [
+    "Use a discriminated progress payload with final and non-final variants under the same named change.",
+    "Use one payload containing the resulting run status, from which `store` recognizes a final status and adds `ended_position`.",
+    "Use a typed optional final-state component whose presence requires `ended_at` and causes `store` to add `ended_position`."
+   ],
+   "default_guess": "Use one typed payload with the resulting status and have `store` derive finality from the closed final-status set inside the transaction.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A discriminated union makes finality explicit but expands the payload contract.",
+    "Deriving finality from status is compact and keeps one change form, but its validation must keep status, `ended_at` and `ended_position` consistent.",
+    "An optional final-state component expresses the dependency directly but duplicates information already present in status."
+   ],
+   "requirement": "`store` gives every change its position (K-17) and writes a run's `started_position` and `ended_position` (M19) in the change that starts and the one that ends it; no caller passes a position.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"public_op:flows.flow_effect_class\",\"kind\":\"missing_required_boundary_behavior\",\"text\":\"or, with none active, that of its last version's operation nodes at every depth inside flow nodes, `read` when it has none.\",\"question\":\"When the last version contains an operation node whose binding the kernel does not hold, what class must `flow_effect_class` return?\",\"options\":[\"Count the unheld binding as the highest effect class, as M12 requires.\",\"Refuse with `unknown_reference`.\",\"Ignore the unclassifiable node and return the highest class of the remaining nodes, or `read` if none remain.\"],\"default_guess\":\"Count an unheld binding as the highest effect class so the listing never understates the flow.\",\"witness\":{\"initial\":\"Flow `F` has no active version. Its last version is kept but unproven because an operation node names a binding the kernel does not hold.\",\"events\":[\"`module:catalogue` lists flows and calls `flows.flow_effect_class` for `F`.\",\"`module:flows` examines the last version's operation nodes.\"],\"outcomes\":[\"The missing binding counts as the highest class, so `F` is listed at the highest effect class, as M12 states.\",\"The operation has no obtainable class under the State 5 wording, so a careful implementation refuses, ignores it, or returns `read`.\"],\"observer\":\"The caller of `catalogue.list_flows`, which sees either a conservative class or a refusal/understated class.\"}},{\"subject\":\"public_op:flows.page_flows\",\"kind\":\"caller_callee_contract_gap\",\"text\":\"A page size, an optional continuation token, and an optional set of flow ids.\",\"question\":\"What input lets `catalogue` supply the label as the continuation token's binding key, as `page_flows` later promises?\",\"options\":[\"Add an optional logical binding-key input whose value is the label.\",\"Make `catalogue` call a separate store paging operation that accepts the binding key.\",\"Make the continuation token itself establish the key without `page_flows` receiving it, which still requires specifying how the first page creates that binding.\"],\"default_guess\":\"Give `page_flows` an optional binding-key input and have `catalogue` pass the label.\",\"witness\":{\"initial\":\"Flows `F1` and `F2` currently carry label `review`; the caller requests the first page for that label with page size 1.\",\"events\":[\"`catalogue` derives `{F1,F2}` and calls `flows.page_flows`, receiving a continuation token.\",\"Before page two, labels change and `catalogue` derives a different target set for `review`.\",\"`catalogue` calls `flows.page_flows` for page two using only the inputs declared in its Inputs section.\"],\"outcomes\":[\"An implementation assumes an unstated binding-key argument, recognizes `review`, and accepts the recomputed set under the original label binding.\",\"An implementation follows the declared inputs, has no label to bind, and either binds to the old set, treats the token as position-only, or cannot perform the promised validation.\"],\"observer\":\"The listing caller, which sees a valid dynamic second page, a refusal, or paging under different token semantics.\"}},{\"subject\":\"continuation-token binding in public_op:flows.page_flows\",\"kind\":\"missing_failure_semantics\",\"text\":\"`store` binds the token to the record type and that key, not to the set\",\"question\":\"What must happen when a continuation token created for one binding key is later presented with another key or with no key?\",\"options\":[\"Refuse it as `invalid_request`.\",\"Use its position with the newly supplied key.\",\"Keep using the key bound into the token and ignore the newly supplied key.\",\"Permit a token bound to a key only with that same key, but permit an unbound token with any key.\"],\"default_guess\":\"Refuse any mismatch, including bound versus unbound, as `invalid_request`.\",\"witness\":{\"initial\":\"A valid continuation token was returned for flows listed under label `red`.\",\"events\":[\"The caller presents that token in a listing for label `blue`.\",\"Alternatively, the caller presents it in an unfiltered listing.\"],\"outcomes\":[\"The store rejects the request because the supplied binding key differs from the token's key.\",\"The store accepts the token as a position cursor and applies the new filter, producing a page from `blue` or all flows.\"],\"observer\":\"The surface caller, which sees either `invalid_request` or a page belonging to a different listing.\"}},{\"subject\":\"catalogue.set_labels request contract form\",\"kind\":\"later_layer_choice\",\"text\":\"The target's kind and id, and the labels as the request lists them, a repetition kept, so that `catalogue` refuses it (A25 rule 1); taken as the whole new set (M34) once no label repeats.\",\"question\":\"What State 6 contract form will carry labels while preserving repetitions until `catalogue` validates them?\",\"options\":[\"An ordered sequence of label strings.\",\"A multiset represented as label/count entries.\",\"A sequence wrapper that distinguishes the submitted list from the validated LabelSet.\"],\"default_guess\":\"Use an ordered sequence of strings at the boundary and convert it to a set only after empty-label and repetition checks pass.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A plain sequence is simple and preserves request order for deterministic error selection, but the validated result needs a separate set interpretation.\",\"A multiset makes repetitions explicit but adds a more complex public request shape.\",\"A wrapper makes the unvalidated-to-validated transition explicit but introduces another contract type.\"],\"requirement\":\"It is refused, the first failing in this order: the target is unknown (A16 rule 1); a label is empty; a label repeats.\"},{\"subject\":\"continuation-token contract form\",\"kind\":\"later_layer_choice\",\"text\":\"When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set\",\"question\":\"How will State 6 represent a continuation token that retains its store position while also being bound to a record type and label key?\",\"options\":[\"An opaque compound token carrying the position, record type and binding key.\",\"A structured token with separately typed position, record type and binding-key fields.\",\"A position-only token backed by persistent server-side token-binding state.\"],\"default_guess\":\"Use an opaque compound token whose decoded fields include the position, record type and optional binding key.\",\"decision_owner\":\"State 6\",\"consequences\":[\"An opaque compound token is self-contained and permits validation without new durable state, but requires a defined encoding and validation format.\",\"A structured token exposes its components and is easier to inspect, but makes them part of the public serialized contract.\",\"Server-side binding state preserves a position-only wire value but introduces token lifecycle, persistence and cleanup obligations not otherwise stated.\"],\"requirement\":\"The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.\"},{\"subject\":\"record_change payload for ending a run\",\"kind\":\"later_layer_choice\",\"text\":\"`store` adds `ended_position`, the position of this change, when it ends the run\",\"question\":\"How will State 6 distinguish an ending `record_run_progress` payload from non-final progress while ensuring that no caller supplies `ended_position`?\",\"options\":[\"Use a discriminated progress payload with final and non-final variants under the same named change.\",\"Use one payload containing the resulting run status, from which `store` recognizes a final status and adds `ended_position`.\",\"Use a typed optional final-state component whose presence requires `ended_at` and causes `store` to add `ended_position`.\"],\"default_guess\":\"Use one typed payload with the resulting status and have `store` derive finality from the closed final-status set inside the transaction.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A discriminated union makes finality explicit but expands the payload contract.\",\"Deriving finality from status is compact and keeps one change form, but its validation must keep status, `ended_at` and `ended_position` consistent.\",\"An optional final-state component expresses the dependency directly but duplicates information already present in status.\"],\"requirement\":\"`store` gives every change its position (K-17) and writes a run's `started_position` and `ended_position` (M19) in the change that starts and the one that ends it; no caller passes a position.\"}]}",
+ "set_aside": []
+}
