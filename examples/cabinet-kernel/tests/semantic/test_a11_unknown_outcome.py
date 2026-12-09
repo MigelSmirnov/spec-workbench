@@ -596,3 +596,44 @@ def test_attempt_number_is_execution_ordinal(semantic_runtime):
         for a in _approvals(semantic_runtime, run.run_id)
     ] == [(first.approval_id, 1, "used"), (second.approval_id, 2, "used")]
     assert len(stub.requests) == 2
+
+
+def test_invoice_committed_before_lost_reply(semantic_runtime):
+    """[witness: verification:kernel_a11_invoice_committed_before_lost_reply]"""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from threading import Thread
+    from types import SimpleNamespace
+
+    invoices = []
+
+    class Billing(BaseHTTPRequestHandler):
+        def do_POST(self):
+            if self.path != "/items":
+                self.send_error(404)
+                return
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            invoices.append(json.loads(body))
+            # The write has happened. Close without sending any HTTP response.
+            self.close_connection = True
+
+    rt = semantic_runtime
+    with HTTPServer(("127.0.0.1", 0), Billing) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            endpoint = SimpleNamespace(base_url=f"http://127.0.0.1:{server.server_port}")
+            _install_service(rt, endpoint, [_capability("publish", "POST /items", "draft-write")])
+            _send_only(rt, "a11_lost_invoice")
+            run = rt.start_run("a11_lost_invoice", _title("I-7"))
+            assert _waits(run) == [("send", None, "outcome_unknown", None)]
+            assert invoices == [{"title": "I-7"}]
+            assert rt.restart().started is True
+            assert _waits(rt.read_run(run.run_id)) == [("send", None, "outcome_unknown", None)]
+            assert invoices == [{"title": "I-7"}]
+            done = rt.continue_after_resolution(_attempt_key(run.run_id, 1), "applied")
+            assert _v(done.status) == "succeeded"
+            assert [(a.attempt_number, _v(a.status)) for a in _attempts(rt, run.run_id)] == [(1, "applied")]
+            assert invoices == [{"title": "I-7"}]
+        finally:
+            server.shutdown()
+            worker.join()
