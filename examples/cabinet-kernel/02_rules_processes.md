@@ -48,7 +48,9 @@ subject as a value digest (T24, M33) and the store positions of a run (M19).
    and takes in the subject's digest. R counts for any other step S when it
    qualifies for S and, for at least one step P in S's `after`, some run Q
    counting for P carries on the digest R takes in and Q's `ended_position`
-   is below R's `started_position` (M19, K-17). A run that started before
+   is below R's `started_position` (M19, K-17); a Q that ended with no
+   `ended_position` precedes every R whose `started_position` is recorded,
+   and an R with none follows no Q (M19). A run that started before
    every such Q ended does not count, even on an equal digest (T15). When
    counting runs of P carry on different digests, a run of S counts by
    matching any one of them; the kernel picks no winner (T12). A run may
@@ -96,7 +98,9 @@ A24-3: qualifies(R, S) <-> R.flow IN S.flows AND R.status = succeeded
 A24-4: counts(R, S, d) <-> qualifies(R, S) AND (
          (S.after = {} AND digest(R.in) = d)
          OR exists P IN S.after, Q: counts(Q, P, d) AND digest(Q.out) = digest(R.in)
-                                    AND Q.ended_position < R.started_position)
+                                    AND precedes(Q, R))
+       precedes(Q, R) <-> R.started_position != none AND
+         (Q.ended_position = none OR Q.ended_position < R.started_position)
 A24-5: state(records) = state(records)                (a function of the records)
 A24-6: read_state -> no_record_written AND no_run_started
 ```

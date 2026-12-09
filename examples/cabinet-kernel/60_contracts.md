@@ -2175,7 +2175,9 @@ and 5 carried here.
     an array in code-point order only when it holds several — so every
     identity computed before is computed again equal (A01 rules 1 and 4) and
     composing a version held already returns it. A Run read without
-    positions takes them as M19 says. The alternatives were a migration at
+    positions keeps them `None` as M19 says: `Run.started_position` and
+    `FlowRunFacts.started_position` are `int | None`, and `processes` applies
+    A24 rule 5's ordering of such runs. The alternatives were a migration at
     start, which would change every flow version's identity, and an empty
     store, which would lose the runs.
 
