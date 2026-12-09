@@ -2149,7 +2149,12 @@ and 5 carried here.
     `store.page_records` take `binding_key: str | None`, which `catalogue`
     sets to the label: `store` binds a continuation token to the record type
     and that key instead of the filter, so the id set is derived again for
-    each page (State 5, `flows.page_flows`).
+    each page (State 5, `flows.page_flows`): `continuation_token_content`,
+    `encode_continuation_token` and `decode_continuation_token` take the same
+    `binding_key`, and a token's `filter_digest` digests the key when one is
+    given and the filter otherwise. The `flow_id` and `slot_id` selectors of
+    the flow and slot page operations serve these two callers only and are no
+    filter of `list_records` (State 5).
 63. **`flows.read_flow` answers `FlowSummary`**: the Flow and its versions'
     ids in store order, the last the version recorded last, which
     `catalogue` lists for a flow with no active version (M12).

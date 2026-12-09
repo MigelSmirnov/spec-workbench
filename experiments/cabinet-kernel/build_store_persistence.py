@@ -112,6 +112,11 @@ ROWS = [
     ("LabelSet", "label_set", [("store_position", INT)],
      [("target_kind", "LabelTargetKind"), ("target_id", STR)], None, [("target_kind",)], False),
 ]
+# Page selectors only the store's own callers use (flows.page_flows and
+# functions.page_slots page a set of ids, decision 62); they are not filters of
+# list_records, so PAGE_FILTERS does not list them (State 5: slots and flows
+# have no filter field).
+INTERNAL_PAGE_SELECTORS = {"Flow": [("FLOW_ID", "flow_id")], "Slot": [("SLOT_ID", "slot_id")]}
 # The one extra read no equality list covers: the active grant of a flow
 # version's node (status is the constant `active`).
 ACTIVE_GRANT_METHOD = "list_active_standing_grant_rows_of_node"
@@ -231,7 +236,8 @@ def main() -> None:
                 f"Find the {model} row at this store position, or none.")
             add({"method": f"page_{name}_rows", "query": "list_selected", "table": table,
                  "selector": {"enum": FILTER_ENUM, "field_argument": "field", "value_argument": "value",
-                              "cases": [{"member": m, "column": c} for m, c in page]},
+                              "cases": [{"member": m, "column": c}
+                                        for m, c in page + INTERNAL_PAGE_SELECTORS.get(model, [])]},
                  "select": all_columns, "order_by": order},
                 f"field: {FILTER_ENUM} | None, value: str | None", f"tuple[{row}, ...]",
                 f"List the {model} rows in store order, all of them or those whose column for the filter field equals the value.")
