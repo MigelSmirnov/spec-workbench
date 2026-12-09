@@ -1,0 +1,82 @@
+{
+ "open_points": [
+  {
+   "subject": "context: legacy Run storage upgrade",
+   "kind": "migration ownership unclear",
+   "text": "the store is read as it is, not migrated",
+   "question": "Does “not migrated” forbid only backfilling legacy Run positions, or also forbid the additive database-schema change needed to read old Run rows and later write `ended_position`; and is that schema evolution owned by `store` or `store_persistence`?",
+   "options": [
+    "`store` owns an additive schema upgrade, executed through `store_persistence`, while legacy position values remain null",
+    "`store_persistence` transparently supports both old and new row shapes without changing the old database schema",
+    "An old database is unsupported and `open_store` refuses it"
+   ],
+   "default_guess": "Perform an additive schema upgrade under `store`, through `store_persistence`, without backfilling either position field.",
+   "witness": {
+    "initial": "A database created by the earlier kernel contains a still-running Run and has the earlier Run table shape without position columns.",
+    "events": [
+     "The owner starts the updated kernel on that database.",
+     "The owner or an agent resumes the legacy run, and the run ends after the update."
+    ],
+    "outcomes": [
+     "The store upgrades the schema without backfilling, opens successfully, and writes the ending change's position as `ended_position`.",
+     "The store treats “not migrated” literally, so opening or updating the old Run row fails, or the ending position cannot be recorded."
+    ],
+    "observer": "The owner starting the kernel and the reader inspecting the ended run or its process state."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: ordering legacy runs in ProcessState",
+   "kind": "missing capability fact",
+   "text": "`runs.runs_of_flow` gives every run of one flow, all of them, unpaged",
+   "question": "Must `runs_of_flow` return runs in store order, or must it expose each Run record's store position, so that `processes` can order legacy counting runs whose `started_position` is absent as A24 requires?",
+   "options": [
+    "Guarantee that `runs_of_flow` returns its runs in store order",
+    "Return the Run record's store position and let `processes` sort",
+    "Permit `processes` to read Run records directly through `store`",
+    "Leave legacy runs in an unspecified order"
+   ],
+   "default_guess": "Require `runs_of_flow` to return all runs in store order; `processes` must preserve that order when selecting counting runs.",
+   "witness": {
+    "initial": "Two legacy succeeded runs of the same flow both count for one process step; both lack `started_position`, and their Run records were created in different store positions.",
+    "events": [
+     "An owner starts the first run and then the second before the position fields existed.",
+     "After upgrading, an agent reads the process state for their common subject."
+    ],
+    "outcomes": [
+     "`runs_of_flow` returns store order, so the step's `done` runs are reported first-run then second-run.",
+     "`runs_of_flow` returns an implementation-dependent order, such as row or `run_id` order, so the same two runs are reported in the opposite order."
+    ],
+    "observer": "The owner or agent reading the process state."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: ProcessState step-state model",
+   "kind": "state cardinality conflict",
+   "text": "the seven step states in their order",
+   "question": "Must the public ProcessState represent four state tags (`done`, `not_reached`, `waiting`, `ready`) with several waiting reasons, or seven distinct state variants corresponding to A24 rule 6's seven ordered conditions?",
+   "options": [
+    "Four public state tags, with the four waiting conditions represented as reasons or payload variants",
+    "Seven distinct public state variants",
+    "Four public tags but seven internal precedence cases, stated explicitly"
+   ],
+   "default_guess": "Use four public tags and seven ordered internal cases; encode the four waiting cases as distinct reasons or payload shapes under `waiting`.",
+   "witness": {
+    "initial": "A process step has no active flow version.",
+    "events": [
+     "An agent reads the process state for a held subject."
+    ],
+    "outcomes": [
+     "The step is serialized as `waiting` with reason that no flow has an active version.",
+     "The step is serialized with a distinct fifth state such as `waiting_no_active_version` because the module owns seven step states."
+    ],
+    "observer": "The process-state API caller and code matching its discriminated union."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context: legacy Run storage upgrade\",\"kind\":\"migration ownership unclear\",\"text\":\"the store is read as it is, not migrated\",\"question\":\"Does “not migrated” forbid only backfilling legacy Run positions, or also forbid the additive database-schema change needed to read old Run rows and later write `ended_position`; and is that schema evolution owned by `store` or `store_persistence`?\",\"options\":[\"`store` owns an additive schema upgrade, executed through `store_persistence`, while legacy position values remain null\",\"`store_persistence` transparently supports both old and new row shapes without changing the old database schema\",\"An old database is unsupported and `open_store` refuses it\"],\"default_guess\":\"Perform an additive schema upgrade under `store`, through `store_persistence`, without backfilling either position field.\",\"witness\":{\"initial\":\"A database created by the earlier kernel contains a still-running Run and has the earlier Run table shape without position columns.\",\"events\":[\"The owner starts the updated kernel on that database.\",\"The owner or an agent resumes the legacy run, and the run ends after the update.\"],\"outcomes\":[\"The store upgrades the schema without backfilling, opens successfully, and writes the ending change's position as `ended_position`.\",\"The store treats “not migrated” literally, so opening or updating the old Run row fails, or the ending position cannot be recorded.\"],\"observer\":\"The owner starting the kernel and the reader inspecting the ended run or its process state.\"}},{\"subject\":\"context: ordering legacy runs in ProcessState\",\"kind\":\"missing capability fact\",\"text\":\"`runs.runs_of_flow` gives every run of one flow, all of them, unpaged\",\"question\":\"Must `runs_of_flow` return runs in store order, or must it expose each Run record's store position, so that `processes` can order legacy counting runs whose `started_position` is absent as A24 requires?\",\"options\":[\"Guarantee that `runs_of_flow` returns its runs in store order\",\"Return the Run record's store position and let `processes` sort\",\"Permit `processes` to read Run records directly through `store`\",\"Leave legacy runs in an unspecified order\"],\"default_guess\":\"Require `runs_of_flow` to return all runs in store order; `processes` must preserve that order when selecting counting runs.\",\"witness\":{\"initial\":\"Two legacy succeeded runs of the same flow both count for one process step; both lack `started_position`, and their Run records were created in different store positions.\",\"events\":[\"An owner starts the first run and then the second before the position fields existed.\",\"After upgrading, an agent reads the process state for their common subject.\"],\"outcomes\":[\"`runs_of_flow` returns store order, so the step's `done` runs are reported first-run then second-run.\",\"`runs_of_flow` returns an implementation-dependent order, such as row or `run_id` order, so the same two runs are reported in the opposite order.\"],\"observer\":\"The owner or agent reading the process state.\"}},{\"subject\":\"context: ProcessState step-state model\",\"kind\":\"state cardinality conflict\",\"text\":\"the seven step states in their order\",\"question\":\"Must the public ProcessState represent four state tags (`done`, `not_reached`, `waiting`, `ready`) with several waiting reasons, or seven distinct state variants corresponding to A24 rule 6's seven ordered conditions?\",\"options\":[\"Four public state tags, with the four waiting conditions represented as reasons or payload variants\",\"Seven distinct public state variants\",\"Four public tags but seven internal precedence cases, stated explicitly\"],\"default_guess\":\"Use four public tags and seven ordered internal cases; encode the four waiting cases as distinct reasons or payload shapes under `waiting`.\",\"witness\":{\"initial\":\"A process step has no active flow version.\",\"events\":[\"An agent reads the process state for a held subject.\"],\"outcomes\":[\"The step is serialized as `waiting` with reason that no flow has an active version.\",\"The step is serialized with a distinct fifth state such as `waiting_no_active_version` because the module owns seven step states.\"],\"observer\":\"The process-state API caller and code matching its discriminated union.\"}}]}",
+ "set_aside": []
+}
