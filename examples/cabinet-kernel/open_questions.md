@@ -4,7 +4,27 @@ Operational questions found while the generated Kernel was used or tested.
 Each names what was observed, where the design stands, and what has to be
 decided. Nothing here changes the design by itself.
 
-### Q1 — Cancelling a waiting run stops the Kernel
+### Q1 — Cancelling a waiting run stops the Kernel — fixed
+
+**Fixed.** Notes `7fcb237c` (2026-12-07): `plan_run [BEHAVIOR]` gives a
+MissingOutput to every flow output not produced, whatever the status, and
+`derive_run_answer [FIELD_PROJECTION]` names every flow output port exactly
+once for a run that has ended, `cancelled` included. Witness `30a34322`:
+`verification:kernel_a14_cancel_with_unproduced_output` cancels a run whose
+output comes from the waiting node or from a node after it, at approval and at
+`outcome_unknown`, and reads and lists it again after a restart. Accepted in
+code-factory `5e22622c`, built and promoted as `2be9233a` (OTK
+20261208_234257). On that build the parity scenarios CON5 and TMP7 pass and
+are no longer marked `xfail` (code-factory PR #343).
+
+Answers to the questions below: 1 — `plan_run` derives the reasons, whatever
+the status; 2 — yes, `not_produced`, or `skipped_by_guard` when a guard
+disabled the output's edges; 4 — yes, the witness above. Question 3 (should an
+answer that cannot be derived for a stored run stop the Kernel at all) was not
+decided: the fix removes this cause, the rule of A16 rule 7 is unchanged.
+
+The text below is the record as found on 2026-12-06.
+
 
 Found 2026-12-06 by the engine parity scenarios (code-factory
 `projects/cabinet_kernel/operator_tests/test_engine_parity.py`, CON5 and TMP7;
@@ -81,7 +101,8 @@ The rules say what the answer is; the notes give no path to it for
    one; it is pinned `xfail(strict=True)` and turns red when the Kernel is
    fixed.
 
-**Until it is fixed.** Do not cancel, on the owner's server, a waiting run
+**Until it is fixed** (on the server: until a release with `2be9233a` is
+installed). Do not cancel, on the owner's server, a waiting run
 whose outputs are not all produced yet. Before installing `bcb68f6`, check the store
 for cancelled runs that miss an output.
 
@@ -102,9 +123,9 @@ No Kernel module reads it, so a dependency changed on the server after the
 install — a manual `pip install`, an upgraded system package — is not
 noticed by the running Kernel.
 
-**What was decided now.** The Factory's validator reports a wired provider
-constant no note names as a warning (§15.3, code-factory PR #335), and no
-note of the Kernel names the pin.
+**What was decided now.** A wired provider constant no note names is
+reachable data and no finding of the Factory's validator (§15.3, code-factory
+PRs #335 and #338), and no note of the Kernel names the pin.
 
 **What remains to decide.** Should the Kernel check the installed versions
 against the pin at start and refuse to start on a mismatch? That is new
