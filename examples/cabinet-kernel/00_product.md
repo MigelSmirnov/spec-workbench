@@ -102,7 +102,7 @@ Each action names its observable output and its failure.
 | compose a process | agent with author right | the process version with its identity — an existing one when the content is equal; the first version of a new process name creates the process | a step bound to an unknown flow, or a graph with a cycle, is refused |
 | activate a process | owner; an agent may ask, and nothing is kept for the owner | active process version | an unknown version is refused; an agent's request is refused |
 | read a process's state for a subject | owner, agent | for one stored value: the steps done and the runs that did them, the steps that can run next with their flows and highest effect classes, and where the subject waits and why; to an agent, personal-data values only as digest and class | a process with no active version, or an unknown value, is refused |
-| label a flow or a function slot | owner, agent with author right | the labels it now carries | an unknown flow or slot is refused |
+| label a flow or a function slot | owner, agent with author right | the labels it now carries: the call sets the whole set, so an empty set removes every label and setting the same set again changes nothing | an unknown flow or slot is refused |
 | run a flow | owner, agent | a run of the flow's active version, with outputs, or resting `awaiting_approval` / `pending` | a flow with no active version, or a function node whose contract version has no current activation, refuses the start and creates no run; a failed node stops its dependants |
 | approve or refuse an effect | owner | the effect runs on the exact input shown; a refusal ends the run `refused` | an approval of a run that has ended can no longer be decided |
 | grant a standing approval for a node of a flow's active version, or revoke any active grant | owner | the node of that flow version stops asking, or asks again; granting an already granted node returns the active grant | a `destructive` node or a version that is not active cannot be granted; revoking where no grant is active is refused |
@@ -309,8 +309,10 @@ it on. An agent with author right composes it and the owner activates it. For a
 subject — a value the kernel stored — the owner or an agent asks the active
 version's state and gets the steps done with the runs that did them, the steps
 that can run next with their flows and highest effect classes, and where the
-subject waits and why. The answer comes from the kernel's records of runs alone,
-and the same records give the same answer; the kernel stores nothing new about a
+subject waits and why. The answer comes from the kernel's own records alone —
+the active process version, the flows with their versions and activations, the
+stored values and the runs — and the same records give the same answer; that a
+step is done is shown by runs only, and the kernel stores nothing new about a
 run for a process. It confirms that values match and in which order runs
 happened, not that one run took its value from another. The kernel never starts,
 schedules or retries a step: a step runs as any flow does, under K-08, and the
@@ -318,8 +320,8 @@ answer grants nothing.
 
 ### K-19 — Flows and function slots are found by labels (new)
 
-The owner and an agent with author right label a flow or a function slot with
-free labels; a label belongs to the flow or the slot, not to a version. Listing
+The owner and an agent with author right set the free labels of a flow or a
+function slot, the whole set at once; a label belongs to the flow or the slot, not to a version. Listing
 flows or slots filters by a label and shows each with its purpose, its active
 version or that none is active, its ports' names and cardinalities without
 value schemas, and for a flow its highest effect class; a function has no
