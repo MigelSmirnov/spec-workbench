@@ -3,7 +3,12 @@
 ## Status
 
 Draft of 2026-10-03. The flows of the owner-accepted `40_flow_plan.json`, walked
-against the State 3 ownership of `30_modules.md`. They name who triggers, what
+against the State 3 ownership of `30_modules.md`. On 2026-12-09 K-18 to K-21
+added `flow:compose_activate_read_process` and `flow:label_and_list_targets`
+(A24, A25) and the flow node and the map in step to the flows below (A26,
+K-20). Wherever a flow names a node of a run or of a flow version, a node
+inside a flow node is named by its node path and element indexes (State 1),
+and an order by `node_id` is an order by node path (A26 rule 7). They name who triggers, what
 crosses each boundary, who decides next, who produces each result and each
 failure. They do not yet freeze State 5 public APIs or State 6 Python
 signatures; the names of store calls stay the closed set `record_change` of
@@ -17,7 +22,8 @@ reaches no other module and records nothing. A request naming a record that
 does not exist is refused as an unknown reference by the module that owns the
 record, recording nothing (State 0) — a contract version or binding named
 inside a composed flow version's content is not such a request: the version
-is kept and its proof fails phase 1 (A05 rule 7) — except in the inspection, trace and
+is kept and its proof fails phase 1 (A05 rule 7), while a flow version a flow
+node names is refused at composition (A26 rule 2) — except in the inspection, trace and
 repair reads `module:surface` assembles from `store` itself, where `surface`
 gives that refusal (State 3, "Inspection, traces and the repair view"); the closed set of refusal codes is State
 5's (K-17). Every identity of a content record
@@ -325,7 +331,8 @@ the answer and is not stored; FlowActivation M18 is written by `module:flows`.
    flow), then the pre-proof refusals of A05 rule 7 in their order — an empty
    node id, repeated node ids, repeated flow port names, a `file` flow port, a flow input without
    a class, a flow output with one, a constant whose value does not fit the
-   schema declared with it. A refused composition is not a version and
+   schema declared with it, a flow node naming a flow version
+   `capability:flows.read_flow_version` does not find (A26 rule 2). A refused composition is not a version and
    records nothing. Otherwise it computes `flow_version_id` with
    `capability:canonical_values.content_identity`, sorting order-free lists as
    A01 rule 1 says; an equal version is returned unchanged. A new version is
@@ -337,11 +344,18 @@ the answer and is not stored; FlowActivation M18 is written by `module:flows`.
    node's contract version through
    `capability:functions.read_contract_version` and each operation node's
    binding through `capability:bindings.read_binding`, which must be
-   `accepted`. Phase 3 compares schemas as equal canonical JSON (A05 rule 2).
+   `accepted`; for a flow node it proves the named version with
+   `capability:flows.prove_flow_version`, a failure failing the parent at that
+   node with the inner path (A26 rule 2), and adds each node's executing count
+   against `flow_expanded_nodes_max` in `node_id` order (A26 rule 6). Phase 5
+   checks every `map_over` port of a node (K-20) and refuses a mapped flow
+   node whose version has a `many` or skippable output (A26 rule 4). Phase 3 compares schemas as equal canonical JSON (A05 rule 2).
    Phase 8 computes the class that can reach each source (A07 rule 2) with
    `capability:canonical_values.highest_disclosure_class` and refuses an edge
-   into an input accepting less. The proof also yields the highest effect
-   class (A05 rule 5). The answer is the version with its proof result; the
+   into an input accepting less; at a flow node's input the class accepted is
+   the named version's flow input class (A26 rule 3). The proof also yields
+   the highest effect class, operations inside flow nodes included (A05 rule
+   5, A26 rule 11). The answer is the version with its proof result; the
    version is kept either way. Next decision: the agent's — fix and compose
    again, or ask to activate.
 3. **Activate.** `capability:flows.activate_flow_version` checks in A06 rule 4
@@ -437,17 +451,23 @@ records are the trace and the rest state.
    supplies exactly the flow's input ports; each value, in port name order,
    fits with `capability:canonical_values.fit_port_value` and is within
    `stored_value_bytes_max`; every function node's contract version has a
-   current activation (`capability:functions.current_activation`). It reads
-   the pinned graph through `capability:flows.read_flow_version`, writes the
-   Run `running` with its pins, starter and start time
+   current activation (`capability:functions.current_activation`), inside its
+   flow nodes too (A26 rule 9). It reads the pinned graph and every version a
+   flow node names through `capability:flows.read_flow_version`, writes the
+   Run `running` with its pins — a function node inside a flow node pinned by
+   its node path — and its `started_position` (`module:store`), starter and start time
    (`capability:clock.kernel_now`), and the input values with their
    identities (`capability:canonical_values.content_identity`) and their port's
    class. It delivers inputs and constants along their edges (A13 rule 3).
 2. **Function element.** `module:runs` reads the run's records through
    `capability:store.read_records` and asks
-   `capability:run_graph.plan_run` where the run stands: the next node is the
-   ready node with the smallest `node_id` (A13 rule 2), with the source of
-   each input of each element. A mapped node's non-empty lists are built and
+   `capability:run_graph.plan_run` where the run stands, passing the named
+   versions: `run_graph` expands each flow node in its place (A26 rules 7–8)
+   and the next node is the ready node with the smallest node path (A13 rule
+   2), with the source of each input of each element — over several
+   `map_over` ports the n-th element of each; lists of unequal length make
+   the node's one `contract_violation` record, written by `module:runs` (A13
+   rule 10). A mapped node's non-empty lists are built and
    measured by `capability:run_values.assemble_mapped_lists` (A13 rule 6); a
    node over an empty list is no list to build: its one NodeExecution names
    its empty lists, and its consumers receive them from it (M21). `module:runs`
@@ -494,7 +514,7 @@ records are the trace and the rest state.
    `capability:effects.operation_element_conclusion`.
 4. **Propagate.** In its next store call `module:runs` writes the skips and
    upstream failures `capability:run_graph.plan_run` derived as drafts (A13
-   rules 4, 5), in (`node_id`, `map_index`) order (A15 rule 1), a guard read
+   rules 4, 5), in (node path, element indexes) order (A15 rule 1), a guard read
    from the `guard_port` of the edge's own source node (M15), then the run's
    status and waiting points. Steps 2–4 repeat until nothing can execute; the
    produced flow outputs are written by
@@ -1015,3 +1035,130 @@ EffectAttempt M26 and the concluding NodeExecution M23 written by
   per element. When the store refused it, the next start executes the element
   again (K-09, A03 rule 7), and the kernel stops on each start for as long as
   the store refuses its records.
+
+## `flow:compose_activate_read_process`
+
+### Trigger
+
+An agent with the author right composes a process version; the owner
+activates it; the owner or an agent asks where a subject stands in it.
+
+### Boundary
+
+`module:surface` checks the request's token against
+`capability:installation.current_token_list` (A16 rules 1–2) and its actor
+(A16 rule 3): composing is an agent's with the author right, activating the
+owner's, reading the state the owner's or any agent's. `module:processes` owns
+composition, activation and the state read (A24). `module:flows` answers
+whether a flow exists, a flow version's ports, the active version and its
+highest effect class; `module:runs` answers every run of a flow;
+`module:store` the classes of a digest. `module:canonical_values` computes the
+version's identity and the highest class; `module:clock` the activation's
+time.
+
+`module:installation` gives the token list.
+
+Crossing models: ProcessVersion M30 with its ProcessSteps M31 enters
+`module:processes` and is written; ProcessActivation M32 is written by it;
+Run M19 facts — executed version, status, store positions, port digests,
+WaitingPoints M20 — cross up from `module:runs` by read; ProcessState M33
+leaves as the answer and is not stored.
+
+### Steps
+
+1. **Compose.** `capability:processes.compose_process_version` checks in A24
+   rule 1 order — purpose, no step, an empty or repeated `step_id`, a step
+   without a flow, an `after` naming no step of the version, a flow
+   `capability:flows.read_flow` does not find, a cycle — and records nothing
+   on the first failure. Otherwise it computes `process_version_id` with
+   `capability:canonical_values.content_identity`; an equal version is
+   returned unchanged (A01), a new one written.
+2. **Activate.** `capability:processes.activate_process_version` returns the
+   active activation unchanged when the version is active, and otherwise
+   writes a ProcessActivation that replaces the previous one, stamped by
+   `capability:clock.kernel_now` (A24 rule 2).
+3. **Read the state.** `capability:processes.read_process_state` refuses an
+   unknown process, one without an active version, and a digest for which
+   `capability:store.classes_of_digest` returns nothing (A24 rule 3). It
+   takes the subject's class as the highest of those classes
+   (`capability:canonical_values.highest_disclosure_class`). For each flow of
+   the version's steps it reads every run through
+   `capability:runs.runs_of_flow` and each executed version's ports through
+   `capability:flows.read_flow_version`; it qualifies and counts runs (A24
+   rules 4–5), comparing store positions, and gives each step its one state
+   in A24 rule 6's order, a `ready` step with each flow's active version
+   (`capability:flows.active_flow_version`) and its highest effect class
+   (`capability:flows.flow_effect_class`). It writes nothing. Next decision:
+   the caller's — run a `ready` step's flow (`flow:run_read_only_flow`,
+   `flow:run_effect_with_approval`), or wait.
+
+### Outcomes
+
+- A process version, kept and returned with its identity. Produced by
+  `module:processes`.
+- The process's active version and its ProcessActivation naming the owner.
+  Produced by `module:processes`.
+- The subject's state: per step `done` with its runs, `not_reached`,
+  `waiting` with why, or `ready` with its flows. Produced by
+  `module:processes`, not stored.
+
+### Errors
+
+- Actor and schema refusals: `module:surface` (A16 rules 1, 3, 4); an agent's
+  activation is refused there and nothing is kept (A24 rule 2).
+- Composition refusals and the state read's refusals: `module:processes`,
+  recording nothing.
+- No cleanup duty: composition and activation are single store calls; a
+  state read writes nothing.
+
+## `flow:label_and_list_targets`
+
+### Trigger
+
+The owner or an agent with the author right sets the labels of a flow or a
+slot; the owner or any agent lists flows or slots by a label.
+
+### Boundary
+
+`module:surface` checks the request's token against
+`capability:installation.current_token_list` and the actor (A16 rules 1–3)
+and the page size and continuation token (A16 rule 6). `module:catalogue` owns labels and
+the listing (A25). `module:flows` and `module:functions` own the listed
+targets, page them and answer their facts; `module:clock` stamps a LabelSet.
+
+`module:installation` gives the token list.
+
+Crossing models: the target and the whole set enter `module:catalogue`, and
+LabelSet M34 is written by it; flows M12 and slots M02 with their facts cross
+up by read; the listing page leaves as the answer.
+
+### Steps
+
+1. **Set labels.** `capability:catalogue.set_labels` refuses, in A25 rule 1
+   order, a target `capability:flows.read_flow` or
+   `capability:functions.read_slot` does not find, an empty label and a
+   repeated one. A set equal to the current one records nothing; otherwise
+   it writes a LabelSet stamped by `capability:clock.kernel_now`.
+2. **List.** `capability:catalogue.list_flows` or
+   `capability:catalogue.list_slots` takes, with a label, the set of targets
+   of that kind whose current LabelSet holds it, and asks
+   `capability:flows.page_flows` or `capability:functions.page_slots` for the
+   page, restricted to that set — an empty set gives an empty page. Each item
+   is completed with its labels and its facts: for a flow its active version
+   (`capability:flows.active_flow_version`) or that none is active, its ports
+   from that version or its last (`capability:flows.read_flow_version`) and
+   its highest effect class (`capability:flows.flow_effect_class`); for a slot
+   its current contract version and activation
+   (`capability:functions.read_slot`).
+
+### Outcomes
+
+- The target's current labels. Produced by `module:catalogue`.
+- A page of targets with labels and facts and its continuation token.
+  Produced by `module:catalogue` over the owners' pages.
+
+### Errors
+
+- Actor, schema and paging refusals: `module:surface` (A16 rules 1, 3, 4, 6).
+- Label refusals: `module:catalogue`, recording nothing.
+- No cleanup duty: setting labels is one store call; listing writes nothing.
