@@ -16,14 +16,23 @@ On 2026-12-09 State 0 added K-18 to K-21. They add the process models M29–M33
 and the label record M34, a third node kind and a map over several ports to
 FlowNode (M14), and two store positions to Run (M19). One rule addresses a node
 for every record that names a node of a run or of a flow version — WaitingPoint
-(M20), NodeExecution (M23), EffectApproval (M24), StandingGrant (M25) and
-EffectAttempt (M26): a node inside a flow node (K-21) is named by its node path,
+(M20), SpooledFile (M22, its producer), NodeExecution (M23), EffectApproval
+(M24), StandingGrant (M25) and EffectAttempt (M26): a node inside a flow node (K-21) is named by its node path,
 the node ids from the run's or grant's own flow version down to it, and by one
 element index for each mapped node on that path, outermost first; a node
 outside any flow node keeps its `node_id` and its one `map_index`, so records of
-flows without flow nodes read as before. A flow node is mapped as any node is
+flows without flow nodes read as before. A standing grant names one operation
+node, never a flow node, which does not execute: an operation inside a flow
+node is granted by its node path in the grant's flow version (K-08, K-21). A
+flow node is mapped as any node is
 (K-21: connected as any node is); the designing agent chose this on 2026-12-09
 because K-21 names no exception.
+
+A store position is the place of one change in the store's order (K-17): the
+store gives each change the next position when it is written, positions are
+unique in one installation's store and only compare, and a record keeps the
+position it was written with. Records order by positions alone, never by
+clock instants (State 2, A19 rule 3).
 
 Not carried over from `examples/cabinet-flow`, because State 0 removed their
 reason: the semantic vocabulary (axes, terms, relations, revisions, proposals),
@@ -123,7 +132,8 @@ Candidate fields:
   first contract version, which creates it.
 
 Its labels are not a fact of the slot: they are the current LabelSet (M34)
-naming it, read by listing slots (K-19).
+naming it, read by listing slots (K-19). A listed slot's ports are those of
+its current contract version.
 
 ### Identity
 
@@ -600,7 +610,10 @@ Candidate fields:
   first version, which creates it.
 
 Its labels are not a fact of the flow: they are the current LabelSet (M34)
-naming it, read by listing flows (K-19). A process step (M31) names a flow, not
+naming it, read by listing flows (K-19). A listed flow's ports and highest
+effect class are those of its active version and its activation (M18); a flow
+with no active version is listed with neither, only with that none is active.
+A process step (M31) names a flow, not
 a version (K-18).
 
 ### Identity
@@ -689,9 +702,14 @@ Candidate fields:
   binding that is not `accepted` (K-03);
 - `flow_version_id`: present exactly for a flow node — the version it stands
   for, which need not be active; its ports are that version's flow inputs and
-  outputs (K-21);
-- `map_over`: the input ports `many` edges map the node over, one or more, when
-  mapped. The node runs once per element in list order (a `many` value is a
+  outputs (K-21). It names a version the kernel already holds, and a version's
+  id is derived from its content (M13), so a chain of flow nodes never returns
+  to a version that contains it. A flow node writes no NodeExecution of its own
+  but one: mapped over an empty list, it writes the one NodeExecution M21 names,
+  which executes nothing and names the empty lists, and nothing inside it is
+  recorded;
+- `map_over`: the set of input ports `many` edges map the node over, one or
+  more, when mapped; their order and repetition carry no meaning. The node runs once per element in list order (a `many` value is a
   list), the n-th run taking the n-th element of every mapped port (K-20);
   every other input is given the same value for every element; each output
   collects one result per element in that order.
@@ -905,8 +923,9 @@ Candidate fields:
 
 - `run_id`: minted at random by the kernel when the run starts;
 - `flow_version_id`: pinned at start;
-- `pinned_implementations`: for every function node, the implementation of the
-  contract version's current activation at start;
+- `pinned_implementations`: for every function node, inside flow nodes too, the
+  implementation of the contract version's current activation at start, by
+  node path (Status); the elements of a mapped node share its pin;
 - `inputs`: StoredValues (M21) by flow input port;
 - `outputs`: StoredValues by flow output port, as produced;
 - `status`: `running`, `awaiting_approval`, `pending`, `succeeded`, `failed`,
@@ -1531,7 +1550,8 @@ Candidate fields:
 
 - `process_version_id`: derived from `process_id` and `steps`;
 - `process_id`;
-- `steps`: ProcessSteps (M31);
+- `steps`: ProcessSteps (M31), a set keyed by `step_id`; their order carries no
+  meaning;
 - `authored_by`, `authored_at`.
 
 ### Identity
@@ -1541,7 +1561,8 @@ value
 ### Identity evidence
 
 Substitution: equal content is the same version — composing it again returns the
-existing version and its first author, as for a flow version (M13). Continuity:
+existing version and its first author, as for a flow version (M13); the same
+steps given in another order are equal content. Continuity:
 none; a change is another version.
 
 ### Source of truth
@@ -1570,13 +1591,13 @@ which its subject comes in and goes on. Read by every process-state read.
 Candidate fields:
 
 - `step_id`: unique within the version;
-- `flows`: one or more `flow_id`s (M12) — a step names flows, not versions; a
-  run of any of them can do the step (K-18);
+- `flows`: a set of one or more `flow_id`s (M12) — a step names flows, not
+  versions; a run of any of them can do the step (K-18);
 - `subject_port`: the name of the flow input port that carries the subject in;
 - `carrying_port`: the name of the flow output port that carries the subject on
   to the next steps;
-- `after`: the `step_id`s of the steps it follows, none for a first step; these
-  are the graph's edges, and the version is acyclic over them.
+- `after`: the set of `step_id`s of the steps it follows, empty for a first
+  step; these are the graph's edges, and the version is acyclic over them.
 
 The port names are names, not ports: a step does not pin a flow version, and a
 version that lacks one of them is judged when the state is read (State 2).
@@ -1660,19 +1681,24 @@ The subject is identified by the digest of its content: the `value_digest` of a
 StoredValue (M21), not its `value_id`, so equal content passed to two runs is
 one subject whatever schema or class each run gave it (owner, 2026-12-09). The
 request names a stored value; an agent is answered about a personal value only
-by its digest and class (State 0, primary actions).
+by its digest and class (State 0, primary actions). The subject's class in the
+answer is the highest among the named StoredValue and the StoredValues of that
+digest the answer's runs took or gave, as K-14 takes the highest class that
+reached a value.
 
 Candidate fields:
 
 - `process_version_id`: the active version the state was read on;
-- `subject`: the value digest;
-- `steps`: for each step of the version, in the version's step order, one of
+- `subject`: the value digest, and its class;
+- `steps`: for each step of the version, one of
   - `done`, with the runs (M19) that did it;
   - `ready`, with its flows, each flow's active version or that none is active,
     and each one's highest effect class from its activation (M18);
   - `waiting`, with why: a run of the step waits (its run and its WaitingPoints,
-    M20), a flow of the step has no active version, or the version a run
-    executed lacks the step's subject or carrying port;
+    M20); no flow of the step has an active version; the active version of a
+    flow of the step lacks its subject or carrying port; or the version a run
+    executed lacks one of them — the last as the owner decided on 2026-12-09
+    (State 0 round-25, T17);
   - `not_reached`: a step it follows is not done.
 
 Which runs count, in which order, and which of these four a step takes are the
@@ -1684,8 +1710,9 @@ value
 
 ### Identity evidence
 
-Substitution: reading the same records gives the same answer. Continuity: none;
-a later read on changed records is another answer.
+Substitution: two answers with equal facts are the same answer, whatever
+records changed between them; reading the same records gives the same answer.
+Continuity: none.
 
 ### Source of truth
 
@@ -1715,12 +1742,17 @@ gives them no meaning.
 
 Candidate fields:
 
-- `target`: the `flow_id` of a flow (M12) or the `slot_id` of a slot (M02);
+- `target`: a flow (M12) by its `flow_id` or a slot (M02) by its `slot_id`,
+  with which of the two it is — a flow and a slot may have the same name and
+  are still two targets;
 - `labels`: the whole set; an empty set removes every label;
 - `set_by`, `set_at`: the owner or an agent with the author right.
 
 The current labels of a target are those of its LabelSet recorded last
-(K-17). A request whose set equals the current one records nothing.
+(K-17), and none before its first. A request whose set equals the current one
+records nothing, so an empty set for a target without labels records nothing.
+`set_by` is the principal (M27) who asked and `set_at` the instant it was
+recorded.
 
 ### Identity
 

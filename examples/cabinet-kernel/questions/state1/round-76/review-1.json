@@ -1,0 +1,342 @@
+{
+ "open_points": [
+  {
+   "subject": "FlowNode / nested flow versions",
+   "kind": "lifecycle_admissibility",
+   "text": "A node of a flow may name a version of another flow",
+   "question": "Must composition or proof refuse direct and indirect cycles of flow-version inclusion, and if so at which action is the refusal made?",
+   "options": [
+    "Flow-version inclusion must be acyclic and composition refuses a cycle",
+    "Composition keeps it but proof refuses it",
+    "Recursive inclusion is admissible and execution has defined bounded semantics"
+   ],
+   "default_guess": "Require the transitive flow-version inclusion graph to be acyclic and refuse the composing parent version.",
+   "witness": {
+    "initial": "Flow version A exists and contains a flow node naming version B.",
+    "events": [
+     "An author composes version B with a flow node naming version A."
+    ],
+    "outcomes": [
+     "Composition is refused because the inclusion graph is recursive.",
+     "Both versions are retained; a later proof or run must handle unbounded expansion."
+    ],
+    "observer": "The composing agent and any caller attempting to activate or run B."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "FlowNode.map_over",
+   "kind": "identity_semantics",
+   "text": "`map_over`: the input ports `many` edges map the node over, one or more, when mapped.",
+   "question": "For FlowNode and FlowVersion identity, is `map_over` a duplicate-free set of port names, or does order or repetition constitute different model content?",
+   "options": [
+    "A duplicate-free unordered set",
+    "An ordered list whose order affects identity",
+    "An ordered list normalized for execution but not identity"
+   ],
+   "default_guess": "Treat it as a duplicate-free set; ordering the same port names differently does not create another FlowVersion.",
+   "unit": "?"
+  },
+  {
+   "subject": "Run.pinned_implementations",
+   "kind": "nested_node_reference",
+   "text": "`pinned_implementations`: for every function node, the implementation of the contract version's current activation at start;",
+   "question": "Does this include every function node recursively inside flow nodes, and what model fact identifies each such function when the same nested version occurs at more than one node path?",
+   "options": [
+    "Include all recursively expanded function nodes keyed by full node path",
+    "Include only top-level function nodes and resolve nested implementations separately",
+    "Pin once per referenced child version regardless of its embedding path"
+   ],
+   "default_guess": "Include every recursively expanded function node and key the pin by its full node path.",
+   "witness": {
+    "initial": "A parent flow has two flow nodes that both name the same child version containing function node `f`.",
+    "events": [
+     "The child contract's current implementation is I1.",
+     "A run of the parent starts.",
+     "The child contract is later activated on I2."
+    ],
+    "outcomes": [
+     "Both embedded executions are pinned to I1 through path-addressed run facts.",
+     "The run has no unambiguous pin for the two nested executions, or resolves one or both to I2."
+    ],
+    "observer": "The run executor and trace reader."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "SpooledFile producer identity",
+   "kind": "affected_model_omission",
+   "text": "`run_id`, `producer_node_id`, `map_index`, `attempt_number`, `producer_port`: the attempt that produced it, so files of two attempts are two SpooledFiles;",
+   "question": "Must SpooledFile replace or supplement `producer_node_id` and `map_index` with the full node path and one map index per mapped node, as the other node-naming run records do?",
+   "options": [
+    "Store the full node path and complete map-index path",
+    "Keep the fields and encode the full paths inside them",
+    "Keep only the local node id and one map index"
+   ],
+   "default_guess": "Store the full node path and complete outermost-first map-index path as explicit facts.",
+   "witness": {
+    "initial": "A parent run contains two flow nodes, each naming a child version whose operation node is `export`; both produce a file on port `document` at map index 0 and attempt 1.",
+    "events": [
+     "The first embedded `export` produces file A.",
+     "The second embedded `export` produces different file B."
+    ],
+    "outcomes": [
+     "The files have distinct identities because their producer node paths differ.",
+     "The listed SpooledFile facts are equal, so the two files collapse to one value identity."
+    ],
+    "observer": "A downstream node, the owner inspecting the spool, and trial-case capture."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "Run.started_position and Run.ended_position",
+   "kind": "undefined_model_fact",
+   "text": "`started_position`, `ended_position`: the store positions (K-17) of the change that started the run and of the change that ended it",
+   "question": "What is a store position as a model fact: who mints it, its uniqueness and ordering scope, and whether it is part of the durable run record or a reference to another record?",
+   "options": [
+    "A kernel-minted globally ordered durable scalar assigned to each committed store change",
+    "A transaction identifier ordered only within one store instance",
+    "A reference to a separate durable store-change entity"
+   ],
+   "default_guess": "Use a kernel-minted, durable, strictly ordered position assigned to every committed change in this kernel store.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessVersion.steps",
+   "kind": "identity_semantics",
+   "text": "`process_version_id`: derived from `process_id` and `steps`;",
+   "question": "Does reordering an otherwise identical set of ProcessSteps create a different ProcessVersion, or is the graph normalized so only its steps and edges as sets determine identity?",
+   "options": [
+    "Step order is an identity-bearing fact",
+    "The graph is unordered and equivalent orderings have one identity",
+    "An explicit presentation order is a separate identity-bearing fact"
+   ],
+   "default_guess": "Treat the graph as unordered for identity unless a separate explicit presentation order is added.",
+   "witness": {
+    "initial": "No process version exists for process P.",
+    "events": [
+     "An agent composes steps A then B, with B after A.",
+     "The agent composes the same two step records in the order B then A."
+    ],
+    "outcomes": [
+     "Both requests return the same ProcessVersion.",
+     "The requests create two ProcessVersions because the serialized `steps` order differs."
+    ],
+    "observer": "The composing agent and later activation/state readers."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessStep.flows and ProcessStep.after",
+   "kind": "identity_semantics",
+   "text": "`flows`: one or more `flow_id`s (M12) — a step names flows, not versions; a run of any of them can do the step (K-18);",
+   "question": "For ProcessStep and ProcessVersion identity, are `flows` and `after` duplicate-free sets, or can order and repeated identifiers change the model's content?",
+   "options": [
+    "Both are duplicate-free unordered sets",
+    "Both are ordered lists and order affects identity",
+    "Flows are ordered alternatives while after is a set"
+   ],
+   "default_guess": "Make both duplicate-free unordered sets because neither ordering nor multiplicity changes the declared graph.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessActivation identity",
+   "kind": "identity_minting",
+   "text": "Substitution: fails — each activation is one issued selection with its own position in the store's order, as for FlowActivation (M18).",
+   "question": "What is the ProcessActivation's actual identity and how is it minted, given that its candidate facts contain no activation id or store position?",
+   "options": [
+    "The store position is the activation's identity and must be a field",
+    "The kernel mints a separate activation id",
+    "The tuple of process version, actor and time is the identity"
+   ],
+   "default_guess": "Use the kernel-minted store position as an explicit activation identity fact.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessState step result",
+   "kind": "missing_status_reason",
+   "text": "The port names are names, not ports: a step does not pin a flow version, and a version that lacks one of them is judged when the state is read (State 2).",
+   "question": "Which ProcessState alternative and reason represents a step whose flow currently has an active version but that version lacks the step's `subject_port` or `carrying_port`?",
+   "options": [
+    "`waiting` with a distinct active-version-port-missing reason",
+    "`ready`, but omit that flow from its alternatives",
+    "`not_reached`",
+    "Refuse the entire process-state read"
+   ],
+   "default_guess": "Return `waiting` and identify the flow, active version, and missing required port.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessState subject disclosure",
+   "kind": "observable_subject_fact",
+   "text": "The subject is identified by the digest of its content: the `value_digest` of a StoredValue (M21), not its `value_id`, so equal content passed to two runs is one subject whatever schema or class each run gave it (owner, 2026-12-09).",
+   "question": "When StoredValues with the same digest have different disclosure classes, which class does ProcessState report for the merged subject and which class controls an agent's view?",
+   "options": [
+    "Use the highest class among all matching StoredValues",
+    "Use the class of the StoredValue named by the request",
+    "Report every matching class",
+    "The subject carries only a digest and no class"
+   ],
+   "default_guess": "Use the highest disclosure class among all matching StoredValues and expose only digest plus that class to an agent.",
+   "witness": {
+    "initial": "The same canonical value bytes are stored once as `open` in run R1 and once as `personal_data` in run R2, producing two StoredValues with one value digest.",
+    "events": [
+     "An agent requests process state using the open StoredValue.",
+     "The state joins runs by value digest and therefore includes both R1 and R2."
+    ],
+    "outcomes": [
+     "The merged subject is treated as personal data and is represented only by digest and class.",
+     "The request's open class controls the response even though the same subject includes a personal-data occurrence."
+    ],
+    "observer": "The requesting agent."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "LabelSet.target",
+   "kind": "ambiguous_target_identity",
+   "text": "`target`: the `flow_id` of a flow (M12) or the `slot_id` of a slot (M02);",
+   "question": "How does a LabelSet identify the target kind when a flow and a function slot may have the same identifier text?",
+   "options": [
+    "Add a target-kind discriminator",
+    "Require flow and slot identifiers to share one global namespace",
+    "Use distinct typed identifiers whose kind is retained in the record"
+   ],
+   "default_guess": "Add an explicit `target_kind` discriminator and retain the corresponding typed identifier.",
+   "witness": {
+    "initial": "A flow and a function slot are both named `extract`.",
+    "events": [
+     "An author labels the flow `extract` with `cabinet`.",
+     "A caller lists slots filtered by `cabinet`."
+    ],
+    "outcomes": [
+     "Only the flow has the label because the LabelSet identifies its target kind.",
+     "The record's target text also matches the slot, so the slot appears or the store cannot resolve the record uniquely."
+    ],
+    "observer": "The caller listing flows or slots."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "LabelSet initial state",
+   "kind": "action_creation_semantics",
+   "text": "The current labels of a target are those of its LabelSet recorded last (K-17). A request whose set equals the current one records nothing.",
+   "question": "What are a target's current labels before any LabelSet exists, and does setting an empty set then record a LabelSet or count as an unchanged no-op?",
+   "options": [
+    "The implicit initial set is empty, so setting empty records nothing",
+    "There is no current set, so the first request always records a LabelSet",
+    "Creation of a flow or slot also creates an initial empty LabelSet"
+   ],
+   "default_guess": "Treat the initial current set as implicitly empty and record nothing when the first request sets it to empty.",
+   "witness": {
+    "initial": "A newly created flow has no LabelSet records.",
+    "events": [
+     "An author sets its labels to the empty set."
+    ],
+    "outcomes": [
+     "Nothing is recorded because the implicit current set is already empty.",
+     "A new empty LabelSet entity is recorded because no prior current record existed."
+    ],
+    "observer": "The author and anyone inspecting label history or store positions."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "LabelSet identity",
+   "kind": "identity_minting",
+   "text": "Substitution: fails — each change of a target's labels is one issued record with its own position in the store's order, as an activation is (M18).",
+   "question": "What is the LabelSet entity's actual identity and how is it minted, given that its candidate facts contain no LabelSet id or store position?",
+   "options": [
+    "The store position is the LabelSet identity and must be a field",
+    "The kernel mints a separate LabelSet id",
+    "Target, labels, actor and time jointly form its identity"
+   ],
+   "default_guess": "Use the kernel-minted store position as an explicit LabelSet identity fact.",
+   "unit": "?"
+  },
+  {
+   "subject": "FlowNode candidate fields",
+   "kind": "standard_violation",
+   "text": "- `flow_version_id`: present exactly for a flow node — the version it stands\n  for, which need not be active; its ports are that version's flow inputs and\n  outputs (K-21);\n- `map_over`: the input ports `many` edges map the node over, one or more, when\n  mapped. The node runs once per element in list order (a `many` value is a\n  list), the n-th run taking the n-th element of every mapped port (K-20);\n  every other input is given the same value for every element; each output\n  collects one result per element in that order.",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Give `flow_version_id` and `map_over` explicit types in the FlowNode model declaration.",
+   "unit": "?"
+  },
+  {
+   "subject": "Run candidate fields",
+   "kind": "standard_violation",
+   "text": "- `started_position`, `ended_position`: the store positions (K-17) of the change\n  that started the run and of the change that ended it, the second present\n  exactly when the run has ended. They are recorded for every run, whether or\n  not a process reads it; `started_at` and `ended_at` are clock instants and\n  order nothing (State 2, A19 rule 3). A process state (M33) orders a step's\n  success before a later step's start by these positions alone (K-18);",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Give `started_position` and `ended_position` explicit types, including the latter's absence condition, in the Run model declaration.",
+   "unit": "?"
+  },
+  {
+   "subject": "Process candidate fields",
+   "kind": "standard_violation",
+   "text": "Candidate fields:\n\n- `process_id`: a stable name the creating agent chooses; the first process\n  version composed under a new name creates the process — there is no separate\n  create action;\n- `purpose`: fixed when the process is created, taken from the request that\n  composes its first version, as for a flow (M12);\n- `created_by`, `created_at`: the `authored_by` and `authored_at` of the\n  process's first version, which creates it.",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Replace the Process candidate-field prose with a model declaration that gives every field an explicit type.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessVersion candidate fields",
+   "kind": "standard_violation",
+   "text": "Candidate fields:\n\n- `process_version_id`: derived from `process_id` and `steps`;\n- `process_id`;\n- `steps`: ProcessSteps (M31);\n- `authored_by`, `authored_at`.",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Replace the ProcessVersion candidate-field prose with a model declaration that gives every field an explicit type.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessStep candidate fields",
+   "kind": "standard_violation",
+   "text": "Candidate fields:\n\n- `step_id`: unique within the version;\n- `flows`: one or more `flow_id`s (M12) — a step names flows, not versions; a\n  run of any of them can do the step (K-18);\n- `subject_port`: the name of the flow input port that carries the subject in;\n- `carrying_port`: the name of the flow output port that carries the subject on\n  to the next steps;\n- `after`: the `step_id`s of the steps it follows, none for a first step; these\n  are the graph's edges, and the version is acyclic over them.",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Replace the ProcessStep candidate-field prose with a model declaration that gives every field an explicit type.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessActivation candidate fields",
+   "kind": "standard_violation",
+   "text": "Candidate fields:\n\n- `process_version_id`;\n- `activated_by`, `activated_at`.",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Replace the ProcessActivation candidate-field prose with a model declaration that gives every field an explicit type.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessState candidate fields",
+   "kind": "standard_violation",
+   "text": "Candidate fields:\n\n- `process_version_id`: the active version the state was read on;\n- `subject`: the value digest;\n- `steps`: for each step of the version, in the version's step order, one of\n  - `done`, with the runs (M19) that did it;\n  - `ready`, with its flows, each flow's active version or that none is active,\n    and each one's highest effect class from its activation (M18);\n  - `waiting`, with why: a run of the step waits (its run and its WaitingPoints,\n    M20), a flow of the step has no active version, or the version a run\n    executed lacks the step's subject or carrying port;\n  - `not_reached`: a step it follows is not done.",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Replace the ProcessState candidate-field prose with model declarations that give every field an explicit type.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessState step alternatives",
+   "kind": "standard_violation",
+   "text": "- `steps`: for each step of the version, in the version's step order, one of\n  - `done`, with the runs (M19) that did it;\n  - `ready`, with its flows, each flow's active version or that none is active,\n    and each one's highest effect class from its activation (M18);\n  - `waiting`, with why: a run of the step waits (its run and its WaitingPoints,\n    M20), a flow of the step has no active version, or the version a run\n    executed lacks the step's subject or carrying port;\n  - `not_reached`: a step it follows is not done.",
+   "rule": "- union — именованный тип: употребим в полях моделей и сигнатурах contracts\n  наравне с моделями",
+   "section": "5",
+   "question": "Make the four step-result alternatives a named `discriminated_union` with a discriminator and declared field-bearing variants, then type `steps` with that named union.",
+   "unit": "?"
+  },
+  {
+   "subject": "LabelSet candidate fields",
+   "kind": "standard_violation",
+   "text": "Candidate fields:\n\n- `target`: the `flow_id` of a flow (M12) or the `slot_id` of a slot (M02);\n- `labels`: the whole set; an empty set removes every label;\n- `set_by`, `set_at`: the owner or an agent with the author right.",
+   "rule": "- Указывай все поля с типами",
+   "section": "5",
+   "question": "Replace the LabelSet candidate-field prose with a model declaration that gives every field an explicit type.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"FlowNode / nested flow versions\",\"kind\":\"lifecycle_admissibility\",\"text\":\"A node of a flow may name a version of another flow\",\"question\":\"Must composition or proof refuse direct and indirect cycles of flow-version inclusion, and if so at which action is the refusal made?\",\"options\":[\"Flow-version inclusion must be acyclic and composition refuses a cycle\",\"Composition keeps it but proof refuses it\",\"Recursive inclusion is admissible and execution has defined bounded semantics\"],\"default_guess\":\"Require the transitive flow-version inclusion graph to be acyclic and refuse the composing parent version.\",\"witness\":{\"initial\":\"Flow version A exists and contains a flow node naming version B.\",\"events\":[\"An author composes version B with a flow node naming version A.\"],\"outcomes\":[\"Composition is refused because the inclusion graph is recursive.\",\"Both versions are retained; a later proof or run must handle unbounded expansion.\"],\"observer\":\"The composing agent and any caller attempting to activate or run B.\"}},{\"subject\":\"FlowNode.map_over\",\"kind\":\"identity_semantics\",\"text\":\"`map_over`: the input ports `many` edges map the node over, one or more, when mapped.\",\"question\":\"For FlowNode and FlowVersion identity, is `map_over` a duplicate-free set of port names, or does order or repetition constitute different model content?\",\"options\":[\"A duplicate-free unordered set\",\"An ordered list whose order affects identity\",\"An ordered list normalized for execution but not identity\"],\"default_guess\":\"Treat it as a duplicate-free set; ordering the same port names differently does not create another FlowVersion.\"},{\"subject\":\"Run.pinned_implementations\",\"kind\":\"nested_node_reference\",\"text\":\"`pinned_implementations`: for every function node, the implementation of the contract version's current activation at start;\",\"question\":\"Does this include every function node recursively inside flow nodes, and what model fact identifies each such function when the same nested version occurs at more than one node path?\",\"options\":[\"Include all recursively expanded function nodes keyed by full node path\",\"Include only top-level function nodes and resolve nested implementations separately\",\"Pin once per referenced child version regardless of its embedding path\"],\"default_guess\":\"Include every recursively expanded function node and key the pin by its full node path.\",\"witness\":{\"initial\":\"A parent flow has two flow nodes that both name the same child version containing function node `f`.\",\"events\":[\"The child contract's current implementation is I1.\",\"A run of the parent starts.\",\"The child contract is later activated on I2.\"],\"outcomes\":[\"Both embedded executions are pinned to I1 through path-addressed run facts.\",\"The run has no unambiguous pin for the two nested executions, or resolves one or both to I2.\"],\"observer\":\"The run executor and trace reader.\"}},{\"subject\":\"SpooledFile producer identity\",\"kind\":\"affected_model_omission\",\"text\":\"`run_id`, `producer_node_id`, `map_index`, `attempt_number`, `producer_port`: the attempt that produced it, so files of two attempts are two SpooledFiles;\",\"question\":\"Must SpooledFile replace or supplement `producer_node_id` and `map_index` with the full node path and one map index per mapped node, as the other node-naming run records do?\",\"options\":[\"Store the full node path and complete map-index path\",\"Keep the fields and encode the full paths inside them\",\"Keep only the local node id and one map index\"],\"default_guess\":\"Store the full node path and complete outermost-first map-index path as explicit facts.\",\"witness\":{\"initial\":\"A parent run contains two flow nodes, each naming a child version whose operation node is `export`; both produce a file on port `document` at map index 0 and attempt 1.\",\"events\":[\"The first embedded `export` produces file A.\",\"The second embedded `export` produces different file B.\"],\"outcomes\":[\"The files have distinct identities because their producer node paths differ.\",\"The listed SpooledFile facts are equal, so the two files collapse to one value identity.\"],\"observer\":\"A downstream node, the owner inspecting the spool, and trial-case capture.\"}},{\"subject\":\"Run.started_position and Run.ended_position\",\"kind\":\"undefined_model_fact\",\"text\":\"`started_position`, `ended_position`: the store positions (K-17) of the change that started the run and of the change that ended it\",\"question\":\"What is a store position as a model fact: who mints it, its uniqueness and ordering scope, and whether it is part of the durable run record or a reference to another record?\",\"options\":[\"A kernel-minted globally ordered durable scalar assigned to each committed store change\",\"A transaction identifier ordered only within one store instance\",\"A reference to a separate durable store-change entity\"],\"default_guess\":\"Use a kernel-minted, durable, strictly ordered position assigned to every committed change in this kernel store.\"},{\"subject\":\"ProcessVersion.steps\",\"kind\":\"identity_semantics\",\"text\":\"`process_version_id`: derived from `process_id` and `steps`;\",\"question\":\"Does reordering an otherwise identical set of ProcessSteps create a different ProcessVersion, or is the graph normalized so only its steps and edges as sets determine identity?\",\"options\":[\"Step order is an identity-bearing fact\",\"The graph is unordered and equivalent orderings have one identity\",\"An explicit presentation order is a separate identity-bearing fact\"],\"default_guess\":\"Treat the graph as unordered for identity unless a separate explicit presentation order is added.\",\"witness\":{\"initial\":\"No process version exists for process P.\",\"events\":[\"An agent composes steps A then B, with B after A.\",\"The agent composes the same two step records in the order B then A.\"],\"outcomes\":[\"Both requests return the same ProcessVersion.\",\"The requests create two ProcessVersions because the serialized `steps` order differs.\"],\"observer\":\"The composing agent and later activation/state readers.\"}},{\"subject\":\"ProcessStep.flows and ProcessStep.after\",\"kind\":\"identity_semantics\",\"text\":\"`flows`: one or more `flow_id`s (M12) — a step names flows, not versions; a run of any of them can do the step (K-18);\",\"question\":\"For ProcessStep and ProcessVersion identity, are `flows` and `after` duplicate-free sets, or can order and repeated identifiers change the model's content?\",\"options\":[\"Both are duplicate-free unordered sets\",\"Both are ordered lists and order affects identity\",\"Flows are ordered alternatives while after is a set\"],\"default_guess\":\"Make both duplicate-free unordered sets because neither ordering nor multiplicity changes the declared graph.\"},{\"subject\":\"ProcessActivation identity\",\"kind\":\"identity_minting\",\"text\":\"Substitution: fails — each activation is one issued selection with its own position in the store's order, as for FlowActivation (M18).\",\"question\":\"What is the ProcessActivation's actual identity and how is it minted, given that its candidate facts contain no activation id or store position?\",\"options\":[\"The store position is the activation's identity and must be a field\",\"The kernel mints a separate activation id\",\"The tuple of process version, actor and time is the identity\"],\"default_guess\":\"Use the kernel-minted store position as an explicit activation identity fact.\"},{\"subject\":\"ProcessState step result\",\"kind\":\"missing_status_reason\",\"text\":\"The port names are names, not ports: a step does not pin a flow version, and a version that lacks one of them is judged when the state is read (State 2).\",\"question\":\"Which ProcessState alternative and reason represents a step whose flow currently has an active version but that version lacks the step's `subject_port` or `carrying_port`?\",\"options\":[\"`waiting` with a distinct active-version-port-missing reason\",\"`ready`, but omit that flow from its alternatives\",\"`not_reached`\",\"Refuse the entire process-state read\"],\"default_guess\":\"Return `waiting` and identify the flow, active version, and missing required port.\"},{\"subject\":\"ProcessState subject disclosure\",\"kind\":\"observable_subject_fact\",\"text\":\"The subject is identified by the digest of its content: the `value_digest` of a StoredValue (M21), not its `value_id`, so equal content passed to two runs is one subject whatever schema or class each run gave it (owner, 2026-12-09).\",\"question\":\"When StoredValues with the same digest have different disclosure classes, which class does ProcessState report for the merged subject and which class controls an agent's view?\",\"options\":[\"Use the highest class among all matching StoredValues\",\"Use the class of the StoredValue named by the request\",\"Report every matching class\",\"The subject carries only a digest and no class\"],\"default_guess\":\"Use the highest disclosure class among all matching StoredValues and expose only digest plus that class to an agent.\",\"witness\":{\"initial\":\"The same canonical value bytes are stored once as `open` in run R1 and once as `personal_data` in run R2, producing two StoredValues with one value digest.\",\"events\":[\"An agent requests process state using the open StoredValue.\",\"The state joins runs by value digest and therefore includes both R1 and R2.\"],\"outcomes\":[\"The merged subject is treated as personal data and is represented only by digest and class.\",\"The request's open class controls the response even though the same subject includes a personal-data occurrence.\"],\"observer\":\"The requesting agent.\"}},{\"subject\":\"LabelSet.target\",\"kind\":\"ambiguous_target_identity\",\"text\":\"`target`: the `flow_id` of a flow (M12) or the `slot_id` of a slot (M02);\",\"question\":\"How does a LabelSet identify the target kind when a flow and a function slot may have the same identifier text?\",\"options\":[\"Add a target-kind discriminator\",\"Require flow and slot identifiers to share one global namespace\",\"Use distinct typed identifiers whose kind is retained in the record\"],\"default_guess\":\"Add an explicit `target_kind` discriminator and retain the corresponding typed identifier.\",\"witness\":{\"initial\":\"A flow and a function slot are both named `extract`.\",\"events\":[\"An author labels the flow `extract` with `cabinet`.\",\"A caller lists slots filtered by `cabinet`.\"],\"outcomes\":[\"Only the flow has the label because the LabelSet identifies its target kind.\",\"The record's target text also matches the slot, so the slot appears or the store cannot resolve the record uniquely.\"],\"observer\":\"The caller listing flows or slots.\"}},{\"subject\":\"LabelSet initial state\",\"kind\":\"action_creation_semantics\",\"text\":\"The current labels of a target are those of its LabelSet recorded last (K-17). A request whose set equals the current one records nothing.\",\"question\":\"What are a target's current labels before any LabelSet exists, and does setting an empty set then record a LabelSet or count as an unchanged no-op?\",\"options\":[\"The implicit initial set is empty, so setting empty records nothing\",\"There is no current set, so the first request always records a LabelSet\",\"Creation of a flow or slot also creates an initial empty LabelSet\"],\"default_guess\":\"Treat the initial current set as implicitly empty and record nothing when the first request sets it to empty.\",\"witness\":{\"initial\":\"A newly created flow has no LabelSet records.\",\"events\":[\"An author sets its labels to the empty set.\"],\"outcomes\":[\"Nothing is recorded because the implicit current set is already empty.\",\"A new empty LabelSet entity is recorded because no prior current record existed.\"],\"observer\":\"The author and anyone inspecting label history or store positions.\"}},{\"subject\":\"LabelSet identity\",\"kind\":\"identity_minting\",\"text\":\"Substitution: fails — each change of a target's labels is one issued record with its own position in the store's order, as an activation is (M18).\",\"question\":\"What is the LabelSet entity's actual identity and how is it minted, given that its candidate facts contain no LabelSet id or store position?\",\"options\":[\"The store position is the LabelSet identity and must be a field\",\"The kernel mints a separate LabelSet id\",\"Target, labels, actor and time jointly form its identity\"],\"default_guess\":\"Use the kernel-minted store position as an explicit LabelSet identity fact.\"},{\"subject\":\"FlowNode candidate fields\",\"kind\":\"standard_violation\",\"text\":\"- `flow_version_id`: present exactly for a flow node — the version it stands\\n  for, which need not be active; its ports are that version's flow inputs and\\n  outputs (K-21);\\n- `map_over`: the input ports `many` edges map the node over, one or more, when\\n  mapped. The node runs once per element in list order (a `many` value is a\\n  list), the n-th run taking the n-th element of every mapped port (K-20);\\n  every other input is given the same value for every element; each output\\n  collects one result per element in that order.\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Give `flow_version_id` and `map_over` explicit types in the FlowNode model declaration.\"},{\"subject\":\"Run candidate fields\",\"kind\":\"standard_violation\",\"text\":\"- `started_position`, `ended_position`: the store positions (K-17) of the change\\n  that started the run and of the change that ended it, the second present\\n  exactly when the run has ended. They are recorded for every run, whether or\\n  not a process reads it; `started_at` and `ended_at` are clock instants and\\n  order nothing (State 2, A19 rule 3). A process state (M33) orders a step's\\n  success before a later step's start by these positions alone (K-18);\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Give `started_position` and `ended_position` explicit types, including the latter's absence condition, in the Run model declaration.\"},{\"subject\":\"Process candidate fields\",\"kind\":\"standard_violation\",\"text\":\"Candidate fields:\\n\\n- `process_id`: a stable name the creating agent chooses; the first process\\n  version composed under a new name creates the process — there is no separate\\n  create action;\\n- `purpose`: fixed when the process is created, taken from the request that\\n  composes its first version, as for a flow (M12);\\n- `created_by`, `created_at`: the `authored_by` and `authored_at` of the\\n  process's first version, which creates it.\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Replace the Process candidate-field prose with a model declaration that gives every field an explicit type.\"},{\"subject\":\"ProcessVersion candidate fields\",\"kind\":\"standard_violation\",\"text\":\"Candidate fields:\\n\\n- `process_version_id`: derived from `process_id` and `steps`;\\n- `process_id`;\\n- `steps`: ProcessSteps (M31);\\n- `authored_by`, `authored_at`.\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Replace the ProcessVersion candidate-field prose with a model declaration that gives every field an explicit type.\"},{\"subject\":\"ProcessStep candidate fields\",\"kind\":\"standard_violation\",\"text\":\"Candidate fields:\\n\\n- `step_id`: unique within the version;\\n- `flows`: one or more `flow_id`s (M12) — a step names flows, not versions; a\\n  run of any of them can do the step (K-18);\\n- `subject_port`: the name of the flow input port that carries the subject in;\\n- `carrying_port`: the name of the flow output port that carries the subject on\\n  to the next steps;\\n- `after`: the `step_id`s of the steps it follows, none for a first step; these\\n  are the graph's edges, and the version is acyclic over them.\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Replace the ProcessStep candidate-field prose with a model declaration that gives every field an explicit type.\"},{\"subject\":\"ProcessActivation candidate fields\",\"kind\":\"standard_violation\",\"text\":\"Candidate fields:\\n\\n- `process_version_id`;\\n- `activated_by`, `activated_at`.\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Replace the ProcessActivation candidate-field prose with a model declaration that gives every field an explicit type.\"},{\"subject\":\"ProcessState candidate fields\",\"kind\":\"standard_violation\",\"text\":\"Candidate fields:\\n\\n- `process_version_id`: the active version the state was read on;\\n- `subject`: the value digest;\\n- `steps`: for each step of the version, in the version's step order, one of\\n  - `done`, with the runs (M19) that did it;\\n  - `ready`, with its flows, each flow's active version or that none is active,\\n    and each one's highest effect class from its activation (M18);\\n  - `waiting`, with why: a run of the step waits (its run and its WaitingPoints,\\n    M20), a flow of the step has no active version, or the version a run\\n    executed lacks the step's subject or carrying port;\\n  - `not_reached`: a step it follows is not done.\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Replace the ProcessState candidate-field prose with model declarations that give every field an explicit type.\"},{\"subject\":\"ProcessState step alternatives\",\"kind\":\"standard_violation\",\"text\":\"- `steps`: for each step of the version, in the version's step order, one of\\n  - `done`, with the runs (M19) that did it;\\n  - `ready`, with its flows, each flow's active version or that none is active,\\n    and each one's highest effect class from its activation (M18);\\n  - `waiting`, with why: a run of the step waits (its run and its WaitingPoints,\\n    M20), a flow of the step has no active version, or the version a run\\n    executed lacks the step's subject or carrying port;\\n  - `not_reached`: a step it follows is not done.\",\"rule\":\"- union — именованный тип: употребим в полях моделей и сигнатурах contracts\\n  наравне с моделями\",\"section\":\"5\",\"question\":\"Make the four step-result alternatives a named `discriminated_union` with a discriminator and declared field-bearing variants, then type `steps` with that named union.\"},{\"subject\":\"LabelSet candidate fields\",\"kind\":\"standard_violation\",\"text\":\"Candidate fields:\\n\\n- `target`: the `flow_id` of a flow (M12) or the `slot_id` of a slot (M02);\\n- `labels`: the whole set; an empty set removes every label;\\n- `set_by`, `set_at`: the owner or an agent with the author right.\",\"rule\":\"- Указывай все поля с типами\",\"section\":\"5\",\"question\":\"Replace the LabelSet candidate-field prose with a model declaration that gives every field an explicit type.\"}]}",
+ "set_aside": []
+}
