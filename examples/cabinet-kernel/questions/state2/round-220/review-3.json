@@ -1,0 +1,392 @@
+{
+ "open_points": [
+  {
+   "unit": "A05",
+   "subject": "proof result for a parent containing an unproven flow node",
+   "kind": "ambiguous failure phase",
+   "text": "When its own proof fails, the parent fails at that node with the inner failure, the node path to the failing node or edge prefixed by the flow node's `node_id` (M14).",
+   "question": "Does the parent's reported failure have phase 1, with the inner phase only as nested detail, or does it report the inner failure's original phase?",
+   "options": [
+    "Report parent phase 1 and include the inner phase and reason as nested detail.",
+    "Report the inner proof's original phase with the prefixed node path."
+   ],
+   "default_guess": "Report phase 1 for the parent and preserve the inner phase in the nested failure detail.",
+   "witness": {
+    "initial": "A held child version fails its own proof in phase 3 at edge `a -> b`; parent node `f` names that child.",
+    "events": [
+     "An agent asks the kernel to prove the parent."
+    ],
+    "outcomes": [
+     "The result says phase 1 at flow node `f`, with a nested phase-3 edge failure at `f/a -> f/b`.",
+     "The result says phase 3 at edge `f/a -> f/b`."
+    ],
+    "observer": "The composing agent sees a different proof result and may fix a different phase first."
+   }
+  },
+  {
+   "unit": "A13",
+   "subject": "successful-run quantification after flow nodes became structural nodes",
+   "kind": "ambiguous invariant domain",
+   "text": "A13-7: run.succeeded <-> for_all node: conclusion IN {succeeded, skipped_by_guard}",
+   "question": "Does “for_all node” range only over executable function and operation nodes plus mapped-flow elements, or also over structural flow nodes that have no NodeExecution and, when unmapped, no separately defined conclusion?",
+   "options": [
+    "Quantify over executable function and operation nodes, with mapped-flow element conclusions supplied by A26 rule 8.",
+    "Also assign every structural flow node a derived conclusion and include it in the quantifier."
+   ],
+   "default_guess": "Quantify over executable nodes and mapped-flow elements, excluding an unmapped structural flow node as a separate subject.",
+   "witness": {
+    "initial": "A parent consists of one unmapped flow node whose single inner function succeeds.",
+    "events": [
+     "The run finishes the inner function and produces the parent output."
+    ],
+    "outcomes": [
+     "The run succeeds because every executable inner node succeeded.",
+     "The run cannot satisfy A13-7 because the structural flow node has no conclusion."
+    ],
+    "observer": "The caller sees `succeeded` versus a non-successful or non-terminating run."
+   }
+  },
+  {
+   "unit": "A14",
+   "subject": "resume order for unreachable nodes inside flow nodes",
+   "kind": "obsolete scalar ordering",
+   "text": "Resume, by the owner or an agent, sends again, in (`node_id`, `map_index`) order — an element without `map_index` before index 0 — every element waiting on `service_unreachable`.",
+   "question": "How are complete node paths and all outer-to-inner mapped indices ordered when unreachable elements occur inside flow nodes?",
+   "options": [
+    "Compare complete node paths as A26 rule 7 does, then compare the full outer-to-inner index tuple.",
+    "Compare only each executable node's terminal `node_id` and one local `map_index`.",
+    "Use the order in which the waiting points were stored."
+   ],
+   "default_guess": "Compare complete node paths, then their full outer-to-inner element-index tuples, with a missing index before zero.",
+   "witness": {
+    "initial": "A run has unreachable operation nodes at paths `f/z` and `g/a`.",
+    "events": [
+     "An agent resumes the run."
+    ],
+    "outcomes": [
+     "Path order resends `f/z` before `g/a`.",
+     "Terminal-node order resends `g/a` before `f/z`."
+    ],
+    "observer": "The two services and the trace reader observe a different resend order."
+   }
+  },
+  {
+   "unit": "A15",
+   "subject": "store order for simultaneously concluded nested nodes",
+   "kind": "obsolete scalar ordering",
+   "text": "Records of nodes that become non-executable together are written in (`node_id`, `map_index`) order, a record without `map_index` before index 0, as in A14 rule 2.",
+   "question": "For nodes inside flow nodes, must record order compare the complete node path and every mapped level's index, and if so what is the exact tuple order?",
+   "options": [
+    "Order by complete node path, then by the outermost-to-innermost index tuple.",
+    "Order by terminal `node_id` and the innermost `map_index` only.",
+    "Order by the parent flow node first and use an implementation-defined traversal inside it."
+   ],
+   "default_guess": "Order by complete node path and then lexicographically by all outer-to-inner element indices.",
+   "witness": {
+    "initial": "Failures make nested nodes `f/z` and `g/a` become `upstream_failed` in the same change.",
+    "events": [
+     "The kernel writes their NodeExecutions."
+    ],
+    "outcomes": [
+     "The record for `f/z` precedes `g/a` by full path order.",
+     "The record for `g/a` precedes `f/z` by terminal `node_id` order."
+    ],
+    "observer": "A trace reader sees a different immutable store order."
+   }
+  },
+  {
+   "unit": "A24",
+   "subject": "waiting state for a first process step",
+   "kind": "undefined predecessor condition",
+   "text": "it started after the predecessor run rule 5 names ended — every condition of rules 4–5 but its success and its produced output —",
+   "question": "For a first step whose `after` set is empty, is this predecessor condition inapplicable, or can a waiting run never qualify for the step's waiting state?",
+   "options": [
+    "For a first step, require only that the waiting run took in the requested subject digest.",
+    "Require a predecessor for every waiting state, making this waiting reason unavailable to first steps."
+   ],
+   "default_guess": "Treat the predecessor condition as applying only to non-first steps.",
+   "witness": {
+    "initial": "The first step has an active compatible flow; its run took the subject digest and rests `awaiting_approval`.",
+    "events": [
+     "The owner reads the process state for that subject."
+    ],
+    "outcomes": [
+     "The step is `waiting` with the run and its WaitingPoint.",
+     "The run fails the nonexistent-predecessor condition and the step is reported `ready`."
+    ],
+    "observer": "The process-state caller sees a different state and may start a duplicate run."
+   }
+  },
+  {
+   "unit": "A24",
+   "subject": "ProcessActivation timestamp",
+   "kind": "missing time representation",
+   "text": "its instant comes from the kernel's one clock (A19).",
+   "question": "What is the instant's representation, and does activation take exactly one reading that supplies `activated_at` and every other timestamp written by the same store change?",
+   "options": [
+    "One timezone-aware UTC datetime read once for the operation.",
+    "One integer epoch value read once for the operation.",
+    "A separate clock reading for each timestamped record written by the operation."
+   ],
+   "default_guess": "Use one timezone-aware UTC instant read once for the activation operation.",
+   "witness": {
+    "initial": "An owner activates a process version and the operation writes its activation record.",
+    "events": [
+     "The kernel obtains time and records `activated_at`."
+    ],
+    "outcomes": [
+     "One clock reading is represented as an aware UTC datetime.",
+     "The store obtains an integer epoch value or takes more than one reading."
+    ],
+    "observer": "A model or contract generator must choose a field type and clock-call count."
+   }
+  },
+  {
+   "unit": "A25",
+   "subject": "LabelSet timestamp",
+   "kind": "missing time representation",
+   "text": "otherwise one LabelSet M34 is recorded, its instant from the kernel's one clock (A19).",
+   "question": "What is the LabelSet instant's representation, and is the clock read exactly once for the set-labels operation?",
+   "options": [
+    "One timezone-aware UTC datetime read once.",
+    "One integer epoch value read once.",
+    "A timestamp obtained independently inside the store, with the number of readings left unspecified."
+   ],
+   "default_guess": "Use one timezone-aware UTC instant read once for the operation.",
+   "witness": {
+    "initial": "A request changes a target's labels.",
+    "events": [
+     "The kernel writes one LabelSet with `set_at`."
+    ],
+    "outcomes": [
+     "The request supplies one clock reading represented as an aware UTC datetime.",
+     "The store chooses another representation or performs its own unspecified reading."
+    ],
+    "observer": "The contract and store generators must choose different interfaces and field types."
+   }
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "inspection operation for spooled-file bytes",
+   "kind": "later-layer contract choice",
+   "text": "the inspection operation through which the owner reads a spooled file's bytes (A10 rule 2) — its request, its size and paging limits",
+   "question": "What request and result contract exposes spooled-file bytes, and does it return one bounded response, byte ranges or pages?",
+   "options": [
+    "Return the whole file subject to one response-size limit.",
+    "Return explicit byte ranges.",
+    "Return opaque continuation-token pages."
+   ],
+   "default_guess": "Use explicit bounded byte ranges so a file need not fit one surface response.",
+   "decision_owner": "State 5",
+   "consequences": [
+    "A whole-file result is simplest but cannot serve a retained file larger than the response ceiling.",
+    "Byte ranges require offset and length validation but support bounded streaming by repeated calls.",
+    "Opaque pages simplify clients only if their token and stability semantics are also fixed."
+   ],
+   "requirement": "once the run's spool is emptied or released the bytes are gone and the request is refused."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "supported JSON Schema subset",
+   "kind": "later-layer validation contract",
+   "text": "the supported JSON Schema subset",
+   "question": "Which JSON Schema keywords, numeric semantics and composition constructs are accepted, and what is refused outside that subset?",
+   "options": [
+    "A small closed subset of primitive types, objects, arrays, required fields and closed enums.",
+    "A larger closed subset including composition keywords such as `anyOf` and `$ref`.",
+    "The complete behavior of a pinned JSON Schema draft."
+   ],
+   "default_guess": "Define a small closed subset sufficient for the declared ports, with every unsupported keyword refused.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A small subset makes equality and validation deterministic but supports fewer schemas.",
+    "Composition keywords greatly increase proof and canonical-equality cases.",
+    "A full draft creates a large dependency-defined behavior surface."
+   ],
+   "requirement": "canonical bytes are RFC 8785 (A01)."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "idempotency-key field syntax",
+   "kind": "later-layer path contract",
+   "text": "the syntax of idempotency-key fields",
+   "question": "How does a manifest field select nested request values, and how are arrays, missing members and null handled?",
+   "options": [
+    "Use a closed JSON Pointer syntax with explicit missing-value refusal.",
+    "Use a dotted path syntax with escaping and array indices.",
+    "Allow only top-level request-field names."
+   ],
+   "default_guess": "Use JSON Pointer with a closed missing/null rule and deterministic field order.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "JSON Pointer has established escaping but still needs missing and array rules.",
+    "Dotted paths are readable but require a new escaping grammar.",
+    "Top-level-only fields are simple but may not express keys required by existing services."
+   ],
+   "requirement": "The kernel supplies the declared idempotency key and never repeats an effect without a fresh approval."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "closed refusal and operation-failure reason codes",
+   "kind": "later-layer result contract",
+   "text": "the closed set of reason codes a refusal or an `operation_failed` detail names",
+   "question": "Which distinct reason codes are exposed to callers, and which failures share a generic code with only a bounded reason?",
+   "options": [
+    "Give every named State 2 check a distinct code.",
+    "Define distinct codes only for branches on which a caller is expected to act.",
+    "Expose one refusal code and one operation-failure code with bounded detail."
+   ],
+   "default_guess": "Define distinct codes only where callers act differently, preserving State 2's selected first failing check in the accompanying result.",
+   "decision_owner": "State 5",
+   "consequences": [
+    "Per-check codes create a large stable public API.",
+    "Actionable codes keep the contract smaller while retaining meaningful branching.",
+    "Generic codes make clients parse prose or lose actionable distinctions."
+   ],
+   "requirement": "State 2 fixes which check is named first."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "continuation-token encoding",
+   "kind": "later-layer serialization choice",
+   "text": "the encoding of a list continuation token",
+   "question": "How is a store position serialized, authenticated or validated as a continuation token?",
+   "options": [
+    "Encode the position as a canonical decimal string.",
+    "Encode a versioned opaque binary payload in base64url.",
+    "Encode and authenticate a versioned payload containing the record type and position."
+   ],
+   "default_guess": "Use a versioned authenticated base64url payload containing the record type and store position.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A decimal position is transparent but easy to alter and needs contextual type checks.",
+    "An opaque versioned payload permits format evolution but still needs tamper handling.",
+    "An authenticated typed token prevents cross-list substitution at the cost of key management."
+   ],
+   "requirement": "A16 rule 6 fixes its meaning: a store position"
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "delivery of the kernel time source to mutating operations",
+   "kind": "later-layer exact contract",
+   "text": "every mutating operation that writes a fresh timestamp receives the time source State 2 decided, in its contract (a datetime parameter, a clock port in __init__, or a declared authority module)",
+   "question": "Which exact contract form supplies time to each timestamp-writing operation?",
+   "options": [
+    "Pass one already-read datetime parameter to each operation.",
+    "Inject a clock port into each timestamp-writing module.",
+    "Require calls through one declared time-authority module."
+   ],
+   "default_guess": "Pass an already-read instant into each store-changing operation, making the one-reading rule visible in its contract.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A datetime parameter makes reading count explicit and keeps stores deterministic.",
+    "A clock port centralizes injection but permits accidental multiple readings unless separately constrained.",
+    "An authority module reduces parameters but introduces hidden ambient access."
+   ],
+   "requirement": "every mutating operation that writes a fresh timestamp receives the time source State 2 decided, in its contract (a datetime parameter, a clock port in __init__, or a declared authority module)"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A05\",\"subject\":\"proof result for a parent containing an unproven flow node\",\"kind\":\"ambiguous failure phase\",\"text\":\"When its own proof fails, the parent fails at that node with the inner failure, the node path to the failing node or edge prefixed by the flow node's `node_id` (M14).\",\"question\":\"Does the parent's reported failure have phase 1, with the inner phase only as nested detail, or does it report the inner failure's original phase?\",\"options\":[\"Report parent phase 1 and include the inner phase and reason as nested detail.\",\"Report the inner proof's original phase with the prefixed node path.\"],\"default_guess\":\"Report phase 1 for the parent and preserve the inner phase in the nested failure detail.\",\"witness\":{\"initial\":\"A held child version fails its own proof in phase 3 at edge `a -> b`; parent node `f` names that child.\",\"events\":[\"An agent asks the kernel to prove the parent.\"],\"outcomes\":[\"The result says phase 1 at flow node `f`, with a nested phase-3 edge failure at `f/a -> f/b`.\",\"The result says phase 3 at edge `f/a -> f/b`.\"],\"observer\":\"The composing agent sees a different proof result and may fix a different phase first.\"}},{\"unit\":\"A26\",\"subject\":\"execution order inside a mapped flow node\",\"kind\":\"missing scheduling rule\",\"text\":\"A mapped flow node runs its graph once per element, each element's nodes named by the node path and the element index for the flow node's level (State 1).\",\"question\":\"When several mapped-flow elements have ready inner nodes, are whole element graphs advanced in element order, or are all ready inner nodes globally ordered by node path and element indices; where may ready nodes outside the mapped flow interleave?\",\"options\":[\"Finish each element's graph in list order before starting the next element and before selecting another outer node.\",\"Order all ready inner executions globally by node path, using outer-to-inner element indices as tie-breakers.\",\"Advance one inner node of the selected mapped flow at a time, then return to the parent ready-node selection.\"],\"default_guess\":\"Finish each element graph in element order, while applying node-path order within that element, before selecting another outer node.\",\"witness\":{\"initial\":\"Mapped flow node `f` has two elements and inner ready nodes `a` and `b`; independent parent node `g` is also ready.\",\"events\":[\"A run reaches all three ready locations.\"],\"outcomes\":[\"The trace executes `f[0]/a`, `f[0]/b`, `f[1]/a`, `f[1]/b`, then `g`.\",\"The trace executes all `f/*/a` occurrences before `f/*/b`, or interleaves `g` after one inner execution.\"],\"observer\":\"The trace reader and any services called by inner operation nodes observe a different order.\"}},{\"unit\":\"A13\",\"subject\":\"A13-2 required demonstration after changing selection from node id to node path\",\"kind\":\"invariant test gap\",\"text\":\"A13-2, A13-3: Two ready nodes `b` and `a` execute `a` first, every time.\",\"question\":\"What Required tests item must show A13-2 for nested node paths, including prefix ordering and paths that share terminal node ids, rather than only for two flat node ids?\",\"options\":[\"Add an A13 Required tests item with ready nodes in different nested paths and assert their complete execution order.\",\"Expand this item to cover flat ids, nested path comparison and prefix-first ordering.\"],\"default_guess\":\"Expand the Required tests item to include nested paths and prefix-first ordering while retaining the flat-node case.\",\"witness\":{\"initial\":\"Ready nodes have paths `f/z`, `g/a` and `f/z/a`.\",\"events\":[\"The run selects successive ready nodes.\"],\"outcomes\":[\"Selection compares complete paths and orders `f/z` before `f/z/a` before `g/a`.\",\"An implementation compares only terminal `node_id` values and selects `g/a` first.\"],\"observer\":\"The trace reader observes the different order.\"}},{\"unit\":\"A13\",\"subject\":\"successful-run quantification after flow nodes became structural nodes\",\"kind\":\"ambiguous invariant domain\",\"text\":\"A13-7: run.succeeded <-> for_all node: conclusion IN {succeeded, skipped_by_guard}\",\"question\":\"Does “for_all node” range only over executable function and operation nodes plus mapped-flow elements, or also over structural flow nodes that have no NodeExecution and, when unmapped, no separately defined conclusion?\",\"options\":[\"Quantify over executable function and operation nodes, with mapped-flow element conclusions supplied by A26 rule 8.\",\"Also assign every structural flow node a derived conclusion and include it in the quantifier.\"],\"default_guess\":\"Quantify over executable nodes and mapped-flow elements, excluding an unmapped structural flow node as a separate subject.\",\"witness\":{\"initial\":\"A parent consists of one unmapped flow node whose single inner function succeeds.\",\"events\":[\"The run finishes the inner function and produces the parent output.\"],\"outcomes\":[\"The run succeeds because every executable inner node succeeded.\",\"The run cannot satisfy A13-7 because the structural flow node has no conclusion.\"],\"observer\":\"The caller sees `succeeded` versus a non-successful or non-terminating run.\"}},{\"unit\":\"A14\",\"subject\":\"resume order for unreachable nodes inside flow nodes\",\"kind\":\"obsolete scalar ordering\",\"text\":\"Resume, by the owner or an agent, sends again, in (`node_id`, `map_index`) order — an element without `map_index` before index 0 — every element waiting on `service_unreachable`.\",\"question\":\"How are complete node paths and all outer-to-inner mapped indices ordered when unreachable elements occur inside flow nodes?\",\"options\":[\"Compare complete node paths as A26 rule 7 does, then compare the full outer-to-inner index tuple.\",\"Compare only each executable node's terminal `node_id` and one local `map_index`.\",\"Use the order in which the waiting points were stored.\"],\"default_guess\":\"Compare complete node paths, then their full outer-to-inner element-index tuples, with a missing index before zero.\",\"witness\":{\"initial\":\"A run has unreachable operation nodes at paths `f/z` and `g/a`.\",\"events\":[\"An agent resumes the run.\"],\"outcomes\":[\"Path order resends `f/z` before `g/a`.\",\"Terminal-node order resends `g/a` before `f/z`.\"],\"observer\":\"The two services and the trace reader observe a different resend order.\"}},{\"unit\":\"A15\",\"subject\":\"store order for simultaneously concluded nested nodes\",\"kind\":\"obsolete scalar ordering\",\"text\":\"Records of nodes that become non-executable together are written in (`node_id`, `map_index`) order, a record without `map_index` before index 0, as in A14 rule 2.\",\"question\":\"For nodes inside flow nodes, must record order compare the complete node path and every mapped level's index, and if so what is the exact tuple order?\",\"options\":[\"Order by complete node path, then by the outermost-to-innermost index tuple.\",\"Order by terminal `node_id` and the innermost `map_index` only.\",\"Order by the parent flow node first and use an implementation-defined traversal inside it.\"],\"default_guess\":\"Order by complete node path and then lexicographically by all outer-to-inner element indices.\",\"witness\":{\"initial\":\"Failures make nested nodes `f/z` and `g/a` become `upstream_failed` in the same change.\",\"events\":[\"The kernel writes their NodeExecutions.\"],\"outcomes\":[\"The record for `f/z` precedes `g/a` by full path order.\",\"The record for `g/a` precedes `f/z` by terminal `node_id` order.\"],\"observer\":\"A trace reader sees a different immutable store order.\"}},{\"unit\":\"context\",\"subject\":\"M14's exceptional NodeExecution for a mapped flow node\",\"kind\":\"ambiguous antecedent\",\"text\":\"That record has the facts of the record a function node mapped over an empty list writes (M21, A13) — its node path, no element index for its own level as that record has no `map_index`, the node's inputs as delivered, its outputs the empty lists, status `succeeded` — except `executed`, absent as for a node not executed;\",\"question\":\"Does “That record” describe only the empty-list record, or also the immediately preceding unequal-length `contract_violation` record; what outputs and status does the unequal-length record carry?\",\"options\":[\"Apply the quoted facts only to the empty-list record; the unequal-length record is `contract_violation`, has no outputs and separately specified failure detail.\",\"Apply the quoted facts to both exceptional records, despite the unequal-length record having been called `contract_violation`.\",\"Split the passage into two explicit record descriptions.\"],\"default_guess\":\"Split the descriptions: empty lists produce the stated `succeeded` record, while unequal lengths produce a `contract_violation` record with no outputs.\",\"witness\":{\"initial\":\"A mapped flow node receives lists of lengths two and one.\",\"events\":[\"The node is selected.\"],\"outcomes\":[\"One record has status `contract_violation`, no outputs and the length detail required by A13 rule 10.\",\"The pronoun is applied to it and the record instead carries empty outputs and status `succeeded`.\"],\"observer\":\"The trace reader and the run's dependants see incompatible outcomes.\"}},{\"unit\":\"A24\",\"subject\":\"waiting state for a first process step\",\"kind\":\"undefined predecessor condition\",\"text\":\"it started after the predecessor run rule 5 names ended — every condition of rules 4–5 but its success and its produced output —\",\"question\":\"For a first step whose `after` set is empty, is this predecessor condition inapplicable, or can a waiting run never qualify for the step's waiting state?\",\"options\":[\"For a first step, require only that the waiting run took in the requested subject digest.\",\"Require a predecessor for every waiting state, making this waiting reason unavailable to first steps.\"],\"default_guess\":\"Treat the predecessor condition as applying only to non-first steps.\",\"witness\":{\"initial\":\"The first step has an active compatible flow; its run took the subject digest and rests `awaiting_approval`.\",\"events\":[\"The owner reads the process state for that subject.\"],\"outcomes\":[\"The step is `waiting` with the run and its WaitingPoint.\",\"The run fails the nonexistent-predecessor condition and the step is reported `ready`.\"],\"observer\":\"The process-state caller sees a different state and may start a duplicate run.\"}},{\"unit\":\"A24\",\"subject\":\"flows included in a ready process-step answer\",\"kind\":\"cross-state contradiction\",\"text\":\"`ready`, with each flow whose active version has both ports, that version and its activation's `highest_effect_class` (M18).\",\"question\":\"Must a ready step's answer include only compatible active flows, or all flows bound to the step with each flow's active version or the fact that none is active, as M33 requires?\",\"options\":[\"Include only flows whose active versions have both declared ports.\",\"Include every bound flow, marking inactive and incompatible versions while identifying which are runnable.\",\"Include every active flow but omit inactive flows.\"],\"default_guess\":\"Include every bound flow and identify whether it is inactive, incompatible or runnable; this preserves the model's promised description without treating incompatible flows as runnable.\",\"witness\":{\"initial\":\"A step binds flows `compatible` and `inactive`; `compatible` has an active version with both ports and `inactive` has no active version.\",\"events\":[\"A caller reads the step's state.\"],\"outcomes\":[\"The `ready` answer lists only `compatible`.\",\"The `ready` answer lists both flows and says that `inactive` has no active version.\"],\"observer\":\"The owner or agent reading process state sees different available-flow information.\"}},{\"unit\":\"A24\",\"subject\":\"ProcessActivation timestamp\",\"kind\":\"missing time representation\",\"text\":\"its instant comes from the kernel's one clock (A19).\",\"question\":\"What is the instant's representation, and does activation take exactly one reading that supplies `activated_at` and every other timestamp written by the same store change?\",\"options\":[\"One timezone-aware UTC datetime read once for the operation.\",\"One integer epoch value read once for the operation.\",\"A separate clock reading for each timestamped record written by the operation.\"],\"default_guess\":\"Use one timezone-aware UTC instant read once for the activation operation.\",\"witness\":{\"initial\":\"An owner activates a process version and the operation writes its activation record.\",\"events\":[\"The kernel obtains time and records `activated_at`.\"],\"outcomes\":[\"One clock reading is represented as an aware UTC datetime.\",\"The store obtains an integer epoch value or takes more than one reading.\"],\"observer\":\"A model or contract generator must choose a field type and clock-call count.\"}},{\"unit\":\"A25\",\"subject\":\"LabelSet timestamp\",\"kind\":\"missing time representation\",\"text\":\"otherwise one LabelSet M34 is recorded, its instant from the kernel's one clock (A19).\",\"question\":\"What is the LabelSet instant's representation, and is the clock read exactly once for the set-labels operation?\",\"options\":[\"One timezone-aware UTC datetime read once.\",\"One integer epoch value read once.\",\"A timestamp obtained independently inside the store, with the number of readings left unspecified.\"],\"default_guess\":\"Use one timezone-aware UTC instant read once for the operation.\",\"witness\":{\"initial\":\"A request changes a target's labels.\",\"events\":[\"The kernel writes one LabelSet with `set_at`.\"],\"outcomes\":[\"The request supplies one clock reading represented as an aware UTC datetime.\",\"The store chooses another representation or performs its own unspecified reading.\"],\"observer\":\"The contract and store generators must choose different interfaces and field types.\"}},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"inspection operation for spooled-file bytes\",\"kind\":\"later-layer contract choice\",\"text\":\"the inspection operation through which the owner reads a spooled file's bytes (A10 rule 2) — its request, its size and paging limits\",\"question\":\"What request and result contract exposes spooled-file bytes, and does it return one bounded response, byte ranges or pages?\",\"options\":[\"Return the whole file subject to one response-size limit.\",\"Return explicit byte ranges.\",\"Return opaque continuation-token pages.\"],\"default_guess\":\"Use explicit bounded byte ranges so a file need not fit one surface response.\",\"decision_owner\":\"State 5\",\"consequences\":[\"A whole-file result is simplest but cannot serve a retained file larger than the response ceiling.\",\"Byte ranges require offset and length validation but support bounded streaming by repeated calls.\",\"Opaque pages simplify clients only if their token and stability semantics are also fixed.\"],\"requirement\":\"once the run's spool is emptied or released the bytes are gone and the request is refused.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"supported JSON Schema subset\",\"kind\":\"later-layer validation contract\",\"text\":\"the supported JSON Schema subset\",\"question\":\"Which JSON Schema keywords, numeric semantics and composition constructs are accepted, and what is refused outside that subset?\",\"options\":[\"A small closed subset of primitive types, objects, arrays, required fields and closed enums.\",\"A larger closed subset including composition keywords such as `anyOf` and `$ref`.\",\"The complete behavior of a pinned JSON Schema draft.\"],\"default_guess\":\"Define a small closed subset sufficient for the declared ports, with every unsupported keyword refused.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A small subset makes equality and validation deterministic but supports fewer schemas.\",\"Composition keywords greatly increase proof and canonical-equality cases.\",\"A full draft creates a large dependency-defined behavior surface.\"],\"requirement\":\"canonical bytes are RFC 8785 (A01).\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"idempotency-key field syntax\",\"kind\":\"later-layer path contract\",\"text\":\"the syntax of idempotency-key fields\",\"question\":\"How does a manifest field select nested request values, and how are arrays, missing members and null handled?\",\"options\":[\"Use a closed JSON Pointer syntax with explicit missing-value refusal.\",\"Use a dotted path syntax with escaping and array indices.\",\"Allow only top-level request-field names.\"],\"default_guess\":\"Use JSON Pointer with a closed missing/null rule and deterministic field order.\",\"decision_owner\":\"State 6\",\"consequences\":[\"JSON Pointer has established escaping but still needs missing and array rules.\",\"Dotted paths are readable but require a new escaping grammar.\",\"Top-level-only fields are simple but may not express keys required by existing services.\"],\"requirement\":\"The kernel supplies the declared idempotency key and never repeats an effect without a fresh approval.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"closed refusal and operation-failure reason codes\",\"kind\":\"later-layer result contract\",\"text\":\"the closed set of reason codes a refusal or an `operation_failed` detail names\",\"question\":\"Which distinct reason codes are exposed to callers, and which failures share a generic code with only a bounded reason?\",\"options\":[\"Give every named State 2 check a distinct code.\",\"Define distinct codes only for branches on which a caller is expected to act.\",\"Expose one refusal code and one operation-failure code with bounded detail.\"],\"default_guess\":\"Define distinct codes only where callers act differently, preserving State 2's selected first failing check in the accompanying result.\",\"decision_owner\":\"State 5\",\"consequences\":[\"Per-check codes create a large stable public API.\",\"Actionable codes keep the contract smaller while retaining meaningful branching.\",\"Generic codes make clients parse prose or lose actionable distinctions.\"],\"requirement\":\"State 2 fixes which check is named first.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"continuation-token encoding\",\"kind\":\"later-layer serialization choice\",\"text\":\"the encoding of a list continuation token\",\"question\":\"How is a store position serialized, authenticated or validated as a continuation token?\",\"options\":[\"Encode the position as a canonical decimal string.\",\"Encode a versioned opaque binary payload in base64url.\",\"Encode and authenticate a versioned payload containing the record type and position.\"],\"default_guess\":\"Use a versioned authenticated base64url payload containing the record type and store position.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A decimal position is transparent but easy to alter and needs contextual type checks.\",\"An opaque versioned payload permits format evolution but still needs tamper handling.\",\"An authenticated typed token prevents cross-list substitution at the cost of key management.\"],\"requirement\":\"A16 rule 6 fixes its meaning: a store position\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"delivery of the kernel time source to mutating operations\",\"kind\":\"later-layer exact contract\",\"text\":\"every mutating operation that writes a fresh timestamp receives the time source State 2 decided, in its contract (a datetime parameter, a clock port in __init__, or a declared authority module)\",\"question\":\"Which exact contract form supplies time to each timestamp-writing operation?\",\"options\":[\"Pass one already-read datetime parameter to each operation.\",\"Inject a clock port into each timestamp-writing module.\",\"Require calls through one declared time-authority module.\"],\"default_guess\":\"Pass an already-read instant into each store-changing operation, making the one-reading rule visible in its contract.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A datetime parameter makes reading count explicit and keeps stores deterministic.\",\"A clock port centralizes injection but permits accidental multiple readings unless separately constrained.\",\"An authority module reduces parameters but introduces hidden ambient access.\"],\"requirement\":\"every mutating operation that writes a fresh timestamp receives the time source State 2 decided, in its contract (a datetime parameter, a clock port in __init__, or a declared authority module)\"}]}",
+ "set_aside": [
+  {
+   "unit": "A26",
+   "subject": "execution order inside a mapped flow node",
+   "kind": "missing scheduling rule",
+   "text": "A mapped flow node runs its graph once per element, each element's nodes named by the node path and the element index for the flow node's level (State 1).",
+   "question": "When several mapped-flow elements have ready inner nodes, are whole element graphs advanced in element order, or are all ready inner nodes globally ordered by node path and element indices; where may ready nodes outside the mapped flow interleave?",
+   "options": [
+    "Finish each element's graph in list order before starting the next element and before selecting another outer node.",
+    "Order all ready inner executions globally by node path, using outer-to-inner element indices as tie-breakers.",
+    "Advance one inner node of the selected mapped flow at a time, then return to the parent ready-node selection."
+   ],
+   "default_guess": "Finish each element graph in element order, while applying node-path order within that element, before selecting another outer node.",
+   "witness": {
+    "initial": "Mapped flow node `f` has two elements and inner ready nodes `a` and `b`; independent parent node `g` is also ready.",
+    "events": [
+     "A run reaches all three ready locations."
+    ],
+    "outcomes": [
+     "The trace executes `f[0]/a`, `f[0]/b`, `f[1]/a`, `f[1]/b`, then `g`.",
+     "The trace executes all `f/*/a` occurrences before `f/*/b`, or interleaves `g` after one inner execution."
+    ],
+    "observer": "The trace reader and any services called by inner operation nodes observe a different order."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A13",
+   "subject": "A13-2 required demonstration after changing selection from node id to node path",
+   "kind": "invariant test gap",
+   "text": "A13-2, A13-3: Two ready nodes `b` and `a` execute `a` first, every time.",
+   "question": "What Required tests item must show A13-2 for nested node paths, including prefix ordering and paths that share terminal node ids, rather than only for two flat node ids?",
+   "options": [
+    "Add an A13 Required tests item with ready nodes in different nested paths and assert their complete execution order.",
+    "Expand this item to cover flat ids, nested path comparison and prefix-first ordering."
+   ],
+   "default_guess": "Expand the Required tests item to include nested paths and prefix-first ordering while retaining the flat-node case.",
+   "witness": {
+    "initial": "Ready nodes have paths `f/z`, `g/a` and `f/z/a`.",
+    "events": [
+     "The run selects successive ready nodes."
+    ],
+    "outcomes": [
+     "Selection compares complete paths and orders `f/z` before `f/z/a` before `g/a`.",
+     "An implementation compares only terminal `node_id` values and selects `g/a` first."
+    ],
+    "observer": "The trace reader observes the different order."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "context",
+   "subject": "M14's exceptional NodeExecution for a mapped flow node",
+   "kind": "ambiguous antecedent",
+   "text": "That record has the facts of the record a function node mapped over an empty list writes (M21, A13) — its node path, no element index for its own level as that record has no `map_index`, the node's inputs as delivered, its outputs the empty lists, status `succeeded` — except `executed`, absent as for a node not executed;",
+   "question": "Does “That record” describe only the empty-list record, or also the immediately preceding unequal-length `contract_violation` record; what outputs and status does the unequal-length record carry?",
+   "options": [
+    "Apply the quoted facts only to the empty-list record; the unequal-length record is `contract_violation`, has no outputs and separately specified failure detail.",
+    "Apply the quoted facts to both exceptional records, despite the unequal-length record having been called `contract_violation`.",
+    "Split the passage into two explicit record descriptions."
+   ],
+   "default_guess": "Split the descriptions: empty lists produce the stated `succeeded` record, while unequal lengths produce a `contract_violation` record with no outputs.",
+   "witness": {
+    "initial": "A mapped flow node receives lists of lengths two and one.",
+    "events": [
+     "The node is selected."
+    ],
+    "outcomes": [
+     "One record has status `contract_violation`, no outputs and the length detail required by A13 rule 10.",
+     "The pronoun is applied to it and the record instead carries empty outputs and status `succeeded`."
+    ],
+    "observer": "The trace reader and the run's dependants see incompatible outcomes."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A24",
+   "subject": "flows included in a ready process-step answer",
+   "kind": "cross-state contradiction",
+   "text": "`ready`, with each flow whose active version has both ports, that version and its activation's `highest_effect_class` (M18).",
+   "question": "Must a ready step's answer include only compatible active flows, or all flows bound to the step with each flow's active version or the fact that none is active, as M33 requires?",
+   "options": [
+    "Include only flows whose active versions have both declared ports.",
+    "Include every bound flow, marking inactive and incompatible versions while identifying which are runnable.",
+    "Include every active flow but omit inactive flows."
+   ],
+   "default_guess": "Include every bound flow and identify whether it is inactive, incompatible or runnable; this preserves the model's promised description without treating incompatible flows as runnable.",
+   "witness": {
+    "initial": "A step binds flows `compatible` and `inactive`; `compatible` has an active version with both ports and `inactive` has no active version.",
+    "events": [
+     "A caller reads the step's state."
+    ],
+    "outcomes": [
+     "The `ready` answer lists only `compatible`.",
+     "The `ready` answer lists both flows and says that `inactive` has no active version."
+    ],
+    "observer": "The owner or agent reading process state sees different available-flow information."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

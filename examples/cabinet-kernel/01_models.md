@@ -714,14 +714,15 @@ Candidate fields:
   outputs (K-21). It names a version the kernel already holds, and a version's
   id is derived from its content (M13), so a chain of flow nodes never returns
   to a version that contains it. A flow node writes no NodeExecution of its own
-  but one: mapped over an empty list, it writes the one NodeExecution M21
-  names, and mapped over lists of unequal length the one `contract_violation`
-  record State 2 gives such a node (A13 rule 10); nothing inside it is then
-  recorded. That record has the facts of the record a
+  but one, and nothing inside it is then recorded: mapped over an empty list,
+  it writes the one NodeExecution M21 names, with the facts of the record a
   function node mapped over an empty list writes (M21, A13) — its node path, no
   element index for its own level as that record has no `map_index`, the
   node's inputs as delivered, its outputs the empty lists, status `succeeded`
-  — except `executed`, absent as for a node not executed;
+  — except `executed`, absent as for a node not executed; mapped over lists of
+  unequal length, it writes the one record State 2 gives such a node (A13
+  rule 10), with the same facts but status `contract_violation`, no outputs
+  and the lengths in its `failure_detail`;
 - `map_over`: the set of input ports `many` edges map the node over, one or
   more, when mapped; their order and repetition carry no meaning. The node runs once per element in list order (a `many` value is a
   list), the n-th run taking the n-th element of every mapped port (K-20);

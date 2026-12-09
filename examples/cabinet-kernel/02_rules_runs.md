@@ -304,8 +304,11 @@ Reuses cabinet-flow decision 18, narrowed by K-09: no timed retries, no reconcil
    `owner_approval`, `service_unreachable` or `outcome_unknown`. No time limit
    ends, fails, approves or retries anything. When a run ends, its waiting points
    are removed; the trace keeps what happened.
-2. Resume, by the owner or an agent, sends again, in (`node_id`, `map_index`)
-   order — an element without `map_index` before index 0 — every element waiting
+2. Resume, by the owner or an agent, sends again, in (node path, element
+   indexes) order — node paths as A26 rule 7 compares them, then the element
+   indexes outermost first, an element without an index at a level before
+   index 0 there; in a flow without flow nodes (`node_id`, `map_index`) —
+   every element waiting
    on `service_unreachable`. Each is reached again by the order of A11 rule 1, so
    its authority is checked as it stands at the resume (A10 rule 1): a `read`
    element asks none (A10 rule 6); for a `draft-write` element, the flow activation under which the run started,
@@ -426,8 +429,9 @@ spool, files only as fixtures beyond a run.
    when it ran no element: over an empty list (A13 rule 6), over lists of
    unequal length (A13 rule 10), or when it was
    skipped or `upstream_failed` before any element. Records of nodes that become
-   non-executable together are written in (`node_id`, `map_index`) order, a
-   record without `map_index` before index 0, as in A14 rule 2. No operation edits
+   non-executable together are written in (node path, element indexes)
+   order, as in A14 rule 2 — (`node_id`, `map_index`) in a flow without flow
+   nodes, a record without `map_index` before index 0. No operation edits
    or deletes one. `succeeded` is written only after the outputs validated.
 2. A record names what executed by identity — the implementation or the binding —
    and its inputs and outputs by `value_id` or spooled-file facts. It holds no
