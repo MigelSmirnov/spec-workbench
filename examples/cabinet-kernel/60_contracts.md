@@ -2194,6 +2194,18 @@ and 5 carried here.
     A24 rule 5's ordering of such runs. The alternatives were a migration at
     start, which would change every flow version's identity, and an empty
     store, which would lose the runs.
+    A record is decoded by the persistence backend's codec, never by a note
+    (SPEC_STANDARD, codec registry), so the empty value is the field's
+    declared default (SPEC_STANDARD 15.7, a compatible addition): every
+    `enclosing` and `enclosing_nodes` of a stored record or of a key nested in
+    one is typed `... = ()`, and the `| None` fields default to `None`
+    (2026-12-10). Three readings the models cannot express are the
+    backend's, open until its emitter carries them (owner, 2026-12-10: an
+    emitter, not a migration): `map_over` stored in its earlier form, `null`
+    or one port's name; the key columns `element`, `attempt` and `file`,
+    compared as stored JSON text, which a key with an empty `enclosing` must
+    still equal in its earlier form; and the `enclosing_nodes` column a
+    `standing_grant_rows` table created before lacks.
 
 ## Texts of earlier states changed by State 6
 

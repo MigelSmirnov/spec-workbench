@@ -7,8 +7,8 @@ MCP_CATALOGUE_OPERATIONS and MCP_TOOL_INPUT_SCHEMAS into 70_data_provider_closur
 With --check it writes nothing and fails when the closure differs.
 
 The rule, the only one: a model is {"type": "object", "properties": its fields in
-declared order, "required": its fields not typed X | None, "additionalProperties":
-false}; str is {"type": "string"}, int {"type": "integer"}, X | None {"anyOf": [the
+declared order, "required": its fields neither typed X | None nor declared with a
+default (X = d, which is the schema of X), "additionalProperties": false}; str is {"type": "string"}, int {"type": "integer"}, X | None {"anyOf": [the
 schema of X, {"type": "null"}]}, tuple[X, ...] {"type": "array", "items": the schema
 of X}, an enumeration {"type": "string", "enum": its members in declared order}, a
 Literal tag {"const": the tag}, a discriminated union {"anyOf": the schemas of its
@@ -71,9 +71,10 @@ def model_schema(name: str, models: dict, stack: tuple[str, ...]) -> dict:
     fields = declaration["fields"]
     return {
         "type": "object",
-        "properties": {field: annotation_schema(annotation, models, stack + (name,))
+        "properties": {field: annotation_schema(annotation.split(" = ", 1)[0], models, stack + (name,))
                        for field, annotation in fields.items()},
-        "required": [field for field, annotation in fields.items() if not annotation.strip().endswith("| None")],
+        "required": [field for field, annotation in fields.items()
+                     if " = " not in annotation and not annotation.strip().endswith("| None")],
         "additionalProperties": False,
     }
 
