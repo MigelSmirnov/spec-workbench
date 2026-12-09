@@ -18,8 +18,10 @@ FlowNode (M14), and two store positions to Run (M19). One rule addresses a node
 for every record that names a node of a run or of a flow version — WaitingPoint
 (M20), SpooledFile (M22, its producer), NodeExecution (M23), EffectApproval
 (M24), StandingGrant (M25) and EffectAttempt (M26): a node inside a flow node (K-21) is named by its node path,
-the node ids from the run's or grant's own flow version down to it, and by one
-element index for each mapped node on that path, outermost first; a node
+the node ids from the run's or grant's own flow version down to it, and, in a
+record of a run, by one element index for each mapped node on that path,
+outermost first — a StandingGrant is a record of a flow version, not of a run,
+and names the node path alone; a node
 outside any flow node keeps its `node_id` and its one `map_index`, so records of
 flows without flow nodes read as before. A standing grant names one operation
 node, never a flow node, which does not execute: an operation inside a flow
@@ -612,7 +614,10 @@ Candidate fields:
 Its labels are not a fact of the flow: they are the current LabelSet (M34)
 naming it, read by listing flows (K-19). A listed flow's ports and highest
 effect class are those of its active version and its activation (M18); a flow
-with no active version is listed with neither, only with that none is active.
+with no active version is listed as such, with the ports of its version
+recorded last and the highest effect class of that version's operation nodes,
+inside its flow nodes too, by the effect classes their bindings declare (M11),
+`read` when it has none.
 A process step (M31) names a flow, not
 a version (K-18).
 
@@ -705,9 +710,12 @@ Candidate fields:
   outputs (K-21). It names a version the kernel already holds, and a version's
   id is derived from its content (M13), so a chain of flow nodes never returns
   to a version that contains it. A flow node writes no NodeExecution of its own
-  but one: mapped over an empty list, it writes the one NodeExecution M21 names,
-  which executes nothing and names the empty lists, and nothing inside it is
-  recorded;
+  but one: mapped over an empty list, it writes the one NodeExecution M21 names
+  and nothing inside it is recorded. That record has the facts of the record a
+  function node mapped over an empty list writes (M21, A13) — its node path, no
+  element index for its own level as that record has no `map_index`, the
+  node's inputs as delivered, its outputs the empty lists, status `succeeded`
+  — except `executed`, absent as for a node not executed;
 - `map_over`: the set of input ports `many` edges map the node over, one or
   more, when mapped; their order and repetition carry no meaning. The node runs once per element in list order (a `many` value is a
   list), the n-th run taking the n-th element of every mapped port (K-20);
@@ -1682,9 +1690,9 @@ StoredValue (M21), not its `value_id`, so equal content passed to two runs is
 one subject whatever schema or class each run gave it (owner, 2026-12-09). The
 request names a stored value; an agent is answered about a personal value only
 by its digest and class (State 0, primary actions). The subject's class in the
-answer is the highest among the named StoredValue and the StoredValues of that
-digest the answer's runs took or gave, as K-14 takes the highest class that
-reached a value.
+answer is the highest class among all StoredValues of that digest the kernel
+holds, as K-14 takes the highest class that reached a value; it does not
+depend on which of them the request names.
 
 Candidate fields:
 
