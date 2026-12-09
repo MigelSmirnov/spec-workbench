@@ -277,3 +277,121 @@ class(binding_output) = declared_class(binding)
 
 Client data cannot leave through a chain of innocent-looking functions, and no
 agent ever holds it.
+
+## Accepted decision A26 — a flow node is its version's graph in its place
+
+New (K-21, 2026-12-09). A flow node names another flow's version and stands
+for that version's graph: the parent is proven and run as if that graph were
+written in the node's place. Function and operation nodes remain the only nodes
+that execute (K-02).
+
+### Normative rules
+
+1. A flow node's input ports are the named version's flow inputs and its output
+   ports that version's flow outputs, by name; edges and constants reach them as
+   they reach any node's ports (A05 phases 2–6). The named version need not be
+   active, and nothing recorded later — a new version or activation of its
+   flow — changes the parent, which names it by `flow_version_id` (M13).
+2. The proof checks a flow node in phase 1: the named version is held and is
+   proven. When its own proof fails, the parent fails at that node with the
+   inner failure, the node path to the failing node or edge prefixed by the
+   flow node's `node_id` (M14). A held, proven version is proven again for
+   the parent only as rules 3–5 say; its inside is not checked twice.
+3. At a flow node's input port, the class that port accepts is the class the
+   named version declares for that flow input (A05 phase 8). A value reaching
+   it keeps the class it arrived with — the kernel assigns a flow input's
+   class only to a value a caller gives a run (A12 rule 3) — so a version
+   proven at its declared classes stays proven for every lower class that
+   reaches it. A flow node's output carries the class its inner value arrived
+   with (M01).
+4. A flow node may be mapped (M14). The proof then refuses it in phase 5 when
+   the named version has a `many` flow output or a flow output a guard can
+   leave unproduced (A05 rule 4): each element yields one value on every
+   output, and a mapped list is never a list of lists.
+5. Reach (A05 phase 9) holds a flow node whose named version has no operation
+   node, inside its flow nodes too, as it holds a function node: at least one
+   of its outputs reaches a flow output or an operation node.
+6. A version's executing nodes, counted through its flow nodes at every depth
+   and once per occurrence, are at most `flow_expanded_nodes_max` (A20); the
+   proof refuses it in phase 1, at the flow node in `node_id` order at which
+   the count first exceeds the ceiling. A flow node never names a version that
+   contains it (M14), so the count is finite.
+7. A run executes the graph a flow node stands for. Each node inside is a node
+   of the run, named by its node path (State 1): it becomes ready, is selected,
+   executes, waits, is skipped or fails as A13 says, its inputs coming from the
+   flow node's inputs through the named version's edges and constants, and the
+   flow node's outputs taking its version's flow outputs as they are produced.
+   The next node (A13 rule 2) is the ready node with the smallest node path,
+   compared node id by node id by code point, a shorter path before a longer
+   one it begins. Only an unmapped flow node is open this way.
+8. A mapped flow node runs its graph once per element, each element's nodes
+   named by the node path and the element index for the flow node's level
+   (State 1). Its outputs exist only once every element concluded (A13 rule
+   2): an element concluded when every node inside it concluded; it succeeded
+   when every node inside succeeded or was `skipped_by_guard` and every flow
+   output of the version was produced. Its lists, classes, ceilings and the
+   empty and unequal cases are A13 rules 6 and 10's; over empty lists it
+   writes the one record M14 names and nothing inside it runs.
+9. A run's start check that every function node's contract version has a
+   current activation, and its pins (A12 rules 1–2), cover the function nodes
+   inside its flow nodes, each by its node path.
+10. Approvals, standing grants and effect attempts of an operation inside a
+    flow node name its node path (State 1). A standing grant names one
+    operation node by its path in the grant's flow version, never a flow node;
+    a grant on a node of the named version itself does not cover that node
+    inside a parent, which is another node of another version (A06 rule 5).
+11. A version's `highest_effect_class` (A05 rule 5) counts the operations
+    inside its flow nodes, so a parent with an effectful node inside is
+    activated only by the owner (A06), whatever the named version's own
+    activation.
+
+### Formal invariants
+
+```text
+A26-1: proof(parent) fails_at flow_node  <- NOT held(version) OR NOT proven(version)
+
+A26-2: accepted_class(flow_node.input p) = declared_class(version.flow_input p)
+       AND class(value) unchanged at flow_node boundary
+
+A26-3: mapped(flow_node) -> NOT has_many_output(version) AND NOT can_skip_output(version)
+
+A26-4: executing_nodes(expand(version)) <= flow_expanded_nodes_max
+
+A26-5: highest_effect_class(parent) >= highest_effect_class(version named by any flow node)
+
+A26-6: next_node = min(node_path, ready_nodes)   (code point per node id, prefix first)
+
+A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version
+```
+
+### Required tests
+
+1. A26-1: A parent naming a version whose proof fails at an edge fails at its
+   flow node with that edge's failure under the flow node's path; after that
+   version is replaced by a proven one under a new id and the parent composed
+   again, the parent is proven.
+2. A26-2: A flow node whose version declares a `business_confidential` flow
+   input refuses, in phase 8, an edge that can carry `personal_data`, and
+   accepts one that carries `open`; the inner function's output in a run then
+   has class `open`.
+3. A26-3: A mapped flow node whose version has a guarded flow output is
+   refused in phase 5; with every output always produced it is proven, and a
+   run over `[1,2,3]` yields three-element lists in element order.
+4. A26-4: A version whose flow nodes nest to more than
+   `flow_expanded_nodes_max` executing nodes is refused in phase 1.
+5. A26-5, A26-7: A parent whose flow node's version holds a `draft-write`
+   operation has `highest_effect_class` `draft-write`, cannot be activated by
+   an agent, and after the owner grants that operation by its node path in
+   the parent, a run sends without asking; a grant on the same node of the
+   named version alone does not apply.
+6. A26-6: Two ready nodes inside a flow node `f` and a ready node `g` run as
+   `f/a`, `f/b`, then `g`; the trace names the inner ones by their paths and
+   pins their implementations by path.
+7. A26-1: A new activation of the named version's flow, after the parent was
+   activated, leaves the parent's runs executing the version it names.
+
+### Consequence
+
+A flow composed once is reused as one node wherever it fits, and everything
+the kernel guarantees about a flow — proof, classes, approvals, trace — holds
+inside it as if it had been written out.

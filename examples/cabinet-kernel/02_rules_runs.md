@@ -277,6 +277,13 @@ A13-12: element(n) = (list(p)[n] for p IN map_over_ports)
     approval and sends nothing. Both runs succeed, with a single succeeded
     record without a map index for the mapped node and the flow output `[]`.
     [witness: verification:kernel_a13_empty_list_from_billing]
+14. A13-12: A function node mapped over two ports receiving `["a","b"]` and
+    `[1,2]` runs two elements, the first with `a` and `1`, the second with `b`
+    and `2`, and its output list keeps that order.
+15. A13-11: The same node receiving `["a","b"]` and `[1]` executes no element,
+    writes one `contract_violation` record without `map_index` naming both
+    ports with lengths 2 and 1, and its dependant concludes `upstream_failed`;
+    receiving `[]` and `[]` it concludes succeeded with empty output lists.
 
 ### Consequence
 
@@ -412,7 +419,8 @@ spool, files only as fixtures beyond a run.
    whose record the store refused writes none: the kernel stops and recovery
    executes it again (K-09, A03 rule 7). A mapped node's trace is
    its elements' records; it has a record of its own, without `map_index`, only
-   when it ran no element: over an empty list (A13 rule 6), or when it was
+   when it ran no element: over an empty list (A13 rule 6), over lists of
+   unequal length (A13 rule 10), or when it was
    skipped or `upstream_failed` before any element. Records of nodes that become
    non-executable together are written in (`node_id`, `map_index`) order, a
    record without `map_index` before index 0, as in A14 rule 2. No operation edits

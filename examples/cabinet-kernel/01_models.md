@@ -1691,8 +1691,9 @@ nothing.
 The subject is identified by the digest of its content: the `value_digest` of a
 StoredValue (M21), not its `value_id`, so equal content passed to two runs is
 one subject whatever schema or class each run gave it (owner, 2026-12-09). The
-request names a stored value; an agent is answered about a personal value only
-by its digest and class (State 0, primary actions). The subject's class in the
+request names the subject by that digest, since an agent holds a personal
+value only as its digest and class (State 0, primary actions; State 2, A07
+rule 4). The subject's class in the
 answer is the highest class among all StoredValues of that digest the kernel
 holds, as K-14 takes the highest class that reached a value; it does not
 depend on which of them the request names.
