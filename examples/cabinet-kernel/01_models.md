@@ -17,13 +17,16 @@ and the label record M34, a third node kind and a map over several ports to
 FlowNode (M14), and two store positions to Run (M19). One rule addresses a node
 for every record that names a node of a run or of a flow version — WaitingPoint
 (M20), SpooledFile (M22, its producer), NodeExecution (M23), EffectApproval
-(M24), StandingGrant (M25) and EffectAttempt (M26): a node inside a flow node (K-21) is named by its node path,
-the node ids from the run's or grant's own flow version down to it, and, in a
-record of a run, by one element index for each mapped node on that path,
-outermost first — a StandingGrant is a record of a flow version, not of a run,
-and names the node path alone; a node
-outside any flow node keeps its `node_id` and its one `map_index`, so records of
-flows without flow nodes read as before. A standing grant names one operation
+(M24), StandingGrant (M25) and EffectAttempt (M26): a node inside a flow node
+(K-21) is named by its node path, the node ids from the run's or grant's own
+flow version down to it. A record of a run also names, for each mapped node on
+that path, outermost first, the index of the element it belongs to; a record
+that stands for a node mapped over an empty list names none for that node's
+own level, as M21's record has no `map_index`. A StandingGrant is a record of
+a flow version, not of a run, and names the node path alone, never an element
+index. A node outside any flow node keeps its `node_id`, and in a record of a
+run its one `map_index` when it has one, so records of flows without flow
+nodes read as before. A standing grant names one operation
 node, never a flow node, which does not execute: an operation inside a flow
 node is granted by its node path in the grant's flow version (K-08, K-21). A
 flow node is mapped as any node is
