@@ -1,6 +1,8 @@
 """Which design texts a question round reads, and what it asks about them."""
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import os
 import re
@@ -123,7 +125,8 @@ def standard_sections(state: int, sequence_path: Path = SEQUENCE, repo: Path | N
     each verbatim with its subsections, cut by the extractor `spec_standard`
     uses (notes_authoring.standard.section). A reviewer and the judge of the
     state's round are given exactly these: the rules the state is written by,
-    never the whole standard and never a paraphrase."""
+    never the whole standard and never a paraphrase — less only the rules a
+    later state owns (`later_rules`, _without_later_rules)."""
     from notes_authoring import standard
 
     sequence = json.loads(sequence_path.read_text(encoding="utf-8"))
@@ -136,5 +139,32 @@ def standard_sections(state: int, sequence_path: Path = SEQUENCE, repo: Path | N
                 continue
             cut = standard.section(str(doc["section"]), repo or ROOT)
             found.append({"section": cut["section"] or "", "title": cut["title"], "why": str(doc.get("why") or ""),
-                          "text": cut["text"]})
+                          "text": _without_later_rules(cut["text"], doc.get("later_rules") or [], cut["title"])})
     return found
+
+
+def _without_later_rules(text: str, later: list[dict[str, Any]], title: str) -> str:
+    """The section without the rules a later state owns. A phase may read a
+    section whose other rules govern a later layer — State 1 reads §5 for model
+    kinds and identity, while "every field with its type" is the State 6 model
+    closure, which State 1's purpose leaves to it (cabinet-kernel State 1
+    round-76: eight models judged for missing types). Each such rule is named
+    verbatim in the phase's `later_rules` with the state that owns it and what
+    it is about; its bullet is cut and one line says, without quoting it, where
+    it is asked — a quoted rule would stay quotable by a reviewer. A named rule
+    the section does not hold is refused, so a reworded standard cannot drop the
+    cut silently."""
+    if not later:
+        return text
+    lines = text.splitlines()
+    owners: list[str] = []
+    for entry in later:
+        rule, state = str(entry["rule"]), entry["state"]
+        hits = [i for i, line in enumerate(lines) if line.strip() == f"- {rule}"]
+        if len(hits) != 1:
+            raise ValueError(f"later rule {rule!r} is {'not' if not hits else 'more than once'} a bullet of {title!r}")
+        lines.pop(hits[0])
+        owners.append(f"{entry['about']} (State {state})")
+    lines.append("")
+    lines.append("Rules of this section a later state owns are left out here and asked there: " + "; ".join(owners) + ".")
+    return "\n".join(lines)
