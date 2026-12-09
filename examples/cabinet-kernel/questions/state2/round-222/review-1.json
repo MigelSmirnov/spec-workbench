@@ -1,0 +1,115 @@
+{
+ "open_points": [
+  {
+   "subject": "A26-6 scheduling invariant",
+   "kind": "incomplete_invariant",
+   "text": "A26-6: next_node = min(node_path, ready_nodes)   (code point per node id, prefix first)",
+   "question": "For nodes in different elements of a mapped flow node, are they members of `ready_nodes` simultaneously and ordered globally by node path, or is the mapped flow node selected as one unit and then ordered first by element index and only then by node path? The invariant must state the rule-8 choice and its domain.",
+   "options": [
+    "Treat a mapped flow node as one selected unit; within it order by element index first and node path second.",
+    "Put all inner element nodes in `ready_nodes` and order by node path first, with element index only as a tie-breaker.",
+    "Define the full scheduling key explicitly, including whether mapped and unmapped flow interiors use different keys."
+   ],
+   "default_guess": "Treat the mapped flow node as one selected unit and use `(element indexes outermost first, node path)` inside it, while A26-6 applies only to globally open nodes.",
+   "witness": {
+    "initial": "Mapped flow node `m` has elements 0 and 1; `m/b` is ready in element 0 and `m/a` is ready in element 1.",
+    "events": [
+     "The run selects `m`.",
+     "The executor chooses the next ready inner node."
+    ],
+    "outcomes": [
+     "Rule 8's element-major reading runs `m/b` of element 0 before `m/a` of element 1.",
+     "A26-6's unrestricted minimum-node-path reading runs `m/a` of element 1 before `m/b` of element 0."
+    ],
+    "observer": "The trace reader, and any services invoked by those nodes, see the different order."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A26 Required test 6 and A14 resume ordering",
+   "kind": "ambiguous_precedence",
+   "text": "A flow node `m` mapped over `[x,y]` with inner nodes `a` and `b` runs `m/a` and `m/b` of element 0 before those of element 1, and two of its elements waiting on `service_unreachable` are sent again by a resume in element order (A14 rule 2).",
+   "question": "Does “two of its elements” mean two instances of the same inner node, for which A14's node-path-first order yields element order, or must resume be element-major even when the waiting elements are at different inner node paths?",
+   "options": [
+    "Limit the test to the same inner node in both elements; A14 remains node-path-first, then element indexes.",
+    "Require every wait inside one mapped-flow element to be resent before waits in the next element, changing or qualifying A14's ordering.",
+    "State an explicit resume key that resolves node path versus element index for mapped flow nodes."
+   ],
+   "default_guess": "Make the test explicitly use the same inner operation node in elements 0 and 1, preserving A14's existing `(node path, element indexes)` order.",
+   "witness": {
+    "initial": "Element 0 waits at `m/b`; element 1 waits at `m/a`, both for `service_unreachable`.",
+    "events": [
+     "An actor resumes the run.",
+     "The kernel orders the two resends."
+    ],
+    "outcomes": [
+     "Reading “in element order” as element-major resends element 0 at `m/b` first.",
+     "Applying A14 rule 2 literally orders by node path first and resends element 1 at `m/a` first."
+    ],
+    "observer": "The two services, EffectAttempts, and trace reader see the different resend order."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A13 Required tests",
+   "kind": "missing_required_test",
+   "text": "A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)",
+   "question": "Which A13 Required tests item must name A26-6 and state what is shown about scheduling through flow-node paths, including the changed mapped-flow ordering?",
+   "options": [
+    "Add an A13 Required tests item naming A26-6 and demonstrating nested unmapped and mapped scheduling.",
+    "Extend an existing A13 test to name A26-6 and include the required nested-flow history.",
+    "Remove the A26-6 dependency from A13-2 and give A13 a self-contained invariant and test."
+   ],
+   "default_guess": "Extend A13 Required test 1 or add a new item that names A26-6 and demonstrates both path ordering for an unmapped flow node and element-major ordering for a mapped flow node.",
+   "unit": "?"
+  },
+  {
+   "subject": "context: no-element record inside nested mapped flow nodes",
+   "kind": "contradiction",
+   "text": "its node path, no element index for its own level as that record has no `map_index`",
+   "question": "When a mapped flow node inside an enclosing mapped level writes its one no-element record for an empty or unequal input list, does `map_index` retain the enclosing element indexes, or is it absent altogether as this passage says?",
+   "options": [
+    "Retain every enclosing element index and omit only the current mapped flow node's nonexistent element index.",
+    "Omit `map_index` entirely, even inside enclosing mapped elements.",
+    "Use a representation that explicitly distinguishes enclosing indexes from the absent current-level index."
+   ],
+   "default_guess": "Retain all enclosing indexes and omit only the current level, so the record still identifies the outer element in which it occurred.",
+   "witness": {
+    "initial": "Outer mapped flow node `f` is running element 2; inside it, mapped flow node `m` receives an empty list.",
+    "events": [
+     "`m` executes no inner element.",
+     "The kernel writes the one succeeded NodeExecution required for the empty map."
+    ],
+    "outcomes": [
+     "The changed node-addressing rule records path `f/m` with the enclosing index `[2]`.",
+     "The quoted M14 passage is read as requiring no `map_index`, making the record indistinguishable from the same empty `m` reached in another outer element."
+    ],
+    "observer": "Trace readers, capture, waiting/recovery logic, and attempt numbering can associate the record with different elements."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: compound node and element address representation",
+   "kind": "later_layer_choice",
+   "text": "`run_id`, `node_id`, `map_index`, `attempt_number` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;",
+   "question": "What exact contract representation carries a multi-segment node path and a variable-length, possibly partial sequence of mapped-level indexes without collisions or loss of level boundaries?",
+   "options": [
+    "Represent the node path as an array of node-id segments and map indexes as an array of integers.",
+    "Use collision-free encoded scalar fields with specified escaping and decoding.",
+    "Introduce a structured node-address object shared by records, approvals, waits, files and attempts."
+   ],
+   "default_guess": "Use structured arrays, or a shared structured address object, so arbitrary node IDs cannot collide with path separators and enclosing indexes remain explicit.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "Structured arrays make segment and level boundaries explicit but change the exact schemas of every affected record.",
+    "Encoded scalars preserve scalar-looking fields but require a canonical escaping scheme and collision tests.",
+    "A shared address object reduces duplication but changes the surrounding contract shape and migrations."
+   ],
+   "requirement": "inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A26-6 scheduling invariant\",\"kind\":\"incomplete_invariant\",\"text\":\"A26-6: next_node = min(node_path, ready_nodes)   (code point per node id, prefix first)\",\"question\":\"For nodes in different elements of a mapped flow node, are they members of `ready_nodes` simultaneously and ordered globally by node path, or is the mapped flow node selected as one unit and then ordered first by element index and only then by node path? The invariant must state the rule-8 choice and its domain.\",\"options\":[\"Treat a mapped flow node as one selected unit; within it order by element index first and node path second.\",\"Put all inner element nodes in `ready_nodes` and order by node path first, with element index only as a tie-breaker.\",\"Define the full scheduling key explicitly, including whether mapped and unmapped flow interiors use different keys.\"],\"default_guess\":\"Treat the mapped flow node as one selected unit and use `(element indexes outermost first, node path)` inside it, while A26-6 applies only to globally open nodes.\",\"witness\":{\"initial\":\"Mapped flow node `m` has elements 0 and 1; `m/b` is ready in element 0 and `m/a` is ready in element 1.\",\"events\":[\"The run selects `m`.\",\"The executor chooses the next ready inner node.\"],\"outcomes\":[\"Rule 8's element-major reading runs `m/b` of element 0 before `m/a` of element 1.\",\"A26-6's unrestricted minimum-node-path reading runs `m/a` of element 1 before `m/b` of element 0.\"],\"observer\":\"The trace reader, and any services invoked by those nodes, see the different order.\"}},{\"subject\":\"A26 Required test 6 and A14 resume ordering\",\"kind\":\"ambiguous_precedence\",\"text\":\"A flow node `m` mapped over `[x,y]` with inner nodes `a` and `b` runs `m/a` and `m/b` of element 0 before those of element 1, and two of its elements waiting on `service_unreachable` are sent again by a resume in element order (A14 rule 2).\",\"question\":\"Does “two of its elements” mean two instances of the same inner node, for which A14's node-path-first order yields element order, or must resume be element-major even when the waiting elements are at different inner node paths?\",\"options\":[\"Limit the test to the same inner node in both elements; A14 remains node-path-first, then element indexes.\",\"Require every wait inside one mapped-flow element to be resent before waits in the next element, changing or qualifying A14's ordering.\",\"State an explicit resume key that resolves node path versus element index for mapped flow nodes.\"],\"default_guess\":\"Make the test explicitly use the same inner operation node in elements 0 and 1, preserving A14's existing `(node path, element indexes)` order.\",\"witness\":{\"initial\":\"Element 0 waits at `m/b`; element 1 waits at `m/a`, both for `service_unreachable`.\",\"events\":[\"An actor resumes the run.\",\"The kernel orders the two resends.\"],\"outcomes\":[\"Reading “in element order” as element-major resends element 0 at `m/b` first.\",\"Applying A14 rule 2 literally orders by node path first and resends element 1 at `m/a` first.\"],\"observer\":\"The two services, EffectAttempts, and trace reader see the different resend order.\"}},{\"subject\":\"A13 Required tests\",\"kind\":\"missing_required_test\",\"text\":\"A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)\",\"question\":\"Which A13 Required tests item must name A26-6 and state what is shown about scheduling through flow-node paths, including the changed mapped-flow ordering?\",\"options\":[\"Add an A13 Required tests item naming A26-6 and demonstrating nested unmapped and mapped scheduling.\",\"Extend an existing A13 test to name A26-6 and include the required nested-flow history.\",\"Remove the A26-6 dependency from A13-2 and give A13 a self-contained invariant and test.\"],\"default_guess\":\"Extend A13 Required test 1 or add a new item that names A26-6 and demonstrates both path ordering for an unmapped flow node and element-major ordering for a mapped flow node.\"},{\"subject\":\"context: no-element record inside nested mapped flow nodes\",\"kind\":\"contradiction\",\"text\":\"its node path, no element index for its own level as that record has no `map_index`\",\"question\":\"When a mapped flow node inside an enclosing mapped level writes its one no-element record for an empty or unequal input list, does `map_index` retain the enclosing element indexes, or is it absent altogether as this passage says?\",\"options\":[\"Retain every enclosing element index and omit only the current mapped flow node's nonexistent element index.\",\"Omit `map_index` entirely, even inside enclosing mapped elements.\",\"Use a representation that explicitly distinguishes enclosing indexes from the absent current-level index.\"],\"default_guess\":\"Retain all enclosing indexes and omit only the current level, so the record still identifies the outer element in which it occurred.\",\"witness\":{\"initial\":\"Outer mapped flow node `f` is running element 2; inside it, mapped flow node `m` receives an empty list.\",\"events\":[\"`m` executes no inner element.\",\"The kernel writes the one succeeded NodeExecution required for the empty map.\"],\"outcomes\":[\"The changed node-addressing rule records path `f/m` with the enclosing index `[2]`.\",\"The quoted M14 passage is read as requiring no `map_index`, making the record indistinguishable from the same empty `m` reached in another outer element.\"],\"observer\":\"Trace readers, capture, waiting/recovery logic, and attempt numbering can associate the record with different elements.\"}},{\"subject\":\"context: compound node and element address representation\",\"kind\":\"later_layer_choice\",\"text\":\"`run_id`, `node_id`, `map_index`, `attempt_number` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;\",\"question\":\"What exact contract representation carries a multi-segment node path and a variable-length, possibly partial sequence of mapped-level indexes without collisions or loss of level boundaries?\",\"options\":[\"Represent the node path as an array of node-id segments and map indexes as an array of integers.\",\"Use collision-free encoded scalar fields with specified escaping and decoding.\",\"Introduce a structured node-address object shared by records, approvals, waits, files and attempts.\"],\"default_guess\":\"Use structured arrays, or a shared structured address object, so arbitrary node IDs cannot collide with path separators and enclosing indexes remain explicit.\",\"decision_owner\":\"State 6\",\"consequences\":[\"Structured arrays make segment and level boundaries explicit but change the exact schemas of every affected record.\",\"Encoded scalars preserve scalar-looking fields but require a canonical escaping scheme and collision tests.\",\"A shared address object reduces duplication but changes the surrounding contract shape and migrations.\"],\"requirement\":\"inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element\"}]}",
+ "set_aside": []
+}

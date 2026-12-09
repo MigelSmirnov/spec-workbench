@@ -288,6 +288,11 @@ A13-12: element(n) = (list(p)[n] for p IN map_over_ports)
     writes one `contract_violation` record without `map_index` naming both
     ports with lengths 2 and 1, and its dependant concludes `upstream_failed`;
     receiving `[]` and `[]` it concludes succeeded with empty output lists.
+16. A13-2, A26-6: In a flow with a flow node `f` whose inner nodes `a` and `b`
+    are ready together with top-level nodes `e`, `fa` and `g`, the nodes run
+    as `e`, `f/a`, `f/b`, `fa`, `g` — node paths compared node id by node id,
+    a path before a longer one it begins; without flow nodes the order is the
+    `node_id` order of test 1.
 
 ### Consequence
 

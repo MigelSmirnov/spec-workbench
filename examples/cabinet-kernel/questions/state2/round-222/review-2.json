@@ -1,0 +1,113 @@
+{
+ "open_points": [
+  {
+   "subject": "A13 invariant A26-6",
+   "kind": "invariant_without_required_test",
+   "text": "A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)",
+   "question": "Which A13 Required tests item must name A26-6, and what nested-flow and mapped-element ordering must it show?",
+   "options": [
+    "Add A26-6 to an A13 Required tests item that demonstrates nested node-path ordering and element ordering.",
+    "Add a new A13 Required tests item specifically for A26-6."
+   ],
+   "default_guess": "Add a new A13 Required tests item covering nested paths and mapped elements, with a witness check.",
+   "unit": "?"
+  },
+  {
+   "subject": "A26-6 mapped-flow scheduling",
+   "kind": "contradictory_order",
+   "text": "A26-6: next_node = min(node_path, ready_nodes)   (code point per node id, prefix first)",
+   "question": "When nodes in several elements of a mapped flow are runnable, is selection element-major as rule 8 requires, or globally node-path-major as A26-6 states; and what key breaks the tie between equal node paths in different elements?",
+   "options": [
+    "Element-major: finish every runnable node of the lowest element index before considering the next element, ordering nodes by path within that element.",
+    "Node-path-major: compare node paths across all elements, with element indexes as a tie-breaker.",
+    "Treat nodes of later elements as not ready until all runnable work in earlier elements is exhausted, and state this readiness restriction in the invariant."
+   ],
+   "default_guess": "Use element-major scheduling and revise A26-6 to restrict ready_nodes to the currently selected element, because rule 8 and Required test 6 explicitly require all runnable nodes of element 0 before element 1.",
+   "witness": {
+    "initial": "Mapped flow node m has elements 0 and 1; independent inner nodes a and b have all inputs for both elements.",
+    "events": [
+     "The run selects m.",
+     "Both m/a and m/b could run for both elements."
+    ],
+    "outcomes": [
+     "Rule 8 yields m/a[0], m/b[0], m/a[1], m/b[1].",
+     "A global reading of A26-6 yields the m/a executions before the m/b executions, while equal node paths across elements have no stated tie-breaker."
+    ],
+    "observer": "A trace reader sees a different NodeExecution order."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A26 Required test 6 resume order",
+   "kind": "ambiguous_required_result",
+   "text": "two of its elements waiting on `service_unreachable` are sent again by a resume in element order (A14 rule 2).",
+   "question": "Must resume be element-major even when the elements wait at different inner node paths, or does A14 rule 2 remain node-path-major and this test concern two elements waiting at the same inner node?",
+   "options": [
+    "Limit the test to the same inner node in both elements; A14 remains node-path-major and then element-index-major.",
+    "Make every resume of a mapped flow element-major, changing A14 rule 2.",
+    "State explicitly that different inner paths remain ordered by node path, while equal paths are ordered by element indexes."
+   ],
+   "default_guess": "Limit the assertion to the same inner node and explicitly preserve A14's node-path-first order.",
+   "witness": {
+    "initial": "Element 0 of mapped flow m waits at inner node b; element 1 waits at inner node a, both for `service_unreachable`.",
+    "events": [
+     "An owner resumes the run."
+    ],
+    "outcomes": [
+     "Reading “in element order” sends m/b[0] before m/a[1].",
+     "A14 rule 2 sends m/a[1] before m/b[0] because node path is compared before element indexes."
+    ],
+    "observer": "The two services and the trace reader observe the opposite resend order."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "nested mapped-node records with no element",
+   "kind": "addressing_contradiction",
+   "text": "A mapped node's trace is its elements' records; it has a record of its own, without `map_index`, only when it ran no element: over an empty list (A13 rule 6), over lists of unequal length (A13 rule 10), or when it was skipped or `upstream_failed` before any element.",
+   "question": "When this record is created inside an enclosing mapped-flow element, must it retain the enclosing element indexes, and how is the absence of an index for its own mapped level represented conceptually?",
+   "options": [
+    "Retain every enclosing element index and mark the node's own mapped level as having no element.",
+    "Retain only enclosing element indexes and omit the node's own level from the address.",
+    "Omit `map_index` entirely, making records from different enclosing elements indistinguishable unless another identity fact is added."
+   ],
+   "default_guess": "Retain every enclosing element index and represent the missing index at the node's own level explicitly; this agrees with A14's ordering of an element without an index before index 0.",
+   "witness": {
+    "initial": "An outer mapped flow has elements 0 and 1; in each element, the same inner mapped node receives an empty list.",
+    "events": [
+     "The inner mapped node concludes once in outer element 0 without running an inner element.",
+     "It concludes again in outer element 1 without running an inner element."
+    ],
+    "outcomes": [
+     "Keeping the outer indexes produces two addresses distinguished by outer indexes 0 and 1.",
+     "Reading “without `map_index`” literally produces two records with the same run, node path and no element address."
+    ],
+    "observer": "Trace inspection, capture, and attempt-number assignment cannot distinguish the two records under the literal reading."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "node and element address contract",
+   "kind": "later_layer_choice",
+   "text": "`node_id`, `map_index` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;",
+   "question": "What exact contract representation carries a segmented node path and the ordered, possibly missing, index at each mapped level without collisions?",
+   "decision_owner": "6",
+   "options": [
+    "Represent the path as an array of node-id segments and mapped levels as an aligned array of nullable indexes.",
+    "Represent each path segment together with its optional element index as a structured array.",
+    "Use escaped strings for paths plus a separate index array, with a canonical escaping rule."
+   ],
+   "consequences": [
+    "Structured arrays avoid collisions between a literal node id containing a separator and a nested path, but change the apparent scalar shape of `node_id` and `map_index`.",
+    "Segment-and-index records preserve alignment and missing levels directly, but require a new compound address type.",
+    "Escaped strings preserve scalar-looking fields but require canonical escaping, parsing, and ordering rules."
+   ],
+   "requirement": "then the element indexes outermost first, an element without an index at a level before index 0 there;",
+   "default_guess": "Use a structured sequence of path segments with an optional index per mapped level; do not flatten paths with an unescaped delimiter.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A13 invariant A26-6\",\"kind\":\"invariant_without_required_test\",\"text\":\"A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)\",\"question\":\"Which A13 Required tests item must name A26-6, and what nested-flow and mapped-element ordering must it show?\",\"options\":[\"Add A26-6 to an A13 Required tests item that demonstrates nested node-path ordering and element ordering.\",\"Add a new A13 Required tests item specifically for A26-6.\"],\"default_guess\":\"Add a new A13 Required tests item covering nested paths and mapped elements, with a witness check.\"},{\"subject\":\"A26-6 mapped-flow scheduling\",\"kind\":\"contradictory_order\",\"text\":\"A26-6: next_node = min(node_path, ready_nodes)   (code point per node id, prefix first)\",\"question\":\"When nodes in several elements of a mapped flow are runnable, is selection element-major as rule 8 requires, or globally node-path-major as A26-6 states; and what key breaks the tie between equal node paths in different elements?\",\"options\":[\"Element-major: finish every runnable node of the lowest element index before considering the next element, ordering nodes by path within that element.\",\"Node-path-major: compare node paths across all elements, with element indexes as a tie-breaker.\",\"Treat nodes of later elements as not ready until all runnable work in earlier elements is exhausted, and state this readiness restriction in the invariant.\"],\"default_guess\":\"Use element-major scheduling and revise A26-6 to restrict ready_nodes to the currently selected element, because rule 8 and Required test 6 explicitly require all runnable nodes of element 0 before element 1.\",\"witness\":{\"initial\":\"Mapped flow node m has elements 0 and 1; independent inner nodes a and b have all inputs for both elements.\",\"events\":[\"The run selects m.\",\"Both m/a and m/b could run for both elements.\"],\"outcomes\":[\"Rule 8 yields m/a[0], m/b[0], m/a[1], m/b[1].\",\"A global reading of A26-6 yields the m/a executions before the m/b executions, while equal node paths across elements have no stated tie-breaker.\"],\"observer\":\"A trace reader sees a different NodeExecution order.\"}},{\"subject\":\"A26 Required test 6 resume order\",\"kind\":\"ambiguous_required_result\",\"text\":\"two of its elements waiting on `service_unreachable` are sent again by a resume in element order (A14 rule 2).\",\"question\":\"Must resume be element-major even when the elements wait at different inner node paths, or does A14 rule 2 remain node-path-major and this test concern two elements waiting at the same inner node?\",\"options\":[\"Limit the test to the same inner node in both elements; A14 remains node-path-major and then element-index-major.\",\"Make every resume of a mapped flow element-major, changing A14 rule 2.\",\"State explicitly that different inner paths remain ordered by node path, while equal paths are ordered by element indexes.\"],\"default_guess\":\"Limit the assertion to the same inner node and explicitly preserve A14's node-path-first order.\",\"witness\":{\"initial\":\"Element 0 of mapped flow m waits at inner node b; element 1 waits at inner node a, both for `service_unreachable`.\",\"events\":[\"An owner resumes the run.\"],\"outcomes\":[\"Reading “in element order” sends m/b[0] before m/a[1].\",\"A14 rule 2 sends m/a[1] before m/b[0] because node path is compared before element indexes.\"],\"observer\":\"The two services and the trace reader observe the opposite resend order.\"}},{\"subject\":\"nested mapped-node records with no element\",\"kind\":\"addressing_contradiction\",\"text\":\"A mapped node's trace is its elements' records; it has a record of its own, without `map_index`, only when it ran no element: over an empty list (A13 rule 6), over lists of unequal length (A13 rule 10), or when it was skipped or `upstream_failed` before any element.\",\"question\":\"When this record is created inside an enclosing mapped-flow element, must it retain the enclosing element indexes, and how is the absence of an index for its own mapped level represented conceptually?\",\"options\":[\"Retain every enclosing element index and mark the node's own mapped level as having no element.\",\"Retain only enclosing element indexes and omit the node's own level from the address.\",\"Omit `map_index` entirely, making records from different enclosing elements indistinguishable unless another identity fact is added.\"],\"default_guess\":\"Retain every enclosing element index and represent the missing index at the node's own level explicitly; this agrees with A14's ordering of an element without an index before index 0.\",\"witness\":{\"initial\":\"An outer mapped flow has elements 0 and 1; in each element, the same inner mapped node receives an empty list.\",\"events\":[\"The inner mapped node concludes once in outer element 0 without running an inner element.\",\"It concludes again in outer element 1 without running an inner element.\"],\"outcomes\":[\"Keeping the outer indexes produces two addresses distinguished by outer indexes 0 and 1.\",\"Reading “without `map_index`” literally produces two records with the same run, node path and no element address.\"],\"observer\":\"Trace inspection, capture, and attempt-number assignment cannot distinguish the two records under the literal reading.\"}},{\"subject\":\"node and element address contract\",\"kind\":\"later_layer_choice\",\"text\":\"`node_id`, `map_index` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;\",\"question\":\"What exact contract representation carries a segmented node path and the ordered, possibly missing, index at each mapped level without collisions?\",\"decision_owner\":\"6\",\"options\":[\"Represent the path as an array of node-id segments and mapped levels as an aligned array of nullable indexes.\",\"Represent each path segment together with its optional element index as a structured array.\",\"Use escaped strings for paths plus a separate index array, with a canonical escaping rule.\"],\"consequences\":[\"Structured arrays avoid collisions between a literal node id containing a separator and a nested path, but change the apparent scalar shape of `node_id` and `map_index`.\",\"Segment-and-index records preserve alignment and missing levels directly, but require a new compound address type.\",\"Escaped strings preserve scalar-looking fields but require canonical escaping, parsing, and ordering rules.\"],\"requirement\":\"then the element indexes outermost first, an element without an index at a level before index 0 there;\",\"default_guess\":\"Use a structured sequence of path segments with an optional index per mapped level; do not flatten paths with an unescaped delimiter.\"}]}",
+ "set_aside": []
+}
