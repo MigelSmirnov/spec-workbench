@@ -16,7 +16,8 @@ edges into one input, of flow outputs under guards, and of proving again later.
    the order named; the first check that fails is the result, with its phase, its
    node or edge and its reason:
    1. nodes, by `node_id`: a function node names an existing contract version; an
-      operation node names a binding in status `accepted`;
+      operation node names a binding in status `accepted`; a flow node names a
+      flow version the kernel holds and that version is proven (A26);
    2. constants, by (`to_node`, `to_port`): the port exists and is an input port
       of a node — never a flow output — of `value` carriage, the constant's
       declared schema is the port's stored schema (M21) — its value already
@@ -32,11 +33,12 @@ edges into one input, of flow outputs under guards, and of proving again later.
       edge's source node, which is not mapped, its schema is a closed set, the
       guard value is a member;
    5. cardinality and maps, by the edge order: a `one` output feeds a `one`
-      input; a `many` output feeds a `many` input, or a `one` input that is its
-      node's `map_over` port; a `one` output never feeds a `many` input. Every
-      output of a mapped node is `many` for its consumers. A node with
-      `map_over` has exactly one input fed that way and no `many` output: a
-      mapped list is never a list of lists;
+      input; a `many` output feeds a `many` input, or a `one` input that is one of its
+      node's `map_over` ports; a `one` output never feeds a `many` input. Every
+      output of a mapped node is `many` for its consumers. Every `map_over` port
+      of a node is one of its `one` input ports and is fed that way, no other
+      input is, and the node has no `many` output: a mapped list is never a list
+      of lists (K-20; A26 rule 4 for a mapped flow node);
    6. fan-in, by (`to_node`, `to_port`): every input port of every node, and every
       flow output, has at least one source; a port with a constant has no other
       constant and no edge; and no two edges that can both deliver (rule 3) end at
@@ -71,7 +73,8 @@ edges into one input, of flow outputs under guards, and of proving again later.
 4. A flow output that a guard can leave unproduced is allowed. Such an output is
    reported by the run as `skipped_by_guard` instead of a value (A13).
 5. `highest_effect_class` is the highest effect class among the version's
-   operation nodes in the order of M10, and `read` when it has none.
+   operation nodes, those inside its flow nodes included (A26), in the order of
+   M10, and `read` when it has none.
 6. A proof is computed on demand and not stored (M17). The same flow version gives
    the same result as long as the bindings it names keep their status — the
    proof reads no manifest; a changed manifest entry stops a send (A08 rule 6),

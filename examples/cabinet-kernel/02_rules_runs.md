@@ -86,11 +86,12 @@ worker.
    validated against the source port when it is produced and against
    the target port before it enters a node; a violation concludes the producing
    node, or the receiving node, `contract_violation`, and the value is not
-   delivered. A list delivered to a node's `map_over` port fits that port when
-   every element fits it — an empty list always does — and each element enters
-   the node as that port's value, validated against it as it enters, so a
-   misfit concludes only that element; the list is never judged as one value
-   of the port. A receiving node concluded `contract_violation` did not run
+   delivered. A list delivered to one of a node's `map_over` ports fits that
+   port when every element fits it — an empty list always does — and each
+   element enters the node as that port's value, validated against it as it
+   enters, so a misfit concludes only that element; the list is never judged as
+   one value of the port. A node mapped over several ports takes, as its n-th
+   element, the n-th element of each of their lists (K-20). A receiving node concluded `contract_violation` did not run
    (its record, A15 rule 2). An element that does not succeed delivers
    nothing: no record names an output of it, and nothing it produced — a value
    or a file — is read again (A15 rule 3).
@@ -114,7 +115,8 @@ worker.
    order, each list of the highest class among its elements (A07); any failed
    element makes it failed for its dependants. Mapping over a delivered list
    gives each element the list's class. A mapped node over an empty list whose
-   other inputs fit (rule 3) executes nothing, asks nothing and sends nothing,
+   other inputs fit (rule 3) — over several ports, when every one of their
+   lists is empty — executes nothing, asks nothing and sends nothing,
    and concludes succeeded: every output is an empty list, of the highest class
    among the node's inputs — the list it mapped over and every other input —,
    so no class is lowered (A07); its one record is A15 rule 1's. A value
@@ -166,6 +168,13 @@ worker.
    succeed never makes an edge disabled. A `skipped_by_guard` source remains a
    separate fact used by rule 4 and rule 7; its outgoing edge is still
    `undecided`.
+10. A node mapped over several ports whose delivered lists are not all of one
+    length is refused when it is selected (K-20): it executes, asks and sends
+    nothing and concludes `contract_violation` with one record without
+    `map_index` (A15 rule 1), whose `failure_detail` names each `map_over` port
+    with its list's length, in port name order; it is failed for its
+    dependants (rule 5). Lists of one length, empty or not, are never refused
+    for their lengths.
 
 ### Formal invariants
 
@@ -197,6 +206,11 @@ A13-9: fits(list, map_over_port) <-> for_all element IN list: fits(element, map_
 A13-10: mapped_over(empty_list) AND other_inputs_fit
         -> executes_nothing AND concluded_succeeded
            AND for_all output: value(output) = [] AND class(output) = max(class(node_inputs))
+
+A13-11: mapped_over(ports) AND NOT all_equal(length(list(p)) for p IN ports)
+        -> executes_nothing AND concluded(contract_violation) AND one_record_without_map_index
+
+A13-12: element(n) = (list(p)[n] for p IN map_over_ports)
 ```
 
 ### Required tests
