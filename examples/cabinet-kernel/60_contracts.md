@@ -2119,6 +2119,53 @@ why.
       `RunnerWireOutput` and its four output variants. The imports of both
       runner scopes are decided again (`65_imports.json`).
 
+## Decisions closed for processes, labels and flow nodes (2026-12-09)
+
+K-18 to K-21 (A24–A26, K-20) reach State 6 with the contract forms States 1
+and 5 carried here.
+
+60. **A node inside a flow node is addressed by its enclosing levels.** Every
+    record and value that names a node of a run keeps its own `node_id` and
+    `map_index` — the node's own level — and adds `enclosing`, the flow nodes
+    above it outermost first, each an `EnclosingLevel` of its `node_id` and
+    the element index of that level, `None` when it is not mapped. A record
+    of a flow version — a StandingGrant, a pinned implementation, a proof
+    failure — adds `enclosing_nodes`, the node ids alone. Both are empty
+    outside any flow node, so records of flows without flow nodes keep their
+    fields and values and an old record reads as a new one with no
+    enclosing level (State 1, Status). Order by node path compares
+    `enclosing` node ids and then `node_id` element by element, a prefix
+    first; element indexes follow in the same levels (A26 rule 7). The
+    alternative, one string path, needs a separator a node id may not hold,
+    which no State 2 rule refuses.
+61. **`map_over` is a tuple of port names**, empty for a node that is not
+    mapped, without repetition and in code-point order, so equal sets have
+    one canonical form for the version's identity (A01 rule 1, K-20). The
+    same holds for a ProcessStep's `flows` and `after` and for a
+    ProcessVersion's `steps`, ordered by `step_id` (M30, M31).
+62. **Labels cross as a tuple of texts in the request's order**, repetitions
+    kept, so `catalogue.set_labels` refuses a repetition (A25 rule 1); a
+    LabelSet holds them in code-point order. `page_flows`, `page_slots` and
+    `store.page_records` take `binding_key: str | None`, which `catalogue`
+    sets to the label: `store` binds a continuation token to the record type
+    and that key instead of the filter, so the id set is derived again for
+    each page (State 5, `flows.page_flows`).
+63. **`flows.read_flow` answers `FlowSummary`**: the Flow and its versions'
+    ids in store order, the last the version recorded last, which
+    `catalogue` lists for a flow with no active version (M12).
+64. **`runs.runs_of_flow` answers `FlowRunFacts` with `ended_position: int |
+    None`**, `None` exactly while the run has not ended; every run is
+    returned and no position is made up. Port digests are per port, a tuple
+    for a `many` port.
+65. **`run_graph.plan_run` takes `named_versions`**, every flow version a
+    flow node of the pinned graph names at any depth, read by `runs` through
+    `flows.read_flow_version`; `run_graph` reads no store (State 3).
+66. **A process state is a tuple of `StepState`** discriminated by `state`;
+    a waiting step names its `StepWaitKind` in A24 rule 6's order, with the
+    runs or flow versions that kind carries and the other tuple empty.
+    `flows.version_effect_class` is the one internal seam the proof and a
+    listing share (M12, A26 rule 11).
+
 ## Texts of earlier states changed by State 6
 
 - State 4 (2026-10-22, decision 45 completed): the reviewed flows
