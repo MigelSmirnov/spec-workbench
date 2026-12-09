@@ -168,7 +168,9 @@ def test_start_removes_exchange_leftovers(semantic_runtime):
     # leaves them as they are (A18 rule 4: nothing else is removed).
     beside_file = semantic_runtime.faults.place_entry("a23-beside.txt", b"beside\n")
     beside_directory = semantic_runtime.faults.place_entry("a23-beside-directory")
-    (beside_directory / "inner.txt").write_bytes(b"beside too\n")
+    # Private like every entry of the data directory (A18 rule 2), so the
+    # start's privacy check passes and only the exchange area is in question.
+    semantic_runtime.faults.place_entry("a23-beside-directory/inner.txt", b"beside too\n")
     assert beside_file.parent == area.parent == beside_directory.parent
     left_directory = area / "left-directory"
     left_directory.mkdir()

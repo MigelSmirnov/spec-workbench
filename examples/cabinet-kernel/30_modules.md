@@ -13,20 +13,20 @@ is the one mapping;
 
 | decision | primary owner | consumers |
 |---|---|---|
-| A01 | `canonical_values` | `store`, `functions`, `flows`, `runs`, `run_values`, `store_persistence` |
+| A01 | `canonical_values` | `store`, `functions`, `flows`, `runs`, `run_values`, `store_persistence`, `data_provider` |
 | A02 | `functions` | `canonical_values`, `data_provider` |
 | A03 | `sandbox` | `sandbox_runner`, `functions`, `runs`, `surface`, `data_provider` |
 | A04 | `functions` | `store`, `sandbox`, `canonical_values` |
 | A05 | `flows` | `canonical_values`, `bindings` |
 | A06 | `flows` | `surface` |
-| A07 | `surface` | `canonical_values`, `flows`, `runs`, `run_values`, `functions`, `effects` |
+| A07 | `surface` | `canonical_values`, `flows`, `runs`, `run_values`, `functions`, `effects`, `data_provider` |
 | A08 | `bindings` | `installation`, `service_invoker`, `effects`, `data_provider`, `canonical_values` |
 | A09 | `service_invoker` | `bindings`, `effects`, `installation`, `data_provider`, `surface` |
 | A10 | `effects` | `service_invoker`, `runs`, `surface` |
-| A11 | `effects` | `runs`, `run_graph`, `store` |
+| A11 | `effects` | `runs`, `run_graph`, `store`, `data_provider` |
 | A12 | `runs` | `functions`, `flows`, `canonical_values` |
 | A13 | `run_graph` | `runs`, `run_values`, `sandbox`, `effects`, `canonical_values`, `data_provider` |
-| A14 | `runs` | `run_graph`, `effects`, `store`, `surface` |
+| A14 | `runs` | `run_graph`, `effects`, `store`, `surface`, `data_provider` |
 | A15 | `runs` | `run_graph`, `run_values`, `store`, `functions`, `effects`, `surface`, `store_spool` |
 | A16 | `surface` | `installation`, `store`, `data_provider` |
 | A17 | `installation` | `service_invoker`, `sandbox` |
@@ -34,7 +34,7 @@ is the one mapping;
 | A19 | `clock` | `sandbox`, `service_invoker`, `functions`, `effects`, `runs`, `bindings`, `flows` |
 | A20 | `data_provider` | `canonical_values`, `functions`, `sandbox`, `sandbox_runner`, `service_invoker`, `store`, `runs`, `run_values`, `surface`, `installation`, `bindings`, `store_spool` |
 | A22 | `surface` | — |
-| A23 | `sandbox` | `store`, `surface` |
+| A23 | `sandbox` | `store`, `surface`, `data_provider` |
 
 The kernel is one process with one writer (K-17), so modules are not services:
 they are the parts of one program, and only the store module — `store` and its
@@ -71,9 +71,10 @@ line do not know each other.
 
 A module's `Knows` section bounds which modules it may know, by the order
 above; it declares no dependency edge and no symbol. The edges and the
-symbols on each are the imports closure (`65_imports.json`, projected into
-`imports.module_internal`), the one authoritative source by SPEC_STANDARD §7,
-which also says which types are imported structurally besides.
+symbols on each are `imports.module_internal`, the one authoritative source of
+a consumer's internal imports by SPEC_STANDARD §7, which also says which types
+are imported structurally besides; `65_imports.json` is only the workbench file
+it is projected from, not a second source.
 
 A21, the State 0–2 security review, has no runtime owner: it is an evidence
 record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
@@ -405,7 +406,18 @@ headers the kernel sets itself and the one of them an instance may set instead
 (A08 rule 5); the form of a `service_id` and the file name suffix of a service
 record (A08 rule 1); the name of the exchange area inside the data directory
 (A23); the keywords of the supported schema subset with the form each value must
-have, and the type names a `type` may give (A02 rule 1). Emitted as module constants (SPEC_STANDARD 15.3.1);
+have, and the type names a `type` may give (A02 rule 1); the magnitude up to which a
+JSON number without a fraction or exponent is held as an integer rather than a
+floating-point number, a bound on representation only: whether a spelling is
+accepted at all is A01's round-trip rule, not this bound (A01); the JSON-RPC
+version and the code of each JSON-RPC error kind the entrance answers (A16); the
+schema type names a query parameter may carry (A09); the
+bubblewrap namespace options, the exchange directory's mount point inside the
+sandbox, the runner's file name, the bound on what the parent reads from the
+runner's channel, the headroom of the runner's process limit and its exit status
+when it cannot set a limit (A03); which run statuses have ended (A14); the
+attempt status each owner resolution gives (A11); and the rank of each disclosure
+class, which orders them (A07 rule 1). Emitted as module constants (SPEC_STANDARD 15.3.1);
 nothing overrides them. Closed sets that are a model's — classes, statuses,
 HTTP methods — are `models` enumerations, and the field names of a manifest
 record are the fields of its model, not constants. What code reads about the
@@ -415,8 +427,8 @@ dependants (A13 rules 5 and 7), the status a run rests in for each wait reason
 (A13 rule 8), whether an HTTP method carries a body (A09 rule 2) — is a
 correspondence over that taxonomy (SPEC_STANDARD 15.2): a table here keyed by
 the enumeration, total over its members, whose cells name members. So are the
-record types `list_records` lists and the filter fields each may be listed by
-(A16 rule 6, the State 5 table of `list_records`): a table keyed by the record
+record types the kernel's record listing operation lists and the filter fields
+each may be listed by (A16 rule 6, the State 5 table of that operation): a table keyed by the record
 type and total over its members, and a relation between record types and filter
 fields. The rules that read these tables stay their owners': A13's are
 `run_graph`'s, A09's `service_invoker`'s, the refusal of an unlisted type or
@@ -428,8 +440,9 @@ field `surface`'s; this module holds only the values.
 
 ### Must not own
 
-A default for a value nobody chose, a value read from the environment or the
-configuration, or any check that uses a ceiling — each check belongs to the
+A default for a value nobody chose that no rule fixes (the class an absent or
+unknown instance class counts as is fixed by A09 rule 4, so it is owned above as
+a constant), a value read from the environment or the configuration, or any check that uses a ceiling — each check belongs to the
 module whose rule it is.
 
 ### Hides

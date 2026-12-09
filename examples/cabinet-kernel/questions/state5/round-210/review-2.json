@@ -1,0 +1,313 @@
+{
+ "open_points": [
+  {
+   "subject": "exchange-area layout",
+   "kind": "missing_decision",
+   "unit": "context",
+   "text": "the name of the exchange area inside the data directory (A23)",
+   "question": "Which carried layout is fixed for the exchange area and its per-execution directories?",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "default_guess": "Use a fixed private child named `exchange`, with randomly minted private children per execution.",
+   "witness": {
+    "initial": "The data directory has been opened and contains no exchange area yet.",
+    "events": [
+     "The store creates the exchange area.",
+     "The sandbox creates an execution directory in that area.",
+     "The kernel restarts and removes leftovers."
+    ],
+    "outcomes": [
+     "One implementation uses `<data_directory>/exchange/<random-id>`.",
+     "Another uses `<data_directory>/.exchange/<execution-id>`."
+    ],
+    "observer": "The owner diagnosing a failed cleanup or start, and any later implementation that must find the same area."
+   }
+  },
+  {
+   "subject": "new data-provider constants as public capabilities",
+   "kind": "incomplete_public_surface",
+   "unit": "context",
+   "text": "Emitted as module constants (SPEC_STANDARD 15.3.1); nothing overrides them.",
+   "question": "For each newly assigned value, which consumer may rely on data_provider supplying it—without yet choosing State 6 symbol names—given that none of the new values appears in the Candidate public capabilities list?",
+   "options": [
+    "Add semantic public capabilities for the integer-representation bound, JSON-RPC version and error codes, query schema types, manifest-record path prefix, sandbox launch and runner constants, ended-run-status set, and owner-resolution mapping.",
+    "Retract the claim that omitted values are emitted module constants and assign their mechanisms to their rule-owning modules.",
+    "Expose only a stated subset and explicitly keep the rest private to generation."
+   ],
+   "default_guess": "Add a semantic public capability for every value the Owns section says is emitted, while leaving exact constant names and types to State 6.",
+   "witness": {
+    "initial": "State 5 is generated from this module description.",
+    "events": [
+     "The data_provider API is generated from the Candidate public capabilities list.",
+     "A consumer is generated from the expanded Owns paragraph and needs one of the omitted values."
+    ],
+    "outcomes": [
+     "The consumer imports a data-provider constant that the provider API did not expose.",
+     "The consumer invents a local value or derives it independently, despite `nothing overrides them`."
+    ],
+    "observer": "Factory checks, and later the generated consumer at import or runtime."
+   }
+  },
+  {
+   "subject": "JSON integer versus floating-point representation",
+   "kind": "missing_product_choice",
+   "unit": "context",
+   "text": "the magnitude up to which a JSON number without a fraction or exponent is held as an integer rather than a floating-point number, a bound on representation only: whether a spelling is accepted at all is A01's round-trip rule, not this bound (A01)",
+   "question": "What is the exact classification rule or magnitude bound for decoding an accepted fractionless, exponentless JSON number as `int` rather than `float`?",
+   "decision_owner": "State 2",
+   "options": [
+    "Decode every accepted fractionless, exponentless number as an integer regardless of magnitude.",
+    "Use the exact-integer range of the selected floating-point representation as the threshold.",
+    "Choose another fixed inclusive magnitude bound and state its treatment at both boundaries."
+   ],
+   "consequences": [
+    "Always using integers preserves arbitrary accepted integral values but differs from parsers that coerce large numbers to floating point.",
+    "Using the floating-point exact range makes the runtime type depend on that fixed representation boundary.",
+    "Another bound becomes observable to sandbox code and must remain consistent across canonicalization, validation and execution."
+   ],
+   "requirement": "A `value` port carries the JSON value decoded to Python (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`);",
+   "default_guess": "Decode every accepted JSON number written without a fraction or exponent as Python `int`; use `float` only for accepted fractional or exponent forms.",
+   "witness": {
+    "initial": "A contract accepts a number and an admitted function returns whether its input is an `int` or a `float`.",
+    "events": [
+     "A caller starts a run with `1152921504606846976`.",
+     "The surface validates and canonicalizes the input.",
+     "The sandbox receives the decoded value."
+    ],
+    "outcomes": [
+     "A threshold at ±(2^53−1) supplies a `float`.",
+     "A lexical integral rule supplies an `int`."
+    ],
+    "observer": "The run caller through the function's output and trace."
+   }
+  },
+  {
+   "subject": "JSON-RPC protocol version",
+   "kind": "missing_product_choice",
+   "unit": "context",
+   "text": "the JSON-RPC version and the code of each JSON-RPC error kind the entrance answers (A16)",
+   "question": "Which JSON-RPC version must the MCP entrance emit and accept?",
+   "decision_owner": "State 2",
+   "options": [
+    "JSON-RPC 2.0 only.",
+    "Another explicitly named JSON-RPC version.",
+    "Accept more than one version while emitting one fixed version."
+   ],
+   "consequences": [
+    "A single fixed version gives clients one wire contract.",
+    "Another version changes request and response compatibility.",
+    "Multi-version acceptance adds boundary behavior and precedence that clients and tests must know."
+   ],
+   "requirement": "No already accepted requirement exists.",
+   "default_guess": "Use JSON-RPC 2.0 only.",
+   "witness": {
+    "initial": "An authenticated client can reach the MCP entrance.",
+    "events": [
+     "The client sends an otherwise valid request carrying a JSON-RPC version.",
+     "The entrance answers it."
+    ],
+    "outcomes": [
+     "The request is accepted and the answer carries `jsonrpc: \"2.0\"`.",
+     "The version is rejected or the answer carries another version."
+    ],
+    "observer": "The MCP client."
+   }
+  },
+  {
+   "subject": "JSON-RPC error-kind catalogue and codes",
+   "kind": "missing_product_choice",
+   "unit": "context",
+   "text": "the JSON-RPC version and the code of each JSON-RPC error kind the entrance answers (A16)",
+   "question": "What is the closed set of JSON-RPC error kinds, which numeric code corresponds to each, and which State 2 refusal or failure maps to each kind?",
+   "decision_owner": "State 2",
+   "options": [
+    "Use standard JSON-RPC codes where applicable and define fixed application codes for token, permission, refusal and internal errors.",
+    "Map all operation refusals to one application error code and distinguish them only in bounded reason data.",
+    "Define a separate fixed application code for every caller-actionable refusal class."
+   ],
+   "consequences": [
+    "Detailed codes let clients branch reliably but enlarge the stable protocol surface.",
+    "One application code simplifies the surface but forces clients to inspect structured reason data.",
+    "A mixed mapping requires explicit precedence when several boundary checks fail."
+   ],
+   "requirement": "A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace.",
+   "default_guess": "Use standard JSON-RPC parse, invalid-request, method-not-found, invalid-params and internal-error codes, plus the minimum fixed application codes needed to distinguish authentication, permission and operation refusal."
+  },
+  {
+   "subject": "manifest record path prefix",
+   "kind": "incompatible_or_undefined_guarantee",
+   "unit": "context",
+   "text": "the path prefix that makes a service record's git object relative to `manifest_location` (A08 rule 1)",
+   "question": "What does `git object` mean here, and must this prefix be empty or removed so that record lookup remains exactly `<manifest_location>/<service_id>.json` with no other path searched?",
+   "decision_owner": "State 2",
+   "options": [
+    "Remove the prefix constant; the record is directly below `manifest_location` as A08 requires.",
+    "Define the prefix as the empty string.",
+    "Amend A08 to choose a non-empty fixed subpath and replace its existing exact-path guarantee."
+   ],
+   "consequences": [
+    "Removing it or fixing it empty preserves the accepted lookup path.",
+    "A non-empty prefix changes filesystem and repository compatibility and contradicts the current no-other-path rule unless A08 is amended."
+   ],
+   "requirement": "The kernel reads a service's record only from `<manifest_location>/<service_id>.json` at the configured `manifest_revision` (M28), and only when the file's `service` field equals `service_id`. No other path, revision or name is searched.",
+   "default_guess": "Remove the prefix constant and use the exact A08 path.",
+   "witness": {
+    "initial": "`manifest_location` is `/manifest`, and only `/manifest/orders.json` exists at the configured revision.",
+    "events": [
+     "An agent proposes a binding for service `orders`.",
+     "The bindings module asks for the service record."
+    ],
+    "outcomes": [
+     "The accepted A08 path finds `/manifest/orders.json`.",
+     "A non-empty prefix searches `/manifest/<prefix>/orders.json` and refuses the proposal as an absent record."
+    ],
+    "observer": "The proposing agent."
+   }
+  },
+  {
+   "subject": "sandbox exchange-directory mount point",
+   "kind": "later_layer_choice",
+   "unit": "context",
+   "text": "the exchange directory's mount point inside the sandbox",
+   "question": "Which fixed in-sandbox mount point should generation choose?",
+   "decision_owner": "generation",
+   "options": [
+    "Use a short fixed absolute path dedicated to the exchange directory.",
+    "Use a fixed path below a private sandbox work directory.",
+    "Pass a generated mount point consistently to both launcher and runner."
+   ],
+   "consequences": [
+    "A fixed path simplifies launcher-runner agreement and becomes an internal compatibility value.",
+    "A nested work-directory path permits related runtime files but expands the mounted namespace.",
+    "A generated path requires an additional trusted handoff and more failure handling."
+   ],
+   "requirement": "No host directory is mounted except the read-only runtime and that exchange directory.",
+   "default_guess": "Use one fixed absolute path dedicated solely to the exchange directory."
+  },
+  {
+   "subject": "sandbox runner file name",
+   "kind": "later_layer_choice",
+   "unit": "context",
+   "text": "the runner's file name",
+   "question": "What runner file name should generation use consistently when constructing and launching the sandbox runtime?",
+   "decision_owner": "generation",
+   "options": [
+    "Use one fixed private filename in the read-only runtime.",
+    "Use a module-style filename derived from the runner package.",
+    "Generate a release-specific filename and publish it through data_provider."
+   ],
+   "consequences": [
+    "A fixed private filename is simple but becomes an internal release convention.",
+    "A package-derived name couples the launcher to packaging layout.",
+    "A release-specific name avoids accidental clashes but adds coordination between generated modules."
+   ],
+   "requirement": "The runtime is one Python interpreter with its standard library and nothing else, fixed by the kernel release (State 0 questions 4 and 17: photo processing is the agent's own work outside the kernel), started with a fixed hash seed (`PYTHONHASHSEED=0`) so that set and dict ordering repeats.",
+   "default_guess": "Use one fixed private filename in the release's read-only runtime."
+  },
+  {
+   "subject": "runner-channel read bound",
+   "kind": "missing_constraint",
+   "unit": "context",
+   "text": "the bound on what the parent reads from the runner's channel",
+   "question": "What exact byte bound applies to the parent-side runner channel, what content counts toward it, and what execution outcome results when the bound is exceeded?",
+   "decision_owner": "State 2",
+   "options": [
+    "Use one new release ceiling for the entire channel and classify overflow as `resource_exhausted`.",
+    "Bound each framed message separately and classify malformed or excessive framing as `crashed`.",
+    "Reuse an existing output or diagnostic ceiling, explicitly defining which one and its precedence."
+   ],
+   "consequences": [
+    "A whole-channel ceiling directly limits memory but needs a defined outcome and precedence.",
+    "Per-message bounds require a framing contract and still need a total-message limit or count.",
+    "Reusing an existing ceiling avoids a new constant but may conflate user output with trusted runner diagnostics."
+   ],
+   "requirement": "Over a ceiling is always a refusal or a failure, never a truncation — for code, values, files, requests, responses and outputs.",
+   "default_guess": "Add a fixed release ceiling for total channel bytes; overflow is `resource_exhausted`, after timeout precedence and before interpreting any partial result.",
+   "witness": {
+    "initial": "Sandbox code emits output near its limit and triggers many trapped operations whose hits are written to the runner channel.",
+    "events": [
+     "The runner sends diagnostics and its result to the parent.",
+     "The channel exceeds one plausible implementation bound but not another."
+    ],
+    "outcomes": [
+     "The parent stops reading and records `resource_exhausted`.",
+     "The parent accepts the execution or records `crashed` because no overflow outcome was fixed."
+    ],
+    "observer": "The run or trial caller through the recorded execution outcome."
+   }
+  },
+  {
+   "subject": "sandbox process-limit headroom",
+   "kind": "later_layer_choice",
+   "unit": "context",
+   "text": "the headroom of the runner's process limit",
+   "question": "How much additional process allowance should generation reserve for trusted sandbox machinery beyond the contract's `process_count`, and which processes consume it?",
+   "decision_owner": "generation",
+   "options": [
+    "Reserve a fixed additive allowance for the runner and required supervisors.",
+    "Count all processes, including the runner, directly within `process_count`.",
+    "Use a fixed multiplicative or platform-derived allowance."
+   ],
+   "consequences": [
+    "An additive allowance keeps the authored bound focused on user-created processes but must be small and fixed.",
+    "Counting the runner reduces the processes available to user code and may make low valid bounds unusable.",
+    "A multiplicative or derived allowance is harder to audit and can weaken the intended bound."
+   ],
+   "requirement": "ResourceBounds M04 are enforced with `setrlimit` (address space, each scratch file's size, processes), set inside the environment before the code loads and beyond the code's power to raise, and with the parent's own wall deadline and output count;",
+   "default_guess": "Reserve the minimum fixed additive allowance required for the trusted runner, while limiting user-created processes to the declared `process_count`."
+  },
+  {
+   "subject": "runner exit status for limit-setup failure",
+   "kind": "later_layer_choice",
+   "unit": "context",
+   "text": "its exit status when it cannot set a limit (A03)",
+   "question": "Which reserved runner exit status should generation use to report that a required limit could not be set, and how is it kept distinct from user-code exits?",
+   "decision_owner": "generation",
+   "options": [
+    "Reserve one fixed nonzero exit status outside the runner's other internal statuses.",
+    "Use a structured runner-channel result and treat the process status only as abnormal termination.",
+    "Reserve a small range of internal exit statuses for setup failures."
+   ],
+   "consequences": [
+    "One reserved status is simple but requires collision-proof interpretation.",
+    "A structured result distinguishes causes but may be unavailable when setup fails before the channel is ready.",
+    "A range supports diagnosis but enlarges the hidden runner protocol."
+   ],
+   "requirement": "A limit that cannot be set means the code is not loaded and the execution is `crashed`.",
+   "default_guess": "Reserve one fixed nonzero internal exit status that the parent maps to `crashed`; user-code exit statuses are never interpreted as that setup result."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"exchange-area layout\",\"kind\":\"missing_decision\",\"unit\":\"context\",\"text\":\"the name of the exchange area inside the data directory (A23)\",\"question\":\"Which carried layout is fixed for the exchange area and its per-execution directories?\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"default_guess\":\"Use a fixed private child named `exchange`, with randomly minted private children per execution.\",\"witness\":{\"initial\":\"The data directory has been opened and contains no exchange area yet.\",\"events\":[\"The store creates the exchange area.\",\"The sandbox creates an execution directory in that area.\",\"The kernel restarts and removes leftovers.\"],\"outcomes\":[\"One implementation uses `<data_directory>/exchange/<random-id>`.\",\"Another uses `<data_directory>/.exchange/<execution-id>`.\"],\"observer\":\"The owner diagnosing a failed cleanup or start, and any later implementation that must find the same area.\"}},{\"subject\":\"store-to-sandbox exchange-area handoff\",\"kind\":\"missing_boundary_obligation\",\"unit\":\"context\",\"text\":\"`store` fixes the area's place in the data directory, makes the area when it opens the directory and checks the area itself as it checks every entry there (A18 rule 2), and names its path when it opens the store\",\"question\":\"What public store result supplies the checked exchange-area location, who passes or receives it, and how is a failure to create or check that area reported so sandbox cleanup and the probe cannot run with a guessed path?\",\"options\":[\"Opening the store returns the checked exchange-area path as part of its result, and startup passes it to sandbox initialization.\",\"A dedicated store capability returns the checked path after opening, and sandbox initialization requires it.\",\"Sandbox derives the path from the data directory and the data-provider child-name constant after store opening.\"],\"default_guess\":\"Opening the store returns the checked absolute exchange-area path, and startup passes that path to sandbox initialization; any creation or validation failure fails startup before sandbox cleanup or probing.\",\"witness\":{\"initial\":\"The configured data directory is valid, but its intended exchange-area entry is unusable.\",\"events\":[\"Startup opens the data directory through `store`.\",\"Startup initializes `sandbox` and asks it to remove exchange-area leftovers.\"],\"outcomes\":[\"The store-open failure prevents sandbox initialization and names the unusable entry.\",\"Sandbox independently derives a path and either touches a different entry or reports a different failure.\"],\"observer\":\"The owner starting the kernel.\"}},{\"subject\":\"new data-provider constants as public capabilities\",\"kind\":\"incomplete_public_surface\",\"unit\":\"context\",\"text\":\"Emitted as module constants (SPEC_STANDARD 15.3.1); nothing overrides them.\",\"question\":\"For each newly assigned value, which consumer may rely on data_provider supplying it—without yet choosing State 6 symbol names—given that none of the new values appears in the Candidate public capabilities list?\",\"options\":[\"Add semantic public capabilities for the integer-representation bound, JSON-RPC version and error codes, query schema types, manifest-record path prefix, sandbox launch and runner constants, ended-run-status set, and owner-resolution mapping.\",\"Retract the claim that omitted values are emitted module constants and assign their mechanisms to their rule-owning modules.\",\"Expose only a stated subset and explicitly keep the rest private to generation.\"],\"default_guess\":\"Add a semantic public capability for every value the Owns section says is emitted, while leaving exact constant names and types to State 6.\",\"witness\":{\"initial\":\"State 5 is generated from this module description.\",\"events\":[\"The data_provider API is generated from the Candidate public capabilities list.\",\"A consumer is generated from the expanded Owns paragraph and needs one of the omitted values.\"],\"outcomes\":[\"The consumer imports a data-provider constant that the provider API did not expose.\",\"The consumer invents a local value or derives it independently, despite `nothing overrides them`.\"],\"observer\":\"Factory checks, and later the generated consumer at import or runtime.\"}},{\"subject\":\"JSON integer versus floating-point representation\",\"kind\":\"missing_product_choice\",\"unit\":\"context\",\"text\":\"the magnitude up to which a JSON number without a fraction or exponent is held as an integer rather than a floating-point number, a bound on representation only: whether a spelling is accepted at all is A01's round-trip rule, not this bound (A01)\",\"question\":\"What is the exact classification rule or magnitude bound for decoding an accepted fractionless, exponentless JSON number as `int` rather than `float`?\",\"decision_owner\":\"State 2\",\"options\":[\"Decode every accepted fractionless, exponentless number as an integer regardless of magnitude.\",\"Use the exact-integer range of the selected floating-point representation as the threshold.\",\"Choose another fixed inclusive magnitude bound and state its treatment at both boundaries.\"],\"consequences\":[\"Always using integers preserves arbitrary accepted integral values but differs from parsers that coerce large numbers to floating point.\",\"Using the floating-point exact range makes the runtime type depend on that fixed representation boundary.\",\"Another bound becomes observable to sandbox code and must remain consistent across canonicalization, validation and execution.\"],\"requirement\":\"A `value` port carries the JSON value decoded to Python (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`);\",\"default_guess\":\"Decode every accepted JSON number written without a fraction or exponent as Python `int`; use `float` only for accepted fractional or exponent forms.\",\"witness\":{\"initial\":\"A contract accepts a number and an admitted function returns whether its input is an `int` or a `float`.\",\"events\":[\"A caller starts a run with `1152921504606846976`.\",\"The surface validates and canonicalizes the input.\",\"The sandbox receives the decoded value.\"],\"outcomes\":[\"A threshold at ±(2^53−1) supplies a `float`.\",\"A lexical integral rule supplies an `int`.\"],\"observer\":\"The run caller through the function's output and trace.\"}},{\"subject\":\"JSON-RPC protocol version\",\"kind\":\"missing_product_choice\",\"unit\":\"context\",\"text\":\"the JSON-RPC version and the code of each JSON-RPC error kind the entrance answers (A16)\",\"question\":\"Which JSON-RPC version must the MCP entrance emit and accept?\",\"decision_owner\":\"State 2\",\"options\":[\"JSON-RPC 2.0 only.\",\"Another explicitly named JSON-RPC version.\",\"Accept more than one version while emitting one fixed version.\"],\"consequences\":[\"A single fixed version gives clients one wire contract.\",\"Another version changes request and response compatibility.\",\"Multi-version acceptance adds boundary behavior and precedence that clients and tests must know.\"],\"requirement\":\"No already accepted requirement exists.\",\"default_guess\":\"Use JSON-RPC 2.0 only.\",\"witness\":{\"initial\":\"An authenticated client can reach the MCP entrance.\",\"events\":[\"The client sends an otherwise valid request carrying a JSON-RPC version.\",\"The entrance answers it.\"],\"outcomes\":[\"The request is accepted and the answer carries `jsonrpc: \\\"2.0\\\"`.\",\"The version is rejected or the answer carries another version.\"],\"observer\":\"The MCP client.\"}},{\"subject\":\"JSON-RPC error-kind catalogue and codes\",\"kind\":\"missing_product_choice\",\"unit\":\"context\",\"text\":\"the JSON-RPC version and the code of each JSON-RPC error kind the entrance answers (A16)\",\"question\":\"What is the closed set of JSON-RPC error kinds, which numeric code corresponds to each, and which State 2 refusal or failure maps to each kind?\",\"decision_owner\":\"State 2\",\"options\":[\"Use standard JSON-RPC codes where applicable and define fixed application codes for token, permission, refusal and internal errors.\",\"Map all operation refusals to one application error code and distinguish them only in bounded reason data.\",\"Define a separate fixed application code for every caller-actionable refusal class.\"],\"consequences\":[\"Detailed codes let clients branch reliably but enlarge the stable protocol surface.\",\"One application code simplifies the surface but forces clients to inspect structured reason data.\",\"A mixed mapping requires explicit precedence when several boundary checks fail.\"],\"requirement\":\"A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace.\",\"default_guess\":\"Use standard JSON-RPC parse, invalid-request, method-not-found, invalid-params and internal-error codes, plus the minimum fixed application codes needed to distinguish authentication, permission and operation refusal.\"},{\"subject\":\"manifest record path prefix\",\"kind\":\"incompatible_or_undefined_guarantee\",\"unit\":\"context\",\"text\":\"the path prefix that makes a service record's git object relative to `manifest_location` (A08 rule 1)\",\"question\":\"What does `git object` mean here, and must this prefix be empty or removed so that record lookup remains exactly `<manifest_location>/<service_id>.json` with no other path searched?\",\"decision_owner\":\"State 2\",\"options\":[\"Remove the prefix constant; the record is directly below `manifest_location` as A08 requires.\",\"Define the prefix as the empty string.\",\"Amend A08 to choose a non-empty fixed subpath and replace its existing exact-path guarantee.\"],\"consequences\":[\"Removing it or fixing it empty preserves the accepted lookup path.\",\"A non-empty prefix changes filesystem and repository compatibility and contradicts the current no-other-path rule unless A08 is amended.\"],\"requirement\":\"The kernel reads a service's record only from `<manifest_location>/<service_id>.json` at the configured `manifest_revision` (M28), and only when the file's `service` field equals `service_id`. No other path, revision or name is searched.\",\"default_guess\":\"Remove the prefix constant and use the exact A08 path.\",\"witness\":{\"initial\":\"`manifest_location` is `/manifest`, and only `/manifest/orders.json` exists at the configured revision.\",\"events\":[\"An agent proposes a binding for service `orders`.\",\"The bindings module asks for the service record.\"],\"outcomes\":[\"The accepted A08 path finds `/manifest/orders.json`.\",\"A non-empty prefix searches `/manifest/<prefix>/orders.json` and refuses the proposal as an absent record.\"],\"observer\":\"The proposing agent.\"}},{\"subject\":\"sandbox exchange-directory mount point\",\"kind\":\"later_layer_choice\",\"unit\":\"context\",\"text\":\"the exchange directory's mount point inside the sandbox\",\"question\":\"Which fixed in-sandbox mount point should generation choose?\",\"decision_owner\":\"generation\",\"options\":[\"Use a short fixed absolute path dedicated to the exchange directory.\",\"Use a fixed path below a private sandbox work directory.\",\"Pass a generated mount point consistently to both launcher and runner.\"],\"consequences\":[\"A fixed path simplifies launcher-runner agreement and becomes an internal compatibility value.\",\"A nested work-directory path permits related runtime files but expands the mounted namespace.\",\"A generated path requires an additional trusted handoff and more failure handling.\"],\"requirement\":\"No host directory is mounted except the read-only runtime and that exchange directory.\",\"default_guess\":\"Use one fixed absolute path dedicated solely to the exchange directory.\"},{\"subject\":\"sandbox runner file name\",\"kind\":\"later_layer_choice\",\"unit\":\"context\",\"text\":\"the runner's file name\",\"question\":\"What runner file name should generation use consistently when constructing and launching the sandbox runtime?\",\"decision_owner\":\"generation\",\"options\":[\"Use one fixed private filename in the read-only runtime.\",\"Use a module-style filename derived from the runner package.\",\"Generate a release-specific filename and publish it through data_provider.\"],\"consequences\":[\"A fixed private filename is simple but becomes an internal release convention.\",\"A package-derived name couples the launcher to packaging layout.\",\"A release-specific name avoids accidental clashes but adds coordination between generated modules.\"],\"requirement\":\"The runtime is one Python interpreter with its standard library and nothing else, fixed by the kernel release (State 0 questions 4 and 17: photo processing is the agent's own work outside the kernel), started with a fixed hash seed (`PYTHONHASHSEED=0`) so that set and dict ordering repeats.\",\"default_guess\":\"Use one fixed private filename in the release's read-only runtime.\"},{\"subject\":\"runner-channel read bound\",\"kind\":\"missing_constraint\",\"unit\":\"context\",\"text\":\"the bound on what the parent reads from the runner's channel\",\"question\":\"What exact byte bound applies to the parent-side runner channel, what content counts toward it, and what execution outcome results when the bound is exceeded?\",\"decision_owner\":\"State 2\",\"options\":[\"Use one new release ceiling for the entire channel and classify overflow as `resource_exhausted`.\",\"Bound each framed message separately and classify malformed or excessive framing as `crashed`.\",\"Reuse an existing output or diagnostic ceiling, explicitly defining which one and its precedence.\"],\"consequences\":[\"A whole-channel ceiling directly limits memory but needs a defined outcome and precedence.\",\"Per-message bounds require a framing contract and still need a total-message limit or count.\",\"Reusing an existing ceiling avoids a new constant but may conflate user output with trusted runner diagnostics.\"],\"requirement\":\"Over a ceiling is always a refusal or a failure, never a truncation — for code, values, files, requests, responses and outputs.\",\"default_guess\":\"Add a fixed release ceiling for total channel bytes; overflow is `resource_exhausted`, after timeout precedence and before interpreting any partial result.\",\"witness\":{\"initial\":\"Sandbox code emits output near its limit and triggers many trapped operations whose hits are written to the runner channel.\",\"events\":[\"The runner sends diagnostics and its result to the parent.\",\"The channel exceeds one plausible implementation bound but not another.\"],\"outcomes\":[\"The parent stops reading and records `resource_exhausted`.\",\"The parent accepts the execution or records `crashed` because no overflow outcome was fixed.\"],\"observer\":\"The run or trial caller through the recorded execution outcome.\"}},{\"subject\":\"sandbox process-limit headroom\",\"kind\":\"later_layer_choice\",\"unit\":\"context\",\"text\":\"the headroom of the runner's process limit\",\"question\":\"How much additional process allowance should generation reserve for trusted sandbox machinery beyond the contract's `process_count`, and which processes consume it?\",\"decision_owner\":\"generation\",\"options\":[\"Reserve a fixed additive allowance for the runner and required supervisors.\",\"Count all processes, including the runner, directly within `process_count`.\",\"Use a fixed multiplicative or platform-derived allowance.\"],\"consequences\":[\"An additive allowance keeps the authored bound focused on user-created processes but must be small and fixed.\",\"Counting the runner reduces the processes available to user code and may make low valid bounds unusable.\",\"A multiplicative or derived allowance is harder to audit and can weaken the intended bound.\"],\"requirement\":\"ResourceBounds M04 are enforced with `setrlimit` (address space, each scratch file's size, processes), set inside the environment before the code loads and beyond the code's power to raise, and with the parent's own wall deadline and output count;\",\"default_guess\":\"Reserve the minimum fixed additive allowance required for the trusted runner, while limiting user-created processes to the declared `process_count`.\"},{\"subject\":\"runner exit status for limit-setup failure\",\"kind\":\"later_layer_choice\",\"unit\":\"context\",\"text\":\"its exit status when it cannot set a limit (A03)\",\"question\":\"Which reserved runner exit status should generation use to report that a required limit could not be set, and how is it kept distinct from user-code exits?\",\"decision_owner\":\"generation\",\"options\":[\"Reserve one fixed nonzero exit status outside the runner's other internal statuses.\",\"Use a structured runner-channel result and treat the process status only as abnormal termination.\",\"Reserve a small range of internal exit statuses for setup failures.\"],\"consequences\":[\"One reserved status is simple but requires collision-proof interpretation.\",\"A structured result distinguishes causes but may be unavailable when setup fails before the channel is ready.\",\"A range supports diagnosis but enlarges the hidden runner protocol.\"],\"requirement\":\"A limit that cannot be set means the code is not loaded and the execution is `crashed`.\",\"default_guess\":\"Reserve one fixed nonzero internal exit status that the parent maps to `crashed`; user-code exit statuses are never interpreted as that setup result.\"}]}",
+ "set_aside": [
+  {
+   "subject": "store-to-sandbox exchange-area handoff",
+   "kind": "missing_boundary_obligation",
+   "unit": "context",
+   "text": "`store` fixes the area's place in the data directory, makes the area when it opens the directory and checks the area itself as it checks every entry there (A18 rule 2), and names its path when it opens the store",
+   "question": "What public store result supplies the checked exchange-area location, who passes or receives it, and how is a failure to create or check that area reported so sandbox cleanup and the probe cannot run with a guessed path?",
+   "options": [
+    "Opening the store returns the checked exchange-area path as part of its result, and startup passes it to sandbox initialization.",
+    "A dedicated store capability returns the checked path after opening, and sandbox initialization requires it.",
+    "Sandbox derives the path from the data directory and the data-provider child-name constant after store opening."
+   ],
+   "default_guess": "Opening the store returns the checked absolute exchange-area path, and startup passes that path to sandbox initialization; any creation or validation failure fails startup before sandbox cleanup or probing.",
+   "witness": {
+    "initial": "The configured data directory is valid, but its intended exchange-area entry is unusable.",
+    "events": [
+     "Startup opens the data directory through `store`.",
+     "Startup initializes `sandbox` and asks it to remove exchange-area leftovers."
+    ],
+    "outcomes": [
+     "The store-open failure prevents sandbox initialization and names the unusable entry.",
+     "Sandbox independently derives a path and either touches a different entry or reports a different failure."
+    ],
+    "observer": "The owner starting the kernel."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

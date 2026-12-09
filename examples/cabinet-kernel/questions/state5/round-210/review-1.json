@@ -1,0 +1,263 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "JSON integer-versus-float representation",
+   "kind": "missing_required_result",
+   "text": "the magnitude up to which a JSON number without a fraction or exponent is held as an integer rather than a floating-point number, a bound on representation only",
+   "question": "What exact magnitude boundary determines whether an accepted integral JSON spelling is delivered to Python code as `int` or `float`, including values exactly representable above 2^53−1?",
+   "options": [
+    "Use ±(2^53−1).",
+    "Use the full exactly representable integral range of the pinned floating-point implementation.",
+    "Decode every fractionless, exponentless accepted integer spelling as an arbitrary-precision Python `int`.",
+    "Choose another explicit inclusive boundary."
+   ],
+   "default_guess": "Decode every accepted fractionless, exponentless integer spelling as Python `int`; use `float` only for spellings with a fraction or exponent.",
+   "decision_owner": "State 2",
+   "consequences": [
+    "A 2^53-based cutoff changes the Python type of larger accepted integers and can lose distinctions on conversion to float.",
+    "An exact-representability cutoff preserves some larger integers but makes the type depend on floating-point representability.",
+    "Always using `int` preserves the lexical integer distinction and exact value but makes the announced magnitude constant unnecessary.",
+    "Another boundary becomes observable function-input behaviour and identity-adjacent compatibility."
+   ],
+   "requirement": "A `value` port carries the JSON value decoded to Python (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`);",
+   "witness": {
+    "initial": "A contract accepts an integer and a run supplies the accepted JSON spelling `1152921504606846976`.",
+    "events": [
+     "The sandbox passes the decoded input to an admitted function whose output reports whether the value is an `int` or a `float`.",
+     "One implementation applies a 2^53−1 cutoff; another preserves fractionless spellings as Python integers."
+    ],
+    "outcomes": [
+     "The function observes a `float`.",
+     "The function observes an `int`."
+    ],
+    "observer": "The run caller through the function output and trace"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "MCP JSON-RPC boundary",
+   "kind": "missing_boundary_behavior",
+   "text": "the JSON-RPC version and the code of each JSON-RPC error kind the entrance answers (A16)",
+   "question": "Which JSON-RPC version is returned, what are the complete error kinds, and which exact code is promised for each surface failure that callers may distinguish?",
+   "options": [
+    "Use JSON-RPC 2.0 standard codes only, mapping operation refusals into one server-error code with structured reasons.",
+    "Use JSON-RPC 2.0 standard protocol codes plus distinct application codes for caller-actionable refusal classes.",
+    "Return one application error code for all authenticated operation refusals and distinguish them only by bounded reasons."
+   ],
+   "default_guess": "Use JSON-RPC 2.0 protocol codes for parse, invalid-request, unknown-operation and invalid-parameters failures, plus distinct application codes only for refusal classes on which a caller must act differently.",
+   "consequences": [
+    "Standard-only codes maximize interoperability but may erase distinctions needed for caller action.",
+    "Distinct application codes preserve actionable differences but make the code catalogue a compatibility surface.",
+    "One application code simplifies the protocol but forces clients to interpret reasons or lose branching behaviour."
+   ],
+   "requirement": "A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace.",
+   "witness": {
+    "initial": "An authenticated client sends one malformed request and one well-formed request that is not permitted.",
+    "events": [
+     "One entrance maps both to a generic server error.",
+     "Another uses distinct invalid-request and not-permitted codes."
+    ],
+    "outcomes": [
+     "The client cannot reliably choose whether to repair the request or change credentials.",
+     "The client branches on the stable codes."
+    ],
+    "observer": "The MCP client"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "manifest service-record object path",
+   "kind": "ambiguous_constant",
+   "text": "the path prefix that makes a service record's git object relative to `manifest_location` (A08 rule 1)",
+   "question": "Must this prefix be empty so the object remains exactly `<manifest_location>/<service_id>.json`, or is an additional relative directory intended?",
+   "options": [
+    "The prefix is empty; the record is directly below `manifest_location`.",
+    "A fixed non-empty prefix such as `services/` is inserted.",
+    "The prefix is release-defined, with its exact value made part of the manifest-location contract."
+   ],
+   "default_guess": "Use an empty prefix, because A08 already fixes the exact record path directly under `manifest_location`.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "An empty prefix preserves the accepted lookup path.",
+    "A non-empty prefix changes which manifest object is authoritative and makes conforming existing layouts unreadable.",
+    "A release-defined prefix creates a new compatibility value that deployments must know."
+   ],
+   "requirement": "The kernel reads a service's record only from `<manifest_location>/<service_id>.json` at the configured `manifest_revision` (M28), and only when the file's `service` field equals `service_id`. No other path, revision or name is searched.",
+   "witness": {
+    "initial": "The configured revision contains `billing.json` directly at `manifest_location`, and no `services/billing.json`.",
+    "events": [
+     "A binding proposal names service `billing`.",
+     "One implementation uses an empty prefix; another inserts `services/`."
+    ],
+    "outcomes": [
+     "The record is read and the proposal continues.",
+     "The record is reported absent."
+    ],
+    "observer": "The binding proposer"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox launch layout constants",
+   "kind": "later_layer_choice",
+   "text": "the bubblewrap namespace options, the exchange directory's mount point inside the sandbox, the runner's file name",
+   "question": "Which exact namespace-option sequence, in-sandbox exchange mount point and runner filename will State 7 choose while preserving the accepted isolation and path-audit guarantees?",
+   "options": [
+    "Use fixed release-private names and a fixed ordered bubblewrap argument vector.",
+    "Derive private names from the execution identifier while keeping the same mounts and namespaces.",
+    "Let the sandbox launcher choose equivalent private names while exposing none outside the module."
+   ],
+   "default_guess": "Use fixed release-private names and a fixed ordered argument vector, with no user-controlled path component.",
+   "decision_owner": "State 7",
+   "consequences": [
+    "Fixed names simplify auditing and deterministic factory checks.",
+    "Derived names aid diagnosis but expose execution identifiers inside the sandbox and enlarge path handling.",
+    "Launcher-chosen names reduce API commitments but require behavioural rather than literal factory checks."
+   ],
+   "requirement": "Every function execution, in trial and in a run alike, runs in a fresh isolated environment created by the sandbox: Linux `bubblewrap` with new user, PID, IPC, UTS and network namespaces, no network interface but the namespace's own loopback — up, as bubblewrap leaves it in a new network namespace, and reaching nothing outside the execution, so K-02's \"no network\" holds;",
+   "witness": {
+    "initial": "State 7 must generate the sandbox command and audit-hook path policy.",
+    "events": [
+     "One author mounts the exchange directory at `/exchange` and loads `/runner.py`.",
+     "Another mounts it at `/work` and loads `/cabinet/runner.py`."
+    ],
+    "outcomes": [
+     "Audit checks and runner paths are generated around `/exchange`.",
+     "They are generated around `/work`; independently generated checks using the first layout reject valid accesses or permit the wrong path."
+    ],
+    "observer": "Factory checks and sandboxed function executions"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "runner-channel read bound and overflow semantics",
+   "kind": "later_layer_choice",
+   "text": "the bound on what the parent reads from the runner's channel",
+   "question": "What is bounded—bytes, messages or both—and what happens when the channel reaches the bound so that a recorded trap can never be lost or reclassified?",
+   "options": [
+    "Use a byte bound and reserve a fixed trap-status frame outside the diagnostic budget.",
+    "Use a bounded count of fixed-size protocol messages with trap status having priority.",
+    "Stop the execution as `sandbox_violation` on protocol overflow.",
+    "Use an unbounded drain, contrary to the stated bound."
+   ],
+   "default_guess": "Use a bounded framed channel with a reserved, fixed-size terminal status frame; overflow itself concludes `sandbox_violation`.",
+   "decision_owner": "State 7",
+   "consequences": [
+    "A reserved frame preserves trap classification while bounding memory.",
+    "Message-count bounds simplify parsing but require fixed maximum message sizes.",
+    "Treating overflow as a violation is safe but adds an observable classification that must be specified.",
+    "An unbounded drain violates the newly asserted bound and permits resource exhaustion."
+   ],
+   "requirement": "Each trap, before raising, writes its hit to the runner's channel to the parent, which user code cannot unsend; any recorded hit makes the execution `sandbox_violation` under the order of rule 5, even when the code catches it and returns a conforming output: `timeout` and `resource_exhausted` still come first.",
+   "witness": {
+    "initial": "Sandboxed code emits enough runner-channel diagnostics to reach the parent-read limit, then hits `time.time()`, catches the exception and returns valid output.",
+    "events": [
+     "One protocol discards messages after the byte limit, including the trap hit.",
+     "Another reserves delivery of the trap-status frame."
+    ],
+    "outcomes": [
+     "The execution can be reported successful or by another later condition.",
+     "The execution is reported `sandbox_violation` unless a higher-precedence outcome applies."
+    ],
+    "observer": "The run or trial caller"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox process-limit headroom",
+   "kind": "later_layer_choice",
+   "text": "the headroom of the runner's process limit",
+   "question": "How is launcher/runner process headroom separated from the contract's `process_count` so the caller-selected bound is enforced consistently?",
+   "options": [
+    "Set the environment limit to `process_count` plus a fixed release headroom for infrastructure processes.",
+    "Place infrastructure processes outside the limited cgroup or namespace and apply exactly `process_count` to user descendants.",
+    "Count the runner itself within `process_count`.",
+    "Use a different explicitly defined accounting rule."
+   ],
+   "default_guess": "Keep infrastructure outside the user-process allowance where possible; otherwise add a fixed, documented release headroom while separately enforcing at most `process_count` user processes.",
+   "decision_owner": "State 7",
+   "consequences": [
+    "Fixed headroom is simple but must match the exact process topology of the pinned release.",
+    "Separate accounting preserves the authored limit directly but needs a stronger containment mechanism.",
+    "Counting the runner consumes part or all of small author-selected limits and changes observable execution success.",
+    "Another rule requires matching factory tests to prevent off-by-one behaviour."
+   ],
+   "requirement": "ResourceBounds M04 are enforced with `setrlimit` (address space, each scratch file's size, processes), set inside the environment before the code loads and beyond the code's power to raise, and with the parent's own wall deadline and output count;",
+   "witness": {
+    "initial": "A contract sets `process_count` to 1 and its function creates one permitted child process.",
+    "events": [
+     "One launcher counts its runner inside the limit.",
+     "Another gives the runner fixed infrastructure headroom and counts the child against the authored allowance."
+    ],
+    "outcomes": [
+     "Creating the child hits the process limit and the execution is `resource_exhausted`.",
+     "The single child is allowed."
+    ],
+    "observer": "The function author through the trial or run outcome"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "failure to install a sandbox limit",
+   "kind": "later_layer_choice",
+   "text": "its exit status when it cannot set a limit (A03)",
+   "question": "Which exact runner exit status represents failure to install a limit, and how does the parent distinguish it from user-code crashes and other runner-start failures?",
+   "options": [
+    "Reserve one release constant exit status exclusively for limit-setup failure.",
+    "Send a framed setup-failure result over the runner channel and use a generic nonzero exit status.",
+    "Use only a generic nonzero status and classify every pre-load runner failure as `crashed` without a distinct internal cause."
+   ],
+   "default_guess": "Reserve a non-colliding exit status and corroborate it with a bounded framed setup result before any user code loads.",
+   "decision_owner": "State 7",
+   "consequences": [
+    "A reserved status gives deterministic parent classification but must not collide with signal-derived or ordinary exit statuses.",
+    "A framed result is more descriptive but depends on channel integrity during startup.",
+    "A generic status satisfies the public `crashed` outcome but makes diagnosis and factory verification less precise."
+   ],
+   "requirement": "A limit that cannot be set means the code is not loaded and the execution is `crashed`.",
+   "witness": {
+    "initial": "The host refuses one `setrlimit` call before the implementation module is loaded.",
+    "events": [
+     "One runner exits with a dedicated setup-failure status.",
+     "Another exits with the same generic status used for a module crash."
+    ],
+    "outcomes": [
+     "The parent deterministically proves that no user code loaded and records `crashed`.",
+     "The public outcome is still `crashed`, but diagnostics and factory checks cannot distinguish failed containment setup from a user-code failure."
+    ],
+    "observer": "Factory checks and the operator diagnosing the failed execution"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"data_provider public export surface\",\"kind\":\"missing_boundary_contract\",\"text\":\"Candidate public capabilities\",\"question\":\"Are all newly owned constants public `data_provider` capabilities that consumers may import, or are some private, given that none is added to the candidate capability list?\",\"options\":[\"Export every newly listed constant or correspondence.\",\"Export only the capabilities actually listed under `Candidate public capabilities`.\",\"Select a subset and explicitly identify each public symbol and its consumers.\"],\"default_guess\":\"Export every newly listed value needed by another module and add each to the public capability list; keep only genuinely internal launch details private.\",\"witness\":{\"initial\":\"State 6 must construct the export and import surfaces for `data_provider`.\",\"events\":[\"One careful author treats “consumers import the symbols” as authoritative and exports constants for all newly listed values.\",\"Another careful author treats `Candidate public capabilities` as the complete surface and exports none of the omitted constants.\"],\"outcomes\":[\"Consumers import the shared constants and use one value.\",\"Consumers either cannot import them or define local literals.\"],\"observer\":\"The generated consumer modules and the strict-imports validator\"}},{\"unit\":\"context\",\"subject\":\"JSON integer-versus-float representation\",\"kind\":\"missing_required_result\",\"text\":\"the magnitude up to which a JSON number without a fraction or exponent is held as an integer rather than a floating-point number, a bound on representation only\",\"question\":\"What exact magnitude boundary determines whether an accepted integral JSON spelling is delivered to Python code as `int` or `float`, including values exactly representable above 2^53−1?\",\"options\":[\"Use ±(2^53−1).\",\"Use the full exactly representable integral range of the pinned floating-point implementation.\",\"Decode every fractionless, exponentless accepted integer spelling as an arbitrary-precision Python `int`.\",\"Choose another explicit inclusive boundary.\"],\"default_guess\":\"Decode every accepted fractionless, exponentless integer spelling as Python `int`; use `float` only for spellings with a fraction or exponent.\",\"decision_owner\":\"State 2\",\"consequences\":[\"A 2^53-based cutoff changes the Python type of larger accepted integers and can lose distinctions on conversion to float.\",\"An exact-representability cutoff preserves some larger integers but makes the type depend on floating-point representability.\",\"Always using `int` preserves the lexical integer distinction and exact value but makes the announced magnitude constant unnecessary.\",\"Another boundary becomes observable function-input behaviour and identity-adjacent compatibility.\"],\"requirement\":\"A `value` port carries the JSON value decoded to Python (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`);\",\"witness\":{\"initial\":\"A contract accepts an integer and a run supplies the accepted JSON spelling `1152921504606846976`.\",\"events\":[\"The sandbox passes the decoded input to an admitted function whose output reports whether the value is an `int` or a `float`.\",\"One implementation applies a 2^53−1 cutoff; another preserves fractionless spellings as Python integers.\"],\"outcomes\":[\"The function observes a `float`.\",\"The function observes an `int`.\"],\"observer\":\"The run caller through the function output and trace\"}},{\"unit\":\"context\",\"subject\":\"MCP JSON-RPC boundary\",\"kind\":\"missing_boundary_behavior\",\"text\":\"the JSON-RPC version and the code of each JSON-RPC error kind the entrance answers (A16)\",\"question\":\"Which JSON-RPC version is returned, what are the complete error kinds, and which exact code is promised for each surface failure that callers may distinguish?\",\"options\":[\"Use JSON-RPC 2.0 standard codes only, mapping operation refusals into one server-error code with structured reasons.\",\"Use JSON-RPC 2.0 standard protocol codes plus distinct application codes for caller-actionable refusal classes.\",\"Return one application error code for all authenticated operation refusals and distinguish them only by bounded reasons.\"],\"default_guess\":\"Use JSON-RPC 2.0 protocol codes for parse, invalid-request, unknown-operation and invalid-parameters failures, plus distinct application codes only for refusal classes on which a caller must act differently.\",\"consequences\":[\"Standard-only codes maximize interoperability but may erase distinctions needed for caller action.\",\"Distinct application codes preserve actionable differences but make the code catalogue a compatibility surface.\",\"One application code simplifies the protocol but forces clients to interpret reasons or lose branching behaviour.\"],\"requirement\":\"A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace.\",\"witness\":{\"initial\":\"An authenticated client sends one malformed request and one well-formed request that is not permitted.\",\"events\":[\"One entrance maps both to a generic server error.\",\"Another uses distinct invalid-request and not-permitted codes.\"],\"outcomes\":[\"The client cannot reliably choose whether to repair the request or change credentials.\",\"The client branches on the stable codes.\"],\"observer\":\"The MCP client\"}},{\"unit\":\"context\",\"subject\":\"manifest service-record object path\",\"kind\":\"ambiguous_constant\",\"text\":\"the path prefix that makes a service record's git object relative to `manifest_location` (A08 rule 1)\",\"question\":\"Must this prefix be empty so the object remains exactly `<manifest_location>/<service_id>.json`, or is an additional relative directory intended?\",\"options\":[\"The prefix is empty; the record is directly below `manifest_location`.\",\"A fixed non-empty prefix such as `services/` is inserted.\",\"The prefix is release-defined, with its exact value made part of the manifest-location contract.\"],\"default_guess\":\"Use an empty prefix, because A08 already fixes the exact record path directly under `manifest_location`.\",\"decision_owner\":\"State 6\",\"consequences\":[\"An empty prefix preserves the accepted lookup path.\",\"A non-empty prefix changes which manifest object is authoritative and makes conforming existing layouts unreadable.\",\"A release-defined prefix creates a new compatibility value that deployments must know.\"],\"requirement\":\"The kernel reads a service's record only from `<manifest_location>/<service_id>.json` at the configured `manifest_revision` (M28), and only when the file's `service` field equals `service_id`. No other path, revision or name is searched.\",\"witness\":{\"initial\":\"The configured revision contains `billing.json` directly at `manifest_location`, and no `services/billing.json`.\",\"events\":[\"A binding proposal names service `billing`.\",\"One implementation uses an empty prefix; another inserts `services/`.\"],\"outcomes\":[\"The record is read and the proposal continues.\",\"The record is reported absent.\"],\"observer\":\"The binding proposer\"}},{\"unit\":\"context\",\"subject\":\"sandbox launch layout constants\",\"kind\":\"later_layer_choice\",\"text\":\"the bubblewrap namespace options, the exchange directory's mount point inside the sandbox, the runner's file name\",\"question\":\"Which exact namespace-option sequence, in-sandbox exchange mount point and runner filename will State 7 choose while preserving the accepted isolation and path-audit guarantees?\",\"options\":[\"Use fixed release-private names and a fixed ordered bubblewrap argument vector.\",\"Derive private names from the execution identifier while keeping the same mounts and namespaces.\",\"Let the sandbox launcher choose equivalent private names while exposing none outside the module.\"],\"default_guess\":\"Use fixed release-private names and a fixed ordered argument vector, with no user-controlled path component.\",\"decision_owner\":\"State 7\",\"consequences\":[\"Fixed names simplify auditing and deterministic factory checks.\",\"Derived names aid diagnosis but expose execution identifiers inside the sandbox and enlarge path handling.\",\"Launcher-chosen names reduce API commitments but require behavioural rather than literal factory checks.\"],\"requirement\":\"Every function execution, in trial and in a run alike, runs in a fresh isolated environment created by the sandbox: Linux `bubblewrap` with new user, PID, IPC, UTS and network namespaces, no network interface but the namespace's own loopback — up, as bubblewrap leaves it in a new network namespace, and reaching nothing outside the execution, so K-02's \\\"no network\\\" holds;\",\"witness\":{\"initial\":\"State 7 must generate the sandbox command and audit-hook path policy.\",\"events\":[\"One author mounts the exchange directory at `/exchange` and loads `/runner.py`.\",\"Another mounts it at `/work` and loads `/cabinet/runner.py`.\"],\"outcomes\":[\"Audit checks and runner paths are generated around `/exchange`.\",\"They are generated around `/work`; independently generated checks using the first layout reject valid accesses or permit the wrong path.\"],\"observer\":\"Factory checks and sandboxed function executions\"}},{\"unit\":\"context\",\"subject\":\"runner-channel read bound and overflow semantics\",\"kind\":\"later_layer_choice\",\"text\":\"the bound on what the parent reads from the runner's channel\",\"question\":\"What is bounded—bytes, messages or both—and what happens when the channel reaches the bound so that a recorded trap can never be lost or reclassified?\",\"options\":[\"Use a byte bound and reserve a fixed trap-status frame outside the diagnostic budget.\",\"Use a bounded count of fixed-size protocol messages with trap status having priority.\",\"Stop the execution as `sandbox_violation` on protocol overflow.\",\"Use an unbounded drain, contrary to the stated bound.\"],\"default_guess\":\"Use a bounded framed channel with a reserved, fixed-size terminal status frame; overflow itself concludes `sandbox_violation`.\",\"decision_owner\":\"State 7\",\"consequences\":[\"A reserved frame preserves trap classification while bounding memory.\",\"Message-count bounds simplify parsing but require fixed maximum message sizes.\",\"Treating overflow as a violation is safe but adds an observable classification that must be specified.\",\"An unbounded drain violates the newly asserted bound and permits resource exhaustion.\"],\"requirement\":\"Each trap, before raising, writes its hit to the runner's channel to the parent, which user code cannot unsend; any recorded hit makes the execution `sandbox_violation` under the order of rule 5, even when the code catches it and returns a conforming output: `timeout` and `resource_exhausted` still come first.\",\"witness\":{\"initial\":\"Sandboxed code emits enough runner-channel diagnostics to reach the parent-read limit, then hits `time.time()`, catches the exception and returns valid output.\",\"events\":[\"One protocol discards messages after the byte limit, including the trap hit.\",\"Another reserves delivery of the trap-status frame.\"],\"outcomes\":[\"The execution can be reported successful or by another later condition.\",\"The execution is reported `sandbox_violation` unless a higher-precedence outcome applies.\"],\"observer\":\"The run or trial caller\"}},{\"unit\":\"context\",\"subject\":\"sandbox process-limit headroom\",\"kind\":\"later_layer_choice\",\"text\":\"the headroom of the runner's process limit\",\"question\":\"How is launcher/runner process headroom separated from the contract's `process_count` so the caller-selected bound is enforced consistently?\",\"options\":[\"Set the environment limit to `process_count` plus a fixed release headroom for infrastructure processes.\",\"Place infrastructure processes outside the limited cgroup or namespace and apply exactly `process_count` to user descendants.\",\"Count the runner itself within `process_count`.\",\"Use a different explicitly defined accounting rule.\"],\"default_guess\":\"Keep infrastructure outside the user-process allowance where possible; otherwise add a fixed, documented release headroom while separately enforcing at most `process_count` user processes.\",\"decision_owner\":\"State 7\",\"consequences\":[\"Fixed headroom is simple but must match the exact process topology of the pinned release.\",\"Separate accounting preserves the authored limit directly but needs a stronger containment mechanism.\",\"Counting the runner consumes part or all of small author-selected limits and changes observable execution success.\",\"Another rule requires matching factory tests to prevent off-by-one behaviour.\"],\"requirement\":\"ResourceBounds M04 are enforced with `setrlimit` (address space, each scratch file's size, processes), set inside the environment before the code loads and beyond the code's power to raise, and with the parent's own wall deadline and output count;\",\"witness\":{\"initial\":\"A contract sets `process_count` to 1 and its function creates one permitted child process.\",\"events\":[\"One launcher counts its runner inside the limit.\",\"Another gives the runner fixed infrastructure headroom and counts the child against the authored allowance.\"],\"outcomes\":[\"Creating the child hits the process limit and the execution is `resource_exhausted`.\",\"The single child is allowed.\"],\"observer\":\"The function author through the trial or run outcome\"}},{\"unit\":\"context\",\"subject\":\"failure to install a sandbox limit\",\"kind\":\"later_layer_choice\",\"text\":\"its exit status when it cannot set a limit (A03)\",\"question\":\"Which exact runner exit status represents failure to install a limit, and how does the parent distinguish it from user-code crashes and other runner-start failures?\",\"options\":[\"Reserve one release constant exit status exclusively for limit-setup failure.\",\"Send a framed setup-failure result over the runner channel and use a generic nonzero exit status.\",\"Use only a generic nonzero status and classify every pre-load runner failure as `crashed` without a distinct internal cause.\"],\"default_guess\":\"Reserve a non-colliding exit status and corroborate it with a bounded framed setup result before any user code loads.\",\"decision_owner\":\"State 7\",\"consequences\":[\"A reserved status gives deterministic parent classification but must not collide with signal-derived or ordinary exit statuses.\",\"A framed result is more descriptive but depends on channel integrity during startup.\",\"A generic status satisfies the public `crashed` outcome but makes diagnosis and factory verification less precise.\"],\"requirement\":\"A limit that cannot be set means the code is not loaded and the execution is `crashed`.\",\"witness\":{\"initial\":\"The host refuses one `setrlimit` call before the implementation module is loaded.\",\"events\":[\"One runner exits with a dedicated setup-failure status.\",\"Another exits with the same generic status used for a module crash.\"],\"outcomes\":[\"The parent deterministically proves that no user code loaded and records `crashed`.\",\"The public outcome is still `crashed`, but diagnostics and factory checks cannot distinguish failed containment setup from a user-code failure.\"],\"observer\":\"Factory checks and the operator diagnosing the failed execution\"}}]}",
+ "set_aside": [
+  {
+   "unit": "context",
+   "subject": "data_provider public export surface",
+   "kind": "missing_boundary_contract",
+   "text": "Candidate public capabilities",
+   "question": "Are all newly owned constants public `data_provider` capabilities that consumers may import, or are some private, given that none is added to the candidate capability list?",
+   "options": [
+    "Export every newly listed constant or correspondence.",
+    "Export only the capabilities actually listed under `Candidate public capabilities`.",
+    "Select a subset and explicitly identify each public symbol and its consumers."
+   ],
+   "default_guess": "Export every newly listed value needed by another module and add each to the public capability list; keep only genuinely internal launch details private.",
+   "witness": {
+    "initial": "State 6 must construct the export and import surfaces for `data_provider`.",
+    "events": [
+     "One careful author treats “consumers import the symbols” as authoritative and exports constants for all newly listed values.",
+     "Another careful author treats `Candidate public capabilities` as the complete surface and exports none of the omitted constants."
+    ],
+    "outcomes": [
+     "Consumers import the shared constants and use one value.",
+     "Consumers either cannot import them or define local literals."
+    ],
+    "observer": "The generated consumer modules and the strict-imports validator"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

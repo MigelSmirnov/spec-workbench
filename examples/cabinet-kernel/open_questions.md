@@ -86,3 +86,31 @@ whose outputs are not all produced yet. Before installing `bcb68f6`, check the s
 for cancelled runs that miss an output.
 
 Kernel code, its specification and the deployment were not changed.
+
+### Q2 — The Kernel does not check its own dependency pin (technical debt)
+
+Recorded 2026-12-08 by the owner's decision while the notes lint was
+repaired (spec-workbench PR #255, code-factory PR #335).
+
+**Where it stands.** A20 rule 3 makes the release pin the exact versions of
+the Kernel's Python dependencies; the pin is the data-provider constant
+`RELEASE_PYTHON_DEPENDENCIES` (pydantic `2.12.5`). Only the release reads it,
+when it installs the Kernel (code-factory
+`projects/cabinet_kernel/tests/kernel_runtime/release.py`), and the witness
+`verification:kernel_a20_dependencies_pinned_by_release` checks the release.
+No Kernel module reads it, so a dependency changed on the server after the
+install — a manual `pip install`, an upgraded system package — is not
+noticed by the running Kernel.
+
+**What was decided now.** The Factory's validator reports a wired provider
+constant no note names as a warning (§15.3, code-factory PR #335), and no
+note of the Kernel names the pin.
+
+**What remains to decide.** Should the Kernel check the installed versions
+against the pin at start and refuse to start on a mismatch? That is new
+behaviour: A20 (State 2) gains a start-time obligation, a start step in
+`surface.run_start_sequence` or `installation.load_installation` (States 3–7)
+reads the constant, and it needs its refusal and a witness.
+
+Kernel code, its specification and the deployment were not changed by this
+entry.
