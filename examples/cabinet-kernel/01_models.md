@@ -306,7 +306,8 @@ Candidate fields:
   absent for a captured case;
 - `origin`: `authored` or `captured`;
 - `captured_from`: the NodeExecution (M23) it was captured from, named by that
-  record's `run_id`, `node_id`, `map_index` and `attempt_number`, present exactly
+  record's `run_id`, `node_id`, `map_index` and `attempt_number` (its node and
+  element by the node-addressing rule of Status), present exactly
   when `origin` is `captured` — only an execution of a function node pinned to the
   same contract version that was executed and did not succeed can be captured
   (K-05) — not a `skipped_by_guard` or `upstream_failed` record, and not one
@@ -1002,7 +1003,7 @@ inspecting the run and by approve, resolve and resume.
 
 Candidate fields:
 
-- `node_id`, `map_index`;
+- `node_id`, `map_index` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;
 - `reason`: `owner_approval`, `service_unreachable` or `outcome_unknown`.
 
 ### Identity
@@ -1126,7 +1127,9 @@ a trial corpus while its run holds its spool (A15 rule 5).
 Candidate fields:
 
 - `run_id`, `producer_node_id`, `map_index`, `attempt_number`, `producer_port`:
-  the attempt that produced it, so files of two attempts are two SpooledFiles;
+  the attempt that produced it, the producer named by the node-addressing rule
+  of Status — inside a flow node its node path and every enclosing element
+  index —, so files of two attempts are two SpooledFiles;
 - `list_index`: its position in the list a `many` file port produced, from 0;
   absent for a `one` port — so two files of one `many` output are two
   SpooledFiles (A03 rule 3; raised by State 5 round 9);
@@ -1179,7 +1182,7 @@ and agents reading traces, by repair (K-12) and by capture into a trial corpus.
 
 Candidate fields:
 
-- `run_id`, `node_id`, `map_index`, `attempt_number`;
+- `run_id`, `node_id`, `map_index`, `attempt_number` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;
 - `executed`: the implementation or the binding, absent for `skipped_by_guard`
   and `upstream_failed`, which record a node that was not executed;
 - `inputs`, `outputs`: references to StoredValues by `value_id` and to
@@ -1229,7 +1232,7 @@ the owner deciding.
 Candidate fields:
 
 - `approval_id`: minted at random by the kernel when the approval is requested;
-- `run_id`, `node_id`, `map_index`, `binding_id`;
+- `run_id`, `node_id`, `map_index`, `binding_id` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;
 - `attempt_number`: the number of the attempt it was requested for — the
   element's next NodeExecution number when it was requested — so an approval
   requested after an attempt resolved `not_applied` is told apart from one
@@ -1295,7 +1298,8 @@ Candidate fields:
 
 - `grant_id`: minted at random by the kernel when granted; at most one active
   grant exists for one node of one flow version;
-- `flow_version_id`, `node_id`;
+- `flow_version_id`, `node_id` — inside a flow node, the operation's node path
+  in that version, never an element index (Status);
 - `status`: `active` or `revoked`;
 - `granted_by`, `granted_at`;
 - `revoked_by`, `revoked_at`: present exactly when `revoked`.
@@ -1350,7 +1354,8 @@ A10 rule 6).
 
 Candidate fields:
 
-- `run_id`, `node_id`, `map_index`, `attempt_number`: the attempt number counts
+- `run_id`, `node_id`, `map_index`, `attempt_number` — `node_id` and
+  `map_index` by the node-addressing rule of Status inside a flow node —: the attempt number counts
   every attempt at that node and element, `not_sent` ones included, so a resend is
   always a new attempt;
 - `binding_id`;

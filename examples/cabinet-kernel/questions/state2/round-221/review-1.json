@@ -1,0 +1,118 @@
+{
+ "open_points": [
+  {
+   "subject": "A14 resume of nested waiting elements and M20 WaitingPoint",
+   "kind": "model_conflict",
+   "text": "- `node_id`, `map_index`;",
+   "question": "How does a WaitingPoint uniquely name the complete node path and every outer-to-inner element index required by A14 rule 2, when M20 stores only one node id and one map index?",
+   "options": [
+    "Make the required identity the complete node path plus the outermost-first element-index sequence, leaving its exact contract representation to a later layer.",
+    "Forbid nested waiting elements whose locations would have equal (`node_id`, `map_index`) facts."
+   ],
+   "default_guess": "Treat the complete node path plus the full outermost-first index sequence as the element's required identity.",
+   "witness": {
+    "initial": "One run contains flow nodes `f` and `g`; each expands a version containing a mapped read node `x`, and element 0 of both nodes is waiting on `service_unreachable`.",
+    "events": [
+     "The service becomes reachable.",
+     "An agent resumes the run.",
+     "The kernel reads two WaitingPoints whose M20 facts are both (`node_id` = `x`, `map_index` = 0, reason = `service_unreachable`)."
+    ],
+    "outcomes": [
+     "The points remain distinct as `f/x` index 0 and `g/x` index 0, and both requests are resent in A14's path order.",
+     "The equal M20 values identify one waiting point, so only one request is resent or the implementation chooses arbitrarily which occurrence it represents."
+    ],
+    "observer": "The agent inspecting the run and the service receiving the resend requests."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A15 NodeExecution identity and ordering for nodes inside flow nodes",
+   "kind": "model_conflict",
+   "text": "- `run_id`, `node_id`, `map_index`, `attempt_number`;",
+   "question": "What required execution-location identity keeps NodeExecutions for different nested node occurrences distinct and orderable by A15's complete node-path and element-index key?",
+   "options": [
+    "Require every NodeExecution to be associated with the complete node path and full outermost-first index sequence.",
+    "Require node ids to be globally unique across every expanded occurrence of every nested version."
+   ],
+   "default_guess": "Use the complete node path and full element-index sequence as the required execution location.",
+   "witness": {
+    "initial": "A parent run contains flow nodes `f` and `g`; both named versions contain an unmapped function node `x` using the same implementation and inputs.",
+    "events": [
+     "A common upstream failure makes both `f/x` and `g/x` become `upstream_failed` together.",
+     "A15 requires one immutable NodeExecution for each node and requires the two records to be written in node-path order."
+    ],
+    "outcomes": [
+     "Two records are stored, one for `f/x` and one for `g/x`, ordered by those paths.",
+     "Because M23 exposes only the equal scalar location (`node_id` = `x`, no `map_index`) and equal attempt facts, the records collapse or their association and order are chosen by the implementation."
+    ],
+    "observer": "A trace reader and the repair/capture code that selects a particular execution."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A15 and M22 spool positions for nested producers",
+   "kind": "location_collision",
+   "text": "a position being the run, node, `map_index`, attempt number, port and list index (M22)",
+   "question": "Does a spool position include the producer's complete node path and every enclosing element index, so distinct nested producers cannot occupy the same position?",
+   "options": [
+    "Define the required spool position using the complete node path and full outermost-first element-index sequence.",
+    "Require all expanded producer node ids and scalar map indexes to be unique within a run."
+   ],
+   "default_guess": "Include the complete node path and full element-index sequence in the required spool position.",
+   "witness": {
+    "initial": "One run has flow nodes `f` and `g`; each contains function node `x`, mapped at index 0, producing port `document` on attempt 1.",
+    "events": [
+     "`f/x` produces file bytes A.",
+     "`g/x` produces different file bytes B before either file is consumed.",
+     "Both positions have the same run, scalar node `x`, `map_index` 0, attempt 1, port `document` and absent list index under the stated position rule."
+    ],
+    "outcomes": [
+     "The files occupy distinct positions keyed by `f/x` and `g/x`, and each downstream node reads its own producer's bytes.",
+     "The second publication replaces or collides with the first position, so a downstream node reads the wrong file or the store call fails."
+    ],
+    "observer": "The downstream nodes and the owner inspecting the run's spooled files."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "M24, M25 and M26 authority and effect records for operations inside flow nodes",
+   "kind": "authorization_identity_conflict",
+   "text": "- `flow_version_id`, `node_id`;",
+   "question": "How are approvals, grants and effect attempts bound to one exact nested operation occurrence when A26 and A14 require a node path but the authority models retain scalar `node_id` and `map_index` fields?",
+   "options": [
+    "Require one canonical complete node path and full element-index sequence on every approval, grant and effect attempt that targets an execution occurrence.",
+    "Disallow the same inner operation node from occurring at more than one path in a parent flow."
+   ],
+   "default_guess": "Bind every authority and attempt to the canonical complete node path, adding the full index sequence where the record is element-specific.",
+   "witness": {
+    "initial": "A parent version contains flow nodes `f` and `g`, both naming a version with operation node `charge`; no standing authority exists.",
+    "events": [
+     "Both `f/charge` and `g/charge` request approval for equal inputs.",
+     "The owner approves only `f/charge`.",
+     "The run advances or resumes while `g/charge` remains pending."
+    ],
+    "outcomes": [
+     "Only `f/charge` sends; `g/charge` continues waiting because authority is scoped to the exact path.",
+     "The scalar target `charge` makes the approval applicable to, or indistinguishable from, `g/charge`, so the wrong operation sends or the implementation arbitrarily selects an occurrence."
+    ],
+    "observer": "The owner and the external service receiving the operation."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A13 nested next-node invariant",
+   "kind": "missing_required_test",
+   "text": "A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)",
+   "question": "Which Required tests item explicitly names A26-6 and states what must be shown for comparison of complete nested node paths, including the prefix-before-longer rule, rather than demonstrating only flat node ids?",
+   "options": [
+    "Add an A13 Required tests item naming A26-6 and exercising ready nodes at different nested paths and depths.",
+    "Extend an existing A13 Required tests item so it names A26-6 and requires the same nested-path evidence."
+   ],
+   "default_guess": "Extend the next-node ordering test to name A26-6 and demonstrate nested paths, including a prefix and its longer path.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A14 resume of nested waiting elements and M20 WaitingPoint\",\"kind\":\"model_conflict\",\"text\":\"- `node_id`, `map_index`;\",\"question\":\"How does a WaitingPoint uniquely name the complete node path and every outer-to-inner element index required by A14 rule 2, when M20 stores only one node id and one map index?\",\"options\":[\"Make the required identity the complete node path plus the outermost-first element-index sequence, leaving its exact contract representation to a later layer.\",\"Forbid nested waiting elements whose locations would have equal (`node_id`, `map_index`) facts.\"],\"default_guess\":\"Treat the complete node path plus the full outermost-first index sequence as the element's required identity.\",\"witness\":{\"initial\":\"One run contains flow nodes `f` and `g`; each expands a version containing a mapped read node `x`, and element 0 of both nodes is waiting on `service_unreachable`.\",\"events\":[\"The service becomes reachable.\",\"An agent resumes the run.\",\"The kernel reads two WaitingPoints whose M20 facts are both (`node_id` = `x`, `map_index` = 0, reason = `service_unreachable`).\"],\"outcomes\":[\"The points remain distinct as `f/x` index 0 and `g/x` index 0, and both requests are resent in A14's path order.\",\"The equal M20 values identify one waiting point, so only one request is resent or the implementation chooses arbitrarily which occurrence it represents.\"],\"observer\":\"The agent inspecting the run and the service receiving the resend requests.\"}},{\"subject\":\"A15 NodeExecution identity and ordering for nodes inside flow nodes\",\"kind\":\"model_conflict\",\"text\":\"- `run_id`, `node_id`, `map_index`, `attempt_number`;\",\"question\":\"What required execution-location identity keeps NodeExecutions for different nested node occurrences distinct and orderable by A15's complete node-path and element-index key?\",\"options\":[\"Require every NodeExecution to be associated with the complete node path and full outermost-first index sequence.\",\"Require node ids to be globally unique across every expanded occurrence of every nested version.\"],\"default_guess\":\"Use the complete node path and full element-index sequence as the required execution location.\",\"witness\":{\"initial\":\"A parent run contains flow nodes `f` and `g`; both named versions contain an unmapped function node `x` using the same implementation and inputs.\",\"events\":[\"A common upstream failure makes both `f/x` and `g/x` become `upstream_failed` together.\",\"A15 requires one immutable NodeExecution for each node and requires the two records to be written in node-path order.\"],\"outcomes\":[\"Two records are stored, one for `f/x` and one for `g/x`, ordered by those paths.\",\"Because M23 exposes only the equal scalar location (`node_id` = `x`, no `map_index`) and equal attempt facts, the records collapse or their association and order are chosen by the implementation.\"],\"observer\":\"A trace reader and the repair/capture code that selects a particular execution.\"}},{\"subject\":\"A15 and M22 spool positions for nested producers\",\"kind\":\"location_collision\",\"text\":\"a position being the run, node, `map_index`, attempt number, port and list index (M22)\",\"question\":\"Does a spool position include the producer's complete node path and every enclosing element index, so distinct nested producers cannot occupy the same position?\",\"options\":[\"Define the required spool position using the complete node path and full outermost-first element-index sequence.\",\"Require all expanded producer node ids and scalar map indexes to be unique within a run.\"],\"default_guess\":\"Include the complete node path and full element-index sequence in the required spool position.\",\"witness\":{\"initial\":\"One run has flow nodes `f` and `g`; each contains function node `x`, mapped at index 0, producing port `document` on attempt 1.\",\"events\":[\"`f/x` produces file bytes A.\",\"`g/x` produces different file bytes B before either file is consumed.\",\"Both positions have the same run, scalar node `x`, `map_index` 0, attempt 1, port `document` and absent list index under the stated position rule.\"],\"outcomes\":[\"The files occupy distinct positions keyed by `f/x` and `g/x`, and each downstream node reads its own producer's bytes.\",\"The second publication replaces or collides with the first position, so a downstream node reads the wrong file or the store call fails.\"],\"observer\":\"The downstream nodes and the owner inspecting the run's spooled files.\"}},{\"subject\":\"M24, M25 and M26 authority and effect records for operations inside flow nodes\",\"kind\":\"authorization_identity_conflict\",\"text\":\"- `flow_version_id`, `node_id`;\",\"question\":\"How are approvals, grants and effect attempts bound to one exact nested operation occurrence when A26 and A14 require a node path but the authority models retain scalar `node_id` and `map_index` fields?\",\"options\":[\"Require one canonical complete node path and full element-index sequence on every approval, grant and effect attempt that targets an execution occurrence.\",\"Disallow the same inner operation node from occurring at more than one path in a parent flow.\"],\"default_guess\":\"Bind every authority and attempt to the canonical complete node path, adding the full index sequence where the record is element-specific.\",\"witness\":{\"initial\":\"A parent version contains flow nodes `f` and `g`, both naming a version with operation node `charge`; no standing authority exists.\",\"events\":[\"Both `f/charge` and `g/charge` request approval for equal inputs.\",\"The owner approves only `f/charge`.\",\"The run advances or resumes while `g/charge` remains pending.\"],\"outcomes\":[\"Only `f/charge` sends; `g/charge` continues waiting because authority is scoped to the exact path.\",\"The scalar target `charge` makes the approval applicable to, or indistinguishable from, `g/charge`, so the wrong operation sends or the implementation arbitrarily selects an occurrence.\"],\"observer\":\"The owner and the external service receiving the operation.\"}},{\"subject\":\"A13 nested next-node invariant\",\"kind\":\"missing_required_test\",\"text\":\"A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)\",\"question\":\"Which Required tests item explicitly names A26-6 and states what must be shown for comparison of complete nested node paths, including the prefix-before-longer rule, rather than demonstrating only flat node ids?\",\"options\":[\"Add an A13 Required tests item naming A26-6 and exercising ready nodes at different nested paths and depths.\",\"Extend an existing A13 Required tests item so it names A26-6 and requires the same nested-path evidence.\"],\"default_guess\":\"Extend the next-node ordering test to name A26-6 and demonstrate nested paths, including a prefix and its longer path.\"}]}",
+ "set_aside": []
+}

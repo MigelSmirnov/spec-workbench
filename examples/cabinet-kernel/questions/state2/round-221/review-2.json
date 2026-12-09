@@ -1,0 +1,108 @@
+{
+ "open_points": [
+  {
+   "unit": "A13",
+   "subject": "execution order inside a mapped flow node",
+   "kind": "undecided_order",
+   "text": "A mapped flow node runs its graph once per element, each element's nodes named by the node path and the element index for the flow node's level (State 1).",
+   "question": "When nodes at the same inner node path are ready in several mapped elements, does the kernel order first by node path and then by outermost-first element indexes, or finish each element's graph in list order before starting the next element?",
+   "options": [
+    "Order ready inner nodes by node path, then by the outermost-first element-index sequence, matching A14 rule 2.",
+    "Run the complete inner graph for element 0, then element 1, in list order.",
+    "Use another explicitly specified total order over node paths and element-index sequences."
+   ],
+   "default_guess": "Order by node path and then by the outermost-first element-index sequence, matching the explicit resend order in A14 rule 2.",
+   "witness": {
+    "initial": "A mapped flow node f has two elements. Its inner graph has independent operation nodes a and b, and all four element-node instances are ready.",
+    "events": [
+     "The owner starts the run.",
+     "The kernel must choose whether to send f/a for both elements before f/b, or finish a and b for element 0 before beginning element 1."
+    ],
+    "outcomes": [
+     "The service receives f/a[0], f/a[1], f/b[0], f/b[1].",
+     "The service receives f/a[0], f/b[0], f/a[1], f/b[1]."
+    ],
+    "observer": "The called service and the trace reader see the different request and record orders."
+   }
+  },
+  {
+   "unit": "A14",
+   "subject": "WaitingPoint identity for resume ordering",
+   "kind": "model_conflict",
+   "text": "- `node_id`, `map_index`;",
+   "question": "How does a WaitingPoint identify the complete node path and every outermost-first mapped index required by A14 rule 2, when M20 supplies only one `node_id` and one `map_index`?",
+   "options": [
+    "Revise the model fact to store a node path and an index sequence.",
+    "Define `node_id` and `map_index` to encode the complete path and sequence, including an unambiguous encoding.",
+    "Store a separate stable execution-location reference from which both are recovered."
+   ],
+   "default_guess": "Revise WaitingPoint to carry the complete node path and the outermost-first index sequence.",
+   "witness": {
+    "initial": "A parent contains flow nodes f and g. Each named version contains a local operation node named send, and nested mapping gives both waiting instances more than one element index.",
+    "events": [
+     "Both operations become `service_unreachable`, producing WaitingPoints.",
+     "The owner resumes the run.",
+     "The kernel reads the stored WaitingPoints to distinguish and order the resends."
+    ],
+    "outcomes": [
+     "An implementation treating `node_id` as a complete path resends the distinct f/send and g/send instances in A14's path-and-index order.",
+     "An implementation treating the stated fields literally has only local `send` plus one scalar index, so it conflates instances or chooses an unstated reconstruction and may resend them in another order."
+    ],
+    "observer": "The called services and the owner inspecting the resumed run see which operation was resent first or incorrectly matched."
+   }
+  },
+  {
+   "unit": "A15",
+   "subject": "NodeExecution identity and deterministic trace ordering",
+   "kind": "model_conflict",
+   "text": "- `run_id`, `node_id`, `map_index`, `attempt_number`;",
+   "question": "How does a NodeExecution identify the complete node path and the index at every mapped-flow level required by A15 rule 1 and A26, when M23 supplies only a local `node_id` and one `map_index`?",
+   "options": [
+    "Revise NodeExecution to carry a node path and an outermost-first index sequence.",
+    "Define the existing scalar fields as canonical encodings of the complete location.",
+    "Add a separate stable execution-location value referenced by NodeExecution."
+   ],
+   "default_guess": "Revise NodeExecution to carry the complete node path and outermost-first index sequence.",
+   "witness": {
+    "initial": "Two occurrences of a nested flow contain the same local node id reject, and each occurs under two mapped levels. Their inputs become unreachable together.",
+    "events": [
+     "The kernel concludes all affected nodes `upstream_failed` in one change.",
+     "It must write their NodeExecutions in the order required by A15 rule 1.",
+     "A trace reader later lists the records."
+    ],
+    "outcomes": [
+     "Records carrying complete paths and index sequences are distinguishable and appear in the specified total order.",
+     "Records carrying only local `node_id` and one `map_index` cannot distinguish every execution location, so a careful implementation must invent an encoding or produces a different order or ambiguous trace."
+    ],
+    "observer": "The trace reader sees different ordering or cannot tell which nested node instance each record describes."
+   }
+  },
+  {
+   "unit": "A13",
+   "subject": "formal invariant A13-2 / A26-6",
+   "kind": "invariant_without_required_test",
+   "text": "A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)",
+   "question": "What Required tests item must show the invariant for competing ready nodes at nested node paths, including distinct mapped element instances whose node paths are equal, rather than only the flat-node case?",
+   "options": [
+    "Add a Required tests item that gives competing nested paths and mapped element-index sequences and states their exact execution order.",
+    "Strengthen an existing Required tests item to cover the same nested and mapped ordering cases explicitly."
+   ],
+   "default_guess": "Add a dedicated Required tests item covering nested paths and the tie between equal paths in different mapped elements.",
+   "witness": {
+    "initial": "A mapped flow node has two elements with the same inner node path ready in both, while another nested path is also ready.",
+    "events": [
+     "The run advances and must choose the next execution repeatedly.",
+     "The required checks are run against an implementation that orders equal paths by element index and another that completes one element first."
+    ],
+    "outcomes": [
+     "A test that states the complete nested and mapped order rejects one implementation.",
+     "The existing flat `b` versus `a` test accepts both implementations and therefore does not show the invariant for this admissible history."
+    ],
+    "observer": "The verification suite distinguishes the implementations only after the missing case is specified."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A13\",\"subject\":\"execution order inside a mapped flow node\",\"kind\":\"undecided_order\",\"text\":\"A mapped flow node runs its graph once per element, each element's nodes named by the node path and the element index for the flow node's level (State 1).\",\"question\":\"When nodes at the same inner node path are ready in several mapped elements, does the kernel order first by node path and then by outermost-first element indexes, or finish each element's graph in list order before starting the next element?\",\"options\":[\"Order ready inner nodes by node path, then by the outermost-first element-index sequence, matching A14 rule 2.\",\"Run the complete inner graph for element 0, then element 1, in list order.\",\"Use another explicitly specified total order over node paths and element-index sequences.\"],\"default_guess\":\"Order by node path and then by the outermost-first element-index sequence, matching the explicit resend order in A14 rule 2.\",\"witness\":{\"initial\":\"A mapped flow node f has two elements. Its inner graph has independent operation nodes a and b, and all four element-node instances are ready.\",\"events\":[\"The owner starts the run.\",\"The kernel must choose whether to send f/a for both elements before f/b, or finish a and b for element 0 before beginning element 1.\"],\"outcomes\":[\"The service receives f/a[0], f/a[1], f/b[0], f/b[1].\",\"The service receives f/a[0], f/b[0], f/a[1], f/b[1].\"],\"observer\":\"The called service and the trace reader see the different request and record orders.\"}},{\"unit\":\"A14\",\"subject\":\"WaitingPoint identity for resume ordering\",\"kind\":\"model_conflict\",\"text\":\"- `node_id`, `map_index`;\",\"question\":\"How does a WaitingPoint identify the complete node path and every outermost-first mapped index required by A14 rule 2, when M20 supplies only one `node_id` and one `map_index`?\",\"options\":[\"Revise the model fact to store a node path and an index sequence.\",\"Define `node_id` and `map_index` to encode the complete path and sequence, including an unambiguous encoding.\",\"Store a separate stable execution-location reference from which both are recovered.\"],\"default_guess\":\"Revise WaitingPoint to carry the complete node path and the outermost-first index sequence.\",\"witness\":{\"initial\":\"A parent contains flow nodes f and g. Each named version contains a local operation node named send, and nested mapping gives both waiting instances more than one element index.\",\"events\":[\"Both operations become `service_unreachable`, producing WaitingPoints.\",\"The owner resumes the run.\",\"The kernel reads the stored WaitingPoints to distinguish and order the resends.\"],\"outcomes\":[\"An implementation treating `node_id` as a complete path resends the distinct f/send and g/send instances in A14's path-and-index order.\",\"An implementation treating the stated fields literally has only local `send` plus one scalar index, so it conflates instances or chooses an unstated reconstruction and may resend them in another order.\"],\"observer\":\"The called services and the owner inspecting the resumed run see which operation was resent first or incorrectly matched.\"}},{\"unit\":\"A15\",\"subject\":\"NodeExecution identity and deterministic trace ordering\",\"kind\":\"model_conflict\",\"text\":\"- `run_id`, `node_id`, `map_index`, `attempt_number`;\",\"question\":\"How does a NodeExecution identify the complete node path and the index at every mapped-flow level required by A15 rule 1 and A26, when M23 supplies only a local `node_id` and one `map_index`?\",\"options\":[\"Revise NodeExecution to carry a node path and an outermost-first index sequence.\",\"Define the existing scalar fields as canonical encodings of the complete location.\",\"Add a separate stable execution-location value referenced by NodeExecution.\"],\"default_guess\":\"Revise NodeExecution to carry the complete node path and outermost-first index sequence.\",\"witness\":{\"initial\":\"Two occurrences of a nested flow contain the same local node id reject, and each occurs under two mapped levels. Their inputs become unreachable together.\",\"events\":[\"The kernel concludes all affected nodes `upstream_failed` in one change.\",\"It must write their NodeExecutions in the order required by A15 rule 1.\",\"A trace reader later lists the records.\"],\"outcomes\":[\"Records carrying complete paths and index sequences are distinguishable and appear in the specified total order.\",\"Records carrying only local `node_id` and one `map_index` cannot distinguish every execution location, so a careful implementation must invent an encoding or produces a different order or ambiguous trace.\"],\"observer\":\"The trace reader sees different ordering or cannot tell which nested node instance each record describes.\"}},{\"unit\":\"A13\",\"subject\":\"formal invariant A13-2 / A26-6\",\"kind\":\"invariant_without_required_test\",\"text\":\"A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)\",\"question\":\"What Required tests item must show the invariant for competing ready nodes at nested node paths, including distinct mapped element instances whose node paths are equal, rather than only the flat-node case?\",\"options\":[\"Add a Required tests item that gives competing nested paths and mapped element-index sequences and states their exact execution order.\",\"Strengthen an existing Required tests item to cover the same nested and mapped ordering cases explicitly.\"],\"default_guess\":\"Add a dedicated Required tests item covering nested paths and the tie between equal paths in different mapped elements.\",\"witness\":{\"initial\":\"A mapped flow node has two elements with the same inner node path ready in both, while another nested path is also ready.\",\"events\":[\"The run advances and must choose the next execution repeatedly.\",\"The required checks are run against an implementation that orders equal paths by element index and another that completes one element first.\"],\"outcomes\":[\"A test that states the complete nested and mapped order rejects one implementation.\",\"The existing flat `b` versus `a` test accepts both implementations and therefore does not show the invariant for this admissible history.\"],\"observer\":\"The verification suite distinguishes the implementations only after the missing case is specified.\"}}]}",
+ "set_aside": []
+}

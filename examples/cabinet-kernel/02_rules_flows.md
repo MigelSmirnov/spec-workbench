@@ -334,7 +334,9 @@ that execute (K-02).
    one it begins. Only an unmapped flow node is open this way.
 8. A mapped flow node runs its graph once per element, each element's nodes
    named by the node path and the element index for the flow node's level
-   (State 1). Its outputs exist only once every element concluded (A13 rule
+   (State 1). Once selected, it takes its elements in list order as A13 rule 2
+   takes a mapped node's, running each element's nodes, by node path, until
+   none of them can run, before the next element. Its outputs exist only once every element concluded (A13 rule
    2): an element concluded when every node inside it concluded; it succeeded
    when every node inside succeeded or was `skipped_by_guard` and every flow
    output of the version was produced. Its lists, classes, ceilings and the
@@ -400,8 +402,12 @@ A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version
    the parent, a run sends without asking; a grant on the same node of the
    named version alone does not apply.
 6. A26-6: Two ready nodes inside a flow node `f` and a ready node `g` run as
-   `f/a`, `f/b`, then `g`; the trace names the inner ones by their paths and
-   pins their implementations by path.
+   `f/a`, `f/b`, then `g`; a ready node `e` runs before `f/a`, and a ready
+   node `fa` after `f/b`, a path running before a longer one it begins. The trace names the inner ones by their paths and pins
+   their implementations by path. A flow node `m` mapped over `[x,y]` with
+   inner nodes `a` and `b` runs `m/a` and `m/b` of element 0 before those of
+   element 1, and two of its elements waiting on `service_unreachable` are
+   sent again by a resume in element order (A14 rule 2).
 7. A26-1: A new activation of the named version's flow, after the parent was
    activated, leaves the parent's runs executing the version it names.
 
