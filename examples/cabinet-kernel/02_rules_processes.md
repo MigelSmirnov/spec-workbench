@@ -131,6 +131,10 @@ A24-6: read_state -> no_record_written AND no_run_started
 7. A step whose only matching run rests `awaiting_approval` is `waiting` with
    that run and its WaitingPoint; after the owner refuses the effect, the step
    is `ready`.
+8. A24-4, M19: A predecessor's run that ended before the kernel kept store
+   positions, carrying on `actions-42`, makes a run of the next step started
+   after the update count; a run of the next step that started before the
+   update, with no `started_position`, does not count, whatever it took in.
 
 ### Consequence
 

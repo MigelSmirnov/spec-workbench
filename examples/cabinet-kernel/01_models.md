@@ -952,9 +952,10 @@ Candidate fields:
   owner's approval, otherwise `pending`;
 - `started_by`, `started_at`, `ended_at`;
 - `started_position`, `ended_position`: the store positions (K-17) of the change
-  that started the run and of the change that ended it, the second present
-  exactly when the run has ended. They are recorded for every run, whether or
-  not a process reads it; `started_at` and `ended_at` are clock instants and
+  that started the run and of the change that ended it. For every run started
+  since the kernel keeps them, both are recorded whether or not a process
+  reads it, the second present exactly when the run has ended; a run started
+  before has them only as the end of this item says; `started_at` and `ended_at` are clock instants and
   order nothing (State 2, A19 rule 3). A process state (M33) orders a step's
   success before a later step's start by these positions alone (K-18). A run
   started before the kernel kept these positions has no `started_position`,
