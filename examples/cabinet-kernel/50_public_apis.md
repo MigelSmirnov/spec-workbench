@@ -193,7 +193,8 @@ A change is named, and its payload is the records that change lists; State 5
 fixes which records each change writes, State 6 the typed payload of each. `store`
 checks only its own invariants — attempt numbers, unique and existing
 identities, links, no record of a kind A01 rule 6 lists edited — a lifecycle change of another entity (a status, who
-decided or resolved or released and when, `concluded_at`) updates those fields
+decided or resolved or released and when, `concluded_at`, a run's
+`ended_position` when it ends) updates those fields
 of the entity's one record in place, which keeps its store position, the
 position of its creation; every other field is never changed — and trusts its caller for every rule of
 the caller's decision. The caller supplies each record's facts, its content identities computed with
@@ -538,7 +539,7 @@ Read-only.
 
 ### Inputs
 
-The target's kind and id, and the whole new set of labels (M34).
+The target's kind and id, and the labels as the request lists them, a repetition kept, so that `catalogue` refuses it (A25 rule 1); taken as the whole new set (M34) once no label repeats.
 
 ### Outputs
 
@@ -584,7 +585,7 @@ None.
 
 ### Enforces
 
-The label's target set from `catalogue`'s own LabelSets, the page from `flows.page_flows` restricted to it, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.
+The label's target set from `catalogue`'s own LabelSets, derived again at each page, the page from `flows.page_flows` restricted to it with the label as the token's binding key, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.
 
 ### Errors
 
@@ -678,7 +679,7 @@ A flow.
 
 ### Outputs
 
-Its active version's `highest_effect_class` from its FlowActivation; with no active version, the highest class among the bindings of its last version, an unheld binding counting as the highest class (M12).
+The class M12 gives a listed flow: its active version's `highest_effect_class` from its FlowActivation, or, with none active, that of its last version's operation nodes at every depth inside flow nodes, `read` when it has none.
 
 ### Observable effect
 
@@ -712,7 +713,7 @@ A page size, an optional continuation token, and an optional set of flow ids.
 
 ### Outputs
 
-Flows newest first and the continuation token; an empty set gives an empty page without a store read, no set means every flow.
+Flows newest first and the continuation token; no set means every flow; an empty set gives an empty page once `store.page_records` has checked a given continuation token, so a token naming no flow is refused alike with any set.
 
 ### Observable effect
 
@@ -720,7 +721,7 @@ None.
 
 ### Enforces
 
-Through `store.page_records`, a non-empty set passed as one set condition on `flow_id`.
+Through `store.page_records`, a non-empty set passed as one set condition on `flow_id`. When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set: the set is derived again at each page, so a target whose labels changed since an earlier page enters or leaves the pages still to come below the token's position, as A16 rule 6 says of a status filter.
 
 ### Errors
 

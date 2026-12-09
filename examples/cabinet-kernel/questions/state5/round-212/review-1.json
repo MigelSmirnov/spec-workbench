@@ -1,0 +1,111 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis.md:`public_op:flows.read_flow`",
+   "subject": "flows.read_flow result",
+   "kind": "contradictory_result",
+   "text": "The Flow M12.",
+   "question": "Must `flows.read_flow` return the ordered flow-version identities promised by “Return one flow: its id, purpose and versions' ids in store order,” or only the fields of Flow M12? If only M12, which module operation supplies `catalogue` with the last version needed to list an inactive flow's ports?",
+   "options": [
+    "Return Flow M12 together with all version identities in store order.",
+    "Return only Flow M12 and assign version discovery to another explicitly named operation.",
+    "Return Flow M12 together with only the last version identity."
+   ],
+   "default_guess": "Return Flow M12 together with all version identities in store order.",
+   "witness": {
+    "initial": "Flow `f` has versions `v1` and `v2` in store order, no active version, and `v2` has different ports from `v1`.",
+    "events": [
+     "An owner calls `list_flows`.",
+     "`catalogue` pages `f` and must select its last version to obtain the listed ports.",
+     "`catalogue` calls `flows.read_flow`."
+    ],
+    "outcomes": [
+     "`read_flow` returns only Flow M12, so `catalogue` cannot identify `v2` from the stated boundaries.",
+     "`read_flow` returns the promised ordered version identities, so `catalogue` selects `v2`."
+    ],
+    "observer": "The owner sees missing, guessed, or correct ports for the inactive flow."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:flows.flow_effect_class`",
+   "subject": "effect class of an inactive composed flow",
+   "kind": "incomplete_result_rule",
+   "text": "Its active version's `highest_effect_class` from its FlowActivation; with no active version, the highest class among the bindings of its last version, an unheld binding counting as the highest class (M12).",
+   "question": "When the last version contains flow nodes, must “bindings of its last version” include operation bindings at every depth inside those flow nodes, as A26 requires, or only bindings on direct operation nodes?",
+   "options": [
+    "Expand flow nodes recursively and include every contained operation binding.",
+    "Inspect only direct operation nodes of the last version.",
+    "Return the maximum of a separately supplied effect class for each flow node."
+   ],
+   "default_guess": "Expand flow nodes recursively and include every contained operation binding.",
+   "witness": {
+    "initial": "An inactive parent flow's last version contains only a flow node whose named version contains one `draft-write` operation; the parent has no direct operation node.",
+    "events": [
+     "An agent calls `list_flows`.",
+     "`catalogue` calls `flows.flow_effect_class` for the parent."
+    ],
+    "outcomes": [
+     "A direct-only reading returns `read`.",
+     "An expanded-graph reading returns `draft-write`, as A26 requires."
+    ],
+    "observer": "The agent sees a materially different highest effect class in the catalogue."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:catalogue.list_flows`",
+   "subject": "continuation across flow-label changes",
+   "kind": "missing_paging_boundary",
+   "text": "The label's target set from `catalogue`'s own LabelSets, the page from `flows.page_flows` restricted to it, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.",
+   "question": "What must a continuation mean when current flow labels change between pages? The required filter is evaluated at each page request, but the stated implementation recomputes a target-id set while `store.page_records` binds its token to the previous filter set.",
+   "options": [
+    "Bind the public token to the requested label and store position, and provide a boundary that reevaluates current labels below that position.",
+    "Snapshot the first page's target-id set for all later pages.",
+    "Reject the continuation whenever label changes alter the internal target-id set."
+   ],
+   "default_guess": "Bind the public token to the requested label and position and reevaluate current labels on every page, without exposing the changing target-id set as the token-bound filter.",
+   "witness": {
+    "initial": "Flows `A`, `B`, and `C` exist newest first; `A` and `B` currently have label `x`, while `C` does not. Page size is one.",
+    "events": [
+     "The caller requests the first `list_flows(label=x)` page and receives `A` plus a continuation token.",
+     "An author removes `x` from `B` and adds `x` to `C`.",
+     "The caller requests the next page with the same public label and token.",
+     "`catalogue` recomputes the restricted set and calls `flows.page_flows`."
+    ],
+    "outcomes": [
+     "Using current labels should return `C`, but the changed id-set filter makes the store token filter differ and can produce `invalid_request`.",
+     "Keeping the old id set returns `B`, contrary to evaluating the filter at the later page request."
+    ],
+    "observer": "The caller either receives `C`, stale `B`, or an unexpected refusal."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:catalogue.list_slots`",
+   "subject": "continuation across slot-label changes",
+   "kind": "missing_paging_boundary",
+   "text": "As `catalogue.list_flows`, through `functions.page_slots` and `functions.read_slot`.",
+   "question": "Does “As `catalogue.list_flows`” require slot-label filtering to be reevaluated on every continued page, and what boundary keeps the continuation valid when the internal restricted set of slot ids changes?",
+   "options": [
+    "Bind the public token to the requested label and position and reevaluate current slot labels below it.",
+    "Snapshot the first page's slot-id set.",
+    "Reject the continuation whenever label changes alter the internal slot-id set."
+   ],
+   "default_guess": "Bind the token to the requested label and position and reevaluate current labels on every page.",
+   "witness": {
+    "initial": "Slots `A`, `B`, and `C` exist newest first; `A` and `B` have label `x`, `C` does not, and page size is one.",
+    "events": [
+     "The caller receives `A` and a continuation token from `list_slots(label=x)`.",
+     "An author removes `x` from `B` and adds it to `C`.",
+     "The caller requests the next page with the same label and token."
+    ],
+    "outcomes": [
+     "Reevaluating current labels returns `C`.",
+     "A snapshotted set returns stale `B`, while rebinding the store filter to the new set can instead reject the token."
+    ],
+    "observer": "The caller sees different second-page contents or an unexpected refusal."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:`public_op:flows.read_flow`\",\"subject\":\"flows.read_flow result\",\"kind\":\"contradictory_result\",\"text\":\"The Flow M12.\",\"question\":\"Must `flows.read_flow` return the ordered flow-version identities promised by “Return one flow: its id, purpose and versions' ids in store order,” or only the fields of Flow M12? If only M12, which module operation supplies `catalogue` with the last version needed to list an inactive flow's ports?\",\"options\":[\"Return Flow M12 together with all version identities in store order.\",\"Return only Flow M12 and assign version discovery to another explicitly named operation.\",\"Return Flow M12 together with only the last version identity.\"],\"default_guess\":\"Return Flow M12 together with all version identities in store order.\",\"witness\":{\"initial\":\"Flow `f` has versions `v1` and `v2` in store order, no active version, and `v2` has different ports from `v1`.\",\"events\":[\"An owner calls `list_flows`.\",\"`catalogue` pages `f` and must select its last version to obtain the listed ports.\",\"`catalogue` calls `flows.read_flow`.\"],\"outcomes\":[\"`read_flow` returns only Flow M12, so `catalogue` cannot identify `v2` from the stated boundaries.\",\"`read_flow` returns the promised ordered version identities, so `catalogue` selects `v2`.\"],\"observer\":\"The owner sees missing, guessed, or correct ports for the inactive flow.\"}},{\"unit\":\"50_public_apis.md:`public_op:flows.flow_effect_class`\",\"subject\":\"effect class of an inactive composed flow\",\"kind\":\"incomplete_result_rule\",\"text\":\"Its active version's `highest_effect_class` from its FlowActivation; with no active version, the highest class among the bindings of its last version, an unheld binding counting as the highest class (M12).\",\"question\":\"When the last version contains flow nodes, must “bindings of its last version” include operation bindings at every depth inside those flow nodes, as A26 requires, or only bindings on direct operation nodes?\",\"options\":[\"Expand flow nodes recursively and include every contained operation binding.\",\"Inspect only direct operation nodes of the last version.\",\"Return the maximum of a separately supplied effect class for each flow node.\"],\"default_guess\":\"Expand flow nodes recursively and include every contained operation binding.\",\"witness\":{\"initial\":\"An inactive parent flow's last version contains only a flow node whose named version contains one `draft-write` operation; the parent has no direct operation node.\",\"events\":[\"An agent calls `list_flows`.\",\"`catalogue` calls `flows.flow_effect_class` for the parent.\"],\"outcomes\":[\"A direct-only reading returns `read`.\",\"An expanded-graph reading returns `draft-write`, as A26 requires.\"],\"observer\":\"The agent sees a materially different highest effect class in the catalogue.\"}},{\"unit\":\"50_public_apis.md:`public_op:catalogue.list_flows`\",\"subject\":\"continuation across flow-label changes\",\"kind\":\"missing_paging_boundary\",\"text\":\"The label's target set from `catalogue`'s own LabelSets, the page from `flows.page_flows` restricted to it, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.\",\"question\":\"What must a continuation mean when current flow labels change between pages? The required filter is evaluated at each page request, but the stated implementation recomputes a target-id set while `store.page_records` binds its token to the previous filter set.\",\"options\":[\"Bind the public token to the requested label and store position, and provide a boundary that reevaluates current labels below that position.\",\"Snapshot the first page's target-id set for all later pages.\",\"Reject the continuation whenever label changes alter the internal target-id set.\"],\"default_guess\":\"Bind the public token to the requested label and position and reevaluate current labels on every page, without exposing the changing target-id set as the token-bound filter.\",\"witness\":{\"initial\":\"Flows `A`, `B`, and `C` exist newest first; `A` and `B` currently have label `x`, while `C` does not. Page size is one.\",\"events\":[\"The caller requests the first `list_flows(label=x)` page and receives `A` plus a continuation token.\",\"An author removes `x` from `B` and adds `x` to `C`.\",\"The caller requests the next page with the same public label and token.\",\"`catalogue` recomputes the restricted set and calls `flows.page_flows`.\"],\"outcomes\":[\"Using current labels should return `C`, but the changed id-set filter makes the store token filter differ and can produce `invalid_request`.\",\"Keeping the old id set returns `B`, contrary to evaluating the filter at the later page request.\"],\"observer\":\"The caller either receives `C`, stale `B`, or an unexpected refusal.\"}},{\"unit\":\"50_public_apis.md:`public_op:catalogue.list_slots`\",\"subject\":\"continuation across slot-label changes\",\"kind\":\"missing_paging_boundary\",\"text\":\"As `catalogue.list_flows`, through `functions.page_slots` and `functions.read_slot`.\",\"question\":\"Does “As `catalogue.list_flows`” require slot-label filtering to be reevaluated on every continued page, and what boundary keeps the continuation valid when the internal restricted set of slot ids changes?\",\"options\":[\"Bind the public token to the requested label and position and reevaluate current slot labels below it.\",\"Snapshot the first page's slot-id set.\",\"Reject the continuation whenever label changes alter the internal slot-id set.\"],\"default_guess\":\"Bind the token to the requested label and position and reevaluate current labels on every page.\",\"witness\":{\"initial\":\"Slots `A`, `B`, and `C` exist newest first; `A` and `B` have label `x`, `C` does not, and page size is one.\",\"events\":[\"The caller receives `A` and a continuation token from `list_slots(label=x)`.\",\"An author removes `x` from `B` and adds it to `C`.\",\"The caller requests the next page with the same label and token.\"],\"outcomes\":[\"Reevaluating current labels returns `C`.\",\"A snapshotted set returns stale `B`, while rebinding the store filter to the new set can instead reject the token.\"],\"observer\":\"The caller sees different second-page contents or an unexpected refusal.\"}}]}",
+ "set_aside": []
+}

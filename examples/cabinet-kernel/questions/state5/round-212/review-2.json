@@ -1,0 +1,187 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis.md:`public_op:catalogue.set_labels`",
+   "subject": "duplicate-label refusal",
+   "kind": "incompatible_input_obligation",
+   "text": "The target's kind and id, and the whole new set of labels (M34).",
+   "question": "What must `surface` supply to `catalogue.set_labels` so `catalogue` can distinguish a request containing a repeated label from the corresponding deduplicated set and enforce the required refusal?",
+   "options": [
+    "Supply the request labels as a multiplicity-preserving collection; `catalogue` checks repetition and then forms the set.",
+    "Supply both the resulting set and explicit duplicate evidence derived without discarding the original request."
+   ],
+   "consequences": [
+    "A multiplicity-preserving collection keeps validation and set construction in `catalogue`, matching its ownership.",
+    "Separate duplicate evidence complicates the boundary and requires a guarantee that it was derived from the same request."
+   ],
+   "default_guess": "Pass an ordered, multiplicity-preserving collection to `catalogue`; convert it to a set only after its empty-label and repeated-label checks.",
+   "witness": {
+    "initial": "A known flow currently has no labels.",
+    "events": [
+     "An author sends labels `['photo','photo']`.",
+     "`surface` calls `catalogue.set_labels`."
+    ],
+    "outcomes": [
+     "If the boundary preserves multiplicity, `catalogue` returns `refused` for the repeated label and records nothing.",
+     "If the boundary supplies only the set `{'photo'}`, `catalogue` accepts it and records a LabelSet."
+    ],
+    "observer": "The author sees refusal versus successful relabelling."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:catalogue.list_flows`",
+   "subject": "label-filtered pagination after labels change",
+   "kind": "incompatible_pagination_promises",
+   "text": "The label's target set from `catalogue`'s own LabelSets, the page from `flows.page_flows` restricted to it, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.",
+   "question": "When current label membership changes between pages, how does the continuation token remain usable while `catalogue` passes a newly computed id set and `store.page_records` binds tokens to their filters?",
+   "options": [
+    "Bind the public token to the label and store position, recompute current membership on every page, and make the lower paging boundary accept the changed restriction.",
+    "Snapshot or encode the first page's target-id set in the token and page that fixed membership.",
+    "Treat any membership change as a changed filter and return `invalid_request`."
+   ],
+   "consequences": [
+    "Dynamic membership preserves A16's rule that each page applies its filter at that request, but requires a lower-level paging contract not bound to the expanded id set.",
+    "A snapshot gives stable membership but no longer applies current labels on later requests.",
+    "Invalidation makes ordinary relabelling unexpectedly break an otherwise valid continuation token."
+   ],
+   "default_guess": "Keep the token bound to the public label and position and recompute membership per request; do not invalidate it merely because LabelSets changed.",
+   "witness": {
+    "initial": "Flows A and B have label `photo`; page size is one and A is newer.",
+    "events": [
+     "A caller receives A and its continuation token.",
+     "Before page two, B loses `photo` and an older flow C gains it.",
+     "The caller requests page two with the same label and token."
+    ],
+    "outcomes": [
+     "Current-filter paging returns C and keeps the token valid.",
+     "Expanded-id-set binding rejects the token because the internal set changed, or returns the snapshotted B."
+    ],
+    "observer": "The listing caller sees a page, an invalid request, or stale membership."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:Status",
+   "subject": "serialized node and element address",
+   "kind": "later_layer_choice",
+   "text": "Wherever an operation below names a node or an element of a run by `node_id` and `map_index` — a request field, a record, an order — a node inside a flow node is named by its node path and element indexes (State 1), and an order by (`node_id`, `map_index`) is an order by (node path, element indexes) (A26 rule 7).",
+   "question": "How will State 6 represent a node path and the element index at every mapped level while retaining an unambiguous representation for the former flat `node_id` and optional `map_index` case?",
+   "decision_owner": "6",
+   "options": [
+    "Use explicit `node_path` and `map_indexes` arrays in every affected contract.",
+    "Keep the existing field names but widen `node_id` and `map_index` to path/index collections.",
+    "Introduce one structured node-address value used by every affected request and record."
+   ],
+   "consequences": [
+    "Explicit plural fields are clear but change every affected field shape.",
+    "Widening existing fields may reduce renaming but creates scalar-versus-collection compatibility and validation choices.",
+    "A shared address value centralizes validation but adds a nested contract type everywhere."
+   ],
+   "requirement": "a node inside a flow node is named by its node path and element indexes (State 1)",
+   "default_guess": "Introduce one structured address with a node-path sequence and an element-index sequence, while defining the flat case as a one-component path and zero or one index."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context: agreement of the earlier states' texts with this state\",\"subject\":\"store-to-sandbox exchange-area handoff\",\"kind\":\"missing_boundary_obligation\",\"text\":\"everything else a module does is hidden.\",\"question\":\"Which public boundary lets the start that opens the data directory hand its one fixed exchange area to `sandbox`, and what may `sandbox` rely on about that reference for probe and execution calls?\",\"options\":[\"`store.open_store` returns an opaque exchange-area reference that `surface` passes to `sandbox`.\",\"A separate `store` operation returns the already-fixed exchange-area reference after the store opens.\"],\"consequences\":[\"Returning it from store opening makes the required handoff explicit in the start result.\",\"A separate accessor adds another lifecycle obligation: it must fail before opening and must never select or create a different area.\"],\"default_guess\":\"Have store opening return an opaque exchange-area reference and require `surface` to pass that unchanged to `sandbox`.\",\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"witness\":{\"initial\":\"The host starts the kernel on a data directory whose exchange-area location has been fixed by `store`.\",\"events\":[\"`surface` opens the store and then calls the sandbox probe.\",\"The sandbox creates the probe execution's exchange directory.\"],\"outcomes\":[\"The store result supplies the fixed area, so the probe creates its directory there.\",\"No boundary supplies the area, so the sandbox independently derives or chooses a location.\"],\"observer\":\"The owner sees different cleanup, privacy and leftover-removal behaviour after a restart.\"}},{\"unit\":\"50_public_apis.md:`public_op:catalogue.set_labels`\",\"subject\":\"duplicate-label refusal\",\"kind\":\"incompatible_input_obligation\",\"text\":\"The target's kind and id, and the whole new set of labels (M34).\",\"question\":\"What must `surface` supply to `catalogue.set_labels` so `catalogue` can distinguish a request containing a repeated label from the corresponding deduplicated set and enforce the required refusal?\",\"options\":[\"Supply the request labels as a multiplicity-preserving collection; `catalogue` checks repetition and then forms the set.\",\"Supply both the resulting set and explicit duplicate evidence derived without discarding the original request.\"],\"consequences\":[\"A multiplicity-preserving collection keeps validation and set construction in `catalogue`, matching its ownership.\",\"Separate duplicate evidence complicates the boundary and requires a guarantee that it was derived from the same request.\"],\"default_guess\":\"Pass an ordered, multiplicity-preserving collection to `catalogue`; convert it to a set only after its empty-label and repeated-label checks.\",\"witness\":{\"initial\":\"A known flow currently has no labels.\",\"events\":[\"An author sends labels `['photo','photo']`.\",\"`surface` calls `catalogue.set_labels`.\"],\"outcomes\":[\"If the boundary preserves multiplicity, `catalogue` returns `refused` for the repeated label and records nothing.\",\"If the boundary supplies only the set `{'photo'}`, `catalogue` accepts it and records a LabelSet.\"],\"observer\":\"The author sees refusal versus successful relabelling.\"}},{\"unit\":\"50_public_apis.md:`public_op:catalogue.list_flows`\",\"subject\":\"label-filtered pagination after labels change\",\"kind\":\"incompatible_pagination_promises\",\"text\":\"The label's target set from `catalogue`'s own LabelSets, the page from `flows.page_flows` restricted to it, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.\",\"question\":\"When current label membership changes between pages, how does the continuation token remain usable while `catalogue` passes a newly computed id set and `store.page_records` binds tokens to their filters?\",\"options\":[\"Bind the public token to the label and store position, recompute current membership on every page, and make the lower paging boundary accept the changed restriction.\",\"Snapshot or encode the first page's target-id set in the token and page that fixed membership.\",\"Treat any membership change as a changed filter and return `invalid_request`.\"],\"consequences\":[\"Dynamic membership preserves A16's rule that each page applies its filter at that request, but requires a lower-level paging contract not bound to the expanded id set.\",\"A snapshot gives stable membership but no longer applies current labels on later requests.\",\"Invalidation makes ordinary relabelling unexpectedly break an otherwise valid continuation token.\"],\"default_guess\":\"Keep the token bound to the public label and position and recompute membership per request; do not invalidate it merely because LabelSets changed.\",\"witness\":{\"initial\":\"Flows A and B have label `photo`; page size is one and A is newer.\",\"events\":[\"A caller receives A and its continuation token.\",\"Before page two, B loses `photo` and an older flow C gains it.\",\"The caller requests page two with the same label and token.\"],\"outcomes\":[\"Current-filter paging returns C and keeps the token valid.\",\"Expanded-id-set binding rejects the token because the internal set changed, or returns the snapshotted B.\"],\"observer\":\"The listing caller sees a page, an invalid request, or stale membership.\"}},{\"unit\":\"50_public_apis.md:`public_op:store.page_records`\",\"subject\":\"internal identity-set filters for flow and slot paging\",\"kind\":\"missing_filter_authority\",\"text\":\"Allowed fields and the number of conditions are checked by `surface` before the call.\",\"question\":\"Who authorizes and validates the `flow_id in set` and `slot_id in set` conditions used by `flows.page_flows` and `functions.page_slots`, given that `surface` does not construct those internal conditions and the public `list_records` table allows no filter fields for flows or slots?\",\"options\":[\"Define a separate internal filter allowlist in `store.page_records` that includes these identity-set restrictions, while the public `list_records` allowlist remains unchanged.\",\"Make `flows` and `functions` obtain unfiltered pages and filter locally.\",\"Add dedicated restricted paging operations instead of expressing these restrictions through `store.page_records`.\"],\"consequences\":[\"A separate internal allowlist preserves efficient paging and distinguishes internal contracts from public filters.\",\"Local filtering can produce short or empty pages and incorrect continuation behaviour unless it scans beyond each page.\",\"Dedicated operations make the boundary explicit but enlarge the store API.\"],\"default_guess\":\"Let `store.page_records` validate a closed internal filter contract that includes `flow_id` and `slot_id` set restrictions; keep those fields unavailable to public `list_records`.\",\"witness\":{\"initial\":\"Only one of several flows currently has label `photo`.\",\"events\":[\"`catalogue.list_flows` computes that flow's id set.\",\"`flows.page_flows` passes a `flow_id in set` condition to `store.page_records`.\"],\"outcomes\":[\"The store accepts the internal identity restriction and returns the labelled flow.\",\"The store applies only the surface-approved public table, where flows have no filter fields, and rejects the call.\"],\"observer\":\"The caller sees the requested listing or an internal failure.\"}},{\"unit\":\"50_public_apis.md:Named store changes (`record_change`)\",\"subject\":\"immutability enforcement for process and label records\",\"kind\":\"missing_store_invariant\",\"text\":\"`store` checks only its own invariants — attempt numbers, unique and existing identities, links, no record of a kind A01 rule 6 lists edited —\",\"question\":\"Does `store` enforce create-only immutability for Process, ProcessVersion, ProcessStep, ProcessActivation and LabelSet records added after A01 rule 6's list, and which lifecycle fields, if any, may be updated in place?\",\"options\":[\"Extend the store's immutable/create-only invariant to the new record kinds; every activation and label change is a new record.\",\"Rely on `processes` and `catalogue` never to submit an edit, without a store-side guarantee.\",\"Define explicit updateable fields for any new entity record.\"],\"consequences\":[\"Store enforcement preserves the accepted immutable-version and append-only activation/label semantics at the persistence boundary.\",\"Caller-only discipline lets different store implementations silently overwrite new records.\",\"Explicit update fields would change the accepted models unless limited to fields already declared mutable.\"],\"default_guess\":\"Treat Process, ProcessVersion, ProcessStep, ProcessActivation and LabelSet as create-only records; label and activation changes append new records and update none of them.\"},{\"unit\":\"50_public_apis.md:Status\",\"subject\":\"serialized node and element address\",\"kind\":\"later_layer_choice\",\"text\":\"Wherever an operation below names a node or an element of a run by `node_id` and `map_index` — a request field, a record, an order — a node inside a flow node is named by its node path and element indexes (State 1), and an order by (`node_id`, `map_index`) is an order by (node path, element indexes) (A26 rule 7).\",\"question\":\"How will State 6 represent a node path and the element index at every mapped level while retaining an unambiguous representation for the former flat `node_id` and optional `map_index` case?\",\"decision_owner\":\"6\",\"options\":[\"Use explicit `node_path` and `map_indexes` arrays in every affected contract.\",\"Keep the existing field names but widen `node_id` and `map_index` to path/index collections.\",\"Introduce one structured node-address value used by every affected request and record.\"],\"consequences\":[\"Explicit plural fields are clear but change every affected field shape.\",\"Widening existing fields may reduce renaming but creates scalar-versus-collection compatibility and validation choices.\",\"A shared address value centralizes validation but adds a nested contract type everywhere.\"],\"requirement\":\"a node inside a flow node is named by its node path and element indexes (State 1)\",\"default_guess\":\"Introduce one structured address with a node-path sequence and an element-index sequence, while defining the flat case as a one-component path and zero or one index.\"},{\"unit\":\"50_public_apis.md:`public_op:canonical_values.content_identity`\",\"subject\":\"canonical form of ProcessVersion step order\",\"kind\":\"later_layer_choice\",\"text\":\"Order-free lists sorted before hashing — ports by (`direction`, `name`), nodes by `node_id`, edges in A05 edge order, constants by (`to_node`, `to_port`); list values keep their order (A01 rule 1).\",\"question\":\"How will State 6 canonicalize the newly supported ProcessVersion step set so two requests containing the same steps in different orders receive one `process_version_id`?\",\"decision_owner\":\"6\",\"options\":[\"Sort serialized steps by `step_id` before hashing.\",\"Represent the step set as a canonical object keyed by `step_id`.\",\"Require `processes` to normalize step order before calling `content_identity`, with `content_identity` hashing that normalized form.\"],\"consequences\":[\"Sorting preserves the existing list-based canonicalization pattern.\",\"A keyed object makes order irrelevant structurally but changes the serialized model shape.\",\"Caller normalization weakens `canonical_values` as the single owner of content identity unless its precondition is made explicit and checked.\"],\"requirement\":\"the same steps given in another order are equal content.\",\"default_guess\":\"Keep steps as a collection in the model serialization and sort them by `step_id` inside `canonical_values` before hashing.\"}]}",
+ "set_aside": [
+  {
+   "unit": "context: agreement of the earlier states' texts with this state",
+   "subject": "store-to-sandbox exchange-area handoff",
+   "kind": "missing_boundary_obligation",
+   "text": "everything else a module does is hidden.",
+   "question": "Which public boundary lets the start that opens the data directory hand its one fixed exchange area to `sandbox`, and what may `sandbox` rely on about that reference for probe and execution calls?",
+   "options": [
+    "`store.open_store` returns an opaque exchange-area reference that `surface` passes to `sandbox`.",
+    "A separate `store` operation returns the already-fixed exchange-area reference after the store opens."
+   ],
+   "consequences": [
+    "Returning it from store opening makes the required handoff explicit in the start result.",
+    "A separate accessor adds another lifecycle obligation: it must fail before opening and must never select or create a different area."
+   ],
+   "default_guess": "Have store opening return an opaque exchange-area reference and require `surface` to pass that unchanged to `sandbox`.",
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "witness": {
+    "initial": "The host starts the kernel on a data directory whose exchange-area location has been fixed by `store`.",
+    "events": [
+     "`surface` opens the store and then calls the sandbox probe.",
+     "The sandbox creates the probe execution's exchange directory."
+    ],
+    "outcomes": [
+     "The store result supplies the fixed area, so the probe creates its directory there.",
+     "No boundary supplies the area, so the sandbox independently derives or chooses a location."
+    ],
+    "observer": "The owner sees different cleanup, privacy and leftover-removal behaviour after a restart."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:store.page_records`",
+   "subject": "internal identity-set filters for flow and slot paging",
+   "kind": "missing_filter_authority",
+   "text": "Allowed fields and the number of conditions are checked by `surface` before the call.",
+   "question": "Who authorizes and validates the `flow_id in set` and `slot_id in set` conditions used by `flows.page_flows` and `functions.page_slots`, given that `surface` does not construct those internal conditions and the public `list_records` table allows no filter fields for flows or slots?",
+   "options": [
+    "Define a separate internal filter allowlist in `store.page_records` that includes these identity-set restrictions, while the public `list_records` allowlist remains unchanged.",
+    "Make `flows` and `functions` obtain unfiltered pages and filter locally.",
+    "Add dedicated restricted paging operations instead of expressing these restrictions through `store.page_records`."
+   ],
+   "consequences": [
+    "A separate internal allowlist preserves efficient paging and distinguishes internal contracts from public filters.",
+    "Local filtering can produce short or empty pages and incorrect continuation behaviour unless it scans beyond each page.",
+    "Dedicated operations make the boundary explicit but enlarge the store API."
+   ],
+   "default_guess": "Let `store.page_records` validate a closed internal filter contract that includes `flow_id` and `slot_id` set restrictions; keep those fields unavailable to public `list_records`.",
+   "witness": {
+    "initial": "Only one of several flows currently has label `photo`.",
+    "events": [
+     "`catalogue.list_flows` computes that flow's id set.",
+     "`flows.page_flows` passes a `flow_id in set` condition to `store.page_records`."
+    ],
+    "outcomes": [
+     "The store accepts the internal identity restriction and returns the labelled flow.",
+     "The store applies only the surface-approved public table, where flows have no filter fields, and rejects the call."
+    ],
+    "observer": "The caller sees the requested listing or an internal failure."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "50_public_apis.md:Named store changes (`record_change`)",
+   "subject": "immutability enforcement for process and label records",
+   "kind": "missing_store_invariant",
+   "text": "`store` checks only its own invariants — attempt numbers, unique and existing identities, links, no record of a kind A01 rule 6 lists edited —",
+   "question": "Does `store` enforce create-only immutability for Process, ProcessVersion, ProcessStep, ProcessActivation and LabelSet records added after A01 rule 6's list, and which lifecycle fields, if any, may be updated in place?",
+   "options": [
+    "Extend the store's immutable/create-only invariant to the new record kinds; every activation and label change is a new record.",
+    "Rely on `processes` and `catalogue` never to submit an edit, without a store-side guarantee.",
+    "Define explicit updateable fields for any new entity record."
+   ],
+   "consequences": [
+    "Store enforcement preserves the accepted immutable-version and append-only activation/label semantics at the persistence boundary.",
+    "Caller-only discipline lets different store implementations silently overwrite new records.",
+    "Explicit update fields would change the accepted models unless limited to fields already declared mutable."
+   ],
+   "default_guess": "Treat Process, ProcessVersion, ProcessStep, ProcessActivation and LabelSet as create-only records; label and activation changes append new records and update none of them.",
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:canonical_values.content_identity`",
+   "subject": "canonical form of ProcessVersion step order",
+   "kind": "later_layer_choice",
+   "text": "Order-free lists sorted before hashing — ports by (`direction`, `name`), nodes by `node_id`, edges in A05 edge order, constants by (`to_node`, `to_port`); list values keep their order (A01 rule 1).",
+   "question": "How will State 6 canonicalize the newly supported ProcessVersion step set so two requests containing the same steps in different orders receive one `process_version_id`?",
+   "decision_owner": "6",
+   "options": [
+    "Sort serialized steps by `step_id` before hashing.",
+    "Represent the step set as a canonical object keyed by `step_id`.",
+    "Require `processes` to normalize step order before calling `content_identity`, with `content_identity` hashing that normalized form."
+   ],
+   "consequences": [
+    "Sorting preserves the existing list-based canonicalization pattern.",
+    "A keyed object makes order irrelevant structurally but changes the serialized model shape.",
+    "Caller normalization weakens `canonical_values` as the single owner of content identity unless its precondition is made explicit and checked."
+   ],
+   "requirement": "the same steps given in another order are equal content.",
+   "default_guess": "Keep steps as a collection in the model serialization and sort them by `step_id` inside `canonical_values` before hashing.",
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
