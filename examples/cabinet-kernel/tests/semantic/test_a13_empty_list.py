@@ -255,3 +255,87 @@ def test_empty_mapped_list_succeeds(semantic_runtime, with_tag):
     assert _enum(full_outputs["result"].value.disclosure_class) == expected_class
     assert full_outputs["counted"].value.json_text == "2"
     assert _enum(full_outputs["counted"].value.disclosure_class) == expected_class
+
+
+@pytest.mark.parametrize("target", ["function", "operation"])
+def test_empty_list_from_billing(semantic_runtime, target):
+    """[witness: verification:kernel_a13_empty_list_from_billing]
+
+    Billing writes once and produces the empty list on its output port.
+    A mapped consumer receives that list with no element to execute or approve.
+    """
+    rt = semantic_runtime
+    billing = rt.stub_service()
+    billing.on("POST", "/invoices", status=200, json={"items": []})
+    notify = rt.stub_service()
+    notify.on("POST", "/notify", status=200, json={"result": "sent"})
+
+    def configure(service, stub, path, effect):
+        rt.manifest.write_record(service, {
+            "service": service,
+            "capabilities": [{
+                "name": service, "exposed_as": {"http_api": ["POST " + path]},
+                "effect_class": effect, "idempotency_key": None,
+            }],
+            "instances": [{
+                "instance_name": "local", "api_base_url": stub.base_url,
+                "required_headers": None, "instance_class": "local_dev",
+            }],
+        })
+        rt.installation.select_instance(service, "local")
+        rt.installation.set_credential(service, "X-Api-Key", "fixture-key-" + service)
+
+    title = _port("title", "input", TEXT, "open")
+    items = _port("items", "output", TEXT, "open", cardinality="many")
+    item = _port("item", "input", TEXT, "open")
+    result = _port("result", "output", TEXT, "open")
+    configure("billing", billing, "/invoices", "draft-write")
+    configure("notify", notify, "/notify", "external-effect")
+
+    def accepted(service, inputs, outputs):
+        proposed = rt.propose_binding(service, service, inputs=inputs, outputs=outputs)
+        return rt.accept_binding(proposed.binding_id).binding_id
+
+    bill = {"node_id": "bill", "kind": "operation", "contract_version_id": None,
+            "binding_id": accepted("billing", [title], [items]), "map_over": None}
+    consume = {"node_id": "consume", "kind": target, "contract_version_id": None,
+               "binding_id": None, "map_over": "item"}
+    if target == "operation":
+        consume["binding_id"] = accepted("notify", [item], [result])
+    else:
+        version = rt.issue_contract_version(
+            "echo_item", purpose="Echo one item", inputs=[item],
+            outputs=[_port("result", "output", TEXT)],
+        )
+        rt.add_trial_case(version, inputs=[_value("item", '"sample"')])
+        submission = rt.submit_implementation(
+            version, "def run(inputs):\n    return {'result': inputs['item']}\n"
+        )
+        assert _enum(submission.verdict.verdict) == "admitted"
+        consume["contract_version_id"] = version
+
+    flow = rt.compose_flow_version(
+        "bill_then_map", purpose="Process the items returned by Billing",
+        inputs=[title], outputs=[_port("results", "output", TEXT, cardinality="many")],
+        nodes=[bill, consume], edges=[_edge("", "title", "bill", "title"),
+            _edge("bill", "items", "consume", "item"), _edge("consume", "result", "", "results")],
+        constants=[],
+    )
+    assert flow.proof.proven is True
+    rt.activate_flow_version(flow.flow_version.flow_version_id)
+    before = len(rt.sandbox_executions())
+    run = rt.start_run("bill_then_map", inputs=[_value("title", '"invoice"')])
+    assert len(billing.requests) == 1
+    assert billing.requests[0].body == b'{"title":"invoice"}'
+    assert notify.requests == []
+    assert len(rt.sandbox_executions()) == before
+    by_run = {"filter_kind": "equals", "field": "run_id", "value": run.run_id}
+    assert not rt.page_records("approval", by_run, page_size=200).records.approvals
+    assert _enum(run.status) == "succeeded", run
+    assert [(r.node_id, r.map_index, _enum(r.status)) for r in _trace(rt, run.run_id)] == [
+        ("bill", None, "succeeded"), ("consume", None, "succeeded"),
+    ]
+    (output,) = run.outputs
+    assert output.port == "results"
+    assert _enum(output.output_kind) == "produced"
+    assert output.value.json_text == "[]"
