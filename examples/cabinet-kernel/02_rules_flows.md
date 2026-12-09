@@ -16,8 +16,9 @@ edges into one input, of flow outputs under guards, and of proving again later.
    the order named; the first check that fails is the result, with its phase, its
    node or edge and its reason:
    1. nodes, by `node_id`: a function node names an existing contract version; an
-      operation node names a binding in status `accepted`; a flow node names a
-      flow version the kernel holds and that version is proven (A26);
+      operation node names a binding in status `accepted`; a flow node's named
+      version is proven (A26 rule 2), and the version's executing nodes stay
+      within `flow_expanded_nodes_max` (A26 rule 6);
    2. constants, by (`to_node`, `to_port`): the port exists and is an input port
       of a node — never a flow output — of `value` carriage, the constant's
       declared schema is the port's stored schema (M21) — its value already
@@ -87,7 +88,8 @@ edges into one input, of flow outputs under guards, and of proving again later.
    whose node ids repeat, whose flow input or output port names repeat within a direction, or
    which declares a flow input or output of `file` carriage (M13), a flow input
    without a class, or a flow output with one (M01), or a constant whose value
-   does not fit the schema declared with it (M16) — the first of these, in
+   does not fit the schema declared with it (M16), or a flow node naming a flow
+   version the kernel does not hold (M14, A26 rule 2) — the first of these, in
    this order, is named; a kept constant is therefore always a validated
    StoredValue (M21);
    the proof never sees such a version. Every other structural fault is a proof
@@ -292,11 +294,14 @@ that execute (K-02).
    they reach any node's ports (A05 phases 2–6). The named version need not be
    active, and nothing recorded later — a new version or activation of its
    flow — changes the parent, which names it by `flow_version_id` (M13).
-2. The proof checks a flow node in phase 1: the named version is held and is
-   proven. When its own proof fails, the parent fails at that node with the
-   inner failure, the node path to the failing node or edge prefixed by the
-   flow node's `node_id` (M14). A held, proven version is proven again for
-   the parent only as rules 3–5 say; its inside is not checked twice.
+2. A flow node names a version the kernel already holds: composition refuses
+   one naming any other (A05 rule 7), so no chain of flow nodes returns to a
+   version that contains it (M14). The proof checks a flow node in phase 1:
+   the named version is proven. When its own proof fails, the parent fails at
+   that node with the inner failure, the node path to the failing node or edge
+   prefixed by the flow node's `node_id` (M14). A proven version is proven
+   again for the parent only as rules 3–6 say; its inside is not checked
+   twice.
 3. At a flow node's input port, the class that port accepts is the class the
    named version declares for that flow input (A05 phase 8). A value reaching
    it keeps the class it arrived with — the kernel assigns a flow input's
@@ -312,10 +317,13 @@ that execute (K-02).
    node, inside its flow nodes too, as it holds a function node: at least one
    of its outputs reaches a flow output or an operation node.
 6. A version's executing nodes, counted through its flow nodes at every depth
-   and once per occurrence, are at most `flow_expanded_nodes_max` (A20); the
-   proof refuses it in phase 1, at the flow node in `node_id` order at which
-   the count first exceeds the ceiling. A flow node never names a version that
-   contains it (M14), so the count is finite.
+   and once per occurrence, are at most `flow_expanded_nodes_max` (A20). Phase
+   1 takes the nodes in `node_id` order, each node's own check first; it then
+   adds the node's count — 1 for a function or operation node, the count of
+   its proven version for a flow node — and fails at the first node, of any
+   kind, after which the running count exceeds the ceiling. A proven version's
+   own count is within the ceiling, so the count is finite and each version
+   is counted once per occurrence, never expanded twice.
 7. A run executes the graph a flow node stands for. Each node inside is a node
    of the run, named by its node path (State 1): it becomes ready, is selected,
    executes, waits, is skipped or fails as A13 says, its inputs coming from the
@@ -330,8 +338,9 @@ that execute (K-02).
    2): an element concluded when every node inside it concluded; it succeeded
    when every node inside succeeded or was `skipped_by_guard` and every flow
    output of the version was produced. Its lists, classes, ceilings and the
-   empty and unequal cases are A13 rules 6 and 10's; over empty lists it
-   writes the one record M14 names and nothing inside it runs.
+   empty and unequal cases are A13 rules 6 and 10's; over empty lists or over
+   lists of unequal length it writes the one record M14 names and nothing
+   inside it runs.
 9. A run's start check that every function node's contract version has a
    current activation, and its pins (A12 rules 1–2), cover the function nodes
    inside its flow nodes, each by its node path.
@@ -348,7 +357,8 @@ that execute (K-02).
 ### Formal invariants
 
 ```text
-A26-1: proof(parent) fails_at flow_node  <- NOT held(version) OR NOT proven(version)
+A26-1: compose(parent) refused <- flow_node names NOT held(version)
+       proof(parent) fails_at flow_node <- NOT proven(version)
 
 A26-2: accepted_class(flow_node.input p) = declared_class(version.flow_input p)
        AND class(value) unchanged at flow_node boundary
@@ -369,16 +379,21 @@ A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version
 1. A26-1: A parent naming a version whose proof fails at an edge fails at its
    flow node with that edge's failure under the flow node's path; after that
    version is replaced by a proven one under a new id and the parent composed
-   again, the parent is proven.
+   again, the parent is proven. A parent naming a `flow_version_id` the kernel
+   does not hold is refused at composition and nothing is kept.
 2. A26-2: A flow node whose version declares a `business_confidential` flow
    input refuses, in phase 8, an edge that can carry `personal_data`, and
    accepts one that carries `open`; the inner function's output in a run then
    has class `open`.
 3. A26-3: A mapped flow node whose version has a guarded flow output is
-   refused in phase 5; with every output always produced it is proven, and a
-   run over `[1,2,3]` yields three-element lists in element order.
-4. A26-4: A version whose flow nodes nest to more than
-   `flow_expanded_nodes_max` executing nodes is refused in phase 1.
+   refused in phase 5, and so is one whose version has a `many` flow output;
+   with every output `one` and always produced it is proven, and a run over
+   `[1,2,3]` yields three-element lists in element order.
+4. A26-4: A flat version of exactly `flow_expanded_nodes_max` function nodes
+   is proven and one of one more fails in phase 1 at its last node by
+   `node_id`; a version naming the same inner version of 2048 nodes at two
+   flow nodes is proven, counting both occurrences, and adding one function
+   node whose `node_id` orders after both fails at that node.
 5. A26-5, A26-7: A parent whose flow node's version holds a `draft-write`
    operation has `highest_effect_class` `draft-write`, cannot be activated by
    an agent, and after the owner grants that operation by its node path in

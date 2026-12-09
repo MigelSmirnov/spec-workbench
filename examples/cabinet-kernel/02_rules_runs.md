@@ -71,7 +71,8 @@ worker.
    the run as it rests or ends. Nothing advances a run between requests, except
    the start-up recovery of A14 rule 5.
 2. Nodes execute one at a time. The next node is the ready node with the smallest
-   `node_id`, by Unicode code point (A05 rule 2); a node is ready when every input
+   node path (A26 rule 7) — its `node_id` in a flow without flow nodes —, by
+   Unicode code point (A05 rule 2); a node is ready when every input
    port holds its value — a mapped node's outputs exist only once it has
    concluded, so its dependants never start from part of them. A mapped node,
    once selected, takes its elements in list order, each once in the pass, and
@@ -137,7 +138,8 @@ worker.
 7. An element's conclusion is its NodeExecution's status, except that an
    `outcome_unknown` record the owner resolved concludes as A11 rule 3 says —
    succeeded, or failed with `applied_outputs_unknown` — and one not yet resolved
-   waits. Readiness, rule 5 and this rule use that conclusion. A waiting element
+   waits, and that an element of a mapped flow node, which has no record of its
+   own, concludes from the nodes inside it as A26 rule 8 says. Readiness, rule 5 and this rule use that conclusion. A waiting element
    can execute again once its wait ends without a conclusion (rule 2),
    so M19's "no node can run any more" holds only when nothing waits: when nothing can
    execute and nothing waits, the run ends: `succeeded` when every node concluded
@@ -171,7 +173,8 @@ worker.
 10. A node mapped over several ports whose delivered lists are not all of one
     length is refused when it is selected (K-20): it executes, asks and sends
     nothing and concludes `contract_violation` with one record without
-    `map_index` (A15 rule 1), whose `failure_detail` names each `map_over` port
+    `map_index` (A15 rule 1) — before any element enters, so no element's
+    misfit (rule 3) is judged —, whose `failure_detail` names each `map_over` port
     with its list's length, in port name order; it is failed for its
     dependants (rule 5). Lists of one length, empty or not, are never refused
     for their lengths.
@@ -181,7 +184,7 @@ worker.
 ```text
 A13-1: advance(run) -> inside(start | approve | resolve | resume | startup_recovery)
 
-A13-2: next_node = min(node_id, ready_nodes)
+A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)
 
 A13-3: executing_nodes_at_once <= 1
 
@@ -190,6 +193,7 @@ A13-4: port_unreachable_by_guard -> skipped_by_guard   (transitive)
 A13-5: input_from(failed | upstream_failed) -> upstream_failed   (wins over skip)
 
 A13-6: conclusion(element) = status(node_execution) unless resolved(outcome_unknown) -> A11
+       OR element_of(mapped flow_node) -> A26 rule 8
 
 A13-7: run.succeeded <-> for_all node: conclusion IN {succeeded, skipped_by_guard}
 ```

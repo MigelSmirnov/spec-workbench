@@ -620,7 +620,8 @@ effect class are those of its active version and its activation (M18); a flow
 with no active version is listed as such, with the ports of its version
 recorded last and the highest effect class of that version's operation nodes,
 inside its flow nodes too, by the effect classes their bindings declare (M11),
-`read` when it has none.
+an operation node whose binding the kernel does not hold counting as the
+highest class, so a listing never understates; `read` when it has none.
 A process step (M31) names a flow, not
 a version (K-18).
 
@@ -713,8 +714,10 @@ Candidate fields:
   outputs (K-21). It names a version the kernel already holds, and a version's
   id is derived from its content (M13), so a chain of flow nodes never returns
   to a version that contains it. A flow node writes no NodeExecution of its own
-  but one: mapped over an empty list, it writes the one NodeExecution M21 names
-  and nothing inside it is recorded. That record has the facts of the record a
+  but one: mapped over an empty list, it writes the one NodeExecution M21
+  names, and mapped over lists of unequal length the one `contract_violation`
+  record State 2 gives such a node (A13 rule 10); nothing inside it is then
+  recorded. That record has the facts of the record a
   function node mapped over an empty list writes (M21, A13) — its node path, no
   element index for its own level as that record has no `map_index`, the
   node's inputs as delivered, its outputs the empty lists, status `succeeded`

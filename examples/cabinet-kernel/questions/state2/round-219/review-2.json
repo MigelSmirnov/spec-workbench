@@ -1,0 +1,340 @@
+{
+ "open_points": [
+  {
+   "unit": "A26",
+   "subject": "ready-node selection inside flow nodes",
+   "kind": "contradictory_order",
+   "text": "The next node (A13 rule 2) is the ready node with the smallest node path, compared node id by node id by code point, a shorter path before a longer one it begins.",
+   "question": "For a run containing expanded flow nodes, is the next ready node selected by complete node path as A26 says or by bare node_id as A13-2 still requires?",
+   "options": [
+    "Use complete node-path order for every expanded run",
+    "Use bare node_id order even for nested nodes",
+    "Define a precedence rule separating nested and top-level selection"
+   ],
+   "default_guess": "Use complete node-path order for all nodes in the expanded graph.",
+   "witness": {
+    "initial": "Top-level nodes f and g are ready; f is a flow node whose ready inner node is z.",
+    "events": [
+     "The executor selects the next executing node."
+    ],
+    "outcomes": [
+     "A26 selects f/z because path f/z precedes g.",
+     "A13-2 selects g because bare node_id g precedes z."
+    ],
+    "observer": "The trace reader and any service invoked by the selected node"
+   }
+  },
+  {
+   "unit": "A26",
+   "subject": "conclusion of a non-empty mapped flow node",
+   "kind": "invariant_contradiction",
+   "text": "An element concluded when every node inside it concluded; it succeeded when every node inside succeeded or was `skipped_by_guard` and every flow output of the version was produced.",
+   "question": "How does a mapped flow-node element satisfy A13-6, which defines an element's conclusion from its NodeExecution, when a flow node writes no NodeExecution of its own for a non-empty map?",
+   "options": [
+    "Explicitly exempt flow-node elements from A13-6 and derive their conclusion from inner nodes",
+    "Write a wrapper NodeExecution for every flow-node element",
+    "Redefine A13-6 to cover both recorded and expanded conclusions"
+   ],
+   "default_guess": "Exempt flow-node elements and derive their conclusions from their expanded inner graph.",
+   "witness": {
+    "initial": "A mapped flow node receives `[1]`; its child graph contains one function that succeeds.",
+    "events": [
+     "The sole mapped element completes.",
+     "The executor determines whether the mapped flow node has concluded."
+    ],
+    "outcomes": [
+     "A26 derives a successful element from the completed inner graph and produces its output list.",
+     "A13-6 requires the flow node element's nonexistent NodeExecution and cannot derive the conclusion."
+    ],
+    "observer": "The run caller and trace reader"
+   }
+  },
+  {
+   "unit": "A13",
+   "subject": "unequal mapped lists containing a schema-misfitting element",
+   "kind": "missing_precedence",
+   "text": "A node mapped over several ports whose delivered lists are not all of one length is refused when it is selected (K-20): it executes, asks and sends nothing and concludes `contract_violation` with one record without `map_index` (A15 rule 1)",
+   "question": "When mapped lists have unequal lengths and an element also misfits a mapped port, does the whole-node unequal-length refusal win, or does rule 3 conclude the offending element?",
+   "options": [
+    "Check lengths first and write only the record without map_index",
+    "Validate available elements first and write element records",
+    "Define a combined failure with an explicit precedence and record shape"
+   ],
+   "default_guess": "Check all mapped-list lengths first; unequal length produces only the node-level record.",
+   "witness": {
+    "initial": "A node maps ports p and q; p receives two elements including one that misfits p, while q receives one fitting element.",
+    "events": [
+     "The node is selected."
+    ],
+    "outcomes": [
+     "Rule 10 executes no element and writes one contract_violation record without map_index.",
+     "Rule 3 concludes the misfitting mapped element, requiring an element record."
+    ],
+    "observer": "The trace reader and downstream nodes"
+   }
+  },
+  {
+   "unit": "A13",
+   "subject": "validation failure across several map_over ports",
+   "kind": "undecided_failure",
+   "text": "each element enters the node as that port's value, validated against it as it enters, so a misfit concludes only that element",
+   "question": "If the same mapped element misfits two map_over ports, which port determines the reported failure and in what port order are the inputs validated?",
+   "options": [
+    "Validate mapped ports in Unicode code-point port-name order and report the first",
+    "Report every misfitting port in port-name order",
+    "Use the request or stored map_over order"
+   ],
+   "default_guess": "Validate by Unicode code-point port-name order and report the first misfitting port.",
+   "witness": {
+    "initial": "Mapped ports a and b receive equal-length lists whose element 0 misfits both ports.",
+    "events": [
+     "Element 0 enters the node and is validated."
+    ],
+    "outcomes": [
+     "The failure identifies port a.",
+     "The failure identifies port b or identifies both."
+    ],
+    "observer": "The trace reader"
+   }
+  },
+  {
+   "unit": "A26",
+   "subject": "flow_expanded_nodes_max failure location",
+   "kind": "undecided_order",
+   "text": "the proof refuses it in phase 1, at the flow node in `node_id` order at which the count first exceeds the ceiling",
+   "question": "What expansion traversal and accounting order determines the flow node at which a nested graph first exceeds `flow_expanded_nodes_max`?",
+   "options": [
+    "Depth-first expansion in node-path order",
+    "Breadth-first expansion in node-path order",
+    "Count each direct flow node's complete expansion atomically in outer node_id order"
+   ],
+   "default_guess": "Expand depth-first in complete node-path order, counting each function and operation occurrence when encountered.",
+   "witness": {
+    "initial": "Two top-level flow nodes each contain nested flow nodes, and their combined expanded executing-node count exceeds the ceiling.",
+    "events": [
+     "The parent is proved and its expanded nodes are counted."
+    ],
+    "outcomes": [
+     "One traversal first exceeds the ceiling inside the first top-level flow node.",
+     "Another traversal first exceeds it at the second top-level flow node."
+    ],
+    "observer": "The composing agent, which receives the failing node path"
+   }
+  },
+  {
+   "unit": "A26",
+   "subject": "A26-1 Required test",
+   "kind": "incomplete_required_test",
+   "text": "A26-1: A parent naming a version whose proof fails at an edge fails at its flow node with that edge's failure under the flow node's path; after that version is replaced by a proven one under a new id and the parent composed again, the parent is proven.",
+   "question": "What Required tests item must show the other A26-1 branch, where the flow node names a version the kernel does not hold?",
+   "options": [
+    "Add a case asserting failure at the flow node for a non-held version",
+    "Remove `NOT held(version)` from A26-1",
+    "State that the existing test must cover both non-held and unproven versions"
+   ],
+   "default_guess": "Add an explicit non-held-version case to the Required tests."
+  },
+  {
+   "unit": "A26",
+   "subject": "A26-3 Required test",
+   "kind": "incomplete_required_test",
+   "text": "A26-3: A mapped flow node whose version has a guarded flow output is refused in phase 5; with every output always produced it is proven, and a run over `[1,2,3]` yields three-element lists in element order.",
+   "question": "What Required tests item must show the `has_many_output(version)` refusal required by A26-3?",
+   "options": [
+    "Add a mapped flow-node case whose named version has a many output and assert phase-5 refusal",
+    "Remove the many-output condition from A26-3",
+    "Extend the existing test to exercise both guarded and many outputs"
+   ],
+   "default_guess": "Extend the Required tests with a separate many-output refusal case."
+  },
+  {
+   "unit": "A24",
+   "subject": "historical run on a version lacking subject_port",
+   "kind": "missing_required_outcome",
+   "text": "`waiting` because a run executed an incompatible version, when a run of one of its flows ended `succeeded` taking in a digest rule 5 accepts, in the order rule 5 asks, on a version that lacks its `carrying_port` (T17), with each such run;",
+   "question": "How is a successful historical run on a version lacking the step's subject_port represented, given T17 requires versions lacking either declared port not to count and to be named as an incompatibility?",
+   "options": [
+    "Report it as waiting/incompatible when another input can associate the run with the subject",
+    "Report every such run of the step's flows as incompatible regardless of subject association",
+    "Ignore it because it cannot be associated with the requested subject",
+    "Define another record-based association rule"
+   ],
+   "default_guess": "Report it only when a record-based input association to the requested subject can be defined; otherwise it cannot safely affect that subject's state.",
+   "witness": {
+    "initial": "A step declares subject_port `document`; an older flow version instead has input `item` and a run of that version succeeded.",
+    "events": [
+     "The active process state is read for a digest present in that run's `item` input."
+    ],
+    "outcomes": [
+     "The answer names the run and its version as waiting because the declared subject port is missing.",
+     "The run is ignored because rules 4–6 cannot say it takes in the subject through `document`."
+    ],
+    "observer": "The owner or agent reading process state"
+   }
+  },
+  {
+   "unit": "A24",
+   "subject": "waiting-run eligibility",
+   "kind": "vague_counterfactual",
+   "text": "`waiting` because a run waits, when a run that would count for it once succeeded — its flow, its version's ports and its order as rules 4–5 ask, taking in a digest rule 5 accepts — rests `awaiting_approval` or `pending`, with each such run and its WaitingPoints (M20);",
+   "question": "Exactly which parts of qualifies/counts are evaluated counterfactually for a waiting run that has neither succeeded nor necessarily produced its carrying output?",
+   "options": [
+    "Require the correct flow, both declared ports, matching input digest and predecessor order, but not a produced carrying output",
+    "Require only the correct flow and matching subject input",
+    "Require that the carrying output has already been produced despite the run still waiting",
+    "Do not classify an unfinished run until it succeeds"
+   ],
+   "default_guess": "Require flow membership, both ports, matching input lineage and predecessor order; do not require the carrying output to have been produced yet.",
+   "witness": {
+    "initial": "A downstream step's run took the matching subject after its predecessor ended, then stopped at approval before producing its carrying output.",
+    "events": [
+     "The process state is read."
+    ],
+    "outcomes": [
+     "The step is waiting with that run and WaitingPoint.",
+     "The step is ready because the unfinished run does not yet satisfy qualifies, which requires success and a produced carrying output."
+    ],
+    "observer": "The process-state reader"
+   }
+  },
+  {
+   "unit": "A25",
+   "subject": "highest effect class of an inactive unproven flow",
+   "kind": "impossible_required_result",
+   "text": "A listed flow with no active version shows that none is active, the ports of its last version and its highest effect class.",
+   "question": "What must listing return when the last version is unproven and its highest effect class cannot be determined, for example because an operation binding or nested flow version is unknown?",
+   "options": [
+    "Return an explicit unknown or unavailable highest effect class with the proof failure",
+    "Refuse the listing item or the whole listing",
+    "Compute only from resolvable nodes and return a conservative maximum",
+    "Show highest_effect_class only for active or proven versions"
+   ],
+   "default_guess": "Return no highest effect class for that item and include the proof failure or an explicit unavailable state.",
+   "witness": {
+    "initial": "A flow has no active version; its last kept version contains an operation node naming an unknown binding.",
+    "events": [
+     "A caller lists flows."
+    ],
+    "outcomes": [
+     "The item is returned with an unavailable highest effect class because the version cannot be proved.",
+     "The implementation guesses `read`, refuses the listing, or omits the item."
+    ],
+    "observer": "The owner or agent listing flows"
+   }
+  },
+  {
+   "unit": "A24",
+   "subject": "compose-process authorization test",
+   "kind": "missing_invariant_test",
+   "text": "An author action (author a contract or an implementation, add a trial case) is refused with the token of an agent without the author right and with the owner token.",
+   "question": "Which Required tests item shows that composing a process is also refused for the owner and for an agent without the author right?",
+   "options": [
+    "Extend A16 test 7 to include compose a process",
+    "Add the authorization case to A24 Required tests",
+    "Do not classify process composition as an author action"
+   ],
+   "default_guess": "Extend A16 test 7 and add an A24 authorization case."
+  },
+  {
+   "unit": "A25",
+   "subject": "set-labels authorization test",
+   "kind": "missing_guarantee_test",
+   "text": "Setting labels is the owner's or an agent's with the author right (A16 rule 3).",
+   "question": "Which Required tests item must show refusal for an agent without the author right while still allowing the owner and an authoring agent?",
+   "options": [
+    "Add an A25 authorization test",
+    "Extend A16's actor-table tests to cover set labels",
+    "Leave the authorization guarantee untested"
+   ],
+   "default_guess": "Add an A25 test covering all three actor cases."
+  },
+  {
+   "unit": "A24",
+   "subject": "canonical representation of process-version sets",
+   "kind": "later_layer_choice",
+   "text": "Composing equal content again returns the version already held and its first author (A01).",
+   "question": "How will State 6 serialize and canonicalize `steps`, and each step's `flows` and `after` sets, so order-independent equal content produces one exact process_version_id?",
+   "decision_owner": "State 6",
+   "options": [
+    "Canonical arrays sorted by Unicode code point",
+    "Canonical objects keyed by step_id and member id",
+    "Another deterministic set encoding"
+   ],
+   "consequences": [
+    "Sorted arrays give compact conventional JSON but require explicit duplicate handling.",
+    "Keyed objects make uniqueness structural but change the canonical bytes and resulting identifiers.",
+    "Any other encoding produces different observable identifiers and must be fixed consistently."
+   ],
+   "requirement": "the same steps given in another order are equal content.",
+   "default_guess": "Use arrays sorted by Unicode code point, rejecting duplicate identifiers before hashing."
+  },
+  {
+   "unit": "A26",
+   "subject": "canonical representation of map_over",
+   "kind": "later_layer_choice",
+   "text": "their order and repetition carry no meaning.",
+   "question": "How will State 6 represent and canonicalize map_over so reordered or repeated input-port names cannot change a flow_version_id?",
+   "decision_owner": "State 6",
+   "options": [
+    "Deduplicate and sort port names before canonical JSON",
+    "Represent map_over as an object keyed by port name",
+    "Reject repetitions and sort the remaining names"
+   ],
+   "consequences": [
+    "Deduplication directly preserves the stated repetition-insensitivity.",
+    "A keyed object makes repetition impossible but changes the model serialization.",
+    "Rejecting repetitions conflicts with the statement that repetition carries no meaning unless that statement is revised."
+   ],
+   "requirement": "their order and repetition carry no meaning.",
+   "default_guess": "Deduplicate and sort port names by Unicode code point before hashing."
+  },
+  {
+   "unit": "A18",
+   "subject": "two approval decisions test synchronization",
+   "kind": "later_layer_choice",
+   "text": "Two owner requests decide the same pending approval together.",
+   "question": "How will the factory check arrange and observe 'together' when the kernel deliberately handles surface requests one at a time?",
+   "decision_owner": "factory_checks",
+   "options": [
+    "Open two client connections concurrently and release both requests through a barrier",
+    "Queue both requests before allowing the first decision to complete",
+    "Test the equivalent serialized arrival orders without real concurrency"
+   ],
+   "consequences": [
+    "A barrier exercises entrance-level contention while preserving serialized handling.",
+    "Pre-queuing tests request ordering but may depend on transport buffering.",
+    "Serialized permutations test the state transition but not simultaneous client behavior."
+   ],
+   "requirement": "Two owner requests decide the same pending approval together. One succeeds and one is refused. The service receives one request and the store shows one used approval and one applied attempt naming it.",
+   "default_guess": "Use two client connections synchronized by a barrier, then assert the kernel serializes them to one success and one refusal."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"flow node kinds\",\"kind\":\"contradiction\",\"text\":\"A flow is a small proven graph of two kinds of node: a pure function an agent wrote, and a declared operation of a microservice.\",\"question\":\"Does a flow have only function and operation nodes, or may it also contain the flow nodes required by K-21?\",\"options\":[\"Update the product statement to say there are three structural node kinds, of which only function and operation nodes execute\",\"Reject flow nodes and remove K-21\"],\"default_guess\":\"Treat K-21 as controlling and update the product statement to distinguish structural from executing node kinds.\",\"witness\":{\"initial\":\"A held, proven child flow version exists.\",\"events\":[\"An agent composes a parent containing a node that names the child version.\"],\"outcomes\":[\"The composition is valid because K-21 permits a flow node.\",\"The composition is refused because the product statement permits only function and operation nodes.\"],\"observer\":\"The composing agent\"}},{\"unit\":\"A26\",\"subject\":\"ready-node selection inside flow nodes\",\"kind\":\"contradictory_order\",\"text\":\"The next node (A13 rule 2) is the ready node with the smallest node path, compared node id by node id by code point, a shorter path before a longer one it begins.\",\"question\":\"For a run containing expanded flow nodes, is the next ready node selected by complete node path as A26 says or by bare node_id as A13-2 still requires?\",\"options\":[\"Use complete node-path order for every expanded run\",\"Use bare node_id order even for nested nodes\",\"Define a precedence rule separating nested and top-level selection\"],\"default_guess\":\"Use complete node-path order for all nodes in the expanded graph.\",\"witness\":{\"initial\":\"Top-level nodes f and g are ready; f is a flow node whose ready inner node is z.\",\"events\":[\"The executor selects the next executing node.\"],\"outcomes\":[\"A26 selects f/z because path f/z precedes g.\",\"A13-2 selects g because bare node_id g precedes z.\"],\"observer\":\"The trace reader and any service invoked by the selected node\"}},{\"unit\":\"A26\",\"subject\":\"conclusion of a non-empty mapped flow node\",\"kind\":\"invariant_contradiction\",\"text\":\"An element concluded when every node inside it concluded; it succeeded when every node inside succeeded or was `skipped_by_guard` and every flow output of the version was produced.\",\"question\":\"How does a mapped flow-node element satisfy A13-6, which defines an element's conclusion from its NodeExecution, when a flow node writes no NodeExecution of its own for a non-empty map?\",\"options\":[\"Explicitly exempt flow-node elements from A13-6 and derive their conclusion from inner nodes\",\"Write a wrapper NodeExecution for every flow-node element\",\"Redefine A13-6 to cover both recorded and expanded conclusions\"],\"default_guess\":\"Exempt flow-node elements and derive their conclusions from their expanded inner graph.\",\"witness\":{\"initial\":\"A mapped flow node receives `[1]`; its child graph contains one function that succeeds.\",\"events\":[\"The sole mapped element completes.\",\"The executor determines whether the mapped flow node has concluded.\"],\"outcomes\":[\"A26 derives a successful element from the completed inner graph and produces its output list.\",\"A13-6 requires the flow node element's nonexistent NodeExecution and cannot derive the conclusion.\"],\"observer\":\"The run caller and trace reader\"}},{\"unit\":\"A13\",\"subject\":\"unequal mapped lists containing a schema-misfitting element\",\"kind\":\"missing_precedence\",\"text\":\"A node mapped over several ports whose delivered lists are not all of one length is refused when it is selected (K-20): it executes, asks and sends nothing and concludes `contract_violation` with one record without `map_index` (A15 rule 1)\",\"question\":\"When mapped lists have unequal lengths and an element also misfits a mapped port, does the whole-node unequal-length refusal win, or does rule 3 conclude the offending element?\",\"options\":[\"Check lengths first and write only the record without map_index\",\"Validate available elements first and write element records\",\"Define a combined failure with an explicit precedence and record shape\"],\"default_guess\":\"Check all mapped-list lengths first; unequal length produces only the node-level record.\",\"witness\":{\"initial\":\"A node maps ports p and q; p receives two elements including one that misfits p, while q receives one fitting element.\",\"events\":[\"The node is selected.\"],\"outcomes\":[\"Rule 10 executes no element and writes one contract_violation record without map_index.\",\"Rule 3 concludes the misfitting mapped element, requiring an element record.\"],\"observer\":\"The trace reader and downstream nodes\"}},{\"unit\":\"A13\",\"subject\":\"validation failure across several map_over ports\",\"kind\":\"undecided_failure\",\"text\":\"each element enters the node as that port's value, validated against it as it enters, so a misfit concludes only that element\",\"question\":\"If the same mapped element misfits two map_over ports, which port determines the reported failure and in what port order are the inputs validated?\",\"options\":[\"Validate mapped ports in Unicode code-point port-name order and report the first\",\"Report every misfitting port in port-name order\",\"Use the request or stored map_over order\"],\"default_guess\":\"Validate by Unicode code-point port-name order and report the first misfitting port.\",\"witness\":{\"initial\":\"Mapped ports a and b receive equal-length lists whose element 0 misfits both ports.\",\"events\":[\"Element 0 enters the node and is validated.\"],\"outcomes\":[\"The failure identifies port a.\",\"The failure identifies port b or identifies both.\"],\"observer\":\"The trace reader\"}},{\"unit\":\"A26\",\"subject\":\"flow_expanded_nodes_max failure location\",\"kind\":\"undecided_order\",\"text\":\"the proof refuses it in phase 1, at the flow node in `node_id` order at which the count first exceeds the ceiling\",\"question\":\"What expansion traversal and accounting order determines the flow node at which a nested graph first exceeds `flow_expanded_nodes_max`?\",\"options\":[\"Depth-first expansion in node-path order\",\"Breadth-first expansion in node-path order\",\"Count each direct flow node's complete expansion atomically in outer node_id order\"],\"default_guess\":\"Expand depth-first in complete node-path order, counting each function and operation occurrence when encountered.\",\"witness\":{\"initial\":\"Two top-level flow nodes each contain nested flow nodes, and their combined expanded executing-node count exceeds the ceiling.\",\"events\":[\"The parent is proved and its expanded nodes are counted.\"],\"outcomes\":[\"One traversal first exceeds the ceiling inside the first top-level flow node.\",\"Another traversal first exceeds it at the second top-level flow node.\"],\"observer\":\"The composing agent, which receives the failing node path\"}},{\"unit\":\"A26\",\"subject\":\"A26-1 Required test\",\"kind\":\"incomplete_required_test\",\"text\":\"A26-1: A parent naming a version whose proof fails at an edge fails at its flow node with that edge's failure under the flow node's path; after that version is replaced by a proven one under a new id and the parent composed again, the parent is proven.\",\"question\":\"What Required tests item must show the other A26-1 branch, where the flow node names a version the kernel does not hold?\",\"options\":[\"Add a case asserting failure at the flow node for a non-held version\",\"Remove `NOT held(version)` from A26-1\",\"State that the existing test must cover both non-held and unproven versions\"],\"default_guess\":\"Add an explicit non-held-version case to the Required tests.\"},{\"unit\":\"A26\",\"subject\":\"A26-3 Required test\",\"kind\":\"incomplete_required_test\",\"text\":\"A26-3: A mapped flow node whose version has a guarded flow output is refused in phase 5; with every output always produced it is proven, and a run over `[1,2,3]` yields three-element lists in element order.\",\"question\":\"What Required tests item must show the `has_many_output(version)` refusal required by A26-3?\",\"options\":[\"Add a mapped flow-node case whose named version has a many output and assert phase-5 refusal\",\"Remove the many-output condition from A26-3\",\"Extend the existing test to exercise both guarded and many outputs\"],\"default_guess\":\"Extend the Required tests with a separate many-output refusal case.\"},{\"unit\":\"A24\",\"subject\":\"historical run on a version lacking subject_port\",\"kind\":\"missing_required_outcome\",\"text\":\"`waiting` because a run executed an incompatible version, when a run of one of its flows ended `succeeded` taking in a digest rule 5 accepts, in the order rule 5 asks, on a version that lacks its `carrying_port` (T17), with each such run;\",\"question\":\"How is a successful historical run on a version lacking the step's subject_port represented, given T17 requires versions lacking either declared port not to count and to be named as an incompatibility?\",\"options\":[\"Report it as waiting/incompatible when another input can associate the run with the subject\",\"Report every such run of the step's flows as incompatible regardless of subject association\",\"Ignore it because it cannot be associated with the requested subject\",\"Define another record-based association rule\"],\"default_guess\":\"Report it only when a record-based input association to the requested subject can be defined; otherwise it cannot safely affect that subject's state.\",\"witness\":{\"initial\":\"A step declares subject_port `document`; an older flow version instead has input `item` and a run of that version succeeded.\",\"events\":[\"The active process state is read for a digest present in that run's `item` input.\"],\"outcomes\":[\"The answer names the run and its version as waiting because the declared subject port is missing.\",\"The run is ignored because rules 4–6 cannot say it takes in the subject through `document`.\"],\"observer\":\"The owner or agent reading process state\"}},{\"unit\":\"A24\",\"subject\":\"waiting-run eligibility\",\"kind\":\"vague_counterfactual\",\"text\":\"`waiting` because a run waits, when a run that would count for it once succeeded — its flow, its version's ports and its order as rules 4–5 ask, taking in a digest rule 5 accepts — rests `awaiting_approval` or `pending`, with each such run and its WaitingPoints (M20);\",\"question\":\"Exactly which parts of qualifies/counts are evaluated counterfactually for a waiting run that has neither succeeded nor necessarily produced its carrying output?\",\"options\":[\"Require the correct flow, both declared ports, matching input digest and predecessor order, but not a produced carrying output\",\"Require only the correct flow and matching subject input\",\"Require that the carrying output has already been produced despite the run still waiting\",\"Do not classify an unfinished run until it succeeds\"],\"default_guess\":\"Require flow membership, both ports, matching input lineage and predecessor order; do not require the carrying output to have been produced yet.\",\"witness\":{\"initial\":\"A downstream step's run took the matching subject after its predecessor ended, then stopped at approval before producing its carrying output.\",\"events\":[\"The process state is read.\"],\"outcomes\":[\"The step is waiting with that run and WaitingPoint.\",\"The step is ready because the unfinished run does not yet satisfy qualifies, which requires success and a produced carrying output.\"],\"observer\":\"The process-state reader\"}},{\"unit\":\"A25\",\"subject\":\"highest effect class of an inactive unproven flow\",\"kind\":\"impossible_required_result\",\"text\":\"A listed flow with no active version shows that none is active, the ports of its last version and its highest effect class.\",\"question\":\"What must listing return when the last version is unproven and its highest effect class cannot be determined, for example because an operation binding or nested flow version is unknown?\",\"options\":[\"Return an explicit unknown or unavailable highest effect class with the proof failure\",\"Refuse the listing item or the whole listing\",\"Compute only from resolvable nodes and return a conservative maximum\",\"Show highest_effect_class only for active or proven versions\"],\"default_guess\":\"Return no highest effect class for that item and include the proof failure or an explicit unavailable state.\",\"witness\":{\"initial\":\"A flow has no active version; its last kept version contains an operation node naming an unknown binding.\",\"events\":[\"A caller lists flows.\"],\"outcomes\":[\"The item is returned with an unavailable highest effect class because the version cannot be proved.\",\"The implementation guesses `read`, refuses the listing, or omits the item.\"],\"observer\":\"The owner or agent listing flows\"}},{\"unit\":\"A24\",\"subject\":\"compose-process authorization test\",\"kind\":\"missing_invariant_test\",\"text\":\"An author action (author a contract or an implementation, add a trial case) is refused with the token of an agent without the author right and with the owner token.\",\"question\":\"Which Required tests item shows that composing a process is also refused for the owner and for an agent without the author right?\",\"options\":[\"Extend A16 test 7 to include compose a process\",\"Add the authorization case to A24 Required tests\",\"Do not classify process composition as an author action\"],\"default_guess\":\"Extend A16 test 7 and add an A24 authorization case.\"},{\"unit\":\"A25\",\"subject\":\"set-labels authorization test\",\"kind\":\"missing_guarantee_test\",\"text\":\"Setting labels is the owner's or an agent's with the author right (A16 rule 3).\",\"question\":\"Which Required tests item must show refusal for an agent without the author right while still allowing the owner and an authoring agent?\",\"options\":[\"Add an A25 authorization test\",\"Extend A16's actor-table tests to cover set labels\",\"Leave the authorization guarantee untested\"],\"default_guess\":\"Add an A25 test covering all three actor cases.\"},{\"unit\":\"A24\",\"subject\":\"canonical representation of process-version sets\",\"kind\":\"later_layer_choice\",\"text\":\"Composing equal content again returns the version already held and its first author (A01).\",\"question\":\"How will State 6 serialize and canonicalize `steps`, and each step's `flows` and `after` sets, so order-independent equal content produces one exact process_version_id?\",\"decision_owner\":\"State 6\",\"options\":[\"Canonical arrays sorted by Unicode code point\",\"Canonical objects keyed by step_id and member id\",\"Another deterministic set encoding\"],\"consequences\":[\"Sorted arrays give compact conventional JSON but require explicit duplicate handling.\",\"Keyed objects make uniqueness structural but change the canonical bytes and resulting identifiers.\",\"Any other encoding produces different observable identifiers and must be fixed consistently.\"],\"requirement\":\"the same steps given in another order are equal content.\",\"default_guess\":\"Use arrays sorted by Unicode code point, rejecting duplicate identifiers before hashing.\"},{\"unit\":\"A26\",\"subject\":\"canonical representation of map_over\",\"kind\":\"later_layer_choice\",\"text\":\"their order and repetition carry no meaning.\",\"question\":\"How will State 6 represent and canonicalize map_over so reordered or repeated input-port names cannot change a flow_version_id?\",\"decision_owner\":\"State 6\",\"options\":[\"Deduplicate and sort port names before canonical JSON\",\"Represent map_over as an object keyed by port name\",\"Reject repetitions and sort the remaining names\"],\"consequences\":[\"Deduplication directly preserves the stated repetition-insensitivity.\",\"A keyed object makes repetition impossible but changes the model serialization.\",\"Rejecting repetitions conflicts with the statement that repetition carries no meaning unless that statement is revised.\"],\"requirement\":\"their order and repetition carry no meaning.\",\"default_guess\":\"Deduplicate and sort port names by Unicode code point before hashing.\"},{\"unit\":\"A18\",\"subject\":\"two approval decisions test synchronization\",\"kind\":\"later_layer_choice\",\"text\":\"Two owner requests decide the same pending approval together.\",\"question\":\"How will the factory check arrange and observe 'together' when the kernel deliberately handles surface requests one at a time?\",\"decision_owner\":\"factory_checks\",\"options\":[\"Open two client connections concurrently and release both requests through a barrier\",\"Queue both requests before allowing the first decision to complete\",\"Test the equivalent serialized arrival orders without real concurrency\"],\"consequences\":[\"A barrier exercises entrance-level contention while preserving serialized handling.\",\"Pre-queuing tests request ordering but may depend on transport buffering.\",\"Serialized permutations test the state transition but not simultaneous client behavior.\"],\"requirement\":\"Two owner requests decide the same pending approval together. One succeeds and one is refused. The service receives one request and the store shows one used approval and one applied attempt naming it.\",\"default_guess\":\"Use two client connections synchronized by a barrier, then assert the kernel serializes them to one success and one refusal.\"}]}",
+ "set_aside": [
+  {
+   "unit": "context",
+   "subject": "flow node kinds",
+   "kind": "contradiction",
+   "text": "A flow is a small proven graph of two kinds of node: a pure function an agent wrote, and a declared operation of a microservice.",
+   "question": "Does a flow have only function and operation nodes, or may it also contain the flow nodes required by K-21?",
+   "options": [
+    "Update the product statement to say there are three structural node kinds, of which only function and operation nodes execute",
+    "Reject flow nodes and remove K-21"
+   ],
+   "default_guess": "Treat K-21 as controlling and update the product statement to distinguish structural from executing node kinds.",
+   "witness": {
+    "initial": "A held, proven child flow version exists.",
+    "events": [
+     "An agent composes a parent containing a node that names the child version."
+    ],
+    "outcomes": [
+     "The composition is valid because K-21 permits a flow node.",
+     "The composition is refused because the product statement permits only function and operation nodes."
+    ],
+    "observer": "The composing agent"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

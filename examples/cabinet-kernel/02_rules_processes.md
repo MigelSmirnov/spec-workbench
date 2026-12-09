@@ -28,7 +28,7 @@ subject as a value digest (T24, M33) and the store positions of a run (M19).
    refused and nothing is kept (A16 rule 3). It is not proven. Activating the
    active version again returns its activation and records nothing; any other
    version records a ProcessActivation M32 that replaces the previous one at
-   once.
+   once; its instant comes from the kernel's one clock (A19).
 3. A state read names a process and a subject by its value digest (M33). It is
    refused, before anything is read, the first failing in this order: the
    process is unknown; it has no active version; no StoredValue of that digest
@@ -41,7 +41,9 @@ subject as a value digest (T24, M33) and the store positions of a run (M19).
    `carrying_port`; and R's answer holds a value on that output, not a reason
    (A13 rule 7). R takes the subject in by the digest of its input value on
    `subject_port` and carries it on by the digest of its output value there.
-   Which version is active now plays no part (T17).
+   Which version is active now plays no part (T17). A run whose executed
+   version lacks `subject_port` takes in the digests of all its flow input
+   values, so a run of a version that renamed that port is still found.
 5. R counts for a first step — one with an empty `after` — when it qualifies
    and takes in the subject's digest. R counts for any other step S when it
    qualifies for S and, for at least one step P in S's `after`, some run Q
@@ -55,14 +57,17 @@ subject as a value digest (T24, M33) and the store positions of a run (M19).
    1. `done`, when some run counts for it, with every counting run in store
       order;
    2. `not_reached`, when some step in its `after` is not `done`;
-   3. `waiting` because a run waits, when a run that would count for it once
-      succeeded — its flow, its version's ports and its order as rules 4–5 ask,
-      taking in a digest rule 5 accepts — rests `awaiting_approval` or
-      `pending`, with each such run and its WaitingPoints (M20);
+   3. `waiting` because a run waits, when a run of one of its flows rests
+      `awaiting_approval` or `pending`, its executed version has both the
+      step's ports, it took in on `subject_port` a digest rule 5 accepts, and
+      it started after the predecessor run rule 5 names ended — every
+      condition of rules 4–5 but its success and its produced output —, with
+      each such run and its WaitingPoints (M20);
    4. `waiting` because a run executed an incompatible version, when a run of
-      one of its flows ended `succeeded` taking in a digest rule 5 accepts, in
-      the order rule 5 asks, on a version that lacks its `carrying_port` (T17),
-      with each such run;
+      one of its flows ended `succeeded` on a version that lacks its
+      `subject_port` or its `carrying_port`, took in a digest rule 5 accepts
+      (rule 4 says which digests such a run takes in), and started as rule 5
+      asks (T17), with each such run;
    5. `waiting` because no flow of the step has an active version;
    6. `waiting` because every active version of its flows lacks its
       `subject_port` or its `carrying_port`, with each such flow and version;
@@ -100,7 +105,9 @@ A24-6: read_state -> no_record_written AND no_run_started
 
 1. A24-1: A process version with a cycle over `after` is refused naming its
    smallest step on the cycle, and one naming an unknown flow is refused as an
-   unknown reference; nothing is kept for either.
+   unknown reference; nothing is kept for either. The owner's and a
+   non-authoring agent's requests to compose a valid version are refused as
+   `not_permitted` and keep nothing.
 2. A24-2: An agent's request to activate a process version is refused and
    nothing is kept; the owner's activates it, and asking again records
    nothing.
@@ -111,9 +118,9 @@ A24-6: read_state -> no_record_written AND no_run_started
    carry on different values; a run of the next step taking in either one
    makes that step `done`.
 5. A24-3: A step done by a run on version v1 stays `done` after v2 of its flow
-   is activated; when v2 renames the carrying port, a new run on v2 does not
-   count, and with no other counting run the step is `waiting` naming that
-   run's version.
+   is activated. In a second history with no run on v1, a run on v2, whose
+   subject port was renamed, does not count, and the step is `waiting`
+   naming that run as one of an incompatible version.
 6. A24-5, A24-6: Two reads of a subject with no change between them give equal
    answers; neither writes a record nor starts a run, and a step `ready` with
    a `draft-write` flow is still not run until a run is started.
@@ -140,8 +147,8 @@ New (K-19, 2026-12-09).
    is any other text within `bounded_text_bytes_max` (A16 rule 4).
 2. The set replaces the target's labels at once. A set equal to the current
    one, compared as sets of texts, records nothing and returns the current
-   one; otherwise one LabelSet M34 is recorded. The empty set removes every
-   label.
+   one; otherwise one LabelSet M34 is recorded, its instant from the kernel's
+   one clock (A19). The empty set removes every label.
 3. Labels are compared as text: equal exactly when their code points are
    equal (A05 rule 2), with no case folding and no normalization. The kernel
    gives them no meaning and checks no vocabulary.
@@ -170,7 +177,9 @@ A25-4: listed(target, label) <-> label IN current(target)
 2. A25-3, A25-4: A flow labelled `Photo` is not listed by `photo`; a flow and a
    slot both named `resize` keep separate labels.
 3. A label that repeats in the request, or is empty, is refused and nothing is
-   recorded.
+   recorded; a request from an agent without the author right is refused as
+   `not_permitted`. A target never labelled is listed by no label and shows
+   no labels.
 4. A listed flow with no active version shows that none is active, the ports of
    its last version and its highest effect class.
 

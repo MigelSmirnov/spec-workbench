@@ -1,0 +1,352 @@
+{
+ "open_points": [
+  {
+   "subject": "A19 kernel timestamps",
+   "kind": "missing_time_representation",
+   "text": "Every timestamp the kernel records comes from one clock module; no other part of the kernel reads the wall clock.",
+   "question": "What exact representation, precision and timezone semantics does clock_module.now return and the kernel store for timestamps?",
+   "options": [
+    "UTC datetime with fixed precision",
+    "integer Unix milliseconds",
+    "integer Unix microseconds"
+   ],
+   "default_guess": "UTC datetime normalized to a fixed precision.",
+   "unit": "?"
+  },
+  {
+   "subject": "A19 timestamp readings per operation",
+   "kind": "missing_time_sampling_rule",
+   "text": "Every timestamp the kernel records comes from one clock module; no other part of the kernel reads the wall clock.",
+   "question": "When one operation writes several fresh timestamp fields or records, does it take one clock reading shared by all of them or a separate reading for each field or record?",
+   "options": [
+    "one reading for the whole operation",
+    "one reading per store change",
+    "one reading per timestamp field"
+   ],
+   "default_guess": "One reading per atomic store change, shared by every timestamp that change creates.",
+   "witness": {
+    "initial": "A request creates a new process and its first process version in one store change.",
+    "events": [
+     "An authoring agent composes the first version of a new process.",
+     "The kernel writes Process.created_at and ProcessVersion.authored_at."
+    ],
+    "outcomes": [
+     "Both fields contain one shared instant.",
+     "The fields contain two separately sampled instants and may differ."
+    ],
+    "observer": "The owner or agent inspecting the process and version."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A19 monotonic time",
+   "kind": "missing_time_representation",
+   "text": "Deadlines of one sandbox execution and one HTTP request are measured with the monotonic clock of the same module; a monotonic reading is never stored.",
+   "question": "What representation and arithmetic unit must monotonic readings use when compared with the integer-millisecond deadlines?",
+   "options": [
+    "integer milliseconds",
+    "integer nanoseconds converted from millisecond limits",
+    "opaque monotonic values with a duration API"
+   ],
+   "default_guess": "Integer nanoseconds with exact conversion from the millisecond limits.",
+   "unit": "?"
+  },
+  {
+   "subject": "A13 and A26 node selection",
+   "kind": "contradiction",
+   "text": "The next node is the ready node with the smallest `node_id`, by Unicode code point (A05 rule 2);",
+   "question": "In a run containing flow nodes, is the next ready node selected by leaf node_id or by the complete node path?",
+   "options": [
+    "smallest leaf node_id as A13 says",
+    "smallest complete node path as A26 says"
+   ],
+   "default_guess": "Use the complete node path, as required by A26 for expanded graphs.",
+   "witness": {
+    "initial": "A parent has a ready top-level node `b` and a flow node `z` whose ready inner node is `a`.",
+    "events": [
+     "An owner or agent starts the parent flow.",
+     "The executor selects the next ready executing node."
+    ],
+    "outcomes": [
+     "A13 selects inner node `z/a` because leaf node_id `a` precedes `b`.",
+     "A26 selects top-level node `b` because path `b` precedes path `z/a`."
+    ],
+    "observer": "The trace reader, which sees which NodeExecution was written first."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A26 expanded-node ceiling",
+   "kind": "contradiction",
+   "text": "A version's executing nodes, counted through its flow nodes at every depth and once per occurrence, are at most `flow_expanded_nodes_max` (A20); the proof refuses it in phase 1, at the flow node in `node_id` order at which the count first exceeds the ceiling.",
+   "question": "Where and how is the proof failure reported when the ceiling is exceeded entirely by direct function or operation nodes and there is no flow node at which to report it?",
+   "options": [
+    "fail at the first direct executing node that exceeds the ceiling",
+    "fail at the flow version itself",
+    "apply the ceiling only to nodes introduced through flow nodes"
+   ],
+   "default_guess": "Fail at the flow version itself when no flow node caused the excess.",
+   "witness": {
+    "initial": "A flow version contains 4097 direct function nodes and no flow node; every contract exists.",
+    "events": [
+     "An agent composes and proves the version.",
+     "Phase 1 counts its executing nodes."
+    ],
+    "outcomes": [
+     "The version is refused for exceeding 4096, but the rule supplies no reportable flow node.",
+     "The ceiling is treated as applying only during flow-node expansion, so the version is not refused."
+    ],
+    "observer": "The composing agent receiving the proof result."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped flow-node unequal lengths",
+   "kind": "contradiction",
+   "text": "A flow node writes no NodeExecution of its own but one: mapped over an empty list, it writes the one NodeExecution M21 names and nothing inside it is recorded.",
+   "question": "Does a mapped flow node receiving unequal-length lists write the node-level `contract_violation` record required by A13 rule 10 and A15 rule 1, or no flow-node record as M14 says?",
+   "options": [
+    "write one flow-node record without map_index",
+    "write no flow-node record",
+    "restrict unequal-length rejection to function and operation nodes"
+   ],
+   "default_guess": "Write one flow-node `contract_violation` record without map_index.",
+   "witness": {
+    "initial": "A mapped flow node has two map_over ports receiving lists of lengths 2 and 1.",
+    "events": [
+     "The run selects the mapped flow node.",
+     "The executor detects unequal lengths before running any inner node."
+    ],
+    "outcomes": [
+     "A13 and A15 produce one `contract_violation` NodeExecution for the flow node.",
+     "M14 permits no flow-node NodeExecution because the inputs are not all empty."
+    ],
+    "observer": "An owner or agent reading the trace."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A24 incompatible historical run",
+   "kind": "contradiction",
+   "text": "`waiting` because a run executed an incompatible version, when a run of one of its flows ended `succeeded` taking in a digest rule 5 accepts, in the order rule 5 asks, on a version that lacks its `carrying_port` (T17), with each such run;",
+   "question": "How must process state represent a successful historical run whose executed version lacks the step's subject_port, given T17 requires a version lacking either declared port not to count and to be named as the incompatibility?",
+   "options": [
+    "waiting and name the incompatible run and version",
+    "ignore that run and derive ready or another state",
+    "extend this clause to versions lacking either subject_port or carrying_port"
+   ],
+   "default_guess": "Extend the clause to either missing port and return waiting with that run and version.",
+   "witness": {
+    "initial": "A step names flow F, subject port `subject`, and carrying port `next`; F's current version is compatible.",
+    "events": [
+     "An older version of F lacking `subject` ran successfully.",
+     "The process state is read for a digest otherwise eligible to reach the step."
+    ],
+    "outcomes": [
+     "The received T17 obligation names the old run's version incompatibility as a wait.",
+     "A24 rule 6.4 cannot accept the digest through the missing subject port, ignores the run, and may report the step ready."
+    ],
+    "observer": "The owner or agent reading process state."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A24 ordering of returned runs",
+   "kind": "missing_result_order",
+   "text": "Steps are answered by `step_id`, runs by store order.",
+   "question": "Are counting and waiting runs returned in ascending or descending store order?",
+   "options": [
+    "oldest first",
+    "newest first"
+   ],
+   "default_guess": "Oldest first, matching chronological store order rather than the reverse order used by list operations.",
+   "witness": {
+    "initial": "Two runs count for the same process step at different store positions.",
+    "events": [
+     "The first run succeeds.",
+     "The second run succeeds.",
+     "An agent reads process state."
+    ],
+    "outcomes": [
+     "The step lists the older run before the newer run.",
+     "The step lists the newer run before the older run."
+    ],
+    "observer": "The agent reading the ordered run list."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A24 Required test 5",
+   "kind": "ambiguous_required_test",
+   "text": "A step done by a run on version v1 stays `done` after v2 of its flow is activated; when v2 renames the carrying port, a new run on v2 does not count, and with no other counting run the step is `waiting` naming that run's version.",
+   "question": "Must this test use two separate histories or one history? In one history the retained v1 counting run keeps the step done, so the later v2 run cannot make it waiting.",
+   "options": [
+    "two separate histories, one proving v1 remains done and one with no prior counting run proving the incompatible wait",
+    "one history in which waiting overrides the earlier done state",
+    "one history in which the final state remains done"
+   ],
+   "default_guess": "Split it into two separate histories.",
+   "unit": "?"
+  },
+  {
+   "subject": "A05-5 Required test",
+   "kind": "invariant_test_gap",
+   "text": "A05-5: A proven version with no operation node has `highest_effect_class` `read`; one with a `read` and a `draft-write` operation node has `draft-write`.",
+   "question": "What Required tests item must show the changed guarantee that operations inside flow nodes are included in A05-5?",
+   "options": [
+    "add a parent containing an effectful operation only inside a flow node",
+    "extend this item with a nested-flow case",
+    "declare A26 test 5 also to assert A05-5"
+   ],
+   "default_guess": "Declare A26 test 5 to assert A05-5 as well and explicitly check the parent's computed class.",
+   "unit": "?"
+  },
+  {
+   "subject": "A26-1 Required tests",
+   "kind": "invariant_test_gap",
+   "text": "A26-1: A parent naming a version whose proof fails at an edge fails at its flow node with that edge's failure under the flow node's path; after that version is replaced by a proven one under a new id and the parent composed again, the parent is proven.",
+   "question": "What must a Required tests item show for the other A26-1 branch, where the flow node names a version the kernel does not hold?",
+   "options": [
+    "the parent fails in phase 1 at that flow node as an unknown held version",
+    "composition refuses before a version is kept",
+    "an absent named version is treated like an unproven version"
+   ],
+   "default_guess": "Show a phase-1 proof failure at the flow node, with nothing inferred from another version.",
+   "unit": "?"
+  },
+  {
+   "subject": "A26-3 Required tests",
+   "kind": "invariant_test_gap",
+   "text": "A26-3: A mapped flow node whose version has a guarded flow output is refused in phase 5; with every output always produced it is proven, and a run over `[1,2,3]` yields three-element lists in element order.",
+   "question": "What Required tests item must show the separate A26-3 prohibition on a mapped flow node whose named version has a `many` flow output?",
+   "options": [
+    "add a many-output rejection case to this item",
+    "add a separate A26-3 test",
+    "remove the many-output prohibition from the invariant"
+   ],
+   "default_guess": "Add a separate phase-5 rejection case for a named version with a `many` flow output.",
+   "unit": "?"
+  },
+  {
+   "subject": "A26-4 Required tests",
+   "kind": "invariant_test_gap",
+   "text": "A26-4: A version whose flow nodes nest to more than `flow_expanded_nodes_max` executing nodes is refused in phase 1.",
+   "question": "What must the Required tests show about the exact boundary, occurrence counting, and the first flow node named when the ceiling is crossed?",
+   "options": [
+    "accept exactly 4096 and refuse 4097, counting repeated occurrences separately and naming the first crossing flow node",
+    "test only an unspecified value over the ceiling",
+    "count each named version once regardless of occurrences"
+   ],
+   "default_guess": "Accept exactly 4096; refuse 4097; count every occurrence; assert the precise first crossing node.",
+   "unit": "?"
+  },
+  {
+   "subject": "A26-7 Required tests",
+   "kind": "invariant_test_gap",
+   "text": "A26-5, A26-7: A parent whose flow node's version holds a `draft-write` operation has `highest_effect_class` `draft-write`, cannot be activated by an agent, and after the owner grants that operation by its node path in the parent, a run sends without asking; a grant on the same node of the named version alone does not apply.",
+   "question": "What Required tests item must show the A26-7 guarantee that a flow node itself cannot be the target of a standing grant?",
+   "options": [
+    "a grant request targeting the flow-node path is refused",
+    "the target is silently redirected to all inner operations",
+    "flow nodes may be granted despite the invariant"
+   ],
+   "default_guess": "Add a refusal case for a grant targeting the flow node itself.",
+   "unit": "?"
+  },
+  {
+   "subject": "A16 author-action invariant",
+   "kind": "invariant_test_gap",
+   "text": "An author action (author a contract or an implementation, add a trial case) is refused with the token of an agent without the author right and with the owner token.",
+   "question": "What Required tests item must show that the newly added compose-process action is also refused for a non-authoring agent and for the owner?",
+   "options": [
+    "extend this test to compose a process",
+    "add the authorization cases to A24 tests",
+    "treat process composition differently from the author-action invariant"
+   ],
+   "default_guess": "Extend the A16 authorization test to include process composition.",
+   "unit": "?"
+  },
+  {
+   "subject": "A24-1 Required tests",
+   "kind": "invariant_test_gap",
+   "text": "A24-1: A process version with a cycle over `after` is refused naming its smallest step on the cycle, and one naming an unknown flow is refused as an unknown reference; nothing is kept for either.",
+   "question": "What Required tests must show that every other composition refusal covered by A24-1 also keeps nothing?",
+   "options": [
+    "test purpose failure, no steps, empty or repeated step_id, no flow, and unknown after reference",
+    "narrow A24-1 to only cycle and unknown-flow refusals",
+    "use one table-driven test covering every listed refusal"
+   ],
+   "default_guess": "Use one table-driven Required test covering every refusal in A24 rule 1 and asserting no process or version record is kept.",
+   "unit": "?"
+  },
+  {
+   "subject": "A24-3 Required tests",
+   "kind": "invariant_test_gap",
+   "text": "A24-3: A step done by a run on version v1 stays `done` after v2 of its flow is activated; when v2 renames the carrying port, a new run on v2 does not count, and with no other counting run the step is `waiting` naming that run's version.",
+   "question": "What Required tests must show for the remaining qualification conditions: wrong flow, non-succeeded run, missing subject_port, and an unproduced carrying output?",
+   "options": [
+    "add cases for every condition in the A24-3 equivalence",
+    "narrow A24-3 to the carrying-port case",
+    "combine all disqualifying cases in a table-driven test"
+   ],
+   "default_guess": "Add a table-driven test for every qualification condition, including both missing ports and an output reason instead of a value.",
+   "unit": "?"
+  },
+  {
+   "subject": "A25-2 Required test",
+   "kind": "invariant_test_gap",
+   "text": "A25-1, A25-2: Setting `{\"photo\",\"video\"}` on a flow records one LabelSet; setting `{\"video\",\"photo\"}` records nothing; setting `{}` removes both.",
+   "question": "What Required tests item must show the `OR {}` branch of A25-2 before any LabelSet has ever been recorded for a target?",
+   "options": [
+    "list a newly created target and show empty current labels without a LabelSet",
+    "treat removal by an empty LabelSet as sufficient coverage",
+    "record an initial empty LabelSet at target creation"
+   ],
+   "default_guess": "Show a newly created target has empty current labels and no LabelSet record.",
+   "unit": "?"
+  },
+  {
+   "subject": "ProcessVersion content identity",
+   "kind": "later_layer_choice",
+   "text": "the same steps given in another order are equal content.",
+   "question": "What canonical representation computes process_version_id while preserving order-insensitive steps, flows and after sets?",
+   "decision_owner": "state6",
+   "options": [
+    "sort steps by step_id and each flows and after set by code point before canonical JSON",
+    "encode the sets as keyed objects",
+    "use another deterministic set encoding"
+   ],
+   "consequences": [
+    "Sorting produces a stable array-based wire and hash representation.",
+    "Keyed objects avoid array ordering but change schema and canonical bytes.",
+    "Another encoding changes identities and interoperability between implementations."
+   ],
+   "requirement": "the same steps given in another order are equal content.",
+   "default_guess": "Sort steps by step_id and all nested sets by Unicode code point before RFC 8785 canonicalization.",
+   "unit": "?"
+  },
+  {
+   "subject": "node-path contract representation",
+   "kind": "later_layer_choice",
+   "text": "a node inside a flow node (K-21) is named by its node path, the node ids from the run's or grant's own flow version down to it.",
+   "question": "What exact contract and serialized representation carries a node path in requests, records and responses?",
+   "decision_owner": "state6",
+   "options": [
+    "an array of node-id strings",
+    "a slash-delimited string with escaping",
+    "separate outer path and leaf node_id fields"
+   ],
+   "consequences": [
+    "An array preserves components without an escaping convention.",
+    "A delimited string is compact but requires an unambiguous escaping rule.",
+    "Separate fields complicate arbitrary nesting and every consuming contract."
+   ],
+   "requirement": "a node inside a flow node (K-21) is named by its node path, the node ids from the run's or grant's own flow version down to it.",
+   "default_guess": "Use an array of node-id strings.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A19 kernel timestamps\",\"kind\":\"missing_time_representation\",\"text\":\"Every timestamp the kernel records comes from one clock module; no other part of the kernel reads the wall clock.\",\"question\":\"What exact representation, precision and timezone semantics does clock_module.now return and the kernel store for timestamps?\",\"options\":[\"UTC datetime with fixed precision\",\"integer Unix milliseconds\",\"integer Unix microseconds\"],\"default_guess\":\"UTC datetime normalized to a fixed precision.\"},{\"subject\":\"A19 timestamp readings per operation\",\"kind\":\"missing_time_sampling_rule\",\"text\":\"Every timestamp the kernel records comes from one clock module; no other part of the kernel reads the wall clock.\",\"question\":\"When one operation writes several fresh timestamp fields or records, does it take one clock reading shared by all of them or a separate reading for each field or record?\",\"options\":[\"one reading for the whole operation\",\"one reading per store change\",\"one reading per timestamp field\"],\"default_guess\":\"One reading per atomic store change, shared by every timestamp that change creates.\",\"witness\":{\"initial\":\"A request creates a new process and its first process version in one store change.\",\"events\":[\"An authoring agent composes the first version of a new process.\",\"The kernel writes Process.created_at and ProcessVersion.authored_at.\"],\"outcomes\":[\"Both fields contain one shared instant.\",\"The fields contain two separately sampled instants and may differ.\"],\"observer\":\"The owner or agent inspecting the process and version.\"}},{\"subject\":\"A19 monotonic time\",\"kind\":\"missing_time_representation\",\"text\":\"Deadlines of one sandbox execution and one HTTP request are measured with the monotonic clock of the same module; a monotonic reading is never stored.\",\"question\":\"What representation and arithmetic unit must monotonic readings use when compared with the integer-millisecond deadlines?\",\"options\":[\"integer milliseconds\",\"integer nanoseconds converted from millisecond limits\",\"opaque monotonic values with a duration API\"],\"default_guess\":\"Integer nanoseconds with exact conversion from the millisecond limits.\"},{\"subject\":\"A13 and A26 node selection\",\"kind\":\"contradiction\",\"text\":\"The next node is the ready node with the smallest `node_id`, by Unicode code point (A05 rule 2);\",\"question\":\"In a run containing flow nodes, is the next ready node selected by leaf node_id or by the complete node path?\",\"options\":[\"smallest leaf node_id as A13 says\",\"smallest complete node path as A26 says\"],\"default_guess\":\"Use the complete node path, as required by A26 for expanded graphs.\",\"witness\":{\"initial\":\"A parent has a ready top-level node `b` and a flow node `z` whose ready inner node is `a`.\",\"events\":[\"An owner or agent starts the parent flow.\",\"The executor selects the next ready executing node.\"],\"outcomes\":[\"A13 selects inner node `z/a` because leaf node_id `a` precedes `b`.\",\"A26 selects top-level node `b` because path `b` precedes path `z/a`.\"],\"observer\":\"The trace reader, which sees which NodeExecution was written first.\"}},{\"subject\":\"A26 expanded-node ceiling\",\"kind\":\"contradiction\",\"text\":\"A version's executing nodes, counted through its flow nodes at every depth and once per occurrence, are at most `flow_expanded_nodes_max` (A20); the proof refuses it in phase 1, at the flow node in `node_id` order at which the count first exceeds the ceiling.\",\"question\":\"Where and how is the proof failure reported when the ceiling is exceeded entirely by direct function or operation nodes and there is no flow node at which to report it?\",\"options\":[\"fail at the first direct executing node that exceeds the ceiling\",\"fail at the flow version itself\",\"apply the ceiling only to nodes introduced through flow nodes\"],\"default_guess\":\"Fail at the flow version itself when no flow node caused the excess.\",\"witness\":{\"initial\":\"A flow version contains 4097 direct function nodes and no flow node; every contract exists.\",\"events\":[\"An agent composes and proves the version.\",\"Phase 1 counts its executing nodes.\"],\"outcomes\":[\"The version is refused for exceeding 4096, but the rule supplies no reportable flow node.\",\"The ceiling is treated as applying only during flow-node expansion, so the version is not refused.\"],\"observer\":\"The composing agent receiving the proof result.\"}},{\"subject\":\"mapped flow-node unequal lengths\",\"kind\":\"contradiction\",\"text\":\"A flow node writes no NodeExecution of its own but one: mapped over an empty list, it writes the one NodeExecution M21 names and nothing inside it is recorded.\",\"question\":\"Does a mapped flow node receiving unequal-length lists write the node-level `contract_violation` record required by A13 rule 10 and A15 rule 1, or no flow-node record as M14 says?\",\"options\":[\"write one flow-node record without map_index\",\"write no flow-node record\",\"restrict unequal-length rejection to function and operation nodes\"],\"default_guess\":\"Write one flow-node `contract_violation` record without map_index.\",\"witness\":{\"initial\":\"A mapped flow node has two map_over ports receiving lists of lengths 2 and 1.\",\"events\":[\"The run selects the mapped flow node.\",\"The executor detects unequal lengths before running any inner node.\"],\"outcomes\":[\"A13 and A15 produce one `contract_violation` NodeExecution for the flow node.\",\"M14 permits no flow-node NodeExecution because the inputs are not all empty.\"],\"observer\":\"An owner or agent reading the trace.\"}},{\"subject\":\"A24 incompatible historical run\",\"kind\":\"contradiction\",\"text\":\"`waiting` because a run executed an incompatible version, when a run of one of its flows ended `succeeded` taking in a digest rule 5 accepts, in the order rule 5 asks, on a version that lacks its `carrying_port` (T17), with each such run;\",\"question\":\"How must process state represent a successful historical run whose executed version lacks the step's subject_port, given T17 requires a version lacking either declared port not to count and to be named as the incompatibility?\",\"options\":[\"waiting and name the incompatible run and version\",\"ignore that run and derive ready or another state\",\"extend this clause to versions lacking either subject_port or carrying_port\"],\"default_guess\":\"Extend the clause to either missing port and return waiting with that run and version.\",\"witness\":{\"initial\":\"A step names flow F, subject port `subject`, and carrying port `next`; F's current version is compatible.\",\"events\":[\"An older version of F lacking `subject` ran successfully.\",\"The process state is read for a digest otherwise eligible to reach the step.\"],\"outcomes\":[\"The received T17 obligation names the old run's version incompatibility as a wait.\",\"A24 rule 6.4 cannot accept the digest through the missing subject port, ignores the run, and may report the step ready.\"],\"observer\":\"The owner or agent reading process state.\"}},{\"subject\":\"A24 ordering of returned runs\",\"kind\":\"missing_result_order\",\"text\":\"Steps are answered by `step_id`, runs by store order.\",\"question\":\"Are counting and waiting runs returned in ascending or descending store order?\",\"options\":[\"oldest first\",\"newest first\"],\"default_guess\":\"Oldest first, matching chronological store order rather than the reverse order used by list operations.\",\"witness\":{\"initial\":\"Two runs count for the same process step at different store positions.\",\"events\":[\"The first run succeeds.\",\"The second run succeeds.\",\"An agent reads process state.\"],\"outcomes\":[\"The step lists the older run before the newer run.\",\"The step lists the newer run before the older run.\"],\"observer\":\"The agent reading the ordered run list.\"}},{\"subject\":\"A24 Required test 5\",\"kind\":\"ambiguous_required_test\",\"text\":\"A step done by a run on version v1 stays `done` after v2 of its flow is activated; when v2 renames the carrying port, a new run on v2 does not count, and with no other counting run the step is `waiting` naming that run's version.\",\"question\":\"Must this test use two separate histories or one history? In one history the retained v1 counting run keeps the step done, so the later v2 run cannot make it waiting.\",\"options\":[\"two separate histories, one proving v1 remains done and one with no prior counting run proving the incompatible wait\",\"one history in which waiting overrides the earlier done state\",\"one history in which the final state remains done\"],\"default_guess\":\"Split it into two separate histories.\"},{\"subject\":\"A05-5 Required test\",\"kind\":\"invariant_test_gap\",\"text\":\"A05-5: A proven version with no operation node has `highest_effect_class` `read`; one with a `read` and a `draft-write` operation node has `draft-write`.\",\"question\":\"What Required tests item must show the changed guarantee that operations inside flow nodes are included in A05-5?\",\"options\":[\"add a parent containing an effectful operation only inside a flow node\",\"extend this item with a nested-flow case\",\"declare A26 test 5 also to assert A05-5\"],\"default_guess\":\"Declare A26 test 5 to assert A05-5 as well and explicitly check the parent's computed class.\"},{\"subject\":\"A26-1 Required tests\",\"kind\":\"invariant_test_gap\",\"text\":\"A26-1: A parent naming a version whose proof fails at an edge fails at its flow node with that edge's failure under the flow node's path; after that version is replaced by a proven one under a new id and the parent composed again, the parent is proven.\",\"question\":\"What must a Required tests item show for the other A26-1 branch, where the flow node names a version the kernel does not hold?\",\"options\":[\"the parent fails in phase 1 at that flow node as an unknown held version\",\"composition refuses before a version is kept\",\"an absent named version is treated like an unproven version\"],\"default_guess\":\"Show a phase-1 proof failure at the flow node, with nothing inferred from another version.\"},{\"subject\":\"A26-3 Required tests\",\"kind\":\"invariant_test_gap\",\"text\":\"A26-3: A mapped flow node whose version has a guarded flow output is refused in phase 5; with every output always produced it is proven, and a run over `[1,2,3]` yields three-element lists in element order.\",\"question\":\"What Required tests item must show the separate A26-3 prohibition on a mapped flow node whose named version has a `many` flow output?\",\"options\":[\"add a many-output rejection case to this item\",\"add a separate A26-3 test\",\"remove the many-output prohibition from the invariant\"],\"default_guess\":\"Add a separate phase-5 rejection case for a named version with a `many` flow output.\"},{\"subject\":\"A26-4 Required tests\",\"kind\":\"invariant_test_gap\",\"text\":\"A26-4: A version whose flow nodes nest to more than `flow_expanded_nodes_max` executing nodes is refused in phase 1.\",\"question\":\"What must the Required tests show about the exact boundary, occurrence counting, and the first flow node named when the ceiling is crossed?\",\"options\":[\"accept exactly 4096 and refuse 4097, counting repeated occurrences separately and naming the first crossing flow node\",\"test only an unspecified value over the ceiling\",\"count each named version once regardless of occurrences\"],\"default_guess\":\"Accept exactly 4096; refuse 4097; count every occurrence; assert the precise first crossing node.\"},{\"subject\":\"A26-7 Required tests\",\"kind\":\"invariant_test_gap\",\"text\":\"A26-5, A26-7: A parent whose flow node's version holds a `draft-write` operation has `highest_effect_class` `draft-write`, cannot be activated by an agent, and after the owner grants that operation by its node path in the parent, a run sends without asking; a grant on the same node of the named version alone does not apply.\",\"question\":\"What Required tests item must show the A26-7 guarantee that a flow node itself cannot be the target of a standing grant?\",\"options\":[\"a grant request targeting the flow-node path is refused\",\"the target is silently redirected to all inner operations\",\"flow nodes may be granted despite the invariant\"],\"default_guess\":\"Add a refusal case for a grant targeting the flow node itself.\"},{\"subject\":\"A16 author-action invariant\",\"kind\":\"invariant_test_gap\",\"text\":\"An author action (author a contract or an implementation, add a trial case) is refused with the token of an agent without the author right and with the owner token.\",\"question\":\"What Required tests item must show that the newly added compose-process action is also refused for a non-authoring agent and for the owner?\",\"options\":[\"extend this test to compose a process\",\"add the authorization cases to A24 tests\",\"treat process composition differently from the author-action invariant\"],\"default_guess\":\"Extend the A16 authorization test to include process composition.\"},{\"subject\":\"A24-1 Required tests\",\"kind\":\"invariant_test_gap\",\"text\":\"A24-1: A process version with a cycle over `after` is refused naming its smallest step on the cycle, and one naming an unknown flow is refused as an unknown reference; nothing is kept for either.\",\"question\":\"What Required tests must show that every other composition refusal covered by A24-1 also keeps nothing?\",\"options\":[\"test purpose failure, no steps, empty or repeated step_id, no flow, and unknown after reference\",\"narrow A24-1 to only cycle and unknown-flow refusals\",\"use one table-driven test covering every listed refusal\"],\"default_guess\":\"Use one table-driven Required test covering every refusal in A24 rule 1 and asserting no process or version record is kept.\"},{\"subject\":\"A24-3 Required tests\",\"kind\":\"invariant_test_gap\",\"text\":\"A24-3: A step done by a run on version v1 stays `done` after v2 of its flow is activated; when v2 renames the carrying port, a new run on v2 does not count, and with no other counting run the step is `waiting` naming that run's version.\",\"question\":\"What Required tests must show for the remaining qualification conditions: wrong flow, non-succeeded run, missing subject_port, and an unproduced carrying output?\",\"options\":[\"add cases for every condition in the A24-3 equivalence\",\"narrow A24-3 to the carrying-port case\",\"combine all disqualifying cases in a table-driven test\"],\"default_guess\":\"Add a table-driven test for every qualification condition, including both missing ports and an output reason instead of a value.\"},{\"subject\":\"A25-2 Required test\",\"kind\":\"invariant_test_gap\",\"text\":\"A25-1, A25-2: Setting `{\\\"photo\\\",\\\"video\\\"}` on a flow records one LabelSet; setting `{\\\"video\\\",\\\"photo\\\"}` records nothing; setting `{}` removes both.\",\"question\":\"What Required tests item must show the `OR {}` branch of A25-2 before any LabelSet has ever been recorded for a target?\",\"options\":[\"list a newly created target and show empty current labels without a LabelSet\",\"treat removal by an empty LabelSet as sufficient coverage\",\"record an initial empty LabelSet at target creation\"],\"default_guess\":\"Show a newly created target has empty current labels and no LabelSet record.\"},{\"subject\":\"ProcessVersion content identity\",\"kind\":\"later_layer_choice\",\"text\":\"the same steps given in another order are equal content.\",\"question\":\"What canonical representation computes process_version_id while preserving order-insensitive steps, flows and after sets?\",\"decision_owner\":\"state6\",\"options\":[\"sort steps by step_id and each flows and after set by code point before canonical JSON\",\"encode the sets as keyed objects\",\"use another deterministic set encoding\"],\"consequences\":[\"Sorting produces a stable array-based wire and hash representation.\",\"Keyed objects avoid array ordering but change schema and canonical bytes.\",\"Another encoding changes identities and interoperability between implementations.\"],\"requirement\":\"the same steps given in another order are equal content.\",\"default_guess\":\"Sort steps by step_id and all nested sets by Unicode code point before RFC 8785 canonicalization.\"},{\"subject\":\"node-path contract representation\",\"kind\":\"later_layer_choice\",\"text\":\"a node inside a flow node (K-21) is named by its node path, the node ids from the run's or grant's own flow version down to it.\",\"question\":\"What exact contract and serialized representation carries a node path in requests, records and responses?\",\"decision_owner\":\"state6\",\"options\":[\"an array of node-id strings\",\"a slash-delimited string with escaping\",\"separate outer path and leaf node_id fields\"],\"consequences\":[\"An array preserves components without an escaping convention.\",\"A delimited string is compact but requires an unambiguous escaping rule.\",\"Separate fields complicate arbitrary nesting and every consuming contract.\"],\"requirement\":\"a node inside a flow node (K-21) is named by its node path, the node ids from the run's or grant's own flow version down to it.\",\"default_guess\":\"Use an array of node-id strings.\"}]}",
+ "set_aside": []
+}

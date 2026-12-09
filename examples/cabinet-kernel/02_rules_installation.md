@@ -37,7 +37,8 @@ Reuses cabinet-flow decisions 21 and 22, narrowed by K-11 and K-15.
    is refused as State 0's unknown reference before that record's own checks,
    never as a proof failure or a missing activation — a record the request names
    directly; a contract version or binding named inside a composed flow
-   version's content is a phase 1 proof failure (A05); refusal codes are State
+   version's content is a phase 1 proof failure (A05), while a flow version a
+   flow node names is refused at composition (A05 rule 7, A26 rule 2); refusal codes are State
    5's. Every request over `mcp` carries one token. The kernel compares it in constant
    time with the owner token and with each agent token of the installation (M28).
    A missing, unknown or revoked token gets one refusal that reveals nothing about
