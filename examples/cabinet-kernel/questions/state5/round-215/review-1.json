@@ -1,0 +1,73 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis.md:`public_op:processes.read_process_state`",
+   "subject": "association of each returned run with its flow",
+   "kind": "missing_boundary_result",
+   "text": "each executed version's ports from `flows.read_flow_version`",
+   "question": "How can `processes.read_process_state` determine which step's flow owns each run in the single merged `runs_of_flows` result, when that result promises only the executed flow version and `flows.read_flow_version` promises ports, nodes, edges, guards and constants but not the version's `flow_id`?",
+   "options": [
+    "Have `runs.runs_of_flows` return the owning `flow_id` with every run.",
+    "Have `flows.read_flow_version` guarantee the version's `flow_id` as part of its result.",
+    "Have `processes` call `flows.read_flow` for every requested flow and build a flow-version-to-flow map from the returned version ids."
+   ],
+   "default_guess": "Return `flow_id` with each run from `runs.runs_of_flows`, because that module already performed the flow-based selection.",
+   "witness": {
+    "initial": "An active process version has step S using flow F and step T using flow G; a succeeded run R executed version V of F, and both flows were included in the one batch call.",
+    "events": [
+     "An owner or agent calls `processes.read_process_state`.",
+     "`processes` calls `runs.runs_of_flows` once with F and G and receives R with V but no owning flow.",
+     "`processes` calls `flows.read_flow_version` for V and receives only the graph facts its public output promises."
+    ],
+    "outcomes": [
+     "An implementation assumes an undocumented V-to-F association and counts R for S, making S `done`.",
+     "An implementation uses only promised results, cannot associate R with F rather than G, and does not count it for S, leaving S in another state."
+    ],
+    "observer": "The owner or agent reading the ProcessState."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:runs.runs_of_flows`",
+   "subject": "contract form of the flow collection",
+   "kind": "later_layer_choice",
+   "text": "One or more distinct flows.",
+   "question": "What exact State 6 signature and validation form represents this non-empty, duplicate-free collection?",
+   "options": [
+    "A sequence of flow identities with an explicit non-empty and uniqueness constraint.",
+    "A set-like collection of flow identities whose type inherently removes duplicates.",
+    "A sequence of Flow models, validated as non-empty and pairwise distinct by `flow_id`."
+   ],
+   "default_guess": "Use a sequence of flow identities with explicit non-empty and uniqueness constraints, preserving a simple module boundary while leaving result order independent of input order.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A constrained sequence preserves caller input order for diagnostics but requires explicit duplicate validation.",
+    "A set-like type makes distinctness inherent but gives no caller order for choosing among several invalid references.",
+    "Passing Flow models enlarges the dependency and payload surface and risks callers supplying stale facts instead of identities."
+   ],
+   "requirement": "One or more distinct flows."
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:runs.runs_of_flows`",
+   "subject": "exact shape of the merged run result",
+   "kind": "later_layer_choice",
+   "text": "For each run of any of the flows, in the store order of the Run records — the\norder in which each Run record was first written, which a run started before the\nkernel kept `started_position` has too: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.",
+   "question": "What exact State 6 result type carries the ordered run facts while preserving every promised item?",
+   "options": [
+    "Return a list of dedicated run-summary models in store order.",
+    "Return a wrapper model containing an ordered `runs` list.",
+    "Return an ordered sequence of tuples whose fields correspond to the promised facts."
+   ],
+   "default_guess": "Return a list of dedicated run-summary models, with named fields and ordered port-to-digest collections.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "Dedicated models make the boundary self-describing and allow validation of all promised facts.",
+    "A wrapper permits later metadata without changing the top-level result but adds a layer with no current semantic need.",
+    "Tuples are compact but make field meaning and compatible evolution fragile."
+   ],
+   "requirement": "For each run of any of the flows, in the store order of the Run records — the\norder in which each Run record was first written, which a run started before the\nkernel kept `started_position` has too: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:`public_op:processes.read_process_state`\",\"subject\":\"association of each returned run with its flow\",\"kind\":\"missing_boundary_result\",\"text\":\"each executed version's ports from `flows.read_flow_version`\",\"question\":\"How can `processes.read_process_state` determine which step's flow owns each run in the single merged `runs_of_flows` result, when that result promises only the executed flow version and `flows.read_flow_version` promises ports, nodes, edges, guards and constants but not the version's `flow_id`?\",\"options\":[\"Have `runs.runs_of_flows` return the owning `flow_id` with every run.\",\"Have `flows.read_flow_version` guarantee the version's `flow_id` as part of its result.\",\"Have `processes` call `flows.read_flow` for every requested flow and build a flow-version-to-flow map from the returned version ids.\"],\"default_guess\":\"Return `flow_id` with each run from `runs.runs_of_flows`, because that module already performed the flow-based selection.\",\"witness\":{\"initial\":\"An active process version has step S using flow F and step T using flow G; a succeeded run R executed version V of F, and both flows were included in the one batch call.\",\"events\":[\"An owner or agent calls `processes.read_process_state`.\",\"`processes` calls `runs.runs_of_flows` once with F and G and receives R with V but no owning flow.\",\"`processes` calls `flows.read_flow_version` for V and receives only the graph facts its public output promises.\"],\"outcomes\":[\"An implementation assumes an undocumented V-to-F association and counts R for S, making S `done`.\",\"An implementation uses only promised results, cannot associate R with F rather than G, and does not count it for S, leaving S in another state.\"],\"observer\":\"The owner or agent reading the ProcessState.\"}},{\"unit\":\"50_public_apis.md:`public_op:runs.runs_of_flows`\",\"subject\":\"contract form of the flow collection\",\"kind\":\"later_layer_choice\",\"text\":\"One or more distinct flows.\",\"question\":\"What exact State 6 signature and validation form represents this non-empty, duplicate-free collection?\",\"options\":[\"A sequence of flow identities with an explicit non-empty and uniqueness constraint.\",\"A set-like collection of flow identities whose type inherently removes duplicates.\",\"A sequence of Flow models, validated as non-empty and pairwise distinct by `flow_id`.\"],\"default_guess\":\"Use a sequence of flow identities with explicit non-empty and uniqueness constraints, preserving a simple module boundary while leaving result order independent of input order.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A constrained sequence preserves caller input order for diagnostics but requires explicit duplicate validation.\",\"A set-like type makes distinctness inherent but gives no caller order for choosing among several invalid references.\",\"Passing Flow models enlarges the dependency and payload surface and risks callers supplying stale facts instead of identities.\"],\"requirement\":\"One or more distinct flows.\"},{\"unit\":\"50_public_apis.md:`public_op:runs.runs_of_flows`\",\"subject\":\"exact shape of the merged run result\",\"kind\":\"later_layer_choice\",\"text\":\"For each run of any of the flows, in the store order of the Run records — the\\norder in which each Run record was first written, which a run started before the\\nkernel kept `started_position` has too: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.\",\"question\":\"What exact State 6 result type carries the ordered run facts while preserving every promised item?\",\"options\":[\"Return a list of dedicated run-summary models in store order.\",\"Return a wrapper model containing an ordered `runs` list.\",\"Return an ordered sequence of tuples whose fields correspond to the promised facts.\"],\"default_guess\":\"Return a list of dedicated run-summary models, with named fields and ordered port-to-digest collections.\",\"decision_owner\":\"State 6\",\"consequences\":[\"Dedicated models make the boundary self-describing and allow validation of all promised facts.\",\"A wrapper permits later metadata without changing the top-level result but adds a layer with no current semantic need.\",\"Tuples are compact but make field meaning and compatible evolution fragile.\"],\"requirement\":\"For each run of any of the flows, in the store order of the Run records — the\\norder in which each Run record was first written, which a run started before the\\nkernel kept `started_position` has too: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.\"}]}",
+ "set_aside": []
+}

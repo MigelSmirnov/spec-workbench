@@ -2157,7 +2157,11 @@ and 5 carried here.
     None`**, `None` exactly while the run has not ended; every run of the
     given flows is returned, in the store order of the Run records
     (`RunsOfFlowVersions` over every version of those flows, merged by store
-    position without repeats), and no position is made up. Port digests are per port, a tuple
+    position without repeats), and no position is made up. It takes
+    `flow_ids: tuple[str, ...]`: an empty tuple or a repeated id is
+    `invalid_request` before any read, and a flow not held is
+    `unknown_reference`, the first such in the given order (State 5,
+    round-215 T1). Port digests are per port, a tuple
     for a `many` port.
 65. **`run_graph.plan_run` takes `named_versions`**, every flow version a
     flow node of the pinned graph names at any depth, read by `runs` through
