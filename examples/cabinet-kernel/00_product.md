@@ -21,6 +21,13 @@ The owner's statement of the product stands:
 > is a photo upload, tomorrow third-party data has to be taken, processed by the
 > platform and analysed.
 
+On 2026-12-09 the owner added K-18 to K-20 and narrowed the exclusion of a
+durable workflow engine accordingly, from the home server agent's request of
+2026-12-06 (`SERVER_REQUEST_20261206_PROCESS_GRAPH.md`). The kernel stays a
+general tool of an agent: a process, a label and a map in step mean nothing
+particular to the kernel, so the same kernel serves the owner's cabinet and any
+other agent that composes its own processes.
+
 ## Product statement
 
 Cabinet Kernel runs flows over the platform's microservices. A flow is a small
@@ -287,10 +294,37 @@ operation nodes, where an effect leaves the kernel; other operations are plain
 calls that succeed or refuse. A refusal carries a distinct code only where some
 caller acts on the difference; otherwise one refusal with a reason for the trace.
 
+### K-18 — A process is declared data; its state is read from runs (new; narrows the exclusion of a durable workflow engine)
+
+A process is a versioned, acyclic graph of steps that an agent composes and the
+owner activates, as a flow is. Each step binds one or more flows and names, for
+each, the input port that carries the step's subject and the output port that
+carries it on to the next step. A subject is a value the kernel stored. For a
+subject, the kernel derives from its own records of runs which steps are done
+and by which runs, which steps can run next with their flows and highest effect
+classes, and where the subject waits and why. The kernel never starts, schedules
+or retries a step: a step runs as any flow does, under K-08, and the answer
+grants nothing.
+
+### K-19 — Flows and functions are found by labels (new)
+
+Flows and function slots carry free labels. Listing them filters by a label and
+shows each with its purpose, its active version, its highest effect class and
+its ports' names and cardinalities, without value schemas. The kernel compares
+labels as text and gives them no meaning.
+
+### K-20 — A map over inputs in step (narrows K-07)
+
+A map may run one node over several list inputs together, element by element:
+the n-th run takes the n-th element of each. Lists of unequal length are
+refused when the run reaches the map, and the proof refuses inputs that cannot
+be lists.
+
 ## Explicit exclusions
 
 - No message broker, stream processing, retry scheduler or durable workflow
   engine; a flow run is a bounded graph execution that rests when it must wait.
+  A process (K-18) is read from the records of runs and is never executed.
 - No general workflow language: no loops, expressions or scripts in a flow.
 - No effectful, stateful or network-capable function.
 - No business data store, reporting database or search index.
