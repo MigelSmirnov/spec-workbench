@@ -151,19 +151,27 @@ def _without_later_rules(text: str, later: list[dict[str, Any]], title: str) -> 
     round-76: eight models judged for missing types). Each such rule is named
     verbatim in the phase's `later_rules` with the state that owns it and what
     it is about; its bullet is cut and one line says, without quoting it, where
-    it is asked — a quoted rule would stay quotable by a reviewer. A named rule
-    the section does not hold is refused, so a reworded standard cannot drop the
-    cut silently."""
+    it is asked — a quoted rule would stay quotable by a reviewer. A rule that
+    is a clause inside a line, not a bullet (`in_line`: §5's kind table says
+    "`fields` обязательны" in a cell, round-80), is cut from that line, the
+    rest of the line kept. A named rule the section does not hold is refused,
+    so a reworded standard cannot drop the cut silently."""
     if not later:
         return text
     lines = text.splitlines()
     owners: list[str] = []
     for entry in later:
         rule, state = str(entry["rule"]), entry["state"]
-        hits = [i for i, line in enumerate(lines) if line.strip() == f"- {rule}"]
-        if len(hits) != 1:
-            raise ValueError(f"later rule {rule!r} is {'not' if not hits else 'more than once'} a bullet of {title!r}")
-        lines.pop(hits[0])
+        if entry.get("in_line"):
+            hits = [i for i, line in enumerate(lines) if rule in line]
+            if len(hits) != 1 or lines[hits[0]].count(rule) != 1:
+                raise ValueError(f"later rule {rule!r} is {'not' if not hits else 'more than once'} in a line of {title!r}")
+            lines[hits[0]] = lines[hits[0]].replace(rule, "")
+        else:
+            hits = [i for i, line in enumerate(lines) if line.strip() == f"- {rule}"]
+            if len(hits) != 1:
+                raise ValueError(f"later rule {rule!r} is {'not' if not hits else 'more than once'} a bullet of {title!r}")
+            lines.pop(hits[0])
         owners.append(f"{entry['about']} (State {state})")
     lines.append("")
     lines.append("Rules of this section a later state owns are left out here and asked there: " + "; ".join(owners) + ".")

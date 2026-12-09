@@ -38,11 +38,15 @@ def test_a_round_gets_exactly_the_standard_sections_its_phase_lists(state):
     assert len(sections) == len(_listed(state))
     for got, doc in zip(sections, _listed(state)):
         whole = standard.section(doc["section"])["text"]
-        later = [f"- {r['rule']}" for r in doc.get("later_rules") or []]
-        kept = [line for line in whole.splitlines() if line.strip() not in later]
+        rules = doc.get("later_rules") or []
+        bullets = [f"- {r['rule']}" for r in rules if not r.get("in_line")]
+        clauses = [r["rule"] for r in rules if r.get("in_line")]
+        kept = [line for line in whole.splitlines() if line.strip() not in bullets]
+        for clause in clauses:
+            kept = [line.replace(clause, "") for line in kept]
         # every other line verbatim and in order; only the later rules are cut
         assert got["text"].splitlines()[:len(kept)] == kept
-        assert all(rule not in got["text"] for rule in later)
+        assert all(rule not in got["text"] for rule in bullets + clauses)
 
 
 def test_state1_leaves_the_field_types_of_section_5_to_state6():
@@ -54,6 +58,9 @@ def test_state1_leaves_the_field_types_of_section_5_to_state6():
     assert "Модели должны совпадать с реальными dataclass" not in section["text"]
     assert "обязана объявлять" in section["text"]  # the identity rule stays State 1's
     assert "the type of every field (State 6)" in section["text"]
+    # round-80: the kind table's cell keeps its meaning without the field rule
+    assert "| (отсутствует) | обычная модель-произведение |" in section["text"]
+    assert "`fields` обязательны" not in section["text"]
     assert "Указывай все поля с типами" in standard.section("5. models")["text"]
 
 
