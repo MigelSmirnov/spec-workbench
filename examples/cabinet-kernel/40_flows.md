@@ -1086,8 +1086,9 @@ leaves as the answer and is not stored.
    `capability:runs.runs_of_flow` and each executed version's ports through
    `capability:flows.read_flow_version`; it qualifies and counts runs (A24
    rules 4–5), comparing store positions, and gives each step its one state
-   in A24 rule 6's order, a `ready` step with each flow's active version
-   (`capability:flows.active_flow_version`) and its highest effect class
+   in A24 rule 6's order, a `ready` step with each of its flows whose active
+   version (`capability:flows.active_flow_version`) has both the step's ports,
+   that version and its highest effect class
    (`capability:flows.flow_effect_class`). It writes nothing. Next decision:
    the caller's — run a `ready` step's flow (`flow:run_read_only_flow`,
    `flow:run_effect_with_approval`), or wait.
@@ -1159,6 +1160,9 @@ up by read; the listing page leaves as the answer.
 
 ### Errors
 
-- Actor, schema and paging refusals: `module:surface` (A16 rules 1, 3, 4, 6).
+- Actor, schema and page-size refusals and a malformed continuation token:
+  `module:surface` (A16 rules 1, 3, 4, 6); a well-formed token naming no
+  record of the listed type: `capability:store.page_records`, through the
+  owner's page (State 3, A16 rule 6).
 - Label refusals: `module:catalogue`, recording nothing.
 - No cleanup duty: setting labels is one store call; listing writes nothing.

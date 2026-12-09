@@ -1350,7 +1350,7 @@ alternatives, the seven step states in their order, and the subject's class
 
 `models`, `data_provider`, `canonical_values`, `clock`, `store`, `flows`
 (versions, ports, active versions, highest effect class), `runs`
-(`read_run`).
+(`runs_of_flow`).
 
 ### Must not own
 
