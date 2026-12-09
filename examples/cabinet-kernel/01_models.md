@@ -1713,11 +1713,12 @@ Candidate fields:
 - `subject`: the value digest, and its class;
 - `steps`: for each step of the version, one of
   - `done`, with the runs (M19) that did it;
-  - `ready`, with its flows, each flow's active version or that none is active,
-    and each one's highest effect class from its activation (M18);
+  - `ready`, with each of its flows whose active version has both the step's
+    ports, that version and its highest effect class from its activation
+    (M18);
   - `waiting`, with why: a run of the step waits (its run and its WaitingPoints,
-    M20); no flow of the step has an active version; the active version of a
-    flow of the step lacks its subject or carrying port; or the version a run
+    M20); no flow of the step has an active version; every active version of
+    its flows lacks its subject or carrying port; or the version a run
     executed lacks one of them — the last as the owner decided on 2026-12-09
     (State 0 round-25, T17);
   - `not_reached`: a step it follows is not done.
