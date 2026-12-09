@@ -149,7 +149,7 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
   written by `processes`, LabelSet M34 by `catalogue`, each through `store`.
   A process state (A24) is derived by `processes` and written nowhere. Runs are
   `runs`' records, so `runs.runs_of_flow` gives every run of one flow, all of
-  them, unpaged — each with its executed flow version, its status, its
+  them, unpaged — each with its `run_id`, its executed flow version, its status, its
   `started_position` and `ended_position`, the digest of its input value on
   every flow input port and of its output value on every produced flow output
   port, and its WaitingPoints —; `processes` asks it once for each flow of
@@ -161,7 +161,9 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
   answer is A24 rule 3's refusal.
   Listing (A25) is paged by the owners of the listed records: `flows.page_flows`
   and `functions.page_slots` page their targets as A16 rule 6 says, through
-  `store.page_records`, optionally restricted to a set of ids; `catalogue`
+  `store.page_records`, optionally restricted to a set of ids — an empty set
+  gives an empty page, never every target, so a label no target holds lists
+  nothing; no set means no restriction —; `catalogue`
   reads its own LabelSets for the set of targets whose current labels hold
   the label, passes that set, and completes each item with its labels and the
   facts `flows` and `functions.read_slot` give; the highest effect class of a
