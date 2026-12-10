@@ -93,7 +93,8 @@ def _function_node(node_id, contract_version_id):
         "kind": "function",
         "contract_version_id": contract_version_id,
         "binding_id": None,
-        "map_over": None,
+        "flow_version_id": None,
+        "map_over": [],
     }
 
 
@@ -103,7 +104,8 @@ def _operation_node(node_id, binding_id):
         "kind": "operation",
         "contract_version_id": None,
         "binding_id": binding_id,
-        "map_over": None,
+        "flow_version_id": None,
+        "map_over": [],
     }
 
 

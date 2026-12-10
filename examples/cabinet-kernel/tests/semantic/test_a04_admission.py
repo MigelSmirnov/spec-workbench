@@ -275,7 +275,8 @@ def test_resubmission_readmits_grown_corpus(semantic_runtime):
                 "kind": "function",
                 "contract_version_id": cv,
                 "binding_id": None,
-                "map_over": None,
+                "flow_version_id": None,
+                "map_over": [],
             }
         ],
         edges=[

@@ -122,7 +122,8 @@ def _op_node(node_id, binding_id, map_over=None):
         "kind": "operation",
         "contract_version_id": None,
         "binding_id": binding_id,
-        "map_over": map_over,
+        "flow_version_id": None,
+        "map_over": [] if map_over is None else [map_over],
     }
 
 

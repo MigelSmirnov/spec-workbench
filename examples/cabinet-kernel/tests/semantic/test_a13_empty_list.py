@@ -163,14 +163,16 @@ def _mapped_flow(semantic_runtime, with_tag):
                 "kind": "function",
                 "contract_version_id": count_version_id,
                 "binding_id": None,
-                "map_over": None,
+                "flow_version_id": None,
+                "map_over": [],
             },
             {
                 "node_id": "mapped",
                 "kind": "function",
                 "contract_version_id": contract_version_id,
                 "binding_id": None,
-                "map_over": "x",
+                "flow_version_id": None,
+                "map_over": ["x"],
             },
         ],
         edges=edges,
@@ -297,9 +299,9 @@ def test_empty_list_from_billing(semantic_runtime, target):
         return rt.accept_binding(proposed.binding_id).binding_id
 
     bill = {"node_id": "bill", "kind": "operation", "contract_version_id": None,
-            "binding_id": accepted("billing", [title], [items]), "map_over": None}
+            "binding_id": accepted("billing", [title], [items]), "flow_version_id": None, "map_over": []}
     consume = {"node_id": "consume", "kind": target, "contract_version_id": None,
-               "binding_id": None, "map_over": "item"}
+               "binding_id": None, "flow_version_id": None, "map_over": ["item"]}
     if target == "operation":
         consume["binding_id"] = accepted("notify", [item], [result])
     else:

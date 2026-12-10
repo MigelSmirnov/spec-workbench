@@ -27,6 +27,13 @@ change.
   (State 5 catalogue): an author agent for `issue_contract_version`, the owner
   for owner-only operations; a test that is about the actor passes `actor=`
   explicitly.
+- **Flow nodes.** A node is passed as FlowNode M14 with every field:
+  `kind` one of `function`, `operation`, `flow`; `flow_version_id` set only
+  for a flow node; `map_over` the list of mapped input port names, empty when
+  the node is not mapped (K-20). A trace record, a waiting point, an approval
+  and an effect attempt name a node inside a flow node by `enclosing`, one
+  level (`node_id`, `map_index`) per flow node around it, and a proof failure
+  by `enclosing_nodes` (State 1, node path).
 - **What the fixture fills in.** Only what the tested decision does not depend
   on, and each such default is named below.
 - **Installation.** The fixture installs the kernel with the owner, agent
@@ -74,7 +81,7 @@ change.
 | `propose_binding(service_id, operation_name, inputs, outputs)` → OperationBinding (M11) | `bindings.propose_binding` | — |
 | `accept_binding(binding_id)` → OperationBinding (M11) | `bindings.accept_binding` | — |
 | `continue_after_approval(approval_id, decision)` → ShownRun | `runs.continue_after_approval` (MCP `decide_effect_approval`) | — |
-| `grant_standing_approval(flow_id, node_id)` → StandingGrant (M25) | `effects.grant_standing_approval` | — |
+| `grant_standing_approval(flow_id, node_id, enclosing_nodes=())` → StandingGrant (M25) | `effects.grant_standing_approval` | `enclosing_nodes` sent as `()` when not given: the node at the top level of the flow version (A26 rule 10) |
 | `read_run(run_id)` → ShownRun | `runs.read_run` (MCP `get_run`) | — |
 | `read_binding(binding_id)` → OperationBinding (M11) | `bindings.read_binding` (MCP `get_binding`) | — |
 | `resume_run(run_id)` → ShownRun | `runs.resume_run` | — |
@@ -84,6 +91,12 @@ change.
 | `release_run(run_id)` → ShownRun | `runs.release_run` | — |
 | `read_spooled_file(file)` → SpooledFileContent | MCP `read_spooled_file` (State 5 catalogue: `store.read_records`, `runs.read_run`, `store.read_value_bytes`) | — |
 | `read_fixture_file(value_id)` → FixtureFileContent | MCP `read_fixture_file` (State 5 catalogue: `store.read_records`, `store.read_value_bytes`) | — |
+| `compose_process_version(process_id, purpose, steps)` → ComposedProcessVersion | `processes.compose_process_version` | — |
+| `activate_process_version(process_version_id)` → ProcessActivation (M32) | `processes.activate_process_version` | — |
+| `read_process_state(process_id, subject_digest)` → ProcessState (M33) | `processes.read_process_state` | — |
+| `set_labels(target, labels)` → tuple[str] | `catalogue.set_labels` | `labels` sent as listed, a repetition kept (A25 rule 1) |
+| `list_flows(label=None, page_size=None, continuation_token=None)` → FlowListingPage | `catalogue.list_flows` | `page_size` left out of the request when not given |
+| `list_slots(label=None, page_size=None, continuation_token=None)` → SlotListingPage | `catalogue.list_slots` | `page_size` left out of the request when not given |
 
 ## Named capabilities
 
@@ -103,10 +116,11 @@ the witnesses the next section lists for it.
 | `host` | host conditions for the next start: `remove_bubblewrap()`, `set_env(name, value)` |
 | `sandbox_executions()` | per sandbox execution, observed from outside it: `network_interfaces`, `mounts` (host paths), `exchange_directory`, `exchange_area_entries` (the names in the exchange area while the execution ran its code, sorted), `processes_left` after completion |
 | `sandbox_runtime_paths()` | the host paths the release mounts read-only as the sandbox runtime: the `SANDBOX_RUNTIME_PATHS` constant of `data_provider` (decision 25) |
-| `faults` | injected faults: `unconfirmed_cleanup(nth=1)` (the nth sandbox execution from now cannot confirm its cleanup), `place_symlink(relative_path, target)`, `unremovable_exchange_entry(name)` (while the kernel is stopped, makes an entry `name` directly in the exchange area that the kernel process cannot remove, and returns its full path; the fixture removes it after the test), `remove_unremovable_entries()` (while the kernel is stopped, removes every entry `unconfirmed_cleanup` or `unremovable_exchange_entry` left that the kernel process cannot remove, as the owner does once a failed start names it), `environment_setup_fails(nth=1)` (the environment of the nth sandbox execution from now cannot be set up: its process ends abnormally before the code loads, and its exchange directory is the one the kernel made), `place_entry(relative_path, content=None)` (while the kernel is stopped, makes a file with `content`, or a directory when `content` is `None`, at that path below `data_directory`, private to the kernel's user like every entry there, and returns its full path), `node_execution_store_fails(nth=1)` (the store call writing the nth NodeExecution counted from now fails with nothing written, after the execution it records has published its files), `rewrite_spool_file(run_id, relative_path, content)` (while the kernel is stopped, replaces the bytes of that file of the run's spool, keeping its mode) |
+| `faults` | injected faults: `unconfirmed_cleanup(nth=1)` (the nth sandbox execution from now cannot confirm its cleanup), `place_symlink(relative_path, target)`, `unremovable_exchange_entry(name)` (while the kernel is stopped, makes an entry `name` directly in the exchange area that the kernel process cannot remove, and returns its full path; the fixture removes it after the test), `remove_unremovable_entries()` (while the kernel is stopped, removes every entry `unconfirmed_cleanup` or `unremovable_exchange_entry` left that the kernel process cannot remove, as the owner does once a failed start names it), `environment_setup_fails(nth=1)` (the environment of the nth sandbox execution from now cannot be set up: its process ends abnormally before the code loads, and its exchange directory is the one the kernel made), `place_entry(relative_path, content=None)` (while the kernel is stopped, makes a file with `content`, or a directory when `content` is `None`, at that path below `data_directory`, private to the kernel's user like every entry there, and returns its full path), `node_execution_store_fails(nth=1)` (the store call writing the nth NodeExecution counted from now fails with nothing written, after the execution it records has published its files), `rewrite_spool_file(run_id, relative_path, content)` (while the kernel is stopped, replaces the bytes of that file of the run's spool, keeping its mode), `clear_run_positions(run_id)` (while the kernel is stopped, rewrites the stored Run so it holds no `started_position` and no `ended_position`, as a kernel before M19 left it; the store is read as it is, not migrated, decision 67) |
 | `manifest` | the platform manifest the installation reads: `write_record(service_id, record, *, revision=None, file_name=None)` writes a record shaped as State 6 ManifestServiceRecord without `record_digest` in the platform's raw form (instance class as `class`, instances keyed by name; extra members of a capability, such as `note`, and an `exposed_as` without `http_api` written as given) at `revision` (default: the configured one) under `file_name` (default `<service_id>.json`); `write_record_text(...)` writes raw text; `new_revision()` makes a later revision starting as a copy of the configured one |
 | `stub_service()` | an HTTP service on loopback: `base_url`, `authority`; `on(method, path, status=200, json=None, body=None, headers=None, action=None)` sets the answer of a route, `action` one of `drop_after_request` (close after reading the request, no status line), `refuse_connection`, `redirect` (with `Location` in `headers`), `kill_kernel` (SIGKILL the kernel once the request arrived, before answering), `hold`; `set_down(flag)`; `requests` (method, target, headers as on the wire, body, peer) |
-| `store_dump()` | every byte the store holds (database and value area), for "appears in no record" |
+| `store_dump()` | every byte the store holds (database and value area), for "appears in no record", and for "records nothing" of a record type `page_records` does not list (`LISTABLE_RECORD_TYPES`): equal dumps before and after a call |
+| `value_digest(json_text)` | the `value_digest` the kernel gives the value whose JSON text this is, from its canonical bytes (M21), computed by the generated kernel's own canonical-bytes and digest functions; the owner sees values as content, so this is how a test names a subject (M33) |
 | `KernelStopped` | the exception a call in progress raises when the fixture killed the kernel under it |
 | `run_spool(run_id)` | the files left in the run's spool directory, `STORE_SPOOL_AREA_DIRECTORY/<run_id>/` below the data directory (decision 25), as a list of their paths relative to that directory (an empty list when it is gone) |
 | `spooled_runs()` | the run_ids that have a spool directory directly inside `STORE_SPOOL_AREA_DIRECTORY` below the data directory (decision 25), sorted; read from the data directory, so it answers while the kernel is stopped |
@@ -238,6 +252,20 @@ is not written around.
 | `kernel_a23_concluded_execution_leaves_no_directory` | `sandbox_executions()` (`exchange_area_entries` included), `exchange_area`, `faults.environment_setup_fails()`: the exchange directories of concluded executions, and the area while idle |
 | `kernel_a15_unrecorded_execution_runs_again` | `faults.node_execution_store_fails()`, `sandbox_executions()`, `kernel_exited()`, `restart()`: a record the store refuses after the execution ran |
 | `kernel_a18_unnamed_spool_file_replaced_named_kept` | `faults.node_execution_store_fails()`, `kernel_exited()`, `spooled_runs()`, `run_spool()`, `faults.rewrite_spool_file()`, `spool_file_path()`, `restart()`: a spooled file left without a record, changed while the kernel is stopped |
+| `kernel_a24_compose_refusals_keep_nothing` | `value_digest()`, `store_dump()`: process records are not listable |
+| `kernel_a24_activation_owner_only_idempotent` | `value_digest()`, `store_dump()` |
+| `kernel_a24_successor_after_predecessor_ended` | `value_digest()`, `clock.set` |
+| `kernel_a24_any_predecessor_digest_counts` | `value_digest()` |
+| `kernel_a24_executed_version_decides` | `value_digest()` |
+| `kernel_a24_state_read_writes_nothing` | `value_digest()`, `store_dump()`, `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.requests` |
+| `kernel_a24_waiting_run_then_refused_effect` | `value_digest()`, `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.requests` |
+| `kernel_a24_runs_before_store_positions` | `value_digest()`, `stop()`, `faults.clear_run_positions()`, `restart()`: runs recorded before the kernel kept store positions |
+| `kernel_a25_label_set_replaces_whole_set` | `store_dump()`: a LabelSet is not listable |
+| `kernel_a25_label_refusals_record_nothing` | `store_dump()` |
+| `kernel_a26_expanded_nodes_within_ceiling` | `release` (`ceilings["flow_expanded_nodes_max"]`) |
+| `kernel_a26_inner_effect_and_grant_by_path` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.requests` |
+| `kernel_a26_node_path_order` | `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.requests`, `stub.set_down` |
+| `kernel_a13_unequal_lists_refuse_node` | `sandbox_executions()`: that no element executes |
 
 
 ## Capture capability witness (A04/R11)

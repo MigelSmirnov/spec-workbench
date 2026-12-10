@@ -100,7 +100,8 @@ def _node(node_id, binding_id):
         "kind": "operation",
         "contract_version_id": None,
         "binding_id": binding_id,
-        "map_over": None,
+        "flow_version_id": None,
+        "map_over": [],
     }
 
 
