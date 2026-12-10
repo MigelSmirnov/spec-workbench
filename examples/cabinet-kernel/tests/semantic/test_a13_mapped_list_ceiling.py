@@ -131,14 +131,16 @@ def test_value_list_above_ceiling_fails_node(semantic_runtime, ceiling):
                 "kind": "function",
                 "contract_version_id": count,
                 "binding_id": None,
-                "map_over": None,
+                "flow_version_id": None,
+                "map_over": [],
             },
             {
                 "node_id": "mapped",
                 "kind": "function",
                 "contract_version_id": element,
                 "binding_id": None,
-                "map_over": "x",
+                "flow_version_id": None,
+                "map_over": ["x"],
             },
         ],
         edges=[

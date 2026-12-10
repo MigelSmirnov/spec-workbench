@@ -51,6 +51,7 @@ CEILINGS = {
     "surface_request_bytes_max": 134217728,
     "bounded_text_bytes_max": 16384,
     "failure_detail_bytes_max": 4096,
+    "flow_expanded_nodes_max": 4096,
     "page_size_default": 50,
     "page_size_max": 200,
     "json_depth_max": 64,

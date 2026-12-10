@@ -88,7 +88,8 @@ def _node(node_id, contract_version_id):
         "kind": "function",
         "contract_version_id": contract_version_id,
         "binding_id": None,
-        "map_over": None,
+        "flow_version_id": None,
+        "map_over": [],
     }
 
 
@@ -319,7 +320,7 @@ def test_two_decisions_consume_one_approval(semantic_runtime):
     flow = rt.compose_flow_version(
         "one_decision", purpose="Send exactly one approved notification",
         inputs=[title], outputs=[], nodes=[{"node_id": "send", "kind": "operation",
-            "contract_version_id": None, "binding_id": binding.binding_id, "map_over": None}],
+            "contract_version_id": None, "binding_id": binding.binding_id, "flow_version_id": None, "map_over": []}],
         edges=[_edge("", "title", "send", "title")], constants=[],
     )
     assert flow.proof.proven is True
