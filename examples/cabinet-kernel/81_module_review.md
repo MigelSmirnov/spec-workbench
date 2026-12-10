@@ -1195,3 +1195,15 @@ and `InputMisfit` and `execute_function_element` imports `FileFactsRef` to tell 
 by class, and its note no longer reads `ref_kind`. Changed slices: flows, sandbox_runner, runs,
 re-stamped by `refresh`; 0 blocks. Semantic evidence: round-200 (runs:T1 fixed) and round-201
 clear; State 7 is closed. All 21 modules PASS.
+
+### Second Route B return of 3befe3c7 (2026-12-10)
+
+Route B of 3befe3c7 ran every module; verify failed 25 of 350 checks. Most are generation defects
+the notes already exclude (canonical_values: process step identity; run_graph: a flow node's
+inner flow inputs and the guard port of a succeeded source). The spec side: `prove_version`'s
+CYCLES phase recursed once per node and failed at the 4096-node ceiling A26 allows, so its note
+now requires every walk of one version to complete for a chain at the ceiling without failing on
+the recursion limit (aa78607f, restated as an outcome in 36981f87 after round-202); witnesses
+A16, A19, A24 and A26 were repaired (df2e8081, 0ec90b96). Changed slice: flows, re-stamped by
+`refresh`; 0 blocks. Semantic evidence: round-202 (standard_violation, repaired) and round-203
+clear; State 7 is closed. All 21 modules PASS.
