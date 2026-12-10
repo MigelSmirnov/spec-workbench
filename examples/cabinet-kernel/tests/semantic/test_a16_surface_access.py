@@ -838,7 +838,7 @@ def _request_schema(annotation):
     return {
         "type": "object",
         "properties": {name: _request_schema(field.annotation) for name, field in fields.items()},
-        "required": [name for name, field in fields.items() if type(None) not in typing.get_args(field.annotation)],
+        "required": [name for name, field in fields.items() if type(None) not in typing.get_args(field.annotation) and (field.is_required() or typing.get_origin(field.annotation) is typing.Literal)],
         "additionalProperties": False,
     }
 

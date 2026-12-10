@@ -456,6 +456,7 @@ def test_request_cannot_supply_time(semantic_runtime):
         ("cancel_run", owner_token, {"run_id": MISSING_MINTED_ID}, "ended_at"),
         ("grant_standing_approval", owner_token, {
             "flow_id": "a19_missing_flow",
+            "enclosing_nodes": [],
             "node_id": "n",
         }, "granted_at"),
         ("revoke_standing_approval", owner_token, {"grant_id": MISSING_MINTED_ID}, "revoked_at"),
