@@ -284,15 +284,18 @@ A13-12: element(n) = (list(p)[n] for p IN map_over_ports)
 14. A13-12: A function node mapped over two ports receiving `["a","b"]` and
     `[1,2]` runs two elements, the first with `a` and `1`, the second with `b`
     and `2`, and its output list keeps that order.
+    [witness: verification:kernel_a13_elements_pair_items_by_index]
 15. A13-11: The same node receiving `["a","b"]` and `[1]` executes no element,
     writes one `contract_violation` record without `map_index` naming both
     ports with lengths 2 and 1, and its dependant concludes `upstream_failed`;
     receiving `[]` and `[]` it concludes succeeded with empty output lists.
+    [witness: verification:kernel_a13_unequal_lists_refuse_node]
 16. A13-2, A26-6: In a flow with a flow node `f` whose inner nodes `a` and `b`
     are ready together with top-level nodes `e`, `fa` and `g`, the nodes run
     as `e`, `f/a`, `f/b`, `fa`, `g` — node paths compared node id by node id,
     a path before a longer one it begins; without flow nodes the order is the
     `node_id` order of test 1.
+    [witness: verification:kernel_a13_next_node_by_node_path]
 
 ### Consequence
 
