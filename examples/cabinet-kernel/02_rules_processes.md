@@ -112,29 +112,37 @@ A24-6: read_state -> no_record_written AND no_run_started
    unknown reference; nothing is kept for either. The owner's and a
    non-authoring agent's requests to compose a valid version are refused as
    `not_permitted` and keep nothing.
+   [witness: verification:kernel_a24_compose_refusals_keep_nothing]
 2. A24-2: An agent's request to activate a process version is refused and
    nothing is kept; the owner's activates it, and asking again records
    nothing.
+   [witness: verification:kernel_a24_activation_owner_only_idempotent]
 3. A24-4: Step B ran yesterday on `actions-42` and succeeded; step A, its
    predecessor, succeeded today carrying on `actions-42`. B is not `done`; a
    run of B started after A ended makes it `done`.
+   [witness: verification:kernel_a24_successor_after_predecessor_ended]
 4. A24-4: Two runs of a first step's two flows succeed on one subject and
    carry on different values; a run of the next step taking in either one
    makes that step `done`.
+   [witness: verification:kernel_a24_any_predecessor_digest_counts]
 5. A24-3: A step done by a run on version v1 stays `done` after v2 of its flow
    is activated. In a second history with no run on v1, a run on v2, whose
    subject port was renamed, does not count, and the step is `waiting`
    naming that run as one of an incompatible version.
+   [witness: verification:kernel_a24_executed_version_decides]
 6. A24-5, A24-6: Two reads of a subject with no change between them give equal
    answers; neither writes a record nor starts a run, and a step `ready` with
    a `draft-write` flow is still not run until a run is started.
-7. A step whose only matching run rests `awaiting_approval` is `waiting` with
+   [witness: verification:kernel_a24_state_read_writes_nothing]
+7. A24-3: A step whose only matching run rests `awaiting_approval` is `waiting` with
    that run and its WaitingPoint; after the owner refuses the effect, the step
    is `ready`.
+   [witness: verification:kernel_a24_waiting_run_then_refused_effect]
 8. A24-4, M19: A predecessor's run that ended before the kernel kept store
    positions, carrying on `actions-42`, makes a run of the next step started
    after the update count; a run of the next step that started before the
    update, with no `started_position`, does not count, whatever it took in.
+   [witness: verification:kernel_a24_runs_before_store_positions]
 
 ### Consequence
 
@@ -182,12 +190,15 @@ A25-4: listed(target, label) <-> label IN current(target)
 
 1. A25-1, A25-2: Setting `{"photo","video"}` on a flow records one LabelSet;
    setting `{"video","photo"}` records nothing; setting `{}` removes both.
+   [witness: verification:kernel_a25_label_set_replaces_whole_set]
 2. A25-3, A25-4: A flow labelled `Photo` is not listed by `photo`; a flow and a
    slot both named `resize` keep separate labels.
-3. A label that repeats in the request, or is empty, is refused and nothing is
+   [witness: verification:kernel_a25_labels_compared_by_code_point]
+3. A25-2, A25-4: A label that repeats in the request, or is empty, is refused and nothing is
    recorded; a request from an agent without the author right is refused as
    `not_permitted`. A target never labelled is listed by no label and shows
    no labels.
+   [witness: verification:kernel_a25_label_refusals_record_nothing]
 4. A listed flow with no active version shows that none is active, the ports of
    its last version and its highest effect class.
 

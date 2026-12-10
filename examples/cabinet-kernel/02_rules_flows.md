@@ -383,24 +383,29 @@ A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version
    version is replaced by a proven one under a new id and the parent composed
    again, the parent is proven. A parent naming a `flow_version_id` the kernel
    does not hold is refused at composition and nothing is kept.
+   [witness: verification:kernel_a26_named_version_proven_or_parent_fails]
 2. A26-2: A flow node whose version declares a `business_confidential` flow
    input refuses, in phase 8, an edge that can carry `personal_data`, and
    accepts one that carries `open`; the inner function's output in a run then
    has class `open`.
+   [witness: verification:kernel_a26_boundary_class_is_declared_class]
 3. A26-3: A mapped flow node whose version has a guarded flow output is
    refused in phase 5, and so is one whose version has a `many` flow output;
    with every output `one` and always produced it is proven, and a run over
    `[1,2,3]` yields three-element lists in element order.
+   [witness: verification:kernel_a26_mapped_flow_node_one_value_per_output]
 4. A26-4: A flat version of exactly `flow_expanded_nodes_max` function nodes
    is proven and one of one more fails in phase 1 at its last node by
    `node_id`; a version naming the same inner version of 2048 nodes at two
    flow nodes is proven, counting both occurrences, and adding one function
    node whose `node_id` orders after both fails at that node.
-5. A26-5, A26-7: A parent whose flow node's version holds a `draft-write`
-   operation has `highest_effect_class` `draft-write`, cannot be activated by
-   an agent, and after the owner grants that operation by its node path in
+   [witness: verification:kernel_a26_expanded_nodes_within_ceiling]
+5. A26-5, A26-7: A parent whose flow node's version holds a
+   `state-transition` operation has `highest_effect_class`
+   `state-transition`, cannot be activated by an agent, and after the owner grants that operation by its node path in
    the parent, a run sends without asking; a grant on the same node of the
    named version alone does not apply.
+   [witness: verification:kernel_a26_inner_effect_and_grant_by_path]
 6. A26-6: Two ready nodes inside a flow node `f` and a ready node `g` run as
    `f/a`, `f/b`, then `g`; a ready node `e` runs before `f/a`, and a ready
    node `fa` after `f/b`, a path running before a longer one it begins. The trace names the inner ones by their paths and pins
@@ -408,8 +413,10 @@ A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version
    inner nodes `a` and `b` runs `m/a` and `m/b` of element 0 before those of
    element 1, and two of its elements waiting on `service_unreachable` are
    sent again by a resume in element order (A14 rule 2).
+   [witness: verification:kernel_a26_node_path_order]
 7. A26-1: A new activation of the named version's flow, after the parent was
    activated, leaves the parent's runs executing the version it names.
+   [witness: verification:kernel_a26_parent_keeps_named_version]
 
 ### Consequence
 
