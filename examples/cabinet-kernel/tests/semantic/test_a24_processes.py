@@ -173,6 +173,10 @@ def _effect_flow(rt, flow_id, effect_class):
     })
     rt.installation.select_instance(SERVICE, INSTANCE)
     rt.installation.set_credential(SERVICE, CREDENTIAL_HEADER, CREDENTIAL)
+    # The kernel reads its configuration once, at start (A10 test 7): a
+    # service set up after an earlier call is seen only by a kernel started
+    # after it, so stop it here; the next call starts it again.
+    rt.stop()
     proposed = rt.propose_binding(
         SERVICE, "draft",
         inputs=[_port("x", "input", "open")], outputs=[_port("y", "output", "open")],

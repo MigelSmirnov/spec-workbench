@@ -214,6 +214,10 @@ def _service(rt, service_id, capabilities):
     })
     rt.installation.select_instance(service_id, INSTANCE)
     rt.installation.set_credential(service_id, CREDENTIAL_HEADER, CREDENTIAL)
+    # The kernel reads its configuration once, at start (A10 test 7): a
+    # service set up after an earlier call is seen only by a kernel started
+    # after it, so stop it here; the next call starts it again.
+    rt.stop()
     return stub
 
 
