@@ -543,7 +543,8 @@ rule 1) and when a binding is proposed (A08 rule 5) — and validation of a valu
 against a port: presence, carriage, schema, size, a `many` value as an array
 of fitting elements, in that order (A04 rule 1, A12 rule 1, A13 rule 3). The
 highest class of a set (A07 rule 3), compared by the disclosure-class order
-that `models` declares (A07 rule 1); it neither defines nor repeats that order.
+(A07 rule 1): the rank of each class, read from `data_provider`'s
+`DISCLOSURE_CLASS_RANKS`; it neither defines nor repeats that order.
 
 ### Knows
 
