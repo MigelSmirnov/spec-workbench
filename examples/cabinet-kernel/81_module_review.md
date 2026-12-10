@@ -1182,3 +1182,16 @@ topics, repaired in a695b783), round-197 (four, repaired in 689587a3; run_graph:
 round-198 (canonical_values, repaired in 535732e4) and round-199 clear; State 7 is closed.
 States 2-5 were closed on the same branch by rounds 226, 200-202, 174 and 216. All 21 modules
 PASS.
+
+### Route B return of 38dd0231 (2026-12-10)
+
+Route B of the exported spec returned two gaps, and State 7 round-200, run against Factory
+main after PR #344, found a third. Fixed in 81145e1a: `prove_version` reads the StoredValues of
+a version's constants only when it has at least one, since `read_records` refuses an empty
+identity list; `runner_arguments` states the JSON shape of `environment` (an object, one member
+per entry of `SANDBOX_ENVIRONMENT`) and of its array members. Fixed in 5fbabe9d (runs:T1):
+PR #344 hides a union's one-value tag from the prompt, so `advance_run` imports `DeliveredInput`
+and `InputMisfit` and `execute_function_element` imports `FileFactsRef` to tell variants apart
+by class, and its note no longer reads `ref_kind`. Changed slices: flows, sandbox_runner, runs,
+re-stamped by `refresh`; 0 blocks. Semantic evidence: round-200 (runs:T1 fixed) and round-201
+clear; State 7 is closed. All 21 modules PASS.
