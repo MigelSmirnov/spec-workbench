@@ -142,6 +142,12 @@ def design_provenance(project: str, name: str) -> dict[str, Any]:
     consume it (with their authored body), its State 6 surface entry, trace
     ownership, closure-gap waivers touching it, and the notes scoped to it.
 
+    Decisions come from decision headings and from the numbered decisions a
+    case records under a "Decision(s) ..." heading (60_contracts.md). A
+    numbered decision that does not name it but names one of its model's
+    fields in backticks is listed in `field_decisions` with the fields it
+    names: read it, a common field name also matches other models.
+
     Call this for every name a contemplated spec change would touch. When
     `deliberate_design_signals` is true, the current shape was decided on
     purpose: the change rationale must engage those decisions, or the change
