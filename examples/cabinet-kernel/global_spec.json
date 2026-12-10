@@ -491,7 +491,7 @@
     "json_depth: [BEHAVIOR] MUST return the depth of the JSON text json_bytes holds — a scalar 0, an array or object one more than its deepest element or member value and 1 when it has none, a member's name adding no level — as the greatest nesting of opening brackets and braces outside strings, found in one pass over the bytes that counts each [ and { as one level in and each ] and } as one level out, a string running from a double quote to the next double quote not escaped by a backslash; it parses nothing and does not recurse. The bytes are scanned as given, without decoding, since the characters it counts never occur inside a multi-byte UTF-8 sequence.",
     "json_depth: [RETURN_SHAPE] Returns the depth as an int and never raises: a text that is not well-formed JSON is measured the same way and left to whoever parses it to refuse.",
     "content_identity: [BEHAVIOR] For every variant of = models.IdentitySubject that another note of content_identity does not give its own rule MUST build one JSON object whose members are exactly the variant's fields keyed by field name, subject_kind included, with nested models as objects keyed by field name, tuples as arrays, enum members as their value text, None as null and JSON-text fields such as value_schema kept as JSON strings, take its canonical bytes with canonical_bytes and return the lowercase hexadecimal SHA-256 of those bytes.",
-    "content_identity: [DETERMINISM_OR_ORDERING] Before hashing, lists whose order carries no meaning MUST be sorted so that the same content in another order has the same identity: ports by (direction, name), flow nodes by node_id, flow edges by (to_node, to_port, from_node, from_port), flow constants by (to_node, to_port), process steps by step_id and each step's flows and after, all compared as text by Unicode code point; every other list keeps its order, in particular trial_case_ids of a corpus (corpus order is meaningful) and the elements of any JSON value.",
+    "content_identity: [DETERMINISM_OR_ORDERING] Before hashing, lists whose order carries no meaning MUST be sorted so that the same content in another order has the same identity: in a ContractVersionContent, FlowVersionContent or ProcessVersionContent, every tuple field whose name is a member of = models.OrderFreeList by the values of the fields that member's rows of the imported ORDER_FREE_LIST_KEYS constant name, in ascending position, and each step's flows and after by their text; all compared as text by Unicode code point; every other list keeps its order, in particular the inputs of a TrialCaseContent, trial_case_ids of a corpus (corpus order is meaningful) and the elements of any JSON value.",
     "content_identity: [BEHAVIOR] For the flow_version variant MUST write a flow node in the form identities had before flow nodes and several mapped ports existed, so every identity computed earlier is computed again equal (A01): the node's flow_version_id is left out of its object while it is None, and map_over is null when it is empty, the one port name as text when it holds one, and an array of the names in Unicode code point order only when it holds several.",
     "content_identity: [BEHAVIOR] For the idempotency_key variant MUST build one JSON object with one member per entry of fields, named by the entry's port and holding the JSON value its canonical_json encodes, so the order of the fields does not change the key, and return the hexadecimal SHA-256 of its canonical bytes; a field whose value is null is kept as null, not dropped.",
     "content_identity: [BEHAVIOR] For the json_text variant MUST return the hexadecimal SHA-256 of the canonical bytes of json_text, and for the bytes variant the hexadecimal SHA-256 of content exactly as given, without any canonicalization; this is the digest of a file and of a value's bytes.",
@@ -4774,6 +4774,25 @@
         "node_id": "str",
         "map_index": "int | None"
       }
+    },
+    "OrderFreeList": {
+      "kind": "enum",
+      "values": [
+        "inputs",
+        "outputs",
+        "nodes",
+        "edges",
+        "constants",
+        "steps"
+      ]
+    },
+    "OrderFreeListKey": {
+      "identity": "value",
+      "fields": {
+        "list": "OrderFreeList",
+        "position": "int",
+        "field": "str"
+      }
     }
   },
   "rules": {
@@ -5923,6 +5942,76 @@
             {
               "reason": "outcome_unknown",
               "resting_status": "pending"
+            }
+          ]
+        },
+        "ORDER_FREE_LIST_KEYS": {
+          "value_type": "record_tuple",
+          "row_model": "OrderFreeListKey",
+          "key": [
+            "list",
+            "position"
+          ],
+          "value": [
+            {
+              "list": "inputs",
+              "position": 1,
+              "field": "direction"
+            },
+            {
+              "list": "inputs",
+              "position": 2,
+              "field": "name"
+            },
+            {
+              "list": "outputs",
+              "position": 1,
+              "field": "direction"
+            },
+            {
+              "list": "outputs",
+              "position": 2,
+              "field": "name"
+            },
+            {
+              "list": "nodes",
+              "position": 1,
+              "field": "node_id"
+            },
+            {
+              "list": "edges",
+              "position": 1,
+              "field": "to_node"
+            },
+            {
+              "list": "edges",
+              "position": 2,
+              "field": "to_port"
+            },
+            {
+              "list": "edges",
+              "position": 3,
+              "field": "from_node"
+            },
+            {
+              "list": "edges",
+              "position": 4,
+              "field": "from_port"
+            },
+            {
+              "list": "constants",
+              "position": 1,
+              "field": "to_node"
+            },
+            {
+              "list": "constants",
+              "position": 2,
+              "field": "to_port"
+            },
+            {
+              "list": "steps",
+              "position": 1,
+              "field": "step_id"
             }
           ]
         }
@@ -9619,6 +9708,7 @@
         "MCP_TOOL_INPUT_SCHEMAS",
         "NODE_CONCLUSION_EFFECTS",
         "OPERATION_ACTORS",
+        "ORDER_FREE_LIST_KEYS",
         "PAGE_FILTERS",
         "PLAIN_HTTP_INSTANCE_CLASSES",
         "QUERY_SCALAR_SCHEMA_TYPES",
@@ -10195,7 +10285,9 @@
         "ProcessVersionRow",
         "ProcessActivationRow",
         "LabelSetRow",
-        "EnclosingLevel"
+        "EnclosingLevel",
+        "OrderFreeList",
+        "OrderFreeListKey"
       ],
       "store_spool": [
         "SpoolInternalError",
@@ -10224,6 +10316,7 @@
         "data_provider": [
           "DISCLOSURE_CLASS_RANKS",
           "JSON_SAFE_INTEGER_MAX",
+          "ORDER_FREE_LIST_KEYS",
           "RELEASE_CEILING_JSON_DEPTH_MAX",
           "SCHEMA_KEYWORD_FORMS",
           "SCHEMA_TYPE_NAMES"
@@ -10237,6 +10330,7 @@
           "FlowEdge",
           "FlowNode",
           "IdentitySubject",
+          "OrderFreeList",
           "Port",
           "PortCandidate",
           "PortFit",
@@ -12049,7 +12143,9 @@
       "ProcessVersionRow",
       "ProcessActivationRow",
       "LabelSetRow",
-      "EnclosingLevel"
+      "EnclosingLevel",
+      "OrderFreeList",
+      "OrderFreeListKey"
     ],
     "data_provider": [
       "ACCESS_TOKEN_LENGTH_MIN",
@@ -12076,6 +12172,7 @@
       "MCP_TOOL_INPUT_SCHEMAS",
       "NODE_CONCLUSION_EFFECTS",
       "OPERATION_ACTORS",
+      "ORDER_FREE_LIST_KEYS",
       "PAGE_FILTERS",
       "PLAIN_HTTP_INSTANCE_CLASSES",
       "QUERY_SCALAR_SCHEMA_TYPES",
