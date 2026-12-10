@@ -1168,3 +1168,17 @@ note now serves at most one request per connection, exactly one unless the clien
 Only the `surface` prompt changed; the other packets moved by the witness map. Structural review:
 0 blocks. Semantic evidence: State 7 round-164 (one contradiction, repaired) and round-165 clear.
 All 19 modules remain PASS.
+
+### Processes, labels, map in step and the composite node (2026-12-10)
+
+Feature K-18…K-21 (spec-workbench PR #261) adds two generated modules, `catalogue` and
+`processes`, now recorded in the ledger in `module_order` (21 modules), and changes the notes
+of eleven others and the shared models and data provider: = models.OrderFreeList and the row
+model OrderFreeListKey with the table `ORDER_FREE_LIST_KEYS`, which holds the sort keys
+`content_identity` held in prose (owner, 2026-12-10). Every module's slice hash moved and was
+re-stamped by `refresh`. Structural review: 0 blocks in all 21. Semantic evidence: the State 7
+rounds on the current texts reviewed all sixteen generated modules — round-196 (64 blocking
+topics, repaired in a695b783), round-197 (four, repaired in 689587a3; run_graph:T2 accepted),
+round-198 (canonical_values, repaired in 535732e4) and round-199 clear; State 7 is closed.
+States 2-5 were closed on the same branch by rounds 226, 200-202, 174 and 216. All 21 modules
+PASS.
