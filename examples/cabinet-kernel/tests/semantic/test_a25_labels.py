@@ -234,8 +234,9 @@ def test_label_refusals_record_nothing(semantic_runtime):
 
 
 def test_listed_flow_without_active_version(semantic_runtime):
-    """A25 Required test 4 (A25 rule 4; no formal invariant states the item's
-    facts, so the test binds no witness): a listed flow with no active version shows that none
+    """[witness: verification:kernel_a25_listed_flow_without_active_version]
+
+    A25 Required test 4: a listed flow with no active version shows that none
     is active, the ports of its last version and its highest effect class.
     """
     rt = semantic_runtime
