@@ -2207,8 +2207,60 @@ and 5 carried here.
     still equal in its earlier form; and the `enclosing_nodes` column a
     `standing_grant_rows` table created before lacks.
 
+## Decisions closed by the three-model reading of `runs` (2026-12-11)
+
+Three models wrote `runs` from one Factory prompt of spec `16d41d87` and each
+listed where the prompt made it guess (spec-workbench#265). Two of the places
+are gaps of this state; the rest were decided and are now said where `runs`
+reads them.
+
+68. **A function element is given its whole address, and one operation writes
+    an array's schema** (owner, 2026-12-11).
+    - *Was.* `execute_function_element(run, node, map_index, inputs)` came
+      with decision 32, before K-21; decision 60 gave every record and key of
+      an element its `enclosing` but left this contract without it, while its
+      notes read the pin by `enclosing_nodes`, count attempts through an
+      `ElementKey`, spool under a `SpooledFileKey` and return a draft that
+      all carry `enclosing`. The three models rebuilt the path from the pins,
+      wrong inside a mapped flow node, or passed it around the contract.
+      "The canonical array schema" (M21) was written by `flows`, `functions`,
+      `effects`, `run_values` and `runs` and owned by none: the generated
+      kernel built it by string concatenation in two modules and by
+      `json.dumps` in three, so one list could get two `value_schema` texts
+      and two `value_id`s, and a constant's declared schema could fail the
+      proof against a text the run would store.
+    - *Became.* `execute_function_element(run, node, element: ElementRef,
+      inputs)` takes the element as `reach_operation_element` already does:
+      its `enclosing`, `node_id` and `map_index`, `node` being the FlowNode
+      of that `node_id`. `canonical_values.array_schema(items_schema: str) ->
+      str` returns the canonical JSON text (A01 rule 1) of the object whose
+      `items` is the given schema and whose `type` is `"array"`; a `many`
+      port's stored schema is `array_schema` of its `value_schema`, a mapped
+      node's list's is `array_schema` of its port's stored schema, and every
+      module that writes or compares one calls it (A05 rule 2: the same
+      schema is equal canonical JSON).
+    - The owner's readings of the same list, for `runs`: the Run record is
+      read once per advance, since a progress change alters neither its
+      waiting points nor its outputs; a ready node's elements are all taken,
+      one change each, before `plan_run` is asked again; every source of an
+      element is delivered, and a misfit's NodeExecution has `detail_code`
+      None and as `failure_detail` the reason of the first misfit in port
+      name order; a run that recovery derives as ended is advanced, so
+      `advance_run` writes its final change, and counts as advanced. `runs`
+      never sees the SandboxResult, only the draft `execute_function_element`
+      builds from it: the stop after a function execution is that draft's
+      status `crashed` with `detail_code` `cleanup_failed`, which
+      `judge_execution` gives exactly when cleanup was not confirmed (A03
+      rule 4), the case in which the SandboxResult reports `stop_required`.
+
 ## Texts of earlier states changed by State 6
 
+- States 3, 4 and 5 (2026-12-11, decision 68): `canonical_values` gains the
+  capability `array_schema` (State 3); the flows that author and capture a
+  trial case, compose a flow and run one name
+  `capability:canonical_values.array_schema` (State 4);
+  `public_op:canonical_values.array_schema` (State 5). Reopens the rounds of
+  States 3–5.
 - State 4 (2026-10-22, decision 45 completed): the reviewed flows
   `propose_and_accept_binding`, `run_read_only_flow`,
   `run_effect_with_approval` and `start_and_recover_kernel` now name

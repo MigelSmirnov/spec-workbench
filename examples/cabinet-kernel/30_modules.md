@@ -537,7 +537,9 @@ STORE_EXCHANGE_AREA_DIRECTORY
 A01 rules 1 and 4: canonical JSON (RFC 8785), the one measure of a JSON text's
 depth (A20 rule 1), and the SHA-256 identities of
 content records and values computed from it, with order-free lists sorted as
-A01 rule 1 says. The supported `value_schema` subset — the one judgement
+A01 rule 1 says. The one stored schema of a JSON array whose elements share a
+schema (M21), written as canonical JSON so that "the same schema" compares
+equal wherever it is written (A05 rule 2). The supported `value_schema` subset — the one judgement
 whether a schema is within it, asked when a contract version is issued (A02
 rule 1) and when a binding is proposed (A08 rule 5) — and validation of a value
 against a port: presence, carriage, schema, size, a `many` value as an array
@@ -565,6 +567,7 @@ sorting keys of each content record, the schema subset interpreter.
 ```text
 canonical_bytes
 json_depth
+array_schema
 content_identity
 schema_supported
 fit_port_value

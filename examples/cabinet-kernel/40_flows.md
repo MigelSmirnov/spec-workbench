@@ -110,7 +110,8 @@ AdmissionVerdict M08 and Activation M09 are written by `module:functions`.
    arrive as a request field. Value
    bytes and file fixtures go to the content-addressed area through
    `capability:store.put_value_bytes`, which stores equal bytes once (A18 rule
-   4); `module:functions` writes their StoredValues — an input with the class its
+   4); `module:functions` writes their StoredValues, a `many` port's stored
+   schema from `capability:canonical_values.array_schema` (M21) — an input with the class its
    contract input port declares, an expected output with the highest class of
    the case's inputs (M21, A07 rule 3) — and the TrialCase in one
    `capability:store.record_change`. The case's place in the corpus is the
@@ -349,7 +350,8 @@ the answer and is not stored; FlowActivation M18 is written by `module:flows`.
    node with the inner path (A26 rule 2), and adds each node's executing count
    against `flow_expanded_nodes_max` in `node_id` order (A26 rule 6). Phase 5
    checks every `map_over` port of a node (K-20) and refuses a mapped flow
-   node whose version has a `many` or skippable output (A26 rule 4). Phase 3 compares schemas as equal canonical JSON (A05 rule 2).
+   node whose version has a `many` or skippable output (A26 rule 4). Phase 3 compares schemas as equal canonical JSON (A05 rule 2), a `many`
+   port's stored schema from `capability:canonical_values.array_schema` (M21).
    Phase 8 computes the class that can reach each source (A07 rule 2) with
    `capability:canonical_values.highest_disclosure_class` and refuses an edge
    into an input accepting less; at a flow node's input the class accepted is
@@ -457,7 +459,8 @@ records are the trace and the rest state.
    Run `running` with its pins — a function node inside a flow node pinned by
    its node path — and its `started_position` (`module:store`), starter and start time
    (`capability:clock.kernel_now`), and the input values with their
-   identities (`capability:canonical_values.content_identity`) and their port's
+   identities (`capability:canonical_values.content_identity`), their port's
+   stored schema, from `capability:canonical_values.array_schema` for a `many` port (M21), and their port's
    class. It delivers inputs and constants along their edges (A13 rule 3).
 2. **Function element.** `module:runs` reads the run's records through
    `capability:store.read_records` and asks
@@ -651,7 +654,8 @@ call; the run's status and WaitingPoints M20 written by `module:runs`.
    `capability:canonical_values.json_depth`, is deeper than `json_depth_max` is
    `contract_violation` (A20 rule 1). A second
    store call writes the outcome: the attempt's conclusion from the non-`read`
-   column of A09 rule 5, the next NodeExecution, the output values, and the
+   column of A09 rule 5, the next NodeExecution, the output values — a `many`
+   port's stored schema from `capability:canonical_values.array_schema` (M21) —, and the
    approval `used` — unless the attempt ended `not_sent`.
 4. **Approve.** The owner's approval enters through
    `capability:runs.continue_after_approval`: `module:runs` refuses if the run
@@ -854,7 +858,8 @@ page of NodeExecutions cross into `module:surface`.
    `capability:store.put_value_bytes` —; it computes
    `trial_case_id` with `capability:canonical_values.content_identity` and
    writes the file-carriage StoredValues, each with the class its contract
-   input port declares (M21), and the TrialCase; an equal case is
+   input port declares and its port's stored schema, from
+   `capability:canonical_values.array_schema` for a `many` port (M21), and the TrialCase; an equal case is
    that case, keeps its place and writes nothing, so the corpus and its digest
    stay as they were. A new case changes the corpus digest; the serving
    implementation keeps serving and visibly lacks a verdict over the current

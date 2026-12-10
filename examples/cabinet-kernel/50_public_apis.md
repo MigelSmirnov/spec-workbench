@@ -911,6 +911,48 @@ whoever parses it.
 
 Pure; touches no record.
 
+## `public_op:canonical_values.array_schema`
+
+### Owner
+
+`module:canonical_values`. Write the stored schema of a JSON array whose every
+element has one given schema, as canonical JSON text.
+
+### Callers
+
+`module:run_values`, `module:functions`, `module:flows`, `module:effects`, `module:runs`.
+
+### Inputs
+
+One schema as JSON text: a port's `value_schema`, or a stored schema this
+operation wrote.
+
+### Outputs
+
+The canonical JSON text (A01 rule 1) of the object whose `items` is that
+schema and whose `type` is `"array"`.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+One stored schema for a `many` port and for a mapped node's list (M21):
+every module that writes or compares such a schema takes it from here, so a
+StoredValue's `value_schema` and with it its `value_id` are equal whoever
+wrote it, and a constant's declared schema is compared with the very text
+the run stores (A05 rule 2).
+
+### Errors
+
+The `canonical_bytes` refusal of the array text, which a schema the kernel
+already holds meets only at the depth ceiling (A20 rule 1).
+
+### State impact
+
+Pure; touches no record.
+
 ## `public_op:canonical_values.content_identity`
 
 ### Owner
