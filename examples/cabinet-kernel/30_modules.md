@@ -88,10 +88,13 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
 ## Facts several modules touch, and their one owner
 
 - **Class orders.** The disclosure classes (A07 rule 1) and the effect
-  classes (M10) are enumerations of `models`, each ordered by its declared order
-  (State 1); the members and the order have that one home, and no constant
-  repeats them (SPEC_STANDARD 15.4). A member is compared only by its position
-  in that order, never as text. Every comparison of disclosure classes goes
+  classes (M10) are enumerations of `models`, the one home of their members.
+  The effect classes are ordered by their declared order (State 1). The
+  disclosure classes are ordered by the rank of each in `data_provider`'s
+  `DISCLOSURE_CLASS_RANKS`, the one home of that order, since standard v2 has
+  no ordered enumeration (SPEC_STANDARD 15.3.1); no other constant repeats
+  either order (SPEC_STANDARD 15.4). A member is compared only by its position
+  in its order, never as text. Every comparison of disclosure classes goes
   through `canonical_values.highest_disclosure_class`; the highest effect class
   is computed only by `flows` (A05 rule 5). `effects` asks which classes stop
   for approval, take a grant or are `draft-write` (A10), by member;
