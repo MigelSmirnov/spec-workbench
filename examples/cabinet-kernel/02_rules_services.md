@@ -205,7 +205,7 @@ outcomes map to NodeExecution statuses.
    (A20). A binding with a `file` output has no other output port and that port
    is `one` — a proposal otherwise is refused — and the body is that file, whose `Content-Type`, compared on type and subtype without regard to case and
    ignoring parameters, must equal the port's media type — a response with no
-   `Content-Type` or with two is a `contract_violation`; otherwise the body must be UTF-8 text that
+   `Content-Type` or with more than one is a `contract_violation`; otherwise the body must be UTF-8 text that
    parses as one JSON object without duplicate member names, nested no deeper
    than `json_depth_max` (A20 rule 1) — its
    `Content-Type` is not checked — and each output port takes the member of the same name, which
@@ -281,6 +281,8 @@ A09-6: non_read AND 2xx -> applied
 A09-7: read AND (not_sent OR no_answer OR 5xx) -> service_unreachable
 
 A09-8: credential_bytes IN body -> failure_detail = withheld_note AND outputs = none
+
+A09-9: file_output AND 2xx -> (content_type ~ port.media_type AND outputs = one_spooled_file(body)) OR contract_violation
 ```
 
 ### Required tests
@@ -312,6 +314,12 @@ A09-8: credential_bytes IN body -> failure_detail = withheld_note AND outputs = 
    written, and a `read` whose connection drops after the request was written,
    each conclude `service_unreachable`, and no second request is sent.
    [witness: verification:kernel_a09_read_unsent_or_unanswered_unreachable]
+10. A09-1, A09-9: A `read` with a `file` output of media type `application/pdf` answered 2xx
+    with a `Content-Type` equal to it on type and subtype, in another case and with a parameter, spools
+    the whole body as one file of the element's first attempt, which the next node reads;
+    answered `text/plain`, with no `Content-Type`, or with two `Content-Type` fields it
+    concludes `contract_violation` and spools nothing.
+    [witness: verification:kernel_a09_file_output_spooled]
 
 ### Consequence
 
