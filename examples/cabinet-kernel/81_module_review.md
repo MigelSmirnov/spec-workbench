@@ -1207,3 +1207,18 @@ the recursion limit (aa78607f, restated as an outcome in 36981f87 after round-20
 A16, A19, A24 and A26 were repaired (df2e8081, 0ec90b96). Changed slice: flows, re-stamped by
 `refresh`; 0 blocks. Semantic evidence: round-202 (standard_violation, repaired) and round-203
 clear; State 7 is closed. All 21 modules PASS.
+
+### Three-model reading of runs, decision 68 (2026-12-11)
+
+Three models wrote `runs` from one prompt of spec 16d41d87 and listed where it made them guess
+(spec-workbench#265). Fixed in a28c3b6e (decision 68): `execute_function_element` takes the
+element's `ElementRef`, which K-21 had left out of its contract; `canonical_values.array_schema`
+is the one writer of an array's stored schema, which the generated kernel built two different
+ways; `runs` and `plan_run` notes state the owner's readings and what the design had decided.
+Round-204 blocked canonical_values, run_graph and runs (repaired in fe405f8f: the array's type
+name gets the constant `ARRAY_SCHEMA_TYPE_NAME`, the runs notes name only what runs imports),
+round-205 and round-206 run_graph (repaired in 43891a2e, bce366c1), round-207 clear; State 7 is
+closed. Changed notes: canonical_values, run_values, flows, functions, effects, run_graph, runs.
+`refresh` re-stamped 18 slices: the other modules' slices changed only through the export
+surfaces of `canonical_values` (one new contract) and `data_provider` (one new constant), their
+own notes and contracts unchanged. 0 blocks. All 21 modules PASS.
