@@ -19,7 +19,7 @@ or before proposing a shared operation.
 ## Use
 
 ```bash
-python tools/owned_ops_scan.py --spec <case>/global_spec.json --config <case>/owned_ops.json
+python tools/owned_ops_scan.py --spec <case>/global_spec.json --config tools/owned_ops_scan.<project>.json
 python tools/owned_ops_scan.py --spec ... --config ... --owner canonical_values --detail
 python tools/owned_ops_scan.py --spec ... --config ... --code <factory>/projects/<project>/<package>
 python tools/owned_ops_scan.py --spec ... --owner clock --phrase "current time" --bypass time.time
@@ -34,8 +34,13 @@ python tools/owned_ops_scan.py --spec ... --owner clock --phrase "current time" 
 
 ## Config
 
-One entry per owner module. It belongs to the case (`<case>/owned_ops.json`),
-since the phrases are the product's own words.
+One entry per owner module. The phrases are a product's own words, so there is
+one config per project, kept beside the tool: `tools/owned_ops_scan.<project>.json`.
+
+`tools/owned_ops_scan.cabinet-kernel.json` holds the `canonical_values` owner of
+cabinet-kernel, tuned against a read of `--detail` on spec `6888b1d0`
+(2026-12-11). Add an owner to it only after such a read; an untuned owner gives
+mostly noise.
 
 ```json
 {"owners": {"canonical_values": {

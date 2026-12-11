@@ -6,7 +6,7 @@ A module ("owner") owns some operations. Other modules' notes should name the
 operation; a note that describes the step in prose instead leaves every
 generator to write its own version. This tool lists those places.
 
-    python tools/owned_ops_scan.py --spec <case>/global_spec.json --config <case>/owned_ops.json
+    python tools/owned_ops_scan.py --spec <case>/global_spec.json --config tools/owned_ops_scan.<project>.json
     python tools/owned_ops_scan.py --spec ... --config ... --owner canonical_values --detail
     python tools/owned_ops_scan.py --spec ... --config ... --code <factory>/projects/<p>/<package>
     python tools/owned_ops_scan.py --spec ... --owner clock --phrase "current time" --bypass time.time

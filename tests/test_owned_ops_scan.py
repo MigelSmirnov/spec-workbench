@@ -156,3 +156,20 @@ def test_command_line_writes_the_rows_and_refuses_an_unknown_owner(tmp_path, cap
         assert "is not a module of this spec" in str(error)
     else:
         raise AssertionError("an unknown owner must stop the scan")
+
+
+def test_every_committed_config_names_operations_and_compiles():
+    configs = sorted((ROOT / "tools").glob("owned_ops_scan.*.json"))
+    assert configs, "the tool ships at least one project config"
+    for path in configs:
+        owners = json.loads(path.read_text(encoding="utf-8"))["owners"]
+        assert owners, path.name
+        for owner, raw in owners.items():
+            spec = {
+                "module_functions": {owner: list(raw["operations"])},
+                "contracts": {operation: "() -> None" for operation in raw["operations"]},
+                "notes": [],
+            }
+            settings = scan.owner_settings(spec, owner, dict(raw))  # compiles every phrase, checks its operation
+            assert settings["phrases"], f"{path.name}: {owner} has no phrases"
+            assert set(raw) <= {"operations", "phrases", "ignore", "bypass", "exempt", "scope"}, path.name
