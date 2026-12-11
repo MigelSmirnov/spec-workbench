@@ -23,12 +23,18 @@ Fixture surface used here:
   ``activate_flow_version(flow_version_id)`` -> FlowActivation, as the owner;
 - ``start_run(flow_id, inputs)`` and ``resume_run(run_id)`` -> ShownRun, as
   the owner; inputs are RequestJsonValue dicts;
+- ``issue_contract_version(slot_id, purpose, inputs, outputs)`` ->
+  contract_version_id, ``add_trial_case(contract_version_id, inputs)`` and
+  ``submit_implementation(contract_version_id, code)`` -> ShownSubmission, as
+  agent ``author``, for a function that reads a file the service answered;
 - ``page_records(record_type, record_filter, page_size)`` -> RecordPageAnswer:
   ``node_execution`` (the trace), ``effect_attempt`` and ``approval``;
 - capabilities: ``manifest.write_record``, ``installation.select_instance``,
   ``installation.set_credential``, ``stub_service`` (routes, ``action``,
   ``requests``) and ``store_dump``.
 """
+
+import base64
 
 import pytest
 
@@ -68,6 +74,7 @@ def _capability(name, route, effect_class):
 CAPABILITIES = [
     _capability("create_draft", "POST /drafts", "draft-write"),
     _capability("find_drafts", "GET /drafts", "read"),
+    _capability("export_report", "GET /report", "read"),
 ]
 DRAFT_INPUTS = [_port("title", "input", TEXT)]
 DRAFT_OUTPUTS = [_port("draft_id", "output", TEXT)]
@@ -553,3 +560,147 @@ def test_read_unsent_or_unanswered_unreachable(semantic_runtime):
     # Neither run was sent again between requests (A13 rule 1).
     assert len(_trace(semantic_runtime, unsent.run_id)) == 1
     assert len(stub.requests) == 1
+
+
+REPORT = "application/pdf"
+REPORT_BYTES = b"%PDF-1.7 a09 report"
+SIZE_CODE = """
+def run(inputs):
+    return {"size": len(inputs["report"])}
+"""
+
+
+def _file_port(name, direction, disclosure_class="open"):
+    return {
+        "name": name,
+        "direction": direction,
+        "value_schema": "{}",
+        "carriage": "file",
+        "media_type": REPORT,
+        "cardinality": "one",
+        "disclosure_class": disclosure_class,
+    }
+
+
+def _report_flow(semantic_runtime, flow_id):
+    """A `read` whose one output is a file, feeding a function that answers the
+    file's size: the only way a file leaves an operation node is into another
+    node, a flow output being of value carriage."""
+    binding = semantic_runtime.propose_binding(
+        SERVICE, "export_report", FIND_INPUTS, [_file_port("report", "output")]
+    )
+    semantic_runtime.accept_binding(binding.binding_id)
+    contract_version_id = semantic_runtime.issue_contract_version(
+        "report_size",
+        purpose="A09 witness: report_size",
+        inputs=[_file_port("report", "input")],
+        outputs=[_port("size", "output", NUMBER)],
+    )
+    semantic_runtime.add_trial_case(
+        contract_version_id,
+        inputs=[
+            {
+                "payload_kind": "file",
+                "port": "report",
+                "content_base64": base64.b64encode(b"%PDF trial").decode("ascii"),
+            }
+        ],
+    )
+    submission = semantic_runtime.submit_implementation(contract_version_id, SIZE_CODE)
+    assert _enum(submission.verdict.verdict) == "admitted"
+    composed = semantic_runtime.compose_flow_version(
+        flow_id,
+        purpose=f"A09 witness: {flow_id}",
+        inputs=[_port("q", "input", TEXT)],
+        outputs=[_port("size", "output", NUMBER, None)],
+        nodes=[
+            _node("op", binding.binding_id),
+            {
+                "node_id": "measure",
+                "kind": "function",
+                "contract_version_id": contract_version_id,
+                "binding_id": None,
+                "flow_version_id": None,
+                "map_over": [],
+            },
+        ],
+        edges=[
+            _edge("", "q", "op", "q"),
+            _edge("op", "report", "measure", "report"),
+            _edge("measure", "size", "", "size"),
+        ],
+        constants=[],
+    )
+    assert composed.proof.proven is True
+    semantic_runtime.activate_flow_version(composed.flow_version.flow_version_id)
+
+
+def test_file_output_spooled(semantic_runtime):
+    """[witness: verification:kernel_a09_file_output_spooled]
+
+    A09 Required test 10: a 2xx answer to an operation with a file output is
+    that one file, spooled under the element's attempt and passed on by
+    reference; a `Content-Type` other than the port's media type concludes
+    `contract_violation` and spools nothing.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on(
+        "GET",
+        "/report",
+        status=200,
+        body=REPORT_BYTES,
+        headers={"Content-Type": "Application/PDF; version=1.7"},
+    )
+    _install(semantic_runtime, SERVICE, stub.base_url)
+    _report_flow(semantic_runtime, "a09_file_output")
+
+    run = semantic_runtime.start_run("a09_file_output", [_value("q", '"q3"')])
+
+    # A09 rule 3: the whole body is the file, its type compared on type and
+    # subtype without regard to case, parameters ignored; the next node read
+    # exactly those bytes.
+    assert _enum(run.status) == "succeeded"
+    (size,) = run.outputs
+    assert size.port == "size"
+    assert size.value.json_text == str(len(REPORT_BYTES))
+    trace = _trace(semantic_runtime, run.run_id)
+    (op,) = [e for e in trace if e.node_id == "op"]
+    assert _enum(op.status) == "succeeded"
+    # One file on the one output port, spooled under this element's first
+    # attempt, with the port's media type and class; no stored value.
+    (port,) = op.outputs
+    assert port.port == "report"
+    (item,) = port.items
+    assert _enum(item.shown_kind) == "file"
+    assert item.media_type == REPORT
+    assert item.size_bytes == len(REPORT_BYTES)
+    assert _enum(item.disclosure_class) == "open"
+    assert item.value_id is None
+    key = item.spooled_file
+    assert key.run_id == run.run_id
+    assert key.producer_node_id == "op"
+    assert key.producer_port == "report"
+    assert key.attempt_number == 1
+    assert key.list_index is None
+    # A10 rule 6: a `read` has no EffectAttempt.
+    assert list(_attempts(semantic_runtime, run.run_id)) == []
+    assert len(stub.requests) == 1
+
+    # A09 rule 3: another media type is a `contract_violation`, nothing
+    # spooled, nothing passed on.
+    stub.on(
+        "GET",
+        "/report",
+        status=200,
+        body=REPORT_BYTES,
+        headers={"Content-Type": "text/plain"},
+    )
+    wrong = semantic_runtime.start_run("a09_file_output", [_value("q", '"q4"')])
+    assert _enum(wrong.status) == "failed"
+    wrong_trace = _trace(semantic_runtime, wrong.run_id)
+    (refused,) = [e for e in wrong_trace if e.node_id == "op"]
+    assert _enum(refused.status) == "contract_violation"
+    assert list(refused.outputs) == []
+    assert all(
+        _enum(e.status) != "succeeded" for e in wrong_trace if e.node_id == "measure"
+    )

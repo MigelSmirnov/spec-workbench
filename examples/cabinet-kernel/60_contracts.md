@@ -2461,6 +2461,37 @@ in the type is read as the type (`tools/owned_ops_scan.py
       code looks nothing up: which references a record holds is its field's
       type, and a table would be a second home beside it.
 
+## Decision closed by reading `send_under_authority` (2026-12-11)
+
+After decision 72 the owner asked whether the one note left that names a
+union's variants only to exclude one — `send_under_authority`'s "never a
+FileListPayload" — hid wrong code because it had not stopped a generation.
+The accepted `effects` is right: `send_prepared_request` writes only
+`JsonPayload` and `FilePayload`, and `check_request_shape` refuses a binding
+whose file output is not its only output or not `one` (A09 rule 3). But it
+carries a branch for a `FileListPayload` that cannot arrive, raised as an
+internal error against a note that says to trust, and no witness test sends
+a file through an operation.
+
+73. **What a service answers has its own type** (owner, 2026-12-11).
+    - *Was.* `SendResult.outputs` was `tuple[PortPayload, ...]`, the union
+      the kernel hands into a request and a sandbox, where a `many` file
+      port is a `FileListPayload`. A service answers a JSON object or one
+      file (A09 rule 3), and the note of `send_under_authority` held that in
+      prose.
+    - *Became.* `ServiceOutputPayload` (`JsonPayload`, `FilePayload`) types
+      `SendResult.outputs`; the note no longer states it. `PortPayload`
+      stays for what is handed in: `prepare_request`, `execute_function`,
+      `add_trial_case`, `start_run`, and a sandbox's `SandboxResult`, whose
+      function may answer a file list.
+    - A09 required test 10 sends a file through a `read` and into a
+      function, and a wrong `Content-Type` into `contract_violation`.
+    - Nothing stored or hashed changes: `payload_kind` and every variant's
+      fields are as before.
+    - Not chosen: leaving the branch to the generator. Decision 72's reason
+      holds: a fact of the domain belongs in the type, not in a note that
+      names the variants.
+
 ## Texts of earlier states changed by State 6
 
 - States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
