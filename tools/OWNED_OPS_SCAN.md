@@ -87,3 +87,17 @@ operation of the owner.
   one sentence and describes the step in the next is `prose` under `sentence`
   scope; use `"scope": "note"` for an owner whose notes are written that way.
 - Imports are read from `imports.module_internal` of the spec, not from a slice.
+
+## Variant exclusions in notes
+
+Run the independent Workbench check against an assembled specification:
+
+    python tools/owned_ops_scan.py --spec <case>/global_spec.json --config tools/owned_ops_scan.cabinet-kernel.json --variant-exclusions --detail
+
+Configure project wording under `variant_exclusions.phrases`. Each regex captures
+the excluded model name in a named group `variant`. The scan reads whole notes
+and resolves discriminated union members from the parameter annotations and
+the model declarations. Each row lists every compatible parameter as a candidate.
+The author decides whether the phrase concerns that parameter and whether the
+exclusion belongs to the contract or to one caller. Use `--module` to limit
+the scan and `--json PATH` for the rows. Note indexes are zero-based.

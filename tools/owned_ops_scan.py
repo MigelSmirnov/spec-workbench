@@ -130,6 +130,54 @@ def scan_notes(spec: dict, settings: dict, only: set[str] | None) -> list[dict]:
     return rows
 
 
+def scan_variant_exclusions(spec: dict, phrases: list[str], only: set[str] | None) -> list[dict]:
+    if not isinstance(phrases, list) or not phrases:
+        sys.exit("variant_exclusions.phrases must contain at least one pattern")
+    patterns = []
+    for phrase in phrases:
+        try:
+            pattern = re.compile(phrase)
+        except (TypeError, re.error) as error:
+            sys.exit(f"invalid variant exclusion pattern: {error}")
+        if "variant" not in pattern.groupindex:
+            sys.exit(f"variant exclusion pattern needs a named 'variant' group: {phrase}")
+        patterns.append(pattern)
+
+    modules = {f: m for m, functions in spec["module_functions"].items() for f in functions}
+    unions = {name: model["variants"] for name, model in spec.get("models", {}).items()
+              if isinstance(model, dict) and model.get("kind") == "discriminated_union"}
+    rows = []
+    for index, note in enumerate(spec["notes"]):
+        if not isinstance(note, str):
+            continue
+        scope, _, body = note.partition(":")
+        scope = scope.strip()
+        module = modules.get(scope)
+        signature = spec["contracts"].get(scope)
+        if not module or (only and module not in only) or not isinstance(signature, str):
+            continue
+        matches = {(m.group("variant"), m.group()) for pattern in patterns for m in pattern.finditer(body)}
+        if not matches:
+            continue
+        try:
+            args = ast.parse(f"def contract{signature}: pass").body[0].args
+        except SyntaxError:
+            continue
+        parameters = [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]
+        for variant, quote in sorted(matches):
+            candidates = {}
+            for param in parameters:
+                if param is None or param.annotation is None:
+                    continue
+                names = {node.id for node in ast.walk(param.annotation) if isinstance(node, ast.Name)}
+                if any(variant in unions.get(name, ()) for name in names):
+                    candidates[param.arg] = ast.unparse(param.annotation)
+            if candidates:
+                rows.append({"module": module, "function": scope, "note": index, "variant": variant,
+                             "quote": quote, "candidate_parameters": candidates})
+    return rows
+
+
 def dotted(node: ast.AST) -> str:
     if isinstance(node, ast.Attribute):
         base = dotted(node.value)
@@ -200,10 +248,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--code", type=Path, help="package directory of generated modules")
     parser.add_argument("--detail", action="store_true", help="print every prose sentence")
     parser.add_argument("--json", type=Path, help="write all rows as JSON")
+    parser.add_argument("--variant-exclusions", action="store_true", help="scan notes for configured exclusions of parameter union variants")
     args = parser.parse_args(argv)
 
     spec = load_spec(args.spec)
-    config = json.loads(args.config.read_text(encoding="utf-8"))["owners"] if args.config else {}
+    document = json.loads(args.config.read_text(encoding="utf-8")) if args.config else {}
+    if args.variant_exclusions:
+        if args.owner or args.phrase or args.bypass or args.code:
+            parser.error("--variant-exclusions accepts --config, --module, --detail and --json")
+        rows = scan_variant_exclusions(spec, document.get("variant_exclusions", {}).get("phrases"),
+                                       set(args.module or ()))
+        print(f"Variant exclusions: {len(rows)} candidates")
+        for row in rows:
+            params = ", ".join(f"{p}: {t}" for p, t in row["candidate_parameters"].items())
+            print(f"  {row['module']}.{row['function']} [{params}] — {row['quote']} (note #{row['note']})")
+            if args.detail:
+                print(f"    {spec['notes'][row['note']]}")
+        if args.json:
+            args.json.write_text(json.dumps({"variant_exclusions": rows}, indent=1) + "\n", encoding="utf-8")
+        return 0
+    config = document.get("owners", {})
     owners = args.owner or list(config)
     if not owners:
         sys.exit("name an --owner or give a --config with owners")

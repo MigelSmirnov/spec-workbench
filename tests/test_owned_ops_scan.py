@@ -173,3 +173,24 @@ def test_every_committed_config_names_operations_and_compiles():
             settings = scan.owner_settings(spec, owner, dict(raw))  # compiles every phrase, checks its operation
             assert settings["phrases"], f"{path.name}: {owner} has no phrases"
             assert set(raw) <= {"operations", "phrases", "ignore", "bypass", "exempt", "scope"}, path.name
+
+
+def test_variant_exclusions_cli(tmp_path):
+    spec = _spec()
+    spec["models"] = {"Shape": {"kind": "discriminated_union", "variants": ["Circle", "Square"]}}
+    spec["contracts"]["prepare_request"] = "(inputs: tuple[Shape, ...], fallback: Shape) -> str"
+    spec["notes"] = ["prepare_request: Inputs from delivery — never a Circle — are processed.",
+                     "prepare_request: never a Triangle.", "prepare_request: can include Circle."]
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(json.dumps(spec))
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"variant_exclusions": {"phrases": [r"never a (?P<variant>\w+)"]}}))
+    out = tmp_path / "results.json"
+    args = ["--spec", str(spec_path), "--config", str(config), "--variant-exclusions", "--json", str(out)]
+    assert scan.main(args) == 0
+    assert json.loads(out.read_text())["variant_exclusions"] == [{
+        "module": "invoker", "function": "prepare_request", "note": 0, "variant": "Circle",
+        "quote": "never a Circle", "candidate_parameters": {"inputs": "tuple[Shape, ...]", "fallback": "Shape"},
+    }]
+    assert scan.main([*args, "--module", "store"]) == 0
+    assert json.loads(out.read_text())["variant_exclusions"] == []
