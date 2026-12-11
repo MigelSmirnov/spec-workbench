@@ -2389,8 +2389,13 @@ without an operation that gives it).
       `filter_digest` as `content_identity` of the `BytesContent` of those
       bytes; `service_invoker` writes the body object, the query values and
       the description with it, and the request digest is `content_identity`
-      of the bytes of the description. The bytes are those A01 rule 1 gave
-      before: no digest, token or body changes.
+      of the bytes of the description. A model enters as its own JSON form,
+      which the model writes with a union's tag, so no code reads a tag (the
+      prompt's rule); bytes enter as the JSON value their text holds, the form
+      a value's canonical JSON travels in, so the body is that object over
+      each port's `canonical_json` (State 7 rounds 214–218). The bytes are
+      those A01 rule 1 gave before — the accepted page tokens and every
+      identity already held the tag: no digest, token or body changes.
     - Decision 1 stands: `canonical_bytes` still takes JSON text and is the
       one place JCS is written; the new operation writes the text and hands
       it over.
