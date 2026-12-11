@@ -1226,3 +1226,14 @@ States 3-5 reopened by decision 68: State 3 round-203 clear; State 4 round-175 f
 text tying `array_schema` to phase 3 instead of the constants phase (repaired in the text of
 `flow:compose_prove_activate_flow`), round-176 clear; State 5 rounds 217 and 218 clear. The
 flow text re-stamped 17 slices once more; no note or contract changed with it.
+
+### Three-model reading of run_graph and effects, decision 69 (2026-12-11)
+
+The same three models wrote `run_graph` and `effects` from the Factory's prompts of spec 16d41d87
+(spec-workbench#265, additions). Fixed in 816a25c7 (decision 69): no rule, model or contract
+changes; `plan_run` and the `effects` notes now say what an earlier state or the owner's readings
+had decided. Round-208 blocked both (repaired in a2f688df: no foreign name in `effects`, the
+start reading is the first step of the order, readiness excepts lists of unequal length, the
+length detail is canonical JSON, not a string syntax), rounds 209 and 210 the wording of
+`canonical_bytes` (repaired in 35f27c82, 66f437f0), round-211 clear; State 7 is closed.
+Changed notes: run_graph, effects. No earlier state's text changed.
