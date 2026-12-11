@@ -1,0 +1,97 @@
+{
+ "open_points": [
+  {
+   "subject": "service_invoker",
+   "kind": "module_boundary",
+   "text": "`service_invoker` judges only the response ceiling and never sees the run's spool.",
+   "question": "What exact result does `send_prepared_request` give `effects` for a valid file response so that `service_invoker` can count, credential-scan and validate it while `effects` alone spools it and creates the SpooledFile?",
+   "options": [
+    "Return the complete validated body as bounded bytes plus response metadata",
+    "Return a stream that `effects` reads and spools",
+    "Accept a sink supplied by `effects` while retaining validation ownership"
+   ],
+   "default_guess": "Return the complete validated body as bytes and metadata; `effects` then calls `store.spool_file` and writes the concluding records.",
+   "unit": "?"
+  },
+  {
+   "subject": "service_invoker",
+   "kind": "unowned_buffering",
+   "text": "response size counting and decoding",
+   "question": "Which module owns storage and cleanup of the response body while credential scanning and validation must finish before a valid file may be spooled, and may that temporary representation use memory, a file, or either?",
+   "options": [
+    "`service_invoker` buffers the entire bounded body in memory",
+    "`service_invoker` owns a temporary file outside the run spool",
+    "`effects` buffers the body after transport reading but before spooling"
+   ],
+   "default_guess": "`service_invoker` buffers the body in memory up to `service_response_bytes_max` and returns it only after all checks pass.",
+   "unit": "?"
+  },
+  {
+   "subject": "A09 file output",
+   "kind": "content_coding",
+   "text": "The kernel asks for no content encoding (`Accept-Encoding: identity`); the size counted is the response body's bytes after transfer decoding.",
+   "question": "If a service nevertheless returns a file response with a non-identity `Content-Encoding`, are the spooled bytes the content-coded bytes after transfer decoding, the decoded representation, or is the response a contract violation?",
+   "options": [
+    "Spool the content-coded bytes after transfer decoding",
+    "Decode the declared content coding and spool the decoded bytes",
+    "Reject every non-identity content coding as `contract_violation`"
+   ],
+   "default_guess": "Spool exactly the bytes after transfer decoding without applying content decoding.",
+   "witness": {
+    "initial": "A `read` operation has one `file` output of media type `application/octet-stream`; the service returns 200 with matching `Content-Type`, `Content-Encoding: gzip`, and a gzip-coded body.",
+    "events": [
+     "The service sends the coded response despite `Accept-Encoding: identity`.",
+     "`service_invoker` processes the response and `effects` spools the accepted file.",
+     "A downstream function reads the file bytes."
+    ],
+    "outcomes": [
+     "The downstream function receives the gzip-coded bytes.",
+     "The downstream function receives the decoded bytes, or the element instead concludes `contract_violation`."
+    ],
+    "observer": "The downstream function and any trace reader comparing the file digest see the difference."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A09 file output",
+   "kind": "media_type_parsing",
+   "text": "whose `Content-Type`, compared on type and subtype without regard to case and ignoring parameters, must equal the port's media type",
+   "question": "What syntax must a response `Content-Type` satisfy before its parameters are ignored, including malformed parameters, quoted parameter values, optional whitespace and comma-containing field values?",
+   "options": [
+    "Parse the complete field as an HTTP media type and reject any malformed syntax",
+    "Extract only the leading type/subtype and ignore all remaining text",
+    "Define a narrower project-specific media-type grammar"
+   ],
+   "default_guess": "Parse one complete HTTP media type, require valid syntax, then compare only its lower-cased type and subtype.",
+   "witness": {
+    "initial": "A `read` operation expects `image/png`; the service returns 200 with `Content-Type: image/png; profile=\"unterminated` and a valid PNG body.",
+    "events": [
+     "`service_invoker` evaluates the response header.",
+     "If accepted, `effects` spools the body and the next node reads it."
+    ],
+    "outcomes": [
+     "The leading type/subtype matches, so the file is spooled.",
+     "The malformed media-type field makes the element `contract_violation` and nothing is spooled."
+    ],
+    "observer": "The run caller and the downstream node see success versus contract violation."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A09-9",
+   "kind": "undefined_relation",
+   "text": "A09-9: file_output AND 2xx -> (content_type ~ port.media_type AND outputs = one_spooled_file(body)) OR contract_violation",
+   "question": "What exactly does the `~` relation require beyond case-insensitive type/subtype equality: exactly one field, syntactic validity, permitted parameters, and absence or treatment of content coding?",
+   "options": [
+    "Define `~` as the complete conjunction of all prose requirements for one valid `Content-Type` field",
+    "Define `~` as type/subtype equality only and state the remaining checks separately",
+    "Replace `~` with explicit predicates for field count, parsing and comparison"
+   ],
+   "default_guess": "Replace `~` with explicit predicates so the invariant independently requires exactly one syntactically valid field and matching type/subtype.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"service_invoker\",\"kind\":\"module_boundary\",\"text\":\"`service_invoker` judges only the response ceiling and never sees the run's spool.\",\"question\":\"What exact result does `send_prepared_request` give `effects` for a valid file response so that `service_invoker` can count, credential-scan and validate it while `effects` alone spools it and creates the SpooledFile?\",\"options\":[\"Return the complete validated body as bounded bytes plus response metadata\",\"Return a stream that `effects` reads and spools\",\"Accept a sink supplied by `effects` while retaining validation ownership\"],\"default_guess\":\"Return the complete validated body as bytes and metadata; `effects` then calls `store.spool_file` and writes the concluding records.\"},{\"subject\":\"service_invoker\",\"kind\":\"unowned_buffering\",\"text\":\"response size counting and decoding\",\"question\":\"Which module owns storage and cleanup of the response body while credential scanning and validation must finish before a valid file may be spooled, and may that temporary representation use memory, a file, or either?\",\"options\":[\"`service_invoker` buffers the entire bounded body in memory\",\"`service_invoker` owns a temporary file outside the run spool\",\"`effects` buffers the body after transport reading but before spooling\"],\"default_guess\":\"`service_invoker` buffers the body in memory up to `service_response_bytes_max` and returns it only after all checks pass.\"},{\"subject\":\"A09 file output\",\"kind\":\"content_coding\",\"text\":\"The kernel asks for no content encoding (`Accept-Encoding: identity`); the size counted is the response body's bytes after transfer decoding.\",\"question\":\"If a service nevertheless returns a file response with a non-identity `Content-Encoding`, are the spooled bytes the content-coded bytes after transfer decoding, the decoded representation, or is the response a contract violation?\",\"options\":[\"Spool the content-coded bytes after transfer decoding\",\"Decode the declared content coding and spool the decoded bytes\",\"Reject every non-identity content coding as `contract_violation`\"],\"default_guess\":\"Spool exactly the bytes after transfer decoding without applying content decoding.\",\"witness\":{\"initial\":\"A `read` operation has one `file` output of media type `application/octet-stream`; the service returns 200 with matching `Content-Type`, `Content-Encoding: gzip`, and a gzip-coded body.\",\"events\":[\"The service sends the coded response despite `Accept-Encoding: identity`.\",\"`service_invoker` processes the response and `effects` spools the accepted file.\",\"A downstream function reads the file bytes.\"],\"outcomes\":[\"The downstream function receives the gzip-coded bytes.\",\"The downstream function receives the decoded bytes, or the element instead concludes `contract_violation`.\"],\"observer\":\"The downstream function and any trace reader comparing the file digest see the difference.\"}},{\"subject\":\"A09 file output\",\"kind\":\"media_type_parsing\",\"text\":\"whose `Content-Type`, compared on type and subtype without regard to case and ignoring parameters, must equal the port's media type\",\"question\":\"What syntax must a response `Content-Type` satisfy before its parameters are ignored, including malformed parameters, quoted parameter values, optional whitespace and comma-containing field values?\",\"options\":[\"Parse the complete field as an HTTP media type and reject any malformed syntax\",\"Extract only the leading type/subtype and ignore all remaining text\",\"Define a narrower project-specific media-type grammar\"],\"default_guess\":\"Parse one complete HTTP media type, require valid syntax, then compare only its lower-cased type and subtype.\",\"witness\":{\"initial\":\"A `read` operation expects `image/png`; the service returns 200 with `Content-Type: image/png; profile=\\\"unterminated` and a valid PNG body.\",\"events\":[\"`service_invoker` evaluates the response header.\",\"If accepted, `effects` spools the body and the next node reads it.\"],\"outcomes\":[\"The leading type/subtype matches, so the file is spooled.\",\"The malformed media-type field makes the element `contract_violation` and nothing is spooled.\"],\"observer\":\"The run caller and the downstream node see success versus contract violation.\"}},{\"subject\":\"A09-9\",\"kind\":\"undefined_relation\",\"text\":\"A09-9: file_output AND 2xx -> (content_type ~ port.media_type AND outputs = one_spooled_file(body)) OR contract_violation\",\"question\":\"What exactly does the `~` relation require beyond case-insensitive type/subtype equality: exactly one field, syntactic validity, permitted parameters, and absence or treatment of content coding?\",\"options\":[\"Define `~` as the complete conjunction of all prose requirements for one valid `Content-Type` field\",\"Define `~` as type/subtype equality only and state the remaining checks separately\",\"Replace `~` with explicit predicates for field count, parsing and comparison\"],\"default_guess\":\"Replace `~` with explicit predicates so the invariant independently requires exactly one syntactically valid field and matching type/subtype.\"}]}",
+ "set_aside": []
+}

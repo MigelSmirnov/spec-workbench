@@ -314,8 +314,8 @@ A09-9: file_output AND 2xx -> (content_type ~ port.media_type AND outputs = one_
    written, and a `read` whose connection drops after the request was written,
    each conclude `service_unreachable`, and no second request is sent.
    [witness: verification:kernel_a09_read_unsent_or_unanswered_unreachable]
-10. A09-1, A09-9: A `read` with a `file` output answered 2xx with a `Content-Type` equal to the
-    port's media type on type and subtype, in another case and with a parameter, spools
+10. A09-1, A09-9: A `read` with a `file` output of media type `application/pdf` answered 2xx
+    with a `Content-Type` equal to it on type and subtype, in another case and with a parameter, spools
     the whole body as one file of the element's first attempt, which the next node reads;
     answered `text/plain`, with no `Content-Type`, or with two `Content-Type` fields it
     concludes `contract_violation` and spools nothing.
