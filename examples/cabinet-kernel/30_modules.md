@@ -450,12 +450,13 @@ headers the kernel sets itself and the one of them an instance may set instead
 (A08 rule 5); the form of a `service_id` and the file name suffix of a service
 record (A08 rule 1); the name of the exchange area inside the data directory
 (A23); the keywords of the supported schema subset with the form each value must
-have, and the type names a `type` may give (A02 rule 1); the magnitude up to which a
+have, and the type names a `type` may give (A02 rule 1), each with the kind of
+JSON value it names and whether a path placeholder and a query parameter may be
+of it (A09 rule 2); the magnitude up to which a
 JSON number without a fraction or exponent is held as an integer rather than a
 floating-point number, a bound on representation only: whether a spelling is
 accepted at all is A01's round-trip rule, not this bound (A01); the JSON-RPC
 version and the code of each JSON-RPC error kind the entrance answers (A16); the
-schema type names a query parameter may carry (A09); the
 bubblewrap namespace options, the exchange directory's mount point inside the
 sandbox, the runner's file name, the bound on what the parent reads from the
 runner's channel, the headroom of the runner's process limit and its exit status
