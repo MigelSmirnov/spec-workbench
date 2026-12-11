@@ -1,0 +1,230 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"accepted container values and model fields\",\"kind\":\"missing_input_boundary\",\"text\":\"One value: a model the kernel declares, an enumeration member, a tuple, a mapping keyed by text, text, an integer, a number, a boolean or None, nested in any of these.\",\"question\":\"Are lists accepted as plain JSON arrays, and how are non-JSON containers occurring in declared models, such as sets, read or refused?\",\"options\":[\"Accept lists as arrays and deterministically convert order-free model collections to arrays.\",\"Accept lists as arrays but refuse sets and any model containing them.\",\"Accept only tuples as arrays and require every declared model field already to use the listed forms.\"],\"default_guess\":\"Accept lists as arrays; convert a declared order-free collection to an array in a documented deterministic order.\"},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"absent and optional model fields\",\"kind\":\"later_serialization_choice\",\"text\":\"The canonical JSON bytes of the JSON value it reads as: a model an object of its declared fields under their declared names\",\"question\":\"When a declared model field is absent, optional, defaulted or not present in the instance, which fields appear in the JSON object and which are omitted?\",\"options\":[\"Emit every declared field, using null for absent optional fields.\",\"Emit only fields present in the instance.\",\"Emit present fields plus fields whose declared defaults apply.\"],\"default_guess\":\"Emit only semantically present fields; encode an explicitly present None as null.\",\"decision_owner\":\"State 6\",\"consequences\":[\"Always emitting fields produces stable shapes but can erase the distinction between absent and null.\",\"Presence-only encoding preserves that distinction but makes defaults and instance presence part of canonicalization.\",\"Applying defaults makes equivalent instances converge but requires a normative default model.\"],\"requirement\":\"the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value\"},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"numeric runtime types\",\"kind\":\"later_signature_choice\",\"text\":\"an integer, a number\",\"question\":\"Which concrete runtime numeric types bind to “integer” and “number”, and are Decimal, numeric subclasses or other exact-number types accepted?\",\"options\":[\"Accept only the release language's ordinary int and binary64 float types.\",\"Also accept Decimal when it can be represented exactly under JCS.\",\"Accept any numeric protocol implementation whose value can be reduced to a JCS number.\"],\"default_guess\":\"Accept ordinary integers and binary64 floats only, rejecting booleans as numbers despite their runtime subtype relationship.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A narrow type set is predictable but rejects otherwise representable numeric objects.\",\"Decimal support preserves some exact inputs but needs a fixed conversion and refusal rule.\",\"Protocol-based acceptance broadens compatibility but can make canonicalization depend on user-defined behavior.\"],\"requirement\":\"RFC 8785 canonical JSON bytes, or refuse a value JCS cannot represent.\"},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"depth ceiling and caller-visible failure\",\"kind\":\"missing_failure_contract\",\"text\":\"`NonCanonicalValueError` for a value JCS cannot represent or that is none of the inputs above, as `canonical_bytes` refuses it.\",\"question\":\"Does canonical_value_bytes reject its resulting JSON value when its depth exceeds json_depth_max, and if so what exact failure does each caller receive?\",\"options\":[\"Reject over-depth results with NonCanonicalValueError.\",\"Return the bytes because the value was constructed internally rather than entering as JSON text.\",\"Return a structured failure that service_invoker and store must translate at their boundaries.\"],\"default_guess\":\"Reject an over-depth result and require each caller to map that failure to its already specified boundary outcome.\",\"witness\":{\"initial\":\"A valid request input is at json_depth_max, and wrapping it in the request-description model makes the constructed description one level deeper.\",\"events\":[\"module:service_invoker builds the request description and calls canonical_value_bytes.\",\"module:effects needs the request digest before asking for approval.\"],\"outcomes\":[\"canonical_value_bytes rejects the description, so no approval preview can be produced.\",\"canonical_value_bytes treats the internally constructed description as exempt and returns bytes, so the approval is requested.\"],\"observer\":\"The owner waiting for the approval and the run reader.\"}},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"refusal protocol\",\"kind\":\"incompatible_failure_promise\",\"text\":\"`NonCanonicalValueError` for a value JCS cannot represent or that is none of the inputs above, as `canonical_bytes` refuses it.\",\"question\":\"Is NonCanonicalValueError a private exception translated by the caller, or a public refusal code; if private, what result must service_invoker and store expose when it occurs?\",\"options\":[\"Make it a private exception and specify each caller's translation.\",\"Replace it with the operation-wide refusal result and bounded reason required by the conventions.\",\"Make canonical_value_bytes return a typed success-or-failure result rather than raise.\"],\"default_guess\":\"Use a typed internal failure and require callers to translate it; do not expose an undeclared refusal code.\",\"witness\":{\"initial\":\"A caller supplies a supported container holding a non-finite number.\",\"events\":[\"The caller invokes canonical_value_bytes.\",\"The value cannot be represented by JCS.\"],\"outcomes\":[\"The operation raises NonCanonicalValueError.\",\"The operation refuses with the conventions' closed refusal code and bounded reason.\"],\"observer\":\"The calling module, whose control flow and required imports differ.\"}},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"request_digest computation\",\"kind\":\"incompatible_composition\",\"text\":\"(`capability:canonical_values.content_identity` of the bytes `capability:canonical_values.canonical_value_bytes` gives for A10 rule 7's description)\",\"question\":\"Does content_identity hash these already-canonical bytes directly, or must it receive the description value and canonicalize it itself?\",\"options\":[\"Define request_digest as SHA-256 directly over canonical_value_bytes(description).\",\"Pass the description value to content_identity and remove the intermediate bytes.\",\"Extend content_identity with an explicit already-canonical-bytes input mode.\"],\"default_guess\":\"Hash canonical_value_bytes(description) directly and do not pass the byte string as a JSON value to content_identity.\",\"witness\":{\"initial\":\"A10's request description is a representable object D.\",\"events\":[\"canonical_value_bytes returns the canonical JSON byte sequence B for D.\",\"service_invoker computes request_digest using the changed flow text.\"],\"outcomes\":[\"content_identity rejects B because bytes are not one of its public value inputs.\",\"content_identity treats B as an already-canonical representation and returns SHA-256(B).\"],\"observer\":\"module:effects and the owner, because approval matching depends on the digest.\"}},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"multipart request bodies\",\"kind\":\"incompatible_boundary\",\"text\":\"the request's description and body written with `capability:canonical_values.canonical_value_bytes`\",\"question\":\"Does “body” mean only a JSON body or value-part value, or does canonical_value_bytes also supposedly produce the multipart wire body required for requests with file inputs?\",\"options\":[\"Limit canonical_value_bytes to the JSON request body and JSON-valued multipart parts; service_invoker frames multipart bytes.\",\"Apply it to a structured multipart description, while service_invoker separately renders the wire body.\",\"Change multipart bodies to canonical JSON, contradicting A09's multipart obligation.\"],\"default_guess\":\"Limit it to JSON bodies and JSON-valued parts; multipart framing remains service_invoker's hidden procedure.\",\"witness\":{\"initial\":\"An accepted POST binding has one file input and one value input.\",\"events\":[\"module:service_invoker prepares its request.\",\"A09 requires a multipart/form-data wire body with ordered file and value parts.\"],\"outcomes\":[\"service_invoker produces multipart bytes and uses canonical_value_bytes only for the value part or a description.\",\"service_invoker applies canonical_value_bytes to the whole body and sends canonical JSON instead of multipart/form-data.\"],\"observer\":\"The microservice receiving the request.\"}},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"direct callers\",\"kind\":\"caller_contract_conflict\",\"text\":\"`module:service_invoker`, `module:store`.\",\"question\":\"Are module:flows and module:functions direct callers for page-token encoding, or must their page operations obtain an already encoded token from module:store?\",\"options\":[\"Only store and service_invoker call canonical_value_bytes; owner page modules receive the token from store.\",\"Add flows and functions as direct callers.\",\"Move all continuation-token construction to a separate paging owner and update every flow consistently.\"],\"default_guess\":\"Keep store as the sole paging caller and have flows/functions return the token supplied by store.\",\"witness\":{\"initial\":\"A label listing has more targets than fit on one page.\",\"events\":[\"module:flows.page_flows obtains a page from store.\",\"The page needs a continuation token.\"],\"outcomes\":[\"module:store calls canonical_value_bytes and returns the encoded token.\",\"module:flows calls canonical_value_bytes itself, as the label flow says.\"],\"observer\":\"The generated dependency graph and strict import validation.\"}},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"continuation-token ownership and validation\",\"kind\":\"missing_module_obligation\",\"text\":\"`module:canonical_values` writes the page's continuation token (`capability:canonical_values.canonical_value_bytes`, called by the owners' page).\",\"question\":\"Which module constructs the token from the last store position, which module parses it on the next request, and which module distinguishes malformed tokens from well-formed tokens naming no record?\",\"options\":[\"store constructs and validates the position token; surface handles only transport/schema malformation.\",\"owner page modules construct it, surface parses it, and store checks whether its position names a record of the listed type.\",\"canonical_values supplies paired encode/decode operations while store supplies existence and type validation.\"],\"default_guess\":\"Store constructs the token and checks its record position/type; surface performs transport/schema decoding before calling it.\",\"witness\":{\"initial\":\"Page one ends at store position 42.\",\"events\":[\"The page returns a continuation token.\",\"The caller submits that token after the record at position 42 no longer matches the filter.\"],\"outcomes\":[\"The token remains valid and paging continues below position 42 as A16 requires.\",\"A decoder or owner module treats the token as naming no currently matching record and refuses it.\"],\"observer\":\"The listing caller.\"}},{\"unit\":\"public_op:canonical_values.canonical_value_bytes\",\"subject\":\"continuation-token transport representation\",\"kind\":\"later_serialization_choice\",\"text\":\"the continuation token written by `module:store` with `capability:canonical_values.canonical_value_bytes`\",\"question\":\"How are the returned canonical bytes represented in the public page result and recovered without changing the store position they denote?\",\"options\":[\"Return the store position as a JSON integer whose canonical bytes are only the internal encoding.\",\"Return a UTF-8 string containing the canonical JSON spelling of the position.\",\"Return a base64url string of the canonical bytes.\"],\"default_guess\":\"Return a bounded string containing the canonical JSON integer spelling and parse it back to exactly one store position.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A JSON integer is simplest but exposes the position as a numeric API field.\",\"A canonical-text string is portable and directly reversible but requires a strict parser.\",\"Base64url is opaque at the surface but adds another encoding and malformed-token cases.\"],\"requirement\":\"The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.\"}]}",
+ "set_aside": [
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "accepted container values and model fields",
+   "kind": "missing_input_boundary",
+   "text": "One value: a model the kernel declares, an enumeration member, a tuple, a mapping keyed by text, text, an integer, a number, a boolean or None, nested in any of these.",
+   "question": "Are lists accepted as plain JSON arrays, and how are non-JSON containers occurring in declared models, such as sets, read or refused?",
+   "options": [
+    "Accept lists as arrays and deterministically convert order-free model collections to arrays.",
+    "Accept lists as arrays but refuse sets and any model containing them.",
+    "Accept only tuples as arrays and require every declared model field already to use the listed forms."
+   ],
+   "default_guess": "Accept lists as arrays; convert a declared order-free collection to an array in a documented deterministic order."
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "absent and optional model fields",
+   "kind": "later_serialization_choice",
+   "text": "The canonical JSON bytes of the JSON value it reads as: a model an object of its declared fields under their declared names",
+   "question": "When a declared model field is absent, optional, defaulted or not present in the instance, which fields appear in the JSON object and which are omitted?",
+   "options": [
+    "Emit every declared field, using null for absent optional fields.",
+    "Emit only fields present in the instance.",
+    "Emit present fields plus fields whose declared defaults apply."
+   ],
+   "default_guess": "Emit only semantically present fields; encode an explicitly present None as null.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "Always emitting fields produces stable shapes but can erase the distinction between absent and null.",
+    "Presence-only encoding preserves that distinction but makes defaults and instance presence part of canonicalization.",
+    "Applying defaults makes equivalent instances converge but requires a normative default model."
+   ],
+   "requirement": "the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value"
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "numeric runtime types",
+   "kind": "later_signature_choice",
+   "text": "an integer, a number",
+   "question": "Which concrete runtime numeric types bind to “integer” and “number”, and are Decimal, numeric subclasses or other exact-number types accepted?",
+   "options": [
+    "Accept only the release language's ordinary int and binary64 float types.",
+    "Also accept Decimal when it can be represented exactly under JCS.",
+    "Accept any numeric protocol implementation whose value can be reduced to a JCS number."
+   ],
+   "default_guess": "Accept ordinary integers and binary64 floats only, rejecting booleans as numbers despite their runtime subtype relationship.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A narrow type set is predictable but rejects otherwise representable numeric objects.",
+    "Decimal support preserves some exact inputs but needs a fixed conversion and refusal rule.",
+    "Protocol-based acceptance broadens compatibility but can make canonicalization depend on user-defined behavior."
+   ],
+   "requirement": "RFC 8785 canonical JSON bytes, or refuse a value JCS cannot represent."
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "depth ceiling and caller-visible failure",
+   "kind": "missing_failure_contract",
+   "text": "`NonCanonicalValueError` for a value JCS cannot represent or that is none of the inputs above, as `canonical_bytes` refuses it.",
+   "question": "Does canonical_value_bytes reject its resulting JSON value when its depth exceeds json_depth_max, and if so what exact failure does each caller receive?",
+   "options": [
+    "Reject over-depth results with NonCanonicalValueError.",
+    "Return the bytes because the value was constructed internally rather than entering as JSON text.",
+    "Return a structured failure that service_invoker and store must translate at their boundaries."
+   ],
+   "default_guess": "Reject an over-depth result and require each caller to map that failure to its already specified boundary outcome.",
+   "witness": {
+    "initial": "A valid request input is at json_depth_max, and wrapping it in the request-description model makes the constructed description one level deeper.",
+    "events": [
+     "module:service_invoker builds the request description and calls canonical_value_bytes.",
+     "module:effects needs the request digest before asking for approval."
+    ],
+    "outcomes": [
+     "canonical_value_bytes rejects the description, so no approval preview can be produced.",
+     "canonical_value_bytes treats the internally constructed description as exempt and returns bytes, so the approval is requested."
+    ],
+    "observer": "The owner waiting for the approval and the run reader."
+   }
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "refusal protocol",
+   "kind": "incompatible_failure_promise",
+   "text": "`NonCanonicalValueError` for a value JCS cannot represent or that is none of the inputs above, as `canonical_bytes` refuses it.",
+   "question": "Is NonCanonicalValueError a private exception translated by the caller, or a public refusal code; if private, what result must service_invoker and store expose when it occurs?",
+   "options": [
+    "Make it a private exception and specify each caller's translation.",
+    "Replace it with the operation-wide refusal result and bounded reason required by the conventions.",
+    "Make canonical_value_bytes return a typed success-or-failure result rather than raise."
+   ],
+   "default_guess": "Use a typed internal failure and require callers to translate it; do not expose an undeclared refusal code.",
+   "witness": {
+    "initial": "A caller supplies a supported container holding a non-finite number.",
+    "events": [
+     "The caller invokes canonical_value_bytes.",
+     "The value cannot be represented by JCS."
+    ],
+    "outcomes": [
+     "The operation raises NonCanonicalValueError.",
+     "The operation refuses with the conventions' closed refusal code and bounded reason."
+    ],
+    "observer": "The calling module, whose control flow and required imports differ."
+   }
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "request_digest computation",
+   "kind": "incompatible_composition",
+   "text": "(`capability:canonical_values.content_identity` of the bytes `capability:canonical_values.canonical_value_bytes` gives for A10 rule 7's description)",
+   "question": "Does content_identity hash these already-canonical bytes directly, or must it receive the description value and canonicalize it itself?",
+   "options": [
+    "Define request_digest as SHA-256 directly over canonical_value_bytes(description).",
+    "Pass the description value to content_identity and remove the intermediate bytes.",
+    "Extend content_identity with an explicit already-canonical-bytes input mode."
+   ],
+   "default_guess": "Hash canonical_value_bytes(description) directly and do not pass the byte string as a JSON value to content_identity.",
+   "witness": {
+    "initial": "A10's request description is a representable object D.",
+    "events": [
+     "canonical_value_bytes returns the canonical JSON byte sequence B for D.",
+     "service_invoker computes request_digest using the changed flow text."
+    ],
+    "outcomes": [
+     "content_identity rejects B because bytes are not one of its public value inputs.",
+     "content_identity treats B as an already-canonical representation and returns SHA-256(B)."
+    ],
+    "observer": "module:effects and the owner, because approval matching depends on the digest."
+   }
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "multipart request bodies",
+   "kind": "incompatible_boundary",
+   "text": "the request's description and body written with `capability:canonical_values.canonical_value_bytes`",
+   "question": "Does “body” mean only a JSON body or value-part value, or does canonical_value_bytes also supposedly produce the multipart wire body required for requests with file inputs?",
+   "options": [
+    "Limit canonical_value_bytes to the JSON request body and JSON-valued multipart parts; service_invoker frames multipart bytes.",
+    "Apply it to a structured multipart description, while service_invoker separately renders the wire body.",
+    "Change multipart bodies to canonical JSON, contradicting A09's multipart obligation."
+   ],
+   "default_guess": "Limit it to JSON bodies and JSON-valued parts; multipart framing remains service_invoker's hidden procedure.",
+   "witness": {
+    "initial": "An accepted POST binding has one file input and one value input.",
+    "events": [
+     "module:service_invoker prepares its request.",
+     "A09 requires a multipart/form-data wire body with ordered file and value parts."
+    ],
+    "outcomes": [
+     "service_invoker produces multipart bytes and uses canonical_value_bytes only for the value part or a description.",
+     "service_invoker applies canonical_value_bytes to the whole body and sends canonical JSON instead of multipart/form-data."
+    ],
+    "observer": "The microservice receiving the request."
+   }
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "direct callers",
+   "kind": "caller_contract_conflict",
+   "text": "`module:service_invoker`, `module:store`.",
+   "question": "Are module:flows and module:functions direct callers for page-token encoding, or must their page operations obtain an already encoded token from module:store?",
+   "options": [
+    "Only store and service_invoker call canonical_value_bytes; owner page modules receive the token from store.",
+    "Add flows and functions as direct callers.",
+    "Move all continuation-token construction to a separate paging owner and update every flow consistently."
+   ],
+   "default_guess": "Keep store as the sole paging caller and have flows/functions return the token supplied by store.",
+   "witness": {
+    "initial": "A label listing has more targets than fit on one page.",
+    "events": [
+     "module:flows.page_flows obtains a page from store.",
+     "The page needs a continuation token."
+    ],
+    "outcomes": [
+     "module:store calls canonical_value_bytes and returns the encoded token.",
+     "module:flows calls canonical_value_bytes itself, as the label flow says."
+    ],
+    "observer": "The generated dependency graph and strict import validation."
+   }
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "continuation-token ownership and validation",
+   "kind": "missing_module_obligation",
+   "text": "`module:canonical_values` writes the page's continuation token (`capability:canonical_values.canonical_value_bytes`, called by the owners' page).",
+   "question": "Which module constructs the token from the last store position, which module parses it on the next request, and which module distinguishes malformed tokens from well-formed tokens naming no record?",
+   "options": [
+    "store constructs and validates the position token; surface handles only transport/schema malformation.",
+    "owner page modules construct it, surface parses it, and store checks whether its position names a record of the listed type.",
+    "canonical_values supplies paired encode/decode operations while store supplies existence and type validation."
+   ],
+   "default_guess": "Store constructs the token and checks its record position/type; surface performs transport/schema decoding before calling it.",
+   "witness": {
+    "initial": "Page one ends at store position 42.",
+    "events": [
+     "The page returns a continuation token.",
+     "The caller submits that token after the record at position 42 no longer matches the filter."
+    ],
+    "outcomes": [
+     "The token remains valid and paging continues below position 42 as A16 requires.",
+     "A decoder or owner module treats the token as naming no currently matching record and refuses it."
+    ],
+    "observer": "The listing caller."
+   }
+  },
+  {
+   "unit": "public_op:canonical_values.canonical_value_bytes",
+   "subject": "continuation-token transport representation",
+   "kind": "later_serialization_choice",
+   "text": "the continuation token written by `module:store` with `capability:canonical_values.canonical_value_bytes`",
+   "question": "How are the returned canonical bytes represented in the public page result and recovered without changing the store position they denote?",
+   "options": [
+    "Return the store position as a JSON integer whose canonical bytes are only the internal encoding.",
+    "Return a UTF-8 string containing the canonical JSON spelling of the position.",
+    "Return a base64url string of the canonical bytes."
+   ],
+   "default_guess": "Return a bounded string containing the canonical JSON integer spelling and parse it back to exactly one store position.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A JSON integer is simplest but exposes the position as a numeric API field.",
+    "A canonical-text string is portable and directly reversible but requires a strict parser.",
+    "Base64url is opaque at the surface but adds another encoding and malformed-token cases."
+   ],
+   "requirement": "The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item."
+  }
+ ]
+}

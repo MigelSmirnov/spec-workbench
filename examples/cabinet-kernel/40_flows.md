@@ -504,10 +504,14 @@ records are the trace and the rest state.
    or `binding_stale`; `capability:service_invoker.prepare_request` judges the
    instance, resolves the credential through
    `capability:installation.resolve_service_credential` and places the inputs,
-   JSON values as `capability:canonical_values.canonical_bytes`, the request's
-   description and body written with
-   `capability:canonical_values.canonical_value_bytes`, naming the
-   first failure. A failure concludes `operation_failed` with nothing sent.
+   JSON values as `capability:canonical_values.canonical_bytes`, naming the
+   first failure. The request's description is written with
+   `capability:canonical_values.canonical_value_bytes`; a body without a file
+   input is the `capability:canonical_values.canonical_bytes` of the JSON
+   object its inputs make, each port name written with
+   `capability:canonical_values.canonical_value_bytes`; a body with a file
+   input is the multipart body of A09 rule 2, whose value parts carry the
+   ports' canonical JSON. A failure concludes `operation_failed` with nothing sent.
    Otherwise `capability:service_invoker.send_prepared_request` sends once,
    within the transport deadline set from a
    `capability:clock.monotonic_ns` reading — no redirect, proxy or retry — and names the outcome from the `read` column of

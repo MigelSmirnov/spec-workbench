@@ -1,0 +1,109 @@
+{
+ "open_points": [
+  {
+   "subject": "context: agreement of the earlier states' texts with this state",
+   "kind": "unspecified canonical mapping",
+   "text": "the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value",
+   "question": "What exact JSON value represents each model, enum member, tuple and plain value, including field names, absent optional fields, enum spelling and tuple representation?",
+   "options": [
+    "Models become objects of all declared fields, absent optionals are omitted, enum values use their stored strings, and tuples become arrays.",
+    "Models use a generic runtime serialization, absent optionals become null, enum member names are used, and tuples receive a tagged representation."
+   ],
+   "default_guess": "Use declared model field names in declaration order before JCS sorting, omit absent optional fields, use each enum's stored string, and encode tuples as JSON arrays.",
+   "witness": {
+    "initial": "A request description contains a model with an absent optional field, an enumeration member and a tuple.",
+    "events": [
+     "module:service_invoker asks module:canonical_values for canonical_value_bytes of the description.",
+     "module:service_invoker computes the request_digest from those bytes."
+    ],
+    "outcomes": [
+     "The absent field is omitted, the enum's value is written and the tuple is an array, producing one digest.",
+     "The absent field is null, the enum's member name is written and the tuple is tagged, producing another digest."
+    ],
+    "observer": "The owner sees a different request digest, and an existing approval matches in one implementation but not the other."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow`",
+   "kind": "incompatible body encoding",
+   "text": "the request's description and body written with `capability:canonical_values.canonical_value_bytes`",
+   "question": "Does `canonical_value_bytes` write only the JSON-valued description and JSON request bodies, or must it also produce the actual multipart body required for a request with file inputs; if the latter, how can canonical JSON bytes satisfy A09's multipart wire format?",
+   "options": [
+    "Use canonical_value_bytes for the description and JSON bodies only; module:service_invoker separately frames multipart bodies as A09 requires.",
+    "Represent every body as a JSON value and send canonical_value_bytes directly, including requests whose binding has file inputs.",
+    "Use canonical_value_bytes for a JSON description of multipart parts, then separately construct the multipart wire body from that description."
+   ],
+   "default_guess": "Use canonical_value_bytes for the request description and JSON bodies; let module:service_invoker construct multipart wire bytes separately.",
+   "witness": {
+    "initial": "A read-class POST operation has a file input, and the run spool holds the file bytes.",
+    "events": [
+     "module:runs reaches the operation element through module:effects.",
+     "module:service_invoker prepares the request and applies the changed instruction to write its body with canonical_value_bytes.",
+     "module:service_invoker sends the prepared request."
+    ],
+    "outcomes": [
+     "A09 supplies a multipart/form-data body containing the file bytes and value parts.",
+     "The changed sentence supplies canonical JSON bytes for a representation of the body, which is not the multipart/form-data body A09 requires."
+    ],
+    "observer": "The service sees either a valid multipart request or a different body and content type."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:capture_failure_and_repair_slot`",
+   "kind": "missing token representation and inverse",
+   "text": "the continuation token written by `module:store` with `capability:canonical_values.canonical_value_bytes`",
+   "question": "What JSON value is canonicalized for a store position, how are the resulting bytes carried as the continuation token, and which named operation decodes and validates that token on the next repair-view request?",
+   "options": [
+    "Canonicalize the position as a decimal string, carry the canonical bytes as a text token, and add a canonical-values decoding operation used by surface.",
+    "Canonicalize the position as a JSON number and let store.page_records parse the token internally.",
+    "Base64url-encode canonical_value_bytes and let store.page_records decode and validate it."
+   ],
+   "default_guess": "Canonicalize the store position as a decimal string, base64url-encode the bytes for transport, and make store.page_records own the inverse and record-type validation.",
+   "witness": {
+    "initial": "A slot has more than page_size_max matching NodeExecutions, and the last record on the first page has a store position not exactly representable as a JCS number.",
+    "events": [
+     "module:surface asks capability:store.page_records for the first repair page.",
+     "module:store writes the continuation token with canonical_value_bytes.",
+     "The agent returns that token for the next page."
+    ],
+    "outcomes": [
+     "The position is encoded as a decimal string and the second page is returned.",
+     "The position is treated as a JSON number, canonicalization is refused or loses the exact position, and the flow states no outcome for the first-page request or the next token is rejected."
+    ],
+    "observer": "The agent requesting the repair view sees either a usable second page or an internal error/malformed-token refusal."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:label_and_list_targets`",
+   "kind": "missing token representation and inverse",
+   "text": "`module:canonical_values` writes the page's continuation token (`capability:canonical_values.canonical_value_bytes`, called by the owners' page)",
+   "question": "What value do page_flows and page_slots pass to canonical_value_bytes, how are those bytes represented in the listing response, and which offered capability recovers the exact typed store position when the token returns?",
+   "options": [
+    "The owner page canonicalizes a decimal-string position and owns a matching decode path.",
+    "The owner page canonicalizes a numeric position and store.page_records parses it.",
+    "canonical_values gains an opaque continuation-token encode/decode pair rather than exposing canonical bytes directly."
+   ],
+   "default_guess": "Give canonical_values an opaque encode/decode pair over a record type and decimal-string store position, called by page_flows or page_slots.",
+   "witness": {
+    "initial": "A label matches more flows than one page, and the first page ends at a large store position.",
+    "events": [
+     "module:catalogue asks capability:flows.page_flows for the restricted page.",
+     "page_flows calls canonical_value_bytes and returns a continuation token.",
+     "The caller requests the next page with that token."
+    ],
+    "outcomes": [
+     "The position is encoded and decoded losslessly, so the next page starts below the exact last item.",
+     "The bytes are exposed or interpreted using a different numeric/text convention, so surface calls the token malformed or paging starts from a different position."
+    ],
+    "observer": "The owner or agent listing targets sees either the correct next page or a refusal, repeated item or omitted item."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"context: agreement of the earlier states' texts with this state\",\"kind\":\"unspecified canonical mapping\",\"text\":\"the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value\",\"question\":\"What exact JSON value represents each model, enum member, tuple and plain value, including field names, absent optional fields, enum spelling and tuple representation?\",\"options\":[\"Models become objects of all declared fields, absent optionals are omitted, enum values use their stored strings, and tuples become arrays.\",\"Models use a generic runtime serialization, absent optionals become null, enum member names are used, and tuples receive a tagged representation.\"],\"default_guess\":\"Use declared model field names in declaration order before JCS sorting, omit absent optional fields, use each enum's stored string, and encode tuples as JSON arrays.\",\"witness\":{\"initial\":\"A request description contains a model with an absent optional field, an enumeration member and a tuple.\",\"events\":[\"module:service_invoker asks module:canonical_values for canonical_value_bytes of the description.\",\"module:service_invoker computes the request_digest from those bytes.\"],\"outcomes\":[\"The absent field is omitted, the enum's value is written and the tuple is an array, producing one digest.\",\"The absent field is null, the enum's member name is written and the tuple is tagged, producing another digest.\"],\"observer\":\"The owner sees a different request digest, and an existing approval matches in one implementation but not the other.\"}},{\"subject\":\"40_flows.md:`flow:run_read_only_flow`\",\"kind\":\"incompatible body encoding\",\"text\":\"the request's description and body written with `capability:canonical_values.canonical_value_bytes`\",\"question\":\"Does `canonical_value_bytes` write only the JSON-valued description and JSON request bodies, or must it also produce the actual multipart body required for a request with file inputs; if the latter, how can canonical JSON bytes satisfy A09's multipart wire format?\",\"options\":[\"Use canonical_value_bytes for the description and JSON bodies only; module:service_invoker separately frames multipart bodies as A09 requires.\",\"Represent every body as a JSON value and send canonical_value_bytes directly, including requests whose binding has file inputs.\",\"Use canonical_value_bytes for a JSON description of multipart parts, then separately construct the multipart wire body from that description.\"],\"default_guess\":\"Use canonical_value_bytes for the request description and JSON bodies; let module:service_invoker construct multipart wire bytes separately.\",\"witness\":{\"initial\":\"A read-class POST operation has a file input, and the run spool holds the file bytes.\",\"events\":[\"module:runs reaches the operation element through module:effects.\",\"module:service_invoker prepares the request and applies the changed instruction to write its body with canonical_value_bytes.\",\"module:service_invoker sends the prepared request.\"],\"outcomes\":[\"A09 supplies a multipart/form-data body containing the file bytes and value parts.\",\"The changed sentence supplies canonical JSON bytes for a representation of the body, which is not the multipart/form-data body A09 requires.\"],\"observer\":\"The service sees either a valid multipart request or a different body and content type.\"}},{\"subject\":\"40_flows.md:`flow:capture_failure_and_repair_slot`\",\"kind\":\"missing token representation and inverse\",\"text\":\"the continuation token written by `module:store` with `capability:canonical_values.canonical_value_bytes`\",\"question\":\"What JSON value is canonicalized for a store position, how are the resulting bytes carried as the continuation token, and which named operation decodes and validates that token on the next repair-view request?\",\"options\":[\"Canonicalize the position as a decimal string, carry the canonical bytes as a text token, and add a canonical-values decoding operation used by surface.\",\"Canonicalize the position as a JSON number and let store.page_records parse the token internally.\",\"Base64url-encode canonical_value_bytes and let store.page_records decode and validate it.\"],\"default_guess\":\"Canonicalize the store position as a decimal string, base64url-encode the bytes for transport, and make store.page_records own the inverse and record-type validation.\",\"witness\":{\"initial\":\"A slot has more than page_size_max matching NodeExecutions, and the last record on the first page has a store position not exactly representable as a JCS number.\",\"events\":[\"module:surface asks capability:store.page_records for the first repair page.\",\"module:store writes the continuation token with canonical_value_bytes.\",\"The agent returns that token for the next page.\"],\"outcomes\":[\"The position is encoded as a decimal string and the second page is returned.\",\"The position is treated as a JSON number, canonicalization is refused or loses the exact position, and the flow states no outcome for the first-page request or the next token is rejected.\"],\"observer\":\"The agent requesting the repair view sees either a usable second page or an internal error/malformed-token refusal.\"}},{\"subject\":\"40_flows.md:`flow:label_and_list_targets`\",\"kind\":\"missing token representation and inverse\",\"text\":\"`module:canonical_values` writes the page's continuation token (`capability:canonical_values.canonical_value_bytes`, called by the owners' page)\",\"question\":\"What value do page_flows and page_slots pass to canonical_value_bytes, how are those bytes represented in the listing response, and which offered capability recovers the exact typed store position when the token returns?\",\"options\":[\"The owner page canonicalizes a decimal-string position and owns a matching decode path.\",\"The owner page canonicalizes a numeric position and store.page_records parses it.\",\"canonical_values gains an opaque continuation-token encode/decode pair rather than exposing canonical bytes directly.\"],\"default_guess\":\"Give canonical_values an opaque encode/decode pair over a record type and decimal-string store position, called by page_flows or page_slots.\",\"witness\":{\"initial\":\"A label matches more flows than one page, and the first page ends at a large store position.\",\"events\":[\"module:catalogue asks capability:flows.page_flows for the restricted page.\",\"page_flows calls canonical_value_bytes and returns a continuation token.\",\"The caller requests the next page with that token.\"],\"outcomes\":[\"The position is encoded and decoded losslessly, so the next page starts below the exact last item.\",\"The bytes are exposed or interpreted using a different numeric/text convention, so surface calls the token malformed or paging starts from a different position.\"],\"observer\":\"The owner or agent listing targets sees either the correct next page or a refusal, repeated item or omitted item.\"}}]}",
+ "set_aside": []
+}
