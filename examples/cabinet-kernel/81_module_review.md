@@ -1237,3 +1237,18 @@ start reading is the first step of the order, readiness excepts lists of unequal
 length detail is canonical JSON, not a string syntax), rounds 209 and 210 the wording of
 `canonical_bytes` (repaired in 35f27c82, 66f437f0), round-211 clear; State 7 is closed.
 Changed notes: run_graph, effects. No earlier state's text changed.
+
+### Route B stop on canonical_values, decision 70 (2026-12-11)
+
+Route B of spec 6888b1d0 stopped on `canonical_values`: the linker found the generated type check
+comparing a type name with `"array"`, the value of `ARRAY_SCHEMA_TYPE_NAME`. Fixed in 83d52fc6
+(decision 70, amends 68): the type names are the rows of `SCHEMA_TYPE_KINDS`, each naming its
+`JsonValueKind` member and whether a path placeholder and a query parameter may be of it; the
+three type-name constants are gone. State 3 round-204, State 4 round-177 and State 5 round-219
+clear. State 7 round-212 blocked canonical_values and service_invoker for notes without a
+positive modality and for the kind rule read as a mapping in prose; repaired in af8b4f9f (one
+note per `JsonValueKind` member, as `schema_within_subset` has one per `SchemaValueForm`
+member; every note of both modules states MUST), round-213 clear; State 7 is closed. Changed
+notes: canonical_values, service_invoker. `refresh` re-stamped 18 slices: the others changed
+only through the export surfaces of `models` (two new models) and `data_provider` (one table
+for three constants), their own notes and contracts unchanged. 0 blocks. All 21 modules PASS.

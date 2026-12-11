@@ -1,0 +1,133 @@
+{
+ "open_points": [
+  {
+   "subject": "SCHEMA_TYPE_KINDS",
+   "kind": "ambiguous_scope",
+   "text": "the keywords of the supported schema subset with the form each value must have, and the type names a `type` may give (A02 rule 1), each with the kind of JSON value it names and whether a path placeholder and a query parameter may be of it (A09 rule 2)",
+   "question": "Does “each” attach only the JSON Schema type names, or also the schema keywords, and therefore which entries belong in SCHEMA_TYPE_KINDS rather than SCHEMA_KEYWORD_FORMS?",
+   "options": [
+    "Only type names receive JSON-kind and path/query metadata",
+    "Both keywords and type names receive that metadata",
+    "Keyword forms and type metadata are combined into one table"
+   ],
+   "default_guess": "Apply the new metadata only to type names and keep keyword forms exclusively in SCHEMA_KEYWORD_FORMS.",
+   "witness": {
+    "initial": "The supported subset contains keyword `properties` and type name `object`.",
+    "events": [
+     "The data_provider implementer defines the changed constants.",
+     "A schema-validation consumer imports the resulting tables."
+    ],
+    "outcomes": [
+     "SCHEMA_KEYWORD_FORMS contains `properties`; SCHEMA_TYPE_KINDS contains only `object` and the other type names.",
+     "SCHEMA_TYPE_KINDS also contains `properties`, forcing consumers to distinguish keyword rows from type rows."
+    ],
+    "observer": "The schema-validation consumer and its generated import/type contract"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "SCHEMA_TYPE_KINDS",
+   "kind": "unspecified_record_shape",
+   "text": "SCHEMA_TYPE_KINDS",
+   "question": "What is the exact public value shape of SCHEMA_TYPE_KINDS: a mapping or sequence, what are its field names and value types, and are its rows represented by a model owned by `models`?",
+   "options": [
+    "A mapping from schema type name to a typed row with JSON kind and two eligibility flags",
+    "A mapping from schema type name to an untyped tuple",
+    "Separate mappings for JSON kind, path eligibility and query eligibility",
+    "A sequence of typed row models"
+   ],
+   "default_guess": "Use a mapping from type-name strings to an immutable typed row with fields `json_kind`, `path_allowed` and `query_allowed`, with the row model owned by `models`.",
+   "witness": {
+    "initial": "`service_invoker` must determine whether schema type `integer` is legal in a path placeholder.",
+    "events": [
+     "One implementer consumes SCHEMA_TYPE_KINDS as `SCHEMA_TYPE_KINDS[type_name].path_allowed`.",
+     "Another implementer consumes it as `SCHEMA_TYPE_KINDS[type_name][1]`."
+    ],
+    "outcomes": [
+     "The provider exports typed records and the first consumer works.",
+     "The provider exports tuples and the second consumer works."
+    ],
+    "observer": "Generated consumers and their import contracts"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "schema type JSON kind",
+   "kind": "undefined_taxonomy",
+   "text": "the kind of JSON value it names",
+   "question": "What closed taxonomy does “kind of JSON value” use, especially whether JSON Schema `integer` and `number` share the JSON kind `number` or remain distinct validation kinds?",
+   "options": [
+    "Use the six JSON value kinds, mapping both `integer` and `number` to `number`",
+    "Use schema-validation kinds, keeping `integer` distinct from `number`",
+    "Store both a coarse JSON kind and a distinct validation kind"
+   ],
+   "default_guess": "Store both: coarse JSON kind `number` for both names and a distinct validation kind so `integer` remains enforceable.",
+   "witness": {
+    "initial": "A binding input has schema `{\"type\":\"integer\"}` and a prospective value is `1.5`.",
+    "events": [
+     "The schema validator reads the type metadata.",
+     "The binding or send-time validation tests the value."
+    ],
+    "outcomes": [
+     "If `integer` is only mapped to the coarse JSON kind `number`, `1.5` may be accepted.",
+     "If `integer` remains a validation kind, `1.5` is refused."
+    ],
+    "observer": "The binding proposer or run starter receiving the validation result"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "query type eligibility",
+   "kind": "insufficient_relation",
+   "text": "whether a path placeholder and a query parameter may be of it (A09 rule 2)",
+   "question": "How must SCHEMA_TYPE_KINDS represent the conditional query rules for `array` and `null`: an array is allowed only when its item type is one of the permitted scalar types, while null values and null list elements are omitted rather than serialized?",
+   "options": [
+    "A boolean per type, with array-item and null behavior hard-coded in `service_invoker`",
+    "A richer eligibility record expressing allowed array item types and null omission",
+    "Separate direct-query and query-array-item eligibility flags plus a null serialization policy"
+   ],
+   "default_guess": "Represent direct-query eligibility, array-item eligibility and null omission separately so `service_invoker` does not define a second policy table.",
+   "witness": {
+    "initial": "One binding input is `array` with `items.type` equal to `object`; another is `array` with `items.type` equal to `string`.",
+    "events": [
+     "The binding proposal is validated using SCHEMA_TYPE_KINDS.",
+     "The operation is prepared as a GET query."
+    ],
+    "outcomes": [
+     "Treating `array` as simply query-allowed accepts both bindings.",
+     "Representing the item-type condition accepts only the string array and refuses the object array."
+    ],
+    "observer": "The agent proposing the binding"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "SCHEMA_TYPE_KINDS consumers",
+   "kind": "dependency_surface_unclear",
+   "text": "The rules that read these tables stay their owners': A13's are `run_graph`'s, A09's `service_invoker`'s, the refusal of an unlisted type or field `surface`'s; this module holds only the values.",
+   "question": "Which modules directly import SCHEMA_TYPE_KINDS for its three concerns—supported schema types, path eligibility and query eligibility—and which module performs the general schema-type validation now that the former SCHEMA_TYPE_NAMES and ARRAY_SCHEMA_TYPE_NAME exports are gone?",
+   "options": [
+    "`service_invoker` alone imports it and general schema validation is also delegated there",
+    "`service_invoker` imports transport eligibility while a separate schema-validation owner imports the type-kind relation",
+    "`surface` imports it for schema admission and `service_invoker` imports it for request-shape checks"
+   ],
+   "default_guess": "Give direct imports to both the schema-validation owner and `service_invoker`; the former owns supported-type validation and the latter owns path/query restrictions.",
+   "witness": {
+    "initial": "A contract schema uses `type: object`, while a binding path placeholder uses `type: integer`.",
+    "events": [
+     "The contract is issued through the surface.",
+     "The binding is proposed and checked for HTTP request shape."
+    ],
+    "outcomes": [
+     "A dedicated schema validator reads SCHEMA_TYPE_KINDS for the contract and `service_invoker` reads it for the binding.",
+     "`service_invoker` becomes the only reader, forcing the surface or contract-authoring module either to depend on it or to duplicate the supported-type knowledge."
+    ],
+    "observer": "The generated module dependency graph and strict-import validator"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"SCHEMA_TYPE_KINDS\",\"kind\":\"ambiguous_scope\",\"text\":\"the keywords of the supported schema subset with the form each value must have, and the type names a `type` may give (A02 rule 1), each with the kind of JSON value it names and whether a path placeholder and a query parameter may be of it (A09 rule 2)\",\"question\":\"Does “each” attach only the JSON Schema type names, or also the schema keywords, and therefore which entries belong in SCHEMA_TYPE_KINDS rather than SCHEMA_KEYWORD_FORMS?\",\"options\":[\"Only type names receive JSON-kind and path/query metadata\",\"Both keywords and type names receive that metadata\",\"Keyword forms and type metadata are combined into one table\"],\"default_guess\":\"Apply the new metadata only to type names and keep keyword forms exclusively in SCHEMA_KEYWORD_FORMS.\",\"witness\":{\"initial\":\"The supported subset contains keyword `properties` and type name `object`.\",\"events\":[\"The data_provider implementer defines the changed constants.\",\"A schema-validation consumer imports the resulting tables.\"],\"outcomes\":[\"SCHEMA_KEYWORD_FORMS contains `properties`; SCHEMA_TYPE_KINDS contains only `object` and the other type names.\",\"SCHEMA_TYPE_KINDS also contains `properties`, forcing consumers to distinguish keyword rows from type rows.\"],\"observer\":\"The schema-validation consumer and its generated import/type contract\"}},{\"subject\":\"SCHEMA_TYPE_KINDS\",\"kind\":\"unspecified_record_shape\",\"text\":\"SCHEMA_TYPE_KINDS\",\"question\":\"What is the exact public value shape of SCHEMA_TYPE_KINDS: a mapping or sequence, what are its field names and value types, and are its rows represented by a model owned by `models`?\",\"options\":[\"A mapping from schema type name to a typed row with JSON kind and two eligibility flags\",\"A mapping from schema type name to an untyped tuple\",\"Separate mappings for JSON kind, path eligibility and query eligibility\",\"A sequence of typed row models\"],\"default_guess\":\"Use a mapping from type-name strings to an immutable typed row with fields `json_kind`, `path_allowed` and `query_allowed`, with the row model owned by `models`.\",\"witness\":{\"initial\":\"`service_invoker` must determine whether schema type `integer` is legal in a path placeholder.\",\"events\":[\"One implementer consumes SCHEMA_TYPE_KINDS as `SCHEMA_TYPE_KINDS[type_name].path_allowed`.\",\"Another implementer consumes it as `SCHEMA_TYPE_KINDS[type_name][1]`.\"],\"outcomes\":[\"The provider exports typed records and the first consumer works.\",\"The provider exports tuples and the second consumer works.\"],\"observer\":\"Generated consumers and their import contracts\"}},{\"subject\":\"schema type JSON kind\",\"kind\":\"undefined_taxonomy\",\"text\":\"the kind of JSON value it names\",\"question\":\"What closed taxonomy does “kind of JSON value” use, especially whether JSON Schema `integer` and `number` share the JSON kind `number` or remain distinct validation kinds?\",\"options\":[\"Use the six JSON value kinds, mapping both `integer` and `number` to `number`\",\"Use schema-validation kinds, keeping `integer` distinct from `number`\",\"Store both a coarse JSON kind and a distinct validation kind\"],\"default_guess\":\"Store both: coarse JSON kind `number` for both names and a distinct validation kind so `integer` remains enforceable.\",\"witness\":{\"initial\":\"A binding input has schema `{\\\"type\\\":\\\"integer\\\"}` and a prospective value is `1.5`.\",\"events\":[\"The schema validator reads the type metadata.\",\"The binding or send-time validation tests the value.\"],\"outcomes\":[\"If `integer` is only mapped to the coarse JSON kind `number`, `1.5` may be accepted.\",\"If `integer` remains a validation kind, `1.5` is refused.\"],\"observer\":\"The binding proposer or run starter receiving the validation result\"}},{\"subject\":\"query type eligibility\",\"kind\":\"insufficient_relation\",\"text\":\"whether a path placeholder and a query parameter may be of it (A09 rule 2)\",\"question\":\"How must SCHEMA_TYPE_KINDS represent the conditional query rules for `array` and `null`: an array is allowed only when its item type is one of the permitted scalar types, while null values and null list elements are omitted rather than serialized?\",\"options\":[\"A boolean per type, with array-item and null behavior hard-coded in `service_invoker`\",\"A richer eligibility record expressing allowed array item types and null omission\",\"Separate direct-query and query-array-item eligibility flags plus a null serialization policy\"],\"default_guess\":\"Represent direct-query eligibility, array-item eligibility and null omission separately so `service_invoker` does not define a second policy table.\",\"witness\":{\"initial\":\"One binding input is `array` with `items.type` equal to `object`; another is `array` with `items.type` equal to `string`.\",\"events\":[\"The binding proposal is validated using SCHEMA_TYPE_KINDS.\",\"The operation is prepared as a GET query.\"],\"outcomes\":[\"Treating `array` as simply query-allowed accepts both bindings.\",\"Representing the item-type condition accepts only the string array and refuses the object array.\"],\"observer\":\"The agent proposing the binding\"}},{\"subject\":\"SCHEMA_TYPE_KINDS consumers\",\"kind\":\"dependency_surface_unclear\",\"text\":\"The rules that read these tables stay their owners': A13's are `run_graph`'s, A09's `service_invoker`'s, the refusal of an unlisted type or field `surface`'s; this module holds only the values.\",\"question\":\"Which modules directly import SCHEMA_TYPE_KINDS for its three concerns—supported schema types, path eligibility and query eligibility—and which module performs the general schema-type validation now that the former SCHEMA_TYPE_NAMES and ARRAY_SCHEMA_TYPE_NAME exports are gone?\",\"options\":[\"`service_invoker` alone imports it and general schema validation is also delegated there\",\"`service_invoker` imports transport eligibility while a separate schema-validation owner imports the type-kind relation\",\"`surface` imports it for schema admission and `service_invoker` imports it for request-shape checks\"],\"default_guess\":\"Give direct imports to both the schema-validation owner and `service_invoker`; the former owns supported-type validation and the latter owns path/query restrictions.\",\"witness\":{\"initial\":\"A contract schema uses `type: object`, while a binding path placeholder uses `type: integer`.\",\"events\":[\"The contract is issued through the surface.\",\"The binding is proposed and checked for HTTP request shape.\"],\"outcomes\":[\"A dedicated schema validator reads SCHEMA_TYPE_KINDS for the contract and `service_invoker` reads it for the binding.\",\"`service_invoker` becomes the only reader, forcing the surface or contract-authoring module either to depend on it or to duplicate the supported-type knowledge.\"],\"observer\":\"The generated module dependency graph and strict-import validator\"}}]}",
+ "set_aside": []
+}
