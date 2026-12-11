@@ -2253,6 +2253,64 @@ reads them.
       `judge_execution` gives exactly when cleanup was not confirmed (A03
       rule 4), the case in which the SandboxResult reports `stop_required`.
 
+## Decisions closed by the three-model reading of `run_graph` and `effects` (2026-12-11)
+
+The same three models wrote `run_graph` and `effects` from the Factory's
+prompts of spec `16d41d87` (spec-workbench#265, the additions of
+2026-12-11). No rule, model, contract, ceiling or outcome changes: each place
+was decided by an earlier state or by the owner's readings below, and the
+notes now say it where these modules read them.
+
+69. **`plan_run` and `effects` say what their prompts made the models guess**
+    (owner, 2026-12-11).
+    - *Was.* `plan_run` did not say that an output of a mapped flow node an
+      edge takes is, in every element, an inner node's recorded output: the
+      `prove_version` note of phase `CARDINALITY` refuses any other path, but
+      `run_graph` never sees it, and the models found no `PortRef` for a
+      flow input passed through. A node over lists of unequal length was
+      "ready with no element", against "a node none of whose elements can
+      execute is not ready", its draft took "inputs as delivered" though a
+      delivered list may be an `AssembledList` not yet written and the draft
+      holds only `PortRef`s, and its `failure_detail` had no form (three
+      models, three texts). `ElementState` had no conclusion for an element
+      of a flow node, the guard of an edge from an unmapped flow node did not
+      say which value it reads, and "delivered list over the ceiling" read
+      as an input while the signal is `assemble_mapped_lists`' answer.
+      In `effects`, "the record store wrote" did not name the record of the
+      `RecordSet` `record_change` returns; "store order" did not say it is
+      the order `read_records` answers in; `input_digests` had no source, the
+      `StaleBinding` failure no `failure_detail`, a pre-send failure and a
+      read send no moment for `started_at`, recovery no single time, and the
+      re-raise as `StoreInternalError` no reach beyond direct calls.
+    - *Became.* `plan_run` trusts the proof for a mapped flow node's taken
+      outputs; a node over lists of unequal length is not ready and has no
+      element, its draft has no inputs and a `failure_detail` of
+      `port=length` parts joined by a comma and a space in port name order;
+      no `ElementState` is given for an element of a flow node or for a
+      mapped node whose list has not been delivered; a guard from an
+      unmapped flow node reads the value feeding the named version's flow
+      output; the ceiling signal is `ListsOverCeiling` from the assembly.
+      `effects` returns the one record of its model in the `RecordSet`;
+      store order is the order `read_records` answers in; `ActiveGrantOfNode`
+      answers only an active grant; at most one requested approval counts;
+      the key fields are taken in `idempotency_key_fields` order, which
+      `content_identity` keeps from changing the key (decision 3);
+      `input_digests` are `content_identity` of the bytes read for the
+      payloads; a `StaleBinding`'s `reason` is the `failure_detail`; a
+      pre-send failure starts at one `kernel_now` reading taken before
+      `check_binding_current` and a read send at the reading
+      `send_under_authority` takes when called; recovery takes one reading
+      for every attempt; an output value has `media_type` None and a file
+      output is spooled with its port's `media_type`, as in `runs`
+      (decision 68); inputs are never a `FileFactsRef`, the invariant of
+      `deliver_input`; a `RefusedError` or `UnknownReferenceError` of another
+      module is re-raised as `StoreInternalError` whether
+      `reach_operation_element` calls it itself or through its own module's
+      functions.
+    - Left to the Factory: exception constructor signatures and the types of
+      helper annotations missing from a module's import list are the
+      prompt's, not the spec's.
+
 ## Texts of earlier states changed by State 6
 
 - States 3, 4 and 5 (2026-12-11, decision 68): `canonical_values` gains the
