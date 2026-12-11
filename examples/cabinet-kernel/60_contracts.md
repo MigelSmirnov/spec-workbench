@@ -2359,8 +2359,63 @@ spec.
       (SPEC_STANDARD 15.4), or, without the table, depart from the form
       `SCHEMA_KEYWORD_FORMS` gives the keywords next to it.
 
+## Decision closed by the Route B stop on `store` (2026-12-11)
+
+Route B of the spec with decision 70 stopped on `store`: the draft gate
+refused `hasattr`, which the generated module used to tell a model from a
+plain value when it wrote a page filter as canonical JSON. `service_invoker`
+had stopped the same way on 2026-12-10, and the accepted `service_invoker`
+carries its own RFC 8785 writer. Regenerating was refused; the cause is in
+the spec (`tools/owned_ops_scan.py`: the notes that ask for canonical JSON
+without an operation that gives it).
+
+71. **One operation reads a kernel value as JSON** (owner, 2026-12-11).
+    - *Was.* `content_identity` held, in its note, the one reading of a model
+      as a JSON value — fields under their names, nested models as objects,
+      tuples as arrays, enumeration members as their value, None as null —
+      but only for an `IdentitySubject`. `canonical_bytes` takes JSON text.
+      `store.continuation_token_content` asked for "the SHA-256 of the
+      canonical JSON" of a key or a filter, and `service_invoker.prepare_request`
+      for the canonical JSON of a request description and of a body object,
+      and neither module had an operation that gives it: each generation
+      walked the model by its own means, and the gate refuses the walk the
+      models wrote (`hasattr`, values typed `object`).
+    - *Became.* `canonical_values` has the public operation
+      `canonical_value_bytes(value: object) -> bytes`: the canonical bytes of
+      the JSON value a model, an enumeration member, a tuple, a mapping keyed
+      by text, bytes holding a value's canonical JSON, or a plain value reads
+      as, by the reading `content_identity`
+      already used, which now calls it. `store` writes a token's
+      `filter_digest` as `content_identity` of the `BytesContent` of those
+      bytes; `service_invoker` writes the body object, the query values and
+      the description with it, and the request digest is `content_identity`
+      of the bytes of the description. A model enters as its own JSON form,
+      which the model writes with a union's tag, so no code reads a tag (the
+      prompt's rule); bytes enter as the JSON value their text holds, the form
+      a value's canonical JSON travels in, so the body is that object over
+      each port's `canonical_json` (State 7 rounds 214–218). The bytes are
+      those A01 rule 1 gave before — the accepted page tokens and every
+      identity already held the tag: no digest, token or body changes.
+    - Decision 1 stands: `canonical_bytes` still takes JSON text and is the
+      one place JCS is written; the new operation writes the text and hands
+      it over.
+    - Not chosen: `canonical_bytes` taking a value. It is called with texts
+      received from outside (decision 45), where the text, not a model, is
+      what is judged.
+    - Not chosen in this decision: the other notes that write "canonical JSON
+      of" in prose (`plan_run`, `send_under_authority`,
+      `handle_get_repair_view`) did not stop a generation; they are named for
+      a later round.
+
 ## Texts of earlier states changed by State 6
 
+- States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
+  capability `canonical_value_bytes` (State 3); the flows that run a flow,
+  run an effect, repair a slot and list targets name
+  `capability:canonical_values.canonical_value_bytes`, and the listing flow
+  names `module:canonical_values` (State 4);
+  `public_op:canonical_values.canonical_value_bytes` (State 5). Reopens the
+  rounds of States 3–5.
 - State 1 (2026-12-11, decision 70): the enumeration `JsonValueKind` and the
   row model `SchemaTypeKind`. Reopens the rounds of State 1.
 

@@ -1252,3 +1252,18 @@ member; every note of both modules states MUST), round-213 clear; State 7 is clo
 notes: canonical_values, service_invoker. `refresh` re-stamped 18 slices: the others changed
 only through the export surfaces of `models` (two new models) and `data_provider` (one table
 for three constants), their own notes and contracts unchanged. 0 blocks. All 21 modules PASS.
+### Route B stop on store, decision 71 (2026-12-11)
+
+Route B of spec 0212d980 stopped on `store`: the draft gate refused `hasattr` in a helper that told
+a model from a plain value while writing a page filter as canonical JSON; `service_invoker` had
+stopped the same way on 2026-12-10. Fixed in c184760f (decision 71): `canonical_values` exports
+`canonical_value_bytes(value: object) -> bytes`, the one reading of a kernel value as JSON, and
+`store` (token content, encoding, decoding) and `service_invoker` (`prepare_request`'s body, query
+values and request digest) name it. State 3 round-205, State 4 rounds 178-181 and State 5 rounds
+220-222 closed (a multipart body is not canonical JSON; the JSON body holds only inputs not in the
+path). State 7 rounds 214-217 blocked on the reading of a union's tag, which the prompt forbids
+code to read: a model now enters as its own JSON form, which writes the tag itself; bytes enter as
+the JSON value their text holds. Round-218 clear; State 7 is closed. Changed notes: canonical_values,
+store, service_invoker. `refresh` re-stamped 17 slices; the others changed only through the export
+surface of `canonical_values`. 0 blocks. All 21 modules PASS.
+

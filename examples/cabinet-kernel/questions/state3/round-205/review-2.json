@@ -1,0 +1,325 @@
+{
+ "open_points": [
+  {
+   "subject": "model-to-JSON ownership",
+   "kind": "ownership_boundary",
+   "text": "the one reading of a model,\nan enumeration member, a tuple or a plain value as a JSON value",
+   "question": "Which module owns the externally observable projection of each model into JSON, including which fields are included, when `models` owns the model definitions and their identity facts but `canonical_values` owns how fields are walked?",
+   "options": [
+    "`models` defines an explicit canonical projection for each model and `canonical_values` only encodes it",
+    "`canonical_values` generically serializes every declared model field",
+    "callers construct identity-specific plain JSON and model serialization is unrelated to identity"
+   ],
+   "default_guess": "Have `models` own each model's canonical/identity projection and have `canonical_values` recursively encode that projection.",
+   "witness": {
+    "initial": "Two ContractVersion submissions have equal `slot_id`, ports and resource bounds but occur at different times and have different request actors.",
+    "events": [
+     "an author submits the first contract version",
+     "another author later submits equal contract content"
+    ],
+    "outcomes": [
+     "serialization includes `issued_by` and `issued_at`, producing different `contract_version_id` values",
+     "serialization uses only the identity facts named by M03, producing the same `contract_version_id` and returning the existing record"
+    ],
+    "observer": "the submitting author and every flow that names the contract version"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "model field projection",
+   "kind": "underspecified_serialization",
+   "text": "how a\nmodel's fields are walked",
+   "question": "What exactly counts as a model field and which field name and value are emitted: declared name or alias, defaults and unset optionals included or omitted, private and computed fields included or excluded, and extra fields accepted or refused?",
+   "options": [
+    "serialize all declared storage fields by their declared names",
+    "use aliases and omit unset/default fields",
+    "require every model type to declare its canonical field projection explicitly"
+   ],
+   "default_guess": "Require an explicit canonical field projection per model and exclude metadata not named by that projection.",
+   "witness": {
+    "initial": "A model has a declared field with an alias, an optional defaulted field, and a computed property.",
+    "events": [
+     "a caller asks for `canonical_value_bytes` for the model"
+    ],
+    "outcomes": [
+     "the declared name, defaulted field and computed property are emitted",
+     "the alias is emitted and unset/defaulted and computed fields are omitted"
+    ],
+    "observer": "a caller comparing canonical bytes or a digest derived from them"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "enumeration member representation",
+   "kind": "underspecified_serialization",
+   "text": "an enumeration member",
+   "question": "Is an enumeration member represented by its underlying value, its member name, or a tagged object, and what happens when its underlying value is not itself a supported JSON value?",
+   "options": [
+    "encode the member's `.value` recursively",
+    "encode the member name as a string",
+    "encode a tagged object containing enum type and member name",
+    "refuse enums whose values are not already JSON values"
+   ],
+   "default_guess": "Encode the member's underlying value recursively and refuse it if that value cannot be represented.",
+   "witness": {
+    "initial": "A disclosure enum member is named `PERSONAL_DATA` and has the underlying value `personal_data`.",
+    "events": [
+     "the member is canonicalized",
+     "its bytes are used in a content identity"
+    ],
+    "outcomes": [
+     "the canonical JSON is `\"personal_data\"`",
+     "the canonical JSON is `\"PERSONAL_DATA\"`"
+    ],
+    "observer": "any component comparing or storing the resulting identity"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "tuple representation",
+   "kind": "underspecified_serialization",
+   "text": "a tuple",
+   "question": "How is a tuple represented as JSON, and is its distinction from a JSON array/list intentionally erased?",
+   "options": [
+    "encode it as a JSON array and make equal tuple/list contents canonicalize identically",
+    "encode it as a tagged JSON value so tuple and list differ",
+    "accept only tuples in designated model fields and otherwise refuse them"
+   ],
+   "default_guess": "Encode a tuple recursively as a JSON array and intentionally erase the tuple/list distinction.",
+   "witness": {
+    "initial": "One caller supplies `(1, 2)` and another supplies `[1, 2]`.",
+    "events": [
+     "each value is passed to the canonical-value operation"
+    ],
+    "outcomes": [
+     "both produce `[1,2]` and the same digest",
+     "the tuple is tagged or refused and therefore differs from the list"
+    ],
+    "observer": "the caller or any identity lookup using the digest"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "plain-value domain",
+   "kind": "undefined_domain",
+   "text": "a plain value",
+   "question": "Which runtime values are “plain”: only JSON null/boolean/number/string/list/object values, or also mappings, sets, bytes, Decimal, dataclasses, arbitrary sequences and objects; and must object keys already be strings?",
+   "options": [
+    "accept only JSON-native values with string object keys",
+    "accept common Python containers and coerce them into JSON values",
+    "accept any value for which an adapter is registered"
+   ],
+   "default_guess": "Accept only JSON-native scalars, lists and string-keyed objects, plus the separately named model, enum and tuple forms; refuse every other runtime type.",
+   "witness": {
+    "initial": "A caller supplies `{1: \"x\"}` or a `Decimal(\"1.0\")`.",
+    "events": [
+     "the caller requests canonical value bytes"
+    ],
+    "outcomes": [
+     "the key or number is coerced and canonical bytes are returned",
+     "the value is refused as outside the supported domain"
+    ],
+    "observer": "the caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "recursive conversion and cycles",
+   "kind": "undefined_recursion",
+   "text": "the one reading of a model,\nan enumeration member, a tuple or a plain value as a JSON value",
+   "question": "Does the conversion apply recursively to nested models, enums and tuples, and how are reference cycles and repeated object references handled?",
+   "options": [
+    "convert recursively and refuse cycles",
+    "convert only the top-level special value and require nested values to be JSON-native",
+    "preserve references with tags"
+   ],
+   "default_guess": "Convert recursively, duplicate repeated acyclic values by content, and refuse a detected cycle.",
+   "witness": {
+    "initial": "A model field contains a tuple holding an enum, and a second model contains a field referring back to itself.",
+    "events": [
+     "each model is canonicalized"
+    ],
+    "outcomes": [
+     "nested special values are recursively converted and the cyclic model is refused",
+     "nested special values or the cycle reach the JCS encoder with implementation-dependent failure"
+    ],
+    "observer": "the canonicalization caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "source-type equivalence",
+   "kind": "identity_equivalence",
+   "text": "as a JSON value",
+   "question": "When different source types read as the same JSON value—such as an enum and its raw value, a tuple and a list, or a model and a dictionary—must they produce identical canonical bytes and identities, or must source type remain part of identity?",
+   "options": [
+    "identity depends only on the resulting JSON value",
+    "source type is preserved through explicit type tags",
+    "equivalence is chosen separately for models, enums and tuples"
+   ],
+   "default_guess": "Identity depends only on the resulting JSON value, with that type erasure stated explicitly.",
+   "witness": {
+    "initial": "A model projects to `{\"x\":1}` and a plain dictionary already equals `{\"x\":1}`.",
+    "events": [
+     "both are canonicalized and hashed"
+    ],
+    "outcomes": [
+     "they have the same canonical bytes and digest",
+     "the model carries a type tag and has a different digest"
+    ],
+    "observer": "a store performing content-addressed lookup"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_value_bytes",
+   "kind": "undefined_public_contract",
+   "text": "canonical_value_bytes",
+   "question": "Is this actually a public export, and what are its exact input type, return type, refusal/error contract and purity guarantees?",
+   "options": [
+    "public function accepting the full model/enum/tuple/plain union and returning `bytes` or raising a specified refusal",
+    "internal helper used only by other `canonical_values` capabilities",
+    "public function returning a structured success/refusal result"
+   ],
+   "default_guess": "Make it a public pure function returning JCS `bytes` and raising one explicitly specified canonicalization-domain error for unsupported or unrepresentable input.",
+   "witness": {
+    "initial": "A generated consumer needs canonical bytes for an enum-containing model.",
+    "events": [
+     "the consumer imports and calls `canonical_value_bytes`"
+    ],
+    "outcomes": [
+     "the symbol is exported with a stable callable contract",
+     "the word “Candidate” leaves it internal or absent and the consumer chooses another path"
+    ],
+    "observer": "the generated consumer and import validator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_bytes versus canonical_value_bytes",
+   "kind": "overlapping_capabilities",
+   "text": "canonical_bytes\ncanonical_value_bytes",
+   "question": "What is the non-overlapping responsibility of the two capabilities: does `canonical_bytes` accept JSON text or an already JSON-native value while `canonical_value_bytes` first projects richer runtime values, and which one performs JCS representability checks?",
+   "options": [
+    "`canonical_bytes` canonicalizes JSON text/native JSON and `canonical_value_bytes` projects rich values then delegates to it",
+    "both accept values, with one retained only as an alias",
+    "`canonical_bytes` accepts text only and `canonical_value_bytes` accepts runtime objects only"
+   ],
+   "default_guess": "Define `canonical_bytes` as the sole JCS encoder for JSON-native values and `canonical_value_bytes` as projection followed by `canonical_bytes`.",
+   "witness": {
+    "initial": "A plain dictionary containing a non-finite number is passed by two callers, one to each capability.",
+    "events": [
+     "both callers request canonical bytes"
+    ],
+    "outcomes": [
+     "both follow the same JCS checks and refuse identically",
+     "the two implementations perform different coercion or rejection and return different results"
+    ],
+    "observer": "the callers and any identity comparison joining their results"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "identity call path",
+   "kind": "unclear_effect_on_existing_decision",
+   "text": "the SHA-256 identities of\ncontent records and values computed from it",
+   "question": "Are content and value identities now computed by passing model instances directly through `canonical_value_bytes`, or must each identity capability still construct the exact JSON facts named by A01 before canonicalization?",
+   "options": [
+    "identity functions build explicit A01 fact objects, then use the JSON encoder",
+    "identity functions pass complete model instances to `canonical_value_bytes`",
+    "each model supplies a dedicated identity projection consumed by `canonical_value_bytes`"
+   ],
+   "default_guess": "Use dedicated identity projections containing exactly the facts named by A01, then canonicalize those JSON values.",
+   "witness": {
+    "initial": "An Implementation model contains code, contract version, submitter and submission time.",
+    "events": [
+     "the implementation identity is computed"
+    ],
+    "outcomes": [
+     "only contract version and code are projected, as M05 requires",
+     "the whole model is serialized, making submitter or time change the identity"
+    ],
+    "observer": "authors resubmitting equal implementation code and flows pinning the implementation"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "depth and representability checks after projection",
+   "kind": "validation_boundary",
+   "text": "refusal of values JCS cannot represent",
+   "question": "After a model, enum or tuple is projected, where and in what order are unsupported types, non-finite or non-round-trippable numbers, duplicate object keys and depth over `json_depth_max` detected, and does the depth ceiling apply to an internally constructed projection?",
+   "options": [
+    "validate the completed projected JSON value for depth and JCS representability before encoding",
+    "assume model projections are already valid and let the JCS implementation fail",
+    "validate each source object during recursive walking"
+   ],
+   "default_guess": "Build while tracking depth without recursion, then apply the same JCS representability rules to the complete projected JSON value before emitting bytes.",
+   "witness": {
+    "initial": "A shallow model object projects to a nested JSON value deeper than `json_depth_max`.",
+    "events": [
+     "the model is passed to `canonical_value_bytes`"
+    ],
+    "outcomes": [
+     "it is refused under the same depth rule as other JSON values",
+     "it is accepted because no JSON text entered the kernel, or fails later in the encoder"
+    ],
+    "observer": "the caller and any operation deriving an identity"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_values dependency graph",
+   "kind": "unclear_dependency",
+   "text": "`models`, `data_provider`.",
+   "question": "Which exact symbols does `canonical_values` import from `models`, and is the dependency `canonical_values` → `models`, `models` → `canonical_values`, or split through a neutral serialization interface so identity computation does not create a cycle?",
+   "options": [
+    "`canonical_values` imports a narrow model serialization interface from `models`",
+    "`canonical_values` imports every concrete model type it recognizes",
+    "`models` imports canonicalization functions and supplies only plain JSON projections",
+    "a neutral interface module is introduced and both depend on it"
+   ],
+   "default_guess": "Define a narrow serialization interface owned with the model contracts, let `canonical_values` depend on that interface, and keep concrete models from importing `canonical_values` directly.",
+   "witness": {
+    "initial": "Model construction needs a computed content identity, while canonical conversion needs to recognize model fields.",
+    "events": [
+     "the modules are generated with direct imports inferred from the prose"
+    ],
+    "outcomes": [
+     "`models` and `canonical_values` import each other and module loading fails or uses partial definitions",
+     "one explicit dependency direction and interface avoids the cycle"
+    ],
+    "observer": "the application at module import time"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "DISCLOSURE_CLASS_RANKS contract",
+   "kind": "underspecified_dependency_contract",
+   "text": "the rank of each class, read from `data_provider`'s\n`DISCLOSURE_CLASS_RANKS`",
+   "question": "What are the constant's exact key and value types, whether every disclosure class must be present exactly once, and what `highest_disclosure_class` does for an empty set or an unknown/missing class?",
+   "options": [
+    "mapping from disclosure enum members to unique integer ranks, complete for all classes",
+    "mapping from class strings to integers",
+    "ordered sequence of class values",
+    "empty input is refused",
+    "empty input yields `open`"
+   ],
+   "default_guess": "Use a complete mapping from canonical class strings to unique integer ranks; return `open` for an empty set and refuse an unknown or missing class as an invalid internal configuration.",
+   "witness": {
+    "initial": "The function receives an empty set in one call and `{personal_data}` in another, while the provider maps string keys rather than enum objects.",
+    "events": [
+     "`highest_disclosure_class` reads `DISCLOSURE_CLASS_RANKS`"
+    ],
+    "outcomes": [
+     "it normalizes keys and returns `open` or `personal_data`",
+     "lookup fails, or the empty set is refused because no identity element was specified"
+    ],
+    "observer": "the proof or runtime component computing a disclosure class"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"model-to-JSON ownership\",\"kind\":\"ownership_boundary\",\"text\":\"the one reading of a model,\\nan enumeration member, a tuple or a plain value as a JSON value\",\"question\":\"Which module owns the externally observable projection of each model into JSON, including which fields are included, when `models` owns the model definitions and their identity facts but `canonical_values` owns how fields are walked?\",\"options\":[\"`models` defines an explicit canonical projection for each model and `canonical_values` only encodes it\",\"`canonical_values` generically serializes every declared model field\",\"callers construct identity-specific plain JSON and model serialization is unrelated to identity\"],\"default_guess\":\"Have `models` own each model's canonical/identity projection and have `canonical_values` recursively encode that projection.\",\"witness\":{\"initial\":\"Two ContractVersion submissions have equal `slot_id`, ports and resource bounds but occur at different times and have different request actors.\",\"events\":[\"an author submits the first contract version\",\"another author later submits equal contract content\"],\"outcomes\":[\"serialization includes `issued_by` and `issued_at`, producing different `contract_version_id` values\",\"serialization uses only the identity facts named by M03, producing the same `contract_version_id` and returning the existing record\"],\"observer\":\"the submitting author and every flow that names the contract version\"}},{\"subject\":\"model field projection\",\"kind\":\"underspecified_serialization\",\"text\":\"how a\\nmodel's fields are walked\",\"question\":\"What exactly counts as a model field and which field name and value are emitted: declared name or alias, defaults and unset optionals included or omitted, private and computed fields included or excluded, and extra fields accepted or refused?\",\"options\":[\"serialize all declared storage fields by their declared names\",\"use aliases and omit unset/default fields\",\"require every model type to declare its canonical field projection explicitly\"],\"default_guess\":\"Require an explicit canonical field projection per model and exclude metadata not named by that projection.\",\"witness\":{\"initial\":\"A model has a declared field with an alias, an optional defaulted field, and a computed property.\",\"events\":[\"a caller asks for `canonical_value_bytes` for the model\"],\"outcomes\":[\"the declared name, defaulted field and computed property are emitted\",\"the alias is emitted and unset/defaulted and computed fields are omitted\"],\"observer\":\"a caller comparing canonical bytes or a digest derived from them\"}},{\"subject\":\"enumeration member representation\",\"kind\":\"underspecified_serialization\",\"text\":\"an enumeration member\",\"question\":\"Is an enumeration member represented by its underlying value, its member name, or a tagged object, and what happens when its underlying value is not itself a supported JSON value?\",\"options\":[\"encode the member's `.value` recursively\",\"encode the member name as a string\",\"encode a tagged object containing enum type and member name\",\"refuse enums whose values are not already JSON values\"],\"default_guess\":\"Encode the member's underlying value recursively and refuse it if that value cannot be represented.\",\"witness\":{\"initial\":\"A disclosure enum member is named `PERSONAL_DATA` and has the underlying value `personal_data`.\",\"events\":[\"the member is canonicalized\",\"its bytes are used in a content identity\"],\"outcomes\":[\"the canonical JSON is `\\\"personal_data\\\"`\",\"the canonical JSON is `\\\"PERSONAL_DATA\\\"`\"],\"observer\":\"any component comparing or storing the resulting identity\"}},{\"subject\":\"tuple representation\",\"kind\":\"underspecified_serialization\",\"text\":\"a tuple\",\"question\":\"How is a tuple represented as JSON, and is its distinction from a JSON array/list intentionally erased?\",\"options\":[\"encode it as a JSON array and make equal tuple/list contents canonicalize identically\",\"encode it as a tagged JSON value so tuple and list differ\",\"accept only tuples in designated model fields and otherwise refuse them\"],\"default_guess\":\"Encode a tuple recursively as a JSON array and intentionally erase the tuple/list distinction.\",\"witness\":{\"initial\":\"One caller supplies `(1, 2)` and another supplies `[1, 2]`.\",\"events\":[\"each value is passed to the canonical-value operation\"],\"outcomes\":[\"both produce `[1,2]` and the same digest\",\"the tuple is tagged or refused and therefore differs from the list\"],\"observer\":\"the caller or any identity lookup using the digest\"}},{\"subject\":\"plain-value domain\",\"kind\":\"undefined_domain\",\"text\":\"a plain value\",\"question\":\"Which runtime values are “plain”: only JSON null/boolean/number/string/list/object values, or also mappings, sets, bytes, Decimal, dataclasses, arbitrary sequences and objects; and must object keys already be strings?\",\"options\":[\"accept only JSON-native values with string object keys\",\"accept common Python containers and coerce them into JSON values\",\"accept any value for which an adapter is registered\"],\"default_guess\":\"Accept only JSON-native scalars, lists and string-keyed objects, plus the separately named model, enum and tuple forms; refuse every other runtime type.\",\"witness\":{\"initial\":\"A caller supplies `{1: \\\"x\\\"}` or a `Decimal(\\\"1.0\\\")`.\",\"events\":[\"the caller requests canonical value bytes\"],\"outcomes\":[\"the key or number is coerced and canonical bytes are returned\",\"the value is refused as outside the supported domain\"],\"observer\":\"the caller\"}},{\"subject\":\"recursive conversion and cycles\",\"kind\":\"undefined_recursion\",\"text\":\"the one reading of a model,\\nan enumeration member, a tuple or a plain value as a JSON value\",\"question\":\"Does the conversion apply recursively to nested models, enums and tuples, and how are reference cycles and repeated object references handled?\",\"options\":[\"convert recursively and refuse cycles\",\"convert only the top-level special value and require nested values to be JSON-native\",\"preserve references with tags\"],\"default_guess\":\"Convert recursively, duplicate repeated acyclic values by content, and refuse a detected cycle.\",\"witness\":{\"initial\":\"A model field contains a tuple holding an enum, and a second model contains a field referring back to itself.\",\"events\":[\"each model is canonicalized\"],\"outcomes\":[\"nested special values are recursively converted and the cyclic model is refused\",\"nested special values or the cycle reach the JCS encoder with implementation-dependent failure\"],\"observer\":\"the canonicalization caller\"}},{\"subject\":\"source-type equivalence\",\"kind\":\"identity_equivalence\",\"text\":\"as a JSON value\",\"question\":\"When different source types read as the same JSON value—such as an enum and its raw value, a tuple and a list, or a model and a dictionary—must they produce identical canonical bytes and identities, or must source type remain part of identity?\",\"options\":[\"identity depends only on the resulting JSON value\",\"source type is preserved through explicit type tags\",\"equivalence is chosen separately for models, enums and tuples\"],\"default_guess\":\"Identity depends only on the resulting JSON value, with that type erasure stated explicitly.\",\"witness\":{\"initial\":\"A model projects to `{\\\"x\\\":1}` and a plain dictionary already equals `{\\\"x\\\":1}`.\",\"events\":[\"both are canonicalized and hashed\"],\"outcomes\":[\"they have the same canonical bytes and digest\",\"the model carries a type tag and has a different digest\"],\"observer\":\"a store performing content-addressed lookup\"}},{\"subject\":\"canonical_value_bytes\",\"kind\":\"undefined_public_contract\",\"text\":\"canonical_value_bytes\",\"question\":\"Is this actually a public export, and what are its exact input type, return type, refusal/error contract and purity guarantees?\",\"options\":[\"public function accepting the full model/enum/tuple/plain union and returning `bytes` or raising a specified refusal\",\"internal helper used only by other `canonical_values` capabilities\",\"public function returning a structured success/refusal result\"],\"default_guess\":\"Make it a public pure function returning JCS `bytes` and raising one explicitly specified canonicalization-domain error for unsupported or unrepresentable input.\",\"witness\":{\"initial\":\"A generated consumer needs canonical bytes for an enum-containing model.\",\"events\":[\"the consumer imports and calls `canonical_value_bytes`\"],\"outcomes\":[\"the symbol is exported with a stable callable contract\",\"the word “Candidate” leaves it internal or absent and the consumer chooses another path\"],\"observer\":\"the generated consumer and import validator\"}},{\"subject\":\"canonical_bytes versus canonical_value_bytes\",\"kind\":\"overlapping_capabilities\",\"text\":\"canonical_bytes\\ncanonical_value_bytes\",\"question\":\"What is the non-overlapping responsibility of the two capabilities: does `canonical_bytes` accept JSON text or an already JSON-native value while `canonical_value_bytes` first projects richer runtime values, and which one performs JCS representability checks?\",\"options\":[\"`canonical_bytes` canonicalizes JSON text/native JSON and `canonical_value_bytes` projects rich values then delegates to it\",\"both accept values, with one retained only as an alias\",\"`canonical_bytes` accepts text only and `canonical_value_bytes` accepts runtime objects only\"],\"default_guess\":\"Define `canonical_bytes` as the sole JCS encoder for JSON-native values and `canonical_value_bytes` as projection followed by `canonical_bytes`.\",\"witness\":{\"initial\":\"A plain dictionary containing a non-finite number is passed by two callers, one to each capability.\",\"events\":[\"both callers request canonical bytes\"],\"outcomes\":[\"both follow the same JCS checks and refuse identically\",\"the two implementations perform different coercion or rejection and return different results\"],\"observer\":\"the callers and any identity comparison joining their results\"}},{\"subject\":\"identity call path\",\"kind\":\"unclear_effect_on_existing_decision\",\"text\":\"the SHA-256 identities of\\ncontent records and values computed from it\",\"question\":\"Are content and value identities now computed by passing model instances directly through `canonical_value_bytes`, or must each identity capability still construct the exact JSON facts named by A01 before canonicalization?\",\"options\":[\"identity functions build explicit A01 fact objects, then use the JSON encoder\",\"identity functions pass complete model instances to `canonical_value_bytes`\",\"each model supplies a dedicated identity projection consumed by `canonical_value_bytes`\"],\"default_guess\":\"Use dedicated identity projections containing exactly the facts named by A01, then canonicalize those JSON values.\",\"witness\":{\"initial\":\"An Implementation model contains code, contract version, submitter and submission time.\",\"events\":[\"the implementation identity is computed\"],\"outcomes\":[\"only contract version and code are projected, as M05 requires\",\"the whole model is serialized, making submitter or time change the identity\"],\"observer\":\"authors resubmitting equal implementation code and flows pinning the implementation\"}},{\"subject\":\"depth and representability checks after projection\",\"kind\":\"validation_boundary\",\"text\":\"refusal of values JCS cannot represent\",\"question\":\"After a model, enum or tuple is projected, where and in what order are unsupported types, non-finite or non-round-trippable numbers, duplicate object keys and depth over `json_depth_max` detected, and does the depth ceiling apply to an internally constructed projection?\",\"options\":[\"validate the completed projected JSON value for depth and JCS representability before encoding\",\"assume model projections are already valid and let the JCS implementation fail\",\"validate each source object during recursive walking\"],\"default_guess\":\"Build while tracking depth without recursion, then apply the same JCS representability rules to the complete projected JSON value before emitting bytes.\",\"witness\":{\"initial\":\"A shallow model object projects to a nested JSON value deeper than `json_depth_max`.\",\"events\":[\"the model is passed to `canonical_value_bytes`\"],\"outcomes\":[\"it is refused under the same depth rule as other JSON values\",\"it is accepted because no JSON text entered the kernel, or fails later in the encoder\"],\"observer\":\"the caller and any operation deriving an identity\"}},{\"subject\":\"canonical_values dependency graph\",\"kind\":\"unclear_dependency\",\"text\":\"`models`, `data_provider`.\",\"question\":\"Which exact symbols does `canonical_values` import from `models`, and is the dependency `canonical_values` → `models`, `models` → `canonical_values`, or split through a neutral serialization interface so identity computation does not create a cycle?\",\"options\":[\"`canonical_values` imports a narrow model serialization interface from `models`\",\"`canonical_values` imports every concrete model type it recognizes\",\"`models` imports canonicalization functions and supplies only plain JSON projections\",\"a neutral interface module is introduced and both depend on it\"],\"default_guess\":\"Define a narrow serialization interface owned with the model contracts, let `canonical_values` depend on that interface, and keep concrete models from importing `canonical_values` directly.\",\"witness\":{\"initial\":\"Model construction needs a computed content identity, while canonical conversion needs to recognize model fields.\",\"events\":[\"the modules are generated with direct imports inferred from the prose\"],\"outcomes\":[\"`models` and `canonical_values` import each other and module loading fails or uses partial definitions\",\"one explicit dependency direction and interface avoids the cycle\"],\"observer\":\"the application at module import time\"}},{\"subject\":\"DISCLOSURE_CLASS_RANKS contract\",\"kind\":\"underspecified_dependency_contract\",\"text\":\"the rank of each class, read from `data_provider`'s\\n`DISCLOSURE_CLASS_RANKS`\",\"question\":\"What are the constant's exact key and value types, whether every disclosure class must be present exactly once, and what `highest_disclosure_class` does for an empty set or an unknown/missing class?\",\"options\":[\"mapping from disclosure enum members to unique integer ranks, complete for all classes\",\"mapping from class strings to integers\",\"ordered sequence of class values\",\"empty input is refused\",\"empty input yields `open`\"],\"default_guess\":\"Use a complete mapping from canonical class strings to unique integer ranks; return `open` for an empty set and refuse an unknown or missing class as an invalid internal configuration.\",\"witness\":{\"initial\":\"The function receives an empty set in one call and `{personal_data}` in another, while the provider maps string keys rather than enum objects.\",\"events\":[\"`highest_disclosure_class` reads `DISCLOSURE_CLASS_RANKS`\"],\"outcomes\":[\"it normalizes keys and returns `open` or `personal_data`\",\"lookup fails, or the empty set is refused because no identity element was specified\"],\"observer\":\"the proof or runtime component computing a disclosure class\"}}]}",
+ "set_aside": []
+}

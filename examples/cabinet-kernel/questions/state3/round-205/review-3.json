@@ -1,0 +1,259 @@
+{
+ "open_points": [
+  {
+   "subject": "model recognition",
+   "kind": "undefined type boundary",
+   "text": "the one reading of a model,\nan enumeration member, a tuple or a plain value as a JSON value",
+   "question": "What objects count as a model for this conversion, and by what nominal base class, protocol or structural test are they recognized?",
+   "options": [
+    "Only the kernel model classes declared in `models`",
+    "Instances of one shared model base or protocol",
+    "Dataclasses or other structurally model-like objects as well"
+   ],
+   "default_guess": "Accept only instances of an explicit shared kernel-model base or protocol.",
+   "witness": {
+    "initial": "A caller has an ordinary dataclass and a kernel model containing the same fields.",
+    "events": [
+     "The caller passes each object to `canonical_value_bytes`.",
+     "One implementer recognizes only kernel models; another recognizes any dataclass as a model."
+    ],
+    "outcomes": [
+     "The ordinary dataclass is refused.",
+     "The ordinary dataclass produces the same canonical bytes as the kernel model."
+    ],
+    "observer": "The caller and any identity comparison using the result"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "model field projection",
+   "kind": "undefined representation",
+   "text": "how a\nmodel's fields are walked",
+   "question": "Which model members become JSON object members: declared fields only or also aliases, computed fields, extras and other public attributes?",
+   "options": [
+    "Declared model fields under their declared names only",
+    "Serialized aliases instead of declared names",
+    "The model framework's default dump, including any configured computed or extra fields"
+   ],
+   "default_guess": "Use only declared fields under their declared names.",
+   "unit": "?"
+  },
+  {
+   "subject": "absent and null model fields",
+   "kind": "undefined presence rule",
+   "text": "how a\nmodel's fields are walked",
+   "question": "Are unset or absent optional fields omitted, emitted as JSON null, or distinguished from fields explicitly set to null?",
+   "options": [
+    "Omit unset fields but emit explicitly set null fields",
+    "Emit every declared field, using null for absent optional fields",
+    "Refuse a model containing an unset field"
+   ],
+   "default_guess": "Preserve the distinction: omit unset fields and emit explicitly set null fields.",
+   "witness": {
+    "initial": "Two otherwise equal models exist; one omits optional field `note`, and the other explicitly sets `note` to null.",
+    "events": [
+     "A caller asks `canonical_value_bytes` for both.",
+     "One implementer omits unset fields; another emits every declared field as null when absent."
+    ],
+    "outcomes": [
+     "The models have different canonical bytes.",
+     "The models have identical canonical bytes."
+    ],
+    "observer": "Any caller comparing values or deriving a digest"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "enumeration member representation",
+   "kind": "undefined representation",
+   "text": "an enumeration member",
+   "question": "Does an enumeration member become its member name, its underlying value, or another tagged JSON representation, and what happens when its underlying value is not itself representable?",
+   "options": [
+    "Encode the member's underlying value recursively",
+    "Encode the member name as a JSON string",
+    "Encode an object containing the enumeration type and member name"
+   ],
+   "default_guess": "Encode the member's underlying value recursively.",
+   "witness": {
+    "initial": "An enumeration has member `OPEN` with underlying value `open`.",
+    "events": [
+     "A caller canonicalizes the member.",
+     "One implementer serializes `OPEN`; another serializes `open`."
+    ],
+    "outcomes": [
+     "The canonical bytes are `\"OPEN\"`.",
+     "The canonical bytes are `\"open\"`."
+    ],
+    "observer": "Stored-value and content-identity consumers"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "tuple representation",
+   "kind": "undefined representation",
+   "text": "a tuple",
+   "question": "How is a tuple represented as JSON, including empty and nested tuples, named tuples, and tuples containing non-JSON objects?",
+   "options": [
+    "Encode every tuple recursively as a JSON array",
+    "Treat named tuples as models and ordinary tuples as arrays",
+    "Accept only tuples whose elements are already plain JSON values"
+   ],
+   "default_guess": "Encode an ordinary tuple recursively as a JSON array, but classify a recognized model before applying the tuple rule.",
+   "witness": {
+    "initial": "A named tuple `Point(x=1,y=2)` is supplied.",
+    "events": [
+     "A caller requests canonical value bytes.",
+     "One implementer applies the tuple rule; another applies the model rule."
+    ],
+    "outcomes": [
+     "The bytes represent `[1,2]`.",
+     "The bytes represent `{\"x\":1,\"y\":2}`."
+    ],
+    "observer": "The caller and every digest derived from the bytes"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "plain value domain",
+   "kind": "undefined value domain",
+   "text": "a plain value",
+   "question": "Which Python values are plain values, especially mappings with non-string keys, sets, bytes, Decimal values, arbitrary objects and integer or float subclasses?",
+   "options": [
+    "Only values already in the JSON data model",
+    "A documented extension set converted into JSON values",
+    "Any object accepted by the selected JSON library"
+   ],
+   "default_guess": "Accept only null, booleans, JCS-compatible integers and floats, strings, lists, and string-keyed mappings, recursively.",
+   "unit": "?"
+  },
+  {
+   "subject": "conversion precedence",
+   "kind": "overlapping categories",
+   "text": "a model,\nan enumeration member, a tuple or a plain value",
+   "question": "When an object belongs to more than one category, which conversion rule wins—for example a string-valued enum, an integer-valued enum, a named tuple, or a model implementing a mapping interface?",
+   "options": [
+    "model, then enum, then tuple, then plain value",
+    "enum, then model, then tuple, then plain value",
+    "Use ordinary Python subtype behavior and let plain scalar or container handling win"
+   ],
+   "default_guess": "Apply model first, then enum, then tuple, then plain JSON value.",
+   "witness": {
+    "initial": "A `str`-valued enumeration member has name `OPEN` and value `open`.",
+    "events": [
+     "The caller canonicalizes the member.",
+     "One implementer tests for strings before enums; another tests for enums first and encodes enum names."
+    ],
+    "outcomes": [
+     "The result is `\"open\"`.",
+     "The result is `\"OPEN\"`."
+    ],
+    "observer": "The caller and identity consumers"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "recursive conversion and cycles",
+   "kind": "undefined traversal rule",
+   "text": "the one reading of a model,\nan enumeration member, a tuple or a plain value as a JSON value",
+   "question": "Must conversion recurse through nested models, enums and tuples, how are shared references treated, and what refusal results from a reference cycle?",
+   "options": [
+    "Recursively convert every nested supported value and refuse cycles",
+    "Convert only the top-level special object and require its members already to be JSON values",
+    "Use the model framework's serializer and inherit its recursion and cycle behavior"
+   ],
+   "default_guess": "Convert recursively, preserve repeated acyclic values by value, and refuse a detected cycle before JCS encoding.",
+   "unit": "?"
+  },
+  {
+   "subject": "depth measurement after conversion",
+   "kind": "undefined validation point",
+   "text": "the one reading of a model,\nan enumeration member, a tuple or a plain value as a JSON value, the one\nmeasure of a JSON text's depth",
+   "question": "Is `json_depth_max` checked on the JSON value produced from a model, enum or tuple, and at what point relative to model traversal and JCS encoding?",
+   "options": [
+    "Measure the converted JSON value before JCS encoding",
+    "Measure only inputs that arrived as JSON text; converted objects receive no depth check",
+    "Measure both the source object traversal and the resulting JSON value"
+   ],
+   "default_guess": "Convert without recursive depth measurement, then measure the resulting JSON value using the same iterative JSON-depth rule before encoding.",
+   "witness": {
+    "initial": "A model contains nested models whose converted JSON value is one level deeper than `json_depth_max`.",
+    "events": [
+     "The caller requests canonical value bytes.",
+     "One implementer applies the depth ceiling to the converted value; another applies it only to incoming JSON texts."
+    ],
+    "outcomes": [
+     "The value is refused.",
+     "Canonical bytes are returned."
+    ],
+    "observer": "The caller and the surface operation that accepted the model"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_bytes and canonical_value_bytes",
+   "kind": "unclear capability split",
+   "text": "canonical_bytes\ncanonical_value_bytes",
+   "question": "What distinct input contract does each capability have: does `canonical_bytes` accept JSON text, parsed JSON values, or both, and is `canonical_value_bytes` solely the model/enum/tuple adapter or a replacement for it?",
+   "options": [
+    "`canonical_bytes` canonicalizes JSON text; `canonical_value_bytes` converts supported Python objects and then canonicalizes",
+    "`canonical_bytes` accepts parsed JSON values; `canonical_value_bytes` adds only model conversion",
+    "Both accept the same inputs and are aliases"
+   ],
+   "default_guess": "Keep `canonical_bytes` for JSON text or an already parsed JSON value as previously defined, and make `canonical_value_bytes` the explicit special-object-to-JSON adapter followed by the same canonicalizer.",
+   "witness": {
+    "initial": "A caller has the Python string `\"1\"`.",
+    "events": [
+     "The caller passes it to `canonical_bytes`.",
+     "One implementer treats it as JSON text; another treats it as the JSON string value."
+    ],
+    "outcomes": [
+     "The result is the bytes for JSON number `1`.",
+     "The result is the bytes for JSON string `\"1\"`."
+    ],
+    "observer": "The caller and any digest derived from the result"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_value_bytes failure contract",
+   "kind": "undefined error contract",
+   "text": "canonical_value_bytes",
+   "question": "What exact failure result is produced for an unsupported object, a non-JCS number, a non-string mapping key, a cycle, or excessive converted depth?",
+   "options": [
+    "Raise one module-specific conversion exception with a reason code",
+    "Reuse the canonical JSON refusal returned by `canonical_bytes`",
+    "Return a result object distinguishing unsupported conversion, invalid JCS and excessive depth"
+   ],
+   "default_guess": "Raise one module-specific refusal carrying a stable reason that distinguishes unsupported type, invalid JSON/JCS value, cycle and excessive depth.",
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_values dependency on models",
+   "kind": "incomplete dependency surface",
+   "text": "`models`, `data_provider`.",
+   "question": "Which exact exported symbols from `models` may `canonical_values` know in order to recognize and walk models, and is the dependency on concrete model classes or on one shared interface?",
+   "options": [
+    "Import every concrete model class that can be canonicalized",
+    "Import one shared model base or serialization interface",
+    "Use structural inspection and have no runtime import from `models`"
+   ],
+   "default_guess": "Define and import one shared model serialization interface; do not make `canonical_values` depend on every concrete model class.",
+   "witness": {
+    "initial": "A new model class is added to `models` after `canonical_values` is implemented.",
+    "events": [
+     "A caller passes an instance of the new class to `canonical_value_bytes`.",
+     "One implementer enumerated concrete model classes; another used a shared interface."
+    ],
+    "outcomes": [
+     "The new model is refused until `canonical_values` is changed.",
+     "The new model is canonicalized without changing `canonical_values`."
+    ],
+    "observer": "The caller and maintainers of the dependency graph"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"model recognition\",\"kind\":\"undefined type boundary\",\"text\":\"the one reading of a model,\\nan enumeration member, a tuple or a plain value as a JSON value\",\"question\":\"What objects count as a model for this conversion, and by what nominal base class, protocol or structural test are they recognized?\",\"options\":[\"Only the kernel model classes declared in `models`\",\"Instances of one shared model base or protocol\",\"Dataclasses or other structurally model-like objects as well\"],\"default_guess\":\"Accept only instances of an explicit shared kernel-model base or protocol.\",\"witness\":{\"initial\":\"A caller has an ordinary dataclass and a kernel model containing the same fields.\",\"events\":[\"The caller passes each object to `canonical_value_bytes`.\",\"One implementer recognizes only kernel models; another recognizes any dataclass as a model.\"],\"outcomes\":[\"The ordinary dataclass is refused.\",\"The ordinary dataclass produces the same canonical bytes as the kernel model.\"],\"observer\":\"The caller and any identity comparison using the result\"}},{\"subject\":\"model field projection\",\"kind\":\"undefined representation\",\"text\":\"how a\\nmodel's fields are walked\",\"question\":\"Which model members become JSON object members: declared fields only or also aliases, computed fields, extras and other public attributes?\",\"options\":[\"Declared model fields under their declared names only\",\"Serialized aliases instead of declared names\",\"The model framework's default dump, including any configured computed or extra fields\"],\"default_guess\":\"Use only declared fields under their declared names.\"},{\"subject\":\"absent and null model fields\",\"kind\":\"undefined presence rule\",\"text\":\"how a\\nmodel's fields are walked\",\"question\":\"Are unset or absent optional fields omitted, emitted as JSON null, or distinguished from fields explicitly set to null?\",\"options\":[\"Omit unset fields but emit explicitly set null fields\",\"Emit every declared field, using null for absent optional fields\",\"Refuse a model containing an unset field\"],\"default_guess\":\"Preserve the distinction: omit unset fields and emit explicitly set null fields.\",\"witness\":{\"initial\":\"Two otherwise equal models exist; one omits optional field `note`, and the other explicitly sets `note` to null.\",\"events\":[\"A caller asks `canonical_value_bytes` for both.\",\"One implementer omits unset fields; another emits every declared field as null when absent.\"],\"outcomes\":[\"The models have different canonical bytes.\",\"The models have identical canonical bytes.\"],\"observer\":\"Any caller comparing values or deriving a digest\"}},{\"subject\":\"enumeration member representation\",\"kind\":\"undefined representation\",\"text\":\"an enumeration member\",\"question\":\"Does an enumeration member become its member name, its underlying value, or another tagged JSON representation, and what happens when its underlying value is not itself representable?\",\"options\":[\"Encode the member's underlying value recursively\",\"Encode the member name as a JSON string\",\"Encode an object containing the enumeration type and member name\"],\"default_guess\":\"Encode the member's underlying value recursively.\",\"witness\":{\"initial\":\"An enumeration has member `OPEN` with underlying value `open`.\",\"events\":[\"A caller canonicalizes the member.\",\"One implementer serializes `OPEN`; another serializes `open`.\"],\"outcomes\":[\"The canonical bytes are `\\\"OPEN\\\"`.\",\"The canonical bytes are `\\\"open\\\"`.\"],\"observer\":\"Stored-value and content-identity consumers\"}},{\"subject\":\"tuple representation\",\"kind\":\"undefined representation\",\"text\":\"a tuple\",\"question\":\"How is a tuple represented as JSON, including empty and nested tuples, named tuples, and tuples containing non-JSON objects?\",\"options\":[\"Encode every tuple recursively as a JSON array\",\"Treat named tuples as models and ordinary tuples as arrays\",\"Accept only tuples whose elements are already plain JSON values\"],\"default_guess\":\"Encode an ordinary tuple recursively as a JSON array, but classify a recognized model before applying the tuple rule.\",\"witness\":{\"initial\":\"A named tuple `Point(x=1,y=2)` is supplied.\",\"events\":[\"A caller requests canonical value bytes.\",\"One implementer applies the tuple rule; another applies the model rule.\"],\"outcomes\":[\"The bytes represent `[1,2]`.\",\"The bytes represent `{\\\"x\\\":1,\\\"y\\\":2}`.\"],\"observer\":\"The caller and every digest derived from the bytes\"}},{\"subject\":\"plain value domain\",\"kind\":\"undefined value domain\",\"text\":\"a plain value\",\"question\":\"Which Python values are plain values, especially mappings with non-string keys, sets, bytes, Decimal values, arbitrary objects and integer or float subclasses?\",\"options\":[\"Only values already in the JSON data model\",\"A documented extension set converted into JSON values\",\"Any object accepted by the selected JSON library\"],\"default_guess\":\"Accept only null, booleans, JCS-compatible integers and floats, strings, lists, and string-keyed mappings, recursively.\"},{\"subject\":\"conversion precedence\",\"kind\":\"overlapping categories\",\"text\":\"a model,\\nan enumeration member, a tuple or a plain value\",\"question\":\"When an object belongs to more than one category, which conversion rule wins—for example a string-valued enum, an integer-valued enum, a named tuple, or a model implementing a mapping interface?\",\"options\":[\"model, then enum, then tuple, then plain value\",\"enum, then model, then tuple, then plain value\",\"Use ordinary Python subtype behavior and let plain scalar or container handling win\"],\"default_guess\":\"Apply model first, then enum, then tuple, then plain JSON value.\",\"witness\":{\"initial\":\"A `str`-valued enumeration member has name `OPEN` and value `open`.\",\"events\":[\"The caller canonicalizes the member.\",\"One implementer tests for strings before enums; another tests for enums first and encodes enum names.\"],\"outcomes\":[\"The result is `\\\"open\\\"`.\",\"The result is `\\\"OPEN\\\"`.\"],\"observer\":\"The caller and identity consumers\"}},{\"subject\":\"recursive conversion and cycles\",\"kind\":\"undefined traversal rule\",\"text\":\"the one reading of a model,\\nan enumeration member, a tuple or a plain value as a JSON value\",\"question\":\"Must conversion recurse through nested models, enums and tuples, how are shared references treated, and what refusal results from a reference cycle?\",\"options\":[\"Recursively convert every nested supported value and refuse cycles\",\"Convert only the top-level special object and require its members already to be JSON values\",\"Use the model framework's serializer and inherit its recursion and cycle behavior\"],\"default_guess\":\"Convert recursively, preserve repeated acyclic values by value, and refuse a detected cycle before JCS encoding.\"},{\"subject\":\"depth measurement after conversion\",\"kind\":\"undefined validation point\",\"text\":\"the one reading of a model,\\nan enumeration member, a tuple or a plain value as a JSON value, the one\\nmeasure of a JSON text's depth\",\"question\":\"Is `json_depth_max` checked on the JSON value produced from a model, enum or tuple, and at what point relative to model traversal and JCS encoding?\",\"options\":[\"Measure the converted JSON value before JCS encoding\",\"Measure only inputs that arrived as JSON text; converted objects receive no depth check\",\"Measure both the source object traversal and the resulting JSON value\"],\"default_guess\":\"Convert without recursive depth measurement, then measure the resulting JSON value using the same iterative JSON-depth rule before encoding.\",\"witness\":{\"initial\":\"A model contains nested models whose converted JSON value is one level deeper than `json_depth_max`.\",\"events\":[\"The caller requests canonical value bytes.\",\"One implementer applies the depth ceiling to the converted value; another applies it only to incoming JSON texts.\"],\"outcomes\":[\"The value is refused.\",\"Canonical bytes are returned.\"],\"observer\":\"The caller and the surface operation that accepted the model\"}},{\"subject\":\"canonical_bytes and canonical_value_bytes\",\"kind\":\"unclear capability split\",\"text\":\"canonical_bytes\\ncanonical_value_bytes\",\"question\":\"What distinct input contract does each capability have: does `canonical_bytes` accept JSON text, parsed JSON values, or both, and is `canonical_value_bytes` solely the model/enum/tuple adapter or a replacement for it?\",\"options\":[\"`canonical_bytes` canonicalizes JSON text; `canonical_value_bytes` converts supported Python objects and then canonicalizes\",\"`canonical_bytes` accepts parsed JSON values; `canonical_value_bytes` adds only model conversion\",\"Both accept the same inputs and are aliases\"],\"default_guess\":\"Keep `canonical_bytes` for JSON text or an already parsed JSON value as previously defined, and make `canonical_value_bytes` the explicit special-object-to-JSON adapter followed by the same canonicalizer.\",\"witness\":{\"initial\":\"A caller has the Python string `\\\"1\\\"`.\",\"events\":[\"The caller passes it to `canonical_bytes`.\",\"One implementer treats it as JSON text; another treats it as the JSON string value.\"],\"outcomes\":[\"The result is the bytes for JSON number `1`.\",\"The result is the bytes for JSON string `\\\"1\\\"`.\"],\"observer\":\"The caller and any digest derived from the result\"}},{\"subject\":\"canonical_value_bytes failure contract\",\"kind\":\"undefined error contract\",\"text\":\"canonical_value_bytes\",\"question\":\"What exact failure result is produced for an unsupported object, a non-JCS number, a non-string mapping key, a cycle, or excessive converted depth?\",\"options\":[\"Raise one module-specific conversion exception with a reason code\",\"Reuse the canonical JSON refusal returned by `canonical_bytes`\",\"Return a result object distinguishing unsupported conversion, invalid JCS and excessive depth\"],\"default_guess\":\"Raise one module-specific refusal carrying a stable reason that distinguishes unsupported type, invalid JSON/JCS value, cycle and excessive depth.\"},{\"subject\":\"canonical_values dependency on models\",\"kind\":\"incomplete dependency surface\",\"text\":\"`models`, `data_provider`.\",\"question\":\"Which exact exported symbols from `models` may `canonical_values` know in order to recognize and walk models, and is the dependency on concrete model classes or on one shared interface?\",\"options\":[\"Import every concrete model class that can be canonicalized\",\"Import one shared model base or serialization interface\",\"Use structural inspection and have no runtime import from `models`\"],\"default_guess\":\"Define and import one shared model serialization interface; do not make `canonical_values` depend on every concrete model class.\",\"witness\":{\"initial\":\"A new model class is added to `models` after `canonical_values` is implemented.\",\"events\":[\"A caller passes an instance of the new class to `canonical_value_bytes`.\",\"One implementer enumerated concrete model classes; another used a shared interface.\"],\"outcomes\":[\"The new model is refused until `canonical_values` is changed.\",\"The new model is canonicalized without changing `canonical_values`.\"],\"observer\":\"The caller and maintainers of the dependency graph\"}}]}",
+ "set_aside": []
+}

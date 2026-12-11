@@ -1,0 +1,213 @@
+{
+ "open_points": [
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow`",
+   "kind": "body encoding contradiction",
+   "text": "\"the request's description and body written with `capability:canonical_values.canonical_value_bytes`\" conflicts with A09 rule 2's requirement that a request with a `file` input use a `multipart/form-data` body",
+   "question": "For a request with file inputs, does `canonical_value_bytes` encode only the JSON-valued parts and request description, or is it supposed to encode the complete wire body despite A09 requiring multipart framing?",
+   "options": [
+    "Use A09 multipart framing; apply `canonical_value_bytes` only to the description and each JSON value part",
+    "Pass the complete body through `canonical_value_bytes`, requiring a JSON representation for files and multipart framing",
+    "Refuse file-bearing requests because their body is not a JSON value"
+   ],
+   "default_guess": "Use A09 multipart framing and remove \"body\" from this new requirement except for a non-multipart JSON body.",
+   "witness": {
+    "initial": "A read-only flow has an upstream operation that spooled a file and a POST read operation whose binding has that file input.",
+    "events": [
+     "module:runs reaches the POST read operation",
+     "module:service_invoker prepares its request"
+    ],
+    "outcomes": [
+     "A09 produces and sends a multipart/form-data body containing the file bytes",
+     "The changed passage sends a canonical JSON body or refuses because the multipart body and file bytes are not JSON values"
+    ],
+    "observer": "The target service, and the run caller if preparation is refused"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_effect_with_approval`",
+   "kind": "unsupported operation input",
+   "text": "\"`capability:canonical_values.content_identity` of the bytes `capability:canonical_values.canonical_value_bytes` gives\"",
+   "question": "Does `content_identity` accept already-canonical bytes and hash them directly, or does it accept only a model or JSON value and perform canonicalization itself?",
+   "options": [
+    "Hash the returned canonical bytes directly",
+    "Pass the description, not its bytes, to `content_identity`",
+    "Add a separately named raw-byte SHA-256 capability"
+   ],
+   "default_guess": "Hash the returned canonical bytes directly, through a capability whose contract explicitly accepts canonical bytes.",
+   "witness": {
+    "initial": "An effectful operation is reached with a request description containing only representable JSON facts.",
+    "events": [
+     "module:service_invoker builds the description",
+     "canonical_value_bytes returns its canonical JSON bytes",
+     "service_invoker computes request_digest"
+    ],
+    "outcomes": [
+     "content_identity accepts the bytes and returns their SHA-256 digest",
+     "content_identity treats its input as a value to canonicalize and refuses because bytes are not a JCS value"
+    ],
+    "observer": "The owner, who either receives an approval request or sees the operation fail before approval"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:capture_failure_and_repair_slot`",
+   "kind": "token representation",
+   "text": "\"the continuation token written by `module:store` with `capability:canonical_values.canonical_value_bytes`\"",
+   "question": "What JSON value is passed to `canonical_value_bytes`, and how are the resulting bytes represented in the repair-view response and accepted on the next request?",
+   "options": [
+    "Canonicalize the numeric store position and return its UTF-8 text",
+    "Canonicalize a JSON string containing the position",
+    "Canonicalize a structured token envelope",
+    "Encode the canonical bytes as base64url"
+   ],
+   "default_guess": "Canonicalize a structured token containing the record type and numeric store position, then base64url-encode the bytes for the surface.",
+   "witness": {
+    "initial": "A repair view has more matching NodeExecutions than fit on one page, and the first page ends at store position 42.",
+    "events": [
+     "module:store pages the records",
+     "module:store calls canonical_value_bytes for the continuation token",
+     "The agent submits the returned token for page two"
+    ],
+    "outcomes": [
+     "The response token is `42` and page two accepts a numeric position",
+     "The response token is `\"42\"`, an envelope, or base64 text and page two expects that different representation"
+    ],
+    "observer": "The repairing agent"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:label_and_list_targets`",
+   "kind": "token representation",
+   "text": "\"`module:canonical_values` writes the page's continuation token (`capability:canonical_values.canonical_value_bytes`, called by the owners' page)\"",
+   "question": "What value do `page_flows` and `page_slots` give to `canonical_value_bytes`, and how do canonical bytes become the continuation-token field consumed by the next list request?",
+   "options": [
+    "Canonicalize only the numeric creation position",
+    "Canonicalize a token containing target kind and creation position",
+    "Return canonical bytes directly",
+    "Encode canonical bytes as base64url text"
+   ],
+   "default_guess": "Canonicalize a token containing the listed target kind and creation position, then base64url-encode it for the surface.",
+   "witness": {
+    "initial": "More labelled flows match than fit on one page, whose last flow has creation position 42.",
+    "events": [
+     "module:catalogue selects the matching targets",
+     "module:flows pages them and requests a continuation token",
+     "The caller uses that token for the next page"
+    ],
+    "outcomes": [
+     "The caller receives and resubmits the canonical JSON number `42`",
+     "The caller receives and resubmits an encoded typed token such as a flow-kind envelope"
+    ],
+    "observer": "The owner or agent listing flows"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: agreement of the earlier states' texts with this state",
+   "kind": "model encoding",
+   "text": "\"the one reading of a model ... as a JSON value\"",
+   "question": "What is the exact JSON value of a model: which fields are included, how absent optional fields are represented, whether field declaration order matters, and whether a model or type discriminator is included?",
+   "options": [
+    "An object of every field name to its recursively converted value, including explicit nulls",
+    "An object containing only present fields",
+    "A tagged object containing model type and fields"
+   ],
+   "default_guess": "Use an untagged object keyed by declared field names, omit absent optional fields, retain explicit null values, and rely on JCS to order keys.",
+   "witness": {
+    "initial": "Two kernels build the same request-description model with one absent optional field.",
+    "events": [
+     "Each calls canonical_value_bytes on the model",
+     "Each computes request_digest from the result"
+    ],
+    "outcomes": [
+     "The absent field is omitted and one request digest is produced",
+     "The absent field is encoded as null or a model tag is included, producing another request digest"
+    ],
+    "observer": "The owner when an existing approval matches in one implementation but a new approval is requested in the other"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: agreement of the earlier states' texts with this state",
+   "kind": "enum encoding",
+   "text": "\"the one reading of ... an enumeration member ... as a JSON value\"",
+   "question": "Is an enumeration member represented by its declared wire value, its source-language member name, its ordinal, or a tagged object?",
+   "options": [
+    "The declared textual value, such as `draft-write`",
+    "The source-language member name, such as `DRAFT_WRITE`",
+    "A numeric ordinal",
+    "A tagged object containing enum type and member"
+   ],
+   "default_guess": "Use the declared textual value used by the design models and surface.",
+   "witness": {
+    "initial": "A request description contains the effect-class enumeration member whose declared value is `draft-write` and whose implementation name is `DRAFT_WRITE`.",
+    "events": [
+     "canonical_value_bytes serializes the description",
+     "The request digest is computed"
+    ],
+    "outcomes": [
+     "The description contains `\"draft-write\"`",
+     "The description contains `\"DRAFT_WRITE\"` or an ordinal, yielding a different digest"
+    ],
+    "observer": "The owner approving the request"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: agreement of the earlier states' texts with this state",
+   "kind": "tuple encoding",
+   "text": "\"the one reading of ... a tuple ... as a JSON value\"",
+   "question": "How is a tuple represented, including whether tuple type, field names, or positional order are encoded?",
+   "options": [
+    "A JSON array in tuple order",
+    "A JSON object keyed by field or position",
+    "A tagged object distinguishing tuples from lists"
+   ],
+   "default_guess": "Use a JSON array in tuple order with no tuple tag.",
+   "witness": {
+    "initial": "A canonicalized internal value contains the tuple `(service_id, operation_name)`.",
+    "events": [
+     "canonical_value_bytes converts the tuple",
+     "The resulting bytes are hashed or returned as a token component"
+    ],
+    "outcomes": [
+     "The tuple becomes `[\"billing\",\"create\"]`",
+     "The tuple becomes an object or tagged value and produces different canonical bytes"
+    ],
+    "observer": "The caller comparing the resulting identity or continuation token"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "context: agreement of the earlier states' texts with this state",
+   "kind": "plain-value domain",
+   "text": "\"the one reading of ... a plain value as a JSON value\"",
+   "question": "Which runtime values count as a \"plain value\", especially whether bytes, decimal values, sets, and other non-JSON-native values are refused or converted?",
+   "options": [
+    "Accept only null, boolean, JCS-representable number, string, list and string-keyed object",
+    "Convert bytes and other common runtime values by fixed tagged encodings",
+    "Accept any value for which the implementation can invent a JSON conversion"
+   ],
+   "default_guess": "Accept only recursively JSON-native, JCS-representable values and refuse every other runtime type.",
+   "witness": {
+    "initial": "The changed effect flow passes canonical JSON bytes to a capability described in terms of values.",
+    "events": [
+     "The implementation decides whether those bytes are a plain value",
+     "It attempts canonical processing"
+    ],
+    "outcomes": [
+     "Bytes are refused as outside the plain-value domain",
+     "Bytes are converted to a string, integer array or tagged object and processing continues with different bytes"
+    ],
+    "observer": "The owner waiting for approval, and the run caller"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"40_flows.md:`flow:run_read_only_flow`\",\"kind\":\"body encoding contradiction\",\"text\":\"\\\"the request's description and body written with `capability:canonical_values.canonical_value_bytes`\\\" conflicts with A09 rule 2's requirement that a request with a `file` input use a `multipart/form-data` body\",\"question\":\"For a request with file inputs, does `canonical_value_bytes` encode only the JSON-valued parts and request description, or is it supposed to encode the complete wire body despite A09 requiring multipart framing?\",\"options\":[\"Use A09 multipart framing; apply `canonical_value_bytes` only to the description and each JSON value part\",\"Pass the complete body through `canonical_value_bytes`, requiring a JSON representation for files and multipart framing\",\"Refuse file-bearing requests because their body is not a JSON value\"],\"default_guess\":\"Use A09 multipart framing and remove \\\"body\\\" from this new requirement except for a non-multipart JSON body.\",\"witness\":{\"initial\":\"A read-only flow has an upstream operation that spooled a file and a POST read operation whose binding has that file input.\",\"events\":[\"module:runs reaches the POST read operation\",\"module:service_invoker prepares its request\"],\"outcomes\":[\"A09 produces and sends a multipart/form-data body containing the file bytes\",\"The changed passage sends a canonical JSON body or refuses because the multipart body and file bytes are not JSON values\"],\"observer\":\"The target service, and the run caller if preparation is refused\"}},{\"subject\":\"40_flows.md:`flow:run_effect_with_approval`\",\"kind\":\"unsupported operation input\",\"text\":\"\\\"`capability:canonical_values.content_identity` of the bytes `capability:canonical_values.canonical_value_bytes` gives\\\"\",\"question\":\"Does `content_identity` accept already-canonical bytes and hash them directly, or does it accept only a model or JSON value and perform canonicalization itself?\",\"options\":[\"Hash the returned canonical bytes directly\",\"Pass the description, not its bytes, to `content_identity`\",\"Add a separately named raw-byte SHA-256 capability\"],\"default_guess\":\"Hash the returned canonical bytes directly, through a capability whose contract explicitly accepts canonical bytes.\",\"witness\":{\"initial\":\"An effectful operation is reached with a request description containing only representable JSON facts.\",\"events\":[\"module:service_invoker builds the description\",\"canonical_value_bytes returns its canonical JSON bytes\",\"service_invoker computes request_digest\"],\"outcomes\":[\"content_identity accepts the bytes and returns their SHA-256 digest\",\"content_identity treats its input as a value to canonicalize and refuses because bytes are not a JCS value\"],\"observer\":\"The owner, who either receives an approval request or sees the operation fail before approval\"}},{\"subject\":\"40_flows.md:`flow:capture_failure_and_repair_slot`\",\"kind\":\"token representation\",\"text\":\"\\\"the continuation token written by `module:store` with `capability:canonical_values.canonical_value_bytes`\\\"\",\"question\":\"What JSON value is passed to `canonical_value_bytes`, and how are the resulting bytes represented in the repair-view response and accepted on the next request?\",\"options\":[\"Canonicalize the numeric store position and return its UTF-8 text\",\"Canonicalize a JSON string containing the position\",\"Canonicalize a structured token envelope\",\"Encode the canonical bytes as base64url\"],\"default_guess\":\"Canonicalize a structured token containing the record type and numeric store position, then base64url-encode the bytes for the surface.\",\"witness\":{\"initial\":\"A repair view has more matching NodeExecutions than fit on one page, and the first page ends at store position 42.\",\"events\":[\"module:store pages the records\",\"module:store calls canonical_value_bytes for the continuation token\",\"The agent submits the returned token for page two\"],\"outcomes\":[\"The response token is `42` and page two accepts a numeric position\",\"The response token is `\\\"42\\\"`, an envelope, or base64 text and page two expects that different representation\"],\"observer\":\"The repairing agent\"}},{\"subject\":\"40_flows.md:`flow:label_and_list_targets`\",\"kind\":\"token representation\",\"text\":\"\\\"`module:canonical_values` writes the page's continuation token (`capability:canonical_values.canonical_value_bytes`, called by the owners' page)\\\"\",\"question\":\"What value do `page_flows` and `page_slots` give to `canonical_value_bytes`, and how do canonical bytes become the continuation-token field consumed by the next list request?\",\"options\":[\"Canonicalize only the numeric creation position\",\"Canonicalize a token containing target kind and creation position\",\"Return canonical bytes directly\",\"Encode canonical bytes as base64url text\"],\"default_guess\":\"Canonicalize a token containing the listed target kind and creation position, then base64url-encode it for the surface.\",\"witness\":{\"initial\":\"More labelled flows match than fit on one page, whose last flow has creation position 42.\",\"events\":[\"module:catalogue selects the matching targets\",\"module:flows pages them and requests a continuation token\",\"The caller uses that token for the next page\"],\"outcomes\":[\"The caller receives and resubmits the canonical JSON number `42`\",\"The caller receives and resubmits an encoded typed token such as a flow-kind envelope\"],\"observer\":\"The owner or agent listing flows\"}},{\"subject\":\"context: agreement of the earlier states' texts with this state\",\"kind\":\"model encoding\",\"text\":\"\\\"the one reading of a model ... as a JSON value\\\"\",\"question\":\"What is the exact JSON value of a model: which fields are included, how absent optional fields are represented, whether field declaration order matters, and whether a model or type discriminator is included?\",\"options\":[\"An object of every field name to its recursively converted value, including explicit nulls\",\"An object containing only present fields\",\"A tagged object containing model type and fields\"],\"default_guess\":\"Use an untagged object keyed by declared field names, omit absent optional fields, retain explicit null values, and rely on JCS to order keys.\",\"witness\":{\"initial\":\"Two kernels build the same request-description model with one absent optional field.\",\"events\":[\"Each calls canonical_value_bytes on the model\",\"Each computes request_digest from the result\"],\"outcomes\":[\"The absent field is omitted and one request digest is produced\",\"The absent field is encoded as null or a model tag is included, producing another request digest\"],\"observer\":\"The owner when an existing approval matches in one implementation but a new approval is requested in the other\"}},{\"subject\":\"context: agreement of the earlier states' texts with this state\",\"kind\":\"enum encoding\",\"text\":\"\\\"the one reading of ... an enumeration member ... as a JSON value\\\"\",\"question\":\"Is an enumeration member represented by its declared wire value, its source-language member name, its ordinal, or a tagged object?\",\"options\":[\"The declared textual value, such as `draft-write`\",\"The source-language member name, such as `DRAFT_WRITE`\",\"A numeric ordinal\",\"A tagged object containing enum type and member\"],\"default_guess\":\"Use the declared textual value used by the design models and surface.\",\"witness\":{\"initial\":\"A request description contains the effect-class enumeration member whose declared value is `draft-write` and whose implementation name is `DRAFT_WRITE`.\",\"events\":[\"canonical_value_bytes serializes the description\",\"The request digest is computed\"],\"outcomes\":[\"The description contains `\\\"draft-write\\\"`\",\"The description contains `\\\"DRAFT_WRITE\\\"` or an ordinal, yielding a different digest\"],\"observer\":\"The owner approving the request\"}},{\"subject\":\"context: agreement of the earlier states' texts with this state\",\"kind\":\"tuple encoding\",\"text\":\"\\\"the one reading of ... a tuple ... as a JSON value\\\"\",\"question\":\"How is a tuple represented, including whether tuple type, field names, or positional order are encoded?\",\"options\":[\"A JSON array in tuple order\",\"A JSON object keyed by field or position\",\"A tagged object distinguishing tuples from lists\"],\"default_guess\":\"Use a JSON array in tuple order with no tuple tag.\",\"witness\":{\"initial\":\"A canonicalized internal value contains the tuple `(service_id, operation_name)`.\",\"events\":[\"canonical_value_bytes converts the tuple\",\"The resulting bytes are hashed or returned as a token component\"],\"outcomes\":[\"The tuple becomes `[\\\"billing\\\",\\\"create\\\"]`\",\"The tuple becomes an object or tagged value and produces different canonical bytes\"],\"observer\":\"The caller comparing the resulting identity or continuation token\"}},{\"subject\":\"context: agreement of the earlier states' texts with this state\",\"kind\":\"plain-value domain\",\"text\":\"\\\"the one reading of ... a plain value as a JSON value\\\"\",\"question\":\"Which runtime values count as a \\\"plain value\\\", especially whether bytes, decimal values, sets, and other non-JSON-native values are refused or converted?\",\"options\":[\"Accept only null, boolean, JCS-representable number, string, list and string-keyed object\",\"Convert bytes and other common runtime values by fixed tagged encodings\",\"Accept any value for which the implementation can invent a JSON conversion\"],\"default_guess\":\"Accept only recursively JSON-native, JCS-representable values and refuse every other runtime type.\",\"witness\":{\"initial\":\"The changed effect flow passes canonical JSON bytes to a capability described in terms of values.\",\"events\":[\"The implementation decides whether those bytes are a plain value\",\"It attempts canonical processing\"],\"outcomes\":[\"Bytes are refused as outside the plain-value domain\",\"Bytes are converted to a string, integer array or tagged object and processing continues with different bytes\"],\"observer\":\"The owner waiting for approval, and the run caller\"}}]}",
+ "set_aside": []
+}

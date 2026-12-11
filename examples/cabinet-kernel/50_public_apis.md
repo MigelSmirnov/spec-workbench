@@ -873,6 +873,51 @@ rule 1).
 
 Pure; touches no record.
 
+## `public_op:canonical_values.canonical_value_bytes`
+
+### Owner
+
+`module:canonical_values`. Encode a model, an enumeration member, a tuple or a
+plain value as RFC 8785 canonical JSON bytes, or refuse a value JCS cannot
+represent.
+
+### Callers
+
+`module:service_invoker`, `module:store`.
+
+### Inputs
+
+One value: a model the kernel declares, an enumeration member, a tuple, a
+mapping keyed by text, bytes holding the UTF-8 text of one JSON value (a
+value's canonical JSON as the kernel carries it), text, an integer, a number,
+a boolean or None, nested in any of these.
+
+### Outputs
+
+The canonical JSON bytes of the JSON value it reads as: a model an object of
+its declared fields under their declared names, an enumeration member its
+value, a tuple an array, None null.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+One reading of a kernel value as JSON (A01 rule 1): a request description, a
+request body and a page filter are written by the rule the identities of
+content records are written by, so no module reads a model's fields by its own
+means.
+
+### Errors
+
+`NonCanonicalValueError` for a value JCS cannot represent or that is none of
+the inputs above, as `canonical_bytes` refuses it.
+
+### State impact
+
+Pure; touches no record.
+
 ## `public_op:canonical_values.json_depth`
 
 ### Owner

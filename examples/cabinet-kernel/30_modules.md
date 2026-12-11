@@ -535,8 +535,9 @@ STORE_EXCHANGE_AREA_DIRECTORY
 
 ### Owns
 
-A01 rules 1 and 4: canonical JSON (RFC 8785), the one measure of a JSON text's
-depth (A20 rule 1), and the SHA-256 identities of
+A01 rules 1 and 4: canonical JSON (RFC 8785), the one reading of a model,
+an enumeration member, a tuple or a plain value as a JSON value, the one
+measure of a JSON text's depth (A20 rule 1), and the SHA-256 identities of
 content records and values computed from it, with order-free lists sorted as
 A01 rule 1 says. The one stored schema of a JSON array whose elements share a
 schema (M21), written as canonical JSON so that "the same schema" compares
@@ -560,13 +561,14 @@ node, a run or a request — the caller decides that.
 
 ### Hides
 
-JCS number and string encoding, refusal of values JCS cannot represent, the
-sorting keys of each content record, the schema subset interpreter.
+JCS number and string encoding, refusal of values JCS cannot represent, how a
+model's fields are walked, the sorting keys of each content record, the schema subset interpreter.
 
 ### Candidate public capabilities
 
 ```text
 canonical_bytes
+canonical_value_bytes
 json_depth
 array_schema
 content_identity

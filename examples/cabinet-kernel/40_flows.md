@@ -505,7 +505,13 @@ records are the trace and the rest state.
    instance, resolves the credential through
    `capability:installation.resolve_service_credential` and places the inputs,
    JSON values as `capability:canonical_values.canonical_bytes`, naming the
-   first failure. A failure concludes `operation_failed` with nothing sent.
+   first failure. The request's description is written with
+   `capability:canonical_values.canonical_value_bytes`; a body without a file
+   input is the `capability:canonical_values.canonical_value_bytes` of the
+   mapping from the name of each input not used in the path to the port's
+   canonical JSON; a body with a file
+   input is the multipart body of A09 rule 2, whose value parts carry the
+   ports' canonical JSON. A failure concludes `operation_failed` with nothing sent.
    Otherwise `capability:service_invoker.send_prepared_request` sends once,
    within the transport deadline set from a
    `capability:clock.monotonic_ns` reading — no redirect, proxy or retry — and names the outcome from the `read` column of
@@ -621,7 +627,8 @@ call; the run's status and WaitingPoints M20 written by `module:runs`.
    `capability:bindings.check_binding_current`, then
    `capability:service_invoker.prepare_request`, which also returns the
    request's description and its `request_digest`
-   (`capability:canonical_values.content_identity` of A10 rule 7's
+   (`capability:canonical_values.content_identity` of the bytes
+   `capability:canonical_values.canonical_value_bytes` gives for A10 rule 7's
    description). As in `flow:run_read_only_flow` step 3, the operation is read
    at `capability:installation.manifest_source` for the instance
    `capability:installation.selected_instance_name` names, the credential
@@ -869,7 +876,8 @@ page of NodeExecutions cross into `module:surface`.
    implementations from `capability:functions.read_slot` and pages, through
    `capability:store.page_records`, the NodeExecutions whose executed
    implementation is in that set, newest first, at most `page_size_max`
-   (A15 rule 6); it masks under A07.
+   (A15 rule 6), the continuation token written by `module:store` with
+   `capability:canonical_values.canonical_value_bytes`; it masks under A07.
 3. **Repair.** The agent submits a new implementation through
    `capability:functions.submit_implementation`; admission runs over the grown
    corpus and activates it when admitted (`flow:author_and_admit_function`
@@ -1132,7 +1140,9 @@ slot; the owner or any agent lists flows or slots by a label.
 `capability:installation.current_token_list` and the actor (A16 rules 1–3)
 and the page size and continuation token (A16 rule 6). `module:catalogue` owns labels and
 the listing (A25). `module:flows` and `module:functions` own the listed
-targets, page them and answer their facts; `module:clock` stamps a LabelSet.
+targets, page them and answer their facts; `module:clock` stamps a LabelSet;
+`module:canonical_values` writes the page's continuation token
+(`capability:canonical_values.canonical_value_bytes`, called by the owners' page).
 
 `module:installation` gives the token list.
 

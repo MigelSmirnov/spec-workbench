@@ -1,0 +1,175 @@
+{
+ "open_points": [
+  {
+   "subject": "canonical_bytes and canonical_value_bytes",
+   "kind": "capability_boundary",
+   "text": "canonical JSON (RFC 8785), the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value",
+   "question": "Which inputs belong to `canonical_bytes` and which to `canonical_value_bytes`, especially when the input is a string that may be either JSON text or a string value?",
+   "options": [
+    "`canonical_bytes` parses JSON text, while `canonical_value_bytes` converts an in-memory value and then emits JCS bytes",
+    "Both accept in-memory JSON values, with `canonical_value_bytes` adding model, enum and tuple conversion",
+    "One function replaces the other and callers should use only the broader function"
+   ],
+   "default_guess": "Keep `canonical_bytes` for JSON text and make `canonical_value_bytes` accept in-memory values, models, enum members and tuples.",
+   "witness": {
+    "initial": "A caller holds the Python string \"1\".",
+    "events": [
+     "A kernel module asks for canonical bytes without an explicit text-versus-value contract."
+    ],
+    "outcomes": [
+     "Treating the argument as JSON text produces the bytes for the number 1.",
+     "Treating the argument as a Python string value produces the bytes for the JSON string \"1\"."
+    ],
+    "observer": "Any identity, digest comparison or persisted canonical value derived by the caller."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "model-to-JSON projection",
+   "kind": "undefined_projection",
+   "text": "the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value",
+   "question": "For a model, which fields are included and under which names, and are absent, unset, defaulted, derived, private and null-valued fields omitted or represented?",
+   "options": [
+    "Serialize exactly the model's declared stored fields, omitting fields that are absent",
+    "Serialize every declared field and represent absent optional fields as null",
+    "Use the model framework's default dump rules, including its alias and exclusion behavior"
+   ],
+   "default_guess": "Serialize only the declared data fields that are present, under their specification field names; exclude derived and private fields and preserve explicit nulls.",
+   "witness": {
+    "initial": "A model has an optional field that is absent rather than explicitly null.",
+    "events": [
+     "The kernel passes the model to `canonical_value_bytes`.",
+     "One implementation omits the absent field; another emits it with a null value."
+    ],
+    "outcomes": [
+     "The canonical JSON is `{}`.",
+     "The canonical JSON is `{\"field\":null}`."
+    ],
+    "observer": "A caller comparing canonical bytes or a digest computed from them."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "enumeration-member projection",
+   "kind": "undefined_enum_encoding",
+   "text": "an enumeration member",
+   "question": "Is an enumeration member represented by its declared JSON value, its member name, or another tagged representation, and what happens when its underlying value is not itself a supported JSON value?",
+   "options": [
+    "Encode the member's underlying value recursively",
+    "Encode the member's symbolic name as a string",
+    "Encode an object containing both the enum type and member name"
+   ],
+   "default_guess": "Encode the member's underlying value recursively and refuse it if that value cannot be represented under the canonical-value rules.",
+   "witness": {
+    "initial": "The disclosure enum has a member named `PERSONAL_DATA` whose value is `personal_data`.",
+    "events": [
+     "A model containing that member is passed to `canonical_value_bytes`."
+    ],
+    "outcomes": [
+     "One implementation emits `\"personal_data\"`.",
+     "Another emits `\"PERSONAL_DATA\"`."
+    ],
+    "observer": "Code comparing model bytes and any identity derived from those bytes."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "tuple projection and dispatch precedence",
+   "kind": "undefined_tuple_encoding",
+   "text": "a model, an enumeration member, a tuple or a plain value",
+   "question": "How is a tuple represented as JSON, and which rule wins for objects that satisfy more than one category, such as a named tuple or a tuple-valued enum member?",
+   "options": [
+    "Treat every tuple, including named tuples, as a JSON array",
+    "Treat named tuples as models/objects and ordinary tuples as arrays",
+    "Accept only ordinary tuples and refuse tuple subclasses"
+   ],
+   "default_guess": "Apply enum conversion first, model conversion second, and otherwise encode tuples recursively as JSON arrays.",
+   "witness": {
+    "initial": "A named tuple `Point(x=1,y=2)` is supplied.",
+    "events": [
+     "The canonical-value converter classifies and converts it."
+    ],
+    "outcomes": [
+     "Treating it as a tuple produces `[1,2]`.",
+     "Treating it as a model produces `{\"x\":1,\"y\":2}`."
+    ],
+    "observer": "The caller receiving canonical bytes."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "plain-value domain",
+   "kind": "undefined_type_domain",
+   "text": "a plain value as a JSON value",
+   "question": "Which runtime types count as a plain value, and must non-JSON-native scalar or collection types such as Decimal, bytes, sets, dates, non-string-key mappings and arbitrary objects be converted or refused?",
+   "options": [
+    "Only accept the native JSON domain: null, boolean, string, allowed numbers, arrays and string-keyed objects",
+    "Also convert selected scalar types such as Decimal and dates by fixed rules",
+    "Accept any object supported by the implementation's JSON encoder"
+   ],
+   "default_guess": "Limit plain values to the native JSON domain and refuse every other runtime type unless it is covered explicitly by the model, enum or tuple rules.",
+   "witness": {
+    "initial": "A caller supplies `Decimal(\"1.0\")`.",
+    "events": [
+     "The value is passed to `canonical_value_bytes`."
+    ],
+    "outcomes": [
+     "One implementation converts it to the JSON number `1`.",
+     "Another refuses it because Decimal is not a JSON-native value."
+    ],
+    "observer": "The caller and any operation whose acceptance or identity depends on the result."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "content_identity use of canonical model values",
+   "kind": "identity_projection_boundary",
+   "text": "the SHA-256 identities of content records and values computed from it",
+   "question": "Does `content_identity` hash a whole model's canonical-value projection, or must it first select exactly the identity facts named for that record and only then canonicalize them?",
+   "options": [
+    "Hash only the record-specific identity facts and apply that record's order-free-list sorting rules",
+    "Hash the complete model produced by the generic model walker",
+    "Allow each record caller to choose whether metadata fields are included"
+   ],
+   "default_guess": "Require `content_identity` to select the exact identity facts named by the model and A01 before invoking canonical-value encoding; never hash the whole persistence model implicitly.",
+   "witness": {
+    "initial": "An equal contract-version request is made later with the same slot, ports and resource bounds but at a later time.",
+    "events": [
+     "The kernel computes the proposed `contract_version_id`.",
+     "A whole-model implementation includes issuance metadata; an identity-facts implementation excludes it as M03 requires."
+    ],
+    "outcomes": [
+     "The whole-model reading yields a different identity and could create another version.",
+     "The identity-facts reading yields the existing identity and returns the original record unchanged."
+    ],
+    "observer": "The submitting agent and every flow or activation that names the contract version."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "models dependency of canonical_values",
+   "kind": "dependency_surface_undefined",
+   "text": "`models`, `data_provider`.",
+   "question": "What exact symbol or interface from `models` does `canonical_values` depend on to recognize and walk every model without importing the entire model registry or every concrete model class?",
+   "options": [
+    "A single model protocol or base class exported by `models`",
+    "A model-to-fields adapter or registry exported by `models`",
+    "Direct imports of every concrete model class that may be canonicalized"
+   ],
+   "default_guess": "Define and import one minimal model protocol or adapter owned by `models`; do not import every concrete model class.",
+   "unit": "?"
+  },
+  {
+   "subject": "DISCLOSURE_CLASS_RANKS import",
+   "kind": "standard_violation",
+   "text": "The highest class of a set (A07 rule 3), compared by the disclosure-class order\n(A07 rule 1): the rank of each class, read from `data_provider`'s\n`DISCLOSURE_CLASS_RANKS`; it neither defines nor repeats that order.",
+   "rule": "Проектор локальной\n  спеки находит кандидатов в импорт по тексту: имя чужого экспорта,\n  встреченное **целым словом** в позитивном тексте notes или в тексте\n  contracts consumer-а, и модели context closure. Каждый такой символ, не\n  объявленный в `module_internal`, отчёт проектора\n  (`python -m tools.slicer report --spec <base spec>`) называет находкой\n  `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в\n  `module_internal` или убирают потребность в нём",
+   "section": "7",
+   "question": "Declare `DISCLOSURE_CLASS_RANKS` in the `canonical_values` consumer's `module_internal` edge to `data_provider`, or rewrite the passage so the consumer does not directly name or use that foreign export.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"canonical_bytes and canonical_value_bytes\",\"kind\":\"capability_boundary\",\"text\":\"canonical JSON (RFC 8785), the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value\",\"question\":\"Which inputs belong to `canonical_bytes` and which to `canonical_value_bytes`, especially when the input is a string that may be either JSON text or a string value?\",\"options\":[\"`canonical_bytes` parses JSON text, while `canonical_value_bytes` converts an in-memory value and then emits JCS bytes\",\"Both accept in-memory JSON values, with `canonical_value_bytes` adding model, enum and tuple conversion\",\"One function replaces the other and callers should use only the broader function\"],\"default_guess\":\"Keep `canonical_bytes` for JSON text and make `canonical_value_bytes` accept in-memory values, models, enum members and tuples.\",\"witness\":{\"initial\":\"A caller holds the Python string \\\"1\\\".\",\"events\":[\"A kernel module asks for canonical bytes without an explicit text-versus-value contract.\"],\"outcomes\":[\"Treating the argument as JSON text produces the bytes for the number 1.\",\"Treating the argument as a Python string value produces the bytes for the JSON string \\\"1\\\".\"],\"observer\":\"Any identity, digest comparison or persisted canonical value derived by the caller.\"}},{\"subject\":\"model-to-JSON projection\",\"kind\":\"undefined_projection\",\"text\":\"the one reading of a model, an enumeration member, a tuple or a plain value as a JSON value\",\"question\":\"For a model, which fields are included and under which names, and are absent, unset, defaulted, derived, private and null-valued fields omitted or represented?\",\"options\":[\"Serialize exactly the model's declared stored fields, omitting fields that are absent\",\"Serialize every declared field and represent absent optional fields as null\",\"Use the model framework's default dump rules, including its alias and exclusion behavior\"],\"default_guess\":\"Serialize only the declared data fields that are present, under their specification field names; exclude derived and private fields and preserve explicit nulls.\",\"witness\":{\"initial\":\"A model has an optional field that is absent rather than explicitly null.\",\"events\":[\"The kernel passes the model to `canonical_value_bytes`.\",\"One implementation omits the absent field; another emits it with a null value.\"],\"outcomes\":[\"The canonical JSON is `{}`.\",\"The canonical JSON is `{\\\"field\\\":null}`.\"],\"observer\":\"A caller comparing canonical bytes or a digest computed from them.\"}},{\"subject\":\"enumeration-member projection\",\"kind\":\"undefined_enum_encoding\",\"text\":\"an enumeration member\",\"question\":\"Is an enumeration member represented by its declared JSON value, its member name, or another tagged representation, and what happens when its underlying value is not itself a supported JSON value?\",\"options\":[\"Encode the member's underlying value recursively\",\"Encode the member's symbolic name as a string\",\"Encode an object containing both the enum type and member name\"],\"default_guess\":\"Encode the member's underlying value recursively and refuse it if that value cannot be represented under the canonical-value rules.\",\"witness\":{\"initial\":\"The disclosure enum has a member named `PERSONAL_DATA` whose value is `personal_data`.\",\"events\":[\"A model containing that member is passed to `canonical_value_bytes`.\"],\"outcomes\":[\"One implementation emits `\\\"personal_data\\\"`.\",\"Another emits `\\\"PERSONAL_DATA\\\"`.\"],\"observer\":\"Code comparing model bytes and any identity derived from those bytes.\"}},{\"subject\":\"tuple projection and dispatch precedence\",\"kind\":\"undefined_tuple_encoding\",\"text\":\"a model, an enumeration member, a tuple or a plain value\",\"question\":\"How is a tuple represented as JSON, and which rule wins for objects that satisfy more than one category, such as a named tuple or a tuple-valued enum member?\",\"options\":[\"Treat every tuple, including named tuples, as a JSON array\",\"Treat named tuples as models/objects and ordinary tuples as arrays\",\"Accept only ordinary tuples and refuse tuple subclasses\"],\"default_guess\":\"Apply enum conversion first, model conversion second, and otherwise encode tuples recursively as JSON arrays.\",\"witness\":{\"initial\":\"A named tuple `Point(x=1,y=2)` is supplied.\",\"events\":[\"The canonical-value converter classifies and converts it.\"],\"outcomes\":[\"Treating it as a tuple produces `[1,2]`.\",\"Treating it as a model produces `{\\\"x\\\":1,\\\"y\\\":2}`.\"],\"observer\":\"The caller receiving canonical bytes.\"}},{\"subject\":\"plain-value domain\",\"kind\":\"undefined_type_domain\",\"text\":\"a plain value as a JSON value\",\"question\":\"Which runtime types count as a plain value, and must non-JSON-native scalar or collection types such as Decimal, bytes, sets, dates, non-string-key mappings and arbitrary objects be converted or refused?\",\"options\":[\"Only accept the native JSON domain: null, boolean, string, allowed numbers, arrays and string-keyed objects\",\"Also convert selected scalar types such as Decimal and dates by fixed rules\",\"Accept any object supported by the implementation's JSON encoder\"],\"default_guess\":\"Limit plain values to the native JSON domain and refuse every other runtime type unless it is covered explicitly by the model, enum or tuple rules.\",\"witness\":{\"initial\":\"A caller supplies `Decimal(\\\"1.0\\\")`.\",\"events\":[\"The value is passed to `canonical_value_bytes`.\"],\"outcomes\":[\"One implementation converts it to the JSON number `1`.\",\"Another refuses it because Decimal is not a JSON-native value.\"],\"observer\":\"The caller and any operation whose acceptance or identity depends on the result.\"}},{\"subject\":\"content_identity use of canonical model values\",\"kind\":\"identity_projection_boundary\",\"text\":\"the SHA-256 identities of content records and values computed from it\",\"question\":\"Does `content_identity` hash a whole model's canonical-value projection, or must it first select exactly the identity facts named for that record and only then canonicalize them?\",\"options\":[\"Hash only the record-specific identity facts and apply that record's order-free-list sorting rules\",\"Hash the complete model produced by the generic model walker\",\"Allow each record caller to choose whether metadata fields are included\"],\"default_guess\":\"Require `content_identity` to select the exact identity facts named by the model and A01 before invoking canonical-value encoding; never hash the whole persistence model implicitly.\",\"witness\":{\"initial\":\"An equal contract-version request is made later with the same slot, ports and resource bounds but at a later time.\",\"events\":[\"The kernel computes the proposed `contract_version_id`.\",\"A whole-model implementation includes issuance metadata; an identity-facts implementation excludes it as M03 requires.\"],\"outcomes\":[\"The whole-model reading yields a different identity and could create another version.\",\"The identity-facts reading yields the existing identity and returns the original record unchanged.\"],\"observer\":\"The submitting agent and every flow or activation that names the contract version.\"}},{\"subject\":\"models dependency of canonical_values\",\"kind\":\"dependency_surface_undefined\",\"text\":\"`models`, `data_provider`.\",\"question\":\"What exact symbol or interface from `models` does `canonical_values` depend on to recognize and walk every model without importing the entire model registry or every concrete model class?\",\"options\":[\"A single model protocol or base class exported by `models`\",\"A model-to-fields adapter or registry exported by `models`\",\"Direct imports of every concrete model class that may be canonicalized\"],\"default_guess\":\"Define and import one minimal model protocol or adapter owned by `models`; do not import every concrete model class.\"},{\"subject\":\"DISCLOSURE_CLASS_RANKS import\",\"kind\":\"standard_violation\",\"text\":\"The highest class of a set (A07 rule 3), compared by the disclosure-class order\\n(A07 rule 1): the rank of each class, read from `data_provider`'s\\n`DISCLOSURE_CLASS_RANKS`; it neither defines nor repeats that order.\",\"rule\":\"Проектор локальной\\n  спеки находит кандидатов в импорт по тексту: имя чужого экспорта,\\n  встреченное **целым словом** в позитивном тексте notes или в тексте\\n  contracts consumer-а, и модели context closure. Каждый такой символ, не\\n  объявленный в `module_internal`, отчёт проектора\\n  (`python -m tools.slicer report --spec <base spec>`) называет находкой\\n  `SLICE_IMPORT_UNDECLARED` (repair_class `spec`): его объявляют в\\n  `module_internal` или убирают потребность в нём\",\"section\":\"7\",\"question\":\"Declare `DISCLOSURE_CLASS_RANKS` in the `canonical_values` consumer's `module_internal` edge to `data_provider`, or rewrite the passage so the consumer does not directly name or use that foreign export.\"}]}",
+ "set_aside": []
+}
