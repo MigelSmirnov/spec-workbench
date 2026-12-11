@@ -1222,3 +1222,7 @@ closed. Changed notes: canonical_values, run_values, flows, functions, effects, 
 `refresh` re-stamped 18 slices: the other modules' slices changed only through the export
 surfaces of `canonical_values` (one new contract) and `data_provider` (one new constant), their
 own notes and contracts unchanged. 0 blocks. All 21 modules PASS.
+States 3-5 reopened by decision 68: State 3 round-203 clear; State 4 round-175 found the flow
+text tying `array_schema` to phase 3 instead of the constants phase (repaired in the text of
+`flow:compose_prove_activate_flow`), round-176 clear; State 5 rounds 217 and 218 clear. The
+flow text re-stamped 17 slices once more; no note or contract changed with it.
