@@ -507,9 +507,8 @@ records are the trace and the rest state.
    JSON values as `capability:canonical_values.canonical_bytes`, naming the
    first failure. The request's description is written with
    `capability:canonical_values.canonical_value_bytes`; a body without a file
-   input is the `capability:canonical_values.canonical_bytes` of the JSON
-   object its inputs make, each port name written with
-   `capability:canonical_values.canonical_value_bytes`; a body with a file
+   input is the `capability:canonical_values.canonical_value_bytes` of the
+   mapping from each port name to the port's canonical JSON; a body with a file
    input is the multipart body of A09 rule 2, whose value parts carry the
    ports' canonical JSON. A failure concludes `operation_failed` with nothing sent.
    Otherwise `capability:service_invoker.send_prepared_request` sends once,

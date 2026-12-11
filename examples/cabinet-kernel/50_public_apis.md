@@ -888,8 +888,9 @@ represent.
 ### Inputs
 
 One value: a model the kernel declares, an enumeration member, a tuple, a
-mapping keyed by text, text, an integer, a number, a boolean or None, nested
-in any of these.
+mapping keyed by text, bytes holding the UTF-8 text of one JSON value (a
+value's canonical JSON as the kernel carries it), text, an integer, a number,
+a boolean or None, nested in any of these.
 
 ### Outputs
 

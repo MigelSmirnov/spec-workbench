@@ -1,0 +1,238 @@
+Module: canonical_values
+Target path: cabinet_kernel/canonical_values.py
+Target file: canonical_values.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from cabinet_kernel.data_provider import DISCLOSURE_CLASS_RANKS, JSON_SAFE_INTEGER_MAX, ORDER_FREE_LIST_KEYS, RELEASE_CEILING_JSON_DEPTH_MAX, SCHEMA_KEYWORD_FORMS, SCHEMA_TYPE_KINDS
+from cabinet_kernel.models import Cardinality, Carriage, DisclosureClass, FitCheck, FlowConstant, FlowEdge, FlowNode, IdentitySubject, JsonValueKind, OrderFreeList, Port, PortCandidate, PortFit, SchemaValueForm, ContractVersionContent, ImplementationContent, TrialCaseContent, FlowVersionContent, ProcessVersionContent, StoredValueContent, CorpusContent, KeyFieldsContent, JsonTextContent, BytesContent, JsonCandidate, FileCandidate, FileListCandidate, StoredValuesRef, SpooledFilesRef, FileFactsRef
+
+CONTRACTS (function signatures — follow exactly):
+def array_schema(items_schema: str) -> str
+def canonical_bytes(json_text: str) -> bytes
+def canonical_value_bytes(value: object) -> bytes
+def content_identity(subject: IdentitySubject) -> str
+def fit_port_value(port: Port, size_bound: int, candidate: PortCandidate | None) -> PortFit
+def highest_disclosure_class(classes: tuple[DisclosureClass, ...]) -> DisclosureClass
+def json_depth(json_bytes: bytes) -> int
+def parse_json_text(json_text: str) -> object
+def schema_supported(value_schema: str) -> bool
+def schema_within_subset(schema: object) -> bool
+
+IMPORTED DATA ACCESS SIGNATURES (constants from the imports above — read them, never redefine them; their values are not part of this context):
+DISCLOSURE_CLASS_RANKS: tuple[DisclosureClassRank, ...]
+JSON_SAFE_INTEGER_MAX: int
+ORDER_FREE_LIST_KEYS: tuple[OrderFreeListKey, ...]
+RELEASE_CEILING_JSON_DEPTH_MAX: int
+SCHEMA_KEYWORD_FORMS: tuple[SchemaKeywordForm, ...]
+SCHEMA_TYPE_KINDS: tuple[SchemaTypeKind, ...]
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- array_schema: (items_schema: str) -> str
+- canonical_bytes: (json_text: str) -> bytes
+- canonical_value_bytes: (value: object) -> bytes
+- content_identity: (subject: IdentitySubject) -> str
+- fit_port_value: (port: Port, size_bound: int, candidate: PortCandidate | None) -> PortFit
+- highest_disclosure_class: (classes: tuple[DisclosureClass, ...]) -> DisclosureClass
+- json_depth: (json_bytes: bytes) -> int
+- parse_json_text: (json_text: str) -> object
+- schema_supported: (value_schema: str) -> bool
+- schema_within_subset: (schema: object) -> bool
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+No owned local classes with contracted methods required; module-local exception exports are listed separately.
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- array_schema: [BEHAVIOR] MUST return canonical_bytes, decoded as UTF-8, of the JSON text of an object of two members: the keyword of the row of the imported SCHEMA_KEYWORD_FORMS constant whose form is the SCHEMA member of = models.SchemaValueForm, its value the schema items_schema holds, and the keyword of the row whose form is the TYPE_NAME member of = models.SchemaValueForm, its value the type_name of the row of the imported SCHEMA_TYPE_KINDS constant whose kind is the LIST member of = models.JsonValueKind; so the result is one canonical JSON text however items_schema is spaced or its members ordered, and it reads nothing else.
+- array_schema: [RETURN_SHAPE] MUST return that canonical JSON text as a str and MUST let a NonCanonicalValueError of canonical_bytes propagate unchanged.
+- canonical_bytes: [BEHAVIOR] MUST parse json_text as one JSON value and emit its RFC 8785 (JCS) canonical form encoded as UTF-8: object members sorted by the UTF-16 code units of their names, numbers written in the ECMAScript shortest round-trip form (an integral double without a fraction or exponent, so a number written 1.0 becomes 1), strings escaped exactly as JCS prescribes, and no whitespace; it applies no Unicode normalization, so two texts that differ only in normalization give different bytes.
+- canonical_bytes: [VALIDATION_ERROR] MUST first, before json_text is parsed, raise NonCanonicalValueError with a reason naming the depth when json_depth of the UTF-8 bytes of json_text — encoded with the surrogatepass error handler, so that a lone surrogate never makes the encoding fail and is refused below — exceeds the imported RELEASE_CEILING_JSON_DEPTH_MAX constant, so no parse recurses deeper than that constant; otherwise MUST raise NonCanonicalValueError, with a reason naming the first offending item in text order, when json_text is not one well-formed JSON value, when an object repeats a member name at any depth, when it holds a non-finite number (NaN, Infinity or -Infinity tokens, which the default Python parser would accept and therefore MUST be rejected explicitly), when a number written without a fraction or exponent has an absolute value above the imported JSON_SAFE_INTEGER_MAX constant and fails both of two tests — the IEEE double nearest to it holds it exactly; it is written exactly as that double's ECMAScript shortest round-trip form —, or when a string holds a lone surrogate. Passing either test accepts such a number and only a spelling that passes neither is refused, so canonical bytes always parse again to the same bytes.
+- canonical_bytes: [RETURN_SHAPE] MUST return the canonical UTF-8 bytes only; the length of these bytes is the size of the JSON value wherever the kernel measures a value.
+- canonical_value_bytes: [BEHAVIOR] MUST return canonical_bytes of the JSON text of the one JSON value that value reads as: a model the object whose members are its declared fields, each under its declared name with the JSON value its own value reads as, the fields read by iterating the model; an enumeration member the JSON value its value reads as; a tuple or a list an array of its elements in order; a mapping whose keys are all text an object with one member per key; text a string; a bool true or false, never a number; an int an integer; a float a number; None null.
+- canonical_value_bytes: [VALIDATION_ERROR] MUST raise NonCanonicalValueError, with a reason naming the first offending item in reading order, when value or anything nested in it is none of the kinds the behavior note reads, bytes included, or is a mapping with a key that is not text; MUST let NonCanonicalValueError from canonical_bytes propagate unchanged.
+- canonical_value_bytes: [RETURN_SHAPE] MUST return exactly the bytes canonical_bytes returns for that JSON text, so a value and the JSON text it reads as have one canonical form.
+- content_identity: [BEHAVIOR] For every variant of = models.IdentitySubject that another note of content_identity does not give its own rule MUST return the lowercase hexadecimal SHA-256 of canonical_value_bytes of the variant, so every field enters under its name, subject_kind included, and a JSON-text field such as value_schema enters as the JSON string it holds.
+- content_identity: [DETERMINISM_OR_ORDERING] Before hashing, lists whose order carries no meaning MUST be sorted so that the same content in another order has the same identity: every tuple field of the subject whose name is a member of = models.OrderFreeList by the values of the fields that member's rows of the imported ORDER_FREE_LIST_KEYS constant name, in ascending position, except the inputs of the trial_case variant, which hold PortRefs and keep their order, and each step's flows and after by their text; all compared as text by Unicode code point; every other list keeps its order, in particular trial_case_ids of a corpus (corpus order is meaningful) and the elements of any JSON value.
+- content_identity: [BEHAVIOR] For the flow_version variant MUST write a flow node in the form identities had before flow nodes and several mapped ports existed, so every identity computed earlier is computed again equal (A01): the node's flow_version_id is left out of its object while it is None, and map_over is null when it is empty, the one port name as text when it holds one, and an array of the names in Unicode code point order only when it holds several.
+- content_identity: [BEHAVIOR] For the idempotency_key variant MUST build one JSON object with one member per entry of fields, named by the entry's port and holding the JSON value its canonical_json encodes, so the order of the fields does not change the key, and return the hexadecimal SHA-256 of its canonical bytes; a field whose value is null is kept as null, not dropped.
+- content_identity: [BEHAVIOR] For the json_text variant MUST return the hexadecimal SHA-256 of the canonical bytes of json_text, and for the bytes variant the hexadecimal SHA-256 of content exactly as given, without any canonicalization; this is the digest of a file and of a value's bytes.
+- content_identity: [VALIDATION_ERROR] MUST let NonCanonicalValueError from canonical_bytes propagate unchanged when any JSON text the subject carries cannot be represented canonically; it computes no partial identity.
+- content_identity: [RETURN_SHAPE] MUST return the lowercase hexadecimal SHA-256 digest as text.
+- fit_port_value: [DEPENDENCY_BOUNDARY] MUST be pure, like every function of its module: it reads no file, no clock, no environment and no store, writes nothing, and decides nothing about what a failed fit or a refused value means for its caller.
+- fit_port_value: [DETERMINISM_OR_ORDERING] MUST judge the candidate against the port with the checks in exactly this order and stop at the first that fails: presence (candidate is None), carriage, schema, size; within one check the elements of a list are judged in list order and the reason names the index of the first failing element.
+- fit_port_value: [BEHAVIOR] MUST judge carriage as fitting only when a port of = models.Carriage value receives a json candidate, a file port of = models.Cardinality one receives a file candidate, and a file port of cardinality many receives a file_list candidate; any other pairing fails the carriage check.
+- fit_port_value: [SCHEMA_CONSTRAINT] The schema check of a value port reads the port's value_schema and the candidate's canonical_json; for cardinality many the candidate MUST be a JSON array and every element MUST fit the schema, for cardinality one the whole value MUST fit it. A value_schema that parse_json_text refuses, or that schema_within_subset judges outside the supported subset, fits no value, so the schema check fails.
+- fit_port_value: [SCHEMA_CONSTRAINT] MUST judge a value as fitting a type keyword only when it fits the member of = models.JsonValueKind that the row of the imported SCHEMA_TYPE_KINDS constant whose type_name the keyword gives names, by the rule the notes of fit_port_value give that member, the value read as parse_json_text reads it.
+- fit_port_value: [BEHAVIOR] MUST judge a value against the NONE member of = models.JsonValueKind as fitting only when it is null.
+- fit_port_value: [BEHAVIOR] MUST judge a value against the BOOL member of = models.JsonValueKind as fitting only when it is true or false.
+- fit_port_value: [BEHAVIOR] MUST judge a value against the INT member of = models.JsonValueKind as fitting only when it is a number, never true or false, that is a whole number judged by its value, so one written with a fraction that equals a whole number fits.
+- fit_port_value: [BEHAVIOR] MUST judge a value against the REAL member of = models.JsonValueKind as fitting only when it is a number, never true or false.
+- fit_port_value: [BEHAVIOR] MUST judge a value against the STR member of = models.JsonValueKind as fitting only when it is a string.
+- fit_port_value: [BEHAVIOR] MUST judge a value against the LIST member of = models.JsonValueKind as fitting only when it is an array.
+- fit_port_value: [BEHAVIOR] MUST judge a value against the DICT member of = models.JsonValueKind as fitting only when it is an object.
+- fit_port_value: [SCHEMA_CONSTRAINT] MUST leave a file's content unopened and uninspected: the schema check of a file port compares each candidate file's media_type with the port's media_type as exactly equal text, and the size check compares each file's size_bytes with size_bound per file, never their sum.
+- fit_port_value: [BEHAVIOR] MUST, in the size check of a value port, compare the length of the candidate's canonical_json, taken as the whole value even for cardinality many, with size_bound and fail the check when it is larger; size_bound is whatever ceiling the caller passes and the function never chooses one itself.
+- fit_port_value: [RETURN_SHAPE] MUST return PortFit, never raising for a candidate that does not fit: with fits true, failed_check None and reason None, or with fits false, failed_check the first failing = models.FitCheck member and a reason naming the port and, for a list, the failing element index.
+- highest_disclosure_class: [BEHAVIOR] MUST return the member of classes whose row of the imported DISCLOSURE_CLASS_RANKS constant has the highest rank, and the OPEN member of = models.DisclosureClass when classes is empty, the class of the lowest rank; no input ever lowers the result.
+- highest_disclosure_class: [RETURN_SHAPE] MUST return one DisclosureClass member.
+- json_depth: [BEHAVIOR] MUST return the depth of the JSON text json_bytes holds — a scalar 0, an array or object one more than its deepest element or member value and 1 when it has none, a member's name adding no level — as the greatest nesting of opening brackets and braces outside strings, found in one pass over the bytes that counts each [ and { as one level in and each ] and } as one level out, a string running from a double quote to the next double quote not escaped by a backslash; it parses nothing and does not recurse. The bytes are scanned as given, without decoding, since the characters it counts never occur inside a multi-byte UTF-8 sequence.
+- json_depth: [RETURN_SHAPE] MUST return the depth as an int and never raise: a text that is not well-formed JSON is measured the same way and left to whoever parses it to refuse.
+- parse_json_text: [BEHAVIOR] MUST read json_text as one JSON value — an object as a mapping of its member names, an array as a list in its order, a number written without a fraction or exponent whose absolute value is at most the imported JSON_SAFE_INTEGER_MAX constant as an integer and any other number as a floating-point number, a string, true, false and null as themselves — and MUST refuse, with NonCanonicalValueError, exactly the texts canonical_bytes refuses after its depth check.
+- parse_json_text: [RETURN_SHAPE] MUST return the value read and MUST judge nothing about a schema or a port.
+- schema_supported: [BEHAVIOR] MUST read value_schema with parse_json_text and answer what schema_within_subset judges of the value read; a text that parse_json_text refuses is outside the supported subset.
+- schema_supported: [RETURN_SHAPE] MUST return True for a schema within the supported subset and False for any other, and MUST NOT raise: a schema outside the subset is a result, and the caller refuses.
+- schema_within_subset: [SCHEMA_CONSTRAINT] MUST judge schema within the supported subset only when it is a JSON object every keyword of which is the keyword of a row of the imported SCHEMA_KEYWORD_FORMS constant — each keyword optional, type included, an absent keyword constraining nothing — and the value of every keyword has the form of that row; a keyword no row names puts the schema outside the subset.
+- schema_within_subset: [BEHAVIOR] MUST judge the value of every keyword of the schema against the member of = models.SchemaValueForm that the keyword's row of the imported SCHEMA_KEYWORD_FORMS constant names, by the rule the notes of schema_within_subset give that member, and judge the schema within the subset only when every value fits.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the TYPE_NAME member of = models.SchemaValueForm as fitting only when it is the type_name of a row of the imported SCHEMA_TYPE_KINDS constant.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the DISTINCT_SCALARS member of = models.SchemaValueForm as fitting only when it is a non-empty array of distinct scalars.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the SCALAR member of = models.SchemaValueForm as fitting only when it is one scalar.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the SCHEMAS member of = models.SchemaValueForm as fitting only when it is an object each member value of which this function judges within the subset.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the NAMES member of = models.SchemaValueForm as fitting only when it is an array of strings.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the BOOLEAN member of = models.SchemaValueForm as fitting only when it is true or false.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the SCHEMA member of = models.SchemaValueForm as fitting only when it is one value this function judges within the subset.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the NUMBER member of = models.SchemaValueForm as fitting only when it is a number.
+- schema_within_subset: [BEHAVIOR] MUST judge a value against the COUNT member of = models.SchemaValueForm as fitting only when it is a non-negative whole number judged by its value, so a bound written with a fraction that equals a whole number is that whole number and any other fraction is outside the subset.
+- schema_within_subset: [RETURN_SHAPE] MUST return True or False and MUST NOT raise.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- Cardinality: omitted because it is an imported runtime model schema
+- Carriage: omitted because it is an imported runtime model schema
+- DisclosureClass: omitted because it is an imported runtime model schema
+- FitCheck: omitted because it is an imported runtime model schema
+- IdentitySubject: omitted because it is an imported runtime model schema
+- JsonValueKind: omitted because it is an imported runtime model schema
+- OrderFreeList: omitted because it is an imported runtime model schema
+- SchemaValueForm: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not cabinet_kernel.models imports.
+Only import runtime model symbols from cabinet_kernel.models when they are explicitly listed in IMPORTS.
+- models.Cardinality: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.Carriage: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.DisclosureClass: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.FitCheck: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.IdentitySubject: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.JsonValueKind: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.OrderFreeList: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.SchemaValueForm: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from cabinet_kernel.models. Use the listed enum member names and model fields exactly.
+A model field whose type is a Literal of one value (a union's tag) is set by the model itself and is not listed below: never pass it, read it or compare it. Tell the variants of a union apart with isinstance on the variant class, and compare an enum value with its member, never with a string.
+- BytesContent fields (exact, no others exist): content: bytes
+- Cardinality enum members: MANY='many', ONE='one'
+- Carriage enum members: FILE='file', VALUE='value'
+- ContractVersionContent fields (exact, no others exist): inputs: tuple[Port, ...], outputs: tuple[Port, ...], resource_bounds: ResourceBounds, slot_id: str
+- CorpusContent fields (exact, no others exist): trial_case_ids: tuple[str, ...]
+- DisclosureClass enum members: BUSINESS_CONFIDENTIAL='business_confidential', OPEN='open', PERSONAL_DATA='personal_data'
+- FileCandidate fields (exact, no others exist): facts: FileFacts
+- FileFactsRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[FileFacts, ...], port: str
+- FileListCandidate fields (exact, no others exist): files: tuple[FileFacts, ...]
+- FitCheck enum members: CARRIAGE='carriage', PRESENCE='presence', SCHEMA='schema', SIZE='size'
+- FlowConstant fields (exact, no others exist): to_node: str, to_port: str, value: str
+- FlowEdge fields (exact, no others exist): from_node: str, from_port: str, guard: EdgeGuard | None, to_node: str, to_port: str
+- FlowNode fields (exact, no others exist): binding_id: str | None, contract_version_id: str | None, flow_version_id: str | None, kind: NodeKind, map_over: tuple[str, ...], node_id: str
+- FlowVersionContent fields (exact, no others exist): constants: tuple[FlowConstant, ...], edges: tuple[FlowEdge, ...], flow_id: str, inputs: tuple[Port, ...], nodes: tuple[FlowNode, ...], outputs: tuple[Port, ...]
+- IdentitySubject discriminated union (exact variants, no others exist): ContractVersionContent, ImplementationContent, TrialCaseContent, FlowVersionContent, ProcessVersionContent, StoredValueContent, CorpusContent, KeyFieldsContent, JsonTextContent, BytesContent; a value of IdentitySubject is an instance of one of these variants, never of another model, told apart with isinstance; IdentitySubject itself is not constructed
+- ImplementationContent fields (exact, no others exist): code: str, contract_version_id: str
+- JsonCandidate fields (exact, no others exist): canonical_json: bytes
+- JsonTextContent fields (exact, no others exist): json_text: str
+- JsonValueKind enum members: BOOL='bool', DICT='dict', INT='int', LIST='list', NONE='none', REAL='real', STR='str'
+- KeyFieldsContent fields (exact, no others exist): fields: tuple[JsonPayload, ...]
+- OrderFreeList enum members: CONSTANTS='constants', EDGES='edges', INPUTS='inputs', NODES='nodes', OUTPUTS='outputs', STEPS='steps'
+- Port fields (exact, no others exist): cardinality: Cardinality, carriage: Carriage, direction: PortDirection, disclosure_class: DisclosureClass | None, media_type: str | None, name: str, value_schema: str
+- PortCandidate discriminated union (exact variants, no others exist): JsonCandidate, FileCandidate, FileListCandidate; a value of PortCandidate is an instance of one of these variants, never of another model, told apart with isinstance; PortCandidate itself is not constructed
+- PortFit fields (exact, no others exist): failed_check: FitCheck | None, fits: bool, reason: str | None
+- ProcessVersionContent fields (exact, no others exist): process_id: str, steps: tuple[ProcessStep, ...]
+- SchemaValueForm enum members: BOOLEAN='boolean', COUNT='count', DISTINCT_SCALARS='distinct_scalars', NAMES='names', NUMBER='number', SCALAR='scalar', SCHEMA='schema', SCHEMAS='schemas', TYPE_NAME='type_name'
+- SpooledFilesRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[SpooledFileKey, ...], port: str
+- StoredValueContent fields (exact, no others exist): carriage: Carriage, disclosure_class: DisclosureClass, media_type: str | None, value_digest: str, value_schema: str
+- StoredValuesRef fields (exact, no others exist): port: str, value_id: str
+- TrialCaseContent fields (exact, no others exist): contract_version_id: str, expected_outputs: tuple[PortRef, ...] | None, inputs: tuple[PortRef, ...]
+Field-type models reachable from the imports above (read their fields through the owning field; not imported here):
+- EdgeGuard fields (exact, no others exist): guard_port: str, guard_value: str
+- FileFacts fields (exact, no others exist): content_digest: str, size_bytes: int, media_type: str
+- JsonPayload fields (exact, no others exist): port: str, canonical_json: bytes
+- PortRef discriminated union (exact variants, no others exist): StoredValuesRef, SpooledFilesRef, FileFactsRef; a value of PortRef is an instance of one of these variants, never of another model, told apart with isinstance; PortRef itself is not constructed
+- ProcessStep fields (exact, no others exist): step_id: str, flows: tuple[str, ...], subject_port: str, carrying_port: str, after: tuple[str, ...]
+- ResourceBounds fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int, process_count: int
+- SpooledFileKey fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), producer_node_id: str, map_index: int | None, attempt_number: int, producer_port: str, list_index: int | None
+- EnclosingLevel fields (exact, no others exist): node_id: str, map_index: int | None
+Models named by the signatures above (read their fields on the values those signatures give; not imported here unless listed above):
+- DisclosureClassRank fields (exact, no others exist): disclosure_class: DisclosureClass, rank: int
+- OrderFreeListKey fields (exact, no others exist): list: OrderFreeList, position: int, field: str
+- SchemaKeywordForm fields (exact, no others exist): keyword: str, form: SchemaValueForm
+- SchemaTypeKind fields (exact, no others exist): type_name: str, kind: JsonValueKind, path_placeable: bool, query_scalar: bool
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+- class NonCanonicalValueError(Exception): pass
+
+FUNCTION ORDER (define in this order):
+array_schema, canonical_bytes, canonical_value_bytes, content_identity, fit_port_value, highest_disclosure_class, json_depth, parse_json_text, schema_supported, schema_within_subset
+
+MODELS CONTEXT:
+Runtime models live in cabinet_kernel.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete canonical_values.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in cabinet_kernel.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and cabinet_kernel.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.

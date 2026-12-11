@@ -2383,7 +2383,8 @@ without an operation that gives it).
     - *Became.* `canonical_values` has the public operation
       `canonical_value_bytes(value: object) -> bytes`: the canonical bytes of
       the JSON value a model, an enumeration member, a tuple, a mapping keyed
-      by text or a plain value reads as, by the reading `content_identity`
+      by text, bytes holding a value's canonical JSON, or a plain value reads
+      as, by the reading `content_identity`
       already used, which now calls it. `store` writes a token's
       `filter_digest` as `content_identity` of the `BytesContent` of those
       bytes; `service_invoker` writes the body object, the query values and
