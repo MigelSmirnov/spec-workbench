@@ -1,0 +1,89 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "sandbox startup exchange-area handoff",
+   "kind": "missing_boundary_contract",
+   "text": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory",
+   "question": "Which module owns the startup operation that opens the data directory, which public sandbox operation receives the fixed exchange area, and what result or startup failure may its caller rely on?",
+   "options": [
+    "A startup coordinator opens the data directory and calls a sandbox initialization operation with the exchange-area path.",
+    "The store/data-directory module returns the exchange-area path to the startup coordinator, which passes it to the sandbox.",
+    "The sandbox exposes one startup-check operation that receives the exchange area and performs cleanup and the A03 probe."
+   ],
+   "default_guess": "The startup coordinator passes the already fixed exchange-area path to one sandbox startup-check operation, which either reports ready or a startup-stopping reason."
+  },
+  {
+   "unit": "context",
+   "subject": "exchange-area filesystem layout",
+   "kind": "later_layer_choice",
+   "text": "the area's place in the data directory is fixed once",
+   "question": "Which concrete private layout realizes the fixed exchange area and associates each execution with its exchange directory?",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.",
+    "Use names derived from non-secret execution identifiers.",
+    "Use randomly minted names or another backend-private deterministic layout."
+   ],
+   "default_guess": "Use a fixed private child such as `.exchange`, with a randomly minted private child for each execution.",
+   "decision_owner": "7",
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers; random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1)."
+  },
+  {
+   "unit": "context",
+   "subject": "service_invoker.send_prepared_request file response validation",
+   "kind": "missing_boundary_obligation",
+   "text": "or for a file output its bytes with the port's media type, which `effects` spools",
+   "question": "Which module must verify that a 2xx file response contains exactly one `Content-Type` field whose type and subtype match the output port before any bytes are returned or spooled, and what does `send_prepared_request` return on a missing, mismatching, or repeated field?",
+   "options": [
+    "`service_invoker` validates the response header and returns `contract_violation` with no file bytes unless exactly one matching field is present.",
+    "`service_invoker` returns the raw field occurrences with the bytes and `effects` performs the validation before spooling.",
+    "A separate response-validation operation validates the header and hands only accepted bytes to `effects`."
+   ],
+   "default_guess": "`service_invoker` validates exactly one matching `Content-Type` field and returns `contract_violation` with no bytes otherwise.",
+   "witness": {
+    "initial": "A prepared `read` request has one `application/pdf` file output.",
+    "events": [
+     "`module:effects` calls `service_invoker.send_prepared_request`.",
+     "The service answers 2xx with `Content-Type: text/plain`, no `Content-Type`, or three `Content-Type` fields."
+    ],
+    "outcomes": [
+     "`service_invoker` enforces A09-9 and returns `contract_violation` with no bytes for `effects` to spool.",
+     "`service_invoker` treats the declared port media type as the returned media type and returns the body bytes, leaving `effects` to spool them because no response-header metadata crosses the boundary."
+    ],
+    "observer": "`module:effects`, the trace reader, and any downstream node receiving the purported PDF"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "service_invoker.send_prepared_request outcome versus spool ceilings",
+   "kind": "incompatible_boundary_obligations",
+   "text": "One outcome name of the A09 rule 5 table for that class",
+   "question": "Is the outcome returned by `send_prepared_request` the final A09 outcome, or only the transport-and-response outcome that `effects` may replace with `contract_violation` after applying the spool ceilings? The present boundary says `effects` spools the bytes, while the A09 table includes spool-ceiling failure in the outcome and A09 says the invoker never sees that failure.",
+   "options": [
+    "Return a provisional response outcome plus file bytes; `effects` applies spool ceilings and determines the final node outcome.",
+    "Give `service_invoker` a spooling capability or spool-state input so it can return the final A09 outcome.",
+    "Move response consumption and spooling wholly into `effects`, leaving `service_invoker` to return transport metadata."
+   ],
+   "default_guess": "Return a provisional successful response with validated bytes, and make `effects` solely responsible for converting a spool-ceiling refusal into the final `contract_violation` outcome.",
+   "witness": {
+    "initial": "A run already has enough spooled data that another otherwise valid file would exceed `spool_run_bytes_max`; the new response itself is within `service_response_bytes_max` and has one matching `Content-Type`.",
+    "events": [
+     "`module:effects` calls `service_invoker.send_prepared_request`.",
+     "The service returns the valid 2xx file body.",
+     "`module:effects` attempts to spool the body and encounters the run spool ceiling."
+    ],
+    "outcomes": [
+     "Treating the invoker's returned A09 outcome as final makes it return `succeeded`, because it cannot see the later spool refusal.",
+     "Treating spooling as part of the final classification makes the element conclude `contract_violation`, so the value returned by the invoker was only provisional."
+    ],
+    "observer": "`module:effects` sees a different return contract, and the trace records either `succeeded` or `contract_violation` if the boundary is implemented literally in different ways"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"sandbox startup exchange-area handoff\",\"kind\":\"missing_boundary_contract\",\"text\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory\",\"question\":\"Which module owns the startup operation that opens the data directory, which public sandbox operation receives the fixed exchange area, and what result or startup failure may its caller rely on?\",\"options\":[\"A startup coordinator opens the data directory and calls a sandbox initialization operation with the exchange-area path.\",\"The store/data-directory module returns the exchange-area path to the startup coordinator, which passes it to the sandbox.\",\"The sandbox exposes one startup-check operation that receives the exchange area and performs cleanup and the A03 probe.\"],\"default_guess\":\"The startup coordinator passes the already fixed exchange-area path to one sandbox startup-check operation, which either reports ready or a startup-stopping reason.\"},{\"unit\":\"context\",\"subject\":\"exchange-area filesystem layout\",\"kind\":\"later_layer_choice\",\"text\":\"the area's place in the data directory is fixed once\",\"question\":\"Which concrete private layout realizes the fixed exchange area and associates each execution with its exchange directory?\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, with one child per execution.\",\"Use names derived from non-secret execution identifiers.\",\"Use randomly minted names or another backend-private deterministic layout.\"],\"default_guess\":\"Use a fixed private child such as `.exchange`, with a randomly minted private child for each execution.\",\"decision_owner\":\"7\",\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers; random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\"},{\"unit\":\"context\",\"subject\":\"service_invoker.send_prepared_request file response validation\",\"kind\":\"missing_boundary_obligation\",\"text\":\"or for a file output its bytes with the port's media type, which `effects` spools\",\"question\":\"Which module must verify that a 2xx file response contains exactly one `Content-Type` field whose type and subtype match the output port before any bytes are returned or spooled, and what does `send_prepared_request` return on a missing, mismatching, or repeated field?\",\"options\":[\"`service_invoker` validates the response header and returns `contract_violation` with no file bytes unless exactly one matching field is present.\",\"`service_invoker` returns the raw field occurrences with the bytes and `effects` performs the validation before spooling.\",\"A separate response-validation operation validates the header and hands only accepted bytes to `effects`.\"],\"default_guess\":\"`service_invoker` validates exactly one matching `Content-Type` field and returns `contract_violation` with no bytes otherwise.\",\"witness\":{\"initial\":\"A prepared `read` request has one `application/pdf` file output.\",\"events\":[\"`module:effects` calls `service_invoker.send_prepared_request`.\",\"The service answers 2xx with `Content-Type: text/plain`, no `Content-Type`, or three `Content-Type` fields.\"],\"outcomes\":[\"`service_invoker` enforces A09-9 and returns `contract_violation` with no bytes for `effects` to spool.\",\"`service_invoker` treats the declared port media type as the returned media type and returns the body bytes, leaving `effects` to spool them because no response-header metadata crosses the boundary.\"],\"observer\":\"`module:effects`, the trace reader, and any downstream node receiving the purported PDF\"}},{\"unit\":\"context\",\"subject\":\"service_invoker.send_prepared_request outcome versus spool ceilings\",\"kind\":\"incompatible_boundary_obligations\",\"text\":\"One outcome name of the A09 rule 5 table for that class\",\"question\":\"Is the outcome returned by `send_prepared_request` the final A09 outcome, or only the transport-and-response outcome that `effects` may replace with `contract_violation` after applying the spool ceilings? The present boundary says `effects` spools the bytes, while the A09 table includes spool-ceiling failure in the outcome and A09 says the invoker never sees that failure.\",\"options\":[\"Return a provisional response outcome plus file bytes; `effects` applies spool ceilings and determines the final node outcome.\",\"Give `service_invoker` a spooling capability or spool-state input so it can return the final A09 outcome.\",\"Move response consumption and spooling wholly into `effects`, leaving `service_invoker` to return transport metadata.\"],\"default_guess\":\"Return a provisional successful response with validated bytes, and make `effects` solely responsible for converting a spool-ceiling refusal into the final `contract_violation` outcome.\",\"witness\":{\"initial\":\"A run already has enough spooled data that another otherwise valid file would exceed `spool_run_bytes_max`; the new response itself is within `service_response_bytes_max` and has one matching `Content-Type`.\",\"events\":[\"`module:effects` calls `service_invoker.send_prepared_request`.\",\"The service returns the valid 2xx file body.\",\"`module:effects` attempts to spool the body and encounters the run spool ceiling.\"],\"outcomes\":[\"Treating the invoker's returned A09 outcome as final makes it return `succeeded`, because it cannot see the later spool refusal.\",\"Treating spooling as part of the final classification makes the element conclude `contract_violation`, so the value returned by the invoker was only provisional.\"],\"observer\":\"`module:effects` sees a different return contract, and the trace records either `succeeded` or `contract_violation` if the boundary is implemented literally in different ways\"}}]}",
+ "set_aside": []
+}
