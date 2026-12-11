@@ -2407,6 +2407,60 @@ without an operation that gives it).
       `handle_get_repair_view`) did not stop a generation; they are named for
       a later round.
 
+## Decision closed by the Route B stop on `runs` (2026-12-11)
+
+Route B of the spec with decision 71 stopped on `runs`, four of five
+generations of the day: the model annotated `execute_function_element`'s
+`inputs` as `tuple[StoredValuesRef | SpooledFilesRef, ...]` against the
+contract's `tuple[PortRef, ...]`. Round 171 (2026-12-05) had answered the same
+narrowing, three of ten then, with a note: trust the writer invariant, never
+narrow the signature. A note that names the variants and forbids naming them
+in the type is read as the type (`tools/owned_ops_scan.py
+--variant-exclusions`: the two notes saying "never a FileFactsRef").
+
+72. **A reference to a port's content has the type of its domain** (owner,
+    2026-12-11).
+    - *Was.* One union `PortRef` (`StoredValuesRef`, `SpooledFilesRef`,
+      `FileFactsRef`) typed every record and contract that names a port's
+      content, while two domains never meet in it: a run's records name
+      stored values and spooled files, never facts only; a trial case names
+      stored values only (`add_trial_case` is its writer), and a trial
+      execution's outputs stored values or facts only (decision 12), never a
+      spool. The notes held the difference in prose — `execute_function_element`
+      and `reach_operation_element` "never a FileFactsRef", `execute_trial_case`
+      "trust the writer invariant … is a StoredValuesRef" — and the models
+      wrote that prose as the type the contract did not declare.
+    - *Became.* `RunPortRef` (`StoredValuesRef`, `SpooledFilesRef`) types
+      every record of a run — `Run`, `NodeExecution` and its draft,
+      `EffectAttempt`, `ApprovalPreview`, `ElementSucceeded`, `MappedList`,
+      `RecordedSource`, `DeliveredInput`, `InputMisfit`, `EmptyListOutputs`
+      and the run's store changes — and the contracts of the run:
+      `execute_function_element`, `reach_operation_element`,
+      `send_under_authority`, `empty_list_outputs`, `record_flow_output`.
+      A trial case's `inputs` and `expected_outputs` are
+      `tuple[StoredValuesRef, ...]` in `TrialCase`, `TrialCaseContent` and
+      `AddTrialCaseChange`; `TrialOutputRef` (`StoredValuesRef`,
+      `FileFactsRef`) types a trial execution's outputs. The three notes no
+      longer state what the types now hold.
+    - `PortRef` stays where the kernel judges a reference instead of trusting
+      it, or shows either domain: `add_captured_trial_case` takes any
+      `PortRef` and refuses a `FileFactsRef` (A04 rule 7, R11, owner
+      2026-10-23, required test 9), and `show_port_refs` shows the refs of
+      runs and of trial cases alike. A narrower union is accepted wherever
+      `PortRef` is.
+    - Round 171's choice — the invariant is trusted where a member is read,
+      not restated in the function's own annotation — stands: the
+      restatement is now the spec's declared type, not the generator's.
+    - Nothing stored or hashed changes: the discriminator `ref_kind` and every
+      variant's fields are as before.
+    - Not chosen: narrowing only `execute_function_element`. Its sibling
+      `reach_operation_element` is called with `NodeExecution.inputs` and
+      `ApprovalPreview.inputs`, so its narrowing reaches the records, and a
+      contract narrower than the records it is fed from is the defect moved
+      one module on. Not chosen: a table of reference kinds per record. The
+      code looks nothing up: which references a record holds is its field's
+      type, and a table would be a second home beside it.
+
 ## Texts of earlier states changed by State 6
 
 - States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
