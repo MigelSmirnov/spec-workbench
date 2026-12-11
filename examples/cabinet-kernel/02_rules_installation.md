@@ -37,7 +37,8 @@ Reuses cabinet-flow decisions 21 and 22, narrowed by K-11 and K-15.
    is refused as State 0's unknown reference before that record's own checks,
    never as a proof failure or a missing activation — a record the request names
    directly; a contract version or binding named inside a composed flow
-   version's content is a phase 1 proof failure (A05); refusal codes are State
+   version's content is a phase 1 proof failure (A05), while a flow version a
+   flow node names is refused at composition (A05 rule 7, A26 rule 2); refusal codes are State
    5's. Every request over `mcp` carries one token. The kernel compares it in constant
    time with the owner token and with each agent token of the installation (M28).
    A missing, unknown or revoked token gets one refusal that reveals nothing about
@@ -60,15 +61,16 @@ Reuses cabinet-flow decisions 21 and 22, narrowed by K-11 and K-15.
    only at a restart.
 3. Who may do what is exactly the State 0 table of primary actions:
    - owner only: accept a binding, approve or refuse an effect, grant or revoke,
-     cancel a run, resolve an unknown outcome;
+     cancel a run, resolve an unknown outcome, activate a process (A24);
    - agent with the author right only: author a contract or an implementation,
-     add a trial case;
+     add a trial case, compose a process (A24);
    - owner or agent with the author right: capture a failed execution, roll a slot
-     back;
+     back, set the labels of a flow or a slot (A25);
    - any agent only: try an implementation, propose a binding, compose and prove a
      flow;
-   - owner or any agent: inspect, call activate on a flow, run, resume, release a
-     failed run, read a trace — the activate call passes this actor table and A06
+   - owner or any agent: inspect — listing flows and slots by a label included
+     (A25) —, call activate on a flow, run, resume, release a failed run, read a
+     trace, read a process's state (A24) — the activate call passes this actor table and A06
      then refuses an agent's version above `read` as the operation's own refusal — except that reading
      a spooled file's or a trial fixture's bytes is owner only (A10 rule 2).
    No request field names or changes the actor. The MCP discovery methods
@@ -438,6 +440,7 @@ reads.
    | `page_size_default` | 50 |
    | `page_size_max` | 200 |
    | `json_depth_max` | 64 |
+   | `flow_expanded_nodes_max` | 4096 |
 
    The first four are the ceilings of the ResourceBounds M04 fields of the same
    name. Bytes are exact integers; times are integer milliseconds. The depth of
@@ -585,10 +588,10 @@ Security review: PERFORMED
 
 - authentication_credential_abuse: APPLICABLE; references: A16, A17; affected: M27, M28, owner token, agent tokens, mcp channel, reverse proxy
 - secrets: APPLICABLE; references: A03, A09, A15, A16, A17; affected: M21, M22, M23, M24, M28, service credentials, tokens, traces, previews, failure details
-- authorization: APPLICABLE; references: A06, A08, A10, A16; affected: M11, M18, M24, M25, M26, M27, owner-only and author actions
-- injection_interpreted_input: APPLICABLE; references: A03, A05, A09, A16; affected: M05, M13, submitted code, agent-supplied text, request paths and bodies built from node inputs
+- authorization: APPLICABLE; references: A06, A08, A10, A16, A24, A25, A26; affected: M11, M18, M24, M25, M26, M27, M32, M34, owner-only and author actions, process activation, grants inside flow nodes
+- injection_interpreted_input: APPLICABLE; references: A03, A05, A09, A16, A25; affected: M05, M13, submitted code, agent-supplied text, request paths and bodies built from node inputs
 - external_callbacks_webhooks: APPLICABLE; references: A08, A09, A11; affected: M10, M11, M26, outbound service calls and untrusted service responses (no inbound callback exists)
 - browser_boundary: NOT_APPLICABLE; rationale: the kernel has no HTTP surface of its own and no browser client (K-11), and its only surface is typed MCP operations whose text fields are returned as data to agent clients, which own their rendering
 - files_artifacts: APPLICABLE; references: A03, A09, A15, A18; affected: M06, M21, M22, file fixtures, run spool, sandbox exchange directory, value area
-- concurrency: APPLICABLE; references: A10, A11, A13, A18; affected: M09, M18, M19, M24, M26, one process and one writer, approval used once, in-flight record before send
+- concurrency: APPLICABLE; references: A10, A11, A13, A18, A24; affected: M09, M18, M19, M24, M26, one process and one writer, approval used once, in-flight record before send
 - dependencies: APPLICABLE; references: A03, A20; affected: kernel release, Python dependencies, sandbox runtime, bubblewrap on the host

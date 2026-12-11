@@ -480,7 +480,8 @@ def test_fresh_env_no_network_no_host_mounts(semantic_runtime):
                 "kind": "function",
                 "contract_version_id": cv,
                 "binding_id": None,
-                "map_over": None,
+                "flow_version_id": None,
+                "map_over": [],
             }
         ],
         edges=[

@@ -1,0 +1,124 @@
+Module: catalogue
+Target path: cabinet_kernel/catalogue.py
+Target file: catalogue.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from cabinet_kernel.models import Actor, FlowListingPage, LabelTarget, SlotListingPage
+
+CONTRACTS (function signatures — follow exactly):
+def list_flows(label: str | None, page_size: int, continuation_token: str | None) -> FlowListingPage
+def list_slots(label: str | None, page_size: int, continuation_token: str | None) -> SlotListingPage
+def set_labels(target: LabelTarget, labels: tuple[str, ...], actor: Actor) -> tuple[str, ...]
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- list_flows: (label: str | None, page_size: int, continuation_token: str | None) -> FlowListingPage
+- list_slots: (label: str | None, page_size: int, continuation_token: str | None) -> SlotListingPage
+- set_labels: (target: LabelTarget, labels: tuple[str, ...], actor: Actor) -> tuple[str, ...]
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+No owned local classes required.
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- list_flows: [ORCHESTRATION] MUST take one page from page_flows with page_size and continuation_token as given and, with no label, no flow_ids and no binding_key; with a label, as flow_ids the flow_id of every flow whose current labels hold the label, derived again at this call, and the label as binding_key; the InvalidRequestError of page_flows propagates.
+- list_flows: [FIELD_PROJECTION] Each Flow of the page MUST become a ListedFlow, in the page's order, newest first: its flow_id, purpose and current labels, the labels of the last LabelSet naming it read with read_records through LabelSetsOfKind for the FLOW member of = models.LabelTargetKind, or none; active_flow_version_id the version of its latest FlowActivation read with active_flow_version, None when none is active; ports the name, direction and cardinality of every port of that active version, or of its last version, the last of read_flow's flow_version_ids read with read_flow_version, when none is active, and never a value_schema; highest_effect_class from flow_effect_class.
+- list_flows: [RETURN_SHAPE] MUST return a FlowListingPage with those ListedFlows and the page's continuation_token unchanged; it records nothing and carries no value.
+- list_slots: [ORCHESTRATION] MUST take one page from page_slots with page_size and continuation_token as given and, with no label, no slot_ids and no binding_key; with a label, as slot_ids the slot_id of every slot whose current labels hold the label, derived again at this call, and the label as binding_key; the InvalidRequestError of page_slots propagates.
+- list_slots: [FIELD_PROJECTION] Each Slot of the page MUST become a ListedSlot, in the page's order, newest first: its slot_id, purpose and current labels, the labels of the last LabelSet naming it read with read_records through LabelSetsOfKind for the SLOT member of = models.LabelTargetKind, or none; from read_slot, current_contract_version_id, current_implementation_id the implementation_id of the serving_activation of that contract version, None when it has none, and ports the name, direction and cardinality of every input and output port of that contract version, never a value_schema.
+- list_slots: [RETURN_SHAPE] MUST return a SlotListingPage with those ListedSlots and the page's continuation_token unchanged; it records nothing and carries no value.
+- set_labels: [BEHAVIOR] The current labels of a target MUST be the labels of the last LabelSet in store order whose target_kind and target_id are the target's, read with read_records through LabelSetsOfKind for its kind, and the empty tuple when none names it; labels are compared as text, equal exactly when their Unicode code points are equal, with no case folding and no normalization, and are always given in code point order.
+- set_labels: [VALIDATION_ERROR] MUST refuse before anything is recorded, the first failing in this order: the target unknown, read with read_flow for the FLOW member of = models.LabelTargetKind and with read_slot for the SLOT member, their UnknownReferenceError propagating; then RefusedError when a label is the empty string; then RefusedError when a label occurs more than once in labels as given.
+- set_labels: [BEHAVIOR] When the labels, taken as a set, equal the target's current labels MUST record nothing; otherwise MUST write one SetLabelsChange through record_change with the given actor, the target's target_kind and target_id, the labels in code point order and set_at from kernel_now; an empty labels removes every label of the target.
+- set_labels: [RETURN_SHAPE] MUST return the target's current labels after the call in code point order: the ones just recorded, or the unchanged current ones when nothing was recorded.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- LabelTargetKind: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not cabinet_kernel.models imports.
+Only import runtime model symbols from cabinet_kernel.models when they are explicitly listed in IMPORTS.
+- models.LabelTargetKind: runtime model schema omitted from non-model prompt; not exported from cabinet_kernel.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from cabinet_kernel.models. Use the listed enum member names and model fields exactly.
+- Actor fields (exact, no others exist): agent_name: str | None, kind: ActorKind
+- FlowListingPage fields (exact, no others exist): continuation_token: str | None, flows: tuple[ListedFlow, ...]
+- LabelTarget fields (exact, no others exist): target_id: str, target_kind: LabelTargetKind
+- SlotListingPage fields (exact, no others exist): continuation_token: str | None, slots: tuple[ListedSlot, ...]
+Field-type models reachable from the imports above (read their fields through the owning field; not imported here):
+- ListedFlow fields (exact, no others exist): flow_id: str, purpose: str, labels: tuple[str, ...], active_flow_version_id: str | None, ports: tuple[ListedPort, ...], highest_effect_class: EffectClass
+- ListedSlot fields (exact, no others exist): slot_id: str, purpose: str, labels: tuple[str, ...], current_contract_version_id: str, current_implementation_id: str | None, ports: tuple[ListedPort, ...]
+- ListedPort fields (exact, no others exist): name: str, direction: PortDirection, cardinality: Cardinality
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+No module-local exception exports required.
+
+FUNCTION ORDER (define in this order):
+list_flows, list_slots, set_labels
+
+MODELS CONTEXT:
+Runtime models live in cabinet_kernel.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete catalogue.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in cabinet_kernel.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and cabinet_kernel.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.

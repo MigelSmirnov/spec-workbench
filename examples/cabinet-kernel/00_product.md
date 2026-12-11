@@ -21,6 +21,13 @@ The owner's statement of the product stands:
 > is a photo upload, tomorrow third-party data has to be taken, processed by the
 > platform and analysed.
 
+On 2026-12-09 the owner added K-18 to K-20 and narrowed the exclusion of a
+durable workflow engine accordingly, from the home server agent's request of
+2026-12-06 (`SERVER_REQUEST_20261206_PROCESS_GRAPH.md`). The kernel stays a
+general tool of an agent: a process, a label and a map in step mean nothing
+particular to the kernel, so the same kernel serves the owner's cabinet and any
+other agent that composes its own processes.
+
 ## Product statement
 
 Cabinet Kernel runs flows over the platform's microservices. A flow is a small
@@ -39,10 +46,11 @@ or redeployment.
 ## Actors and trust boundaries
 
 - **Owner** — the one human principal. Approves effects, accepts operation
-  bindings, activates effectful flows, grants standing approvals, and is the only
+  bindings, activates effectful flows and every process (K-18), grants standing approvals, and is the only
   reader of personal data. Reaches the kernel through the agent channel with the owner's token.
 - **Agent** — any language-model agent acting for the owner. Reads, authors
-  functions and flows, requests trials, runs flows. Holds an agent token
+  functions, flows and processes, labels flows and function slots, requests
+  trials, runs flows. Holds an agent token
   configured in the installation; the token says whether the agent may author.
 - **Personal data** — values of class `personal_data` (K-14) reach an agent
   only as digest and class; the owner alone reads them.
@@ -91,6 +99,10 @@ Each action names its observable output and its failure.
 | accept a binding | owner | accepted binding; accepting an accepted binding returns it | an unknown binding, or a proposed one whose manifest entry no longer matches its pin, is refused; an accepted one is returned whatever the manifest says now, since a changed entry stops its sends (State 2, A08 rules 6–7) |
 | compose and prove a flow | agent | the flow version and its proof result — proven, or the first failing edge or node (State 2, A05); the version is kept either way, and the first version of a new flow name creates the flow | an unproven version cannot be activated or run |
 | activate a flow | agent or owner asks; the kernel activates a proven read-only version at once; any other version only when the owner asks | active flow version | an unproven version is refused; an agent asking to activate a version with effects is refused and nothing is kept for the owner — the owner activates it by the same action |
+| compose a process | agent with author right | the process version with its identity — an existing one when the content is equal; the first version of a new process name creates the process | a step bound to an unknown flow, or a graph with a cycle, is refused |
+| activate a process | owner; an agent may ask, and nothing is kept for the owner | active process version | an unknown version is refused; an agent's request is refused |
+| read a process's state for a subject | owner, agent | for one stored value: the steps done and the runs that did them, the steps that can run next with their flows and highest effect classes, and where the subject waits and why; to an agent, personal-data values only as digest and class | a process with no active version, or an unknown value, is refused |
+| label a flow or a function slot | owner, agent with author right | the labels it now carries: the call sets the whole set, so an empty set removes every label and setting the same set again changes nothing | an unknown flow or slot is refused |
 | run a flow | owner, agent | a run of the flow's active version, with outputs, or resting `awaiting_approval` / `pending` | a flow with no active version, or a function node whose contract version has no current activation, refuses the start and creates no run; a failed node stops its dependants |
 | approve or refuse an effect | owner | the effect runs on the exact input shown; a refusal ends the run `refused` | an approval of a run that has ended can no longer be decided |
 | grant a standing approval for a node of a flow's active version, or revoke any active grant | owner | the node of that flow version stops asking, or asks again; granting an already granted node returns the active grant | a `destructive` node or a version that is not active cannot be granted; revoking where no grant is active is refused |
@@ -202,8 +214,9 @@ on the owner's resolution. `refused` means the owner refused an effect;
 ### K-10 — The kernel keeps its own records and files for one run (narrows D0-042)
 
 The kernel stores its own records only: contracts, implementations, trial
-evidence, activations, bindings, flow versions, approvals and grants, runs and
-traces, and bounded values that edges carry. It stores no business fact. A file
+evidence, activations, bindings, flow versions, process versions and their
+activations, labels, approvals and grants, runs and traces, and bounded values
+that edges carry. It stores no business fact. A file
 moves between nodes through a spool that belongs to its run and is emptied when
 the run ends — except a `failed` run, whose spool stays until the owner or an
 agent releases the run, so that its failures can be captured into trial corpora
@@ -223,7 +236,8 @@ procedure outside the kernel.
 ### K-11 — One fixed surface over MCP (narrows D0-043)
 
 The kernel exposes one fixed set of typed operations over `mcp`: inspect,
-author, try, run, resume, read traces, and the owner's approve, accept, activate,
+author, try, run, resume, read traces, compose processes, read a process's
+state, label, and the owner's approve, accept, activate,
 grant, revoke, resolve and cancel. A new function or flow never changes the surface. The
 kernel offers no HTTP surface of its own for schema clients such as the mobile
 chat; it is not stubbed. Invoking a microservice over that service's own HTTP API
@@ -287,10 +301,53 @@ operation nodes, where an effect leaves the kernel; other operations are plain
 calls that succeed or refuse. A refusal carries a distinct code only where some
 caller acts on the difference; otherwise one refusal with a reason for the trace.
 
+### K-18 — A process is declared data; its state is read from runs (new; narrows the exclusion of a durable workflow engine)
+
+A process is a versioned, acyclic graph of steps; each step binds one or more
+flows and names the port that carries its subject in and the port that carries
+it on. An agent with author right composes it and the owner activates it. For a
+subject — a value the kernel stored — the owner or an agent asks the active
+version's state and gets the steps done with the runs that did them, the steps
+that can run next with their flows and highest effect classes, and where the
+subject waits and why. The answer comes from the kernel's own records alone —
+the active process version, the flows with their versions and activations, the
+stored values and the runs — and the same records give the same answer; that a
+step is done is shown by runs only, and the kernel stores nothing new about a
+run for a process. It confirms that values match and in which order runs
+happened, not that one run took its value from another. The kernel never starts,
+schedules or retries a step: a step runs as any flow does, under K-08, and the
+answer grants nothing.
+
+### K-19 — Flows and function slots are found by labels (new)
+
+The owner and an agent with author right set the free labels of a flow or a
+function slot, the whole set at once; a label belongs to the flow or the slot, not to a version. Listing
+flows or slots filters by a label and shows each with its purpose, its active
+version or that none is active, its ports' names and cardinalities without
+value schemas, and for a flow its highest effect class; a function has no
+effects (K-02). The kernel compares labels as text and gives them no meaning.
+
+### K-20 — A map over inputs in step (narrows K-07)
+
+A map may run one node over several list inputs together, element by element:
+the n-th run takes the n-th element of each. Lists of unequal length are
+refused when the run reaches the map.
+
+### K-21 — A flow version as one node of another flow (new; narrows K-02 and K-07)
+
+A node of a flow may name a version of another flow and is then connected by
+that version's inputs and outputs, as any node is. The kernel proves and runs
+the parent as if the named version's graph stood in that node's place, so the
+parent's proof, effect classes, approvals and trace cover every node inside; the
+named version need not be active. A function and an operation remain the only
+nodes that execute. A composition is pure exactly when none of its operations
+has effects.
+
 ## Explicit exclusions
 
 - No message broker, stream processing, retry scheduler or durable workflow
   engine; a flow run is a bounded graph execution that rests when it must wait.
+  A process (K-18) is read from the records of runs and is never executed.
 - No general workflow language: no loops, expressions or scripts in a flow.
 - No effectful, stateful or network-capable function.
 - No business data store, reporting database or search index.

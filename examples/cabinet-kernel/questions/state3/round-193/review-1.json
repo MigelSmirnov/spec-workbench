@@ -1,0 +1,136 @@
+{
+ "open_points": [
+  {
+   "subject": "process run discovery",
+   "kind": "forbidden_raw_read",
+   "text": "finds the runs of a step's flows through\n  `store.page_records` filtered by flow",
+   "question": "May `processes` read Run records directly through `store`, despite the rule that only `surface` may read another module's raw records, or must `runs` own and expose run discovery?",
+   "options": [
+    "`runs` exposes a capability that enumerates runs for specified flows",
+    "`processes` is a second exception allowed to page raw Run records",
+    "`store` returns only run identifiers and every fact then comes from `runs.read_run`"
+   ],
+   "default_guess": "Add a `runs` capability that enumerates qualifying run identifiers, then use `runs.read_run` for their facts.",
+   "unit": "?"
+  },
+  {
+   "subject": "flow filter for Run records",
+   "kind": "missing_filter_key",
+   "text": "`store.page_records` filtered by flow",
+   "question": "What Run field and filter does this mean, given that M19 stores `flow_version_id` but no `flow_id`?",
+   "options": [
+    "Resolve every version of each `flow_id` and filter Run records by `flow_version_id` in that set",
+    "Add `flow_id` to Run records",
+    "Scan all Run records and derive each version's flow",
+    "Treat only the currently active version as the flow"
+   ],
+   "default_guess": "Resolve all held versions of each step flow and filter by the set of their `flow_version_id` values.",
+   "witness": {
+    "initial": "Process P has a first step bound to flow F; F has versions v1 and v2, and a successful run of v1 carried subject digest d.",
+    "events": [
+     "The owner activates v2 after the v1 run ends.",
+     "An agent reads P's state for d."
+    ],
+    "outcomes": [
+     "Filtering by all version ids finds the v1 run and reports the step `done`.",
+     "Filtering by the active version, or by a nonexistent Run `flow_id`, misses the v1 run and reports the step `ready`."
+    ],
+    "observer": "The owner or agent reading the process state"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "process ordering by store positions",
+   "kind": "missing_fact_route",
+   "text": "It reads\n  runs through `runs.read_run` — status, executed version and the answer with\n  produced outputs (A13 rule 7)",
+   "question": "How does `processes` obtain each run's `started_position` and `ended_position`, which A24 requires for predecessor ordering but this stated `read_run` result does not include?",
+   "options": [
+    "`runs.read_run` also returns both positions",
+    "A separate `runs` capability returns process-ordering facts",
+    "`processes` reads the positions from raw Run records returned by `store.page_records`"
+   ],
+   "default_guess": "Make `runs.read_run` return the Run's stored start and end positions along with its other owned facts.",
+   "unit": "?"
+  },
+  {
+   "subject": "catalogue target enumeration",
+   "kind": "missing_capability",
+   "text": "`catalogue` reads\n  flows and their versions through `flows` and slots through\n  `functions.read_slot`",
+   "question": "Which owning-module capability enumerates all flow and slot identifiers for `catalogue.list_flows` and `catalogue.list_slots`, without making `catalogue` read raw Flow or Slot records through `store`?",
+   "options": [
+    "`flows` and `functions` expose target-enumeration capabilities",
+    "`surface` enumerates target identifiers and passes them to `catalogue`",
+    "`catalogue` is allowed to page raw Flow and Slot records through `store`"
+   ],
+   "default_guess": "Expose enumeration capabilities from `flows` and `functions`, with `catalogue` applying labels and assembling listing facts.",
+   "unit": "?"
+  },
+  {
+   "subject": "label-filtered listing pages",
+   "kind": "paging_ownership",
+   "text": "Any meaning of a label, any fact of a flow or slot it lists (`flows`,\n`functions`), or paging and actor checks (`surface`, `store`).",
+   "question": "Who scans past nonmatching targets to produce a page of label-matching flows or slots and determines the continuation position, when `catalogue` owns the current-label filter but must not own paging?",
+   "options": [
+    "`surface` repeatedly pages target records and asks `catalogue` which match until the requested page is filled",
+    "`catalogue` owns an internal scan and returns a filled page plus continuation position",
+    "`store` gains a structural filter for the current LabelSet of a target",
+    "A page may contain fewer or zero items merely because the next raw target records do not match"
+   ],
+   "default_guess": "Let `surface` own the continuation loop while `catalogue` evaluates labels and assembles each matching item.",
+   "witness": {
+    "initial": "Flows F3, F2 and F1 were created in that order; F3 and F1 currently have label `x`, while F2 does not. The requested page size is one.",
+    "events": [
+     "The caller lists flows with label `x` and receives F3.",
+     "The caller requests the next page using the returned continuation token."
+    ],
+    "outcomes": [
+     "Scanning past nonmatches returns F1 on the second page.",
+     "Paging one raw target before filtering returns an empty second page at F2, possibly requiring another token or hiding F1 if an empty page ends iteration."
+    ],
+    "observer": "The owner or agent listing flows"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "standing-grant node path",
+   "kind": "dual_ownership",
+   "text": "and by `flows` for a version: the proof's failure path\n  and a grant's target (A26 rules 2, 10).",
+   "question": "Does `flows` form and validate a standing grant's target path, or does `effects`, which owns grants and A26 rule 10, do so from the version and path it receives?",
+   "options": [
+    "`flows` exposes a path-resolution capability used by `effects`",
+    "`effects` validates the supplied path by traversing `flows.read_flow_version` results",
+    "`surface` resolves the path before calling `effects`"
+   ],
+   "default_guess": "Have `effects` own grant-target validation, using immutable version data obtained through `flows`, because grants and A26 rule 10 belong to `effects`.",
+   "unit": "?"
+  },
+  {
+   "subject": "process-state scan completeness",
+   "kind": "unbounded_page_traversal",
+   "text": "finds the runs of a step's flows through\n  `store.page_records` filtered by flow",
+   "question": "Must a process-state read exhaust every page of every relevant flow's runs, and if so which module owns that traversal and its continuation handling?",
+   "options": [
+    "`processes` exhausts all internal pages before deriving the state",
+    "`runs` returns a complete qualifying-run collection",
+    "Only one bounded page is considered",
+    "`store` provides a nonpaged internal query distinct from surface list paging"
+   ],
+   "default_guess": "Use a `runs`-owned iterator or complete internal enumeration and require `processes` to consider every qualifying run.",
+   "witness": {
+    "initial": "A step has more qualifying historical runs than `page_size_max`; only its oldest run carries the requested subject digest.",
+    "events": [
+     "The owner reads the process state for that subject."
+    ],
+    "outcomes": [
+     "Exhausting all pages finds the old run and reports the step `done`.",
+     "Considering only one bounded page misses it and reports the step `ready`."
+    ],
+    "observer": "The owner reading the process state"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"process run discovery\",\"kind\":\"forbidden_raw_read\",\"text\":\"finds the runs of a step's flows through\\n  `store.page_records` filtered by flow\",\"question\":\"May `processes` read Run records directly through `store`, despite the rule that only `surface` may read another module's raw records, or must `runs` own and expose run discovery?\",\"options\":[\"`runs` exposes a capability that enumerates runs for specified flows\",\"`processes` is a second exception allowed to page raw Run records\",\"`store` returns only run identifiers and every fact then comes from `runs.read_run`\"],\"default_guess\":\"Add a `runs` capability that enumerates qualifying run identifiers, then use `runs.read_run` for their facts.\"},{\"subject\":\"flow filter for Run records\",\"kind\":\"missing_filter_key\",\"text\":\"`store.page_records` filtered by flow\",\"question\":\"What Run field and filter does this mean, given that M19 stores `flow_version_id` but no `flow_id`?\",\"options\":[\"Resolve every version of each `flow_id` and filter Run records by `flow_version_id` in that set\",\"Add `flow_id` to Run records\",\"Scan all Run records and derive each version's flow\",\"Treat only the currently active version as the flow\"],\"default_guess\":\"Resolve all held versions of each step flow and filter by the set of their `flow_version_id` values.\",\"witness\":{\"initial\":\"Process P has a first step bound to flow F; F has versions v1 and v2, and a successful run of v1 carried subject digest d.\",\"events\":[\"The owner activates v2 after the v1 run ends.\",\"An agent reads P's state for d.\"],\"outcomes\":[\"Filtering by all version ids finds the v1 run and reports the step `done`.\",\"Filtering by the active version, or by a nonexistent Run `flow_id`, misses the v1 run and reports the step `ready`.\"],\"observer\":\"The owner or agent reading the process state\"}},{\"subject\":\"process ordering by store positions\",\"kind\":\"missing_fact_route\",\"text\":\"It reads\\n  runs through `runs.read_run` — status, executed version and the answer with\\n  produced outputs (A13 rule 7)\",\"question\":\"How does `processes` obtain each run's `started_position` and `ended_position`, which A24 requires for predecessor ordering but this stated `read_run` result does not include?\",\"options\":[\"`runs.read_run` also returns both positions\",\"A separate `runs` capability returns process-ordering facts\",\"`processes` reads the positions from raw Run records returned by `store.page_records`\"],\"default_guess\":\"Make `runs.read_run` return the Run's stored start and end positions along with its other owned facts.\"},{\"subject\":\"catalogue target enumeration\",\"kind\":\"missing_capability\",\"text\":\"`catalogue` reads\\n  flows and their versions through `flows` and slots through\\n  `functions.read_slot`\",\"question\":\"Which owning-module capability enumerates all flow and slot identifiers for `catalogue.list_flows` and `catalogue.list_slots`, without making `catalogue` read raw Flow or Slot records through `store`?\",\"options\":[\"`flows` and `functions` expose target-enumeration capabilities\",\"`surface` enumerates target identifiers and passes them to `catalogue`\",\"`catalogue` is allowed to page raw Flow and Slot records through `store`\"],\"default_guess\":\"Expose enumeration capabilities from `flows` and `functions`, with `catalogue` applying labels and assembling listing facts.\"},{\"subject\":\"label-filtered listing pages\",\"kind\":\"paging_ownership\",\"text\":\"Any meaning of a label, any fact of a flow or slot it lists (`flows`,\\n`functions`), or paging and actor checks (`surface`, `store`).\",\"question\":\"Who scans past nonmatching targets to produce a page of label-matching flows or slots and determines the continuation position, when `catalogue` owns the current-label filter but must not own paging?\",\"options\":[\"`surface` repeatedly pages target records and asks `catalogue` which match until the requested page is filled\",\"`catalogue` owns an internal scan and returns a filled page plus continuation position\",\"`store` gains a structural filter for the current LabelSet of a target\",\"A page may contain fewer or zero items merely because the next raw target records do not match\"],\"default_guess\":\"Let `surface` own the continuation loop while `catalogue` evaluates labels and assembles each matching item.\",\"witness\":{\"initial\":\"Flows F3, F2 and F1 were created in that order; F3 and F1 currently have label `x`, while F2 does not. The requested page size is one.\",\"events\":[\"The caller lists flows with label `x` and receives F3.\",\"The caller requests the next page using the returned continuation token.\"],\"outcomes\":[\"Scanning past nonmatches returns F1 on the second page.\",\"Paging one raw target before filtering returns an empty second page at F2, possibly requiring another token or hiding F1 if an empty page ends iteration.\"],\"observer\":\"The owner or agent listing flows\"}},{\"subject\":\"standing-grant node path\",\"kind\":\"dual_ownership\",\"text\":\"and by `flows` for a version: the proof's failure path\\n  and a grant's target (A26 rules 2, 10).\",\"question\":\"Does `flows` form and validate a standing grant's target path, or does `effects`, which owns grants and A26 rule 10, do so from the version and path it receives?\",\"options\":[\"`flows` exposes a path-resolution capability used by `effects`\",\"`effects` validates the supplied path by traversing `flows.read_flow_version` results\",\"`surface` resolves the path before calling `effects`\"],\"default_guess\":\"Have `effects` own grant-target validation, using immutable version data obtained through `flows`, because grants and A26 rule 10 belong to `effects`.\"},{\"subject\":\"process-state scan completeness\",\"kind\":\"unbounded_page_traversal\",\"text\":\"finds the runs of a step's flows through\\n  `store.page_records` filtered by flow\",\"question\":\"Must a process-state read exhaust every page of every relevant flow's runs, and if so which module owns that traversal and its continuation handling?\",\"options\":[\"`processes` exhausts all internal pages before deriving the state\",\"`runs` returns a complete qualifying-run collection\",\"Only one bounded page is considered\",\"`store` provides a nonpaged internal query distinct from surface list paging\"],\"default_guess\":\"Use a `runs`-owned iterator or complete internal enumeration and require `processes` to consider every qualifying run.\",\"witness\":{\"initial\":\"A step has more qualifying historical runs than `page_size_max`; only its oldest run carries the requested subject digest.\",\"events\":[\"The owner reads the process state for that subject.\"],\"outcomes\":[\"Exhausting all pages finds the old run and reports the step `done`.\",\"Considering only one bounded page misses it and reports the step `ready`.\"],\"observer\":\"The owner reading the process state\"}}]}",
+ "set_aside": []
+}

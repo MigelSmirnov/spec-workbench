@@ -1,0 +1,205 @@
+Module: run_graph
+Target path: cabinet_kernel/run_graph.py
+Target file: run_graph.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from cabinet_kernel.data_provider import EDGE_DELIVERY_RULES, EXECUTION_STATUS_CONCLUSIONS, NODE_CONCLUSION_EFFECTS, RUN_STATUS_ENDED, WAIT_REASON_RESTING_STATUSES
+from cabinet_kernel.effects import operation_element_conclusion
+from cabinet_kernel.models import AssembledFileList, AssembledValueList, ByteSource, EdgeDelivery, EdgeState, ElementConclusion, ElementFailed, ElementNotReached, ElementRef, ElementState, ElementSucceeded, ElementWaiting, EnclosingLevel, FlowVersion, KernelInstant, ListElementSource, ListsOverCeiling, MappedList, MappedListSource, MappedLists, MappedListsOutcome, MissingOutput, NodeConclusion, NodeExecution, NodeExecutionDraft, NodeExecutionStatus, NodeKind, NodePorts, OutputReason, ReadyElement, ReadyNode, RecordedSource, Run, RunContext, RunPlan, RunStatus, SpooledFilesRef, StoredValueSource, StoredValuesRef, WaitingPoint, ExecutedImplementation, ExecutedBinding, AssembledLists, FileFactsRef
+from cabinet_kernel.run_values import assemble_mapped_lists
+from cabinet_kernel.store import read_value_bytes
+
+CONTRACTS (function signatures — follow exactly):
+def plan_run(run: Run, context: RunContext, flow_version: FlowVersion, named_versions: tuple[FlowVersion, ...], node_ports: tuple[NodePorts, ...], trace: tuple[NodeExecution, ...], now: KernelInstant) -> RunPlan
+
+IMPORTED FUNCTION SIGNATURES (these come from the imports above):
+def operation_element_conclusion(run: RunContext, element: ElementRef) -> ElementConclusion
+def assemble_mapped_lists(lists: MappedLists) -> MappedListsOutcome
+def read_value_bytes(source: ByteSource) -> bytes
+
+IMPORTED DATA ACCESS SIGNATURES (constants from the imports above — read them, never redefine them; their values are not part of this context):
+EDGE_DELIVERY_RULES: tuple[EdgeDeliveryRule, ...]
+EXECUTION_STATUS_CONCLUSIONS: tuple[StatusConclusion, ...]
+NODE_CONCLUSION_EFFECTS: tuple[ConclusionEffect, ...]
+RUN_STATUS_ENDED: tuple[RunStatusEnded, ...]
+WAIT_REASON_RESTING_STATUSES: tuple[WaitReasonRestingStatus, ...]
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- plan_run: (run: Run, context: RunContext, flow_version: FlowVersion, named_versions: tuple[FlowVersion, ...], node_ports: tuple[NodePorts, ...], trace: tuple[NodeExecution, ...], now: KernelInstant) -> RunPlan
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+No owned local classes required.
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- plan_run: [DEPENDENCY_BOUNDARY] MUST trust every argument it is given and write nothing; it ignores the Run's stored status, outputs and waiting points and derives them again; the context serves only to ask operation_element_conclusion; a node's ports are the NodePorts runs passes for it, one per function or operation node at every depth, matched on the node ids of its enclosing and its node_id, element indexes not compared, and plan_run reads no contract version, no binding and no flow version beyond the pinned one and named_versions; it reads value bytes with read_value_bytes and reads no clock: every time a draft names is the given now. That trust covers what the flow version's proof and the surface established, for which plan_run has no rule of its own: every input port of every node and every flow output has an edge or a constant, no two edges that can both deliver end at one port, the graph of nodes and edges is acyclic, guard values and stored value bytes are canonical JSON, and an output of a mapped flow node that an edge takes is, in every element, the output a function or operation node inside it recorded, never a flow input or constant passed through, so every element of its list has a PortRef.
+- plan_run: [DETERMINISM_OR_ORDERING] A function element's conclusion, an ElementConclusion, is built from its latest NodeExecution — the one with the highest attempt_number, and of two with equal numbers the later in the trace — and the row of the imported EXECUTION_STATUS_CONCLUSIONS constant whose status is that record's status: ElementSucceeded with the record's outputs when the row's conclusion is succeeded, otherwise ElementFailed with the record's status and detail_code; wherever a rule below reads an element's or a node's conclusion in the imported NODE_CONCLUSION_EFFECTS constant, ElementSucceeded reads as succeeded, ElementWaiting as waiting and ElementFailed as failed, except an ElementFailed whose status is skipped_by_guard or upstream_failed, which reads as that status; an operation element's is operation_element_conclusion of its element under the context — ElementFailed is failed whatever its status — operation_failed, operation_refused, outcome_unknown or another —, except an ElementFailed whose status is skipped_by_guard or upstream_failed, which answers such a record and concludes as the record does; ElementWaiting waits and its dependants wait, ElementNotReached is not concluded; an operation element is judged by that answer alone, not by its NodeExecution status, which stays outcome_unknown after the owner's resolution; a skipped_by_guard or upstream_failed record, which runs writes only for a node none of whose elements executed, concludes the whole node so at once, mapped or not — the rule that a mapped node concludes only when every element concluded is for a node whose elements execute —, a function node and an operation node alike — for an operation element through the ElementFailed with that status operation_element_conclusion answers, as said above: skipped_by_guard concludes the node skipped and upstream_failed concludes it upstream_failed; a run with any refused_by_owner NodeExecution has status refused, no drafts and no next node, whatever else could be derived or be ready, and none of the status rules below applies to it. Records written together are sorted in node path order.
+- plan_run: [DETERMINISM_OR_ORDERING] Node path order MUST compare the node ids of enclosing followed by node_id one by one by Unicode code point, a path before a longer one it begins, and then the element indexes of the same levels, outermost first, an absent index before every index; every element and record is matched on enclosing, node_id and map_index compared whole.
+- plan_run: [DETERMINISM_OR_ORDERING] The next node is the ready node with the smallest node path; a node is ready when every input port holds its value: flow inputs delivered along every enabled edge from them — a flow input or output endpoint is the node_id empty string —, constants to their port — a FlowConstant's value is the value_id composition wrote —, and outputs of a concluded succeeded node along every enabled edge. A mapped node, once selected, takes its elements in list order, every element that has no concluded record and does not wait — for a mapped flow node too, whose elements' list order comes before node path order, node path order choosing only among the ready inner nodes of one element, as the note on mapped flow nodes says; a node none of whose elements without a concluded record can execute is not ready, so the next ready node is selected among the others; a waiting or failed element does not stop the elements after it, and a concluded element is never taken again.
+- plan_run: [BEHAVIOR] Every imported table this note reads is total over its key, so a lookup always finds its one row and no fallback status, delivery or effect exists. MUST give each EdgeState the delivery of the one imported EDGE_DELIVERY_RULES row whose source_succeeded equals whether the edge source concluded as ElementSucceeded, whose guard_present equals whether the edge has a guard and whose guard_matches equals the following computed fact: false unless both source_succeeded and guard_present are true, and otherwise whether the canonical JSON text of the source's guard_port value equals its guard_value. A flow input counts as ElementSucceeded from the start; every other ElementConclusion variant makes source_succeeded false, guard_matches false and its guard value is not read. It MUST then derive a node skipped_by_guard when one input port can no longer receive a value because every edge into that port has delivery disabled or comes from a node concluded skipped_by_guard, even when its other input ports receive theirs; a node with an input from a node whose conclusion has fails_dependants in its row of the imported NODE_CONCLUSION_EFFECTS constant concludes upstream_failed, which wins over skipped_by_guard. Such drafts are derived only from records already written and carry exactly: the run's run_id, the node's enclosing and node_id, status skipped_by_guard or upstream_failed, no executed, no map_index — such a record is written only for a node none of whose elements executed, so it stands for the node —, no inputs, no outputs, failure_detail, detail_code and resources_used None, and started_at and ended_at both the given now.
+- plan_run: [BEHAVIOR] MUST plan the pinned version with every node of the FLOW member of = models.NodeKind standing for the graph of the version its flow_version_id names, taken from named_versions, at every depth: the nodes of that graph are nodes of the run whose enclosing is the enclosing of the flow node followed by one EnclosingLevel of the flow node's node_id and, when the flow node is mapped, the element index, None otherwise; a flow node executes nothing: it is never a ReadyNode itself, except a mapped flow node over an empty list, which is itself the ready node, with over_empty_list as any mapped node over an empty list is and with its own ports, while none of its inner nodes is planned or ready, since its one element is no position of the list and runs no graph.
+- plan_run: [BEHAVIOR] An unmapped flow node MUST be planned as wiring: an inner port fed by the named version's flow input of a name receives the source the flow node's input port of that name receives, as an edge from it would deliver it, and the flow node's output port of a name is the source that feeds the named version's flow output of that name, so delivery, guards, skips and failures pass through it as through any edge and its inner nodes compete with every other ready node by node path.
+- plan_run: [BEHAVIOR] A mapped flow node whose delivered list has positions MUST be planned as one node whose elements, the positions, each run the named graph — one over an empty list runs no inner node, as the note on flow nodes says: the n-th element's inner nodes receive, at a map_over port's flow input, the ListElementSource of its list with map_index n and every other flow input as the flow node receives it; once the node is the ready node with the smallest node path, the next node is the ready inner node with the smallest node path of its first element in list order that has one, an element that waits or failed not stopping the elements after it. An element has concluded when every inner node has, and succeeded when every inner node succeeded or concluded skipped_by_guard and every flow output of the version was produced; the node concludes, succeeds, waits and fails as a mapped node of A13 does, and its outputs exist only once every element has concluded.
+- plan_run: [BEHAVIOR] A node mapped over several ports MUST take its n-th element from the n-th position of every map_over port's list, one ListElementSource per map_over port; it is over an empty list when every one of those lists is empty; when its delivered lists are not all of one length it is not ready and has no element, and plan_run derives for it one draft with its enclosing and node_id, no map_index, status the CONTRACT_VIOLATION member of = models.NodeExecutionStatus, no executed, no inputs, no outputs, detail_code and resources_used None, started_at and ended_at the given now, and failure_detail naming each map_over port with its list's length, each as the port name, an equals sign and the length in decimal digits, joined by a comma and a space, the ports in port name order by Unicode code point; that record concludes the node failed for its dependants, and nothing inside it runs.
+- plan_run: [BEHAVIOR] A mapped node's elements are the positions of the non-empty lists delivered to its map_over ports — one list for a node mapped over one port, lists of one length for a node mapped over several, whose n-th element takes the n-th position of each as the note on several ports says —, each list counted from the JSON array its StoredValue holds — read with read_value_bytes of a StoredValueSource naming its value_id, or the canonical_json of an AssembledValueList not yet written — or the files of its SpooledFilesRef; a list with no position gives no element, and a mapped node over an empty list is instead ready with over_empty_list and one element without map_index, which stands for the node and is no position of the list, whose sources are the node's inputs as delivered — its map_over port's source is the source of the empty list itself, a RecordedSource or a MappedListSource, never a ListElementSource, which exists only for an element with a map_index; a mapped node whose list has not been delivered has no element and is not ready, and has not concluded unless such a skipped_by_guard or upstream_failed record stands for it; a mapped node concludes only when every element concluded, succeeded only when all succeeded, and one with a waiting element among failed ones waits. For a succeeded mapped node whose elements are positions of its list, the lists an edge takes to a node or a flow output are asked of assemble_mapped_lists, an output no edge takes being asked nothing: ListsOverCeiling makes the node failed for its dependants, which conclude upstream_failed, with no record of its own and every element record staying as it is. A node over an empty list asks assemble_mapped_lists nothing and its element is never a position to assemble: its element's conclusion is reached by the rule for its node's kind above, and when it is ElementSucceeded its outputs are already the node's empty lists, as the node's NodeExecution without map_index names them (A15, M21).
+- plan_run: [BEHAVIOR] Each element's sources are one per input port in port name order, and the port of a source, like the port of a constant's StoredValuesRef, names the receiving input port or flow output, while a recorded ref keeps the port it was recorded under: a RecordedSource for a flow input's PortRef as Run.inputs holds it — a StoredValuesRef, or a SpooledFilesRef for a file port —, a constant's StoredValuesRef, the output ref of an unmapped succeeded node on the enabled edge — from its NodeExecution or its ElementSucceeded outputs —, or the output ref of a succeeded mapped node over an empty list, from its element's ElementSucceeded outputs, which name the empty list whole (A13, M21); a MappedListSource with the AssembledList of the output of a mapped node whose elements are positions of its list; a ListElementSource for a mapped element's map_over port, with the element's map_index and, as its list, the very RecordedSource or MappedListSource that delivers the list to that port, unchanged — a StoredValueSource or a SpooledFileSource only names bytes to read and is never a ListSource. A guard's source node is never mapped (flows' proof), so a guard reads a written StoredValue, with read_value_bytes of a StoredValueSource naming its value_id; when the source is an unmapped flow node, its guard_port value is the value of the source that feeds the named version's flow output of that name, as the note on unmapped flow nodes plans it as wiring, and a guard never reads an AssembledValueList. A flow output's source is formed the same way; an output reached by an edge straight from a flow input is a RecordedSource of that input's PortRef as Run.inputs holds it (A13).
+- plan_run: [BEHAVIOR] When nothing is derived and no node is ready, the status is: when any element waits, the resting_status of the row of the imported WAIT_REASON_RESTING_STATUSES constant whose reason is a waiting element's reason, awaiting_approval winning over pending when the waiting elements' rows give both, with one WaitingPoint per waiting element — a mapped operation node's elements being the positions of its delivered list; when nothing waits, succeeded when every node's conclusion has lets_run_succeed in its row of the imported NODE_CONCLUSION_EFFECTS constant and failed otherwise, a mapped node for whose outputs assemble_mapped_lists answered ListsOverCeiling counting as failed. While the status has not ended by its row of the imported RUN_STATUS_ENDED constant every waiting element has its WaitingPoint. A run whose status has ended by that row has no waiting point, whatever its elements still wait for. The outputs are those produced so far, whatever the status, each named by its flow output port; every other flow output, whatever the status, is a MissingOutput with reason skipped_by_guard when every edge into it was disabled or comes from a node concluded skipped_by_guard and not_produced otherwise (= models.OutputReason).
+- plan_run: [BEHAVIOR] While a draft is derived or a node is ready MUST give the status running, except for a run with a refused_by_owner record, which MUST be given the status refused.
+- plan_run: [RETURN_SHAPE] Returns RunPlan with the ElementState of every element of a function or operation node in node path order — an element of a flow node, mapped or not, has none, its inner nodes' elements having theirs, and a mapped node whose list has not been delivered has none —, the EdgeState of every edge of the pinned version itself in its edge order — an edge inside a flow node decides its nodes but is not answered —, the derived drafts in node path order, the next ReadyNode or None, the waiting points in node path order, the produced outputs and missing outputs in flow output port name order, and the status.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- NodeExecutionStatus: omitted because it is an imported runtime model schema
+- NodeKind: omitted because it is an imported runtime model schema
+- OutputReason: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not cabinet_kernel.models imports.
+Only import runtime model symbols from cabinet_kernel.models when they are explicitly listed in IMPORTS.
+- models.NodeExecutionStatus: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.NodeKind: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.OutputReason: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from cabinet_kernel.models. Use the listed enum member names and model fields exactly.
+A model field whose type is a Literal of one value (a union's tag) is set by the model itself and is not listed below: never pass it, read it or compare it. Tell the variants of a union apart with isinstance on the variant class, and compare an enum value with its member, never with a string.
+- AssembledFileList fields (exact, no others exist): port: str, ref: SpooledFilesRef
+- AssembledLists fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], lists: tuple[AssembledList, ...], node_id: str
+- AssembledValueList fields (exact, no others exist): canonical_json: bytes, port: str, ref: StoredValuesRef, stored_value: StoredValue
+- ByteSource discriminated union (exact variants, no others exist): StoredValueSource, SpooledFileSource; a value of ByteSource is an instance of one of these variants, never of another model, told apart with isinstance; ByteSource itself is not constructed
+- EdgeDelivery enum members: DISABLED='disabled', ENABLED='enabled', UNDECIDED='undecided'
+- EdgeState fields (exact, no others exist): delivery: EdgeDelivery, edge: FlowEdge
+- ElementConclusion discriminated union (exact variants, no others exist): ElementSucceeded, ElementFailed, ElementWaiting, ElementNotReached; a value of ElementConclusion is an instance of one of these variants, never of another model, told apart with isinstance; ElementConclusion itself is not constructed
+- ElementFailed fields (exact, no others exist): detail_code: DetailCode | None, status: NodeExecutionStatus
+- ElementNotReached fields (exact, no others exist): (no fields besides its tag)
+- ElementRef fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], map_index: int | None, node_id: str
+- ElementState fields (exact, no others exist): conclusion: ElementConclusion, enclosing: tuple[EnclosingLevel, ...], map_index: int | None, node_id: str
+- ElementSucceeded fields (exact, no others exist): outputs: tuple[PortRef, ...]
+- ElementWaiting fields (exact, no others exist): approval_id: str | None, reason: WaitReason
+- EnclosingLevel fields (exact, no others exist): map_index: int | None, node_id: str
+- ExecutedBinding fields (exact, no others exist): binding_id: str
+- ExecutedImplementation fields (exact, no others exist): implementation_id: str
+- FileFactsRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[FileFacts, ...], port: str
+- FlowVersion fields (exact, no others exist): authored_at: KernelInstant, authored_by: Actor, constants: tuple[FlowConstant, ...], edges: tuple[FlowEdge, ...], flow_id: str, flow_version_id: str, inputs: tuple[Port, ...], nodes: tuple[FlowNode, ...], outputs: tuple[Port, ...]
+- KernelInstant fields (exact, no others exist): epoch_us: int
+- ListElementSource fields (exact, no others exist): list: ListSource, map_index: int, port: str
+- ListsOverCeiling fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], node_id: str, port: str
+- MappedList fields (exact, no others exist): elements: tuple[PortRef, ...], port: Port
+- MappedListSource fields (exact, no others exist): list: AssembledList, port: str
+- MappedLists fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], lists: tuple[MappedList, ...], node_id: str
+- MappedListsOutcome discriminated union (exact variants, no others exist): AssembledLists, ListsOverCeiling; a value of MappedListsOutcome is an instance of one of these variants, never of another model, told apart with isinstance; MappedListsOutcome itself is not constructed
+- MissingOutput fields (exact, no others exist): port: str, reason: OutputReason
+- NodeConclusion enum members: FAILED='failed', REFUSED='refused', SKIPPED_BY_GUARD='skipped_by_guard', SUCCEEDED='succeeded', UPSTREAM_FAILED='upstream_failed', WAITING='waiting'
+- NodeExecution fields (exact, no others exist): attempt_number: int, detail_code: DetailCode | None, enclosing: tuple[EnclosingLevel, ...] = (), ended_at: KernelInstant, executed: Executed | None, failure_detail: str | None, inputs: tuple[PortRef, ...], map_index: int | None, node_id: str, outputs: tuple[PortRef, ...], resources_used: ResourceUsage | None, run_id: str, started_at: KernelInstant, status: NodeExecutionStatus
+- NodeExecutionDraft fields (exact, no others exist): detail_code: DetailCode | None, enclosing: tuple[EnclosingLevel, ...], ended_at: KernelInstant, executed: Executed | None, failure_detail: str | None, inputs: tuple[PortRef, ...], map_index: int | None, node_id: str, outputs: tuple[PortRef, ...], resources_used: ResourceUsage | None, run_id: str, started_at: KernelInstant, status: NodeExecutionStatus
+- NodeExecutionStatus enum members: CONTRACT_VIOLATION='contract_violation', CRASHED='crashed', OPERATION_FAILED='operation_failed', OPERATION_REFUSED='operation_refused', OUTCOME_UNKNOWN='outcome_unknown', REFUSED_BY_OWNER='refused_by_owner', RESOURCE_EXHAUSTED='resource_exhausted', SANDBOX_VIOLATION='sandbox_violation', SERVICE_UNREACHABLE='service_unreachable', SKIPPED_BY_GUARD='skipped_by_guard', SUCCEEDED='succeeded', TIMEOUT='timeout', UPSTREAM_FAILED='upstream_failed'
+- NodeKind enum members: FLOW='flow', FUNCTION='function', OPERATION='operation'
+- NodePorts fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], inputs: tuple[Port, ...], node_id: str, outputs: tuple[Port, ...]
+- OutputReason enum members: NOT_PRODUCED='not_produced', SKIPPED_BY_GUARD='skipped_by_guard'
+- ReadyElement fields (exact, no others exist): map_index: int | None, sources: tuple[InputSource, ...]
+- ReadyNode fields (exact, no others exist): elements: tuple[ReadyElement, ...], enclosing: tuple[EnclosingLevel, ...], node: FlowNode, over_empty_list: bool
+- RecordedSource fields (exact, no others exist): port: str, ref: PortRef
+- Run fields (exact, no others exist): cancelled_by: Actor | None, ended_at: KernelInstant | None, ended_position: int | None, flow_version_id: str, inputs: tuple[PortRef, ...], outputs: tuple[PortRef, ...], pinned_implementations: tuple[PinnedImplementation, ...], released_at: KernelInstant | None, released_by: Actor | None, resumptions: tuple[Resumption, ...], run_id: str, started_at: KernelInstant, started_by: Actor, started_position: int | None, status: RunStatus, waiting: tuple[WaitingPoint, ...]
+- RunContext fields (exact, no others exist): flow_version_id: str, run_id: str, started_under: int
+- RunPlan fields (exact, no others exist): conclusions: tuple[ElementState, ...], derived: tuple[NodeExecutionDraft, ...], edges: tuple[EdgeState, ...], missing_outputs: tuple[MissingOutput, ...], next_node: ReadyNode | None, outputs: tuple[InputSource, ...], status: RunStatus, waiting: tuple[WaitingPoint, ...]
+- RunStatus enum members: AWAITING_APPROVAL='awaiting_approval', CANCELLED='cancelled', FAILED='failed', PENDING='pending', REFUSED='refused', RUNNING='running', SUCCEEDED='succeeded'
+- SpooledFilesRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[SpooledFileKey, ...], port: str
+- StoredValueSource fields (exact, no others exist): value_id: str
+- StoredValuesRef fields (exact, no others exist): port: str, value_id: str
+- WaitingPoint fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...] = (), map_index: int | None, node_id: str, reason: WaitReason
+Field-type models reachable from the imports above (read their fields through the owning field; not imported here):
+- Actor fields (exact, no others exist): kind: ActorKind, agent_name: str | None
+- AssembledList discriminated union (exact variants, no others exist): AssembledValueList, AssembledFileList; a value of AssembledList is an instance of one of these variants, never of another model, told apart with isinstance; AssembledList itself is not constructed
+- Executed discriminated union (exact variants, no others exist): ExecutedImplementation, ExecutedBinding; a value of Executed is an instance of one of these variants, never of another model, told apart with isinstance; Executed itself is not constructed
+- FileFacts fields (exact, no others exist): content_digest: str, size_bytes: int, media_type: str
+- FlowConstant fields (exact, no others exist): to_node: str, to_port: str, value: str
+- FlowEdge fields (exact, no others exist): from_node: str, from_port: str, to_node: str, to_port: str, guard: EdgeGuard | None
+- FlowNode fields (exact, no others exist): node_id: str, kind: NodeKind, contract_version_id: str | None, binding_id: str | None, flow_version_id: str | None, map_over: tuple[str, ...]
+- InputSource discriminated union (exact variants, no others exist): RecordedSource, ListElementSource, MappedListSource; a value of InputSource is an instance of one of these variants, never of another model, told apart with isinstance; InputSource itself is not constructed
+- ListSource discriminated union (exact variants, no others exist): RecordedSource, MappedListSource; a value of ListSource is an instance of one of these variants, never of another model, told apart with isinstance; ListSource itself is not constructed
+- PinnedImplementation fields (exact, no others exist): enclosing_nodes: tuple[str, ...] = (), node_id: str, implementation_id: str
+- Port fields (exact, no others exist): name: str, direction: PortDirection, value_schema: str, carriage: Carriage, media_type: str | None, cardinality: Cardinality, disclosure_class: DisclosureClass | None
+- PortRef discriminated union (exact variants, no others exist): StoredValuesRef, SpooledFilesRef, FileFactsRef; a value of PortRef is an instance of one of these variants, never of another model, told apart with isinstance; PortRef itself is not constructed
+- ResourceUsage fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int
+- Resumption fields (exact, no others exist): resumed_by: Actor, resumed_at: KernelInstant
+- SpooledFileKey fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), producer_node_id: str, map_index: int | None, attempt_number: int, producer_port: str, list_index: int | None
+- StoredValue fields (exact, no others exist): value_id: str, value_digest: str, carriage: Carriage, media_type: str | None, value_schema: str, disclosure_class: DisclosureClass, size_bytes: int
+- EdgeGuard fields (exact, no others exist): guard_port: str, guard_value: str
+Models named by the signatures above (read their fields on the values those signatures give; not imported here unless listed above):
+- ConclusionEffect fields (exact, no others exist): conclusion: NodeConclusion, lets_run_succeed: bool, fails_dependants: bool
+- EdgeDeliveryRule fields (exact, no others exist): source_succeeded: bool, guard_present: bool, guard_matches: bool, delivery: EdgeDelivery
+- RunStatusEnded fields (exact, no others exist): status: RunStatus, ended: bool
+- StatusConclusion fields (exact, no others exist): status: NodeExecutionStatus, conclusion: NodeConclusion
+- WaitReasonRestingStatus fields (exact, no others exist): reason: WaitReason, resting_status: RunStatus
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+No module-local exception exports required.
+
+FUNCTION ORDER (define in this order):
+plan_run
+
+MODELS CONTEXT:
+Runtime models live in cabinet_kernel.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete run_graph.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in cabinet_kernel.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and cabinet_kernel.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.

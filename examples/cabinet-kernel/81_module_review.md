@@ -1168,3 +1168,72 @@ note now serves at most one request per connection, exactly one unless the clien
 Only the `surface` prompt changed; the other packets moved by the witness map. Structural review:
 0 blocks. Semantic evidence: State 7 round-164 (one contradiction, repaired) and round-165 clear.
 All 19 modules remain PASS.
+
+### Processes, labels, map in step and the composite node (2026-12-10)
+
+Feature K-18…K-21 (spec-workbench PR #261) adds two generated modules, `catalogue` and
+`processes`, now recorded in the ledger in `module_order` (21 modules), and changes the notes
+of eleven others and the shared models and data provider: = models.OrderFreeList and the row
+model OrderFreeListKey with the table `ORDER_FREE_LIST_KEYS`, which holds the sort keys
+`content_identity` held in prose (owner, 2026-12-10). Every module's slice hash moved and was
+re-stamped by `refresh`. Structural review: 0 blocks in all 21. Semantic evidence: the State 7
+rounds on the current texts reviewed all sixteen generated modules — round-196 (64 blocking
+topics, repaired in a695b783), round-197 (four, repaired in 689587a3; run_graph:T2 accepted),
+round-198 (canonical_values, repaired in 535732e4) and round-199 clear; State 7 is closed.
+States 2-5 were closed on the same branch by rounds 226, 200-202, 174 and 216. All 21 modules
+PASS.
+
+### Route B return of 38dd0231 (2026-12-10)
+
+Route B of the exported spec returned two gaps, and State 7 round-200, run against Factory
+main after PR #344, found a third. Fixed in 81145e1a: `prove_version` reads the StoredValues of
+a version's constants only when it has at least one, since `read_records` refuses an empty
+identity list; `runner_arguments` states the JSON shape of `environment` (an object, one member
+per entry of `SANDBOX_ENVIRONMENT`) and of its array members. Fixed in 5fbabe9d (runs:T1):
+PR #344 hides a union's one-value tag from the prompt, so `advance_run` imports `DeliveredInput`
+and `InputMisfit` and `execute_function_element` imports `FileFactsRef` to tell variants apart
+by class, and its note no longer reads `ref_kind`. Changed slices: flows, sandbox_runner, runs,
+re-stamped by `refresh`; 0 blocks. Semantic evidence: round-200 (runs:T1 fixed) and round-201
+clear; State 7 is closed. All 21 modules PASS.
+
+### Second Route B return of 3befe3c7 (2026-12-10)
+
+Route B of 3befe3c7 ran every module; verify failed 25 of 350 checks. Most are generation defects
+the notes already exclude (canonical_values: process step identity; run_graph: a flow node's
+inner flow inputs and the guard port of a succeeded source). The spec side: `prove_version`'s
+CYCLES phase recursed once per node and failed at the 4096-node ceiling A26 allows, so its note
+now requires every walk of one version to complete for a chain at the ceiling without failing on
+the recursion limit (aa78607f, restated as an outcome in 36981f87 after round-202); witnesses
+A16, A19, A24 and A26 were repaired (df2e8081, 0ec90b96). Changed slice: flows, re-stamped by
+`refresh`; 0 blocks. Semantic evidence: round-202 (standard_violation, repaired) and round-203
+clear; State 7 is closed. All 21 modules PASS.
+
+### Three-model reading of runs, decision 68 (2026-12-11)
+
+Three models wrote `runs` from one prompt of spec 16d41d87 and listed where it made them guess
+(spec-workbench#265). Fixed in a28c3b6e (decision 68): `execute_function_element` takes the
+element's `ElementRef`, which K-21 had left out of its contract; `canonical_values.array_schema`
+is the one writer of an array's stored schema, which the generated kernel built two different
+ways; `runs` and `plan_run` notes state the owner's readings and what the design had decided.
+Round-204 blocked canonical_values, run_graph and runs (repaired in fe405f8f: the array's type
+name gets the constant `ARRAY_SCHEMA_TYPE_NAME`, the runs notes name only what runs imports),
+round-205 and round-206 run_graph (repaired in 43891a2e, bce366c1), round-207 clear; State 7 is
+closed. Changed notes: canonical_values, run_values, flows, functions, effects, run_graph, runs.
+`refresh` re-stamped 18 slices: the other modules' slices changed only through the export
+surfaces of `canonical_values` (one new contract) and `data_provider` (one new constant), their
+own notes and contracts unchanged. 0 blocks. All 21 modules PASS.
+States 3-5 reopened by decision 68: State 3 round-203 clear; State 4 round-175 found the flow
+text tying `array_schema` to phase 3 instead of the constants phase (repaired in the text of
+`flow:compose_prove_activate_flow`), round-176 clear; State 5 rounds 217 and 218 clear. The
+flow text re-stamped 17 slices once more; no note or contract changed with it.
+
+### Three-model reading of run_graph and effects, decision 69 (2026-12-11)
+
+The same three models wrote `run_graph` and `effects` from the Factory's prompts of spec 16d41d87
+(spec-workbench#265, additions). Fixed in 816a25c7 (decision 69): no rule, model or contract
+changes; `plan_run` and the `effects` notes now say what an earlier state or the owner's readings
+had decided. Round-208 blocked both (repaired in a2f688df: no foreign name in `effects`, the
+start reading is the first step of the order, readiness excepts lists of unequal length, the
+length detail is canonical JSON, not a string syntax), rounds 209 and 210 the wording of
+`canonical_bytes` (repaired in 35f27c82, 66f437f0), round-211 clear; State 7 is closed.
+Changed notes: run_graph, effects. No earlier state's text changed.

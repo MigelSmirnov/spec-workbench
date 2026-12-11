@@ -6,7 +6,13 @@ Draft of 2026-10-03. One public operation per State 3 capability, each proven
 by the State 4 flows `50_api_plan.json` names. An operation is what another
 module, or the host, may call; everything else a module does is hidden.
 Inputs and outputs name State 1 models; field types, the JSON Schema subset and
-Python signatures are State 6's.
+Python signatures are State 6's. On 2026-12-09 K-18 to K-21 added the
+operations of `processes` and `catalogue` and those they call (A24–A26).
+Wherever an operation below names a node or an element of a run by `node_id`
+and `map_index` — a request field, a record, an order — a node inside a flow
+node is named by its node path and element indexes (State 1), and an order by
+(`node_id`, `map_index`) is an order by (node path, element indexes) (A26 rule
+7).
 
 ## Conventions every operation follows
 
@@ -165,8 +171,11 @@ not listed are never written.
 | `binding_accepted` | `bindings` | the binding `accepted` |
 | `flow_version_composed` | `flows` | FlowVersion M13 with nodes, edges, constants and their StoredValues; Flow M12 when new |
 | `flow_version_activated` | `flows` | FlowActivation M18 |
-| `run_started` | `runs` | Run M19 `running` with pins and input StoredValues |
-| `record_run_progress` | `runs` | NodeExecutions M23 written together, in (`node_id`, `map_index`) order, with their StoredValues and SpooledFiles M22; then the run's status, outputs, WaitingPoints M20, `ended_at`, `cancelled_by` |
+| `process_version_composed` | `processes` | ProcessVersion M30 with its ProcessSteps M31; Process M29 when new |
+| `process_version_activated` | `processes` | ProcessActivation M32 |
+| `labels_set` | `catalogue` | LabelSet M34 |
+| `run_started` | `runs` | Run M19 `running` with pins and input StoredValues; `store` adds `started_position`, the position of this change |
+| `record_run_progress` | `runs` | NodeExecutions M23 written together, in (`node_id`, `map_index`) order, with their StoredValues and SpooledFiles M22; then the run's status, outputs, WaitingPoints M20, `ended_at`, `cancelled_by`; `store` adds `ended_position`, the position of this change, when it ends the run |
 | `record_resumption` | `runs` | a resumption of the run |
 | `record_delivery_values` | `run_values` | StoredValues M21 a run derives for delivery and no NodeExecution names: a list element a mapped element receives, a mapped node's value list (decision 32) |
 | `run_released` | `runs` | `released_by`, `released_at` |
@@ -184,7 +193,8 @@ A change is named, and its payload is the records that change lists; State 5
 fixes which records each change writes, State 6 the typed payload of each. `store`
 checks only its own invariants — attempt numbers, unique and existing
 identities, links, no record of a kind A01 rule 6 lists edited — a lifecycle change of another entity (a status, who
-decided or resolved or released and when, `concluded_at`) updates those fields
+decided or resolved or released and when, `concluded_at`, a run's
+`ended_position` when it ends) updates those fields
 of the entity's one record in place, which keeps its store position, the
 position of its creation; every other field is never changed — and trusts its caller for every rule of
 the caller's decision. The caller supplies each record's facts, its content identities computed with
@@ -347,6 +357,12 @@ rules 4–5. Field schemas and bounds are State 6's. "Agent" means any agent,
 | `get_flow` | owner, agent | `flows.active_flow_version`, `flows.read_flow_version`: the flow's purpose, its active version and FlowActivation, or that none is active |
 | `get_flow_version` | owner, agent | `flows.read_flow_version` |
 | `get_run` | owner, agent | `runs.read_run` |
+| `compose_process_version` | author | `processes.compose_process_version` |
+| `activate_process_version` | owner | `processes.activate_process_version` |
+| `read_process_state` | owner, agent | `processes.read_process_state` |
+| `set_labels` | owner, author | `catalogue.set_labels` |
+| `list_flows` | owner, agent | `catalogue.list_flows`: with or without one label, each flow with its labels and facts (A25 rule 4); `list_records` keeps listing flow records unfiltered |
+| `list_slots` | owner, agent | `catalogue.list_slots`, as `list_flows` for slots |
 | `list_records` | owner, agent | `store.page_records`; for runs, each run's answer from `runs.read_run` (State 3, "Runs are listed from their records") |
 | `read_spooled_file` | owner | `store.read_value_bytes` |
 | `read_fixture_file` | owner | `store.read_records`, `store.read_value_bytes` |
@@ -408,6 +424,416 @@ record's existence, through `store.read_records` — a `value_id` naming no
 StoredValue is `unknown_reference`; then its carriage — a StoredValue of
 carriage `value` is `refused`, its content is in the answers that name it;
 only then are the bytes read through `store.read_value_bytes`.
+
+## `public_op:processes.compose_process_version`
+
+### Owner
+
+`module:processes`. Keep a process version, or return the equal one held.
+
+### Callers
+
+`module:surface`.
+
+### Inputs
+
+The process name, its purpose when the process is new, the steps (M31), and the author.
+
+### Outputs
+
+The ProcessVersion with its `process_version_id` and its first author.
+
+### Observable effect
+
+A new version and, for a new name, its Process, in `process_version_composed`; nothing for an equal version (A01 rule 4).
+
+### Enforces
+
+A24 rule 1's refusals in their order, each step's flow checked through `flows.read_flow`; the identity from `canonical_values.content_identity`.
+
+### Errors
+
+`refused` naming the first failing check; `unknown_reference` for a step's flow the kernel does not hold (A24 rule 1).
+
+### State impact
+
+Writes ProcessVersion M30 and ProcessSteps M31, Process M29 when new.
+
+## `public_op:processes.activate_process_version`
+
+### Owner
+
+`module:processes`. Make a process version the process's active one.
+
+### Callers
+
+`module:surface`, for the owner only (A16 rule 3).
+
+### Inputs
+
+A process version.
+
+### Outputs
+
+Its ProcessActivation, the existing one when it is already active.
+
+### Observable effect
+
+A ProcessActivation in `process_version_activated`, stamped by `clock.kernel_now`, replacing the previous one at once; nothing when the version is active (A24 rule 2).
+
+### Enforces
+
+No proof and no check of the steps' flows (A24 rule 2).
+
+### Errors
+
+`unknown_reference`.
+
+### State impact
+
+Writes ProcessActivation M32, or nothing.
+
+## `public_op:processes.read_process_state`
+
+### Owner
+
+`module:processes`. Answer where one subject stands in a process's active version.
+
+### Callers
+
+`module:surface`.
+
+### Inputs
+
+A process and a subject's value digest (M33).
+
+### Outputs
+
+ProcessState M33 as A24 rule 7 orders it: the subject's digest and class, each step by `step_id` with its one state and what that state carries.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+A24 rules 3–8: the refusals in order, the subject's class as the highest of `store.classes_of_digest` through `canonical_values.highest_disclosure_class`, every run of the steps' flows from one `runs.runs_of_flows` call, in store order, each executed version's ports from `flows.read_flow_version`, a `ready` step's flows from `flows.active_flow_version` and `flows.flow_effect_class`; one read between two changes (A18).
+
+### Errors
+
+`unknown_reference` for an unknown process; `refused` for no active version, or no StoredValue of the digest (A24 rule 3).
+
+### State impact
+
+Read-only.
+
+## `public_op:catalogue.set_labels`
+
+### Owner
+
+`module:catalogue`. Replace the labels of a flow or a slot with a whole set.
+
+### Callers
+
+`module:surface`, for the owner or an author (A16 rule 3).
+
+### Inputs
+
+The target's kind and id, and the labels as the request lists them, a repetition kept, so that `catalogue` refuses it (A25 rule 1); taken as the whole new set (M34) once no label repeats.
+
+### Outputs
+
+The target's current labels.
+
+### Observable effect
+
+A LabelSet in `labels_set`, stamped by `clock.kernel_now`; nothing when the set equals the current one (A25 rule 2).
+
+### Enforces
+
+A25 rules 1–3: the target's existence through `flows.read_flow` or `functions.read_slot`, then empty and repeated labels; sets compared by code point.
+
+### Errors
+
+`unknown_reference` for the target; `refused` for an empty or repeated label.
+
+### State impact
+
+Writes LabelSet M34, or nothing.
+
+## `public_op:catalogue.list_flows`
+
+### Owner
+
+`module:catalogue`. One page of flows, all of them or those whose current labels hold one label.
+
+### Callers
+
+`module:surface`.
+
+### Inputs
+
+An optional label, a page size and an optional continuation token (A16 rule 6).
+
+### Outputs
+
+Flows newest first, each with its id, purpose, current labels, active version or that none is active, ports' names and cardinalities from that version or its last, and highest effect class (A25 rule 4, M12); and the continuation token.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+The label's target set from `catalogue`'s own LabelSets, derived again at each page, the page from `flows.page_flows` restricted to it with the label as the token's binding key, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.
+
+### Errors
+
+`invalid_request` for a token naming no flow, from `store.page_records` through `flows.page_flows`.
+
+### State impact
+
+Read-only.
+
+## `public_op:catalogue.list_slots`
+
+### Owner
+
+`module:catalogue`. One page of slots, all of them or those whose current labels hold one label.
+
+### Callers
+
+`module:surface`.
+
+### Inputs
+
+As `catalogue.list_flows`.
+
+### Outputs
+
+Slots newest first, each with its id, purpose, current labels, its current contract version and activation or that none is current, and its ports' names and cardinalities (A25 rule 4, M02); and the continuation token.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+As `catalogue.list_flows`, through `functions.page_slots` and `functions.read_slot`.
+
+### Errors
+
+As `catalogue.list_flows`.
+
+### State impact
+
+Read-only.
+
+## `public_op:flows.read_flow`
+
+### Owner
+
+`module:flows`. Return one flow: its id, purpose and versions' ids in store order.
+
+### Callers
+
+`module:processes`, `module:catalogue`.
+
+### Inputs
+
+A flow id.
+
+### Outputs
+
+The Flow M12.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Nothing beyond existence.
+
+### Errors
+
+`unknown_reference`.
+
+### State impact
+
+Read-only.
+
+## `public_op:flows.flow_effect_class`
+
+### Owner
+
+`module:flows`. The highest effect class of a flow as listed or offered to run.
+
+### Callers
+
+`module:processes`, `module:catalogue`.
+
+### Inputs
+
+A flow.
+
+### Outputs
+
+The class M12 gives a listed flow: its active version's `highest_effect_class` from its FlowActivation, or, with none active, that of its last version's operation nodes at every depth inside flow nodes, `read` when it has none.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+The class order of State 3; no other module computes it.
+
+### Errors
+
+`unknown_reference`.
+
+### State impact
+
+Read-only.
+
+## `public_op:flows.page_flows`
+
+### Owner
+
+`module:flows`. One page of flows as A16 rule 6 says.
+
+### Callers
+
+`module:catalogue`.
+
+### Inputs
+
+A page size, an optional continuation token, and an optional set of flow ids.
+
+### Outputs
+
+Flows newest first and the continuation token; no set means every flow; an empty set gives an empty page once `store.page_records` has checked a given continuation token, so a token naming no flow is refused alike with any set.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Through `store.page_records`, a non-empty set passed as one set condition on `flow_id`. When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set: the set is derived again at each page, so a target whose labels changed since an earlier page enters or leaves the pages still to come below the token's position, as A16 rule 6 says of a status filter.
+
+### Errors
+
+`invalid_request` for a token naming no flow.
+
+### State impact
+
+Read-only.
+
+## `public_op:functions.page_slots`
+
+### Owner
+
+`module:functions`. One page of slots as A16 rule 6 says.
+
+### Callers
+
+`module:catalogue`.
+
+### Inputs
+
+As `flows.page_flows`, with slot ids.
+
+### Outputs
+
+Slots newest first and the continuation token, as `flows.page_flows`.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+As `flows.page_flows`, on `slot_id`.
+
+### Errors
+
+`invalid_request` for a token naming no slot.
+
+### State impact
+
+Read-only.
+
+## `public_op:runs.runs_of_flows`
+
+### Owner
+
+`module:runs`. Every run of the given flows, of every version, unpaged, in one store order.
+
+### Callers
+
+`module:processes`.
+
+### Inputs
+
+One or more distinct flows.
+
+### Outputs
+
+For each run of any of the flows, in the store order of the Run records — the
+order in which each Run record was first written, which a run started before the
+kernel kept `started_position` has too: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Assembled from the Run records and the run's answer (A13 rule 7); nothing is paged or left out. The runs of all the flows come in one store order, so a caller orders them without any position of its own (A24 rules 6–7). That order is only the order of the answer: whether one run precedes another (A24 rule 5) is decided by `started_position` and `ended_position` alone, and for two runs that ended before the kernel kept them it stays not known (M19).
+
+### Errors
+
+`unknown_reference` for a flow not held.
+
+### State impact
+
+Read-only.
+
+## `public_op:store.classes_of_digest`
+
+### Owner
+
+`module:store`. The disclosure classes of every StoredValue of one digest.
+
+### Callers
+
+`module:processes`.
+
+### Inputs
+
+A value digest.
+
+### Outputs
+
+The set of their classes; empty when no StoredValue has that digest.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Nothing beyond the read.
+
+### Errors
+
+None.
+
+### State impact
+
+Read-only.
 
 ## `public_op:canonical_values.canonical_bytes`
 
@@ -485,6 +911,48 @@ whoever parses it.
 
 Pure; touches no record.
 
+## `public_op:canonical_values.array_schema`
+
+### Owner
+
+`module:canonical_values`. Write the stored schema of a JSON array whose every
+element has one given schema, as canonical JSON text.
+
+### Callers
+
+`module:run_values`, `module:functions`, `module:flows`, `module:effects`, `module:runs`.
+
+### Inputs
+
+One schema as JSON text: a port's `value_schema`, or a stored schema this
+operation wrote.
+
+### Outputs
+
+The canonical JSON text (A01 rule 1) of the object whose `items` is that
+schema and whose `type` is `"array"`.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+One stored schema for a `many` port and for a mapped node's list (M21):
+every module that writes or compares such a schema takes it from here, so a
+StoredValue's `value_schema` and with it its `value_id` are equal whoever
+wrote it, and a constant's declared schema is compared with the very text
+the run stores (A05 rule 2).
+
+### Errors
+
+The `canonical_bytes` refusal of the array text, which a schema the kernel
+already holds meets only at the depth ceiling (A20 rule 1).
+
+### State impact
+
+Pure; touches no record.
+
 ## `public_op:canonical_values.content_identity`
 
 ### Owner
@@ -494,7 +962,7 @@ form, order-free lists sorted.
 
 ### Callers
 
-`module:service_invoker`, `module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`.
+`module:service_invoker`, `module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:processes`.
 
 ### Inputs
 
@@ -616,7 +1084,7 @@ Pure; touches no record.
 
 ### Callers
 
-`module:run_values`, `module:functions`, `module:flows`, `module:runs`, `module:surface`.
+`module:run_values`, `module:functions`, `module:flows`, `module:runs`, `module:surface`, `module:processes`.
 
 ### Inputs
 
@@ -651,7 +1119,7 @@ Pure; touches no record.
 
 ### Callers
 
-`module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`.
+`module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:processes`, `module:catalogue`.
 
 ### Inputs
 
@@ -875,7 +1343,7 @@ token that names no record of that type.
 
 ### Callers
 
-`module:surface`.
+`module:surface`, `module:flows`, `module:functions`.
 
 ### Inputs
 
@@ -1941,7 +2409,7 @@ activation.
 
 ### Callers
 
-`module:surface`.
+`module:surface`, `module:catalogue`.
 
 ### Inputs
 
@@ -2336,7 +2804,7 @@ active version returns its activation; actor kernel for `read`, owner otherwise
 
 ### Callers
 
-`module:runs`, `module:effects`, `module:surface`.
+`module:runs`, `module:effects`, `module:surface`, `module:processes`, `module:catalogue`.
 
 ### Inputs
 
@@ -2451,7 +2919,7 @@ Read-only.
 
 ### Callers
 
-`module:runs`, `module:effects`, `module:surface`.
+`module:runs`, `module:effects`, `module:surface`, `module:processes`, `module:catalogue`.
 
 ### Inputs
 

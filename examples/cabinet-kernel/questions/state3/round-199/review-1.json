@@ -1,0 +1,134 @@
+{
+ "open_points": [
+  {
+   "unit": "30_modules.md:Facts several modules touch, and their one owner",
+   "subject": "runs_of_flows input identity",
+   "kind": "vague_contract",
+   "text": "`runs.runs_of_flows` gives every run of the given flows",
+   "question": "Does the argument contain flow IDs, Flow records, or flow-version IDs, and does naming a flow include runs of every historical version of that flow?",
+   "options": [
+    "Flow IDs, including runs of every version belonging to each flow",
+    "Flow-version IDs, including only runs of the named versions",
+    "Flow records, from which the capability derives their versions"
+   ],
+   "default_guess": "Accept a set of flow IDs and include runs of all their historical versions.",
+   "witness": {
+    "initial": "Flow F has versions v1 and v2; v2 is active, and an earlier succeeded run executed v1.",
+    "events": [
+     "A process step names flow F.",
+     "An actor reads the process state for the subject carried by the v1 run."
+    ],
+    "outcomes": [
+     "runs_of_flows(F) includes the v1 run, so the step is done.",
+     "runs_of_flows interprets its input as current or explicitly named versions and omits the v1 run, so the step is not done."
+    ],
+    "observer": "The owner or agent reading the process state."
+   }
+  },
+  {
+   "unit": "30_modules.md:Facts several modules touch, and their one owner",
+   "subject": "runs_of_flows flow-to-version lookup",
+   "kind": "unclear_dependency",
+   "text": "`processes` asks it once with every flow of the version's steps; a run's flow is its executed version's.",
+   "question": "Which module resolves an executed flow-version ID to its owning flow, and which capability supplies that fact?",
+   "options": [
+    "`runs` calls a `flows` capability for each executed version while filtering",
+    "`processes` resolves flows to all version IDs and passes those IDs to `runs`",
+    "The Run projection stored or returned by `store` includes the owning flow ID"
+   ],
+   "default_guess": "`runs` resolves each Run's `flow_version_id` through `flows.read_flow_version`; no flow ID is duplicated into Run or store ownership.",
+   "witness": {
+    "initial": "Flow F has inactive historical version v1 and active version v2; a stored run names only v1's `flow_version_id`.",
+    "events": [
+     "A process-state read asks for runs of F.",
+     "The filtering module must decide whether the run belongs to F."
+    ],
+    "outcomes": [
+     "`runs` may read v1 from `flows`, recognizes F, and returns the run.",
+     "Only active-version information is available to `runs`, so the historical run is omitted or `processes` must perform an undeclared lookup."
+    ],
+    "observer": "The process-state reader, whose step may change between done and not done."
+   }
+  },
+  {
+   "unit": "30_modules.md:Facts several modules touch, and their one owner",
+   "subject": "runs_of_flows ordering",
+   "kind": "vague_order",
+   "text": "all of them, unpaged, in one store order of their Run records",
+   "question": "What exact store position orders a Run that is changed several times, and is the order ascending or descending?",
+   "options": [
+    "Ascending by `started_position`",
+    "Descending by `started_position`",
+    "Ascending by the position of the Run's latest change",
+    "Descending by the position of the Run's latest change",
+    "Ascending or descending by `ended_position` for ended runs"
+   ],
+   "default_guess": "Return runs oldest first by `started_position`, placing legacy runs without a start position before positioned runs in their known store order.",
+   "witness": {
+    "initial": "Run R1 starts, then R2 starts; R2 ends before R1.",
+    "events": [
+     "Both runs qualify for the same process step.",
+     "An actor reads that process state."
+    ],
+    "outcomes": [
+     "Ordering by start position returns R1, R2.",
+     "Ordering by end or latest-change position returns R2, R1."
+    ],
+    "observer": "The owner or agent, because A24 exposes counting runs in store order."
+   }
+  },
+  {
+   "unit": "30_modules.md:Facts several modules touch, and their one owner",
+   "subject": "runs_of_flows duplicate flow arguments",
+   "kind": "unspecified_multiplicity",
+   "text": "`processes` asks it once with every flow of the version's steps",
+   "question": "When the same flow occurs in several steps or alternatives, is it passed once or repeatedly, and must runs_of_flows deduplicate both input flow IDs and returned runs?",
+   "options": [
+    "`processes` passes a set of distinct flow IDs and every matching run appears once",
+    "The argument is a list but `runs` deduplicates flow IDs and runs",
+    "Occurrences are preserved and a matching run may be returned more than once"
+   ],
+   "default_guess": "Treat the argument as a set of distinct flow IDs and return each Run once.",
+   "witness": {
+    "initial": "Two process steps both name flow F, and one succeeded run R executed F.",
+    "events": [
+     "`processes` builds the single batch request from all steps.",
+     "It derives both step states from the result."
+    ],
+    "outcomes": [
+     "F is deduplicated and R occurs once in the batch.",
+     "F is passed twice and R occurs twice, requiring an unstated deduplication rule or producing duplicate run entries."
+    ],
+    "observer": "The process-state reader if duplicate run IDs reach a step's reported runs; otherwise the `processes` implementer."
+   }
+  },
+  {
+   "unit": "30_modules.md:Facts several modules touch, and their one owner",
+   "subject": "runs_of_flows result shape",
+   "kind": "vague_contract",
+   "text": "each with its `run_id`, its executed flow version, its status, its `started_position` and `ended_position`, the digest of its input value on every flow input port and of its output value on every produced flow output port, and its WaitingPoints",
+   "question": "Is the result one flat ordered sequence or grouped by flow, how are port digests keyed, and how are absent `ended_position`, legacy `started_position`, unproduced outputs, and empty WaitingPoints represented?",
+   "options": [
+    "A flat ordered sequence of projections with port-name maps and nullable position fields; unproduced outputs are absent",
+    "A mapping from flow ID to ordered projections",
+    "Full Run models with optional fields and output reasons",
+    "Tuples whose field and port order carries meaning"
+   ],
+   "default_guess": "Return one flat ordered sequence; use maps keyed by port name, nullable positions, omit unproduced output ports, and use an empty WaitingPoints list.",
+   "witness": {
+    "initial": "A legacy running run has no `started_position` or `ended_position`, has produced only output `a`, and currently has no waiting point.",
+    "events": [
+     "A process-state read obtains it through runs_of_flows."
+    ],
+    "outcomes": [
+     "The projection contains nullable positions, `{a: digest}` for outputs, and an empty waiting list.",
+     "The projection omits position fields, includes an explicit missing-output entry, or is grouped under its flow, requiring different consumer code."
+    ],
+    "observer": "The `processes` module and the generated contract/type checker."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"30_modules.md:Facts several modules touch, and their one owner\",\"subject\":\"runs_of_flows input identity\",\"kind\":\"vague_contract\",\"text\":\"`runs.runs_of_flows` gives every run of the given flows\",\"question\":\"Does the argument contain flow IDs, Flow records, or flow-version IDs, and does naming a flow include runs of every historical version of that flow?\",\"options\":[\"Flow IDs, including runs of every version belonging to each flow\",\"Flow-version IDs, including only runs of the named versions\",\"Flow records, from which the capability derives their versions\"],\"default_guess\":\"Accept a set of flow IDs and include runs of all their historical versions.\",\"witness\":{\"initial\":\"Flow F has versions v1 and v2; v2 is active, and an earlier succeeded run executed v1.\",\"events\":[\"A process step names flow F.\",\"An actor reads the process state for the subject carried by the v1 run.\"],\"outcomes\":[\"runs_of_flows(F) includes the v1 run, so the step is done.\",\"runs_of_flows interprets its input as current or explicitly named versions and omits the v1 run, so the step is not done.\"],\"observer\":\"The owner or agent reading the process state.\"}},{\"unit\":\"30_modules.md:Facts several modules touch, and their one owner\",\"subject\":\"runs_of_flows flow-to-version lookup\",\"kind\":\"unclear_dependency\",\"text\":\"`processes` asks it once with every flow of the version's steps; a run's flow is its executed version's.\",\"question\":\"Which module resolves an executed flow-version ID to its owning flow, and which capability supplies that fact?\",\"options\":[\"`runs` calls a `flows` capability for each executed version while filtering\",\"`processes` resolves flows to all version IDs and passes those IDs to `runs`\",\"The Run projection stored or returned by `store` includes the owning flow ID\"],\"default_guess\":\"`runs` resolves each Run's `flow_version_id` through `flows.read_flow_version`; no flow ID is duplicated into Run or store ownership.\",\"witness\":{\"initial\":\"Flow F has inactive historical version v1 and active version v2; a stored run names only v1's `flow_version_id`.\",\"events\":[\"A process-state read asks for runs of F.\",\"The filtering module must decide whether the run belongs to F.\"],\"outcomes\":[\"`runs` may read v1 from `flows`, recognizes F, and returns the run.\",\"Only active-version information is available to `runs`, so the historical run is omitted or `processes` must perform an undeclared lookup.\"],\"observer\":\"The process-state reader, whose step may change between done and not done.\"}},{\"unit\":\"30_modules.md:Facts several modules touch, and their one owner\",\"subject\":\"runs_of_flows ordering\",\"kind\":\"vague_order\",\"text\":\"all of them, unpaged, in one store order of their Run records\",\"question\":\"What exact store position orders a Run that is changed several times, and is the order ascending or descending?\",\"options\":[\"Ascending by `started_position`\",\"Descending by `started_position`\",\"Ascending by the position of the Run's latest change\",\"Descending by the position of the Run's latest change\",\"Ascending or descending by `ended_position` for ended runs\"],\"default_guess\":\"Return runs oldest first by `started_position`, placing legacy runs without a start position before positioned runs in their known store order.\",\"witness\":{\"initial\":\"Run R1 starts, then R2 starts; R2 ends before R1.\",\"events\":[\"Both runs qualify for the same process step.\",\"An actor reads that process state.\"],\"outcomes\":[\"Ordering by start position returns R1, R2.\",\"Ordering by end or latest-change position returns R2, R1.\"],\"observer\":\"The owner or agent, because A24 exposes counting runs in store order.\"}},{\"unit\":\"30_modules.md:Facts several modules touch, and their one owner\",\"subject\":\"runs_of_flows duplicate flow arguments\",\"kind\":\"unspecified_multiplicity\",\"text\":\"`processes` asks it once with every flow of the version's steps\",\"question\":\"When the same flow occurs in several steps or alternatives, is it passed once or repeatedly, and must runs_of_flows deduplicate both input flow IDs and returned runs?\",\"options\":[\"`processes` passes a set of distinct flow IDs and every matching run appears once\",\"The argument is a list but `runs` deduplicates flow IDs and runs\",\"Occurrences are preserved and a matching run may be returned more than once\"],\"default_guess\":\"Treat the argument as a set of distinct flow IDs and return each Run once.\",\"witness\":{\"initial\":\"Two process steps both name flow F, and one succeeded run R executed F.\",\"events\":[\"`processes` builds the single batch request from all steps.\",\"It derives both step states from the result.\"],\"outcomes\":[\"F is deduplicated and R occurs once in the batch.\",\"F is passed twice and R occurs twice, requiring an unstated deduplication rule or producing duplicate run entries.\"],\"observer\":\"The process-state reader if duplicate run IDs reach a step's reported runs; otherwise the `processes` implementer.\"}},{\"unit\":\"30_modules.md:Facts several modules touch, and their one owner\",\"subject\":\"runs_of_flows result shape\",\"kind\":\"vague_contract\",\"text\":\"each with its `run_id`, its executed flow version, its status, its `started_position` and `ended_position`, the digest of its input value on every flow input port and of its output value on every produced flow output port, and its WaitingPoints\",\"question\":\"Is the result one flat ordered sequence or grouped by flow, how are port digests keyed, and how are absent `ended_position`, legacy `started_position`, unproduced outputs, and empty WaitingPoints represented?\",\"options\":[\"A flat ordered sequence of projections with port-name maps and nullable position fields; unproduced outputs are absent\",\"A mapping from flow ID to ordered projections\",\"Full Run models with optional fields and output reasons\",\"Tuples whose field and port order carries meaning\"],\"default_guess\":\"Return one flat ordered sequence; use maps keyed by port name, nullable positions, omit unproduced output ports, and use an empty WaitingPoints list.\",\"witness\":{\"initial\":\"A legacy running run has no `started_position` or `ended_position`, has produced only output `a`, and currently has no waiting point.\",\"events\":[\"A process-state read obtains it through runs_of_flows.\"],\"outcomes\":[\"The projection contains nullable positions, `{a: digest}` for outputs, and an empty waiting list.\",\"The projection omits position fields, includes an explicit missing-output entry, or is grouped under its flow, requiring different consumer code.\"],\"observer\":\"The `processes` module and the generated contract/type checker.\"}}]}",
+ "set_aside": []
+}

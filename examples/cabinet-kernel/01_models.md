@@ -9,7 +9,35 @@ lifecycle and persistence; types, optionality and the complete field lists belon
 to the State 6 model closure.
 
 Groups: functions M01–M09, services M10–M11, flows M12–M18, runs M19–M23,
-authority M24–M26, principals and installation M27–M28.
+authority M24–M26, principals and installation M27–M28, processes and labels
+M29–M34.
+
+On 2026-12-09 State 0 added K-18 to K-21. They add the process models M29–M33
+and the label record M34, a third node kind and a map over several ports to
+FlowNode (M14), and two store positions to Run (M19). One rule addresses a node
+for every record that names a node of a run or of a flow version — WaitingPoint
+(M20), SpooledFile (M22, its producer), NodeExecution (M23), EffectApproval
+(M24), StandingGrant (M25) and EffectAttempt (M26): a node inside a flow node
+(K-21) is named by its node path, the node ids from the run's or grant's own
+flow version down to it. A record of a run also names, for each mapped node on
+that path, outermost first, the index of the element it belongs to; a record
+that stands for a node mapped over an empty list names none for that node's
+own level, as M21's record has no `map_index`. A StandingGrant is a record of
+a flow version, not of a run, and names the node path alone, never an element
+index. A node outside any flow node keeps its `node_id`, and in a record of a
+run its one `map_index` when it has one, so records of flows without flow
+nodes read as before. A standing grant names one operation
+node, never a flow node, which does not execute: an operation inside a flow
+node is granted by its node path in the grant's flow version (K-08, K-21). A
+flow node is mapped as any node is
+(K-21: connected as any node is); the designing agent chose this on 2026-12-09
+because K-21 names no exception.
+
+A store position is the place of one change in the store's order (K-17): the
+store gives each change the next position when it is written, positions are
+unique in one installation's store and only compare, and a record keeps the
+position it was written with. Records order by positions alone, never by
+clock instants (State 2, A19 rule 3).
 
 Not carried over from `examples/cabinet-flow`, because State 0 removed their
 reason: the semantic vocabulary (axes, terms, relations, revisions, proposals),
@@ -107,6 +135,10 @@ Candidate fields:
   refused (State 2, A01 rule 5);
 - `created_by`, `created_at`: the `issued_by` and `issued_at` of the slot's
   first contract version, which creates it.
+
+Its labels are not a fact of the slot: they are the current LabelSet (M34)
+naming it, read by listing slots (K-19). A listed slot's ports are those of
+its current contract version.
 
 ### Identity
 
@@ -274,7 +306,8 @@ Candidate fields:
   absent for a captured case;
 - `origin`: `authored` or `captured`;
 - `captured_from`: the NodeExecution (M23) it was captured from, named by that
-  record's `run_id`, `node_id`, `map_index` and `attempt_number`, present exactly
+  record's `run_id`, `node_id`, `map_index` and `attempt_number` (its node and
+  element by the node-addressing rule of Status), present exactly
   when `origin` is `captured` — only an execution of a function node pinned to the
   same contract version that was executed and did not succeed can be captured
   (K-05) — not a `skipped_by_guard` or `upstream_failed` record, and not one
@@ -582,6 +615,17 @@ Candidate fields:
 - `created_by`, `created_at`: the `authored_by` and `authored_at` of the flow's
   first version, which creates it.
 
+Its labels are not a fact of the flow: they are the current LabelSet (M34)
+naming it, read by listing flows (K-19). A listed flow's ports and highest
+effect class are those of its active version and its activation (M18); a flow
+with no active version is listed as such, with the ports of its version
+recorded last and the highest effect class of that version's operation nodes,
+inside its flow nodes too, by the effect classes their bindings declare (M11),
+an operation node whose binding the kernel does not hold counting as the
+highest class, so a listing never understates; `read` when it has none.
+A process step (M31) names a flow, not
+a version (K-18).
+
 ### Identity
 
 entity
@@ -660,14 +704,31 @@ One node of a flow version (K-02, K-07). Read by the proof and by the run.
 Candidate fields:
 
 - `node_id`: unique within the version;
-- `kind`: `function` or `operation`;
+- `kind`: `function`, `operation` or `flow` — a `flow` node stands for the graph
+  of another flow's version (K-21) and never executes itself; function and
+  operation nodes are the only ones that execute (K-02);
 - `contract_version_id`: present exactly for a function node;
 - `binding_id`: present exactly for an operation node — the proof refuses a
   binding that is not `accepted` (K-03);
-- `map_over`: the one input port a `many` edge maps the node over, when mapped. The
-  node runs once per element in list order (a `many` value is a list); every other input is given the
-  same value for every element; each output collects one result per element in
-  that order. A node with two `many` inputs to map is refused by the proof.
+- `flow_version_id`: present exactly for a flow node — the version it stands
+  for, which need not be active; its ports are that version's flow inputs and
+  outputs (K-21). It names a version the kernel already holds, and a version's
+  id is derived from its content (M13), so a chain of flow nodes never returns
+  to a version that contains it. A flow node writes no NodeExecution of its own
+  but one, and nothing inside it is then recorded: mapped over an empty list,
+  it writes the one NodeExecution M21 names, with the facts of the record a
+  function node mapped over an empty list writes (M21, A13) — its node path, no
+  element index for its own level as that record has no `map_index`, the
+  node's inputs as delivered, its outputs the empty lists, status `succeeded`
+  — except `executed`, absent as for a node not executed; mapped over lists of
+  unequal length, it writes the one record State 2 gives such a node (A13
+  rule 10), with the same facts but status `contract_violation`, no outputs
+  and the lengths in its `failure_detail`;
+- `map_over`: the set of input ports `many` edges map the node over, one or
+  more, when mapped; their order and repetition carry no meaning. The node runs once per element in list order (a `many` value is a
+  list), the n-th run taking the n-th element of every mapped port (K-20);
+  every other input is given the same value for every element; each output
+  collects one result per element in that order.
 
 ### Identity
 
@@ -878,8 +939,9 @@ Candidate fields:
 
 - `run_id`: minted at random by the kernel when the run starts;
 - `flow_version_id`: pinned at start;
-- `pinned_implementations`: for every function node, the implementation of the
-  contract version's current activation at start;
+- `pinned_implementations`: for every function node, inside flow nodes too, the
+  implementation of the contract version's current activation at start, by
+  node path (Status); the elements of a mapped node share its pin;
 - `inputs`: StoredValues (M21) by flow input port;
 - `outputs`: StoredValues by flow output port, as produced;
 - `status`: `running`, `awaiting_approval`, `pending`, `succeeded`, `failed`,
@@ -889,6 +951,19 @@ Candidate fields:
   nodes at once — its status is `awaiting_approval` when any of them waits for the
   owner's approval, otherwise `pending`;
 - `started_by`, `started_at`, `ended_at`;
+- `started_position`, `ended_position`: the store positions (K-17) of the change
+  that started the run and of the change that ended it. For every run started
+  since the kernel keeps them, both are recorded whether or not a process
+  reads it, the second present exactly when the run has ended; a run started
+  before has them only as the end of this item says; `started_at` and `ended_at` are clock instants and
+  order nothing (State 2, A19 rule 3). A process state (M33) orders a step's
+  success before a later step's start by these positions alone (K-18). A run
+  started before the kernel kept these positions has no `started_position`,
+  and none is made up; when it ends afterwards, the change that ends it
+  records its `ended_position` as for any run. Such a run that ended before
+  has neither: it is known only to have ended before every run whose
+  `started_position` is recorded, and its order against another such run is
+  not known (owner, 2026-12-09: the store is read as it is, not migrated);
 - `resumptions`: each resume of the run — who resumed it and when (K-15);
 - `released_by`, `released_at`: for a `failed` run, who released its spool and
   when; until then its spooled files stay (K-10).
@@ -935,7 +1010,7 @@ inspecting the run and by approve, resolve and resume.
 
 Candidate fields:
 
-- `node_id`, `map_index`;
+- `node_id`, `map_index` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;
 - `reason`: `owner_approval`, `service_unreachable` or `outcome_unknown`.
 
 ### Identity
@@ -1059,7 +1134,9 @@ a trial corpus while its run holds its spool (A15 rule 5).
 Candidate fields:
 
 - `run_id`, `producer_node_id`, `map_index`, `attempt_number`, `producer_port`:
-  the attempt that produced it, so files of two attempts are two SpooledFiles;
+  the attempt that produced it, the producer named by the node-addressing rule
+  of Status — inside a flow node its node path and every enclosing element
+  index —, so files of two attempts are two SpooledFiles;
 - `list_index`: its position in the list a `many` file port produced, from 0;
   absent for a `one` port — so two files of one `many` output are two
   SpooledFiles (A03 rule 3; raised by State 5 round 9);
@@ -1112,7 +1189,7 @@ and agents reading traces, by repair (K-12) and by capture into a trial corpus.
 
 Candidate fields:
 
-- `run_id`, `node_id`, `map_index`, `attempt_number`;
+- `run_id`, `node_id`, `map_index`, `attempt_number` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;
 - `executed`: the implementation or the binding, absent for `skipped_by_guard`
   and `upstream_failed`, which record a node that was not executed;
 - `inputs`, `outputs`: references to StoredValues by `value_id` and to
@@ -1162,7 +1239,7 @@ the owner deciding.
 Candidate fields:
 
 - `approval_id`: minted at random by the kernel when the approval is requested;
-- `run_id`, `node_id`, `map_index`, `binding_id`;
+- `run_id`, `node_id`, `map_index`, `binding_id` — inside a flow node, the node path and one element index per mapped level outermost first, by the node-addressing rule of Status, and these together are the record's node and element;
 - `attempt_number`: the number of the attempt it was requested for — the
   element's next NodeExecution number when it was requested — so an approval
   requested after an attempt resolved `not_applied` is told apart from one
@@ -1228,7 +1305,8 @@ Candidate fields:
 
 - `grant_id`: minted at random by the kernel when granted; at most one active
   grant exists for one node of one flow version;
-- `flow_version_id`, `node_id`;
+- `flow_version_id`, `node_id` — inside a flow node, the operation's node path
+  in that version, never an element index (Status);
 - `status`: `active` or `revoked`;
 - `granted_by`, `granted_at`;
 - `revoked_by`, `revoked_at`: present exactly when `revoked`.
@@ -1283,7 +1361,8 @@ A10 rule 6).
 
 Candidate fields:
 
-- `run_id`, `node_id`, `map_index`, `attempt_number`: the attempt number counts
+- `run_id`, `node_id`, `map_index`, `attempt_number` — `node_id` and
+  `map_index` by the node-addressing rule of Status inside a flow node —: the attempt number counts
   every attempt at that node and element, `not_sent` ones included, so a resend is
   always a new attempt;
 - `binding_id`;
@@ -1438,6 +1517,294 @@ None.
 ### Persistence candidate
 
 Read at start; not stored by the kernel.
+
+### Open questions
+
+None.
+
+## Model M29 — Process
+
+### Meaning
+
+The named place of a process whose versions change (K-18). Read to find the
+process's active version when its state is asked.
+
+Candidate fields:
+
+- `process_id`: a stable name the creating agent chooses; the first process
+  version composed under a new name creates the process — there is no separate
+  create action;
+- `purpose`: fixed when the process is created, taken from the request that
+  composes its first version, as for a flow (M12);
+- `created_by`, `created_at`: the `authored_by` and `authored_at` of the
+  process's first version, which creates it.
+
+### Identity
+
+entity
+
+### Identity evidence
+
+Substitution: two processes with the same purpose are still different
+processes. Continuity: the process stays the same while versions are added.
+
+### Source of truth
+
+The kernel's store, from an agent with the author right (K-18).
+
+### Lifecycle candidate
+
+Created; no retirement in this kernel.
+
+### Persistence candidate
+
+Durable.
+
+### Open questions
+
+None.
+
+## Model M30 — ProcessVersion
+
+### Meaning
+
+One immutable, acyclic graph of a process's steps (K-18). Read by activation and
+by every process-state read of it. Composing it is refused when a step names a
+flow the kernel does not hold or the steps form a cycle (State 0, primary
+actions); nothing is kept then.
+
+Candidate fields:
+
+- `process_version_id`: derived from `process_id` and `steps`;
+- `process_id`;
+- `steps`: ProcessSteps (M31), a set keyed by `step_id`; their order carries no
+  meaning;
+- `authored_by`, `authored_at`.
+
+### Identity
+
+value
+
+### Identity evidence
+
+Substitution: equal content is the same version — composing it again returns the
+existing version and its first author, as for a flow version (M13); the same
+steps given in another order are equal content. Continuity:
+none; a change is another version.
+
+### Source of truth
+
+The kernel's store, from an agent's composition.
+
+### Lifecycle candidate
+
+None.
+
+### Persistence candidate
+
+Durable.
+
+### Open questions
+
+None.
+
+## Model M31 — ProcessStep
+
+### Meaning
+
+One step of a process version (K-18): the flows that can do it and the ports by
+which its subject comes in and goes on. Read by every process-state read.
+
+Candidate fields:
+
+- `step_id`: unique within the version;
+- `flows`: a set of one or more `flow_id`s (M12) — a step names flows, not
+  versions; a run of any of them can do the step (K-18);
+- `subject_port`: the name of the flow input port that carries the subject in;
+- `carrying_port`: the name of the flow output port that carries the subject on
+  to the next steps;
+- `after`: the set of `step_id`s of the steps it follows, empty for a first
+  step; these are the graph's edges, and the version is acyclic over them.
+
+The port names are names, not ports: a step does not pin a flow version, and a
+version that lacks one of them is judged when the state is read (State 2).
+
+### Identity
+
+value
+
+### Identity evidence
+
+Follows its process version.
+
+### Source of truth
+
+Its process version.
+
+### Lifecycle candidate
+
+None.
+
+### Persistence candidate
+
+Durable within its process version.
+
+### Open questions
+
+None.
+
+## Model M32 — ProcessActivation
+
+### Meaning
+
+The owner's selection of one process version as the process's active version
+(K-18: the owner activates every process; an agent's request is refused and
+nothing is kept). Read when a process's state is asked. A process's active
+version is the one recorded last (K-17), as for a flow (M18).
+
+Candidate fields:
+
+- `process_version_id`;
+- `activated_by`, `activated_at`.
+
+### Identity
+
+entity
+
+### Identity evidence
+
+Substitution: fails — each activation is one issued selection with its own
+position in the store's order, as for FlowActivation (M18). Continuity:
+trivial; it is issued once and never changed. Switching back is another
+activation.
+
+### Source of truth
+
+The kernel's store, on the owner's request.
+
+### Lifecycle candidate
+
+None.
+
+### Persistence candidate
+
+Durable.
+
+### Open questions
+
+None.
+
+## Model M33 — ProcessState
+
+### Meaning
+
+The answer to "where is this subject in this process" (K-18), derived from the
+kernel's own records alone: the active process version, the flows with their
+versions and activations, the stored values and the runs. The same records give
+the same answer. Read by the owner and by agents; it grants nothing and starts
+nothing.
+
+The subject is identified by the digest of its content: the `value_digest` of a
+StoredValue (M21), not its `value_id`, so equal content passed to two runs is
+one subject whatever schema or class each run gave it (owner, 2026-12-09). The
+request names the subject by that digest, since an agent holds a personal
+value only as its digest and class (State 0, primary actions; State 2, A07
+rule 4). The subject's class in the
+answer is the highest class among all StoredValues of that digest the kernel
+holds, as K-14 takes the highest class that reached a value; it does not
+depend on which of them the request names.
+
+Candidate fields:
+
+- `process_version_id`: the active version the state was read on;
+- `subject`: the value digest, and its class;
+- `steps`: for each step of the version, one of
+  - `done`, with the runs (M19) that did it;
+  - `ready`, with each of its flows whose active version has both the step's
+    ports, that version and its highest effect class from its activation
+    (M18);
+  - `waiting`, with why: a run of the step waits (its run and its WaitingPoints,
+    M20); no flow of the step has an active version; every active version of
+    its flows lacks its subject or carrying port; or the version a run
+    executed lacks one of them — the last as the owner decided on 2026-12-09
+    (State 0 round-25, T17);
+  - `not_reached`: a step it follows is not done.
+
+Which runs count, in which order, and which of these four a step takes are the
+rules of State 2.
+
+### Identity
+
+value
+
+### Identity evidence
+
+Substitution: two answers with equal facts are the same answer, whatever
+records changed between them; reading the same records gives the same answer.
+Continuity: none.
+
+### Source of truth
+
+Computed by the kernel.
+
+### Lifecycle candidate
+
+None.
+
+### Persistence candidate
+
+Not persisted; computed on demand — the kernel stores nothing about a run for a
+process (K-18).
+
+### Open questions
+
+None.
+
+## Model M34 — LabelSet
+
+### Meaning
+
+The free labels of one flow or one function slot, set as a whole (K-19). Read
+by listing flows and slots, which filters by one label. A label belongs to the
+flow or the slot, not to a version; the kernel compares labels as text and
+gives them no meaning.
+
+Candidate fields:
+
+- `target`: a flow (M12) by its `flow_id` or a slot (M02) by its `slot_id`,
+  with which of the two it is — a flow and a slot may have the same name and
+  are still two targets;
+- `labels`: the whole set; an empty set removes every label;
+- `set_by`, `set_at`: the owner or an agent with the author right.
+
+The current labels of a target are those of its LabelSet recorded last
+(K-17), and none before its first. A request whose set equals the current one
+records nothing, so an empty set for a target without labels records nothing.
+`set_by` is the principal (M27) who asked and `set_at` the instant it was
+recorded.
+
+### Identity
+
+entity
+
+### Identity evidence
+
+Substitution: fails — each change of a target's labels is one issued record
+with its own position in the store's order, as an activation is (M18).
+Continuity: trivial; it is issued once and never changed.
+
+### Source of truth
+
+The kernel's store, on the request of the owner or of an agent with the author
+right.
+
+### Lifecycle candidate
+
+None; a new set is a new record.
+
+### Persistence candidate
+
+Durable.
 
 ### Open questions
 

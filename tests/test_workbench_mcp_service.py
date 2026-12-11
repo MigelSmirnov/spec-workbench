@@ -129,3 +129,49 @@ def test_session_outside_the_factory_keeps_sibling_discovery(tmp_path) -> None:
         env: dict[str, str] = {}
         assert service.adopt_session_factory_root(env, cwd) == "sibling"
         assert service.FACTORY_ROOT_ENV not in env
+
+
+def _numbered_decision_case(tmp_path: Path) -> Path:
+    case = tmp_path / "case"
+    case.mkdir()
+    (case / "60_contracts.md").write_text(
+        "# State 6\n\n"
+        "## How the contracts are shaped\n\n"
+        "1. **Not a decision.** `ElementKey` is mentioned outside a decision section.\n\n"
+        "## Decisions closed in State 6\n\n"
+        "23. **The store's rows.** A NodeExecution row keys on an `ElementKey`.\n"
+        "    Its body runs on.\n"
+        "24. **Unrelated.** Nothing here.\n\n"
+        "## Decision closed for processes (2026-12-09)\n\n"
+        "67. **The store kept before is read as it is.** Every `enclosing` of a\n"
+        "    stored record defaults to `()`.\n",
+        encoding="utf-8",
+    )
+    (case / "global_spec.json").write_text(json.dumps({"models": [
+        {"name": "ElementKey", "fields": [{"name": "run_id", "type": "str"},
+                                          {"name": "enclosing", "type": "tuple[EnclosingLevel, ...] = ()"}]},
+        {"name": "Quiet", "fields": [{"name": "unmentioned", "type": "str"}]},
+    ]}), encoding="utf-8")
+    return case
+
+
+def test_provenance_reads_numbered_decisions_under_a_decision_heading(tmp_path: Path) -> None:
+    report = service.provenance(_numbered_decision_case(tmp_path), "ElementKey")
+    numbered = {d["key"]: d for d in report["decisions"]}
+    assert set(numbered) == {"decision 23"}
+    assert numbered["decision 23"]["title"] == "The store's rows."
+    assert numbered["decision 23"]["location"] == "60_contracts.md:9"
+    assert numbered["decision 23"]["body"][-1].strip() == "Its body runs on."
+    assert report["deliberate_design_signals"] is True
+
+
+def test_provenance_lists_decisions_on_a_models_fields(tmp_path: Path) -> None:
+    report = service.provenance(_numbered_decision_case(tmp_path), "ElementKey")
+    assert [(d["key"], d["fields"]) for d in report["field_decisions"]] == [("decision 67", ["enclosing"])]
+
+
+def test_provenance_of_a_model_no_decision_shaped_stays_without_signals(tmp_path: Path) -> None:
+    report = service.provenance(_numbered_decision_case(tmp_path), "Quiet")
+    assert report["decisions"] == []
+    assert report["field_decisions"] == []
+    assert report["deliberate_design_signals"] is False

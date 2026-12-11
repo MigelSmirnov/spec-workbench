@@ -2119,8 +2119,257 @@ why.
       `RunnerWireOutput` and its four output variants. The imports of both
       runner scopes are decided again (`65_imports.json`).
 
+## Decisions closed for processes, labels and flow nodes (2026-12-09)
+
+K-18 to K-21 (A24–A26, K-20) reach State 6 with the contract forms States 1
+and 5 carried here.
+
+60. **A node inside a flow node is addressed by its enclosing levels.** Every
+    record and value that names a node of a run keeps its own `node_id` and
+    `map_index` — the node's own level — and adds `enclosing`, the flow nodes
+    above it outermost first, each an `EnclosingLevel` of its `node_id` and
+    the element index of that level, `None` when it is not mapped. A record
+    of a flow version — a StandingGrant, a pinned implementation, a proof
+    failure — adds `enclosing_nodes`, the node ids alone. Both are empty
+    outside any flow node, so records of flows without flow nodes keep their
+    fields and values and an old record reads as a new one with no
+    enclosing level (State 1, Status). Order by node path compares
+    `enclosing` node ids and then `node_id` element by element, a prefix
+    first; element indexes follow in the same levels (A26 rule 7). The
+    alternative, one string path, needs a separator a node id may not hold,
+    which no State 2 rule refuses.
+61. **`map_over` is a tuple of port names**, empty for a node that is not
+    mapped, without repetition and in code-point order, so equal sets have
+    one canonical form for the version's identity (A01 rule 1, K-20). The
+    same holds for a ProcessStep's `flows` and `after` and for a
+    ProcessVersion's `steps`, ordered by `step_id` (M30, M31). A process
+    version's id is `content_identity` of a `ProcessVersionContent` — its
+    `process_id` and steps in that form —, as a flow version's is of its
+    `FlowVersionContent` (A01, M30).
+62. **Labels cross as a tuple of texts in the request's order**, repetitions
+    kept, so `catalogue.set_labels` refuses a repetition (A25 rule 1); a
+    LabelSet holds them in code-point order. `page_flows`, `page_slots` and
+    `store.page_records` take `binding_key: str | None`, which `catalogue`
+    sets to the label: `store` binds a continuation token to the record type
+    and that key instead of the filter, so the id set is derived again for
+    each page (State 5, `flows.page_flows`): `continuation_token_content`,
+    `encode_continuation_token` and `decode_continuation_token` take the same
+    `binding_key`, and a token's `filter_digest` digests the key when one is
+    given and the filter otherwise. The `flow_id` and `slot_id` selectors of
+    the flow and slot page operations serve these two callers only and are no
+    filter of `list_records` (State 5).
+63. **`flows.read_flow` answers `FlowSummary`**: the Flow and its versions'
+    ids in store order, the last the version recorded last, which
+    `catalogue` lists for a flow with no active version (M12).
+64. **`runs.runs_of_flows` answers `FlowRunFacts` with `ended_position: int |
+    None`**, `None` exactly while the run has not ended; every run of the
+    given flows is returned, in the store order of the Run records
+    (`RunsOfFlowVersions` over every version of those flows, merged by store
+    position without repeats), and no position is made up. It takes
+    `flow_ids: tuple[str, ...]`: an empty tuple or a repeated id is
+    `invalid_request` before any read, and a flow not held is
+    `unknown_reference`, the first such in the given order (State 5,
+    round-215 T1). Port digests are per port, a tuple
+    for a `many` port.
+65. **`run_graph.plan_run` takes `named_versions`**, every flow version a
+    flow node of the pinned graph names at any depth, read by `runs` through
+    `flows.read_flow_version`; `run_graph` reads no store (State 3).
+66. **A process state is a tuple of `StepState`** discriminated by `state`;
+    a waiting step names its `StepWaitKind` in A24 rule 6's order, with the
+    runs or flow versions that kind carries and the other tuple empty.
+    `flows.version_effect_class` is the one internal seam the proof and a
+    listing share (M12, A26 rule 11).
+67. **The store kept before K-18 to K-21 is read as it is; nothing is
+    migrated** (owner, 2026-12-09). A field these decisions add —
+    `enclosing`, `enclosing_nodes`, FlowNode's `flow_version_id` — holds
+    its empty value, `()` or `None`, in a record written before, and a
+    record read without it reads it so. A content identity leaves out such a
+    field while it holds its empty value, and gives `map_over` its earlier
+    form — `None` when empty, the one port's name as text when it holds one,
+    an array in code-point order only when it holds several — so every
+    identity computed before is computed again equal (A01 rules 1 and 4) and
+    composing a version held already returns it. A Run read without
+    positions keeps them `None` as M19 says: `Run.started_position` and
+    `FlowRunFacts.started_position` are `int | None`, and `processes` applies
+    A24 rule 5's ordering of such runs. The alternatives were a migration at
+    start, which would change every flow version's identity, and an empty
+    store, which would lose the runs.
+    A record is decoded by the persistence backend's codec, never by a note
+    (SPEC_STANDARD, codec registry), so the empty value is the field's
+    declared default (SPEC_STANDARD 15.7, a compatible addition): every
+    `enclosing` and `enclosing_nodes` of a stored record or of a key nested in
+    one is typed `... = ()`, and the `| None` fields default to `None`
+    (2026-12-10). Three readings the models cannot express are the
+    backend's, open until its emitter carries them (owner, 2026-12-10: an
+    emitter, not a migration): `map_over` stored in its earlier form, `null`
+    or one port's name; the key columns `element`, `attempt` and `file`,
+    compared as stored JSON text, which a key with an empty `enclosing` must
+    still equal in its earlier form; and the `enclosing_nodes` column a
+    `standing_grant_rows` table created before lacks.
+
+## Decisions closed by the three-model reading of `runs` (2026-12-11)
+
+Three models wrote `runs` from one Factory prompt of spec `16d41d87` and each
+listed where the prompt made it guess (spec-workbench#265). Two of the places
+are gaps of this state; the rest were decided and are now said where `runs`
+reads them.
+
+68. **A function element is given its whole address, and one operation writes
+    an array's schema** (owner, 2026-12-11).
+    - *Was.* `execute_function_element(run, node, map_index, inputs)` came
+      with decision 32, before K-21; decision 60 gave every record and key of
+      an element its `enclosing` but left this contract without it, while its
+      notes read the pin by `enclosing_nodes`, count attempts through an
+      `ElementKey`, spool under a `SpooledFileKey` and return a draft that
+      all carry `enclosing`. The three models rebuilt the path from the pins,
+      wrong inside a mapped flow node, or passed it around the contract.
+      "The canonical array schema" (M21) was written by `flows`, `functions`,
+      `effects`, `run_values` and `runs` and owned by none: the generated
+      kernel built it by string concatenation in two modules and by
+      `json.dumps` in three, so one list could get two `value_schema` texts
+      and two `value_id`s, and a constant's declared schema could fail the
+      proof against a text the run would store.
+    - *Became.* `execute_function_element(run, node, element: ElementRef,
+      inputs)` takes the element as `reach_operation_element` already does:
+      its `enclosing`, `node_id` and `map_index`, `node` being the FlowNode
+      of that `node_id`. `canonical_values.array_schema(items_schema: str) ->
+      str` returns the canonical JSON text (A01 rule 1) of the object whose
+      `items` is the given schema and whose `type` is `"array"`; a `many`
+      port's stored schema is `array_schema` of its `value_schema`, a mapped
+      node's list's is `array_schema` of its port's stored schema, and every
+      module that writes or compares one calls it (A05 rule 2: the same
+      schema is equal canonical JSON).
+    - The owner's readings of the same list, for `runs`: the Run record is
+      read once per advance, since a progress change alters neither its
+      waiting points nor its outputs; a ready node's elements are all taken,
+      one change each, before `plan_run` is asked again; every source of an
+      element is delivered, and a misfit's NodeExecution has `detail_code`
+      None and as `failure_detail` the reason of the first misfit in port
+      name order; a run that recovery derives as ended is advanced, so
+      `advance_run` writes its final change, and counts as advanced. `runs`
+      never sees the SandboxResult, only the draft `execute_function_element`
+      builds from it: the stop after a function execution is that draft's
+      status `crashed` with `detail_code` `cleanup_failed`, which
+      `judge_execution` gives exactly when cleanup was not confirmed (A03
+      rule 4), the case in which the SandboxResult reports `stop_required`.
+
+## Decisions closed by the three-model reading of `run_graph` and `effects` (2026-12-11)
+
+The same three models wrote `run_graph` and `effects` from the Factory's
+prompts of spec `16d41d87` (spec-workbench#265, the additions of
+2026-12-11). No rule, model, contract, ceiling or outcome changes: each place
+was decided by an earlier state or by the owner's readings below, and the
+notes now say it where these modules read them.
+
+69. **`plan_run` and `effects` say what their prompts made the models guess**
+    (owner, 2026-12-11).
+    - *Was.* `plan_run` did not say that an output of a mapped flow node an
+      edge takes is, in every element, an inner node's recorded output: the
+      `prove_version` note of phase `CARDINALITY` refuses any other path, but
+      `run_graph` never sees it, and the models found no `PortRef` for a
+      flow input passed through. A node over lists of unequal length was
+      "ready with no element", against "a node none of whose elements can
+      execute is not ready", its draft took "inputs as delivered" though a
+      delivered list may be an `AssembledList` not yet written and the draft
+      holds only `PortRef`s, and its `failure_detail` had no form (three
+      models, three texts). `ElementState` had no conclusion for an element
+      of a flow node, the guard of an edge from an unmapped flow node did not
+      say which value it reads, and "delivered list over the ceiling" read
+      as an input while the signal is `assemble_mapped_lists`' answer.
+      In `effects`, "the record store wrote" did not name the record of the
+      `RecordSet` `record_change` returns; "store order" did not say it is
+      the order `read_records` answers in; `input_digests` had no source, the
+      `StaleBinding` failure no `failure_detail`, a pre-send failure and a
+      read send no moment for `started_at`, recovery no single time, and the
+      re-raise as `StoreInternalError` no reach beyond direct calls.
+    - *Became.* `plan_run` trusts the proof for a mapped flow node's taken
+      outputs; a node over lists of unequal length is not ready and has no
+      element, its draft has no inputs and as `failure_detail` the text of
+      `canonical_bytes` of the JSON object of each `map_over` port's list
+      length, keyed by port name (round-208: a string micro-syntax in a note
+      is refused by the standard, so the owner's `a=2, b=3` became that
+      object), and the readiness rule names it as never ready;
+      no `ElementState` is given for an element of a flow node or for a
+      mapped node whose list has not been delivered; a guard from an
+      unmapped flow node reads the value feeding the named version's flow
+      output; the ceiling signal is `ListsOverCeiling` from the assembly.
+      `effects` returns the one record of its model in the `RecordSet`;
+      store order is the order `read_records` answers in; `ActiveGrantOfNode`
+      answers only an active grant; at most one requested approval counts;
+      the key fields are taken in `idempotency_key_fields` order, which
+      `content_identity` keeps from changing the key (decision 3);
+      `input_digests` are `content_identity` of the bytes read for the
+      payloads; a `StaleBinding`'s `reason` is the `failure_detail`; a
+      pre-send failure starts at one `kernel_now` reading, the first step of
+      the order `reach_operation_element` runs in and a read send at the reading
+      `send_under_authority` takes when called; recovery takes one reading
+      for every attempt; an output value has `media_type` None and a file
+      output is spooled with its port's `media_type`, as in `runs`
+      (decision 68); inputs are never a `FileFactsRef`, the invariant of
+      `deliver_input`; a `RefusedError` or `UnknownReferenceError` of another
+      module is re-raised as `StoreInternalError` whether
+      `reach_operation_element` calls it itself or through its own module's
+      functions.
+    - Left to the Factory: exception constructor signatures and the types of
+      helper annotations missing from a module's import list are the
+      prompt's, not the spec's.
+
+## Decision closed by the Route B stop on `canonical_values` (2026-12-11)
+
+Route B of the spec with decisions 68 and 69 stopped on `canonical_values`:
+the linker found the generated type check comparing a type name with the
+text `"array"`, the value of `ARRAY_SCHEMA_TYPE_NAME`, and asked for the
+provider symbol instead. Exempting the rule was refused; the cause is in the
+spec.
+
+70. **A schema type name is a row that names its value kind; no type name is
+    a constant of its own** (owner, 2026-12-11; amends decision 68).
+    - *Was.* The type names had three homes: `SCHEMA_TYPE_NAMES`, a tuple of
+      strings; `ARRAY_SCHEMA_TYPE_NAME`, one of those strings again
+      (decision 68); and `QUERY_SCALAR_SCHEMA_TYPES`, five of them again
+      (A09). The note of `check_request_shape` named the placeholder types
+      "string or integer" in prose, and no note said which value fits which
+      name: a check that tells a value's type must name every type, and the
+      only names the spec gave it were strings, so the models wrote them as
+      literals.
+    - *Became.* The enumeration `JsonValueKind` (`none`, `bool`, `int`,
+      `real`, `str`, `list`, `dict`) names what a JSON value parsed by
+      `parse_json_text` is; its values are not type names. The table
+      `SCHEMA_TYPE_KINDS` (row `SchemaTypeKind`, key `type_name`) gives every
+      type name of the supported schema subset its kind, one row per kind,
+      `path_placeable`, whether A09 accepts a port of that type for a path
+      placeholder, and `query_scalar`, whether A09 places a value of that
+      kind as one query parameter; it replaces the three constants, as
+      `SCHEMA_KEYWORD_FORMS` gives every keyword its `SchemaValueForm`.
+      `schema_within_subset` accepts a type name a row holds;
+      `fit_port_value` reads the row of a declared type and judges the value
+      by the kind; `array_schema` writes the type name of the row whose kind
+      is `LIST`; `check_request_shape` reads the `path_placeable` column for
+      a placeholder and the `query_scalar` column for a query port. Code
+      selects a row by its member and never writes a type name.
+      `prepare_request` judges values, not declared types: it places a query
+      value by its shape (null, list, mapping, anything else), the binding
+      having been accepted by `check_request_shape` against `query_scalar`,
+      so the rule of which value is of which kind stays in the one note of
+      `fit_port_value`.
+    - Decision 68 stands: `array_schema` is still the one writer of an
+      array's schema; only where it takes the name from changes.
+    - Not chosen: an enumeration whose values are the type names. It would
+      hold the same strings as the table's keys, two homes in one closure
+      (SPEC_STANDARD 15.4), or, without the table, depart from the form
+      `SCHEMA_KEYWORD_FORMS` gives the keywords next to it.
+
 ## Texts of earlier states changed by State 6
 
+- State 1 (2026-12-11, decision 70): the enumeration `JsonValueKind` and the
+  row model `SchemaTypeKind`. Reopens the rounds of State 1.
+
+- States 3, 4 and 5 (2026-12-11, decision 68): `canonical_values` gains the
+  capability `array_schema` (State 3); the flows that author and capture a
+  trial case, compose a flow and run one name
+  `capability:canonical_values.array_schema` (State 4);
+  `public_op:canonical_values.array_schema` (State 5). Reopens the rounds of
+  States 3–5.
 - State 4 (2026-10-22, decision 45 completed): the reviewed flows
   `propose_and_accept_binding`, `run_read_only_flow`,
   `run_effect_with_approval` and `start_and_recover_kernel` now name

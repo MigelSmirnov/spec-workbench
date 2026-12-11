@@ -1,0 +1,308 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis.md:Named store changes (`record_change`)",
+   "subject": "Run.ended_position",
+   "kind": "contradictory_mutation_rule",
+   "text": "`store` adds `ended_position`, the position of this change, when it ends the run",
+   "question": "Is adding `ended_position` when a run ends an allowed lifecycle update, despite the later promise that only the enumerated lifecycle fields change and every other field is never changed?",
+   "options": [
+    "Explicitly include `ended_position` among the Run fields that `record_run_progress` may add when ending the run.",
+    "Treat first assignment of an absent `ended_position` as permitted without calling it a field change.",
+    "Redesign the stored representation so the ending position is not added to the Run record."
+   ],
+   "default_guess": "Explicitly include `ended_position` among the permitted lifecycle updates.",
+   "witness": {
+    "initial": "A Run is stored as `running`, with `started_position` and no `ended_position`.",
+    "events": [
+     "`module:runs` calls `record_run_progress` with progress that ends the run.",
+     "`module:store` applies its lifecycle-field mutation rule."
+    ],
+    "outcomes": [
+     "The store adds `ended_position` equal to this change's position.",
+     "The store refuses or omits `ended_position` because it is not among the fields allowed to change."
+    ],
+    "observer": "`processes.read_process_state` and `runs.runs_of_flow`, which need the ending position to order successful runs."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:catalogue.set_labels`",
+   "subject": "duplicate-label validation boundary",
+   "kind": "lossy_input_boundary",
+   "text": "The target's kind and id, and the whole new set of labels (M34).",
+   "question": "What must `surface` supply to `catalogue.set_labels` so that `catalogue` can distinguish a repeated label from an ordinary set, as its contract requires?",
+   "options": [
+    "Supply a repetition-preserving collection and let `catalogue` reject duplicates before converting it to a set.",
+    "Have `surface` reject duplicates and supply only a mathematical set, moving the accepted refusal out of `catalogue`.",
+    "Normalize duplicates away, so repeated labels are accepted as the same set."
+   ],
+   "default_guess": "Supply a repetition-preserving collection; `catalogue` rejects duplicates and only then treats the labels as a set.",
+   "witness": {
+    "initial": "A flow currently has no labels.",
+    "events": [
+     "The caller submits two occurrences of the label `photo`.",
+     "`surface` passes the request to `catalogue.set_labels`."
+    ],
+    "outcomes": [
+     "`catalogue` observes both occurrences and returns `refused`.",
+     "The boundary converts them to `{\"photo\"}` and `catalogue` records that label."
+    ],
+    "observer": "The caller, which sees refusal in one implementation and success in the other."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:flows.read_flow`",
+   "subject": "read_flow result",
+   "kind": "incompatible_output_contract",
+   "text": "The Flow M12.",
+   "question": "Does `read_flow` return only the M12 fields, or also the flow version identities in store order promised by the operation's Owner description and needed to select the last version?",
+   "options": [
+    "Return an augmented flow read containing M12 plus all version identities in store order.",
+    "Return only M12 and add another owner operation for the last version or version history.",
+    "Return only M12 and require callers to discover versions through raw store reads."
+   ],
+   "default_guess": "Return M12 plus its version identities in store order.",
+   "witness": {
+    "initial": "A flow has versions v1 and v2 and no active version.",
+    "events": [
+     "`catalogue.list_flows` reads the flow.",
+     "It must return the ports of the last version."
+    ],
+    "outcomes": [
+     "`read_flow` exposes `[v1,v2]`, so the catalogue reads v2.",
+     "`read_flow` exposes only M12, leaving the catalogue unable to identify v2 without an undeclared dependency or guess."
+    ],
+    "observer": "A caller of `list_flows`, which may receive v2's ports, v1's ports, or an error."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:flows.flow_effect_class`",
+   "subject": "effect class of nested flow nodes",
+   "kind": "ambiguous_recursive_scope",
+   "text": "Its active version's `highest_effect_class` from its FlowActivation; with no active version, the highest class among the bindings of its last version, an unheld binding counting as the highest class (M12).",
+   "question": "When the last version has flow nodes, does “bindings of its last version” include bindings recursively inside every named flow version occurrence?",
+   "options": [
+    "Include every operation binding in the graph expanded through flow nodes.",
+    "Inspect only bindings of top-level operation nodes.",
+    "Use the named inner version's own activation or listed effect class instead of inspecting its pinned graph."
+   ],
+   "default_guess": "Include every operation binding recursively through flow nodes, independent of inner-flow activation.",
+   "witness": {
+    "initial": "A flow has no active version; its last version contains no top-level operation but contains a flow node whose pinned version has a `destructive` operation.",
+    "events": [
+     "`catalogue.list_flows` asks `flows.flow_effect_class` for the flow."
+    ],
+    "outcomes": [
+     "The returned class is `destructive`.",
+     "Only top-level bindings are considered, yielding `read` or no class."
+    ],
+    "observer": "The owner or agent viewing the flow listing."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:flows.flow_effect_class`",
+   "subject": "effect class of a version with no operation bindings",
+   "kind": "missing_empty_case",
+   "text": "Its active version's `highest_effect_class` from its FlowActivation; with no active version, the highest class among the bindings of its last version, an unheld binding counting as the highest class (M12).",
+   "question": "What class is returned when the last version has no operation binding anywhere in its expanded graph?",
+   "options": [
+    "Return `read`.",
+    "Return no class.",
+    "Return an error because a maximum over an empty set is undefined."
+   ],
+   "default_guess": "Return `read`.",
+   "witness": {
+    "initial": "A flow has one function-only version and no active version.",
+    "events": [
+     "The flow is listed through `catalogue.list_flows`.",
+     "`catalogue` calls `flows.flow_effect_class`."
+    ],
+    "outcomes": [
+     "The listed flow has highest effect class `read`.",
+     "The class is absent or the listing fails."
+    ],
+    "observer": "The owner or agent reading the listing."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:flows.page_flows`",
+   "subject": "empty restriction with a continuation token",
+   "kind": "contradictory_token_check",
+   "text": "Flows newest first and the continuation token; an empty set gives an empty page without a store read, no set means every flow.",
+   "question": "If the restriction is empty and the supplied continuation token names no flow, must the operation return the promised empty page without reading the store, or return the promised `invalid_request` for that token?",
+   "options": [
+    "Validate the token and return `invalid_request`, allowing a key lookup while still avoiding the page scan.",
+    "Return an empty page without validating the token.",
+    "Require the caller to omit a continuation token whenever the restriction is empty."
+   ],
+   "default_guess": "Validate the token and return `invalid_request`; interpret “without a store read” as “without scanning or paging flow records,” not as forbidding the token lookup.",
+   "witness": {
+    "initial": "No flow exists at store position 999, and the requested restriction is the empty set.",
+    "events": [
+     "`catalogue.list_flows` calls `flows.page_flows` with a syntactically valid token for position 999."
+    ],
+    "outcomes": [
+     "The operation returns an empty page without accessing the store.",
+     "The operation checks the token and returns `invalid_request` because it names no flow."
+    ],
+    "observer": "The caller of `list_flows`."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:functions.page_slots`",
+   "subject": "empty slot restriction with a continuation token",
+   "kind": "inherited_token_contradiction",
+   "text": "As `flows.page_flows`, with slot ids.",
+   "question": "Does the inherited empty-set fast path also skip validation of a continuation token that names no slot, or must `functions.page_slots` return `invalid_request`?",
+   "options": [
+    "Validate the token and return `invalid_request`, while skipping only the page scan.",
+    "Return an empty page without validating the token.",
+    "Forbid a continuation token with an empty slot-id restriction."
+   ],
+   "default_guess": "Validate the token and return `invalid_request`; only the page scan is skipped.",
+   "witness": {
+    "initial": "No slot exists at the token's position, and the slot-id restriction is empty.",
+    "events": [
+     "`catalogue.list_slots` calls `functions.page_slots` with that token."
+    ],
+    "outcomes": [
+     "The inherited empty-set rule returns an empty page.",
+     "The inherited token error returns `invalid_request`."
+    ],
+    "observer": "The caller of `list_slots`."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:store.page_records`",
+   "subject": "internal paging filters for flows and slots",
+   "kind": "missing_caller_contract",
+   "text": "`module:surface`, `module:flows`, `module:functions`.",
+   "question": "May the new internal callers pass set filters on `flow_id` and `slot_id`, even though the MCP `list_records` table exposes no filter fields for flows or slots and this contract says allowed fields are checked by `surface`?",
+   "options": [
+    "`store.page_records` accepts `flow_id` and `slot_id` for the internal owner modules, while `surface` continues to forbid them in `list_records`.",
+    "The public and internal allowlists are identical, so flows and slots cannot be restricted this way.",
+    "Add separate store paging operations for the internal flow-id and slot-id restrictions."
+   ],
+   "default_guess": "Allow the two internal filters while keeping them unavailable through MCP `list_records`; state that distinction in the store boundary.",
+   "witness": {
+    "initial": "Only flow `f1` currently has label `photo`; flow `f2` does not.",
+    "events": [
+     "`catalogue.list_flows` computes the restriction `{f1}`.",
+     "`flows.page_flows` passes a set condition on `flow_id` to `store.page_records`."
+    ],
+    "outcomes": [
+     "The store accepts the internal filter and returns only `f1`.",
+     "The filter is rejected or ignored because flows have no allowed public filter field."
+    ],
+    "observer": "The caller listing flows by `photo`."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:catalogue.list_flows`",
+   "subject": "label-filter pagination after labels change",
+   "kind": "missing_token_semantics",
+   "text": "The label's target set from `catalogue`'s own LabelSets, the page from `flows.page_flows` restricted to it, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.",
+   "question": "When the same label is used on a later page but its current target set has changed, is the continuation token still valid, and is membership reevaluated from current labels or frozen from the first page?",
+   "options": [
+    "Bind the token to the label and reevaluate current label membership on every page.",
+    "Bind the lower token to the exact target-id set, so any label change makes the next request `invalid_request`.",
+    "Snapshot the first page's target-id set in the token and page that snapshot."
+   ],
+   "default_guess": "Bind to the semantic label and reevaluate current labels on every request, while retaining the token's store-position boundary.",
+   "witness": {
+    "initial": "Flows f1 and f2 have label `photo`; page size is 1 and f2 is newer.",
+    "events": [
+     "The first page returns f2 and a continuation token.",
+     "Before the second request, `photo` is removed from f1 and added to an older flow f0.",
+     "The caller requests the next page with the same label and token."
+    ],
+    "outcomes": [
+     "The token remains valid and the page evaluates current membership below its position, returning f0.",
+     "The recomputed id-set differs from the first set, so the lower filter-bound token is rejected or the original set is silently retained."
+    ],
+    "observer": "The caller paging `list_flows`."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:catalogue.list_slots`",
+   "subject": "label-filter pagination after slot labels change",
+   "kind": "missing_token_semantics",
+   "text": "As `catalogue.list_flows`, through `functions.page_slots` and `functions.read_slot`.",
+   "question": "For slot listings, does “as list_flows” mean the token is bound to the label with current membership reevaluated, to the exact slot-id set from the first request, or to a snapshot?",
+   "options": [
+    "Bind to the label and reevaluate current slot labels on each page.",
+    "Invalidate the token whenever the derived slot-id set changes.",
+    "Snapshot the first request's slot-id set."
+   ],
+   "default_guess": "Bind to the label and reevaluate current membership below the stored position.",
+   "witness": {
+    "initial": "Slots s1 and s2 have label `repair`; page size is 1 and s2 is newer.",
+    "events": [
+     "The first page returns s2 and a token.",
+     "The label is removed from s1 and added to older slot s0.",
+     "The caller requests the next page with the same label and token."
+    ],
+    "outcomes": [
+     "The next page returns s0 under current membership.",
+     "The token is invalidated or the listing continues over the old membership snapshot."
+    ],
+    "observer": "The caller paging `list_slots`."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:runs.runs_of_flow`",
+   "subject": "ended_position of unfinished runs",
+   "kind": "missing_presence_semantics",
+   "text": "For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.",
+   "question": "What does `runs_of_flow` return for `ended_position` when a run is still running or waiting and therefore has no ending position?",
+   "options": [
+    "The result omits `ended_position` for unfinished runs.",
+    "The result carries an explicit null or absent-value marker.",
+    "Unfinished runs are omitted despite the promise to return every run.",
+    "A synthetic position is supplied."
+   ],
+   "default_guess": "Return every run and represent `ended_position` as absent until the run ends; State 6 may choose the exact optional form.",
+   "witness": {
+    "initial": "A run of the flow is resting `awaiting_approval` and has a `started_position` but no `ended_position`.",
+    "events": [
+     "`processes.read_process_state` calls `runs.runs_of_flow`."
+    ],
+    "outcomes": [
+     "The unfinished run is returned with `ended_position` absent and can be considered for the waiting state.",
+     "The implementation omits the run, invents a position, returns null without a contract, or fails the read."
+    ],
+    "observer": "`processes.read_process_state` and its caller."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:Named store changes (`record_change`)\",\"subject\":\"Run.ended_position\",\"kind\":\"contradictory_mutation_rule\",\"text\":\"`store` adds `ended_position`, the position of this change, when it ends the run\",\"question\":\"Is adding `ended_position` when a run ends an allowed lifecycle update, despite the later promise that only the enumerated lifecycle fields change and every other field is never changed?\",\"options\":[\"Explicitly include `ended_position` among the Run fields that `record_run_progress` may add when ending the run.\",\"Treat first assignment of an absent `ended_position` as permitted without calling it a field change.\",\"Redesign the stored representation so the ending position is not added to the Run record.\"],\"default_guess\":\"Explicitly include `ended_position` among the permitted lifecycle updates.\",\"witness\":{\"initial\":\"A Run is stored as `running`, with `started_position` and no `ended_position`.\",\"events\":[\"`module:runs` calls `record_run_progress` with progress that ends the run.\",\"`module:store` applies its lifecycle-field mutation rule.\"],\"outcomes\":[\"The store adds `ended_position` equal to this change's position.\",\"The store refuses or omits `ended_position` because it is not among the fields allowed to change.\"],\"observer\":\"`processes.read_process_state` and `runs.runs_of_flow`, which need the ending position to order successful runs.\"}},{\"unit\":\"50_public_apis.md:`public_op:catalogue.set_labels`\",\"subject\":\"duplicate-label validation boundary\",\"kind\":\"lossy_input_boundary\",\"text\":\"The target's kind and id, and the whole new set of labels (M34).\",\"question\":\"What must `surface` supply to `catalogue.set_labels` so that `catalogue` can distinguish a repeated label from an ordinary set, as its contract requires?\",\"options\":[\"Supply a repetition-preserving collection and let `catalogue` reject duplicates before converting it to a set.\",\"Have `surface` reject duplicates and supply only a mathematical set, moving the accepted refusal out of `catalogue`.\",\"Normalize duplicates away, so repeated labels are accepted as the same set.\"],\"default_guess\":\"Supply a repetition-preserving collection; `catalogue` rejects duplicates and only then treats the labels as a set.\",\"witness\":{\"initial\":\"A flow currently has no labels.\",\"events\":[\"The caller submits two occurrences of the label `photo`.\",\"`surface` passes the request to `catalogue.set_labels`.\"],\"outcomes\":[\"`catalogue` observes both occurrences and returns `refused`.\",\"The boundary converts them to `{\\\"photo\\\"}` and `catalogue` records that label.\"],\"observer\":\"The caller, which sees refusal in one implementation and success in the other.\"}},{\"unit\":\"50_public_apis.md:`public_op:canonical_values.content_identity`\",\"subject\":\"ProcessVersion content identity\",\"kind\":\"missing_canonicalization_obligation\",\"text\":\"Order-free lists sorted before hashing — ports by (`direction`, `name`), nodes by `node_id`, edges in A05 edge order, constants by (`to_node`, `to_port`); list values keep their order (A01 rule 1).\",\"question\":\"Who canonicalizes the order-free ProcessVersion collections—steps, each step's flows, and each step's `after` set—and by what ordering before `content_identity` hashes them?\",\"options\":[\"`canonical_values.content_identity` recognizes ProcessVersion meaning facts and sorts every order-free collection.\",\"`processes.compose_process_version` normalizes those collections before calling `content_identity`.\",\"Callers must already provide one canonical order, and differently ordered equal sets are otherwise different identities.\"],\"default_guess\":\"`canonical_values.content_identity` owns the sorting, including steps by `step_id` and set members by Unicode code point.\",\"witness\":{\"initial\":\"No process version exists for process `p`.\",\"events\":[\"An author composes steps A and B, with B's flow set written as `[f1,f2]`.\",\"The same author composes equal content with step order reversed and B's flow set written as `[f2,f1]`.\"],\"outcomes\":[\"Both submissions return the same ProcessVersion and first author.\",\"The submissions receive different `process_version_id` values.\"],\"observer\":\"The author and every later process activation or state read.\"}},{\"unit\":\"50_public_apis.md:`public_op:flows.read_flow`\",\"subject\":\"read_flow result\",\"kind\":\"incompatible_output_contract\",\"text\":\"The Flow M12.\",\"question\":\"Does `read_flow` return only the M12 fields, or also the flow version identities in store order promised by the operation's Owner description and needed to select the last version?\",\"options\":[\"Return an augmented flow read containing M12 plus all version identities in store order.\",\"Return only M12 and add another owner operation for the last version or version history.\",\"Return only M12 and require callers to discover versions through raw store reads.\"],\"default_guess\":\"Return M12 plus its version identities in store order.\",\"witness\":{\"initial\":\"A flow has versions v1 and v2 and no active version.\",\"events\":[\"`catalogue.list_flows` reads the flow.\",\"It must return the ports of the last version.\"],\"outcomes\":[\"`read_flow` exposes `[v1,v2]`, so the catalogue reads v2.\",\"`read_flow` exposes only M12, leaving the catalogue unable to identify v2 without an undeclared dependency or guess.\"],\"observer\":\"A caller of `list_flows`, which may receive v2's ports, v1's ports, or an error.\"}},{\"unit\":\"50_public_apis.md:`public_op:flows.flow_effect_class`\",\"subject\":\"effect class of nested flow nodes\",\"kind\":\"ambiguous_recursive_scope\",\"text\":\"Its active version's `highest_effect_class` from its FlowActivation; with no active version, the highest class among the bindings of its last version, an unheld binding counting as the highest class (M12).\",\"question\":\"When the last version has flow nodes, does “bindings of its last version” include bindings recursively inside every named flow version occurrence?\",\"options\":[\"Include every operation binding in the graph expanded through flow nodes.\",\"Inspect only bindings of top-level operation nodes.\",\"Use the named inner version's own activation or listed effect class instead of inspecting its pinned graph.\"],\"default_guess\":\"Include every operation binding recursively through flow nodes, independent of inner-flow activation.\",\"witness\":{\"initial\":\"A flow has no active version; its last version contains no top-level operation but contains a flow node whose pinned version has a `destructive` operation.\",\"events\":[\"`catalogue.list_flows` asks `flows.flow_effect_class` for the flow.\"],\"outcomes\":[\"The returned class is `destructive`.\",\"Only top-level bindings are considered, yielding `read` or no class.\"],\"observer\":\"The owner or agent viewing the flow listing.\"}},{\"unit\":\"50_public_apis.md:`public_op:flows.flow_effect_class`\",\"subject\":\"effect class of a version with no operation bindings\",\"kind\":\"missing_empty_case\",\"text\":\"Its active version's `highest_effect_class` from its FlowActivation; with no active version, the highest class among the bindings of its last version, an unheld binding counting as the highest class (M12).\",\"question\":\"What class is returned when the last version has no operation binding anywhere in its expanded graph?\",\"options\":[\"Return `read`.\",\"Return no class.\",\"Return an error because a maximum over an empty set is undefined.\"],\"default_guess\":\"Return `read`.\",\"witness\":{\"initial\":\"A flow has one function-only version and no active version.\",\"events\":[\"The flow is listed through `catalogue.list_flows`.\",\"`catalogue` calls `flows.flow_effect_class`.\"],\"outcomes\":[\"The listed flow has highest effect class `read`.\",\"The class is absent or the listing fails.\"],\"observer\":\"The owner or agent reading the listing.\"}},{\"unit\":\"50_public_apis.md:`public_op:flows.page_flows`\",\"subject\":\"empty restriction with a continuation token\",\"kind\":\"contradictory_token_check\",\"text\":\"Flows newest first and the continuation token; an empty set gives an empty page without a store read, no set means every flow.\",\"question\":\"If the restriction is empty and the supplied continuation token names no flow, must the operation return the promised empty page without reading the store, or return the promised `invalid_request` for that token?\",\"options\":[\"Validate the token and return `invalid_request`, allowing a key lookup while still avoiding the page scan.\",\"Return an empty page without validating the token.\",\"Require the caller to omit a continuation token whenever the restriction is empty.\"],\"default_guess\":\"Validate the token and return `invalid_request`; interpret “without a store read” as “without scanning or paging flow records,” not as forbidding the token lookup.\",\"witness\":{\"initial\":\"No flow exists at store position 999, and the requested restriction is the empty set.\",\"events\":[\"`catalogue.list_flows` calls `flows.page_flows` with a syntactically valid token for position 999.\"],\"outcomes\":[\"The operation returns an empty page without accessing the store.\",\"The operation checks the token and returns `invalid_request` because it names no flow.\"],\"observer\":\"The caller of `list_flows`.\"}},{\"unit\":\"50_public_apis.md:`public_op:functions.page_slots`\",\"subject\":\"empty slot restriction with a continuation token\",\"kind\":\"inherited_token_contradiction\",\"text\":\"As `flows.page_flows`, with slot ids.\",\"question\":\"Does the inherited empty-set fast path also skip validation of a continuation token that names no slot, or must `functions.page_slots` return `invalid_request`?\",\"options\":[\"Validate the token and return `invalid_request`, while skipping only the page scan.\",\"Return an empty page without validating the token.\",\"Forbid a continuation token with an empty slot-id restriction.\"],\"default_guess\":\"Validate the token and return `invalid_request`; only the page scan is skipped.\",\"witness\":{\"initial\":\"No slot exists at the token's position, and the slot-id restriction is empty.\",\"events\":[\"`catalogue.list_slots` calls `functions.page_slots` with that token.\"],\"outcomes\":[\"The inherited empty-set rule returns an empty page.\",\"The inherited token error returns `invalid_request`.\"],\"observer\":\"The caller of `list_slots`.\"}},{\"unit\":\"50_public_apis.md:`public_op:store.page_records`\",\"subject\":\"internal paging filters for flows and slots\",\"kind\":\"missing_caller_contract\",\"text\":\"`module:surface`, `module:flows`, `module:functions`.\",\"question\":\"May the new internal callers pass set filters on `flow_id` and `slot_id`, even though the MCP `list_records` table exposes no filter fields for flows or slots and this contract says allowed fields are checked by `surface`?\",\"options\":[\"`store.page_records` accepts `flow_id` and `slot_id` for the internal owner modules, while `surface` continues to forbid them in `list_records`.\",\"The public and internal allowlists are identical, so flows and slots cannot be restricted this way.\",\"Add separate store paging operations for the internal flow-id and slot-id restrictions.\"],\"default_guess\":\"Allow the two internal filters while keeping them unavailable through MCP `list_records`; state that distinction in the store boundary.\",\"witness\":{\"initial\":\"Only flow `f1` currently has label `photo`; flow `f2` does not.\",\"events\":[\"`catalogue.list_flows` computes the restriction `{f1}`.\",\"`flows.page_flows` passes a set condition on `flow_id` to `store.page_records`.\"],\"outcomes\":[\"The store accepts the internal filter and returns only `f1`.\",\"The filter is rejected or ignored because flows have no allowed public filter field.\"],\"observer\":\"The caller listing flows by `photo`.\"}},{\"unit\":\"50_public_apis.md:`public_op:catalogue.list_flows`\",\"subject\":\"label-filter pagination after labels change\",\"kind\":\"missing_token_semantics\",\"text\":\"The label's target set from `catalogue`'s own LabelSets, the page from `flows.page_flows` restricted to it, each item's facts from `flows.active_flow_version`, `flows.read_flow_version` and `flows.flow_effect_class`.\",\"question\":\"When the same label is used on a later page but its current target set has changed, is the continuation token still valid, and is membership reevaluated from current labels or frozen from the first page?\",\"options\":[\"Bind the token to the label and reevaluate current label membership on every page.\",\"Bind the lower token to the exact target-id set, so any label change makes the next request `invalid_request`.\",\"Snapshot the first page's target-id set in the token and page that snapshot.\"],\"default_guess\":\"Bind to the semantic label and reevaluate current labels on every request, while retaining the token's store-position boundary.\",\"witness\":{\"initial\":\"Flows f1 and f2 have label `photo`; page size is 1 and f2 is newer.\",\"events\":[\"The first page returns f2 and a continuation token.\",\"Before the second request, `photo` is removed from f1 and added to an older flow f0.\",\"The caller requests the next page with the same label and token.\"],\"outcomes\":[\"The token remains valid and the page evaluates current membership below its position, returning f0.\",\"The recomputed id-set differs from the first set, so the lower filter-bound token is rejected or the original set is silently retained.\"],\"observer\":\"The caller paging `list_flows`.\"}},{\"unit\":\"50_public_apis.md:`public_op:catalogue.list_slots`\",\"subject\":\"label-filter pagination after slot labels change\",\"kind\":\"missing_token_semantics\",\"text\":\"As `catalogue.list_flows`, through `functions.page_slots` and `functions.read_slot`.\",\"question\":\"For slot listings, does “as list_flows” mean the token is bound to the label with current membership reevaluated, to the exact slot-id set from the first request, or to a snapshot?\",\"options\":[\"Bind to the label and reevaluate current slot labels on each page.\",\"Invalidate the token whenever the derived slot-id set changes.\",\"Snapshot the first request's slot-id set.\"],\"default_guess\":\"Bind to the label and reevaluate current membership below the stored position.\",\"witness\":{\"initial\":\"Slots s1 and s2 have label `repair`; page size is 1 and s2 is newer.\",\"events\":[\"The first page returns s2 and a token.\",\"The label is removed from s1 and added to older slot s0.\",\"The caller requests the next page with the same label and token.\"],\"outcomes\":[\"The next page returns s0 under current membership.\",\"The token is invalidated or the listing continues over the old membership snapshot.\"],\"observer\":\"The caller paging `list_slots`.\"}},{\"unit\":\"50_public_apis.md:`public_op:runs.runs_of_flow`\",\"subject\":\"ended_position of unfinished runs\",\"kind\":\"missing_presence_semantics\",\"text\":\"For each run in store order: its `run_id`, executed flow version, status, `started_position` and `ended_position`, the digest of its value on every flow input port and on every produced flow output port, and its WaitingPoints.\",\"question\":\"What does `runs_of_flow` return for `ended_position` when a run is still running or waiting and therefore has no ending position?\",\"options\":[\"The result omits `ended_position` for unfinished runs.\",\"The result carries an explicit null or absent-value marker.\",\"Unfinished runs are omitted despite the promise to return every run.\",\"A synthetic position is supplied.\"],\"default_guess\":\"Return every run and represent `ended_position` as absent until the run ends; State 6 may choose the exact optional form.\",\"witness\":{\"initial\":\"A run of the flow is resting `awaiting_approval` and has a `started_position` but no `ended_position`.\",\"events\":[\"`processes.read_process_state` calls `runs.runs_of_flow`.\"],\"outcomes\":[\"The unfinished run is returned with `ended_position` absent and can be considered for the waiting state.\",\"The implementation omits the run, invents a position, returns null without a contract, or fails the read.\"],\"observer\":\"`processes.read_process_state` and its caller.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis.md:`public_op:canonical_values.content_identity`",
+   "subject": "ProcessVersion content identity",
+   "kind": "missing_canonicalization_obligation",
+   "text": "Order-free lists sorted before hashing — ports by (`direction`, `name`), nodes by `node_id`, edges in A05 edge order, constants by (`to_node`, `to_port`); list values keep their order (A01 rule 1).",
+   "question": "Who canonicalizes the order-free ProcessVersion collections—steps, each step's flows, and each step's `after` set—and by what ordering before `content_identity` hashes them?",
+   "options": [
+    "`canonical_values.content_identity` recognizes ProcessVersion meaning facts and sorts every order-free collection.",
+    "`processes.compose_process_version` normalizes those collections before calling `content_identity`.",
+    "Callers must already provide one canonical order, and differently ordered equal sets are otherwise different identities."
+   ],
+   "default_guess": "`canonical_values.content_identity` owns the sorting, including steps by `step_id` and set members by Unicode code point.",
+   "witness": {
+    "initial": "No process version exists for process `p`.",
+    "events": [
+     "An author composes steps A and B, with B's flow set written as `[f1,f2]`.",
+     "The same author composes equal content with step order reversed and B's flow set written as `[f2,f1]`."
+    ],
+    "outcomes": [
+     "Both submissions return the same ProcessVersion and first author.",
+     "The submissions receive different `process_version_id` values."
+    ],
+    "observer": "The author and every later process activation or state read."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

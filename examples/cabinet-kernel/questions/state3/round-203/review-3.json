@@ -1,0 +1,132 @@
+{
+ "open_points": [
+  {
+   "subject": "ARRAY_SCHEMA_TYPE_NAME",
+   "kind": "undefined constant contract",
+   "text": "ARRAY_SCHEMA_TYPE_NAME",
+   "question": "What exact value and invariant does this constant have, and how is it related to SCHEMA_TYPE_NAMES?",
+   "options": [
+    "It is the literal \"array\" and must be a member of SCHEMA_TYPE_NAMES.",
+    "It is derived by looking up the array entry in SCHEMA_TYPE_NAMES and is only a convenience alias.",
+    "It is an independent constant whose agreement with SCHEMA_TYPE_NAMES is not required."
+   ],
+   "default_guess": "Define it as the literal \"array\" and require it to be a member of SCHEMA_TYPE_NAMES.",
+   "witness": {
+    "initial": "Release constants are generated for a supported schema subset that includes arrays.",
+    "events": [
+     "The data-provider generator emits SCHEMA_TYPE_NAMES and ARRAY_SCHEMA_TYPE_NAME.",
+     "canonical_values constructs the stored schema for a many-valued port."
+    ],
+    "outcomes": [
+     "ARRAY_SCHEMA_TYPE_NAME is \"array\" and is guaranteed to occur in SCHEMA_TYPE_NAMES.",
+     "ARRAY_SCHEMA_TYPE_NAME is generated independently or obtained by an unspecified lookup, with no stated consistency invariant."
+    ],
+    "observer": "A release author or schema validator sees whether the two exported constants can disagree."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "array_schema",
+   "kind": "underspecified function contract",
+   "text": "The one stored schema of a JSON array whose elements share a schema (M21), written as canonical JSON so that \"the same schema\" compares equal wherever it is written (A05 rule 2).",
+   "question": "What does array_schema accept and return: a JSON model value, canonical JSON text, or canonical UTF-8 bytes?",
+   "options": [
+    "Accept the element schema as a JSON model value and return the array schema as a JSON model value; callers use canonical_bytes for storage and comparison.",
+    "Accept the element schema as a JSON model value and return canonical UTF-8 JSON bytes.",
+    "Accept canonical JSON text and return canonical JSON text containing the array schema."
+   ],
+   "default_guess": "Accept a JSON model value and return the JSON object {\"type\":\"array\",\"items\":element_schema}, using canonical_bytes whenever it is persisted, hashed or compared.",
+   "witness": {
+    "initial": "A many port has element schema {\"type\":\"integer\"}, and a StoredValue must record its array schema.",
+    "events": [
+     "A writer calls array_schema with the port's element schema.",
+     "The result is assigned to StoredValue.value_schema and later participates in identity computation and schema comparison."
+    ],
+    "outcomes": [
+     "The result is a JSON object and identity computation canonically serializes the enclosing record.",
+     "The result is already serialized text or bytes and is stored or hashed as that scalar representation."
+    ],
+    "observer": "Store readers, identity computation and any consumer expecting value_schema to be a JSON object see different types and identities."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "array_schema validation boundary",
+   "kind": "undefined precondition and failure",
+   "text": "The one stored schema of a JSON array whose elements share a schema (M21)",
+   "question": "Must array_schema validate that the element schema is in the supported value_schema subset and within applicable bounds, or is it a total constructor whose callers must supply an already accepted schema?",
+   "options": [
+    "It requires an already accepted supported element schema and only constructs the wrapper.",
+    "It calls schema_supported and refuses an unsupported element schema.",
+    "It constructs a wrapper for any JSON value and leaves all validation to later consumers."
+   ],
+   "default_guess": "Treat an already supported element schema as a precondition and make array_schema a pure constructor, because contract and binding issuance already own schema-subset validation.",
+   "witness": {
+    "initial": "A caller invokes array_schema with a JSON object containing an unsupported keyword.",
+    "events": [
+     "One implementation treats the caller as responsible for prior schema validation.",
+     "Another implementation validates inside array_schema."
+    ],
+    "outcomes": [
+     "An array schema is returned and can proceed until another boundary rejects it.",
+     "array_schema refuses immediately."
+    ],
+    "observer": "The caller sees a returned schema in one implementation and a refusal in the other."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_values dependency on data_provider",
+   "kind": "unclear import surface",
+   "text": "`models`, `data_provider`.",
+   "question": "Which data_provider symbol does the new array_schema implementation directly use: ARRAY_SCHEMA_TYPE_NAME, SCHEMA_TYPE_NAMES, or neither?",
+   "options": [
+    "Import ARRAY_SCHEMA_TYPE_NAME directly and use it as the constructed schema's type value.",
+    "Import SCHEMA_TYPE_NAMES and locate or verify the array type within it.",
+    "Use the JSON Schema literal \"array\" directly and add no new direct symbol dependency."
+   ],
+   "default_guess": "Declare a direct canonical_values-to-data_provider import of ARRAY_SCHEMA_TYPE_NAME and use that symbol.",
+   "witness": {
+    "initial": "Strict imports are enabled and canonical_values implements array_schema.",
+    "events": [
+     "A generator projects canonical_values from its declared direct imports.",
+     "The generated function constructs the array schema."
+    ],
+    "outcomes": [
+     "ARRAY_SCHEMA_TYPE_NAME is declared in canonical_values' direct import surface and generation succeeds without inference.",
+     "The implementation names ARRAY_SCHEMA_TYPE_NAME without a declaration, or avoids it by hard-coding or consulting SCHEMA_TYPE_NAMES, producing a different dependency surface."
+    ],
+    "observer": "The strict-import projector and maintainers of the dependency graph see the difference."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "construction of StoredValue.value_schema for many values",
+   "kind": "unclear ownership boundary",
+   "text": "The one stored schema of a JSON array whose elements share a schema (M21)",
+   "question": "Are all modules that create a StoredValue for a many port required to obtain its schema through canonical_values.array_schema, or may each writer construct the wrapper itself?",
+   "options": [
+    "Every writer calls array_schema; canonical_values exclusively owns construction of the wrapper.",
+    "Writers may construct the fixed {\"type\":\"array\",\"items\":...} value themselves as long as canonical comparison agrees.",
+    "The store constructs the wrapper when it receives an element schema, so upstream writers never call array_schema."
+   ],
+   "default_guess": "Require every writer that needs the stored many-value schema to call canonical_values.array_schema, leaving persistence to the store.",
+   "witness": {
+    "initial": "A flow input writer and a trial-case writer both store the same many value under the same element schema.",
+    "events": [
+     "The flow-input path creates its StoredValue.",
+     "The trial-case path creates the corresponding StoredValue."
+    ],
+    "outcomes": [
+     "Both obtain the wrapper from array_schema and necessarily use one representation.",
+     "Each constructs or serializes the wrapper locally, permitting different representations or dependency graphs despite the claimed single stored schema."
+    ],
+    "observer": "Identity lookup, trace readers or a maintainer comparing the two write paths sees whether the records converge on one representation."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"ARRAY_SCHEMA_TYPE_NAME\",\"kind\":\"undefined constant contract\",\"text\":\"ARRAY_SCHEMA_TYPE_NAME\",\"question\":\"What exact value and invariant does this constant have, and how is it related to SCHEMA_TYPE_NAMES?\",\"options\":[\"It is the literal \\\"array\\\" and must be a member of SCHEMA_TYPE_NAMES.\",\"It is derived by looking up the array entry in SCHEMA_TYPE_NAMES and is only a convenience alias.\",\"It is an independent constant whose agreement with SCHEMA_TYPE_NAMES is not required.\"],\"default_guess\":\"Define it as the literal \\\"array\\\" and require it to be a member of SCHEMA_TYPE_NAMES.\",\"witness\":{\"initial\":\"Release constants are generated for a supported schema subset that includes arrays.\",\"events\":[\"The data-provider generator emits SCHEMA_TYPE_NAMES and ARRAY_SCHEMA_TYPE_NAME.\",\"canonical_values constructs the stored schema for a many-valued port.\"],\"outcomes\":[\"ARRAY_SCHEMA_TYPE_NAME is \\\"array\\\" and is guaranteed to occur in SCHEMA_TYPE_NAMES.\",\"ARRAY_SCHEMA_TYPE_NAME is generated independently or obtained by an unspecified lookup, with no stated consistency invariant.\"],\"observer\":\"A release author or schema validator sees whether the two exported constants can disagree.\"}},{\"subject\":\"array_schema\",\"kind\":\"underspecified function contract\",\"text\":\"The one stored schema of a JSON array whose elements share a schema (M21), written as canonical JSON so that \\\"the same schema\\\" compares equal wherever it is written (A05 rule 2).\",\"question\":\"What does array_schema accept and return: a JSON model value, canonical JSON text, or canonical UTF-8 bytes?\",\"options\":[\"Accept the element schema as a JSON model value and return the array schema as a JSON model value; callers use canonical_bytes for storage and comparison.\",\"Accept the element schema as a JSON model value and return canonical UTF-8 JSON bytes.\",\"Accept canonical JSON text and return canonical JSON text containing the array schema.\"],\"default_guess\":\"Accept a JSON model value and return the JSON object {\\\"type\\\":\\\"array\\\",\\\"items\\\":element_schema}, using canonical_bytes whenever it is persisted, hashed or compared.\",\"witness\":{\"initial\":\"A many port has element schema {\\\"type\\\":\\\"integer\\\"}, and a StoredValue must record its array schema.\",\"events\":[\"A writer calls array_schema with the port's element schema.\",\"The result is assigned to StoredValue.value_schema and later participates in identity computation and schema comparison.\"],\"outcomes\":[\"The result is a JSON object and identity computation canonically serializes the enclosing record.\",\"The result is already serialized text or bytes and is stored or hashed as that scalar representation.\"],\"observer\":\"Store readers, identity computation and any consumer expecting value_schema to be a JSON object see different types and identities.\"}},{\"subject\":\"array_schema validation boundary\",\"kind\":\"undefined precondition and failure\",\"text\":\"The one stored schema of a JSON array whose elements share a schema (M21)\",\"question\":\"Must array_schema validate that the element schema is in the supported value_schema subset and within applicable bounds, or is it a total constructor whose callers must supply an already accepted schema?\",\"options\":[\"It requires an already accepted supported element schema and only constructs the wrapper.\",\"It calls schema_supported and refuses an unsupported element schema.\",\"It constructs a wrapper for any JSON value and leaves all validation to later consumers.\"],\"default_guess\":\"Treat an already supported element schema as a precondition and make array_schema a pure constructor, because contract and binding issuance already own schema-subset validation.\",\"witness\":{\"initial\":\"A caller invokes array_schema with a JSON object containing an unsupported keyword.\",\"events\":[\"One implementation treats the caller as responsible for prior schema validation.\",\"Another implementation validates inside array_schema.\"],\"outcomes\":[\"An array schema is returned and can proceed until another boundary rejects it.\",\"array_schema refuses immediately.\"],\"observer\":\"The caller sees a returned schema in one implementation and a refusal in the other.\"}},{\"subject\":\"canonical_values dependency on data_provider\",\"kind\":\"unclear import surface\",\"text\":\"`models`, `data_provider`.\",\"question\":\"Which data_provider symbol does the new array_schema implementation directly use: ARRAY_SCHEMA_TYPE_NAME, SCHEMA_TYPE_NAMES, or neither?\",\"options\":[\"Import ARRAY_SCHEMA_TYPE_NAME directly and use it as the constructed schema's type value.\",\"Import SCHEMA_TYPE_NAMES and locate or verify the array type within it.\",\"Use the JSON Schema literal \\\"array\\\" directly and add no new direct symbol dependency.\"],\"default_guess\":\"Declare a direct canonical_values-to-data_provider import of ARRAY_SCHEMA_TYPE_NAME and use that symbol.\",\"witness\":{\"initial\":\"Strict imports are enabled and canonical_values implements array_schema.\",\"events\":[\"A generator projects canonical_values from its declared direct imports.\",\"The generated function constructs the array schema.\"],\"outcomes\":[\"ARRAY_SCHEMA_TYPE_NAME is declared in canonical_values' direct import surface and generation succeeds without inference.\",\"The implementation names ARRAY_SCHEMA_TYPE_NAME without a declaration, or avoids it by hard-coding or consulting SCHEMA_TYPE_NAMES, producing a different dependency surface.\"],\"observer\":\"The strict-import projector and maintainers of the dependency graph see the difference.\"}},{\"subject\":\"construction of StoredValue.value_schema for many values\",\"kind\":\"unclear ownership boundary\",\"text\":\"The one stored schema of a JSON array whose elements share a schema (M21)\",\"question\":\"Are all modules that create a StoredValue for a many port required to obtain its schema through canonical_values.array_schema, or may each writer construct the wrapper itself?\",\"options\":[\"Every writer calls array_schema; canonical_values exclusively owns construction of the wrapper.\",\"Writers may construct the fixed {\\\"type\\\":\\\"array\\\",\\\"items\\\":...} value themselves as long as canonical comparison agrees.\",\"The store constructs the wrapper when it receives an element schema, so upstream writers never call array_schema.\"],\"default_guess\":\"Require every writer that needs the stored many-value schema to call canonical_values.array_schema, leaving persistence to the store.\",\"witness\":{\"initial\":\"A flow input writer and a trial-case writer both store the same many value under the same element schema.\",\"events\":[\"The flow-input path creates its StoredValue.\",\"The trial-case path creates the corresponding StoredValue.\"],\"outcomes\":[\"Both obtain the wrapper from array_schema and necessarily use one representation.\",\"Each constructs or serializes the wrapper locally, permitting different representations or dependency graphs despite the claimed single stored schema.\"],\"observer\":\"Identity lookup, trace readers or a maintainer comparing the two write paths sees whether the records converge on one representation.\"}}]}",
+ "set_aside": []
+}

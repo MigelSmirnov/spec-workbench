@@ -1,0 +1,217 @@
+Module: processes
+Target path: cabinet_kernel/processes.py
+Target file: processes.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from cabinet_kernel.canonical_values import content_identity, highest_disclosure_class
+from cabinet_kernel.clock import kernel_now
+from cabinet_kernel.flows import active_flow_version, flow_effect_class, read_flow, read_flow_version
+from cabinet_kernel.models import ActivateProcessVersionChange, ActiveFlow, Actor, ComposeProcessVersionChange, ComposedProcessVersion, DisclosureClass, EffectClass, FlowRunFacts, FlowSummary, FlowVersion, FlowVersionRef, IdentitySubject, KernelInstant, LatestActivationOfProcess, MissingRecord, ProcessActivation, ProcessState, ProcessStep, ProcessVersionContent, ReadyFlow, RecordQuery, RecordSet, RecordType, RecordsById, RunStatus, StepDone, StepNotReached, StepReady, StepState, StepWaitKind, StepWaiting, StoreChange, WaitingRun
+from cabinet_kernel.runs import runs_of_flows
+from cabinet_kernel.store import RefusedError, classes_of_digest, read_records, record_change
+
+CONTRACTS (function signatures — follow exactly):
+def activate_process_version(process_version_id: str, actor: Actor) -> ProcessActivation
+def compose_process_version(process_id: str, purpose: str | None, steps: tuple[ProcessStep, ...], actor: Actor) -> ComposedProcessVersion
+def read_process_state(process_id: str, subject_digest: str) -> ProcessState
+
+IMPORTED FUNCTION SIGNATURES (these come from the imports above):
+def content_identity(subject: IdentitySubject) -> str
+def highest_disclosure_class(classes: tuple[DisclosureClass, ...]) -> DisclosureClass
+def kernel_now() -> KernelInstant
+def active_flow_version(flow_id: str) -> ActiveFlow
+def flow_effect_class(flow_id: str) -> EffectClass
+def read_flow(flow_id: str) -> FlowSummary
+def read_flow_version(flow_version_id: str) -> FlowVersion
+def runs_of_flows(flow_ids: tuple[str, ...]) -> tuple[FlowRunFacts, ...]
+def classes_of_digest(value_digest: str) -> tuple[DisclosureClass, ...]
+def read_records(query: RecordQuery) -> RecordSet
+def record_change(change: StoreChange, actor: Actor) -> RecordSet
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- activate_process_version: (process_version_id: str, actor: Actor) -> ProcessActivation
+- compose_process_version: (process_id: str, purpose: str | None, steps: tuple[ProcessStep, ...], actor: Actor) -> ComposedProcessVersion
+- read_process_state: (process_id: str, subject_digest: str) -> ProcessState
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+No owned local classes required.
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- activate_process_version: [VALIDATION_ERROR] MUST read the ProcessVersion with read_records through RecordsById for the PROCESS_VERSION member of = models.RecordType with when_missing unknown_reference, its UnknownReferenceError propagating; the version is not proven and its steps' flows are not checked.
+- activate_process_version: [BEHAVIOR] When the latest ProcessActivation of its process, read with read_records through LatestActivationOfProcess, already names the version, MUST return that ProcessActivation and record nothing; otherwise MUST write one ActivateProcessVersionChange through record_change with the given actor and activated_at from kernel_now, which replaces the previous activation at once, and return the ProcessActivation the change wrote.
+- compose_process_version: [VALIDATION_ERROR] MUST raise RefusedError naming the first failure before anything is kept, in this order: a new process_id with purpose None, or an existing process whose purpose differs from a given purpose; no step; a step whose step_id is the empty string, or two steps sharing a step_id; a step with no flow; an after naming a step_id the version does not hold; then a flow a step names that the kernel does not hold, read with read_flow, whose UnknownReferenceError propagates; then steps forming a cycle over after, the failure naming the smallest step_id on a cycle; within each check steps are taken by step_id and a step's flows by flow_id, and the ports a step names are not checked against any flow version.
+- compose_process_version: [FIELD_ASSIGNMENT] The version MUST hold every step in its canonical form — steps ordered by step_id, and each step's flows and after without repetition in Unicode code point order — and process_version_id MUST be content_identity of the ProcessVersionContent of process_id and those steps, so the same steps given in another order or with a flow repeated are the same version.
+- compose_process_version: [DETERMINISM_OR_ORDERING] Whether the process and a version with that process_version_id exist MUST be read with read_records through RecordsById, for the PROCESS and the PROCESS_VERSION member of = models.RecordType, with when_missing omit; when the version exists it is returned unchanged with its first author and nothing is written, otherwise one ComposeProcessVersionChange is written through record_change with the given actor, authored_at from kernel_now and created_process_purpose set only when the process is new.
+- compose_process_version: [RETURN_SHAPE] MUST return a ComposedProcessVersion with the new or equal existing ProcessVersion and the Process when this call created it, None otherwise.
+- read_process_state: [VALIDATION_ERROR] MUST refuse before reading any run, the first failing in this order: raise UnknownReferenceError, through read_records with RecordsById for the PROCESS member of = models.RecordType and when_missing unknown_reference, when no Process has process_id; raise RefusedError when the process has no ProcessActivation, read through LatestActivationOfProcess; raise RefusedError when classes_of_digest returns no class for subject_digest.
+- read_process_state: [ORCHESTRATION] MUST read the active ProcessVersion that ProcessActivation names with RecordsById for the PROCESS_VERSION member of = models.RecordType and when_missing internal_error; take subject_class as highest_disclosure_class of every class classes_of_digest returned; read every run of the flows of the version's steps with one runs_of_flows naming each flow once in flow_id order; read each flow version those runs executed once with read_flow_version; and, for a step with no done or not_reached state, each of its flows with active_flow_version and flow_effect_class; it writes, starts, schedules, retries and grants nothing.
+- read_process_state: [BEHAVIOR] MUST judge that a run R takes the subject in by the digests of its input value on the step's subject_port when the flow version R executed has a flow input of that name, and by the digests of all its flow input values when it has none; R qualifies for a step when R's flow is one of the step's flows, R's status is the SUCCEEDED member of = models.RunStatus, the version R executed has a flow input named subject_port and a flow output named carrying_port, and R's output_digests hold that port; R then carries the subject on by the digest of that output.
+- read_process_state: [BEHAVIOR] MUST judge that Q precedes R exactly when R has a started_position and Q either has no ended_position or an ended_position below R's started_position, so a run without started_position follows nothing. R counts for a step with no after when it qualifies and takes in subject_digest; R counts for any other step when it qualifies and, for some step P in its after, some run Q that counts for P carries on a digest R takes in and precedes R; when runs of P carry on different digests a run matching any of them counts, the kernel choosing none, and one run may count for several steps.
+- read_process_state: [BEHAVIOR] Each step MUST take exactly one state, the first that holds: done when some run counts for it, with every counting run's run_id; not_reached when some step of its after is not done; waiting with the RUN_WAITS member of = models.StepWaitKind when a run of one of its flows has the AWAITING_APPROVAL or PENDING member of = models.RunStatus, executed a version with both the step's ports, takes in a digest the step accepts and is preceded as a counting run would be, with each such run and its waiting points; waiting with the INCOMPATIBLE_RUN member of = models.StepWaitKind when a run of one of its flows has the SUCCEEDED member of = models.RunStatus but executed a version lacking subject_port or carrying_port, takes in a digest the step accepts and is preceded as a counting run would be, with each such run; waiting with the NO_ACTIVE_VERSION member of = models.StepWaitKind when no flow of the step has an active version; waiting with the INCOMPATIBLE_ACTIVE_VERSIONS member of = models.StepWaitKind when every active version of its flows lacks subject_port or carrying_port, with each such flow and version; otherwise ready, with each flow whose active version has both ports, that version and flow_effect_class of the flow. A digest the step accepts is subject_digest for a step with no after and otherwise a digest a counting run of a step in its after carries on.
+- read_process_state: [DETERMINISM_OR_ORDERING] Steps MUST be answered by step_id, runs in the order runs_of_flows answers them, flows by flow_id; a run that neither counts for a step nor is named by a waiting state changes no step's state and is retried by no one, and the same records always give the same answer.
+- read_process_state: [RETURN_SHAPE] MUST return a ProcessState with the active version's process_version_id, subject_digest, subject_class and one StepState per step; it names runs by run_id, flows by flow_id and versions by flow_version_id, and carries no value.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- RecordType: omitted because it is an imported runtime model schema
+- RunStatus: omitted because it is an imported runtime model schema
+- StepWaitKind: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not cabinet_kernel.models imports.
+Only import runtime model symbols from cabinet_kernel.models when they are explicitly listed in IMPORTS.
+- models.RecordType: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.RunStatus: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.StepWaitKind: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from cabinet_kernel.models. Use the listed enum member names and model fields exactly.
+A model field whose type is a Literal of one value (a union's tag) is set by the model itself and is not listed below: never pass it, read it or compare it. Tell the variants of a union apart with isinstance on the variant class, and compare an enum value with its member, never with a string.
+- ActivateProcessVersionChange fields (exact, no others exist): activated_at: KernelInstant, process_version_id: str
+- ActiveFlow fields (exact, no others exist): activation: FlowActivation | None, active_version: FlowVersion | None, flow: Flow
+- Actor fields (exact, no others exist): agent_name: str | None, kind: ActorKind
+- ComposeProcessVersionChange fields (exact, no others exist): authored_at: KernelInstant, created_process_purpose: str | None, process_id: str, process_version_id: str, steps: tuple[ProcessStep, ...]
+- ComposedProcessVersion fields (exact, no others exist): process: Process | None, process_version: ProcessVersion
+- DisclosureClass enum members: BUSINESS_CONFIDENTIAL='business_confidential', OPEN='open', PERSONAL_DATA='personal_data'
+- EffectClass enum members: DESTRUCTIVE='destructive', DRAFT_WRITE='draft-write', EXTERNAL_EFFECT='external-effect', READ='read', STATE_TRANSITION='state-transition'
+- FlowRunFacts fields (exact, no others exist): ended_position: int | None, flow_version_id: str, input_digests: tuple[PortDigests, ...], output_digests: tuple[PortDigests, ...], run_id: str, started_position: int | None, status: RunStatus, waiting: tuple[WaitingPoint, ...]
+- FlowSummary fields (exact, no others exist): flow: Flow, flow_version_ids: tuple[str, ...]
+- FlowVersion fields (exact, no others exist): authored_at: KernelInstant, authored_by: Actor, constants: tuple[FlowConstant, ...], edges: tuple[FlowEdge, ...], flow_id: str, flow_version_id: str, inputs: tuple[Port, ...], nodes: tuple[FlowNode, ...], outputs: tuple[Port, ...]
+- FlowVersionRef fields (exact, no others exist): flow_id: str, flow_version_id: str
+- IdentitySubject discriminated union (exact variants, no others exist): ContractVersionContent, ImplementationContent, TrialCaseContent, FlowVersionContent, ProcessVersionContent, StoredValueContent, CorpusContent, KeyFieldsContent, JsonTextContent, BytesContent; a value of IdentitySubject is an instance of one of these variants, never of another model, told apart with isinstance; IdentitySubject itself is not constructed
+- KernelInstant fields (exact, no others exist): epoch_us: int
+- LatestActivationOfProcess fields (exact, no others exist): process_id: str
+- MissingRecord enum members: INTERNAL_ERROR='internal_error', OMIT='omit', UNKNOWN_REFERENCE='unknown_reference'
+- ProcessActivation fields (exact, no others exist): activated_at: KernelInstant, activated_by: Actor, process_version_id: str, store_position: int
+- ProcessState fields (exact, no others exist): process_version_id: str, steps: tuple[StepState, ...], subject_class: DisclosureClass, subject_digest: str
+- ProcessStep fields (exact, no others exist): after: tuple[str, ...], carrying_port: str, flows: tuple[str, ...], step_id: str, subject_port: str
+- ProcessVersionContent fields (exact, no others exist): process_id: str, steps: tuple[ProcessStep, ...]
+- ReadyFlow fields (exact, no others exist): flow_id: str, flow_version_id: str, highest_effect_class: EffectClass
+- RecordQuery discriminated union (exact variants, no others exist): RecordsById, RecordsByPosition, RecordsByAttempt, SpooledFilesByKey, ContractVersionsOfSlot, ImplementationsOfContractVersion, CorpusOfContractVersion, TrialExecutionsOnCorpus, VerdictOverCorpus, VerdictsOfImplementation, LatestActivationOfContractVersion, VersionsOfFlow, LatestActivationOfFlow, ActivationBeforeRun, ExecutionsOfRun, ExecutionsOfElement, RunsByStatus, ApprovalsOfElement, AttemptsOfElement, AttemptsByStatus, ActiveGrantOfNode, VersionsOfProcess, LatestActivationOfProcess, LabelSetsOfKind, RunsOfFlowVersions, StoredValuesOfDigest; a value of RecordQuery is an instance of one of these variants, never of another model, told apart with isinstance; RecordQuery itself is not constructed
+- RecordSet fields (exact, no others exist): activations: tuple[Activation, ...], admission_verdicts: tuple[AdmissionVerdict, ...], approvals: tuple[EffectApproval, ...], bindings: tuple[OperationBinding, ...], contract_versions: tuple[ContractVersion, ...], effect_attempts: tuple[EffectAttempt, ...], flow_activations: tuple[FlowActivation, ...], flow_versions: tuple[FlowVersion, ...], flows: tuple[Flow, ...], grants: tuple[StandingGrant, ...], implementations: tuple[Implementation, ...], label_sets: tuple[LabelSet, ...], node_executions: tuple[NodeExecution, ...], process_activations: tuple[ProcessActivation, ...], process_versions: tuple[ProcessVersion, ...], processes: tuple[Process, ...], runs: tuple[Run, ...], slots: tuple[Slot, ...], spooled_files: tuple[SpooledFile, ...], stored_values: tuple[StoredValue, ...], trial_cases: tuple[TrialCase, ...], trial_executions: tuple[TrialExecution, ...]
+- RecordType enum members: ACTIVATION='activation', ADMISSION_VERDICT='admission_verdict', APPROVAL='approval', BINDING='binding', CONTRACT_VERSION='contract_version', EFFECT_ATTEMPT='effect_attempt', FLOW='flow', FLOW_ACTIVATION='flow_activation', FLOW_VERSION='flow_version', GRANT='grant', IMPLEMENTATION='implementation', LABEL_SET='label_set', NODE_EXECUTION='node_execution', PROCESS='process', PROCESS_ACTIVATION='process_activation', PROCESS_VERSION='process_version', RUN='run', SLOT='slot', SPOOLED_FILE='spooled_file', STORED_VALUE='stored_value', TRIAL_CASE='trial_case', TRIAL_EXECUTION='trial_execution'
+- RecordsById fields (exact, no others exist): record_ids: tuple[str, ...], record_type: RecordType, when_missing: MissingRecord
+- RunStatus enum members: AWAITING_APPROVAL='awaiting_approval', CANCELLED='cancelled', FAILED='failed', PENDING='pending', REFUSED='refused', RUNNING='running', SUCCEEDED='succeeded'
+- StepDone fields (exact, no others exist): run_ids: tuple[str, ...], step_id: str
+- StepNotReached fields (exact, no others exist): step_id: str
+- StepReady fields (exact, no others exist): flows: tuple[ReadyFlow, ...], step_id: str
+- StepState discriminated union (exact variants, no others exist): StepDone, StepNotReached, StepWaiting, StepReady; a value of StepState is an instance of one of these variants, never of another model, told apart with isinstance; StepState itself is not constructed
+- StepWaitKind enum members: INCOMPATIBLE_ACTIVE_VERSIONS='incompatible_active_versions', INCOMPATIBLE_RUN='incompatible_run', NO_ACTIVE_VERSION='no_active_version', RUN_WAITS='run_waits'
+- StepWaiting fields (exact, no others exist): flows: tuple[FlowVersionRef, ...], runs: tuple[WaitingRun, ...], step_id: str, wait_kind: StepWaitKind
+- StoreChange discriminated union (exact variants, no others exist): IssueContractVersionChange, AddTrialCaseChange, RecordImplementationChange, RecordTrialExecutionChange, RecordAdmissionVerdictChange, RecordActivationChange, ProposeBindingChange, AcceptBindingChange, ComposeFlowVersionChange, ActivateFlowVersionChange, StartRunChange, RecordRunProgressChange, RecordDeliveryValuesChange, RecordResumptionChange, ReleaseRunChange, RequestApprovalChange, DecideApprovalChange, RecordAttemptInFlightChange, RecordAttemptOutcomeChange, RecordReadOutcomeChange, RecordOperationFailureChange, ResolveAttemptChange, GrantChange, RevokeChange, RecoverInFlightChange, ComposeProcessVersionChange, ActivateProcessVersionChange, SetLabelsChange; a value of StoreChange is an instance of one of these variants, never of another model, told apart with isinstance; StoreChange itself is not constructed
+- WaitingRun fields (exact, no others exist): run_id: str, waiting: tuple[WaitingPoint, ...]
+Field-type models reachable from the imports above (read their fields through the owning field; not imported here):
+- Activation fields (exact, no others exist): store_position: int, contract_version_id: str, implementation_id: str, activated_by: Actor, activated_at: KernelInstant
+- AdmissionVerdict fields (exact, no others exist): implementation_id: str, corpus_digest: str, trial_executions: tuple[str, ...], verdict: AdmissionVerdictKind, reason: AdmissionRefusalReason | None, decided_at: KernelInstant
+- ContractVersion fields (exact, no others exist): contract_version_id: str, slot_id: str, inputs: tuple[Port, ...], outputs: tuple[Port, ...], resource_bounds: ResourceBounds, issued_by: Actor, issued_at: KernelInstant
+- EffectApproval fields (exact, no others exist): approval_id: str, run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, binding_id: str, attempt_number: int, input_digests: tuple[str, ...], request_digest: str, preview: ApprovalPreview, status: ApprovalStatus, requested_at: KernelInstant, decided_by: Actor | None, decided_at: KernelInstant | None
+- EffectAttempt fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, attempt_number: int, binding_id: str, inputs: tuple[PortRef, ...], idempotency_key: str | None, authority: Authority, status: AttemptStatus, recorded_at: KernelInstant, concluded_at: KernelInstant | None, resolved_by: Actor | None
+- Flow fields (exact, no others exist): flow_id: str, purpose: str, created_by: Actor, created_at: KernelInstant
+- FlowActivation fields (exact, no others exist): store_position: int, flow_version_id: str, highest_effect_class: EffectClass, activated_by: Actor, activated_at: KernelInstant
+- FlowConstant fields (exact, no others exist): to_node: str, to_port: str, value: str
+- FlowEdge fields (exact, no others exist): from_node: str, from_port: str, to_node: str, to_port: str, guard: EdgeGuard | None
+- FlowNode fields (exact, no others exist): node_id: str, kind: NodeKind, contract_version_id: str | None, binding_id: str | None, flow_version_id: str | None, map_over: tuple[str, ...]
+- Implementation fields (exact, no others exist): implementation_id: str, contract_version_id: str, code: str, submitted_by: Actor, submitted_at: KernelInstant
+- LabelSet fields (exact, no others exist): store_position: int, target_kind: LabelTargetKind, target_id: str, labels: tuple[str, ...], set_by: Actor, set_at: KernelInstant
+- NodeExecution fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, attempt_number: int, executed: Executed | None, inputs: tuple[PortRef, ...], outputs: tuple[PortRef, ...], status: NodeExecutionStatus, detail_code: DetailCode | None, failure_detail: str | None, resources_used: ResourceUsage | None, started_at: KernelInstant, ended_at: KernelInstant
+- OperationBinding fields (exact, no others exist): binding_id: str, service_id: str, operation_name: str, record_digest: str, effect_class: EffectClass, idempotency_key_fields: tuple[str, ...], inputs: tuple[Port, ...], outputs: tuple[Port, ...], status: BindingStatus, proposed_by: Actor, proposed_at: KernelInstant, accepted_by: Actor | None, accepted_at: KernelInstant | None
+- Port fields (exact, no others exist): name: str, direction: PortDirection, value_schema: str, carriage: Carriage, media_type: str | None, cardinality: Cardinality, disclosure_class: DisclosureClass | None
+- PortDigests fields (exact, no others exist): port: str, value_digests: tuple[str, ...]
+- Process fields (exact, no others exist): process_id: str, purpose: str, created_by: Actor, created_at: KernelInstant
+- ProcessVersion fields (exact, no others exist): process_version_id: str, process_id: str, steps: tuple[ProcessStep, ...], authored_by: Actor, authored_at: KernelInstant
+- Run fields (exact, no others exist): run_id: str, flow_version_id: str, pinned_implementations: tuple[PinnedImplementation, ...], inputs: tuple[PortRef, ...], outputs: tuple[PortRef, ...], status: RunStatus, cancelled_by: Actor | None, waiting: tuple[WaitingPoint, ...], started_by: Actor, started_at: KernelInstant, started_position: int | None, ended_at: KernelInstant | None, ended_position: int | None, resumptions: tuple[Resumption, ...], released_by: Actor | None, released_at: KernelInstant | None
+- Slot fields (exact, no others exist): slot_id: str, purpose: str, created_by: Actor, created_at: KernelInstant
+- SpooledFile fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), producer_node_id: str, map_index: int | None, attempt_number: int, producer_port: str, list_index: int | None, content_digest: str, size_bytes: int, media_type: str, disclosure_class: DisclosureClass
+- StandingGrant fields (exact, no others exist): grant_id: str, flow_version_id: str, enclosing_nodes: tuple[str, ...] = (), node_id: str, status: GrantStatus, granted_by: Actor, granted_at: KernelInstant, revoked_by: Actor | None, revoked_at: KernelInstant | None
+- StoredValue fields (exact, no others exist): value_id: str, value_digest: str, carriage: Carriage, media_type: str | None, value_schema: str, disclosure_class: DisclosureClass, size_bytes: int
+- TrialCase fields (exact, no others exist): trial_case_id: str, contract_version_id: str, inputs: tuple[PortRef, ...], expected_outputs: tuple[PortRef, ...] | None, origin: TrialCaseOrigin, captured_from: AttemptKey | None, added_by: Actor, added_at: KernelInstant
+- TrialExecution fields (exact, no others exist): trial_execution_id: str, implementation_id: str, trial_case_id: str, outcome: TrialOutcome, outputs: tuple[PortRef, ...] | None, resources_used: ResourceUsage, detail_code: DetailCode | None, failure_detail: str | None, executed_at: KernelInstant, executed_by: Actor
+- WaitingPoint fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, reason: WaitReason
+- AdmissionRefusalReason discriminated union (exact variants, no others exist): EmptyCorpusRefusal, FailingCaseRefusal; a value of AdmissionRefusalReason is an instance of one of these variants, never of another model, told apart with isinstance; AdmissionRefusalReason itself is not constructed
+- ResourceBounds fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int, process_count: int
+- ApprovalPreview fields (exact, no others exist): service_id: str, operation_name: str, effect_class: EffectClass, request: RequestDescription, inputs: tuple[PortRef, ...]
+- EnclosingLevel fields (exact, no others exist): node_id: str, map_index: int | None
+- Authority discriminated union (exact variants, no others exist): ApprovalAuthority, GrantAuthority, ActivationAuthority; a value of Authority is an instance of one of these variants, never of another model, told apart with isinstance; Authority itself is not constructed
+- PortRef discriminated union (exact variants, no others exist): StoredValuesRef, SpooledFilesRef, FileFactsRef; a value of PortRef is an instance of one of these variants, never of another model, told apart with isinstance; PortRef itself is not constructed
+- EdgeGuard fields (exact, no others exist): guard_port: str, guard_value: str
+- Executed discriminated union (exact variants, no others exist): ExecutedImplementation, ExecutedBinding; a value of Executed is an instance of one of these variants, never of another model, told apart with isinstance; Executed itself is not constructed
+- ResourceUsage fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int
+- PinnedImplementation fields (exact, no others exist): enclosing_nodes: tuple[str, ...] = (), node_id: str, implementation_id: str
+- Resumption fields (exact, no others exist): resumed_by: Actor, resumed_at: KernelInstant
+- AttemptKey fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, attempt_number: int
+- RequestDescription fields (exact, no others exist): method: HttpMethod, url: str, headers: tuple[DescribedHeader, ...], body: RequestBodyDescription | None
+- DescribedHeader fields (exact, no others exist): name: str, value: str | None
+- RequestBodyDescription discriminated union (exact variants, no others exist): JsonBodyDescription, MultipartBodyDescription; a value of RequestBodyDescription is an instance of one of these variants, never of another model, told apart with isinstance; RequestBodyDescription itself is not constructed
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+No module-local exception exports required.
+
+FUNCTION ORDER (define in this order):
+activate_process_version, compose_process_version, read_process_state
+
+MODELS CONTEXT:
+Runtime models live in cabinet_kernel.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete processes.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in cabinet_kernel.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and cabinet_kernel.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.

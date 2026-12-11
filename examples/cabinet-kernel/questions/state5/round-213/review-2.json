@@ -1,0 +1,148 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"public_op:flows.flow_effect_class\",\"subject\":\"effect class of an inactive flow whose last version names an unheld binding\",\"kind\":\"missing_required_result\",\"text\":\"The class M12 gives a listed flow: its active version's `highest_effect_class` from its FlowActivation, or, with none active, that of its last version's operation nodes at every depth inside flow nodes, `read` when it has none.\",\"question\":\"When an inactive flow's last version contains an operation node whose binding the kernel does not hold, must `flow_effect_class` count that node as the highest effect class as M12 requires, or produce some other result or failure?\",\"options\":[\"Count every unheld binding as the highest effect class (`destructive`).\",\"Refuse with `unknown_reference`.\",\"Ignore the unclassified node and take the maximum of the remaining nodes, or `read` if none remain.\"],\"default_guess\":\"Count an unheld binding as `destructive`, preserving M12's explicit no-understatement rule.\",\"witness\":{\"initial\":\"Flow `f` has no active version. Its last kept version contains an operation node naming a binding the kernel does not hold; composition kept the version and its proof failed in phase 1.\",\"events\":[\"The caller asks `catalogue.list_flows`.\",\"`catalogue` asks `flows.flow_effect_class` for `f`.\"],\"outcomes\":[\"M12 requires the unheld binding to count as the highest class, so the item reports `destructive`.\",\"The changed State 5 passage supplies no class for the unheld binding, so an implementation may report `read`, omit the item or raise `unknown_reference`.\"],\"observer\":\"The caller of `catalogue.list_flows` sees a different highest effect class or a refusal instead of the item.\"}},{\"unit\":\"public_op:flows.page_flows\",\"subject\":\"token binding key supplied by catalogue\",\"kind\":\"missing_input_obligation\",\"text\":\"When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set\",\"question\":\"How does `catalogue` supply the label as the token's binding key when `page_flows`' declared inputs contain only a page size, an optional continuation token and an optional set of flow ids?\",\"options\":[\"Add an optional token-binding key input whose value is the label.\",\"Make the optional restriction carry both the flow-id set and its stable binding key.\",\"Remove token-to-label binding and treat the token only as the flow-record position required by A16.\"],\"default_guess\":\"Add an optional token-binding key input, separate from the recomputed flow-id set.\",\"witness\":{\"initial\":\"Flows below a page boundary currently labelled `photo` form the restriction set.\",\"events\":[\"`catalogue` derives the current set and calls `flows.page_flows` for the first page with label `photo`.\",\"The first page returns a continuation token.\",\"`catalogue` calls `flows.page_flows` for the next page after deriving the `photo` set again.\"],\"outcomes\":[\"If the label crosses the boundary, `store` can bind and validate the token against `photo`.\",\"If only the declared inputs cross the boundary, `flows` receives the set but not the label and cannot provide the promised binding key.\"],\"observer\":\"A caller reusing or continuing the token can see acceptance or refusal depend on an undeclared argument.\"}},{\"unit\":\"public_op:flows.page_flows\",\"subject\":\"validity of a continuation token under a different or absent binding key\",\"kind\":\"missing_failure_semantics\",\"text\":\"When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set: the set is derived again at each page\",\"question\":\"What must happen when a flow token issued for label `a` is presented for label `b`, for an unfiltered listing, or when an unfiltered token is presented with a label, and which refusal code must cross `page_flows` and `catalogue.list_flows`?\",\"options\":[\"Refuse every binding-key mismatch as `invalid_request`.\",\"Allow reuse across labels because the token is only a flow store position; use the current request's set.\",\"Bind only filtered tokens and define separately whether filtered and unfiltered tokens may be exchanged.\"],\"default_guess\":\"Refuse any difference between the token's original record type and binding-key presence/value as `invalid_request`.\",\"witness\":{\"initial\":\"A first `photo` page ends at flow record position P and returns its token.\",\"events\":[\"The caller submits that token while listing flows labelled `video`.\",\"Both requests otherwise have valid page sizes and current target sets.\"],\"outcomes\":[\"A key-bound interpretation refuses the token because `photo` differs from `video`.\",\"A position-only interpretation accepts it and returns `video` flows below P.\"],\"observer\":\"The surface caller sees either `invalid_request` or a valid page.\"}},{\"unit\":\"public_op:flows.page_flows\",\"subject\":\"continuation token returned for an empty restriction set\",\"kind\":\"missing_output_semantics\",\"text\":\"Flows newest first and the continuation token; no set means every flow; an empty set gives an empty page once `store.page_records` has checked a given continuation token, so a token naming no flow is refused alike with any set.\",\"question\":\"After a valid input token has been checked and the restriction set is empty, what continuation token does the empty page return?\",\"options\":[\"Return no continuation token because the restricted result is exhausted.\",\"Return the input token unchanged.\",\"Return a new token derived from records scanned only to validate or advance the cursor.\"],\"default_guess\":\"Return no continuation token.\",\"witness\":{\"initial\":\"Several flows exist, but the current label-derived restriction set is empty; the caller supplies a valid flow continuation token.\",\"events\":[\"`catalogue` calls `flows.page_flows` with the empty set and the valid token.\",\"`page_flows` validates the token and constructs the empty result.\"],\"outcomes\":[\"The result is an empty page with no continuation token, so this listing is exhausted.\",\"The result is an empty page carrying the input or an advanced token, so the caller may continue paging.\"],\"observer\":\"The listing client sees whether another page is offered.\"}},{\"unit\":\"public_op:flows.page_flows\",\"subject\":\"representation of a token bound to record type and label\",\"kind\":\"later_layer_choice\",\"text\":\"`store` binds the token to the record type and that key, not to the set\",\"question\":\"Once the State 5 validity rules are fixed, how will the token carry or prove its record-type and binding-key association while remaining a cursor over the last returned store position?\",\"decision_owner\":\"State 6\",\"options\":[\"Use an opaque serialized token containing the store position, record type and binding key.\",\"Use a token containing the position plus a digest of the record type and binding key.\",\"Persist a server-side token association and expose an opaque minted token.\"],\"consequences\":[\"Embedding the facts is stateless but makes their canonical serialization part of the token format.\",\"A digest keeps the visible token smaller but requires an unambiguous canonical preimage and collision policy.\",\"Server-side association adds durable state and lifecycle obligations not currently specified.\"],\"requirement\":\"The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.\",\"default_guess\":\"Use an opaque structured token whose cursor component is the last returned store position and whose remaining components bind the record type and label.\"},{\"unit\":\"public_op:flows.page_flows\",\"subject\":\"procedure for validating a token when the restriction set is empty\",\"kind\":\"later_layer_choice\",\"text\":\"an empty set gives an empty page once `store.page_records` has checked a given continuation token\",\"question\":\"Which later implementation procedure performs `store.page_records`' token check without allowing an empty restriction to return flows?\",\"decision_owner\":\"State 7\",\"options\":[\"Call `store.page_records` with an empty set condition that validates the token and returns no rows.\",\"Add or use a validation-only store procedure for the token.\",\"Call an unrestricted page, discard its rows and return the specified empty result.\"],\"consequences\":[\"An empty-set condition keeps validation and paging in one store operation but requires the repository filter to represent an empty membership set.\",\"A validation-only procedure enlarges the store boundary.\",\"Reading and discarding an unrestricted page preserves the public result but performs unnecessary reads and risks accidentally propagating its continuation token.\"],\"requirement\":\"a size above `page_size_max` or below 1 is refused, and so is a continuation token that is malformed or names no record of that type.\",\"default_guess\":\"Have `store.page_records` accept an empty set condition, validate the token and return an exhausted empty page.\"}]}",
+ "set_aside": [
+  {
+   "unit": "public_op:flows.flow_effect_class",
+   "subject": "effect class of an inactive flow whose last version names an unheld binding",
+   "kind": "missing_required_result",
+   "text": "The class M12 gives a listed flow: its active version's `highest_effect_class` from its FlowActivation, or, with none active, that of its last version's operation nodes at every depth inside flow nodes, `read` when it has none.",
+   "question": "When an inactive flow's last version contains an operation node whose binding the kernel does not hold, must `flow_effect_class` count that node as the highest effect class as M12 requires, or produce some other result or failure?",
+   "options": [
+    "Count every unheld binding as the highest effect class (`destructive`).",
+    "Refuse with `unknown_reference`.",
+    "Ignore the unclassified node and take the maximum of the remaining nodes, or `read` if none remain."
+   ],
+   "default_guess": "Count an unheld binding as `destructive`, preserving M12's explicit no-understatement rule.",
+   "witness": {
+    "initial": "Flow `f` has no active version. Its last kept version contains an operation node naming a binding the kernel does not hold; composition kept the version and its proof failed in phase 1.",
+    "events": [
+     "The caller asks `catalogue.list_flows`.",
+     "`catalogue` asks `flows.flow_effect_class` for `f`."
+    ],
+    "outcomes": [
+     "M12 requires the unheld binding to count as the highest class, so the item reports `destructive`.",
+     "The changed State 5 passage supplies no class for the unheld binding, so an implementation may report `read`, omit the item or raise `unknown_reference`."
+    ],
+    "observer": "The caller of `catalogue.list_flows` sees a different highest effect class or a refusal instead of the item."
+   }
+  },
+  {
+   "unit": "public_op:flows.page_flows",
+   "subject": "token binding key supplied by catalogue",
+   "kind": "missing_input_obligation",
+   "text": "When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set",
+   "question": "How does `catalogue` supply the label as the token's binding key when `page_flows`' declared inputs contain only a page size, an optional continuation token and an optional set of flow ids?",
+   "options": [
+    "Add an optional token-binding key input whose value is the label.",
+    "Make the optional restriction carry both the flow-id set and its stable binding key.",
+    "Remove token-to-label binding and treat the token only as the flow-record position required by A16."
+   ],
+   "default_guess": "Add an optional token-binding key input, separate from the recomputed flow-id set.",
+   "witness": {
+    "initial": "Flows below a page boundary currently labelled `photo` form the restriction set.",
+    "events": [
+     "`catalogue` derives the current set and calls `flows.page_flows` for the first page with label `photo`.",
+     "The first page returns a continuation token.",
+     "`catalogue` calls `flows.page_flows` for the next page after deriving the `photo` set again."
+    ],
+    "outcomes": [
+     "If the label crosses the boundary, `store` can bind and validate the token against `photo`.",
+     "If only the declared inputs cross the boundary, `flows` receives the set but not the label and cannot provide the promised binding key."
+    ],
+    "observer": "A caller reusing or continuing the token can see acceptance or refusal depend on an undeclared argument."
+   }
+  },
+  {
+   "unit": "public_op:flows.page_flows",
+   "subject": "validity of a continuation token under a different or absent binding key",
+   "kind": "missing_failure_semantics",
+   "text": "When the caller names a binding key for the token — `catalogue` names the label —, `store` binds the token to the record type and that key, not to the set: the set is derived again at each page",
+   "question": "What must happen when a flow token issued for label `a` is presented for label `b`, for an unfiltered listing, or when an unfiltered token is presented with a label, and which refusal code must cross `page_flows` and `catalogue.list_flows`?",
+   "options": [
+    "Refuse every binding-key mismatch as `invalid_request`.",
+    "Allow reuse across labels because the token is only a flow store position; use the current request's set.",
+    "Bind only filtered tokens and define separately whether filtered and unfiltered tokens may be exchanged."
+   ],
+   "default_guess": "Refuse any difference between the token's original record type and binding-key presence/value as `invalid_request`.",
+   "witness": {
+    "initial": "A first `photo` page ends at flow record position P and returns its token.",
+    "events": [
+     "The caller submits that token while listing flows labelled `video`.",
+     "Both requests otherwise have valid page sizes and current target sets."
+    ],
+    "outcomes": [
+     "A key-bound interpretation refuses the token because `photo` differs from `video`.",
+     "A position-only interpretation accepts it and returns `video` flows below P."
+    ],
+    "observer": "The surface caller sees either `invalid_request` or a valid page."
+   }
+  },
+  {
+   "unit": "public_op:flows.page_flows",
+   "subject": "continuation token returned for an empty restriction set",
+   "kind": "missing_output_semantics",
+   "text": "Flows newest first and the continuation token; no set means every flow; an empty set gives an empty page once `store.page_records` has checked a given continuation token, so a token naming no flow is refused alike with any set.",
+   "question": "After a valid input token has been checked and the restriction set is empty, what continuation token does the empty page return?",
+   "options": [
+    "Return no continuation token because the restricted result is exhausted.",
+    "Return the input token unchanged.",
+    "Return a new token derived from records scanned only to validate or advance the cursor."
+   ],
+   "default_guess": "Return no continuation token.",
+   "witness": {
+    "initial": "Several flows exist, but the current label-derived restriction set is empty; the caller supplies a valid flow continuation token.",
+    "events": [
+     "`catalogue` calls `flows.page_flows` with the empty set and the valid token.",
+     "`page_flows` validates the token and constructs the empty result."
+    ],
+    "outcomes": [
+     "The result is an empty page with no continuation token, so this listing is exhausted.",
+     "The result is an empty page carrying the input or an advanced token, so the caller may continue paging."
+    ],
+    "observer": "The listing client sees whether another page is offered."
+   }
+  },
+  {
+   "unit": "public_op:flows.page_flows",
+   "subject": "representation of a token bound to record type and label",
+   "kind": "later_layer_choice",
+   "text": "`store` binds the token to the record type and that key, not to the set",
+   "question": "Once the State 5 validity rules are fixed, how will the token carry or prove its record-type and binding-key association while remaining a cursor over the last returned store position?",
+   "decision_owner": "State 6",
+   "options": [
+    "Use an opaque serialized token containing the store position, record type and binding key.",
+    "Use a token containing the position plus a digest of the record type and binding key.",
+    "Persist a server-side token association and expose an opaque minted token."
+   ],
+   "consequences": [
+    "Embedding the facts is stateless but makes their canonical serialization part of the token format.",
+    "A digest keeps the visible token smaller but requires an unambiguous canonical preimage and collision policy.",
+    "Server-side association adds durable state and lifecycle obligations not currently specified."
+   ],
+   "requirement": "The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.",
+   "default_guess": "Use an opaque structured token whose cursor component is the last returned store position and whose remaining components bind the record type and label."
+  },
+  {
+   "unit": "public_op:flows.page_flows",
+   "subject": "procedure for validating a token when the restriction set is empty",
+   "kind": "later_layer_choice",
+   "text": "an empty set gives an empty page once `store.page_records` has checked a given continuation token",
+   "question": "Which later implementation procedure performs `store.page_records`' token check without allowing an empty restriction to return flows?",
+   "decision_owner": "State 7",
+   "options": [
+    "Call `store.page_records` with an empty set condition that validates the token and returns no rows.",
+    "Add or use a validation-only store procedure for the token.",
+    "Call an unrestricted page, discard its rows and return the specified empty result."
+   ],
+   "consequences": [
+    "An empty-set condition keeps validation and paging in one store operation but requires the repository filter to represent an empty membership set.",
+    "A validation-only procedure enlarges the store boundary.",
+    "Reading and discarding an unrestricted page preserves the public result but performs unnecessary reads and risks accidentally propagating its continuation token."
+   ],
+   "requirement": "a size above `page_size_max` or below 1 is refused, and so is a continuation token that is malformed or names no record of that type.",
+   "default_guess": "Have `store.page_records` accept an empty set condition, validate the token and return an exhausted empty page."
+  }
+ ]
+}

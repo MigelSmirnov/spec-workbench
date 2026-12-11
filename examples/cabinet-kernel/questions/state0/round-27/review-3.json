@@ -1,0 +1,455 @@
+{
+ "open_points": [
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "label-set input",
+   "kind": "input domain",
+   "text": "the call sets the whole set",
+   "question": "What exact input represents the set, and are duplicate entries rejected, silently collapsed, or otherwise reported?",
+   "options": [
+    "Accept a list and collapse duplicates",
+    "Reject duplicate entries",
+    "Require a transport-level set representation"
+   ],
+   "default_guess": "Accept a list, compare labels by exact text, and collapse duplicates."
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "label text",
+   "kind": "equality rule",
+   "text": "free labels",
+   "question": "Which strings are valid labels, including empty strings, whitespace-only strings, Unicode normalization variants, and limits on label length or set size?",
+   "options": [
+    "Any bounded non-empty Unicode string, compared byte-for-byte",
+    "Any Unicode string including empty and whitespace-only strings",
+    "Normalize and trim labels before storing them"
+   ],
+   "default_guess": "Accept bounded non-empty Unicode strings without trimming or normalization."
+  },
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "idempotent label call",
+   "kind": "observable no-op",
+   "text": "setting the same set again changes nothing",
+   "question": "Does a same-set call create an action or audit record, update any modification metadata, or leave every stored record byte-for-byte unchanged?",
+   "options": [
+    "Return the set without writing anything",
+    "Record the call but do not change the label set",
+    "Update modification metadata"
+   ],
+   "default_guess": "Return the current set without any persistent write.",
+   "witness": {
+    "initial": "A flow carries labels [\"billing\"].",
+    "events": [
+     "An agent with author right sets its labels to [\"billing\"] again.",
+     "The owner inspects records that could identify the agent's action."
+    ],
+    "outcomes": [
+     "No new record or metadata exists because the call changes nothing.",
+     "An immutable action record exists even though the label set is unchanged."
+    ],
+    "observer": "The owner auditing agent activity"
+   }
+  },
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "concurrent label replacement",
+   "kind": "lost-update policy",
+   "text": "the call sets the whole set",
+   "question": "When two callers replace the same label set from the same previously observed state, is unconditional last-serialized-call-wins required, or must the call support a revision precondition and refuse a stale replacement?",
+   "options": [
+    "Last serialized call wins",
+    "Require an expected revision",
+    "Merge the submitted sets"
+   ],
+   "default_guess": "Use unconditional last-serialized-call-wins replacement.",
+   "witness": {
+    "initial": "A flow carries [\"a\"], and both the owner and an authoring agent read that set.",
+    "events": [
+     "The owner submits [\"a\",\"owner\"].",
+     "Without observing that result, the agent submits [\"a\",\"agent\"]."
+    ],
+    "outcomes": [
+     "The final set is [\"a\",\"agent\"] because the later serialized replacement wins.",
+     "The agent's stale replacement is refused, preserving [\"a\",\"owner\"]."
+    ],
+    "observer": "The owner listing the flow"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "process-state record snapshot",
+   "kind": "consistency boundary",
+   "text": "The answer comes from the kernel's own records alone — the active process version, the flows with their versions and activations, the stored values and the runs",
+   "question": "Must all listed records be read from one atomic snapshot, and at what instant is that snapshot taken?",
+   "options": [
+    "One transactionally consistent snapshot at query start",
+    "Individually current reads that may span concurrent changes",
+    "A snapshot at query completion"
+   ],
+   "default_guess": "Read one transactionally consistent snapshot at query start.",
+   "witness": {
+    "initial": "A process and flow version are active.",
+    "events": [
+     "An agent asks for the process state.",
+     "The owner activates another flow version while the answer is being assembled."
+    ],
+    "outcomes": [
+     "The answer consistently uses the old activation from the query-start snapshot.",
+     "The answer combines runs evaluated under the old activation with the new activation."
+    ],
+    "observer": "The requesting agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "subject matching",
+   "kind": "matching rule",
+   "text": "It confirms that values match",
+   "question": "What constitutes a match between the requested stored subject and a run value: the same stored-value identity, equal canonical content or digest, or schema-aware equality?",
+   "options": [
+    "Same stored-value identity",
+    "Equal canonical value digest and schema",
+    "Schema-specific value equality"
+   ],
+   "default_guess": "Require the same schema and canonical value digest.",
+   "witness": {
+    "initial": "Two separately stored values have equal content and schema but distinct stored identities.",
+    "events": [
+     "A run uses the first value at a process subject port.",
+     "The owner asks for process state using the second value."
+    ],
+    "outcomes": [
+     "The run is included because the values have equal canonical content.",
+     "The run is excluded because it did not use the same stored-value identity."
+    ],
+    "observer": "The owner reading the process state"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "run-to-step attribution",
+   "kind": "ambiguous attribution",
+   "text": "that a step is done is shown by runs only, and the kernel stores nothing new about a run for a process",
+   "question": "How is a run assigned to a particular process step when two steps bind the same flow version and carry the same subject, given that no process or step association is stored on the run?",
+   "options": [
+    "The same matching run proves both steps done",
+    "Assign the run to the earliest eligible step",
+    "Require distinct runs and infer an assignment by order",
+    "Such a process must be refused at composition"
+   ],
+   "default_guess": "Refuse process compositions whose steps cannot be unambiguously distinguished from existing run records.",
+   "witness": {
+    "initial": "An active process has sequential steps A and B; both bind the same flow, whose active version passes its subject through unchanged.",
+    "events": [
+     "The agent runs that flow once for subject S.",
+     "The owner reads the process state for S."
+    ],
+    "outcomes": [
+     "The single run shows both A and B done because it matches both steps.",
+     "The run shows only A done, leaving B next."
+    ],
+    "observer": "The owner deciding whether the process is complete"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "step with multiple flows",
+   "kind": "completion semantics",
+   "text": "the flows with their versions and activations",
+   "question": "For a step that binds more than one flow, are the flows alternatives, are all required, or does one run select a specifically named flow while still completing the step?",
+   "options": [
+    "Any one bound flow completes the step",
+    "Every bound flow must complete",
+    "The process declaration specifies a selection rule"
+   ],
+   "default_guess": "Treat the flows as alternatives and let one successful matching run complete the step.",
+   "witness": {
+    "initial": "One process step binds flows F1 and F2 for subject S.",
+    "events": [
+     "F1 succeeds for S.",
+     "No run of F2 exists.",
+     "The owner reads process state."
+    ],
+    "outcomes": [
+     "The step is done because one bound flow completed.",
+     "The step is not done because every bound flow is required."
+    ],
+    "observer": "The owner reading the step status"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "completed step",
+   "kind": "status criterion",
+   "text": "that a step is done is shown by runs only",
+   "question": "Which run outcomes show a step as done: only `succeeded`, any terminal outcome, a run with the subject output despite later independent failure, or another rule?",
+   "options": [
+    "Only a succeeded run",
+    "Any terminal run",
+    "Any run that produced the step's subject output",
+    "Per-step outcome rules"
+   ],
+   "default_guess": "Only a succeeded run with a valid value at the declared subject output shows the step done.",
+   "witness": {
+    "initial": "A flow produces the subject output, then an independent node fails and the run ends failed.",
+    "events": [
+     "The owner reads the subject's process state."
+    ],
+    "outcomes": [
+     "The step is done because its subject output was produced.",
+     "The step is not done because the run did not succeed."
+    ],
+    "observer": "The owner reading completed and next steps"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "flow-version qualification",
+   "kind": "version rule",
+   "text": "the flows with their versions and activations",
+   "question": "Does a run prove a step done when it used any version of a bound flow, only the version active when the run started, or only the version currently active when process state is read?",
+   "options": [
+    "Any version of the bound flow",
+    "The version active when the run started",
+    "Only the currently active version",
+    "A version pinned by the process version"
+   ],
+   "default_guess": "Count the flow version pinned by the run if it was active when that run began.",
+   "witness": {
+    "initial": "Process step A binds flow F; version F1 is active.",
+    "events": [
+     "F1 succeeds for subject S.",
+     "The owner activates F2.",
+     "The owner reads process state for S."
+    ],
+    "outcomes": [
+     "A remains done because its historical run pinned F1.",
+     "A is no longer done because only current F2 runs qualify."
+    ],
+    "observer": "The owner reading the process state"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "activation effect on next steps",
+   "kind": "eligibility rule",
+   "text": "the steps that can run next with their flows and highest effect classes",
+   "question": "Is a structurally eligible step reported as able to run next when its bound flow has no active version or has a currently unexecutable function activation, or is it instead reported as waiting with that reason?",
+   "options": [
+    "Report structural eligibility regardless of executability",
+    "Only report immediately executable steps",
+    "Report it both as next and blocked with a reason"
+   ],
+   "default_guess": "Report it as next but blocked, with the missing activation as the waiting reason.",
+   "witness": {
+    "initial": "All predecessors of step B are done, but B's flow has no active version.",
+    "events": [
+     "The agent reads process state for the subject."
+    ],
+    "outcomes": [
+     "B appears among steps that can run next because it is structurally eligible.",
+     "B does not appear as runnable and instead appears as waiting for activation."
+    ],
+    "observer": "The agent choosing the next action"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "historical run horizon",
+   "kind": "temporal scope",
+   "text": "the active process version, the flows with their versions and activations, the stored values and the runs",
+   "question": "Which runs are eligible evidence for the active process version: runs after that version's activation, runs after its creation, or every retained matching run including runs predating the process?",
+   "options": [
+    "All retained matching runs",
+    "Only runs after process-version activation",
+    "Only runs explicitly launched after the state query identifies the step"
+   ],
+   "default_guess": "Count only runs started after the current process version was activated.",
+   "witness": {
+    "initial": "Flow F already succeeded for subject S before process P was created; P is then composed with a step bound to F and activated.",
+    "events": [
+     "The owner reads P's state for S without running F again."
+    ],
+    "outcomes": [
+     "The step is done because the old matching run is retained.",
+     "The step is not done because the run predates P's activation."
+    ],
+    "observer": "The owner reading the new process state"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "process reactivation",
+   "kind": "activation epoch",
+   "text": "the active process version",
+   "question": "If a process version is deactivated by another version and later activated again, do matching runs from its earlier activation epoch still count?",
+   "options": [
+    "All runs qualifying for that version continue to count",
+    "Only runs since the latest activation count",
+    "Activation creates a separately identified epoch"
+   ],
+   "default_guess": "All runs since that process version's first activation continue to count.",
+   "witness": {
+    "initial": "Process version P1 is active and step A completes for S.",
+    "events": [
+     "The owner activates P2.",
+     "The owner later reactivates P1.",
+     "The owner reads state for S."
+    ],
+    "outcomes": [
+     "A remains done from its earlier P1-era run.",
+     "A is not done because reactivation began a new evaluation epoch."
+    ],
+    "observer": "The owner reading the reactivated process"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "process predecessor join",
+   "kind": "graph traversal rule",
+   "text": "the steps that can run next",
+   "question": "When a step has multiple predecessor steps, is it next only after all predecessors are done, after any predecessor is done, or according to another declared join rule?",
+   "options": [
+    "All predecessors must be done",
+    "Any predecessor being done is sufficient",
+    "The process declares a join rule"
+   ],
+   "default_guess": "Require all predecessors to be done.",
+   "witness": {
+    "initial": "Step C has predecessors A and B for subject S.",
+    "events": [
+     "A succeeds for S.",
+     "B has no run.",
+     "The owner reads process state."
+    ],
+    "outcomes": [
+     "C is next because one incoming branch completed.",
+     "C is not next until both A and B complete."
+    ],
+    "observer": "The owner selecting the next flow"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "multiple matching run histories",
+   "kind": "history selection",
+   "text": "It confirms that values match and in which order runs happened",
+   "question": "When several matching runs form competing or repeated paths through the process, does the answer report all of them, select one admissible history, or compute a minimal or latest history?",
+   "options": [
+    "Report every matching run and every supported step occurrence",
+    "Choose the earliest admissible history",
+    "Choose the latest admissible history",
+    "Return ambiguity explicitly"
+   ],
+   "default_guess": "Report all matching runs and mark any ambiguous step attribution explicitly.",
+   "witness": {
+    "initial": "Two runs of step A and two runs of step B carry the same unchanged subject value.",
+    "events": [
+     "The runs occur in the order A1, A2, B1, B2.",
+     "The owner reads process state."
+    ],
+    "outcomes": [
+     "The answer associates B1 with A1 and treats A2/B2 as repeats.",
+     "The answer associates B1 with A2 based on nearest preceding order."
+    ],
+    "observer": "The owner inspecting which runs did the steps"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "run ordering",
+   "kind": "ordering key",
+   "text": "in which order runs happened",
+   "question": "Which recorded event orders runs—creation, start, completion, store commit sequence, or timestamp—and how are ties or overlapping runs resolved?",
+   "options": [
+    "Run-creation commit order",
+    "Run-start time",
+    "Run-completion time",
+    "A dedicated monotonic sequence"
+   ],
+   "default_guess": "Use a monotonic store commit sequence assigned when each run is created.",
+   "witness": {
+    "initial": "Runs R1 and R2 for the same subject overlap.",
+    "events": [
+     "R1 starts first.",
+     "R2 starts second and finishes first.",
+     "R1 finishes last."
+    ],
+    "outcomes": [
+     "The order is R1 then R2 by creation or start.",
+     "The order is R2 then R1 by completion."
+    ],
+    "observer": "The owner reading the ordered run history"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "waiting attribution",
+   "kind": "inference rule",
+   "text": "where the subject waits and why",
+   "question": "How is a waiting run attributed to a process step when the same flow is bound at multiple steps or multiple matching runs wait for different reasons?",
+   "options": [
+    "Report every possible step and wait",
+    "Assign waits to the earliest eligible step",
+    "Assign waits to the latest eligible step",
+    "Treat ambiguous attribution as an error"
+   ],
+   "default_guess": "Report every candidate step and identify the attribution as ambiguous.",
+   "witness": {
+    "initial": "Steps A and B both bind flow F for subject S, and a run of F is awaiting approval.",
+    "events": [
+     "The owner reads process state for S."
+    ],
+    "outcomes": [
+     "The subject is reported waiting at A.",
+     "The subject is reported waiting at B."
+    ],
+    "observer": "The owner deciding which process step is blocked"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "multiple wait reasons",
+   "kind": "precedence rule",
+   "text": "where the subject waits and why",
+   "question": "If qualifying runs or branches for the same subject simultaneously wait on approval, an unreachable service, and an unknown outcome, must the answer return all waits or choose one, and if one, what is the precedence?",
+   "options": [
+    "Return all waits",
+    "Choose the earliest wait",
+    "Choose the most severe wait by a fixed precedence",
+    "Choose the latest wait"
+   ],
+   "default_guess": "Return all current waits with their runs and reasons.",
+   "witness": {
+    "initial": "One matching run awaits approval while another matching run is pending on an unreachable service.",
+    "events": [
+     "The agent reads process state for the subject."
+    ],
+    "outcomes": [
+     "Both waiting locations and reasons are returned.",
+     "Only one waiting reason is returned according to an unstated precedence."
+    ],
+    "observer": "The agent deciding what can progress"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"label-set input\",\"kind\":\"input domain\",\"text\":\"the call sets the whole set\",\"question\":\"What exact input represents the set, and are duplicate entries rejected, silently collapsed, or otherwise reported?\",\"options\":[\"Accept a list and collapse duplicates\",\"Reject duplicate entries\",\"Require a transport-level set representation\"],\"default_guess\":\"Accept a list, compare labels by exact text, and collapse duplicates.\"},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"label text\",\"kind\":\"equality rule\",\"text\":\"free labels\",\"question\":\"Which strings are valid labels, including empty strings, whitespace-only strings, Unicode normalization variants, and limits on label length or set size?\",\"options\":[\"Any bounded non-empty Unicode string, compared byte-for-byte\",\"Any Unicode string including empty and whitespace-only strings\",\"Normalize and trim labels before storing them\"],\"default_guess\":\"Accept bounded non-empty Unicode strings without trimming or normalization.\"},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"label-set equality\",\"kind\":\"identity rule\",\"text\":\"The kernel compares labels as text\",\"question\":\"Does text equality mean exact code-point or byte equality, or does the kernel normalize case or Unicode before deciding that two sets are the same?\",\"options\":[\"Exact text equality\",\"Unicode-normalized equality\",\"Case-insensitive normalized equality\"],\"default_guess\":\"Use exact stored-text equality with no normalization.\"},{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"idempotent label call\",\"kind\":\"observable no-op\",\"text\":\"setting the same set again changes nothing\",\"question\":\"Does a same-set call create an action or audit record, update any modification metadata, or leave every stored record byte-for-byte unchanged?\",\"options\":[\"Return the set without writing anything\",\"Record the call but do not change the label set\",\"Update modification metadata\"],\"default_guess\":\"Return the current set without any persistent write.\",\"witness\":{\"initial\":\"A flow carries labels [\\\"billing\\\"].\",\"events\":[\"An agent with author right sets its labels to [\\\"billing\\\"] again.\",\"The owner inspects records that could identify the agent's action.\"],\"outcomes\":[\"No new record or metadata exists because the call changes nothing.\",\"An immutable action record exists even though the label set is unchanged.\"],\"observer\":\"The owner auditing agent activity\"}},{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"concurrent label replacement\",\"kind\":\"lost-update policy\",\"text\":\"the call sets the whole set\",\"question\":\"When two callers replace the same label set from the same previously observed state, is unconditional last-serialized-call-wins required, or must the call support a revision precondition and refuse a stale replacement?\",\"options\":[\"Last serialized call wins\",\"Require an expected revision\",\"Merge the submitted sets\"],\"default_guess\":\"Use unconditional last-serialized-call-wins replacement.\",\"witness\":{\"initial\":\"A flow carries [\\\"a\\\"], and both the owner and an authoring agent read that set.\",\"events\":[\"The owner submits [\\\"a\\\",\\\"owner\\\"].\",\"Without observing that result, the agent submits [\\\"a\\\",\\\"agent\\\"].\"],\"outcomes\":[\"The final set is [\\\"a\\\",\\\"agent\\\"] because the later serialized replacement wins.\",\"The agent's stale replacement is refused, preserving [\\\"a\\\",\\\"owner\\\"].\"],\"observer\":\"The owner listing the flow\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"process-state record snapshot\",\"kind\":\"consistency boundary\",\"text\":\"The answer comes from the kernel's own records alone — the active process version, the flows with their versions and activations, the stored values and the runs\",\"question\":\"Must all listed records be read from one atomic snapshot, and at what instant is that snapshot taken?\",\"options\":[\"One transactionally consistent snapshot at query start\",\"Individually current reads that may span concurrent changes\",\"A snapshot at query completion\"],\"default_guess\":\"Read one transactionally consistent snapshot at query start.\",\"witness\":{\"initial\":\"A process and flow version are active.\",\"events\":[\"An agent asks for the process state.\",\"The owner activates another flow version while the answer is being assembled.\"],\"outcomes\":[\"The answer consistently uses the old activation from the query-start snapshot.\",\"The answer combines runs evaluated under the old activation with the new activation.\"],\"observer\":\"The requesting agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"subject matching\",\"kind\":\"matching rule\",\"text\":\"It confirms that values match\",\"question\":\"What constitutes a match between the requested stored subject and a run value: the same stored-value identity, equal canonical content or digest, or schema-aware equality?\",\"options\":[\"Same stored-value identity\",\"Equal canonical value digest and schema\",\"Schema-specific value equality\"],\"default_guess\":\"Require the same schema and canonical value digest.\",\"witness\":{\"initial\":\"Two separately stored values have equal content and schema but distinct stored identities.\",\"events\":[\"A run uses the first value at a process subject port.\",\"The owner asks for process state using the second value.\"],\"outcomes\":[\"The run is included because the values have equal canonical content.\",\"The run is excluded because it did not use the same stored-value identity.\"],\"observer\":\"The owner reading the process state\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"run-to-step attribution\",\"kind\":\"ambiguous attribution\",\"text\":\"that a step is done is shown by runs only, and the kernel stores nothing new about a run for a process\",\"question\":\"How is a run assigned to a particular process step when two steps bind the same flow version and carry the same subject, given that no process or step association is stored on the run?\",\"options\":[\"The same matching run proves both steps done\",\"Assign the run to the earliest eligible step\",\"Require distinct runs and infer an assignment by order\",\"Such a process must be refused at composition\"],\"default_guess\":\"Refuse process compositions whose steps cannot be unambiguously distinguished from existing run records.\",\"witness\":{\"initial\":\"An active process has sequential steps A and B; both bind the same flow, whose active version passes its subject through unchanged.\",\"events\":[\"The agent runs that flow once for subject S.\",\"The owner reads the process state for S.\"],\"outcomes\":[\"The single run shows both A and B done because it matches both steps.\",\"The run shows only A done, leaving B next.\"],\"observer\":\"The owner deciding whether the process is complete\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"step with multiple flows\",\"kind\":\"completion semantics\",\"text\":\"the flows with their versions and activations\",\"question\":\"For a step that binds more than one flow, are the flows alternatives, are all required, or does one run select a specifically named flow while still completing the step?\",\"options\":[\"Any one bound flow completes the step\",\"Every bound flow must complete\",\"The process declaration specifies a selection rule\"],\"default_guess\":\"Treat the flows as alternatives and let one successful matching run complete the step.\",\"witness\":{\"initial\":\"One process step binds flows F1 and F2 for subject S.\",\"events\":[\"F1 succeeds for S.\",\"No run of F2 exists.\",\"The owner reads process state.\"],\"outcomes\":[\"The step is done because one bound flow completed.\",\"The step is not done because every bound flow is required.\"],\"observer\":\"The owner reading the step status\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"completed step\",\"kind\":\"status criterion\",\"text\":\"that a step is done is shown by runs only\",\"question\":\"Which run outcomes show a step as done: only `succeeded`, any terminal outcome, a run with the subject output despite later independent failure, or another rule?\",\"options\":[\"Only a succeeded run\",\"Any terminal run\",\"Any run that produced the step's subject output\",\"Per-step outcome rules\"],\"default_guess\":\"Only a succeeded run with a valid value at the declared subject output shows the step done.\",\"witness\":{\"initial\":\"A flow produces the subject output, then an independent node fails and the run ends failed.\",\"events\":[\"The owner reads the subject's process state.\"],\"outcomes\":[\"The step is done because its subject output was produced.\",\"The step is not done because the run did not succeed.\"],\"observer\":\"The owner reading completed and next steps\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"flow-version qualification\",\"kind\":\"version rule\",\"text\":\"the flows with their versions and activations\",\"question\":\"Does a run prove a step done when it used any version of a bound flow, only the version active when the run started, or only the version currently active when process state is read?\",\"options\":[\"Any version of the bound flow\",\"The version active when the run started\",\"Only the currently active version\",\"A version pinned by the process version\"],\"default_guess\":\"Count the flow version pinned by the run if it was active when that run began.\",\"witness\":{\"initial\":\"Process step A binds flow F; version F1 is active.\",\"events\":[\"F1 succeeds for subject S.\",\"The owner activates F2.\",\"The owner reads process state for S.\"],\"outcomes\":[\"A remains done because its historical run pinned F1.\",\"A is no longer done because only current F2 runs qualify.\"],\"observer\":\"The owner reading the process state\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"activation effect on next steps\",\"kind\":\"eligibility rule\",\"text\":\"the steps that can run next with their flows and highest effect classes\",\"question\":\"Is a structurally eligible step reported as able to run next when its bound flow has no active version or has a currently unexecutable function activation, or is it instead reported as waiting with that reason?\",\"options\":[\"Report structural eligibility regardless of executability\",\"Only report immediately executable steps\",\"Report it both as next and blocked with a reason\"],\"default_guess\":\"Report it as next but blocked, with the missing activation as the waiting reason.\",\"witness\":{\"initial\":\"All predecessors of step B are done, but B's flow has no active version.\",\"events\":[\"The agent reads process state for the subject.\"],\"outcomes\":[\"B appears among steps that can run next because it is structurally eligible.\",\"B does not appear as runnable and instead appears as waiting for activation.\"],\"observer\":\"The agent choosing the next action\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"historical run horizon\",\"kind\":\"temporal scope\",\"text\":\"the active process version, the flows with their versions and activations, the stored values and the runs\",\"question\":\"Which runs are eligible evidence for the active process version: runs after that version's activation, runs after its creation, or every retained matching run including runs predating the process?\",\"options\":[\"All retained matching runs\",\"Only runs after process-version activation\",\"Only runs explicitly launched after the state query identifies the step\"],\"default_guess\":\"Count only runs started after the current process version was activated.\",\"witness\":{\"initial\":\"Flow F already succeeded for subject S before process P was created; P is then composed with a step bound to F and activated.\",\"events\":[\"The owner reads P's state for S without running F again.\"],\"outcomes\":[\"The step is done because the old matching run is retained.\",\"The step is not done because the run predates P's activation.\"],\"observer\":\"The owner reading the new process state\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"process reactivation\",\"kind\":\"activation epoch\",\"text\":\"the active process version\",\"question\":\"If a process version is deactivated by another version and later activated again, do matching runs from its earlier activation epoch still count?\",\"options\":[\"All runs qualifying for that version continue to count\",\"Only runs since the latest activation count\",\"Activation creates a separately identified epoch\"],\"default_guess\":\"All runs since that process version's first activation continue to count.\",\"witness\":{\"initial\":\"Process version P1 is active and step A completes for S.\",\"events\":[\"The owner activates P2.\",\"The owner later reactivates P1.\",\"The owner reads state for S.\"],\"outcomes\":[\"A remains done from its earlier P1-era run.\",\"A is not done because reactivation began a new evaluation epoch.\"],\"observer\":\"The owner reading the reactivated process\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"process predecessor join\",\"kind\":\"graph traversal rule\",\"text\":\"the steps that can run next\",\"question\":\"When a step has multiple predecessor steps, is it next only after all predecessors are done, after any predecessor is done, or according to another declared join rule?\",\"options\":[\"All predecessors must be done\",\"Any predecessor being done is sufficient\",\"The process declares a join rule\"],\"default_guess\":\"Require all predecessors to be done.\",\"witness\":{\"initial\":\"Step C has predecessors A and B for subject S.\",\"events\":[\"A succeeds for S.\",\"B has no run.\",\"The owner reads process state.\"],\"outcomes\":[\"C is next because one incoming branch completed.\",\"C is not next until both A and B complete.\"],\"observer\":\"The owner selecting the next flow\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"multiple matching run histories\",\"kind\":\"history selection\",\"text\":\"It confirms that values match and in which order runs happened\",\"question\":\"When several matching runs form competing or repeated paths through the process, does the answer report all of them, select one admissible history, or compute a minimal or latest history?\",\"options\":[\"Report every matching run and every supported step occurrence\",\"Choose the earliest admissible history\",\"Choose the latest admissible history\",\"Return ambiguity explicitly\"],\"default_guess\":\"Report all matching runs and mark any ambiguous step attribution explicitly.\",\"witness\":{\"initial\":\"Two runs of step A and two runs of step B carry the same unchanged subject value.\",\"events\":[\"The runs occur in the order A1, A2, B1, B2.\",\"The owner reads process state.\"],\"outcomes\":[\"The answer associates B1 with A1 and treats A2/B2 as repeats.\",\"The answer associates B1 with A2 based on nearest preceding order.\"],\"observer\":\"The owner inspecting which runs did the steps\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"run ordering\",\"kind\":\"ordering key\",\"text\":\"in which order runs happened\",\"question\":\"Which recorded event orders runs—creation, start, completion, store commit sequence, or timestamp—and how are ties or overlapping runs resolved?\",\"options\":[\"Run-creation commit order\",\"Run-start time\",\"Run-completion time\",\"A dedicated monotonic sequence\"],\"default_guess\":\"Use a monotonic store commit sequence assigned when each run is created.\",\"witness\":{\"initial\":\"Runs R1 and R2 for the same subject overlap.\",\"events\":[\"R1 starts first.\",\"R2 starts second and finishes first.\",\"R1 finishes last.\"],\"outcomes\":[\"The order is R1 then R2 by creation or start.\",\"The order is R2 then R1 by completion.\"],\"observer\":\"The owner reading the ordered run history\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"waiting attribution\",\"kind\":\"inference rule\",\"text\":\"where the subject waits and why\",\"question\":\"How is a waiting run attributed to a process step when the same flow is bound at multiple steps or multiple matching runs wait for different reasons?\",\"options\":[\"Report every possible step and wait\",\"Assign waits to the earliest eligible step\",\"Assign waits to the latest eligible step\",\"Treat ambiguous attribution as an error\"],\"default_guess\":\"Report every candidate step and identify the attribution as ambiguous.\",\"witness\":{\"initial\":\"Steps A and B both bind flow F for subject S, and a run of F is awaiting approval.\",\"events\":[\"The owner reads process state for S.\"],\"outcomes\":[\"The subject is reported waiting at A.\",\"The subject is reported waiting at B.\"],\"observer\":\"The owner deciding which process step is blocked\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"multiple wait reasons\",\"kind\":\"precedence rule\",\"text\":\"where the subject waits and why\",\"question\":\"If qualifying runs or branches for the same subject simultaneously wait on approval, an unreachable service, and an unknown outcome, must the answer return all waits or choose one, and if one, what is the precedence?\",\"options\":[\"Return all waits\",\"Choose the earliest wait\",\"Choose the most severe wait by a fixed precedence\",\"Choose the latest wait\"],\"default_guess\":\"Return all current waits with their runs and reasons.\",\"witness\":{\"initial\":\"One matching run awaits approval while another matching run is pending on an unreachable service.\",\"events\":[\"The agent reads process state for the subject.\"],\"outcomes\":[\"Both waiting locations and reasons are returned.\",\"Only one waiting reason is returned according to an unstated precedence.\"],\"observer\":\"The agent deciding what can progress\"}}]}",
+ "set_aside": [
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "label-set equality",
+   "kind": "identity rule",
+   "text": "The kernel compares labels as text",
+   "question": "Does text equality mean exact code-point or byte equality, or does the kernel normalize case or Unicode before deciding that two sets are the same?",
+   "options": [
+    "Exact text equality",
+    "Unicode-normalized equality",
+    "Case-insensitive normalized equality"
+   ],
+   "default_guess": "Use exact stored-text equality with no normalization.",
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

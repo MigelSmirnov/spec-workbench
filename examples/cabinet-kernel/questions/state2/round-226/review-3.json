@@ -1,0 +1,239 @@
+{
+ "open_points": [
+  {
+   "subject": "A24 rule 6.3, waiting at a first step",
+   "kind": "ambiguous condition",
+   "text": "it started after the predecessor run rule 5 names ended — every condition of rules 4–5 but its success and its produced output",
+   "question": "For a first step, which has no predecessor run, is an otherwise matching run resting `awaiting_approval` or `pending` reported as `waiting`, or can this waiting rule apply only to non-first steps?",
+   "options": [
+    "For a first step, replace the predecessor condition with rule 5's requirement that the run took in the requested subject digest.",
+    "Apply this waiting state only to non-first steps, leaving a first step with such a run to a later state such as `ready`."
+   ],
+   "default_guess": "Treat a first step as satisfying the rule when the waiting run took in the requested subject digest.",
+   "witness": {
+    "initial": "An active process has one first step; its compatible flow has a run for the requested subject resting `awaiting_approval`.",
+    "events": [
+     "An owner or agent reads the process state for that subject."
+    ],
+    "outcomes": [
+     "The step is `waiting` with the run and its WaitingPoint because the first-step branch of rule 5 needs no predecessor.",
+     "The run cannot satisfy the stated predecessor condition, so rule 6.3 does not apply and the step reaches a later state, normally `ready`."
+    ],
+    "observer": "The process-state caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A24 rules 4–6, incompatible version without subject_port",
+   "kind": "ambiguous subject match",
+   "text": "A run whose executed version lacks `subject_port` takes in the digests of all its flow input values, so a run of a version that renamed that port is still found.",
+   "question": "When such a run has several flow inputs, does it match the subject or predecessor when any input has the required digest, only when exactly one does, or by some other rule?",
+   "options": [
+    "Any flow-input digest may satisfy the required subject or predecessor digest.",
+    "Exactly one flow-input digest must match; zero or multiple matches do not qualify for incompatible-version waiting.",
+    "A designated replacement input must be identified despite the declared subject port being absent."
+   ],
+   "default_guess": "Use existential matching: the run is relevant when any flow-input digest matches.",
+   "witness": {
+    "initial": "A first process step declares subject port `subject`; the active flow version renamed it and has inputs `customer` and `attachment`.",
+    "events": [
+     "A successful run takes the requested subject digest on `customer` and another digest on `attachment`.",
+     "The caller reads the process state for the requested subject."
+    ],
+    "outcomes": [
+     "The step is `waiting` and names the run as an incompatible version because one of its input digests matches.",
+     "The run is not associated with the subject because no unique replacement for `subject_port` is defined; the step falls through to another waiting or ready state."
+    ],
+    "observer": "The process-state caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A24 Required test 4",
+   "kind": "required_test_underspecified",
+   "text": "Two runs of a first step's two flows succeed on one subject and carry on different values; a run of the next step taking in either one makes that step `done`.",
+   "question": "Must the next-step run start after the corresponding first-step run ended, as A24-4 requires, or is its relative store order intentionally irrelevant in this test?",
+   "options": [
+    "State explicitly that each next-step run starts after the matching predecessor run ended.",
+    "Expect `done` even if the next-step run started earlier, which would conflict with A24-4 and T15."
+   ],
+   "default_guess": "Add that the next-step run starts after the matching predecessor run ended.",
+   "witness": {
+    "initial": "A first step has two qualifying runs carrying different digests.",
+    "events": [
+     "A next-step run takes one carried digest but starts before its matching predecessor ends.",
+     "The process state is read after both runs succeed."
+    ],
+    "outcomes": [
+     "The next step is not `done` because the predecessor did not end before it started.",
+     "The next step is `done` because the test's phrase `taking in either one` is treated as sufficient."
+    ],
+    "observer": "The witness check and the process-state caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A24 Required test 5",
+   "kind": "required_test_underspecified",
+   "text": "In a second history with no run on v1, a run on v2, whose subject port was renamed, does not count, and the step is `waiting` naming that run as one of an incompatible version.",
+   "question": "Is this step a first step, or, if it has predecessors, which predecessor run and store positions make the incompatible run satisfy rule 5 rather than leaving the step `not_reached`?",
+   "options": [
+    "Declare the step to be a first step and state which renamed input carries the requested subject digest.",
+    "Supply a qualifying predecessor run, matching digest and valid ended/start positions.",
+    "Permit the expected `waiting` state without satisfying rule 5, contradicting the normative state precedence."
+   ],
+   "default_guess": "Make it a first step and state that one renamed input carries the requested subject digest.",
+   "witness": {
+    "initial": "The tested step follows a predecessor that is not done; v2 lacks the step's declared subject port.",
+    "events": [
+     "A v2 run succeeds.",
+     "The process state is read."
+    ],
+    "outcomes": [
+     "The step is `not_reached`, because that state precedes incompatible-version waiting.",
+     "The step is `waiting` with the incompatible v2 run, as the test states without supplying a qualifying predecessor."
+    ],
+    "observer": "The witness check and the process-state caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A24 Required test 7",
+   "kind": "required_test_underspecified",
+   "text": "A step whose only matching run rests `awaiting_approval` is `waiting` with that run and its WaitingPoint; after the owner refuses the effect, the step is `ready`.",
+   "question": "Must the test hold the flow activation unchanged at a compatible version between the two reads, or may an intervening activation leave no currently ready compatible flow?",
+   "options": [
+    "State that the same compatible flow version remains active, so refusal removes the run-based wait and the step becomes `ready`.",
+    "Allow activation to change; the post-refusal state may instead be `waiting` because no flow is active or every active version is incompatible."
+   ],
+   "default_guess": "State that a compatible version remains active throughout the test.",
+   "witness": {
+    "initial": "A compatible flow version v1 is active and its only matching run rests `awaiting_approval`.",
+    "events": [
+     "The state is read and reports the waiting run.",
+     "The owner activates v2, which lacks the carrying port.",
+     "The owner refuses the pending effect.",
+     "The state is read again."
+    ],
+    "outcomes": [
+     "The step is `waiting` because every active version is incompatible.",
+     "The step is `ready`, as the test asserts when an unchanged compatible activation is silently assumed."
+    ],
+    "observer": "The witness check and the process-state caller"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A26 Required test 5",
+   "kind": "required_test_underspecified",
+   "text": "A parent whose flow node's version holds a\n   `state-transition` operation has `highest_effect_class`\n   `state-transition`, cannot be activated by an agent, and after the owner grants that operation by its node path in\n   the parent, a run sends without asking; a grant on the same node of the\n   named version alone does not apply.",
+   "question": "Does the owner activate the parent before granting the operation, as the standing-grant rules require, and before starting the run?",
+   "options": [
+    "Add the sequence: agent activation is refused, owner activates the parent, owner grants the nested operation in that active parent version, then a run starts.",
+    "Allow granting before parent activation, which conflicts with the requirement that a grant target a node of the flow's active version."
+   ],
+   "default_guess": "Make owner activation precede the grant and the run.",
+   "witness": {
+    "initial": "The effectful parent version is proven but has never been activated.",
+    "events": [
+     "The agent's activation request is refused.",
+     "The owner immediately requests the grant without activating the parent."
+    ],
+    "outcomes": [
+     "The grant is refused because the parent version is not active, and no run can start.",
+     "The grant is accepted and a later run sends without asking, which requires silently relaxing the active-version condition."
+    ],
+    "observer": "The owner and the witness check"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A26-5 formal invariant and Required test 5",
+   "kind": "invariant_test_incomplete",
+   "text": "A26-5: highest_effect_class(parent) >= highest_effect_class(version named by any flow node)",
+   "question": "What Required test must show that `highest_effect_class` is the exact maximum over the parent's own and nested operations, rather than merely a value no lower than each nested version's class?",
+   "options": [
+    "Add cases where the parent's own operation is higher and where a nested operation is higher, asserting the exact maximum in both.",
+    "Keep only the lower-bound invariant, leaving the formal invariant and its witness unable to detect an overstated class."
+   ],
+   "default_guess": "Strengthen the invariant to equality with the maximum over all expanded operation nodes and test both directions.",
+   "unit": "?"
+  },
+  {
+   "subject": "A26-7 formal invariant and Required test 5",
+   "kind": "invariant_test_incomplete",
+   "text": "A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version",
+   "question": "Which Required test demonstrates refusal of a grant targeting a nonexistent path, a flow node, or a function node, rather than only demonstrating that a valid parent path applies and a child-version grant does not?",
+   "options": [
+    "Add refusal cases for nonexistent, flow-node and function-node paths, with nothing kept.",
+    "Treat another unit's tests as the witness and name those checks explicitly on this Required tests item.",
+    "Leave these invariant branches without a described witness."
+   ],
+   "default_guess": "Add explicit refusal cases for every non-operation or non-member target path.",
+   "unit": "?"
+  },
+  {
+   "subject": "A25 set-label request representation",
+   "kind": "later_layer_choice",
+   "text": "the whole new set",
+   "question": "How does the operation contract preserve repeated labels long enough for State 2's duplicate-label refusal to be observable?",
+   "options": [
+    "Represent labels as an ordered JSON array and validate emptiness and duplication before converting it to a set.",
+    "Use a contract-level set type whose decoder reports duplicate source elements.",
+    "Canonicalize to a set before the operation runs, which makes the required duplicate refusal impossible."
+   ],
+   "default_guess": "Use an array in the external contract, reject duplicates in request order, then store the resulting mathematical set.",
+   "decision_owner": "state5",
+   "consequences": [
+    "An array preserves duplicate evidence and permits deterministic validation, but the contract must state that order has no semantic meaning after validation.",
+    "A duplicate-aware set decoder can preserve the guarantee but couples it to the chosen contract framework.",
+    "Early set canonicalization loses information and cannot preserve the accepted refusal guarantee."
+   ],
+   "requirement": "It is refused, the first failing in this order: the\n   target is unknown (A16 rule 1); a label is empty; a label repeats.",
+   "unit": "?"
+  },
+  {
+   "subject": "A26 nested node-path contract representation",
+   "kind": "later_layer_choice",
+   "text": "A standing grant names one\n    operation node by its path in the grant's flow version, never a flow node;",
+   "question": "What exact contract form represents a nested node path in grant requests, failures, traces and pins?",
+   "options": [
+    "A structured array of node-id segments.",
+    "A single encoded string with a specified escaping and parsing rule.",
+    "Separate fixed fields for each nesting level, which would impose a maximum depth."
+   ],
+   "default_guess": "Use an array of node-id strings and compare segments by Unicode code point.",
+   "decision_owner": "state5",
+   "consequences": [
+    "A segment array is unambiguous and naturally supports arbitrary nesting, but changes existing scalar `node_id` contract shapes.",
+    "An encoded string is compact but requires a closed escaping and canonicalization rule to prevent two spellings of one path.",
+    "Fixed fields complicate recursion and introduce a depth ceiling not accepted here."
+   ],
+   "requirement": "A standing grant names one\n    operation node by its path in the grant's flow version, never a flow node;",
+   "unit": "?"
+  },
+  {
+   "subject": "A13-11 unequal-list failure detail",
+   "kind": "later_layer_choice",
+   "text": "whose `failure_detail` names each `map_over` port\n    with its list's length, in port name order;",
+   "question": "What exact failure-result contract carries the ordered port names and lengths?",
+   "options": [
+    "A structured ordered list of `{port, length}` entries.",
+    "A canonical bounded text format.",
+    "A map plus a separately specified key-order rule."
+   ],
+   "default_guess": "Use a structured ordered list, with presentation text derived from it if needed.",
+   "decision_owner": "state5",
+   "consequences": [
+    "A structured list preserves order and lets callers act on the data without parsing prose.",
+    "Canonical text fits the existing textual `failure_detail` model but requires exact escaping and formatting rules.",
+    "A map risks losing the required order unless serialization order is itself contractual."
+   ],
+   "requirement": "whose `failure_detail` names each `map_over` port\n    with its list's length, in port name order;",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A24 rule 6.3, waiting at a first step\",\"kind\":\"ambiguous condition\",\"text\":\"it started after the predecessor run rule 5 names ended — every condition of rules 4–5 but its success and its produced output\",\"question\":\"For a first step, which has no predecessor run, is an otherwise matching run resting `awaiting_approval` or `pending` reported as `waiting`, or can this waiting rule apply only to non-first steps?\",\"options\":[\"For a first step, replace the predecessor condition with rule 5's requirement that the run took in the requested subject digest.\",\"Apply this waiting state only to non-first steps, leaving a first step with such a run to a later state such as `ready`.\"],\"default_guess\":\"Treat a first step as satisfying the rule when the waiting run took in the requested subject digest.\",\"witness\":{\"initial\":\"An active process has one first step; its compatible flow has a run for the requested subject resting `awaiting_approval`.\",\"events\":[\"An owner or agent reads the process state for that subject.\"],\"outcomes\":[\"The step is `waiting` with the run and its WaitingPoint because the first-step branch of rule 5 needs no predecessor.\",\"The run cannot satisfy the stated predecessor condition, so rule 6.3 does not apply and the step reaches a later state, normally `ready`.\"],\"observer\":\"The process-state caller\"}},{\"subject\":\"A24 rules 4–6, incompatible version without subject_port\",\"kind\":\"ambiguous subject match\",\"text\":\"A run whose executed version lacks `subject_port` takes in the digests of all its flow input values, so a run of a version that renamed that port is still found.\",\"question\":\"When such a run has several flow inputs, does it match the subject or predecessor when any input has the required digest, only when exactly one does, or by some other rule?\",\"options\":[\"Any flow-input digest may satisfy the required subject or predecessor digest.\",\"Exactly one flow-input digest must match; zero or multiple matches do not qualify for incompatible-version waiting.\",\"A designated replacement input must be identified despite the declared subject port being absent.\"],\"default_guess\":\"Use existential matching: the run is relevant when any flow-input digest matches.\",\"witness\":{\"initial\":\"A first process step declares subject port `subject`; the active flow version renamed it and has inputs `customer` and `attachment`.\",\"events\":[\"A successful run takes the requested subject digest on `customer` and another digest on `attachment`.\",\"The caller reads the process state for the requested subject.\"],\"outcomes\":[\"The step is `waiting` and names the run as an incompatible version because one of its input digests matches.\",\"The run is not associated with the subject because no unique replacement for `subject_port` is defined; the step falls through to another waiting or ready state.\"],\"observer\":\"The process-state caller\"}},{\"subject\":\"A24 Required test 4\",\"kind\":\"required_test_underspecified\",\"text\":\"Two runs of a first step's two flows succeed on one subject and carry on different values; a run of the next step taking in either one makes that step `done`.\",\"question\":\"Must the next-step run start after the corresponding first-step run ended, as A24-4 requires, or is its relative store order intentionally irrelevant in this test?\",\"options\":[\"State explicitly that each next-step run starts after the matching predecessor run ended.\",\"Expect `done` even if the next-step run started earlier, which would conflict with A24-4 and T15.\"],\"default_guess\":\"Add that the next-step run starts after the matching predecessor run ended.\",\"witness\":{\"initial\":\"A first step has two qualifying runs carrying different digests.\",\"events\":[\"A next-step run takes one carried digest but starts before its matching predecessor ends.\",\"The process state is read after both runs succeed.\"],\"outcomes\":[\"The next step is not `done` because the predecessor did not end before it started.\",\"The next step is `done` because the test's phrase `taking in either one` is treated as sufficient.\"],\"observer\":\"The witness check and the process-state caller\"}},{\"subject\":\"A24 Required test 5\",\"kind\":\"required_test_underspecified\",\"text\":\"In a second history with no run on v1, a run on v2, whose subject port was renamed, does not count, and the step is `waiting` naming that run as one of an incompatible version.\",\"question\":\"Is this step a first step, or, if it has predecessors, which predecessor run and store positions make the incompatible run satisfy rule 5 rather than leaving the step `not_reached`?\",\"options\":[\"Declare the step to be a first step and state which renamed input carries the requested subject digest.\",\"Supply a qualifying predecessor run, matching digest and valid ended/start positions.\",\"Permit the expected `waiting` state without satisfying rule 5, contradicting the normative state precedence.\"],\"default_guess\":\"Make it a first step and state that one renamed input carries the requested subject digest.\",\"witness\":{\"initial\":\"The tested step follows a predecessor that is not done; v2 lacks the step's declared subject port.\",\"events\":[\"A v2 run succeeds.\",\"The process state is read.\"],\"outcomes\":[\"The step is `not_reached`, because that state precedes incompatible-version waiting.\",\"The step is `waiting` with the incompatible v2 run, as the test states without supplying a qualifying predecessor.\"],\"observer\":\"The witness check and the process-state caller\"}},{\"subject\":\"A24 Required test 7\",\"kind\":\"required_test_underspecified\",\"text\":\"A step whose only matching run rests `awaiting_approval` is `waiting` with that run and its WaitingPoint; after the owner refuses the effect, the step is `ready`.\",\"question\":\"Must the test hold the flow activation unchanged at a compatible version between the two reads, or may an intervening activation leave no currently ready compatible flow?\",\"options\":[\"State that the same compatible flow version remains active, so refusal removes the run-based wait and the step becomes `ready`.\",\"Allow activation to change; the post-refusal state may instead be `waiting` because no flow is active or every active version is incompatible.\"],\"default_guess\":\"State that a compatible version remains active throughout the test.\",\"witness\":{\"initial\":\"A compatible flow version v1 is active and its only matching run rests `awaiting_approval`.\",\"events\":[\"The state is read and reports the waiting run.\",\"The owner activates v2, which lacks the carrying port.\",\"The owner refuses the pending effect.\",\"The state is read again.\"],\"outcomes\":[\"The step is `waiting` because every active version is incompatible.\",\"The step is `ready`, as the test asserts when an unchanged compatible activation is silently assumed.\"],\"observer\":\"The witness check and the process-state caller\"}},{\"subject\":\"A26 Required test 5\",\"kind\":\"required_test_underspecified\",\"text\":\"A parent whose flow node's version holds a\\n   `state-transition` operation has `highest_effect_class`\\n   `state-transition`, cannot be activated by an agent, and after the owner grants that operation by its node path in\\n   the parent, a run sends without asking; a grant on the same node of the\\n   named version alone does not apply.\",\"question\":\"Does the owner activate the parent before granting the operation, as the standing-grant rules require, and before starting the run?\",\"options\":[\"Add the sequence: agent activation is refused, owner activates the parent, owner grants the nested operation in that active parent version, then a run starts.\",\"Allow granting before parent activation, which conflicts with the requirement that a grant target a node of the flow's active version.\"],\"default_guess\":\"Make owner activation precede the grant and the run.\",\"witness\":{\"initial\":\"The effectful parent version is proven but has never been activated.\",\"events\":[\"The agent's activation request is refused.\",\"The owner immediately requests the grant without activating the parent.\"],\"outcomes\":[\"The grant is refused because the parent version is not active, and no run can start.\",\"The grant is accepted and a later run sends without asking, which requires silently relaxing the active-version condition.\"],\"observer\":\"The owner and the witness check\"}},{\"subject\":\"A26-5 formal invariant and Required test 5\",\"kind\":\"invariant_test_incomplete\",\"text\":\"A26-5: highest_effect_class(parent) >= highest_effect_class(version named by any flow node)\",\"question\":\"What Required test must show that `highest_effect_class` is the exact maximum over the parent's own and nested operations, rather than merely a value no lower than each nested version's class?\",\"options\":[\"Add cases where the parent's own operation is higher and where a nested operation is higher, asserting the exact maximum in both.\",\"Keep only the lower-bound invariant, leaving the formal invariant and its witness unable to detect an overstated class.\"],\"default_guess\":\"Strengthen the invariant to equality with the maximum over all expanded operation nodes and test both directions.\"},{\"subject\":\"A26-7 formal invariant and Required test 5\",\"kind\":\"invariant_test_incomplete\",\"text\":\"A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version\",\"question\":\"Which Required test demonstrates refusal of a grant targeting a nonexistent path, a flow node, or a function node, rather than only demonstrating that a valid parent path applies and a child-version grant does not?\",\"options\":[\"Add refusal cases for nonexistent, flow-node and function-node paths, with nothing kept.\",\"Treat another unit's tests as the witness and name those checks explicitly on this Required tests item.\",\"Leave these invariant branches without a described witness.\"],\"default_guess\":\"Add explicit refusal cases for every non-operation or non-member target path.\"},{\"subject\":\"A25 set-label request representation\",\"kind\":\"later_layer_choice\",\"text\":\"the whole new set\",\"question\":\"How does the operation contract preserve repeated labels long enough for State 2's duplicate-label refusal to be observable?\",\"options\":[\"Represent labels as an ordered JSON array and validate emptiness and duplication before converting it to a set.\",\"Use a contract-level set type whose decoder reports duplicate source elements.\",\"Canonicalize to a set before the operation runs, which makes the required duplicate refusal impossible.\"],\"default_guess\":\"Use an array in the external contract, reject duplicates in request order, then store the resulting mathematical set.\",\"decision_owner\":\"state5\",\"consequences\":[\"An array preserves duplicate evidence and permits deterministic validation, but the contract must state that order has no semantic meaning after validation.\",\"A duplicate-aware set decoder can preserve the guarantee but couples it to the chosen contract framework.\",\"Early set canonicalization loses information and cannot preserve the accepted refusal guarantee.\"],\"requirement\":\"It is refused, the first failing in this order: the\\n   target is unknown (A16 rule 1); a label is empty; a label repeats.\"},{\"subject\":\"A26 nested node-path contract representation\",\"kind\":\"later_layer_choice\",\"text\":\"A standing grant names one\\n    operation node by its path in the grant's flow version, never a flow node;\",\"question\":\"What exact contract form represents a nested node path in grant requests, failures, traces and pins?\",\"options\":[\"A structured array of node-id segments.\",\"A single encoded string with a specified escaping and parsing rule.\",\"Separate fixed fields for each nesting level, which would impose a maximum depth.\"],\"default_guess\":\"Use an array of node-id strings and compare segments by Unicode code point.\",\"decision_owner\":\"state5\",\"consequences\":[\"A segment array is unambiguous and naturally supports arbitrary nesting, but changes existing scalar `node_id` contract shapes.\",\"An encoded string is compact but requires a closed escaping and canonicalization rule to prevent two spellings of one path.\",\"Fixed fields complicate recursion and introduce a depth ceiling not accepted here.\"],\"requirement\":\"A standing grant names one\\n    operation node by its path in the grant's flow version, never a flow node;\"},{\"subject\":\"A13-11 unequal-list failure detail\",\"kind\":\"later_layer_choice\",\"text\":\"whose `failure_detail` names each `map_over` port\\n    with its list's length, in port name order;\",\"question\":\"What exact failure-result contract carries the ordered port names and lengths?\",\"options\":[\"A structured ordered list of `{port, length}` entries.\",\"A canonical bounded text format.\",\"A map plus a separately specified key-order rule.\"],\"default_guess\":\"Use a structured ordered list, with presentation text derived from it if needed.\",\"decision_owner\":\"state5\",\"consequences\":[\"A structured list preserves order and lets callers act on the data without parsing prose.\",\"Canonical text fits the existing textual `failure_detail` model but requires exact escaping and formatting rules.\",\"A map risks losing the required order unless serialization order is itself contractual.\"],\"requirement\":\"whose `failure_detail` names each `map_over` port\\n    with its list's length, in port name order;\"}]}",
+ "set_aside": []
+}

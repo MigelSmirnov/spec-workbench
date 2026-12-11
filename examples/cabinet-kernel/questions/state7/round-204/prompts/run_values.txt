@@ -1,0 +1,241 @@
+Module: run_values
+Target path: cabinet_kernel/run_values.py
+Target file: run_values.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from cabinet_kernel.canonical_values import NonCanonicalValueError, array_schema, canonical_bytes, content_identity, fit_port_value, highest_disclosure_class
+from cabinet_kernel.data_provider import RELEASE_CEILING_SPOOL_FILE_BYTES_MAX, RELEASE_CEILING_STORED_VALUE_BYTES_MAX
+from cabinet_kernel.models import Actor, AssembledFileList, AssembledLists, AssembledValueList, ByteSource, BytesContent, Cardinality, Carriage, DeliveredInput, DeliveryOutcome, DisclosureClass, EmptyListOutputs, FileCandidate, FileFacts, FileListCandidate, IdentitySubject, InputMisfit, InputSource, JsonCandidate, ListElementSource, ListsOverCeiling, MappedLists, MappedListsOutcome, MissingRecord, Port, PortCandidate, PortFit, PortRef, RecordDeliveryValuesChange, RecordQuery, RecordSet, RecordType, RecordsById, SpooledFilesByKey, SpooledFilesRef, StoreChange, StoredValue, StoredValueContent, StoredValueSource, StoredValuesRef, EmptyCorpusRefusal, FailingCaseRefusal, ApprovalAuthority, GrantAuthority, ActivationAuthority, ExecutedImplementation, ExecutedBinding, RecordedSource, MappedListSource, FileFactsRef, JsonBodyDescription, MultipartBodyDescription
+from cabinet_kernel.store import RefusedError, StoreInternalError, UnknownReferenceError, put_value_bytes, read_records, read_value_bytes, record_change
+
+CONTRACTS (function signatures — follow exactly):
+def assemble_mapped_lists(lists: MappedLists) -> MappedListsOutcome
+def deliver_input(source: InputSource, port: Port, actor: Actor) -> DeliveryOutcome
+def empty_list_outputs(inputs: tuple[PortRef, ...], output_ports: tuple[Port, ...]) -> EmptyListOutputs
+def record_flow_output(source: InputSource, actor: Actor) -> PortRef
+
+IMPORTED FUNCTION SIGNATURES (these come from the imports above):
+def array_schema(items_schema: str) -> str
+def canonical_bytes(json_text: str) -> bytes
+def content_identity(subject: IdentitySubject) -> str
+def fit_port_value(port: Port, size_bound: int, candidate: PortCandidate | None) -> PortFit
+def highest_disclosure_class(classes: tuple[DisclosureClass, ...]) -> DisclosureClass
+def put_value_bytes(content: bytes, expected_digest: str, expected_size: int) -> str
+def read_records(query: RecordQuery) -> RecordSet
+def read_value_bytes(source: ByteSource) -> bytes
+def record_change(change: StoreChange, actor: Actor) -> RecordSet
+
+IMPORTED DATA ACCESS SIGNATURES (constants from the imports above — read them, never redefine them; their values are not part of this context):
+RELEASE_CEILING_SPOOL_FILE_BYTES_MAX: int
+RELEASE_CEILING_STORED_VALUE_BYTES_MAX: int
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- assemble_mapped_lists: (lists: MappedLists) -> MappedListsOutcome
+- deliver_input: (source: InputSource, port: Port, actor: Actor) -> DeliveryOutcome
+- empty_list_outputs: (inputs: tuple[PortRef, ...], output_ports: tuple[Port, ...]) -> EmptyListOutputs
+- record_flow_output: (source: InputSource, actor: Actor) -> PortRef
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+No owned local classes required.
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- assemble_mapped_lists: [BEHAVIOR] MUST build, for each MappedList in the order given, the list its elements' outputs make in element order, and write and publish nothing: a value list is one StoredValue whose bytes are canonical_bytes of the JSON array text made of the elements' stored bytes — each read with read_value_bytes — in element order, separated by commas, between [ and ], whose value_schema is array_schema of the port's stored schema (M21: its value_schema, or for a many port array_schema of it), of the class highest_disclosure_class gives for the elements' StoredValues — read through read_records with one RecordsById naming their value_ids —, its value_digest content_identity of a BytesContent holding the bytes and value_id content_identity of the StoredValueContent; a file list is one SpooledFilesRef listing every element's files in element order, whose disclosure_class is the highest class among the elements' SpooledFilesRefs.
+- assemble_mapped_lists: [VALIDATION_ERROR] MUST measure every value list against the imported RELEASE_CEILING_STORED_VALUE_BYTES_MAX constant before it answers anything, and when the canonical bytes of any exceed it, or canonical_bytes refuses that array text with NonCanonicalValueError — which for a list of stored canonical values happens only when it nests deeper than the release depth ceiling —, answer ListsOverCeiling naming the node and the first such port in the order given, with no list; it is given only the lists an edge takes to a node or a flow output, so every delivered list of a node is measured before any of them is written or delivered.
+- assemble_mapped_lists: [RETURN_SHAPE] Returns AssembledLists with one AssembledList per given list in that order: a value list as an AssembledValueList with its StoredValuesRef, its StoredValue and its canonical_json bytes; a file list as an AssembledFileList with its SpooledFilesRef.
+- assemble_mapped_lists: [BEHAVIOR] Elements whose outputs are equal name one StoredValue, so a value list may name one value_id at several positions; MUST keep every position and take the answer of its one RecordsById as read_records answers repeated identities, finding the StoredValue of each position by its value_id, never expecting one record per position.
+- deliver_input: [ORCHESTRATION] MUST take the value the source names and write it before anything reads or checks it: a RecordedSource names a written record; a ListElementSource first makes its list written as that list's own source says, then over a StoredValuesRef takes the element at map_index of the JSON array its StoredValue holds (read_value_bytes) as its own StoredValue of the receiving port's value_schema and the list's class — its bytes canonical_bytes of the element, value_digest content_identity of a BytesContent holding them and value_id content_identity of the StoredValueContent —, and over a SpooledFilesRef the file at that position, as a SpooledFilesRef of that one file with the list's disclosure_class; a MappedListSource names its AssembledList: an AssembledValueList's StoredValue, with its canonical_json as the bytes to publish and to check, or an AssembledFileList's SpooledFilesRef, already written. A StoredValue that is not yet written — a list element, a mapped node's value list — MUST be published with put_value_bytes and written with record_change in one RecordDeliveryValuesChange under the given actor before fit_port_value checks it and before the reference is returned; an equal value already written is returned in its place.
+- deliver_input: [BEHAVIOR] MUST resolve the source to exactly one of two results before the check: a written StoredValue together with its canonical bytes, or a SpooledFilesRef; each result is checked and returned where it is resolved, with the StoredValue, the bytes and the files it was resolved with, so no value that might still be None reaches fit_port_value, a JsonCandidate or a BytesContent.
+- deliver_input: [VALIDATION_ERROR] MUST then check the written value with fit_port_value against port, with the imported RELEASE_CEILING_STORED_VALUE_BYTES_MAX constant for a value and the imported RELEASE_CEILING_SPOOL_FILE_BYTES_MAX constant for a file, the candidate a JsonCandidate of the value's canonical bytes, or a FileCandidate or FileListCandidate of the files' FileFacts read through read_records with SpooledFilesByKey, a read made only when there is a file to name, an empty list's candidate having no files; a misfit is answered, never raised, and the value stays written. A source record or source bytes that cannot be read (UnknownReferenceError), a RefusedError or StoreInternalError from put_value_bytes, and a failed record_change are broken invariants, raised as StoreInternalError; a change that fails writes nothing, while a list already written before it stays written.
+- deliver_input: [RETURN_SHAPE] Returns a DeliveryOutcome: DeliveredInput, or InputMisfit with the PortFit, whose ref names the receiving port by port's name: a StoredValuesRef naming exactly one StoredValue, a many value being one JSON array, or a SpooledFilesRef of the files.
+- deliver_input: [VALIDATION_ERROR] MUST judge the value against port exactly as given and never change its cardinality: a list delivered whole to a mapped node's map_over port arrives with that port's cardinality the MANY member of = models.Cardinality, as its caller passes it, so fit_port_value judges it as a JSON array, or a file list, every element of which fits the port's value_schema or media_type — an empty list always fits — and never as one value of the element's schema.
+- empty_list_outputs: [BEHAVIOR] MUST build, for each output port in port name order, an empty list of the class highest_disclosure_class gives for every input the node received — the mapped list and every other input, a StoredValuesRef counting with its StoredValue's class read through read_records with RecordsById (made only when there is a value_id to name), a SpooledFilesRef with its disclosure_class —: for a value port a StoredValue of the canonical bytes of [] whose value_schema is array_schema of the port's stored schema (M21: its value_schema, or for a many port array_schema of it), its bytes published with put_value_bytes, value_digest and value_id computed as for any StoredValue; for a file port an empty SpooledFilesRef. It writes no record: the StoredValue is written in the change of the node's one NodeExecution, which names these outputs.
+- empty_list_outputs: [VALIDATION_ERROR] A RefusedError or StoreInternalError from put_value_bytes, or an input StoredValue that read_records cannot find, is a broken invariant raised as StoreInternalError; it writes no record either way.
+- empty_list_outputs: [RETURN_SHAPE] Returns EmptyListOutputs with the StoredValues to write and one PortRef per output port in port name order.
+- empty_list_outputs: [BEHAVIOR] Inputs may name one value_id at several ports — two input ports fed from one flow input, or equal values —; MUST read their classes with one RecordsById and take its answer as read_records answers repeated identities, finding the StoredValue of each input by its value_id, never expecting one record per input; inputs are the refs deliver_input returned for the node, the empty list among them, never the run's inputs.
+- record_flow_output: [BEHAVIOR] A RecordedSource MUST answer a StoredValuesRef with its ref's value_id and port the source's port, the flow output port's name; a MappedListSource MUST publish its list's StoredValue with put_value_bytes and write it in one RecordDeliveryValuesChange through record_change under the given actor before answering its ref; it checks nothing, since a flow output holds the value its edge delivered and is of value carriage. A RefusedError or StoreInternalError from put_value_bytes and a failed record_change are broken invariants raised as StoreInternalError.
+- record_flow_output: [RETURN_SHAPE] Returns the StoredValuesRef named by the flow output port's name.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- Cardinality: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not cabinet_kernel.models imports.
+Only import runtime model symbols from cabinet_kernel.models when they are explicitly listed in IMPORTS.
+- models.Cardinality: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from cabinet_kernel.models. Use the listed enum member names and model fields exactly.
+A model field whose type is a Literal of one value (a union's tag) is set by the model itself and is not listed below: never pass it, read it or compare it. Tell the variants of a union apart with isinstance on the variant class, and compare an enum value with its member, never with a string.
+- ActivationAuthority fields (exact, no others exist): store_position: int
+- Actor fields (exact, no others exist): agent_name: str | None, kind: ActorKind
+- ApprovalAuthority fields (exact, no others exist): approval_id: str
+- AssembledFileList fields (exact, no others exist): port: str, ref: SpooledFilesRef
+- AssembledLists fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], lists: tuple[AssembledList, ...], node_id: str
+- AssembledValueList fields (exact, no others exist): canonical_json: bytes, port: str, ref: StoredValuesRef, stored_value: StoredValue
+- ByteSource discriminated union (exact variants, no others exist): StoredValueSource, SpooledFileSource; a value of ByteSource is an instance of one of these variants, never of another model, told apart with isinstance; ByteSource itself is not constructed
+- BytesContent fields (exact, no others exist): content: bytes
+- Cardinality enum members: MANY='many', ONE='one'
+- Carriage enum members: FILE='file', VALUE='value'
+- DeliveredInput fields (exact, no others exist): ref: PortRef
+- DeliveryOutcome discriminated union (exact variants, no others exist): DeliveredInput, InputMisfit; a value of DeliveryOutcome is an instance of one of these variants, never of another model, told apart with isinstance; DeliveryOutcome itself is not constructed
+- DisclosureClass enum members: BUSINESS_CONFIDENTIAL='business_confidential', OPEN='open', PERSONAL_DATA='personal_data'
+- EmptyCorpusRefusal fields (exact, no others exist): (no fields besides its tag)
+- EmptyListOutputs fields (exact, no others exist): outputs: tuple[PortRef, ...], stored_values: tuple[StoredValue, ...]
+- ExecutedBinding fields (exact, no others exist): binding_id: str
+- ExecutedImplementation fields (exact, no others exist): implementation_id: str
+- FailingCaseRefusal fields (exact, no others exist): outcome: TrialOutcome, trial_case_id: str
+- FileCandidate fields (exact, no others exist): facts: FileFacts
+- FileFacts fields (exact, no others exist): content_digest: str, media_type: str, size_bytes: int
+- FileFactsRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[FileFacts, ...], port: str
+- FileListCandidate fields (exact, no others exist): files: tuple[FileFacts, ...]
+- GrantAuthority fields (exact, no others exist): grant_id: str
+- IdentitySubject discriminated union (exact variants, no others exist): ContractVersionContent, ImplementationContent, TrialCaseContent, FlowVersionContent, ProcessVersionContent, StoredValueContent, CorpusContent, KeyFieldsContent, JsonTextContent, BytesContent; a value of IdentitySubject is an instance of one of these variants, never of another model, told apart with isinstance; IdentitySubject itself is not constructed
+- InputMisfit fields (exact, no others exist): fit: PortFit, ref: PortRef
+- InputSource discriminated union (exact variants, no others exist): RecordedSource, ListElementSource, MappedListSource; a value of InputSource is an instance of one of these variants, never of another model, told apart with isinstance; InputSource itself is not constructed
+- JsonBodyDescription fields (exact, no others exist): json_text: str
+- JsonCandidate fields (exact, no others exist): canonical_json: bytes
+- ListElementSource fields (exact, no others exist): list: ListSource, map_index: int, port: str
+- ListsOverCeiling fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], node_id: str, port: str
+- MappedListSource fields (exact, no others exist): list: AssembledList, port: str
+- MappedLists fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], lists: tuple[MappedList, ...], node_id: str
+- MappedListsOutcome discriminated union (exact variants, no others exist): AssembledLists, ListsOverCeiling; a value of MappedListsOutcome is an instance of one of these variants, never of another model, told apart with isinstance; MappedListsOutcome itself is not constructed
+- MissingRecord enum members: INTERNAL_ERROR='internal_error', OMIT='omit', UNKNOWN_REFERENCE='unknown_reference'
+- MultipartBodyDescription fields (exact, no others exist): parts: tuple[DescribedPart, ...]
+- Port fields (exact, no others exist): cardinality: Cardinality, carriage: Carriage, direction: PortDirection, disclosure_class: DisclosureClass | None, media_type: str | None, name: str, value_schema: str
+- PortCandidate discriminated union (exact variants, no others exist): JsonCandidate, FileCandidate, FileListCandidate; a value of PortCandidate is an instance of one of these variants, never of another model, told apart with isinstance; PortCandidate itself is not constructed
+- PortFit fields (exact, no others exist): failed_check: FitCheck | None, fits: bool, reason: str | None
+- PortRef discriminated union (exact variants, no others exist): StoredValuesRef, SpooledFilesRef, FileFactsRef; a value of PortRef is an instance of one of these variants, never of another model, told apart with isinstance; PortRef itself is not constructed
+- RecordDeliveryValuesChange fields (exact, no others exist): stored_values: tuple[StoredValue, ...]
+- RecordQuery discriminated union (exact variants, no others exist): RecordsById, RecordsByPosition, RecordsByAttempt, SpooledFilesByKey, ContractVersionsOfSlot, ImplementationsOfContractVersion, CorpusOfContractVersion, TrialExecutionsOnCorpus, VerdictOverCorpus, VerdictsOfImplementation, LatestActivationOfContractVersion, VersionsOfFlow, LatestActivationOfFlow, ActivationBeforeRun, ExecutionsOfRun, ExecutionsOfElement, RunsByStatus, ApprovalsOfElement, AttemptsOfElement, AttemptsByStatus, ActiveGrantOfNode, VersionsOfProcess, LatestActivationOfProcess, LabelSetsOfKind, RunsOfFlowVersions, StoredValuesOfDigest; a value of RecordQuery is an instance of one of these variants, never of another model, told apart with isinstance; RecordQuery itself is not constructed
+- RecordSet fields (exact, no others exist): activations: tuple[Activation, ...], admission_verdicts: tuple[AdmissionVerdict, ...], approvals: tuple[EffectApproval, ...], bindings: tuple[OperationBinding, ...], contract_versions: tuple[ContractVersion, ...], effect_attempts: tuple[EffectAttempt, ...], flow_activations: tuple[FlowActivation, ...], flow_versions: tuple[FlowVersion, ...], flows: tuple[Flow, ...], grants: tuple[StandingGrant, ...], implementations: tuple[Implementation, ...], label_sets: tuple[LabelSet, ...], node_executions: tuple[NodeExecution, ...], process_activations: tuple[ProcessActivation, ...], process_versions: tuple[ProcessVersion, ...], processes: tuple[Process, ...], runs: tuple[Run, ...], slots: tuple[Slot, ...], spooled_files: tuple[SpooledFile, ...], stored_values: tuple[StoredValue, ...], trial_cases: tuple[TrialCase, ...], trial_executions: tuple[TrialExecution, ...]
+- RecordType enum members: ACTIVATION='activation', ADMISSION_VERDICT='admission_verdict', APPROVAL='approval', BINDING='binding', CONTRACT_VERSION='contract_version', EFFECT_ATTEMPT='effect_attempt', FLOW='flow', FLOW_ACTIVATION='flow_activation', FLOW_VERSION='flow_version', GRANT='grant', IMPLEMENTATION='implementation', LABEL_SET='label_set', NODE_EXECUTION='node_execution', PROCESS='process', PROCESS_ACTIVATION='process_activation', PROCESS_VERSION='process_version', RUN='run', SLOT='slot', SPOOLED_FILE='spooled_file', STORED_VALUE='stored_value', TRIAL_CASE='trial_case', TRIAL_EXECUTION='trial_execution'
+- RecordedSource fields (exact, no others exist): port: str, ref: PortRef
+- RecordsById fields (exact, no others exist): record_ids: tuple[str, ...], record_type: RecordType, when_missing: MissingRecord
+- SpooledFilesByKey fields (exact, no others exist): files: tuple[SpooledFileKey, ...], when_missing: MissingRecord
+- SpooledFilesRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[SpooledFileKey, ...], port: str
+- StoreChange discriminated union (exact variants, no others exist): IssueContractVersionChange, AddTrialCaseChange, RecordImplementationChange, RecordTrialExecutionChange, RecordAdmissionVerdictChange, RecordActivationChange, ProposeBindingChange, AcceptBindingChange, ComposeFlowVersionChange, ActivateFlowVersionChange, StartRunChange, RecordRunProgressChange, RecordDeliveryValuesChange, RecordResumptionChange, ReleaseRunChange, RequestApprovalChange, DecideApprovalChange, RecordAttemptInFlightChange, RecordAttemptOutcomeChange, RecordReadOutcomeChange, RecordOperationFailureChange, ResolveAttemptChange, GrantChange, RevokeChange, RecoverInFlightChange, ComposeProcessVersionChange, ActivateProcessVersionChange, SetLabelsChange; a value of StoreChange is an instance of one of these variants, never of another model, told apart with isinstance; StoreChange itself is not constructed
+- StoredValue fields (exact, no others exist): carriage: Carriage, disclosure_class: DisclosureClass, media_type: str | None, size_bytes: int, value_digest: str, value_id: str, value_schema: str
+- StoredValueContent fields (exact, no others exist): carriage: Carriage, disclosure_class: DisclosureClass, media_type: str | None, value_digest: str, value_schema: str
+- StoredValueSource fields (exact, no others exist): value_id: str
+- StoredValuesRef fields (exact, no others exist): port: str, value_id: str
+Field-type models reachable from the imports above (read their fields through the owning field; not imported here):
+- Activation fields (exact, no others exist): store_position: int, contract_version_id: str, implementation_id: str, activated_by: Actor, activated_at: KernelInstant
+- AdmissionVerdict fields (exact, no others exist): implementation_id: str, corpus_digest: str, trial_executions: tuple[str, ...], verdict: AdmissionVerdictKind, reason: AdmissionRefusalReason | None, decided_at: KernelInstant
+- AssembledList discriminated union (exact variants, no others exist): AssembledValueList, AssembledFileList; a value of AssembledList is an instance of one of these variants, never of another model, told apart with isinstance; AssembledList itself is not constructed
+- ContractVersion fields (exact, no others exist): contract_version_id: str, slot_id: str, inputs: tuple[Port, ...], outputs: tuple[Port, ...], resource_bounds: ResourceBounds, issued_by: Actor, issued_at: KernelInstant
+- DescribedPart fields (exact, no others exist): name: str, filename: str | None, media_type: str, content_digest: str
+- EffectApproval fields (exact, no others exist): approval_id: str, run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, binding_id: str, attempt_number: int, input_digests: tuple[str, ...], request_digest: str, preview: ApprovalPreview, status: ApprovalStatus, requested_at: KernelInstant, decided_by: Actor | None, decided_at: KernelInstant | None
+- EffectAttempt fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, attempt_number: int, binding_id: str, inputs: tuple[PortRef, ...], idempotency_key: str | None, authority: Authority, status: AttemptStatus, recorded_at: KernelInstant, concluded_at: KernelInstant | None, resolved_by: Actor | None
+- EnclosingLevel fields (exact, no others exist): node_id: str, map_index: int | None
+- Flow fields (exact, no others exist): flow_id: str, purpose: str, created_by: Actor, created_at: KernelInstant
+- FlowActivation fields (exact, no others exist): store_position: int, flow_version_id: str, highest_effect_class: EffectClass, activated_by: Actor, activated_at: KernelInstant
+- FlowVersion fields (exact, no others exist): flow_version_id: str, flow_id: str, inputs: tuple[Port, ...], outputs: tuple[Port, ...], nodes: tuple[FlowNode, ...], edges: tuple[FlowEdge, ...], constants: tuple[FlowConstant, ...], authored_by: Actor, authored_at: KernelInstant
+- Implementation fields (exact, no others exist): implementation_id: str, contract_version_id: str, code: str, submitted_by: Actor, submitted_at: KernelInstant
+- LabelSet fields (exact, no others exist): store_position: int, target_kind: LabelTargetKind, target_id: str, labels: tuple[str, ...], set_by: Actor, set_at: KernelInstant
+- ListSource discriminated union (exact variants, no others exist): RecordedSource, MappedListSource; a value of ListSource is an instance of one of these variants, never of another model, told apart with isinstance; ListSource itself is not constructed
+- MappedList fields (exact, no others exist): port: Port, elements: tuple[PortRef, ...]
+- NodeExecution fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, attempt_number: int, executed: Executed | None, inputs: tuple[PortRef, ...], outputs: tuple[PortRef, ...], status: NodeExecutionStatus, detail_code: DetailCode | None, failure_detail: str | None, resources_used: ResourceUsage | None, started_at: KernelInstant, ended_at: KernelInstant
+- OperationBinding fields (exact, no others exist): binding_id: str, service_id: str, operation_name: str, record_digest: str, effect_class: EffectClass, idempotency_key_fields: tuple[str, ...], inputs: tuple[Port, ...], outputs: tuple[Port, ...], status: BindingStatus, proposed_by: Actor, proposed_at: KernelInstant, accepted_by: Actor | None, accepted_at: KernelInstant | None
+- Process fields (exact, no others exist): process_id: str, purpose: str, created_by: Actor, created_at: KernelInstant
+- ProcessActivation fields (exact, no others exist): store_position: int, process_version_id: str, activated_by: Actor, activated_at: KernelInstant
+- ProcessVersion fields (exact, no others exist): process_version_id: str, process_id: str, steps: tuple[ProcessStep, ...], authored_by: Actor, authored_at: KernelInstant
+- Run fields (exact, no others exist): run_id: str, flow_version_id: str, pinned_implementations: tuple[PinnedImplementation, ...], inputs: tuple[PortRef, ...], outputs: tuple[PortRef, ...], status: RunStatus, cancelled_by: Actor | None, waiting: tuple[WaitingPoint, ...], started_by: Actor, started_at: KernelInstant, started_position: int | None, ended_at: KernelInstant | None, ended_position: int | None, resumptions: tuple[Resumption, ...], released_by: Actor | None, released_at: KernelInstant | None
+- Slot fields (exact, no others exist): slot_id: str, purpose: str, created_by: Actor, created_at: KernelInstant
+- SpooledFile fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), producer_node_id: str, map_index: int | None, attempt_number: int, producer_port: str, list_index: int | None, content_digest: str, size_bytes: int, media_type: str, disclosure_class: DisclosureClass
+- SpooledFileKey fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), producer_node_id: str, map_index: int | None, attempt_number: int, producer_port: str, list_index: int | None
+- StandingGrant fields (exact, no others exist): grant_id: str, flow_version_id: str, enclosing_nodes: tuple[str, ...] = (), node_id: str, status: GrantStatus, granted_by: Actor, granted_at: KernelInstant, revoked_by: Actor | None, revoked_at: KernelInstant | None
+- TrialCase fields (exact, no others exist): trial_case_id: str, contract_version_id: str, inputs: tuple[PortRef, ...], expected_outputs: tuple[PortRef, ...] | None, origin: TrialCaseOrigin, captured_from: AttemptKey | None, added_by: Actor, added_at: KernelInstant
+- TrialExecution fields (exact, no others exist): trial_execution_id: str, implementation_id: str, trial_case_id: str, outcome: TrialOutcome, outputs: tuple[PortRef, ...] | None, resources_used: ResourceUsage, detail_code: DetailCode | None, failure_detail: str | None, executed_at: KernelInstant, executed_by: Actor
+- KernelInstant fields (exact, no others exist): epoch_us: int
+- AdmissionRefusalReason discriminated union (exact variants, no others exist): EmptyCorpusRefusal, FailingCaseRefusal; a value of AdmissionRefusalReason is an instance of one of these variants, never of another model, told apart with isinstance; AdmissionRefusalReason itself is not constructed
+- ResourceBounds fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int, process_count: int
+- ApprovalPreview fields (exact, no others exist): service_id: str, operation_name: str, effect_class: EffectClass, request: RequestDescription, inputs: tuple[PortRef, ...]
+- Authority discriminated union (exact variants, no others exist): ApprovalAuthority, GrantAuthority, ActivationAuthority; a value of Authority is an instance of one of these variants, never of another model, told apart with isinstance; Authority itself is not constructed
+- FlowConstant fields (exact, no others exist): to_node: str, to_port: str, value: str
+- FlowEdge fields (exact, no others exist): from_node: str, from_port: str, to_node: str, to_port: str, guard: EdgeGuard | None
+- FlowNode fields (exact, no others exist): node_id: str, kind: NodeKind, contract_version_id: str | None, binding_id: str | None, flow_version_id: str | None, map_over: tuple[str, ...]
+- Executed discriminated union (exact variants, no others exist): ExecutedImplementation, ExecutedBinding; a value of Executed is an instance of one of these variants, never of another model, told apart with isinstance; Executed itself is not constructed
+- ResourceUsage fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int
+- ProcessStep fields (exact, no others exist): step_id: str, flows: tuple[str, ...], subject_port: str, carrying_port: str, after: tuple[str, ...]
+- PinnedImplementation fields (exact, no others exist): enclosing_nodes: tuple[str, ...] = (), node_id: str, implementation_id: str
+- Resumption fields (exact, no others exist): resumed_by: Actor, resumed_at: KernelInstant
+- WaitingPoint fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, reason: WaitReason
+- AttemptKey fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), node_id: str, map_index: int | None, attempt_number: int
+- RequestDescription fields (exact, no others exist): method: HttpMethod, url: str, headers: tuple[DescribedHeader, ...], body: RequestBodyDescription | None
+- EdgeGuard fields (exact, no others exist): guard_port: str, guard_value: str
+- DescribedHeader fields (exact, no others exist): name: str, value: str | None
+- RequestBodyDescription discriminated union (exact variants, no others exist): JsonBodyDescription, MultipartBodyDescription; a value of RequestBodyDescription is an instance of one of these variants, never of another model, told apart with isinstance; RequestBodyDescription itself is not constructed
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+No module-local exception exports required.
+
+FUNCTION ORDER (define in this order):
+assemble_mapped_lists, deliver_input, empty_list_outputs, record_flow_output
+
+MODELS CONTEXT:
+Runtime models live in cabinet_kernel.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete run_values.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in cabinet_kernel.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and cabinet_kernel.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.

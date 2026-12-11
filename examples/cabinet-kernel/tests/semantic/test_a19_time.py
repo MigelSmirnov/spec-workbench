@@ -93,7 +93,8 @@ def _function_node(node_id, contract_version_id):
         "kind": "function",
         "contract_version_id": contract_version_id,
         "binding_id": None,
-        "map_over": None,
+        "flow_version_id": None,
+        "map_over": [],
     }
 
 
@@ -103,7 +104,8 @@ def _operation_node(node_id, binding_id):
         "kind": "operation",
         "contract_version_id": None,
         "binding_id": binding_id,
-        "map_over": None,
+        "flow_version_id": None,
+        "map_over": [],
     }
 
 
@@ -454,6 +456,7 @@ def test_request_cannot_supply_time(semantic_runtime):
         ("cancel_run", owner_token, {"run_id": MISSING_MINTED_ID}, "ended_at"),
         ("grant_standing_approval", owner_token, {
             "flow_id": "a19_missing_flow",
+            "enclosing_nodes": [],
             "node_id": "n",
         }, "granted_at"),
         ("revoke_standing_approval", owner_token, {"grant_id": MISSING_MINTED_ID}, "revoked_at"),

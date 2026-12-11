@@ -71,7 +71,8 @@ worker.
    the run as it rests or ends. Nothing advances a run between requests, except
    the start-up recovery of A14 rule 5.
 2. Nodes execute one at a time. The next node is the ready node with the smallest
-   `node_id`, by Unicode code point (A05 rule 2); a node is ready when every input
+   node path (A26 rule 7) — its `node_id` in a flow without flow nodes —, by
+   Unicode code point (A05 rule 2); a node is ready when every input
    port holds its value — a mapped node's outputs exist only once it has
    concluded, so its dependants never start from part of them. A mapped node,
    once selected, takes its elements in list order, each once in the pass, and
@@ -86,11 +87,12 @@ worker.
    validated against the source port when it is produced and against
    the target port before it enters a node; a violation concludes the producing
    node, or the receiving node, `contract_violation`, and the value is not
-   delivered. A list delivered to a node's `map_over` port fits that port when
-   every element fits it — an empty list always does — and each element enters
-   the node as that port's value, validated against it as it enters, so a
-   misfit concludes only that element; the list is never judged as one value
-   of the port. A receiving node concluded `contract_violation` did not run
+   delivered. A list delivered to one of a node's `map_over` ports fits that
+   port when every element fits it — an empty list always does — and each
+   element enters the node as that port's value, validated against it as it
+   enters, so a misfit concludes only that element; the list is never judged as
+   one value of the port. A node mapped over several ports takes, as its n-th
+   element, the n-th element of each of their lists (K-20). A receiving node concluded `contract_violation` did not run
    (its record, A15 rule 2). An element that does not succeed delivers
    nothing: no record names an output of it, and nothing it produced — a value
    or a file — is read again (A15 rule 3).
@@ -114,7 +116,8 @@ worker.
    order, each list of the highest class among its elements (A07); any failed
    element makes it failed for its dependants. Mapping over a delivered list
    gives each element the list's class. A mapped node over an empty list whose
-   other inputs fit (rule 3) executes nothing, asks nothing and sends nothing,
+   other inputs fit (rule 3) — over several ports, when every one of their
+   lists is empty — executes nothing, asks nothing and sends nothing,
    and concludes succeeded: every output is an empty list, of the highest class
    among the node's inputs — the list it mapped over and every other input —,
    so no class is lowered (A07); its one record is A15 rule 1's. A value
@@ -135,7 +138,8 @@ worker.
 7. An element's conclusion is its NodeExecution's status, except that an
    `outcome_unknown` record the owner resolved concludes as A11 rule 3 says —
    succeeded, or failed with `applied_outputs_unknown` — and one not yet resolved
-   waits. Readiness, rule 5 and this rule use that conclusion. A waiting element
+   waits, and that an element of a mapped flow node, which has no record of its
+   own, concludes from the nodes inside it as A26 rule 8 says. Readiness, rule 5 and this rule use that conclusion. A waiting element
    can execute again once its wait ends without a conclusion (rule 2),
    so M19's "no node can run any more" holds only when nothing waits: when nothing can
    execute and nothing waits, the run ends: `succeeded` when every node concluded
@@ -166,13 +170,21 @@ worker.
    succeed never makes an edge disabled. A `skipped_by_guard` source remains a
    separate fact used by rule 4 and rule 7; its outgoing edge is still
    `undecided`.
+10. A node mapped over several ports whose delivered lists are not all of one
+    length is refused when it is selected (K-20): it executes, asks and sends
+    nothing and concludes `contract_violation` with one record without
+    `map_index` (A15 rule 1) — before any element enters, so no element's
+    misfit (rule 3) is judged —, whose `failure_detail` names each `map_over` port
+    with its list's length, in port name order; it is failed for its
+    dependants (rule 5). Lists of one length, empty or not, are never refused
+    for their lengths.
 
 ### Formal invariants
 
 ```text
 A13-1: advance(run) -> inside(start | approve | resolve | resume | startup_recovery)
 
-A13-2: next_node = min(node_id, ready_nodes)
+A13-2: next_node = min(node_path, ready_nodes)   (node_path = node_id without flow nodes; A26-6)
 
 A13-3: executing_nodes_at_once <= 1
 
@@ -181,6 +193,7 @@ A13-4: port_unreachable_by_guard -> skipped_by_guard   (transitive)
 A13-5: input_from(failed | upstream_failed) -> upstream_failed   (wins over skip)
 
 A13-6: conclusion(element) = status(node_execution) unless resolved(outcome_unknown) -> A11
+       OR element_of(mapped flow_node) -> A26 rule 8
 
 A13-7: run.succeeded <-> for_all node: conclusion IN {succeeded, skipped_by_guard}
 ```
@@ -197,6 +210,11 @@ A13-9: fits(list, map_over_port) <-> for_all element IN list: fits(element, map_
 A13-10: mapped_over(empty_list) AND other_inputs_fit
         -> executes_nothing AND concluded_succeeded
            AND for_all output: value(output) = [] AND class(output) = max(class(node_inputs))
+
+A13-11: mapped_over(ports) AND NOT all_equal(length(list(p)) for p IN ports)
+        -> executes_nothing AND concluded(contract_violation) AND one_record_without_map_index
+
+A13-12: element(n) = (list(p)[n] for p IN map_over_ports)
 ```
 
 ### Required tests
@@ -263,6 +281,21 @@ A13-10: mapped_over(empty_list) AND other_inputs_fit
     approval and sends nothing. Both runs succeed, with a single succeeded
     record without a map index for the mapped node and the flow output `[]`.
     [witness: verification:kernel_a13_empty_list_from_billing]
+14. A13-12: A function node mapped over two ports receiving `["a","b"]` and
+    `[1,2]` runs two elements, the first with `a` and `1`, the second with `b`
+    and `2`, and its output list keeps that order.
+    [witness: verification:kernel_a13_elements_pair_items_by_index]
+15. A13-11: The same node receiving `["a","b"]` and `[1]` executes no element,
+    writes one `contract_violation` record without `map_index` naming both
+    ports with lengths 2 and 1, and its dependant concludes `upstream_failed`;
+    receiving `[]` and `[]` it concludes succeeded with empty output lists.
+    [witness: verification:kernel_a13_unequal_lists_refuse_node]
+16. A13-2, A26-6: In a flow with a flow node `f` whose inner nodes `a` and `b`
+    are ready together with top-level nodes `e`, `fa` and `g`, the nodes run
+    as `e`, `f/a`, `f/b`, `fa`, `g` — node paths compared node id by node id,
+    a path before a longer one it begins; without flow nodes the order is the
+    `node_id` order of test 1.
+    [witness: verification:kernel_a13_next_node_by_node_path]
 
 ### Consequence
 
@@ -279,8 +312,11 @@ Reuses cabinet-flow decision 18, narrowed by K-09: no timed retries, no reconcil
    `owner_approval`, `service_unreachable` or `outcome_unknown`. No time limit
    ends, fails, approves or retries anything. When a run ends, its waiting points
    are removed; the trace keeps what happened.
-2. Resume, by the owner or an agent, sends again, in (`node_id`, `map_index`)
-   order — an element without `map_index` before index 0 — every element waiting
+2. Resume, by the owner or an agent, sends again, in (node path, element
+   indexes) order — node paths as A26 rule 7 compares them, then the element
+   indexes outermost first, an element without an index at a level before
+   index 0 there; in a flow without flow nodes (`node_id`, `map_index`) —
+   every element waiting
    on `service_unreachable`. Each is reached again by the order of A11 rule 1, so
    its authority is checked as it stands at the resume (A10 rule 1): a `read`
    element asks none (A10 rule 6); for a `draft-write` element, the flow activation under which the run started,
@@ -398,10 +434,12 @@ spool, files only as fixtures beyond a run.
    whose record the store refused writes none: the kernel stops and recovery
    executes it again (K-09, A03 rule 7). A mapped node's trace is
    its elements' records; it has a record of its own, without `map_index`, only
-   when it ran no element: over an empty list (A13 rule 6), or when it was
+   when it ran no element: over an empty list (A13 rule 6), over lists of
+   unequal length (A13 rule 10), or when it was
    skipped or `upstream_failed` before any element. Records of nodes that become
-   non-executable together are written in (`node_id`, `map_index`) order, a
-   record without `map_index` before index 0, as in A14 rule 2. No operation edits
+   non-executable together are written in (node path, element indexes)
+   order, as in A14 rule 2 — (`node_id`, `map_index`) in a flow without flow
+   nodes, a record without `map_index` before index 0. No operation edits
    or deletes one. `succeeded` is written only after the outputs validated.
 2. A record names what executed by identity — the implementation or the binding —
    and its inputs and outputs by `value_id` or spooled-file facts. It holds no

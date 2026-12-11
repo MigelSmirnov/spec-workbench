@@ -99,7 +99,8 @@ def _node(node_id, contract_version_id):
         "kind": "function",
         "contract_version_id": contract_version_id,
         "binding_id": None,
-        "map_over": None,
+        "flow_version_id": None,
+        "map_over": [],
     }
 
 
@@ -837,7 +838,7 @@ def _request_schema(annotation):
     return {
         "type": "object",
         "properties": {name: _request_schema(field.annotation) for name, field in fields.items()},
-        "required": [name for name, field in fields.items() if type(None) not in typing.get_args(field.annotation)],
+        "required": [name for name, field in fields.items() if type(None) not in typing.get_args(field.annotation) and (field.is_required() or typing.get_origin(field.annotation) is typing.Literal)],
         "additionalProperties": False,
     }
 

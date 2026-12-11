@@ -43,6 +43,7 @@ CASE = Path(sys.argv[1]).resolve()
 STR, INT = "str", "int"
 ELEMENT, ATTEMPT, FILE = "ElementKey", "AttemptKey", "SpooledFileKey"
 OPTIONAL_STR = "str | None"
+STR_TUPLE = "tuple[str, ...]"
 
 # model, record_type member, key fields, lookup fields,
 # page (None: list_records never pages the type; else the FilterField members a
@@ -76,7 +77,8 @@ ROWS = [
      [("flow_id", STR), ("flow_version_id", STR)], None, [("flow_id",), ("flow_version_id",)], False),
     ("Run", "run", [("run_id", STR)],
      [("flow_version_id", STR), ("status", "RunStatus")],
-     [("FLOW_VERSION_ID", "flow_version_id"), ("STATUS", "status")], [("status",)], True),
+     [("FLOW_VERSION_ID", "flow_version_id"), ("STATUS", "status")],
+     [("status",), ("flow_version_id",)], True),
     ("NodeExecution", "node_execution", [("attempt", ATTEMPT)],
      [("element", ELEMENT), ("run_id", STR), ("executed_implementation_id", OPTIONAL_STR),
       ("executed_binding_id", OPTIONAL_STR)],
@@ -91,12 +93,30 @@ ROWS = [
      [("element", ELEMENT), ("run_id", STR), ("status", "ApprovalStatus")],
      [("RUN_ID", "run_id"), ("STATUS", "status")], [("element",)], True),
     ("StandingGrant", "grant", [("grant_id", STR)],
-     [("flow_version_id", STR), ("node_id", STR), ("status", "GrantStatus")],
+     [("flow_version_id", STR), ("enclosing_nodes", STR_TUPLE), ("node_id", STR),
+      ("status", "GrantStatus")],
      [("FLOW_VERSION_ID", "flow_version_id"), ("STATUS", "status")], [], True),
     ("EffectAttempt", "effect_attempt", [("attempt", ATTEMPT)],
      [("element", ELEMENT), ("run_id", STR), ("status", "AttemptStatus")],
      [("RUN_ID", "run_id"), ("STATUS", "status")], [("status",), ("element",)], True),
+    # K-18 / K-19: never listed by list_records (State 5, "No other record type
+    # is listed"); read by id or through VersionsOfProcess,
+    # LatestActivationOfProcess and LabelSetsOfKind. A ProcessActivation and a
+    # LabelSet are each one issued record with its own store position, as a
+    # FlowActivation is (M32, M34), so their key is store_position.
+    ("Process", "process", [("process_id", STR)], [], None, [], False),
+    ("ProcessVersion", "process_version", [("process_version_id", STR)],
+     [("process_id", STR)], None, [("process_id",)], False),
+    ("ProcessActivation", "process_activation", [("store_position", INT)],
+     [("process_id", STR), ("process_version_id", STR)], None, [("process_id",)], False),
+    ("LabelSet", "label_set", [("store_position", INT)],
+     [("target_kind", "LabelTargetKind"), ("target_id", STR)], None, [("target_kind",)], False),
 ]
+# Page selectors only the store's own callers use (flows.page_flows and
+# functions.page_slots page a set of ids, decision 62); they are not filters of
+# list_records, so PAGE_FILTERS does not list them (State 5: slots and flows
+# have no filter field).
+INTERNAL_PAGE_SELECTORS = {"Flow": [("FLOW_ID", "flow_id")], "Slot": [("SLOT_ID", "slot_id")]}
 # The one extra read no equality list covers: the active grant of a flow
 # version's node (status is the constant `active`).
 ACTIVE_GRANT_METHOD = "list_active_standing_grant_rows_of_node"
@@ -113,7 +133,8 @@ PAGE_FILTERS = "PAGE_FILTERS"
 LISTABLE = "LISTABLE_RECORD_TYPES"
 PAGE_FILTER_MODEL = "PageFilter"
 LISTING_MODEL = "RecordTypeListing"
-ENUMS = {"BindingStatus", "RunStatus", "ApprovalStatus", "GrantStatus", "AttemptStatus", "RecordType", COUNTER_ENUM}
+ENUMS = {"BindingStatus", "RunStatus", "ApprovalStatus", "GrantStatus", "AttemptStatus", "RecordType",
+         "LabelTargetKind", COUNTER_ENUM}
 JSON_MODELS = {ELEMENT, ATTEMPT, FILE}
 
 OWNED = {
@@ -146,6 +167,10 @@ def column(field: str, annotation: str, *, record_model: str | None = None) -> d
         storage, element = "enum", base
     elif base in JSON_MODELS:
         storage, element = "json_model", base
+    elif base == STR_TUPLE:
+        # A tuple of scalars is json_value (SPEC_STANDARD persistence v3): one
+        # TypeAdapter codec of the field's type; no element model.
+        storage, element = "json_value", None
     else:
         raise SystemExit(f"no storage for {field}: {annotation}")
     return {"column": field, "field": field, "storage": storage, "nullable": nullable,
@@ -211,7 +236,8 @@ def main() -> None:
                 f"Find the {model} row at this store position, or none.")
             add({"method": f"page_{name}_rows", "query": "list_selected", "table": table,
                  "selector": {"enum": FILTER_ENUM, "field_argument": "field", "value_argument": "value",
-                              "cases": [{"member": m, "column": c} for m, c in page]},
+                              "cases": [{"member": m, "column": c}
+                                        for m, c in page + INTERNAL_PAGE_SELECTORS.get(model, [])]},
                  "select": all_columns, "order_by": order},
                 f"field: {FILTER_ENUM} | None, value: str | None", f"tuple[{row}, ...]",
                 f"List the {model} rows in store order, all of them or those whose column for the filter field equals the value.")

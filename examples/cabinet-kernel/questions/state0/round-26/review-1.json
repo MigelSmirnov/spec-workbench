@@ -1,0 +1,684 @@
+{
+ "open_points": [
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "process step flow binding",
+   "kind": "unstated identity",
+   "text": "each step binds one or more flows",
+   "question": "Does a process step bind an immutable flow version or a flow name whose active version is resolved when state is read or the step is run?",
+   "options": [
+    "bind an immutable flow version",
+    "bind a flow name and resolve its current active version",
+    "bind a flow name plus an activation observed at process activation"
+   ],
+   "default_guess": "bind an immutable flow version",
+   "witness": {
+    "initial": "process P is active and step S binds flow F; F version 1 is active",
+    "events": [
+     "a run of F version 1 handles subject X",
+     "the owner activates F version 2",
+     "an agent reads P's state for X"
+    ],
+    "outcomes": [
+     "S still refers to version 1 and is done",
+     "S now refers to version 2 and is not done"
+    ],
+    "observer": "the agent reading process state"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "ports of a multi-flow process step",
+   "kind": "ambiguous binding",
+   "text": "each step binds one or more flows and names the port that carries its subject in and the port that carries it on",
+   "question": "Are the subject input and output ports named separately for every bound flow, or must all flows in the step expose the same named pair?",
+   "options": [
+    "store one port pair per bound flow",
+    "store one common port-name pair for the step",
+    "permit adapters or explicit mappings between different port names"
+   ],
+   "default_guess": "store one input/output port pair per bound flow",
+   "witness": {
+    "initial": "one step binds flow A with subject ports customer_in/customer_out and flow B with subject ports item_in/item_out",
+    "events": [
+     "an agent composes the process"
+    ],
+    "outcomes": [
+     "the process is accepted with separate port pairs",
+     "the process is refused because the flows lack one common pair"
+    ],
+    "observer": "the composing agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "meaning of multiple flows in one process step",
+   "kind": "undefined semantics",
+   "text": "each step binds one or more flows",
+   "question": "When a step binds several flows, are they alternatives, all required executions, an ordered sequence, or independent ways to complete the step?",
+   "options": [
+    "any one successful bound flow completes the step",
+    "all bound flows must complete, in any order",
+    "all bound flows must complete in declared order",
+    "the flows are alternatives shown as next choices"
+   ],
+   "default_guess": "the flows are alternatives and any one qualifying run completes the step",
+   "witness": {
+    "initial": "step S binds flows A and B for subject X",
+    "events": [
+     "A succeeds for X",
+     "process state is read before B has run"
+    ],
+    "outcomes": [
+     "S is done because A is one valid alternative",
+     "S is not done because B must also run"
+    ],
+    "observer": "the state reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "process graph dependency semantics",
+   "kind": "undefined graph",
+   "text": "A process is a versioned, acyclic graph of steps",
+   "question": "What constitutes an edge between steps, and at branches and joins which predecessor steps must be done before a successor can run?",
+   "options": [
+    "explicit edges with all predecessors required at a join",
+    "explicit edges with any predecessor sufficient",
+    "subject-output port declarations implicitly create edges",
+    "each edge declares its own all/any join rule"
+   ],
+   "default_guess": "use explicit edges and require all immediate predecessors at a join",
+   "witness": {
+    "initial": "steps A and B both precede C for subject X",
+    "events": [
+     "A completes for X",
+     "B has not completed",
+     "the state of X is read"
+    ],
+    "outcomes": [
+     "C is listed as able to run next",
+     "C waits for B"
+    ],
+    "observer": "the state reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "process composition validation",
+   "kind": "incomplete failure contract",
+   "text": "a step bound to an unknown flow, or a graph with a cycle, is refused",
+   "question": "What happens when a named subject port is absent, is a file port, has incompatible schemas or cardinality across adjacent steps, or otherwise cannot carry the subject?",
+   "options": [
+    "composition refuses every invalid subject-port binding with a reason",
+    "composition accepts it and state reading later reports it as blocked",
+    "only port existence is checked; schema and cardinality are ignored"
+   ],
+   "default_guess": "refuse composition after validating port existence, value kind, schema and cardinality",
+   "witness": {
+    "initial": "flow A's subject output is a customer value and successor flow B's named input requires an invoice value",
+    "events": [
+     "an agent composes a process connecting A to B"
+    ],
+    "outcomes": [
+     "composition is refused",
+     "the process version is stored and later cannot advance deterministically"
+    ],
+    "observer": "the composing agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "subject value matching",
+   "kind": "undefined equality",
+   "text": "It confirms that values match",
+   "question": "By what rule do two stored subject values match: record identity, value digest, deep value equality, or some combination including schema and disclosure class?",
+   "options": [
+    "the same stored-value identity only",
+    "equal canonical value digests plus schema and class",
+    "deep value equality regardless of stored identity",
+    "caller-selected matching rule"
+   ],
+   "default_guess": "match canonical value digest together with schema and disclosure class",
+   "witness": {
+    "initial": "two runs store independently created but byte-for-byte equal customer values",
+    "events": [
+     "the first run is a predecessor step and the second is a successor step",
+     "process state is read for that customer value"
+    ],
+    "outcomes": [
+     "the values match and both steps form progress",
+     "the values do not match because their stored identities differ"
+    ],
+    "observer": "the state reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "process subject addressing",
+   "kind": "unnamed input model",
+   "text": "read a process's state for a subject",
+   "question": "How does the caller identify the stored subject, especially when an agent has received only a digest and class for personal data?",
+   "options": [
+    "pass an opaque stored-value identifier",
+    "pass the value digest and class",
+    "pass the value itself, with agents barred from personal-data queries",
+    "pass a run, node and port reference"
+   ],
+   "default_guess": "use an opaque stored-value identifier that is safe for agents to retain",
+   "witness": {
+    "initial": "a run stored a personal-data subject and the agent received only its digest and class",
+    "events": [
+     "the agent asks for the subject's process state"
+    ],
+    "outcomes": [
+     "the digest or an opaque reference is sufficient to identify it",
+     "the action requires the undisclosed value and cannot be called by the agent"
+    ],
+    "observer": "the agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "runs that complete a process step",
+   "kind": "undefined qualification",
+   "text": "gets the steps done with the runs that did them",
+   "question": "Which run outcomes count as doing a step: only succeeded runs, any run that produced the subject output, or also failed, refused or cancelled runs with a completed relevant node?",
+   "options": [
+    "only a succeeded flow run counts",
+    "a run counts if the designated subject-output node succeeded",
+    "any terminal run with a matching stored output counts",
+    "status rules are declared per step"
+   ],
+   "default_guess": "count a run when its designated subject output was successfully produced and validated, even if an independent branch later failed",
+   "witness": {
+    "initial": "a flow produces the designated subject output and then an independent node fails",
+    "events": [
+     "the run ends failed",
+     "process state is read for the output subject"
+    ],
+    "outcomes": [
+     "the step is done because its subject output succeeded",
+     "the step is not done because the overall run failed"
+    ],
+    "observer": "the state reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "run ordering for process inference",
+   "kind": "undefined ordering",
+   "text": "in which order runs happened",
+   "question": "Which recorded event orders runs, and how are concurrent or tied runs handled?",
+   "options": [
+    "order by run creation transaction",
+    "order by terminal transaction",
+    "order by the relevant subject input/output trace records",
+    "tied runs are unordered and cannot establish progression"
+   ],
+   "default_guess": "order by the store transaction that records the relevant subject output, with ties treated as unordered",
+   "witness": {
+    "initial": "runs A and B for the same subject overlap; B starts after A starts but finishes before A",
+    "events": [
+     "A is proposed as the predecessor and B as the successor",
+     "process state is read"
+    ],
+    "outcomes": [
+     "A precedes B by start order",
+     "B precedes A by completion or relevant-output order"
+    ],
+    "observer": "the state reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "temporal scope of process inference",
+   "kind": "undefined history scope",
+   "text": "The answer comes from the kernel's records of runs alone",
+   "question": "Do runs from before process composition or activation count, and does activating a new process version reinterpret all retained historical runs?",
+   "options": [
+    "all retained runs count under the currently active version",
+    "only runs after that version's activation count",
+    "runs after process creation count across later versions",
+    "activation records a fixed history cutoff"
+   ],
+   "default_guess": "all retained runs count under the currently active process version",
+   "witness": {
+    "initial": "flow runs for subject X exist before process P is composed",
+    "events": [
+     "P is composed and activated",
+     "P's state for X is read"
+    ],
+    "outcomes": [
+     "the historical runs mark steps done",
+     "no step is done because the runs predate activation"
+    ],
+    "observer": "the state reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "process state categories",
+   "kind": "incomplete derivation",
+   "text": "the steps that can run next with their flows and highest effect classes, and where the subject waits and why",
+   "question": "What exact rules distinguish done, can-run-next and waiting, and what are the complete waiting reasons for inactive flows, missing predecessors, failed runs, pending runs, approvals and unknown outcomes?",
+   "options": [
+    "define a closed state and reason vocabulary with precedence",
+    "return every applicable state and reason",
+    "return implementation-defined explanatory text"
+   ],
+   "default_guess": "define closed status and reason enums and a deterministic precedence rule",
+   "witness": {
+    "initial": "a next step's flow has no active version and a prior matching run is pending on an unknown outcome",
+    "events": [
+     "the process state is read"
+    ],
+    "outcomes": [
+     "the subject waits on the predecessor's unknown outcome",
+     "the subject waits because the next flow is inactive"
+    ],
+    "observer": "the state reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "process activation idempotence and replacement",
+   "kind": "unspecified transition",
+   "text": "active process version",
+   "question": "What is returned when the requested version is already active, and does activating another version atomically replace the prior active version while retaining its historical activation?",
+   "options": [
+    "return the existing activation when already active and atomically replace on a new version",
+    "create a new activation record on every request",
+    "refuse an already-active version",
+    "allow several active versions"
+   ],
+   "default_guess": "one active version per process; repeat activation returns it and a new activation atomically replaces it",
+   "witness": {
+    "initial": "process P version 1 is active",
+    "events": [
+     "the owner activates version 2",
+     "an agent reads P's state"
+    ],
+    "outcomes": [
+     "only version 2 determines the answer",
+     "both versions remain active and the queried version is ambiguous"
+    ],
+    "observer": "the agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "label mutation",
+   "kind": "undefined action semantics",
+   "text": "label a flow or a function slot",
+   "question": "Does the action add one label, replace the complete label set, toggle a label, or support explicit add and remove operations?",
+   "options": [
+    "replace the complete label set",
+    "add one label only",
+    "explicitly add or remove one label",
+    "toggle the supplied label"
+   ],
+   "default_guess": "accept a complete replacement set in one atomic action",
+   "witness": {
+    "initial": "flow F carries label billing",
+    "events": [
+     "an owner labels F with urgent"
+    ],
+    "outcomes": [
+     "F carries billing and urgent",
+     "F carries only urgent"
+    ],
+    "observer": "the owner"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "filtering by labels",
+   "kind": "undefined query semantics",
+   "text": "Listing flows or slots filters by a label",
+   "question": "Can a listing request contain several labels, and if so are they combined with AND or OR; when no label is supplied, are all objects listed?",
+   "options": [
+    "exactly one label per request",
+    "several labels with AND semantics",
+    "several labels with OR semantics",
+    "a declared query expression"
+   ],
+   "default_guess": "allow zero or more labels, list all for zero and require all supplied labels otherwise",
+   "witness": {
+    "initial": "flow A has labels x and y; flow B has only x",
+    "events": [
+     "a caller lists flows using labels x and y"
+    ],
+    "outcomes": [
+     "only A is returned",
+     "A and B are returned"
+    ],
+    "observer": "the caller"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "listing operation for labels",
+   "kind": "missing promise",
+   "text": "Listing flows or slots filters by a label",
+   "question": "Which fixed MCP operation performs this listing, who may call it, what typed output does it return, and what are its refusal conditions?",
+   "options": [
+    "the existing inspect operation gains typed list-and-filter inputs",
+    "add a distinct list operation",
+    "the label operation also lists"
+   ],
+   "default_guess": "extend inspect with typed flow/slot listing and label filters available to owner and agents",
+   "witness": {
+    "initial": "several flows carry the label invoicing",
+    "events": [
+     "an agent wants to find them through the fixed MCP surface"
+    ],
+    "outcomes": [
+     "inspect accepts a label filter and returns them",
+     "no exposed operation corresponds to the promised listing"
+    ],
+    "observer": "the agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "purpose shown in label listings",
+   "kind": "unnamed stored fact",
+   "text": "shows each with its purpose",
+   "question": "Where is a flow or function slot's purpose declared, versioned, validated and changed?",
+   "options": [
+    "purpose is immutable metadata supplied when the object name is first created",
+    "purpose belongs to each version",
+    "purpose is mutable object-level metadata",
+    "derive purpose from labels or names"
+   ],
+   "default_guess": "store immutable object-level purpose when the flow or slot is first created",
+   "witness": {
+    "initial": "a new flow is composed without any purpose field defined by the text",
+    "events": [
+     "the flow is listed by label"
+    ],
+    "outcomes": [
+     "the listing returns a stored authored purpose",
+     "the listing invents, omits or derives a purpose"
+    ],
+    "observer": "the listing caller"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "version-dependent fields in flow listings",
+   "kind": "ambiguous projection",
+   "text": "its active version or that none is active, its ports' names and cardinalities without value schemas, and for a flow its highest effect class",
+   "question": "From which flow version are ports and highest effect class taken when no version is active, and are they always taken from the active version when one exists?",
+   "options": [
+    "take them from the active version and omit them when none is active",
+    "take them from the newest version when none is active",
+    "return fields for every version",
+    "store ports and effect class at flow level"
+   ],
+   "default_guess": "use the active version and return no ports or effect class when none is active",
+   "witness": {
+    "initial": "flow F has inactive versions with different ports and no active version",
+    "events": [
+     "F is listed by label"
+    ],
+    "outcomes": [
+     "no version-specific port or effect information is returned",
+     "one implementation chooses the newest version's fields"
+    ],
+    "observer": "the listing caller"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "active version of a function slot",
+   "kind": "undefined model",
+   "text": "its active version or that none is active",
+   "question": "For a function slot, does active version mean a contract version, the admitted implementation activated for a contract version, or a collection of activations when several contract versions have active implementations?",
+   "options": [
+    "one slot-wide active contract and implementation",
+    "one activation per contract version, returned as a collection",
+    "the newest activated implementation only",
+    "active version means the current contract version regardless of implementation"
+   ],
+   "default_guess": "return every contract version that currently has an activated implementation",
+   "witness": {
+    "initial": "slot S has admitted active implementations for contract versions 1 and 2",
+    "events": [
+     "S is listed by label"
+    ],
+    "outcomes": [
+     "both activations are shown",
+     "only one implementation-defined active version is shown"
+    ],
+    "observer": "the listing caller"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "map input type checking",
+   "kind": "missing failure rule",
+   "text": "A map may run one node over several list inputs together, element by element",
+   "question": "Does proof require every mapped input schema to be a list, and if a runtime value is not a list, is composition refused, the run failed, or the map treated as a single element?",
+   "options": [
+    "proof refuses every definitely non-list input schema",
+    "only runtime checks list values",
+    "non-list values are treated as singleton lists"
+   ],
+   "default_guess": "proof refuses non-list schemas and runtime validates that every value is a list",
+   "witness": {
+    "initial": "a map connects one scalar input and one list input",
+    "events": [
+     "the flow is composed and proved"
+    ],
+    "outcomes": [
+     "proof refuses the scalar input",
+     "proof succeeds and failure is deferred until the run"
+    ],
+    "observer": "the composing agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "unequal mapped-list preflight",
+   "kind": "effect timing ambiguity",
+   "text": "Lists of unequal length are refused when the run reaches the map",
+   "question": "Are all list lengths checked before any mapped element executes, so an effectful mapped node cannot perform a prefix of effects before refusal?",
+   "options": [
+    "preflight every length before executing any element",
+    "execute elements incrementally and refuse when one list ends",
+    "unequal lengths are allowed with truncation or padding"
+   ],
+   "default_guess": "preflight all lengths and fail the map before executing any element",
+   "witness": {
+    "initial": "an effectful node is mapped over lists of lengths two and one",
+    "events": [
+     "the run reaches the map"
+    ],
+    "outcomes": [
+     "the map fails before any effect request or send",
+     "the first pair executes and the run then fails"
+    ],
+    "observer": "the owner and the external service"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "recursive composed-flow references",
+   "kind": "missing cycle rule",
+   "text": "A node of a flow may name a version of another flow",
+   "question": "Must proof reject direct and indirect cycles among flow-version references even when every individual flow graph is locally acyclic?",
+   "options": [
+    "reject every cycle in the transitive composition graph",
+    "permit recursion with a depth bound",
+    "permit a reference only to an earlier-created version"
+   ],
+   "default_guess": "reject every direct or indirect composition cycle",
+   "witness": {
+    "initial": "flow version A contains B and flow version B contains A",
+    "events": [
+     "the parent flow is proved"
+    ],
+    "outcomes": [
+     "proof refuses a recursive composition cycle",
+     "proof attempts unbounded expansion or relies on an implementation depth limit"
+    ],
+    "observer": "the composing agent"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "eligibility of an unproven nested flow version",
+   "kind": "conflicting implication",
+   "text": "the named version need not be active",
+   "question": "May a parent name and run a stored child version whose own proof result is unproven, provided expansion of the parent now proves, or must the child already have a proven verdict?",
+   "options": [
+    "the parent independently proves the expansion and may use any stored child version",
+    "the child must already be proven but need not be active",
+    "an unproven child is always refused by the rule that an unproven version cannot be run"
+   ],
+   "default_guess": "require the child version to be proven, then recheck it as part of the parent proof",
+   "witness": {
+    "initial": "child version C is stored with an unproven result; a parent version names C",
+    "events": [
+     "conditions that caused C's earlier proof failure are no longer present",
+     "the parent is proved and run"
+    ],
+    "outcomes": [
+     "the parent re-proves the expansion and runs it",
+     "the parent is refused because C's recorded result is unproven"
+    ],
+    "observer": "the parent-flow runner"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "identity of nested node instances",
+   "kind": "undefined addressing",
+   "text": "the parent's proof, effect classes, approvals and trace cover every node inside",
+   "question": "How are internal nodes identified when the same child version is embedded more than once or nested at several depths?",
+   "options": [
+    "qualify every internal node by its full composition-instance path",
+    "reuse the child version's node identity across all embeddings",
+    "assign opaque flattened node identities when the parent version is composed"
+   ],
+   "default_guess": "use the full immutable instance path from the parent node to the internal node",
+   "witness": {
+    "initial": "parent P embeds child C twice; C contains effect node E",
+    "events": [
+     "both embeddings reach E with different inputs"
+    ],
+    "outcomes": [
+     "the two attempts have distinct path-qualified node identities",
+     "both attempts appear under the same child node identity"
+    ],
+    "observer": "the owner approving effects and the trace reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "standing approvals for nested effects",
+   "kind": "undefined authorization target",
+   "text": "the parent's proof, effect classes, approvals and trace cover every node inside",
+   "question": "Is a standing grant made for each path-qualified internal node instance, for the enclosing composite node, or for the child version's node across every embedding?",
+   "options": [
+    "grant each internal instance path separately",
+    "grant the enclosing composite node and cover all internal effects",
+    "grant the child node identity across all embeddings in the parent"
+   ],
+   "default_guess": "grant each path-qualified internal effect node separately",
+   "witness": {
+    "initial": "parent P embeds child C twice and C contains effect node E",
+    "events": [
+     "the owner grants the first embedding's E",
+     "a run reaches E in the second embedding"
+    ],
+    "outcomes": [
+     "the second embedding asks for approval",
+     "the child-level grant silently covers the second embedding"
+    ],
+    "observer": "the owner"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "trace representation of composed flows",
+   "kind": "undefined observable shape",
+   "text": "the parent's proof, effect classes, approvals and trace cover every node inside",
+   "question": "Does the trace contain only records for executing internal function and operation nodes, or also structural records for each composite-flow node, and how is nesting represented?",
+   "options": [
+    "only executable internal nodes, each with a composition path",
+    "a structural record for the composite node plus internal execution records",
+    "a flattened trace with newly assigned parent-local node identifiers"
+   ],
+   "default_guess": "record only executable nodes and attach their full composition paths",
+   "witness": {
+    "initial": "parent P contains one child-flow node whose graph executes two function nodes",
+    "events": [
+     "P runs successfully",
+     "the trace is read"
+    ],
+    "outcomes": [
+     "the trace has two execution records with nested paths",
+     "the trace also has a third record for the composite node"
+    ],
+    "observer": "the trace reader"
+   }
+  },
+  {
+   "unit": "00_product.md:Decisions",
+   "subject": "nested proof failure location",
+   "kind": "ambiguous output",
+   "text": "the parent as if the named version's graph stood in that node's place",
+   "question": "When proof fails inside a nested flow, does the promised first failing edge or node identify the internal path, only the enclosing composite node, or both?",
+   "options": [
+    "return the complete nested instance path and internal edge or node",
+    "return only the enclosing composite node",
+    "return both enclosing and internal identities"
+   ],
+   "default_guess": "return both the enclosing path and the exact internal edge or node",
+   "witness": {
+    "initial": "a parent embeds a child whose internal edge has incompatible schemas",
+    "events": [
+     "the parent is composed and proved"
+    ],
+    "outcomes": [
+     "the failure identifies the exact nested edge",
+     "the failure identifies only the parent composite node"
+    ],
+    "observer": "the composing agent"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"process discovery\",\"kind\":\"missing action\",\"text\":\"inspect functions, flows, runs, bindings, approvals, standing grants and effect attempts\",\"question\":\"How does an owner or a later agent discover existing processes and their versions so that one can be activated or queried?\",\"options\":[\"extend inspect to list processes, versions and active version\",\"add a separate process-list/read action\",\"require callers to retain process identities returned by composition\"],\"default_guess\":\"extend inspect to list processes, their versions and active version\",\"witness\":{\"initial\":\"an earlier agent composed a process and retained no external state\",\"events\":[\"a second agent with the same access tries to continue the work\",\"the second agent inspects the kernel\"],\"outcomes\":[\"the process and its versions are returned\",\"no operation can reveal that the process exists\"],\"observer\":\"the second agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"process step flow binding\",\"kind\":\"unstated identity\",\"text\":\"each step binds one or more flows\",\"question\":\"Does a process step bind an immutable flow version or a flow name whose active version is resolved when state is read or the step is run?\",\"options\":[\"bind an immutable flow version\",\"bind a flow name and resolve its current active version\",\"bind a flow name plus an activation observed at process activation\"],\"default_guess\":\"bind an immutable flow version\",\"witness\":{\"initial\":\"process P is active and step S binds flow F; F version 1 is active\",\"events\":[\"a run of F version 1 handles subject X\",\"the owner activates F version 2\",\"an agent reads P's state for X\"],\"outcomes\":[\"S still refers to version 1 and is done\",\"S now refers to version 2 and is not done\"],\"observer\":\"the agent reading process state\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"ports of a multi-flow process step\",\"kind\":\"ambiguous binding\",\"text\":\"each step binds one or more flows and names the port that carries its subject in and the port that carries it on\",\"question\":\"Are the subject input and output ports named separately for every bound flow, or must all flows in the step expose the same named pair?\",\"options\":[\"store one port pair per bound flow\",\"store one common port-name pair for the step\",\"permit adapters or explicit mappings between different port names\"],\"default_guess\":\"store one input/output port pair per bound flow\",\"witness\":{\"initial\":\"one step binds flow A with subject ports customer_in/customer_out and flow B with subject ports item_in/item_out\",\"events\":[\"an agent composes the process\"],\"outcomes\":[\"the process is accepted with separate port pairs\",\"the process is refused because the flows lack one common pair\"],\"observer\":\"the composing agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"meaning of multiple flows in one process step\",\"kind\":\"undefined semantics\",\"text\":\"each step binds one or more flows\",\"question\":\"When a step binds several flows, are they alternatives, all required executions, an ordered sequence, or independent ways to complete the step?\",\"options\":[\"any one successful bound flow completes the step\",\"all bound flows must complete, in any order\",\"all bound flows must complete in declared order\",\"the flows are alternatives shown as next choices\"],\"default_guess\":\"the flows are alternatives and any one qualifying run completes the step\",\"witness\":{\"initial\":\"step S binds flows A and B for subject X\",\"events\":[\"A succeeds for X\",\"process state is read before B has run\"],\"outcomes\":[\"S is done because A is one valid alternative\",\"S is not done because B must also run\"],\"observer\":\"the state reader\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"process graph dependency semantics\",\"kind\":\"undefined graph\",\"text\":\"A process is a versioned, acyclic graph of steps\",\"question\":\"What constitutes an edge between steps, and at branches and joins which predecessor steps must be done before a successor can run?\",\"options\":[\"explicit edges with all predecessors required at a join\",\"explicit edges with any predecessor sufficient\",\"subject-output port declarations implicitly create edges\",\"each edge declares its own all/any join rule\"],\"default_guess\":\"use explicit edges and require all immediate predecessors at a join\",\"witness\":{\"initial\":\"steps A and B both precede C for subject X\",\"events\":[\"A completes for X\",\"B has not completed\",\"the state of X is read\"],\"outcomes\":[\"C is listed as able to run next\",\"C waits for B\"],\"observer\":\"the state reader\"}},{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"process composition validation\",\"kind\":\"incomplete failure contract\",\"text\":\"a step bound to an unknown flow, or a graph with a cycle, is refused\",\"question\":\"What happens when a named subject port is absent, is a file port, has incompatible schemas or cardinality across adjacent steps, or otherwise cannot carry the subject?\",\"options\":[\"composition refuses every invalid subject-port binding with a reason\",\"composition accepts it and state reading later reports it as blocked\",\"only port existence is checked; schema and cardinality are ignored\"],\"default_guess\":\"refuse composition after validating port existence, value kind, schema and cardinality\",\"witness\":{\"initial\":\"flow A's subject output is a customer value and successor flow B's named input requires an invoice value\",\"events\":[\"an agent composes a process connecting A to B\"],\"outcomes\":[\"composition is refused\",\"the process version is stored and later cannot advance deterministically\"],\"observer\":\"the composing agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"subject value matching\",\"kind\":\"undefined equality\",\"text\":\"It confirms that values match\",\"question\":\"By what rule do two stored subject values match: record identity, value digest, deep value equality, or some combination including schema and disclosure class?\",\"options\":[\"the same stored-value identity only\",\"equal canonical value digests plus schema and class\",\"deep value equality regardless of stored identity\",\"caller-selected matching rule\"],\"default_guess\":\"match canonical value digest together with schema and disclosure class\",\"witness\":{\"initial\":\"two runs store independently created but byte-for-byte equal customer values\",\"events\":[\"the first run is a predecessor step and the second is a successor step\",\"process state is read for that customer value\"],\"outcomes\":[\"the values match and both steps form progress\",\"the values do not match because their stored identities differ\"],\"observer\":\"the state reader\"}},{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"process subject addressing\",\"kind\":\"unnamed input model\",\"text\":\"read a process's state for a subject\",\"question\":\"How does the caller identify the stored subject, especially when an agent has received only a digest and class for personal data?\",\"options\":[\"pass an opaque stored-value identifier\",\"pass the value digest and class\",\"pass the value itself, with agents barred from personal-data queries\",\"pass a run, node and port reference\"],\"default_guess\":\"use an opaque stored-value identifier that is safe for agents to retain\",\"witness\":{\"initial\":\"a run stored a personal-data subject and the agent received only its digest and class\",\"events\":[\"the agent asks for the subject's process state\"],\"outcomes\":[\"the digest or an opaque reference is sufficient to identify it\",\"the action requires the undisclosed value and cannot be called by the agent\"],\"observer\":\"the agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"runs that complete a process step\",\"kind\":\"undefined qualification\",\"text\":\"gets the steps done with the runs that did them\",\"question\":\"Which run outcomes count as doing a step: only succeeded runs, any run that produced the subject output, or also failed, refused or cancelled runs with a completed relevant node?\",\"options\":[\"only a succeeded flow run counts\",\"a run counts if the designated subject-output node succeeded\",\"any terminal run with a matching stored output counts\",\"status rules are declared per step\"],\"default_guess\":\"count a run when its designated subject output was successfully produced and validated, even if an independent branch later failed\",\"witness\":{\"initial\":\"a flow produces the designated subject output and then an independent node fails\",\"events\":[\"the run ends failed\",\"process state is read for the output subject\"],\"outcomes\":[\"the step is done because its subject output succeeded\",\"the step is not done because the overall run failed\"],\"observer\":\"the state reader\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"run ordering for process inference\",\"kind\":\"undefined ordering\",\"text\":\"in which order runs happened\",\"question\":\"Which recorded event orders runs, and how are concurrent or tied runs handled?\",\"options\":[\"order by run creation transaction\",\"order by terminal transaction\",\"order by the relevant subject input/output trace records\",\"tied runs are unordered and cannot establish progression\"],\"default_guess\":\"order by the store transaction that records the relevant subject output, with ties treated as unordered\",\"witness\":{\"initial\":\"runs A and B for the same subject overlap; B starts after A starts but finishes before A\",\"events\":[\"A is proposed as the predecessor and B as the successor\",\"process state is read\"],\"outcomes\":[\"A precedes B by start order\",\"B precedes A by completion or relevant-output order\"],\"observer\":\"the state reader\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"temporal scope of process inference\",\"kind\":\"undefined history scope\",\"text\":\"The answer comes from the kernel's records of runs alone\",\"question\":\"Do runs from before process composition or activation count, and does activating a new process version reinterpret all retained historical runs?\",\"options\":[\"all retained runs count under the currently active version\",\"only runs after that version's activation count\",\"runs after process creation count across later versions\",\"activation records a fixed history cutoff\"],\"default_guess\":\"all retained runs count under the currently active process version\",\"witness\":{\"initial\":\"flow runs for subject X exist before process P is composed\",\"events\":[\"P is composed and activated\",\"P's state for X is read\"],\"outcomes\":[\"the historical runs mark steps done\",\"no step is done because the runs predate activation\"],\"observer\":\"the state reader\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"process state categories\",\"kind\":\"incomplete derivation\",\"text\":\"the steps that can run next with their flows and highest effect classes, and where the subject waits and why\",\"question\":\"What exact rules distinguish done, can-run-next and waiting, and what are the complete waiting reasons for inactive flows, missing predecessors, failed runs, pending runs, approvals and unknown outcomes?\",\"options\":[\"define a closed state and reason vocabulary with precedence\",\"return every applicable state and reason\",\"return implementation-defined explanatory text\"],\"default_guess\":\"define closed status and reason enums and a deterministic precedence rule\",\"witness\":{\"initial\":\"a next step's flow has no active version and a prior matching run is pending on an unknown outcome\",\"events\":[\"the process state is read\"],\"outcomes\":[\"the subject waits on the predecessor's unknown outcome\",\"the subject waits because the next flow is inactive\"],\"observer\":\"the state reader\"}},{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"process activation idempotence and replacement\",\"kind\":\"unspecified transition\",\"text\":\"active process version\",\"question\":\"What is returned when the requested version is already active, and does activating another version atomically replace the prior active version while retaining its historical activation?\",\"options\":[\"return the existing activation when already active and atomically replace on a new version\",\"create a new activation record on every request\",\"refuse an already-active version\",\"allow several active versions\"],\"default_guess\":\"one active version per process; repeat activation returns it and a new activation atomically replaces it\",\"witness\":{\"initial\":\"process P version 1 is active\",\"events\":[\"the owner activates version 2\",\"an agent reads P's state\"],\"outcomes\":[\"only version 2 determines the answer\",\"both versions remain active and the queried version is ambiguous\"],\"observer\":\"the agent\"}},{\"unit\":\"00_product.md:Primary actions\",\"subject\":\"label mutation\",\"kind\":\"undefined action semantics\",\"text\":\"label a flow or a function slot\",\"question\":\"Does the action add one label, replace the complete label set, toggle a label, or support explicit add and remove operations?\",\"options\":[\"replace the complete label set\",\"add one label only\",\"explicitly add or remove one label\",\"toggle the supplied label\"],\"default_guess\":\"accept a complete replacement set in one atomic action\",\"witness\":{\"initial\":\"flow F carries label billing\",\"events\":[\"an owner labels F with urgent\"],\"outcomes\":[\"F carries billing and urgent\",\"F carries only urgent\"],\"observer\":\"the owner\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"filtering by labels\",\"kind\":\"undefined query semantics\",\"text\":\"Listing flows or slots filters by a label\",\"question\":\"Can a listing request contain several labels, and if so are they combined with AND or OR; when no label is supplied, are all objects listed?\",\"options\":[\"exactly one label per request\",\"several labels with AND semantics\",\"several labels with OR semantics\",\"a declared query expression\"],\"default_guess\":\"allow zero or more labels, list all for zero and require all supplied labels otherwise\",\"witness\":{\"initial\":\"flow A has labels x and y; flow B has only x\",\"events\":[\"a caller lists flows using labels x and y\"],\"outcomes\":[\"only A is returned\",\"A and B are returned\"],\"observer\":\"the caller\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"listing operation for labels\",\"kind\":\"missing promise\",\"text\":\"Listing flows or slots filters by a label\",\"question\":\"Which fixed MCP operation performs this listing, who may call it, what typed output does it return, and what are its refusal conditions?\",\"options\":[\"the existing inspect operation gains typed list-and-filter inputs\",\"add a distinct list operation\",\"the label operation also lists\"],\"default_guess\":\"extend inspect with typed flow/slot listing and label filters available to owner and agents\",\"witness\":{\"initial\":\"several flows carry the label invoicing\",\"events\":[\"an agent wants to find them through the fixed MCP surface\"],\"outcomes\":[\"inspect accepts a label filter and returns them\",\"no exposed operation corresponds to the promised listing\"],\"observer\":\"the agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"purpose shown in label listings\",\"kind\":\"unnamed stored fact\",\"text\":\"shows each with its purpose\",\"question\":\"Where is a flow or function slot's purpose declared, versioned, validated and changed?\",\"options\":[\"purpose is immutable metadata supplied when the object name is first created\",\"purpose belongs to each version\",\"purpose is mutable object-level metadata\",\"derive purpose from labels or names\"],\"default_guess\":\"store immutable object-level purpose when the flow or slot is first created\",\"witness\":{\"initial\":\"a new flow is composed without any purpose field defined by the text\",\"events\":[\"the flow is listed by label\"],\"outcomes\":[\"the listing returns a stored authored purpose\",\"the listing invents, omits or derives a purpose\"],\"observer\":\"the listing caller\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"version-dependent fields in flow listings\",\"kind\":\"ambiguous projection\",\"text\":\"its active version or that none is active, its ports' names and cardinalities without value schemas, and for a flow its highest effect class\",\"question\":\"From which flow version are ports and highest effect class taken when no version is active, and are they always taken from the active version when one exists?\",\"options\":[\"take them from the active version and omit them when none is active\",\"take them from the newest version when none is active\",\"return fields for every version\",\"store ports and effect class at flow level\"],\"default_guess\":\"use the active version and return no ports or effect class when none is active\",\"witness\":{\"initial\":\"flow F has inactive versions with different ports and no active version\",\"events\":[\"F is listed by label\"],\"outcomes\":[\"no version-specific port or effect information is returned\",\"one implementation chooses the newest version's fields\"],\"observer\":\"the listing caller\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"active version of a function slot\",\"kind\":\"undefined model\",\"text\":\"its active version or that none is active\",\"question\":\"For a function slot, does active version mean a contract version, the admitted implementation activated for a contract version, or a collection of activations when several contract versions have active implementations?\",\"options\":[\"one slot-wide active contract and implementation\",\"one activation per contract version, returned as a collection\",\"the newest activated implementation only\",\"active version means the current contract version regardless of implementation\"],\"default_guess\":\"return every contract version that currently has an activated implementation\",\"witness\":{\"initial\":\"slot S has admitted active implementations for contract versions 1 and 2\",\"events\":[\"S is listed by label\"],\"outcomes\":[\"both activations are shown\",\"only one implementation-defined active version is shown\"],\"observer\":\"the listing caller\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"map input type checking\",\"kind\":\"missing failure rule\",\"text\":\"A map may run one node over several list inputs together, element by element\",\"question\":\"Does proof require every mapped input schema to be a list, and if a runtime value is not a list, is composition refused, the run failed, or the map treated as a single element?\",\"options\":[\"proof refuses every definitely non-list input schema\",\"only runtime checks list values\",\"non-list values are treated as singleton lists\"],\"default_guess\":\"proof refuses non-list schemas and runtime validates that every value is a list\",\"witness\":{\"initial\":\"a map connects one scalar input and one list input\",\"events\":[\"the flow is composed and proved\"],\"outcomes\":[\"proof refuses the scalar input\",\"proof succeeds and failure is deferred until the run\"],\"observer\":\"the composing agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"unequal mapped-list preflight\",\"kind\":\"effect timing ambiguity\",\"text\":\"Lists of unequal length are refused when the run reaches the map\",\"question\":\"Are all list lengths checked before any mapped element executes, so an effectful mapped node cannot perform a prefix of effects before refusal?\",\"options\":[\"preflight every length before executing any element\",\"execute elements incrementally and refuse when one list ends\",\"unequal lengths are allowed with truncation or padding\"],\"default_guess\":\"preflight all lengths and fail the map before executing any element\",\"witness\":{\"initial\":\"an effectful node is mapped over lists of lengths two and one\",\"events\":[\"the run reaches the map\"],\"outcomes\":[\"the map fails before any effect request or send\",\"the first pair executes and the run then fails\"],\"observer\":\"the owner and the external service\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"recursive composed-flow references\",\"kind\":\"missing cycle rule\",\"text\":\"A node of a flow may name a version of another flow\",\"question\":\"Must proof reject direct and indirect cycles among flow-version references even when every individual flow graph is locally acyclic?\",\"options\":[\"reject every cycle in the transitive composition graph\",\"permit recursion with a depth bound\",\"permit a reference only to an earlier-created version\"],\"default_guess\":\"reject every direct or indirect composition cycle\",\"witness\":{\"initial\":\"flow version A contains B and flow version B contains A\",\"events\":[\"the parent flow is proved\"],\"outcomes\":[\"proof refuses a recursive composition cycle\",\"proof attempts unbounded expansion or relies on an implementation depth limit\"],\"observer\":\"the composing agent\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"eligibility of an unproven nested flow version\",\"kind\":\"conflicting implication\",\"text\":\"the named version need not be active\",\"question\":\"May a parent name and run a stored child version whose own proof result is unproven, provided expansion of the parent now proves, or must the child already have a proven verdict?\",\"options\":[\"the parent independently proves the expansion and may use any stored child version\",\"the child must already be proven but need not be active\",\"an unproven child is always refused by the rule that an unproven version cannot be run\"],\"default_guess\":\"require the child version to be proven, then recheck it as part of the parent proof\",\"witness\":{\"initial\":\"child version C is stored with an unproven result; a parent version names C\",\"events\":[\"conditions that caused C's earlier proof failure are no longer present\",\"the parent is proved and run\"],\"outcomes\":[\"the parent re-proves the expansion and runs it\",\"the parent is refused because C's recorded result is unproven\"],\"observer\":\"the parent-flow runner\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"identity of nested node instances\",\"kind\":\"undefined addressing\",\"text\":\"the parent's proof, effect classes, approvals and trace cover every node inside\",\"question\":\"How are internal nodes identified when the same child version is embedded more than once or nested at several depths?\",\"options\":[\"qualify every internal node by its full composition-instance path\",\"reuse the child version's node identity across all embeddings\",\"assign opaque flattened node identities when the parent version is composed\"],\"default_guess\":\"use the full immutable instance path from the parent node to the internal node\",\"witness\":{\"initial\":\"parent P embeds child C twice; C contains effect node E\",\"events\":[\"both embeddings reach E with different inputs\"],\"outcomes\":[\"the two attempts have distinct path-qualified node identities\",\"both attempts appear under the same child node identity\"],\"observer\":\"the owner approving effects and the trace reader\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"standing approvals for nested effects\",\"kind\":\"undefined authorization target\",\"text\":\"the parent's proof, effect classes, approvals and trace cover every node inside\",\"question\":\"Is a standing grant made for each path-qualified internal node instance, for the enclosing composite node, or for the child version's node across every embedding?\",\"options\":[\"grant each internal instance path separately\",\"grant the enclosing composite node and cover all internal effects\",\"grant the child node identity across all embeddings in the parent\"],\"default_guess\":\"grant each path-qualified internal effect node separately\",\"witness\":{\"initial\":\"parent P embeds child C twice and C contains effect node E\",\"events\":[\"the owner grants the first embedding's E\",\"a run reaches E in the second embedding\"],\"outcomes\":[\"the second embedding asks for approval\",\"the child-level grant silently covers the second embedding\"],\"observer\":\"the owner\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"trace representation of composed flows\",\"kind\":\"undefined observable shape\",\"text\":\"the parent's proof, effect classes, approvals and trace cover every node inside\",\"question\":\"Does the trace contain only records for executing internal function and operation nodes, or also structural records for each composite-flow node, and how is nesting represented?\",\"options\":[\"only executable internal nodes, each with a composition path\",\"a structural record for the composite node plus internal execution records\",\"a flattened trace with newly assigned parent-local node identifiers\"],\"default_guess\":\"record only executable nodes and attach their full composition paths\",\"witness\":{\"initial\":\"parent P contains one child-flow node whose graph executes two function nodes\",\"events\":[\"P runs successfully\",\"the trace is read\"],\"outcomes\":[\"the trace has two execution records with nested paths\",\"the trace also has a third record for the composite node\"],\"observer\":\"the trace reader\"}},{\"unit\":\"00_product.md:Decisions\",\"subject\":\"nested proof failure location\",\"kind\":\"ambiguous output\",\"text\":\"the parent as if the named version's graph stood in that node's place\",\"question\":\"When proof fails inside a nested flow, does the promised first failing edge or node identify the internal path, only the enclosing composite node, or both?\",\"options\":[\"return the complete nested instance path and internal edge or node\",\"return only the enclosing composite node\",\"return both enclosing and internal identities\"],\"default_guess\":\"return both the enclosing path and the exact internal edge or node\",\"witness\":{\"initial\":\"a parent embeds a child whose internal edge has incompatible schemas\",\"events\":[\"the parent is composed and proved\"],\"outcomes\":[\"the failure identifies the exact nested edge\",\"the failure identifies only the parent composite node\"],\"observer\":\"the composing agent\"}}]}",
+ "set_aside": [
+  {
+   "unit": "00_product.md:Primary actions",
+   "subject": "process discovery",
+   "kind": "missing action",
+   "text": "inspect functions, flows, runs, bindings, approvals, standing grants and effect attempts",
+   "question": "How does an owner or a later agent discover existing processes and their versions so that one can be activated or queried?",
+   "options": [
+    "extend inspect to list processes, versions and active version",
+    "add a separate process-list/read action",
+    "require callers to retain process identities returned by composition"
+   ],
+   "default_guess": "extend inspect to list processes, their versions and active version",
+   "witness": {
+    "initial": "an earlier agent composed a process and retained no external state",
+    "events": [
+     "a second agent with the same access tries to continue the work",
+     "the second agent inspects the kernel"
+    ],
+    "outcomes": [
+     "the process and its versions are returned",
+     "no operation can reveal that the process exists"
+    ],
+    "observer": "the second agent"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
