@@ -350,8 +350,9 @@ the answer and is not stored; FlowActivation M18 is written by `module:flows`.
    node with the inner path (A26 rule 2), and adds each node's executing count
    against `flow_expanded_nodes_max` in `node_id` order (A26 rule 6). Phase 5
    checks every `map_over` port of a node (K-20) and refuses a mapped flow
-   node whose version has a `many` or skippable output (A26 rule 4). Phase 3 compares schemas as equal canonical JSON (A05 rule 2), a `many`
-   port's stored schema from `capability:canonical_values.array_schema` (M21).
+   node whose version has a `many` or skippable output (A26 rule 4). Phase 3 compares the ports' own `value_schema`s as equal canonical JSON (A05
+   rule 2); phase 2 compares a constant's declared schema with its port's
+   stored schema, a `many` port's from `capability:canonical_values.array_schema` (M21).
    Phase 8 computes the class that can reach each source (A07 rule 2) with
    `capability:canonical_values.highest_disclosure_class` and refuses an edge
    into an input accepting less; at a flow node's input the class accepted is
