@@ -101,3 +101,15 @@ the model declarations. Each row lists every compatible parameter as a candidate
 The author decides whether the phrase concerns that parameter and whether the
 exclusion belongs to the contract or to one caller. Use `--module` to limit
 the scan and `--json PATH` for the rows. Note indexes are zero-based.
+
+Use `--variant-subsets` for affirmative lists such as “every input is a Circle
+or Square”. Configure `variant_subsets.phrases` as regex prefixes ending
+immediately before the list, including any intervening whitespace. The scanner
+reads two or more class names (optional articles, comma/or/and separators).
+It reports a proper subset of a declared union. A complete list, or a list
+containing an unknown class, produces no candidate for that union.
+
+Both variant modes include `union` and `remaining_variants` in JSON. The array
+follows declaration order. It retains the listed members for an affirmative
+claim and removes the named member for an exclusion. Each row describes one
+claim about one union. Multiple compatible parameters are shown together.

@@ -190,7 +190,28 @@ def test_variant_exclusions_cli(tmp_path):
     assert scan.main(args) == 0
     assert json.loads(out.read_text())["variant_exclusions"] == [{
         "module": "invoker", "function": "prepare_request", "note": 0, "variant": "Circle",
+        "union": "Shape", "remaining_variants": ["Square"],
         "quote": "never a Circle", "candidate_parameters": {"inputs": "tuple[Shape, ...]", "fallback": "Shape"},
     }]
     assert scan.main([*args, "--module", "store"]) == 0
     assert json.loads(out.read_text())["variant_exclusions"] == []
+
+
+def test_affirmative_subset_cli_without_negation(tmp_path):
+    spec = _spec()
+    spec["models"] = {"Shape": {"kind": "discriminated_union", "variants": ["Square", "Circle", "Line"]}}
+    spec["contracts"]["prepare_request"] = "(inputs: tuple[Shape, ...]) -> str"
+    spec["notes"] = ["prepare_request: every input is a Circle or a Square.",
+                     "prepare_request: every input is a Circle, Square, or Line.",
+                     "prepare_request: every input is a Circle or a Triangle.",
+                     "prepare_request: examples include Circle or Square."]
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(json.dumps(spec))
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"variant_subsets": {"phrases": [r"every input is\s+"]}}))
+    out = tmp_path / "out.json"
+    assert scan.main(["--spec", str(spec_path), "--config", str(config), "--variant-subsets", "--json", str(out)]) == 0
+    row, = json.loads(out.read_text())["variant_subsets"]
+    assert row["note"] == 0
+    assert row["quote"] == "every input is a Circle or a Square"
+    assert row["remaining_variants"] == ["Square", "Circle"]

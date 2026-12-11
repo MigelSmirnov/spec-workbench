@@ -130,19 +130,43 @@ def scan_notes(spec: dict, settings: dict, only: set[str] | None) -> list[dict]:
     return rows
 
 
-def scan_variant_exclusions(spec: dict, phrases: list[str], only: set[str] | None) -> list[dict]:
+# Match a complete class-name list after a project-specific assertion prefix.
+_CLASS_NAME = r"[A-Z][A-Za-z0-9_]*"
+_ITEM = rf"(?:(?:a|an)\s+)?{_CLASS_NAME}\b"
+_SEPARATOR = r"(?:\s*,\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+)"
+_VARIANT_LIST = re.compile(rf"{_ITEM}(?:{_SEPARATOR}{_ITEM})+")
+_LIST_NAME = re.compile(rf"\b{_CLASS_NAME}\b")
+
+
+def variant_patterns(phrases: list[str], listing: bool) -> list[re.Pattern]:
     if not isinstance(phrases, list) or not phrases:
-        sys.exit("variant_exclusions.phrases must contain at least one pattern")
+        sys.exit("variant scan requires at least one configured phrase")
     patterns = []
     for phrase in phrases:
         try:
             pattern = re.compile(phrase)
         except (TypeError, re.error) as error:
-            sys.exit(f"invalid variant exclusion pattern: {error}")
-        if "variant" not in pattern.groupindex:
+            sys.exit(f"invalid variant pattern: {error}")
+        if not listing and "variant" not in pattern.groupindex:
             sys.exit(f"variant exclusion pattern needs a named 'variant' group: {phrase}")
         patterns.append(pattern)
+    return patterns
 
+
+def variant_claims(body: str, patterns: list[re.Pattern], listing: bool):
+    for pattern in patterns:
+        for match in pattern.finditer(body):
+            if not listing:
+                yield (match.group("variant"),), match.group()
+                continue
+            items = _VARIANT_LIST.match(body, match.end())
+            if items:
+                yield tuple(_LIST_NAME.findall(items.group())), body[match.start():items.end()]
+
+
+def scan_variant_exclusions(spec: dict, phrases: list[str], only: set[str] | None,
+                            *, listing: bool = False) -> list[dict]:
+    patterns = variant_patterns(phrases, listing)
     modules = {f: m for m, functions in spec["module_functions"].items() for f in functions}
     unions = {name: model["variants"] for name, model in spec.get("models", {}).items()
               if isinstance(model, dict) and model.get("kind") == "discriminated_union"}
@@ -156,7 +180,7 @@ def scan_variant_exclusions(spec: dict, phrases: list[str], only: set[str] | Non
         signature = spec["contracts"].get(scope)
         if not module or (only and module not in only) or not isinstance(signature, str):
             continue
-        matches = {(m.group("variant"), m.group()) for pattern in patterns for m in pattern.finditer(body)}
+        matches = set(variant_claims(body, patterns, listing))
         if not matches:
             continue
         try:
@@ -164,17 +188,28 @@ def scan_variant_exclusions(spec: dict, phrases: list[str], only: set[str] | Non
         except SyntaxError:
             continue
         parameters = [*args.posonlyargs, *args.args, *args.kwonlyargs, args.vararg, args.kwarg]
-        for variant, quote in sorted(matches):
-            candidates = {}
+        for variants, quote in sorted(matches):
+            mentioned = set(variants)
+            candidates_by_union = collections.defaultdict(dict)
             for param in parameters:
                 if param is None or param.annotation is None:
                     continue
                 names = {node.id for node in ast.walk(param.annotation) if isinstance(node, ast.Name)}
-                if any(variant in unions.get(name, ()) for name in names):
-                    candidates[param.arg] = ast.unparse(param.annotation)
-            if candidates:
-                rows.append({"module": module, "function": scope, "note": index, "variant": variant,
-                             "quote": quote, "candidate_parameters": candidates})
+                for name in sorted(names.intersection(unions)):
+                    if mentioned.issubset(unions[name]):
+                        candidates_by_union[name][param.arg] = ast.unparse(param.annotation)
+            for name, candidates in candidates_by_union.items():
+                declared = unions[name]
+                remaining = [v for v in declared if (v in mentioned) == listing]
+                if listing and len(remaining) == len(declared):
+                    continue
+                row = {"module": module, "function": scope, "note": index, "union": name,
+                       "quote": quote, "candidate_parameters": candidates, "remaining_variants": remaining}
+                if listing:
+                    row["listed_variants"] = list(variants)
+                else:
+                    row["variant"] = variants[0]
+                rows.append(row)
     return rows
 
 
@@ -248,24 +283,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--code", type=Path, help="package directory of generated modules")
     parser.add_argument("--detail", action="store_true", help="print every prose sentence")
     parser.add_argument("--json", type=Path, help="write all rows as JSON")
-    parser.add_argument("--variant-exclusions", action="store_true", help="scan notes for configured exclusions of parameter union variants")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--variant-subsets", action="store_true", help="scan affirmative lists of parameter union variants")
+    modes.add_argument("--variant-exclusions", action="store_true", help="scan notes for configured exclusions of parameter union variants")
     args = parser.parse_args(argv)
 
     spec = load_spec(args.spec)
     document = json.loads(args.config.read_text(encoding="utf-8")) if args.config else {}
-    if args.variant_exclusions:
+    if args.variant_exclusions or args.variant_subsets:
+        section = "variant_subsets" if args.variant_subsets else "variant_exclusions"
         if args.owner or args.phrase or args.bypass or args.code:
-            parser.error("--variant-exclusions accepts --config, --module, --detail and --json")
-        rows = scan_variant_exclusions(spec, document.get("variant_exclusions", {}).get("phrases"),
-                                       set(args.module or ()))
-        print(f"Variant exclusions: {len(rows)} candidates")
+            parser.error("the variant scan accepts --config, --module, --detail and --json")
+        rows = scan_variant_exclusions(spec, document.get(section, {}).get("phrases"),
+                                       set(args.module or ()), listing=args.variant_subsets)
+        label = "Variant subsets" if args.variant_subsets else "Variant exclusions"
+        print(f"{label}: {len(rows)} candidates")
         for row in rows:
             params = ", ".join(f"{p}: {t}" for p, t in row["candidate_parameters"].items())
             print(f"  {row['module']}.{row['function']} [{params}] — {row['quote']} (note #{row['note']})")
             if args.detail:
                 print(f"    {spec['notes'][row['note']]}")
         if args.json:
-            args.json.write_text(json.dumps({"variant_exclusions": rows}, indent=1) + "\n", encoding="utf-8")
+            args.json.write_text(json.dumps({section: rows}, indent=1) + "\n", encoding="utf-8")
         return 0
     config = document.get("owners", {})
     owners = args.owner or list(config)
