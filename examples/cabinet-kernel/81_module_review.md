@@ -1294,3 +1294,16 @@ name the port's media type. Rounds: State 2 227-229, State 3 206-207, State 4 18
 State 7 221, all closed. `refresh` re-stamped the slices whose model or rule text changed; 0 blocks.
 All 21 modules PASS.
 
+
+### Factory return on flow nodes, decision 74 (2026-12-12)
+
+Route B of spec 4213268f stopped at verify (run 20261211_222411): seven witnesses of A13 test 16
+and A26 tests 1, 2, 3, 5, 6 and 7 failed on the generated `run_graph` and `flows`; three more were
+faults of the tests and were repaired in the Factory. `plan_run` asked a `NodePorts` of every node,
+a flow node included, compared a `NodePorts`' `enclosing` with its element indexes, and gave an
+unmapped flow node no inputs; `prove_version` answered phase `nodes` for a failure inside a named
+version. Decision 74: `plan_run` says where a flow node's ports come from and that only `NodePorts`
+are found without element indexes; `prove_version` copies the inner failure's fields. State 7
+round-222 blocked `flows` on the class of that note (now `FIELD_PROJECTION`); round-223 clear.
+The unpacking loop of `flows`' `CARDINALITY` phase is against no text and is left to the next
+generation. `refresh` re-stamped `flows` and `run_graph`; 0 blocks. All 21 modules PASS.
