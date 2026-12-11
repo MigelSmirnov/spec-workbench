@@ -1281,3 +1281,16 @@ StoredValue; it is a StoredValuesRef to the StoredValue the change carries; roun
 `refresh` re-stamped 13 slices; their models changed in the field types only. 0 blocks. All 21
 modules PASS.
 
+### Reading of send_under_authority, decision 73 (2026-12-11)
+
+The owner asked whether the last note naming a union's variants to exclude one hid wrong code. The
+accepted `effects` handled JSON and file answers rightly but carried an unreachable branch for a
+`FileListPayload`, and no witness sent a file through an operation. Decision 73: `SendResult.outputs`
+is `ServiceOutputPayload` (`JsonPayload`, `FilePayload`); the note lost the prose. A09 got invariant
+A09-9 and required test 10 (`test_file_output_spooled`, Factory check
+`kernel_a09_file_output_spooled`); round 227 made rule 3 refuse "more than one" `Content-Type`
+(it said "two") and the test show an absent and a repeated header; State 3 round 206 had the test
+name the port's media type. Rounds: State 2 227-229, State 3 206-207, State 4 182, State 5 223,
+State 7 221, all closed. `refresh` re-stamped the slices whose model or rule text changed; 0 blocks.
+All 21 modules PASS.
+
