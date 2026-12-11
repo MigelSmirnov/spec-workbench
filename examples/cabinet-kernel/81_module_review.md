@@ -1267,3 +1267,17 @@ the JSON value their text holds. Round-218 clear; State 7 is closed. Changed not
 store, service_invoker. `refresh` re-stamped 17 slices; the others changed only through the export
 surface of `canonical_values`. 0 blocks. All 21 modules PASS.
 
+### Route B stop on runs, decision 72 (2026-12-11)
+
+Route B of spec f43ed02e stopped on `runs` four times of five: `execute_function_element` annotated
+`inputs` as `StoredValuesRef | SpooledFilesRef` against the contract's `PortRef`, the narrowing
+round 171 had answered with a note. Fixed by decision 72: `RunPortRef` (stored values, spooled
+files) types every run record and the run's contracts, a trial case's refs are `StoredValuesRef`
+and a trial execution's outputs `TrialOutputRef` (stored values, facts only); `PortRef` stays for
+`add_captured_trial_case`, which refuses a `FileFactsRef` (A04 rule 7, R11), and `show_port_refs`.
+Three notes that held the domains in prose lost that prose; `owned_ops_scan --variant-exclusions`
+finds none left. State 7 round-219 blocked `functions` on a trial value output named as a
+StoredValue; it is a StoredValuesRef to the StoredValue the change carries; round-220 clear.
+`refresh` re-stamped 13 slices; their models changed in the field types only. 0 blocks. All 21
+modules PASS.
+

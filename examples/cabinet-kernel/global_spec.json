@@ -38,8 +38,8 @@
     "send_prepared_request": "(request: PreparedRequest, effect_class: EffectClass) -> SendResult",
     "assemble_mapped_lists": "(lists: MappedLists) -> MappedListsOutcome",
     "deliver_input": "(source: InputSource, port: Port, actor: Actor) -> DeliveryOutcome",
-    "empty_list_outputs": "(inputs: tuple[PortRef, ...], output_ports: tuple[Port, ...]) -> EmptyListOutputs",
-    "record_flow_output": "(source: InputSource, actor: Actor) -> PortRef",
+    "empty_list_outputs": "(inputs: tuple[RunPortRef, ...], output_ports: tuple[Port, ...]) -> EmptyListOutputs",
+    "record_flow_output": "(source: InputSource, actor: Actor) -> RunPortRef",
     "add_captured_trial_case": "(executed_implementation_id: str, named_contract_version_id: str, inputs: tuple[PortRef, ...], source: AttemptKey, actor: Actor) -> TrialCase",
     "add_trial_case": "(contract_version_id: str, inputs: tuple[PortPayload, ...], expected_outputs: tuple[PortPayload, ...] | None, actor: Actor) -> AddedTrialCase",
     "current_activation": "(contract_version_id: str) -> Activation | None",
@@ -63,7 +63,7 @@
     "decide_effect_approval": "(approval_id: str, decision: OwnerDecision, actor: Actor) -> ApprovalDecision",
     "grant_standing_approval": "(flow_id: str, enclosing_nodes: tuple[str, ...], node_id: str, actor: Actor) -> StandingGrant",
     "operation_element_conclusion": "(run: RunContext, element: ElementRef) -> ElementConclusion",
-    "reach_operation_element": "(run: RunContext, element: ElementRef, inputs: tuple[PortRef, ...], actor: Actor) -> ElementConclusion",
+    "reach_operation_element": "(run: RunContext, element: ElementRef, inputs: tuple[RunPortRef, ...], actor: Actor) -> ElementConclusion",
     "recover_in_flight_attempts": "() -> int",
     "resolve_unknown_outcome": "(attempt: AttemptKey, resolution: AttemptResolution, actor: Actor) -> EffectAttempt",
     "revoke_standing_approval": "(grant_id: str, actor: Actor) -> StandingGrant",
@@ -90,9 +90,9 @@
     "read_manifest_operation": "(service_id: str, operation_name: str) -> ManifestOperation",
     "prove_version": "(flow_version: FlowVersion) -> ProofResult",
     "find_send_authority": "(run: RunContext, element: ElementRef, binding: OperationBinding, request_digest: str) -> Authority | None",
-    "send_under_authority": "(run: RunContext, element: ElementRef, inputs: tuple[PortRef, ...], binding: OperationBinding, request: PreparedRequest, authority: Authority | None, actor: Actor) -> ElementConclusion",
+    "send_under_authority": "(run: RunContext, element: ElementRef, inputs: tuple[RunPortRef, ...], binding: OperationBinding, request: PreparedRequest, authority: Authority | None, actor: Actor) -> ElementConclusion",
     "advance_run": "(run_id: str, actor: Actor) -> RunAnswer",
-    "execute_function_element": "(run: Run, node: FlowNode, element: ElementRef, inputs: tuple[PortRef, ...]) -> FunctionElementOutcome",
+    "execute_function_element": "(run: Run, node: FlowNode, element: ElementRef, inputs: tuple[RunPortRef, ...]) -> FunctionElementOutcome",
     "derive_run_answer": "(run: Run) -> RunAnswer",
     "run_start_sequence": "(config_path: str) -> Installation",
     "answer_request": "(request_bytes: bytes, presented_token: str | None) -> bytes",
@@ -748,9 +748,9 @@
     "add_captured_trial_case: [FIELD_ASSIGNMENT] Only after every check passed, each spooled file's bytes are read with read_value_bytes from its spool source and published with put_value_bytes; every input becomes a StoredValue with the stored schema of its contract input port (M21: its value_schema, or for a many port array_schema of it) and the class that port declares, values keeping their value_digest and files becoming file-carriage StoredValues for the copied digests; inputs MUST list the refs as add_trial_case does, in port name order by Unicode code point, a many file port's refs one per file consecutive in list order; the case has no expected outputs, origin captured and captured_from the given source.",
     "add_captured_trial_case: [RETURN_SHAPE] Returns the TrialCase, the equal existing one unchanged when its trial_case_id exists, otherwise the one written by one AddTrialCaseChange with added_at from kernel_now and the given actor.",
     "execute_trial_case: [ORCHESTRATION] MUST read the case's input bytes with read_value_bytes, build one PortPayload per input port, a FileListPayload in list order for a many file port, and call execute_function once with the implementation code, the contract version's ports and its resource bounds.",
-    "execute_trial_case: [BEHAVIOR] MUST trust the writer invariant that every member of TrialCase.expected_outputs, when present, is a StoredValuesRef: add_trial_case is its only writer and stores every authored expected value or file fixture as such refs, while a captured case has expected_outputs None. The outcome is crashed when the SandboxResult reports stop_required; otherwise a sandbox outcome other than succeeded becomes the TrialOutcome member of the same name, and succeeded, which TrialOutcome does not have, is never converted by name: a succeeded execution is passed when the case has no expected outputs or every output's digest equals the expected one — every digest compared is content_identity of a BytesContent holding the bytes: a value output's its canonical bytes, a file output's the bytes of its FilePayload content or of each FileListPayload contents item in list order — the same digest its FileFacts later records as content_digest —, both computed from what the sandbox returned, and an expected output's the value_digest of its StoredValue, read with read_records, for a value and for each file alike; the outcome is decided before any output is written, so no output is read back from the store —, a many file output equal only with the same length and equal digests position by position, and output_mismatch otherwise; a succeeded value output whose canonical bytes exceed the imported RELEASE_CEILING_STORED_VALUE_BYTES_MAX constant makes the outcome contract_violation.",
+    "execute_trial_case: [BEHAVIOR] The outcome MUST be crashed when the SandboxResult reports stop_required; otherwise a sandbox outcome other than succeeded becomes the TrialOutcome member of the same name, and succeeded, which TrialOutcome does not have, is never converted by name: a succeeded execution is passed when the case has no expected outputs or every output's digest equals the expected one — every digest compared is content_identity of a BytesContent holding the bytes: a value output's its canonical bytes, a file output's the bytes of its FilePayload content or of each FileListPayload contents item in list order — the same digest its FileFacts later records as content_digest —, both computed from what the sandbox returned, and an expected output's the value_digest of its StoredValue, read with read_records, for a value and for each file alike; the outcome is decided before any output is written, so no output is read back from the store —, a many file output equal only with the same length and equal digests position by position, and output_mismatch otherwise; a succeeded value output whose canonical bytes exceed the imported RELEASE_CEILING_STORED_VALUE_BYTES_MAX constant makes the outcome contract_violation.",
     "execute_trial_case: [BEHAVIOR] MUST call read_records only with at least one identity, made only when there is a value_id to name, since read_records refuses an empty identity list as malformed: an input or an expected output of a file list with no files names no StoredValuesRef, so it is read with no call — the input's payload is a FileListPayload with no contents and the expected output's digests are the empty list —, and an expected file list with no files matches an output file list with no files. When the case has expected outputs, they MUST be compared per output port of the contract version, never per port the refs happen to name: an output port that no expected StoredValuesRef names is an expected file list with no files.",
-    "execute_trial_case: [FIELD_ASSIGNMENT] For passed and output_mismatch the outputs are recorded, a value as a StoredValue stored with put_value_bytes and a file by digest, size and media type only as a FileFactsRef whose disclosure_class is the highest class of the case's inputs, every output taking that class; other outcomes record outputs None; one RecordTrialExecutionChange is written through record_change with resources_used, the sandbox's detail_code (value_too_large for an output over the stored value ceiling), the sandbox's failure_detail, executed_at from kernel_now and the given actor.",
+    "execute_trial_case: [FIELD_ASSIGNMENT] For passed and output_mismatch the outputs are recorded, a value as a StoredValuesRef naming its StoredValue, whose bytes are stored with put_value_bytes and which the change carries in its stored_values, and a file by digest, size and media type only as a FileFactsRef whose disclosure_class is the highest class of the case's inputs, every output taking that class; other outcomes record outputs None; one RecordTrialExecutionChange is written through record_change with resources_used, the sandbox's detail_code (value_too_large for an output over the stored value ceiling), the sandbox's failure_detail, executed_at from kernel_now and the given actor.",
     "execute_trial_case: [VALIDATION_ERROR] When the SandboxResult reports stop_required, the execution is recorded first with its crashed outcome and detail_code, and then StopRequiredError is raised so that nothing further runs in the request; this capability does not infer stop from detail_code.",
     "execute_trial_case: [RETURN_SHAPE] MUST return the recorded TrialExecution from the RecordSet.",
     "try_implementation: [VALIDATION_ERROR] MUST raise UnknownReferenceError for an unknown implementation; then, before anything executes, raise UnknownReferenceError for the first named case that does not exist, then RefusedError naming the first named case that belongs to another contract version or is named twice, cases taken in the order given; then RefusedError with reason empty_corpus when the corpus is empty.",
@@ -792,7 +792,7 @@
     "send_under_authority: [FIELD_ASSIGNMENT] The NodeExecutionDraft has status the outcome name (= models.NodeExecutionStatus) — the SendResult's, or contract_violation when storing the outputs turned it so —, detail_code from the SendResult, or, when storing turned the outcome, value_too_large for an output over the stored value ceiling and None for a spool refusal; failure_detail from the SendResult, which is None for a succeeded one; executed the ExecutedBinding of the binding, inputs the given inputs, outputs, only when that outcome is succeeded, one StoredValuesRef or SpooledFilesRef per output port in port name order, a SpooledFilesRef with the class the binding declares for that port, and no outputs otherwise; and no resources_used.",
     "send_under_authority: [ORCHESTRATION] The outcome change is RecordAttemptOutcomeChange for a non-read send, with the attempt key, the SendResult attempt_status (= models.AttemptStatus), which send_prepared_request sets for every class but read, the execution, its StoredValues and SpooledFiles, and used_approval_id the authority's approval_id when the authority is an ApprovalAuthority and the attempt_status is not not_sent; for a read send it is RecordReadOutcomeChange with the execution, StoredValues and SpooledFiles. A RefusedError of the outcome change is re-raised as StoreInternalError.",
     "send_under_authority: [RETURN_SHAPE] Returns the element's conclusion computed by operation_element_conclusion from the records just written.",
-    "reach_operation_element: [BEHAVIOR] MUST trust the RunContext, element and inputs its caller passes, which describe a run that has not ended, and check none of them: every input is a StoredValuesRef or SpooledFilesRef as its caller delivers them, never a FileFactsRef; it reads the node from read_flow_version of the run's flow_version_id and, for an element inside flow nodes, by descending through the version each enclosing level's flow node names, read the same way, as operation_element_conclusion finds it, and the binding with read_binding of the node's binding_id.",
+    "reach_operation_element: [BEHAVIOR] MUST trust the RunContext, element and inputs its caller passes, which describe a run that has not ended, and check none of them: it reads the node from read_flow_version of the run's flow_version_id and, for an element inside flow nodes, by descending through the version each enclosing level's flow node names, read the same way, as operation_element_conclusion finds it, and the binding with read_binding of the node's binding_id.",
     "reach_operation_element: [DEPENDENCY_BOUNDARY] Never reads a Run record, never derives a run status and never decides which element comes next; every fact about the run arrives in the arguments. Every record MUST be written with record_change under the acting Actor; the change supplies no attempt_number, store position, minted identity or by-field. Every time MUST come from kernel_now: an operation NodeExecutionDraft's started_at is the recorded_at of its EffectAttempt when it has one, otherwise, for a pre-send failure, the kernel_now reading taken first in the order the orchestration note gives and, for a read send, the kernel_now reading send_under_authority takes when it is called, and ended_at the moment the outcome change is built.",
     "reach_operation_element: [ORCHESTRATION] MUST run in this order: one kernel_now reading, the moment the checks began; check_binding_current for the binding; a StaleBinding writes RecordOperationFailureChange with status operation_failed, detail binding_stale and the StaleBinding's reason as failure_detail; then reads every input's bytes with read_value_bytes, a value port as JsonPayload of its one StoredValue's canonical bytes and a file port as FilePayload, or FileListPayload in list order for a many port, and calls prepare_request with the current operation, the instance_name the check returned, the binding's input and output ports and those payloads; a PreSendFailure writes RecordOperationFailureChange with status operation_failed and that failure's detail_code and reason as failure_detail; then for a non-read binding asks find_send_authority with the prepared request_digest, and when it finds none requests the approval as its note below says and sends nothing; otherwise calls send_under_authority with the run, the element, the given inputs, the binding, the prepared request, the authority found (None for a read binding) and the actor.",
     "reach_operation_element: [BEHAVIOR] When find_send_authority returns None MUST, unless an approval of the element with status requested already exists — for a resend after not_applied only one whose attempt_number is greater than that of the element's latest attempt resolved not_applied, the same attempt rule find_send_authority applies to approvals, so an approval requested before that resolution never counts —, write one RequestApprovalChange for the element with the binding_id, input_digests, the prepared request_digest and an ApprovalPreview of the operation's service_id, operation_name and effect_class, the prepared request description and the element's input PortRefs; input_digests are content_identity of a BytesContent holding the bytes of every input value and file as read for the payloads — for a value the value_digest of its StoredValue —, in input port name order, list elements in list order. Nothing is sent and the element waits with reason owner_approval for that approval, the existing requested one when there was one, even if its request_digest differs. Since nothing was sent, no NodeExecution is written: an element waiting for its first approval has none, and operation_element_conclusion concludes ElementWaiting from the requested approval, so the run takes the element again only after the owner decides.",
@@ -826,7 +826,6 @@
     "advance_run: [BEHAVIOR] When plan_run's next node is over_empty_list, it has the one element without map_index plan_run gives such a node, whose sources are the node's; the source of each of the node's map_over ports — the empty list itself — MUST be passed to deliver_input with that port as a Port equal to it but whose cardinality is the MANY member of = models.Cardinality, so the list is judged as a list every element of which fits the port, which an empty list always does, and never as one value of the element's schema; every other source of the node is passed with its own port and checked as for any element, a misfit concluding the node contract_violation without running. empty_list_outputs MUST then be given the refs deliver_input returned for the node, one per input port, the empty list among them, never the run's inputs, and the node's output ports.",
     "execute_function_element: [ORCHESTRATION] MUST read the pinned implementation of the element — the PinnedImplementation of the run whose enclosing_nodes are the node ids of the element's enclosing and whose node_id is the element's — with read_implementation, read every input's bytes with read_value_bytes into PortPayloads by port, take started_at from kernel_now, and call execute_function with the code, the payloads, the contract version's input and output ports and its resource_bounds; it writes no record and returns the outcome for its caller to write.",
     "execute_function_element: [BEHAVIOR] On an outcome other than succeeded the NodeExecutionDraft carries that outcome as status with the SandboxResult detail_code, failure_detail and resources_used, executed the ExecutedImplementation, the input PortRefs and no outputs. An element that does not succeed keeps no output: its NodeExecution names none, a value it produced is not stored and the files its attempt spooled are discarded with no SpooledFile record naming them. On succeeded, each JSON output above the imported RELEASE_CEILING_STORED_VALUE_BYTES_MAX constant concludes contract_violation with detail value_too_large, the SandboxResult's resources_used and no outputs; otherwise JSON outputs are published with put_value_bytes — each value_digest is content_identity of a BytesContent holding the bytes and value_id content_identity of the StoredValueContent — as StoredValues of the VALUE member of = models.Carriage, media_type None, of the port's stored schema (M21: its value_schema, or for a many port array_schema of it), and files are published with spool_file, with the port's media_type, which a file port always has, under the run, the element's enclosing, node_id and map_index, the element's next attempt_number — the count of its NodeExecutions read with ExecutionsOfElement of the element plus one, the number its record is then written under — the port and the list_index for a many port, a RefusedError from spool_file concluding resource_exhausted with the SandboxResult's resources_used and no outputs; spool_file's refusal has itself removed the files of that attempt, so nothing is left to clean; every file is spooled before any JSON output is published, so a refusal leaves no value published.",
-    "execute_function_element: [BEHAVIOR] MUST trust the writer invariant of deliver_input: every member of inputs is a ref deliver_input returned, since advance_run executes an element only with what deliver_input delivered for it; each member is read as the variant of PortRef that deliver_input returned — a StoredValuesRef or a SpooledFilesRef, never a FileFactsRef —, told apart by its class, and the invariant is trusted where a member is read, never restated by narrowing which inputs the function accepts.",
     "execute_function_element: [RETURN_SHAPE] Returns FunctionElementOutcome with the NodeExecutionDraft of the element's enclosing, node_id and map_index, whose ended_at is taken when the outcome is built, and the StoredValues and SpooledFiles of its outputs, each of the class highest_disclosure_class gives for the classes of every input value and file the element received, the OPEN member of = models.DisclosureClass when it received none — an input file list counting with its SpooledFilesRef's disclosure_class, even when empty — and each output SpooledFilesRef with that same class, so no output is of a lower class than an input.",
     "derive_run_answer: [BEHAVIOR] MUST compute the answer from the Run record and its trace each time it is asked and store nothing: the status and the produced flow outputs as recorded, one RunWait per WaitingPoint, with its enclosing, in node path order — the node ids of enclosing followed by node_id compared one by one by Unicode code point, a path before a longer one it begins, then the element indexes of the same levels, an absent index first — carrying, for reason owner_approval, the approval_id that operation_element_conclusion gives, and, for a run that has ended — as advance_run defines it, judged by the status the Run record holds, the CANCELLED member of = models.RunStatus included, never by the status plan_run derives —, the missing outputs plan_run derives from its pinned graph and trace.",
     "derive_run_answer: [FIELD_PROJECTION] Outputs are in flow output port name order: a ProducedOutput with the value_id of its StoredValuesRef for every produced output, a flow output being of value carriage; for a run that has ended, plan_run's MissingOutput for every flow output port that has no produced output, so every flow output port is named exactly once; a run that has not ended lists only produced outputs.",
@@ -1358,8 +1357,8 @@
       "fields": {
         "trial_case_id": "str",
         "contract_version_id": "str",
-        "inputs": "tuple[PortRef, ...]",
-        "expected_outputs": "tuple[PortRef, ...] | None",
+        "inputs": "tuple[StoredValuesRef, ...]",
+        "expected_outputs": "tuple[StoredValuesRef, ...] | None",
         "origin": "TrialCaseOrigin",
         "captured_from": "AttemptKey | None",
         "added_by": "Actor",
@@ -1373,7 +1372,7 @@
         "implementation_id": "str",
         "trial_case_id": "str",
         "outcome": "TrialOutcome",
-        "outputs": "tuple[PortRef, ...] | None",
+        "outputs": "tuple[TrialOutputRef, ...] | None",
         "resources_used": "ResourceUsage",
         "detail_code": "DetailCode | None",
         "failure_detail": "str | None",
@@ -1521,8 +1520,8 @@
         "run_id": "str",
         "flow_version_id": "str",
         "pinned_implementations": "tuple[PinnedImplementation, ...]",
-        "inputs": "tuple[PortRef, ...]",
-        "outputs": "tuple[PortRef, ...]",
+        "inputs": "tuple[RunPortRef, ...]",
+        "outputs": "tuple[RunPortRef, ...]",
         "status": "RunStatus",
         "cancelled_by": "Actor | None",
         "waiting": "tuple[WaitingPoint, ...]",
@@ -1573,8 +1572,8 @@
         "map_index": "int | None",
         "attempt_number": "int",
         "executed": "Executed | None",
-        "inputs": "tuple[PortRef, ...]",
-        "outputs": "tuple[PortRef, ...]",
+        "inputs": "tuple[RunPortRef, ...]",
+        "outputs": "tuple[RunPortRef, ...]",
         "status": "NodeExecutionStatus",
         "detail_code": "DetailCode | None",
         "failure_detail": "str | None",
@@ -1625,7 +1624,7 @@
         "map_index": "int | None",
         "attempt_number": "int",
         "binding_id": "str",
-        "inputs": "tuple[PortRef, ...]",
+        "inputs": "tuple[RunPortRef, ...]",
         "idempotency_key": "str | None",
         "authority": "Authority",
         "status": "AttemptStatus",
@@ -1810,8 +1809,8 @@
       "fields": {
         "subject_kind": "Literal['trial_case']",
         "contract_version_id": "str",
-        "inputs": "tuple[PortRef, ...]",
-        "expected_outputs": "tuple[PortRef, ...] | None"
+        "inputs": "tuple[StoredValuesRef, ...]",
+        "expected_outputs": "tuple[StoredValuesRef, ...] | None"
       }
     },
     "FlowVersionContent": {
@@ -2205,8 +2204,8 @@
         "node_id": "str",
         "map_index": "int | None",
         "executed": "Executed | None",
-        "inputs": "tuple[PortRef, ...]",
-        "outputs": "tuple[PortRef, ...]",
+        "inputs": "tuple[RunPortRef, ...]",
+        "outputs": "tuple[RunPortRef, ...]",
         "status": "NodeExecutionStatus",
         "detail_code": "DetailCode | None",
         "failure_detail": "str | None",
@@ -2234,8 +2233,8 @@
         "change": "Literal['trial_case_added']",
         "trial_case_id": "str",
         "contract_version_id": "str",
-        "inputs": "tuple[PortRef, ...]",
-        "expected_outputs": "tuple[PortRef, ...] | None",
+        "inputs": "tuple[StoredValuesRef, ...]",
+        "expected_outputs": "tuple[StoredValuesRef, ...] | None",
         "origin": "TrialCaseOrigin",
         "captured_from": "AttemptKey | None",
         "added_at": "KernelInstant",
@@ -2259,7 +2258,7 @@
         "implementation_id": "str",
         "trial_case_id": "str",
         "outcome": "TrialOutcome",
-        "outputs": "tuple[PortRef, ...] | None",
+        "outputs": "tuple[TrialOutputRef, ...] | None",
         "resources_used": "ResourceUsage",
         "detail_code": "DetailCode | None",
         "failure_detail": "str | None",
@@ -2342,7 +2341,7 @@
         "change": "Literal['run_started']",
         "flow_version_id": "str",
         "pinned_implementations": "tuple[PinnedImplementation, ...]",
-        "inputs": "tuple[PortRef, ...]",
+        "inputs": "tuple[RunPortRef, ...]",
         "stored_values": "tuple[StoredValue, ...]",
         "started_at": "KernelInstant"
       }
@@ -2356,7 +2355,7 @@
         "stored_values": "tuple[StoredValue, ...]",
         "spooled_files": "tuple[SpooledFile, ...]",
         "status": "RunStatus",
-        "outputs": "tuple[PortRef, ...]",
+        "outputs": "tuple[RunPortRef, ...]",
         "waiting": "tuple[WaitingPoint, ...]",
         "ended_at": "KernelInstant | None"
       }
@@ -2411,7 +2410,7 @@
         "node_id": "str",
         "map_index": "int | None",
         "binding_id": "str",
-        "inputs": "tuple[PortRef, ...]",
+        "inputs": "tuple[RunPortRef, ...]",
         "idempotency_key": "str | None",
         "authority": "Authority",
         "recorded_at": "KernelInstant"
@@ -2728,7 +2727,7 @@
       "identity": "value",
       "fields": {
         "conclusion_kind": "Literal['succeeded']",
-        "outputs": "tuple[PortRef, ...]"
+        "outputs": "tuple[RunPortRef, ...]"
       }
     },
     "ElementFailed": {
@@ -3472,7 +3471,7 @@
       "identity": "value",
       "fields": {
         "port": "Port",
-        "elements": "tuple[PortRef, ...]"
+        "elements": "tuple[RunPortRef, ...]"
       }
     },
     "MappedLists": {
@@ -3540,7 +3539,7 @@
       "fields": {
         "source_kind": "Literal['recorded']",
         "port": "str",
-        "ref": "PortRef"
+        "ref": "RunPortRef"
       }
     },
     "ListSource": {
@@ -3581,14 +3580,14 @@
       "identity": "value",
       "fields": {
         "delivery_kind": "Literal['delivered']",
-        "ref": "PortRef"
+        "ref": "RunPortRef"
       }
     },
     "InputMisfit": {
       "identity": "value",
       "fields": {
         "delivery_kind": "Literal['misfit']",
-        "ref": "PortRef",
+        "ref": "RunPortRef",
         "fit": "PortFit"
       }
     },
@@ -3604,7 +3603,7 @@
       "identity": "value",
       "fields": {
         "stored_values": "tuple[StoredValue, ...]",
-        "outputs": "tuple[PortRef, ...]"
+        "outputs": "tuple[RunPortRef, ...]"
       }
     },
     "RecordDeliveryValuesChange": {
@@ -4076,7 +4075,7 @@
         "operation_name": "str",
         "effect_class": "EffectClass",
         "request": "RequestDescription",
-        "inputs": "tuple[PortRef, ...]"
+        "inputs": "tuple[RunPortRef, ...]"
       }
     },
     "EdgeGuard": {
@@ -4829,6 +4828,22 @@
         "path_placeable": "bool",
         "query_scalar": "bool"
       }
+    },
+    "RunPortRef": {
+      "kind": "discriminated_union",
+      "discriminator": "ref_kind",
+      "variants": [
+        "StoredValuesRef",
+        "SpooledFilesRef"
+      ]
+    },
+    "TrialOutputRef": {
+      "kind": "discriminated_union",
+      "discriminator": "ref_kind",
+      "variants": [
+        "StoredValuesRef",
+        "FileFactsRef"
+      ]
     }
   },
   "rules": {
@@ -10355,7 +10370,9 @@
         "OrderFreeList",
         "OrderFreeListKey",
         "JsonValueKind",
-        "SchemaTypeKind"
+        "SchemaTypeKind",
+        "RunPortRef",
+        "TrialOutputRef"
       ],
       "store_spool": [
         "SpoolInternalError",
@@ -10852,12 +10869,12 @@
           "Port",
           "PortCandidate",
           "PortFit",
-          "PortRef",
           "RecordDeliveryValuesChange",
           "RecordQuery",
           "RecordSet",
           "RecordType",
           "RecordsById",
+          "RunPortRef",
           "SpooledFilesByKey",
           "SpooledFilesRef",
           "StoreChange",
@@ -11207,7 +11224,6 @@
           "OwnerDecision",
           "Port",
           "PortPayload",
-          "PortRef",
           "PreSendFailure",
           "PrepareResult",
           "PreparedRequest",
@@ -11225,6 +11241,7 @@
           "ResolveAttemptChange",
           "RevokeChange",
           "RunContext",
+          "RunPortRef",
           "SendResult",
           "ServiceOutcome",
           "SpooledFile",
@@ -11381,7 +11398,6 @@
           "ExecutionsOfElement",
           "ExecutionsOfRun",
           "FileFacts",
-          "FileFactsRef",
           "FileListPayload",
           "FilePayload",
           "FitCheck",
@@ -11411,7 +11427,6 @@
           "PortDigests",
           "PortFit",
           "PortPayload",
-          "PortRef",
           "ProducedOutput",
           "RecordQuery",
           "RecordResumptionChange",
@@ -11426,6 +11441,7 @@
           "RunAnswer",
           "RunContext",
           "RunPlan",
+          "RunPortRef",
           "RunStatus",
           "RunWait",
           "RunsByStatus",
@@ -12232,7 +12248,9 @@
       "OrderFreeList",
       "OrderFreeListKey",
       "JsonValueKind",
-      "SchemaTypeKind"
+      "SchemaTypeKind",
+      "RunPortRef",
+      "TrialOutputRef"
     ],
     "data_provider": [
       "ACCESS_TOKEN_LENGTH_MIN",
