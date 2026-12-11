@@ -2314,7 +2314,55 @@ notes now say it where these modules read them.
       helper annotations missing from a module's import list are the
       prompt's, not the spec's.
 
+## Decision closed by the Route B stop on `canonical_values` (2026-12-11)
+
+Route B of the spec with decisions 68 and 69 stopped on `canonical_values`:
+the linker found the generated type check comparing a type name with the
+text `"array"`, the value of `ARRAY_SCHEMA_TYPE_NAME`, and asked for the
+provider symbol instead. Exempting the rule was refused; the cause is in the
+spec.
+
+70. **A schema type name is a row that names its value kind; no type name is
+    a constant of its own** (owner, 2026-12-11; amends decision 68).
+    - *Was.* The type names had three homes: `SCHEMA_TYPE_NAMES`, a tuple of
+      strings; `ARRAY_SCHEMA_TYPE_NAME`, one of those strings again
+      (decision 68); and `QUERY_SCALAR_SCHEMA_TYPES`, five of them again
+      (A09). The note of `check_request_shape` named the placeholder types
+      "string or integer" in prose, and no note said which value fits which
+      name: a check that tells a value's type must name every type, and the
+      only names the spec gave it were strings, so the models wrote them as
+      literals.
+    - *Became.* The enumeration `JsonValueKind` (`none`, `bool`, `int`,
+      `real`, `str`, `list`, `dict`) names what a JSON value parsed by
+      `parse_json_text` is; its values are not type names. The table
+      `SCHEMA_TYPE_KINDS` (row `SchemaTypeKind`, key `type_name`) gives every
+      type name of the supported schema subset its kind, one row per kind,
+      `path_placeable`, whether A09 accepts a port of that type for a path
+      placeholder, and `query_scalar`, whether A09 places a value of that
+      kind as one query parameter; it replaces the three constants, as
+      `SCHEMA_KEYWORD_FORMS` gives every keyword its `SchemaValueForm`.
+      `schema_within_subset` accepts a type name a row holds;
+      `fit_port_value` reads the row of a declared type and judges the value
+      by the kind; `array_schema` writes the type name of the row whose kind
+      is `LIST`; `check_request_shape` reads the `path_placeable` column for
+      a placeholder and the `query_scalar` column for a query port. Code
+      selects a row by its member and never writes a type name.
+      `prepare_request` judges values, not declared types: it places a query
+      value by its shape (null, list, mapping, anything else), the binding
+      having been accepted by `check_request_shape` against `query_scalar`,
+      so the rule of which value is of which kind stays in the one note of
+      `fit_port_value`.
+    - Decision 68 stands: `array_schema` is still the one writer of an
+      array's schema; only where it takes the name from changes.
+    - Not chosen: an enumeration whose values are the type names. It would
+      hold the same strings as the table's keys, two homes in one closure
+      (SPEC_STANDARD 15.4), or, without the table, depart from the form
+      `SCHEMA_KEYWORD_FORMS` gives the keywords next to it.
+
 ## Texts of earlier states changed by State 6
+
+- State 1 (2026-12-11, decision 70): the enumeration `JsonValueKind` and the
+  row model `SchemaTypeKind`. Reopens the rounds of State 1.
 
 - States 3, 4 and 5 (2026-12-11, decision 68): `canonical_values` gains the
   capability `array_schema` (State 3); the flows that author and capture a
