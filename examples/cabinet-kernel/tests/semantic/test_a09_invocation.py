@@ -640,8 +640,8 @@ def test_file_output_spooled(semantic_runtime):
 
     A09 Required test 10: a 2xx answer to an operation with a file output is
     that one file, spooled under the element's attempt and passed on by
-    reference; a `Content-Type` other than the port's media type concludes
-    `contract_violation` and spools nothing.
+    reference; a `Content-Type` other than the port's media type, none, or
+    more than one concludes `contract_violation` and spools nothing.
     """
     stub = semantic_runtime.stub_service()
     stub.on(
@@ -686,21 +686,22 @@ def test_file_output_spooled(semantic_runtime):
     assert list(_attempts(semantic_runtime, run.run_id)) == []
     assert len(stub.requests) == 1
 
-    # A09 rule 3: another media type is a `contract_violation`, nothing
-    # spooled, nothing passed on.
-    stub.on(
-        "GET",
-        "/report",
-        status=200,
-        body=REPORT_BYTES,
-        headers={"Content-Type": "text/plain"},
-    )
-    wrong = semantic_runtime.start_run("a09_file_output", [_value("q", '"q4"')])
-    assert _enum(wrong.status) == "failed"
-    wrong_trace = _trace(semantic_runtime, wrong.run_id)
-    (refused,) = [e for e in wrong_trace if e.node_id == "op"]
-    assert _enum(refused.status) == "contract_violation"
-    assert list(refused.outputs) == []
-    assert all(
-        _enum(e.status) != "succeeded" for e in wrong_trace if e.node_id == "measure"
-    )
+    # A09 rule 3: another media type, no `Content-Type`, or more than one
+    # (two fields whose names differ only in case are two occurrences of the
+    # one header) is a `contract_violation`, nothing spooled, nothing passed on.
+    wrong_headers = [
+        ("other_type", {"Content-Type": "text/plain"}),
+        ("absent", None),
+        ("repeated", {"Content-Type": REPORT, "content-type": REPORT}),
+    ]
+    for case, headers in wrong_headers:
+        stub.on("GET", "/report", status=200, body=REPORT_BYTES, headers=headers)
+        wrong = semantic_runtime.start_run("a09_file_output", [_value("q", f'"{case}"')])
+        assert _enum(wrong.status) == "failed", case
+        wrong_trace = _trace(semantic_runtime, wrong.run_id)
+        (refused,) = [e for e in wrong_trace if e.node_id == "op"]
+        assert _enum(refused.status) == "contract_violation", case
+        assert list(refused.outputs) == [], case
+        assert all(
+            _enum(e.status) != "succeeded" for e in wrong_trace if e.node_id == "measure"
+        ), case
