@@ -2284,8 +2284,11 @@ notes now say it where these modules read them.
       re-raise as `StoreInternalError` no reach beyond direct calls.
     - *Became.* `plan_run` trusts the proof for a mapped flow node's taken
       outputs; a node over lists of unequal length is not ready and has no
-      element, its draft has no inputs and a `failure_detail` of
-      `port=length` parts joined by a comma and a space in port name order;
+      element, its draft has no inputs and as `failure_detail` the text of
+      `canonical_bytes` of the JSON object of each `map_over` port's list
+      length, keyed by port name (round-208: a string micro-syntax in a note
+      is refused by the standard, so the owner's `a=2, b=3` became that
+      object), and the readiness rule names it as never ready;
       no `ElementState` is given for an element of a flow node or for a
       mapped node whose list has not been delivered; a guard from an
       unmapped flow node reads the value feeding the named version's flow
@@ -2297,8 +2300,8 @@ notes now say it where these modules read them.
       `content_identity` keeps from changing the key (decision 3);
       `input_digests` are `content_identity` of the bytes read for the
       payloads; a `StaleBinding`'s `reason` is the `failure_detail`; a
-      pre-send failure starts at one `kernel_now` reading taken before
-      `check_binding_current` and a read send at the reading
+      pre-send failure starts at one `kernel_now` reading, the first step of
+      the order `reach_operation_element` runs in and a read send at the reading
       `send_under_authority` takes when called; recovery takes one reading
       for every attempt; an output value has `media_type` None and a file
       output is spooled with its port's `media_type`, as in `runs`
