@@ -67,3 +67,44 @@ The case itself is not changed by this record; it reaches the form by declaring
 the v5 backend and the dependencies of its consumers. The first policy is also
 why the Workbench's own time check cannot stand in for the Factory gate on
 code: the revision diagnosis of #147 (second direction) shows the two results apart.
+
+## KG-004 — An instant born outside the clock carries no representation (open)
+
+Recorded 2026-11-28 from Registry's Route B on accepted spec `aec8ceb8`
+(workbench `agent/registry` at `93a9e0e2`, Factory `agent/registry` at
+`0bc82364`). Not decided: the owner chose to record the gap and leave the
+standard as it is.
+
+A design that decides "every instant is a timezone-aware UTC `datetime`"
+(Registry L16) closes that decision only at the clock: §6.9 version 6 fixes
+`"representation": "aware_utc_datetime"` for what `system_clock_backend`
+answers. The representation is a property of that backend, not of a type.
+The model and contract type vocabulary has only `datetime` (§6, the scalars
+`str|int|bool|float|Decimal|datetime`), so an instant made anywhere else —
+read from text (Registry `given_values.read_instant_text`, an import file, a
+backup's record line) or read back from the store — carries no
+representation. Its producer can state it only in a State 7 note of its own
+module ("converted to UTC"), which a consumer's generator does not see: it
+sees its own notes, the signatures it imports (`-> datetime | None`) and
+`models.py`.
+
+Observed effect: every Registry consumer of such an instant converts it to
+UTC again (`backups`, `projects`, `operations`, `owner_sessions`,
+`service_api`, `migration_import`), each candidate in its own way. Mostly
+harmless; in `migration_import` the conversion grew into branches the
+Factory's linker cannot follow, and two candidates were rejected on false
+`model_field_type_mismatch` findings (one closed by code-factory #280, the
+other a method call `published_at.replace(...)` the gate deliberately does
+not trust).
+
+Interim, per case: the consumer's own State 7 note names the producer and
+its promise, positively and with its reason (Registry `migration_import`,
+workbench `84b8c1a9`). A lint `shared_prose` report on such a note is
+expected.
+
+A closing form would make the representation a property of the type, so
+that the model closure, the contracts and the emitters (models, SQLite store,
+record construction, the type gates) carry it, and a producer's promise is
+structure rather than prose. Finding codes: none — no check reports the gap,
+since the checks compare notes with structure and here there is no structure
+to compare with.
