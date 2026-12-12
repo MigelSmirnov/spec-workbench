@@ -1341,3 +1341,12 @@ Verify run 20261212_121917: the regenerated `surface` named `ProducedOutput` and
 without importing them. Reviewed for `surface`: both are uses of the handlers whose notes tell the
 variants apart; the `handle_list_records` note names the filter variants. State 7 round 234 clear.
 The 161 rejected note mentions of models in the imports table are not reviewed here.
+
+### Sixth Factory return, decision 80 (2026-12-12)
+
+Verify run 20261212_143325, check `kernel_a15_failure_detail_bounded_no_secret`: the regenerated
+`sandbox_runner` closed descriptors 1 and 2 before loading the code, from a note sentence saying the
+program writes nothing to standard output or error, so a function that prints was `crashed` with a
+bad file descriptor. Reviewed for `sandbox_runner`: the runner gives the code both streams open as
+received and sends only its own messages to the channel. State 7 round 235 (repaired) and round 236
+clear. The other twelve refreshed modules differ only in assembled note indices.
