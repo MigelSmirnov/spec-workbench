@@ -2850,6 +2850,28 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       question 1 of the handoff); this repairs the three defects in its
       notes.
 
+83. **`advance_run` finds the next node's ports by node ids, as `plan_run`
+    does.** Verify run `20261212_205134`, after decision 82: two checks fail
+    (A26 required tests 3 and 6), each with `internal_error` from `runs`,
+    read by replaying them on a copy.
+    - *Was.* Decision 74 said for `plan_run` that a `NodePorts` is found by
+      node ids alone, since it holds every level with `map_index` None and
+      serves its node in every element. `advance_run` says that `runs`
+      passes such `NodePorts` and checks a node's inputs and outputs against
+      its ports, but not how it finds the ports of `plan_run`'s next node,
+      whose `enclosing` holds the element index inside a mapped flow node.
+      The generated `runs` compared the `enclosing` whole and raised "node
+      is absent from pinned graph" on the first inner node of a mapped flow
+      node. Decision 82's earlier defect (cause C) had hidden it: the run
+      never reached such a node.
+    - *Became.* The `advance_run` ports note says the ports of `plan_run`'s
+      next node are those of the one `NodePorts` whose node ids of
+      `enclosing` and `node_id` equal the next node's, its element indexes
+      not compared. Matching on node ids alone, a copy of the generated
+      `runs` passes both checks.
+    - No rule, model, contract, ceiling or outcome changes; decision 74
+      stands and is extended to `runs`' own lookup.
+
 ## Texts of earlier states changed by State 6
 
 - States 1 and 3 (2026-12-12, decision 82): the row model

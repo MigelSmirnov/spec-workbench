@@ -1368,3 +1368,10 @@ one per NodeExecution; an edge from a node whose conclusion closes the port
 its variant. `models` gains the row model `PortClosingConclusion` and `data_provider` the table, both
 deterministic. State 3 round 211, State 4 round 185, State 5 round 226, State 7 rounds 238 (repaired)
 and 239 clear.
+
+### Ninth Factory return, decision 83 (2026-12-12)
+
+Verify run 20261212_205134: after decision 82 two A26 checks fail with `internal_error` from `runs`,
+whose lookup of the next node's ports compared `enclosing` whole. Reviewed for `runs`: the ports of
+`plan_run`'s next node are found by node ids alone, as decision 74 says for `plan_run`. State 7 round
+240 clear.
