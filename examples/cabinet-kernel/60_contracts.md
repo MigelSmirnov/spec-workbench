@@ -2649,7 +2649,71 @@ whether `plan_run` is split (2026-12-12).
     - Left open: whether `plan_run` is split. Its notes are 14, the largest
       of the kernel, and this is the third return on them in two days.
 
+## Decision closed by the fourth Factory return (2026-12-12)
+
+Decision 76 added three row models, so `models` changed and Route B run
+`cabinet_kernel-route-b-20261212T091047Z` generated every module again. Its
+rerun `…T095125Z` over spec `77da7619` reached `verify`, run
+`20261212_105725`: the kernel did not start, and 179 of 186 command checks
+failed on that alone.
+
+77. **The code of an execution is written under one fixed name.**
+    - *Was.* `execute_function` writes "the runner_source text, the code,
+      and every input" into the exchange directory. The runner's file is
+      named by `SANDBOX_RUNNER_FILE_NAME`; the code's file had no name. The
+      earlier generations called it `implementation.py`; the generation of
+      2026-12-12 wrote it under a temporary name without a suffix. The
+      runner loads the code file with `spec_from_file_location`
+      (`runner_source`, decision 30), which finds no loader for a name
+      without a source suffix: every execution answered `crashed`
+      ("unable to load code module"), `probe_sandbox` refused, and the
+      kernel did not start.
+    - *Became.* `SANDBOX_CODE_FILE_NAME` (`implementation.py`) is the name of
+      the code file in the exchange directory; `execute_function` writes the
+      code there and gives its path inside the environment as the
+      `RunnerLaunch`'s `code_file`. `sandbox` imports the constant.
+    - No rule, model, contract, ceiling or outcome changes (A03).
+    - Not chosen: a rule in `runner_source` to load a file of any name. The
+      loader would be chosen by hand in the runner, against decision 30's
+      load "as by import".
+
+78. **An answer is written as JSON by `canonical_value_bytes`, not by the
+    surface's own walk** (owner, 2026-12-12).
+    - *Was.* Decision 71 gave `store` and `service_invoker` the one reading
+      of a kernel value as JSON and named three other notes for a later
+      round; `answer_request` was in neither list. Its notes wrote the
+      encoding of an answer in prose — "values as JSON text", "every field
+      of an answer model", "a tuple … each written by the same rule" — and
+      said nothing of an enumeration member. Each generation wrote its own
+      recursive walk over an answer; the first run of
+      `cabinet_kernel-route-b-20261212T091047Z` told an enumeration member
+      by `hasattr(value, "value")` and the draft gate
+      `reflective_attribute_access` refused the module. It is the fourth
+      stop of this class (`store` 2026-10-24, `service_invoker` 2026-12-10,
+      `store` 2026-12-11). `tools/owned_ops_scan.py`, written for the third,
+      marks these three notes; its branch was not merged, so it was not run
+      (spec-workbench#273).
+    - *Became.* The JSON text of an answer is `canonical_value_bytes` of the
+      handler's answer, handed over whole; `answer_request` walks no model.
+      `SpooledFileContent` and `FixtureFileContent` are written as
+      `canonical_value_bytes` of a mapping of the model field's JSON and the
+      base64 text of the content, since the operation reads bytes as the
+      JSON value their text holds. `surface` imports the operation.
+    - The answer's JSON value is unchanged; its text is now canonical
+      (members sorted, no whitespace). No rule, model, contract, ceiling or
+      outcome changes.
+    - Still prose, named here so they are not lost again:
+      `handle_get_repair_view`'s continuation token ("the canonical JSON of
+      the slot_id, the implementation set … and the store token") has no
+      model for its content, and `plan_run` builds the JSON object of its
+      unequal-lists `failure_detail` as text. Neither stopped a generation.
+      `send_under_authority`'s "canonical bytes exceed" only measures bytes
+      it holds and is no such step.
+
 ## Texts of earlier states changed by State 6
+
+- State 3 (2026-12-12, decision 77): `data_provider` owns
+  `SANDBOX_CODE_FILE_NAME`. Reopens the rounds of State 3.
 
 - States 1 and 3 (2026-12-12, decision 76): the row models
   `GroupConclusionRule`, `WaitReasonRank` and `MissingOutputReason`
