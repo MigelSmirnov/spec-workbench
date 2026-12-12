@@ -1334,3 +1334,10 @@ under a name without a source suffix. Reviewed for `sandbox`: the code file's na
 generated walk over an answer used `hasattr`: the fourth stop of the class decision 71 closed for
 `store` and `service_invoker`. Reviewed for `surface`: an answer is written by
 `canonical_value_bytes` (decision 78). `data_provider` gains one constant, deterministic.
+
+### Fifth Factory return, decision 79 (2026-12-12)
+
+Verify run 20261212_121917: the regenerated `surface` named `ProducedOutput` and `EqualsFilter`
+without importing them. Reviewed for `surface`: both are uses of the handlers whose notes tell the
+variants apart; the `handle_list_records` note names the filter variants. State 7 round 234 clear.
+The 161 rejected note mentions of models in the imports table are not reviewed here.
