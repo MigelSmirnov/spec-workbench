@@ -1324,3 +1324,13 @@ element outputs are found by the flow output they feed; three correspondences le
 for the data room tables `GROUP_CONCLUSION_RULES`, `WAIT_REASON_RANKS` and `MISSING_OUTPUT_REASONS`
 (owner 2026-12-12: a table written as prose is a defect). `models` gains three row models and
 `data_provider` three constants, both deterministic. Whether `plan_run` is split stays open.
+
+### Fourth Factory return, decisions 77 and 78 (2026-12-12)
+
+Route B of spec 77da7619 regenerated every module (decision 76 changed `models`). Run
+20261212_105725: the kernel did not start, the regenerated `sandbox` having written the code file
+under a name without a source suffix. Reviewed for `sandbox`: the code file's name is the constant
+`SANDBOX_CODE_FILE_NAME` (decision 77). The first run of that route had stopped on `surface`, whose
+generated walk over an answer used `hasattr`: the fourth stop of the class decision 71 closed for
+`store` and `service_invoker`. Reviewed for `surface`: an answer is written by
+`canonical_value_bytes` (decision 78). `data_provider` gains one constant, deterministic.
