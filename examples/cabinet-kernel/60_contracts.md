@@ -2577,6 +2577,49 @@ split), and the owner decides its shape after `flows` is clear.
       `kernel_a15_one_record_per_conclusion` and
       `kernel_a26_mapped_flow_node_one_value_per_output`.
 
+## Decision closed by the third Factory return on flow nodes (2026-12-12)
+
+Route B run `cabinet_kernel-route-b-20261212T071846Z` over spec `b88fd3c0`
+(decision 75) stopped at `verify`, run `20261212_082036`: every witness of
+decision 75 passes and two fail, both on the `run_graph` generated for
+decision 74 and reused since (its `plan_run` is held byte for byte in
+code-factory#366). The owner chose to repair the two notes before deciding
+whether `plan_run` is split (2026-12-12).
+
+76. **`plan_run` derives the unequal-lists draft once, and finds a mapped
+    flow node's element outputs by the flow output they feed.**
+    - *Was.* Decision 69 has `plan_run` derive one `contract_violation`
+      draft for a node mapped over lists of unequal length, and "that record
+      concludes the node failed". The note did not say that the draft is
+      derived only until the record stands. The generated `plan_run`
+      derived it on every plan; `advance_run` wrote it and planned again,
+      without end (`kernel_a13_unequal_lists_refuse_node`, a timeout).
+      For a mapped flow node the notes said that an element succeeded "when
+      every flow output of the version was produced" and that "a recorded
+      ref keeps the port it was recorded under", and nowhere which ref is
+      an element's value of the flow node's output port. The generated
+      `plan_run` looked among an element's refs for one whose port is the
+      name of the flow node's output; a ref carries the inner node's port,
+      so none was found, the node succeeded with a `MappedList` of no
+      elements and `assemble_mapped_lists` read no identity
+      (`kernel_a26_node_path_order`, `internal_error`).
+    - *Became.* The draft is derived only while no record with that status
+      and no `map_index` stands in the trace for the node; once it stands
+      the node has concluded failed, no draft is derived again and the node
+      is never ready. A succeeded element's value of a mapped flow node's
+      output port of a name is the `PortRef` of the source that feeds the
+      named version's flow output of that name in that element; it is found
+      by the flow output its source feeds, never by its port's name, and the
+      `MappedList` of an output an edge takes holds one ref per element in
+      list order, never none.
+    - The same draft's `detail_code` and `resources_used` are written "no
+      detail_code, no resources_used" as its other absent fields are; they
+      stay None.
+    - No rule, model, contract, ceiling or outcome changes: decision 69, A13
+      and A26 rule 4 stand as written.
+    - Left open: whether `plan_run` is split. Its notes are 14, the largest
+      of the kernel, and this is the third return on them in two days.
+
 ## Texts of earlier states changed by State 6
 
 - States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
