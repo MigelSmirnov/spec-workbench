@@ -2777,6 +2777,31 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       accepted code; stating it would regenerate `sandbox` and is not part
       of this decision.
 
+81. **The audit hook judges an open by the path it names.**
+    - *Was.* The trap note says the audit hook raises "on opening any path
+      outside the exchange directory and the readable_paths" (A03 rule 4)
+      and says nothing of an open event whose first argument is a descriptor
+      number. Route B `cabinet_kernel-route-b-20261212T163736Z`, the first
+      after decision 80, regenerated only `sandbox_runner`; its hook passed
+      every first argument to the path check, which raised `TypeError` on
+      the number. Loading the code makes such an event: the interpreter
+      caches the module's bytecode in the exchange directory, opening the
+      path — judged and allowed — and then wrapping the descriptor it got.
+      Every execution, `probe_sandbox`'s included, was `crashed`; the kernel
+      did not start and verify run `20261212_174131` failed 182 checks. The
+      accepted runner before it skipped a number: a choice of that
+      generation, not of the specification.
+    - *Became.* A note of its own: the hook judges only an open that names
+      a path; an open event whose first argument is a descriptor number
+      names no path and is neither judged nor a trap hit.
+    - No rule, model, contract, ceiling or outcome changes. A03 rule 4 names
+      paths, and its traps classify ordinary attempts; the isolation of rule
+      1 is the security boundary.
+    - Measured on a scratch copy of the product tree with only that skip
+      added to the generated runner: 239 semantic tests pass, 18 fail — the
+      16 of causes A–C and two that fail only in the scratch directory (a
+      socket path too long, a spec file the copy does not hold).
+
 ## Texts of earlier states changed by State 6
 
 - State 3 (2026-12-12, decision 77): `data_provider` owns
