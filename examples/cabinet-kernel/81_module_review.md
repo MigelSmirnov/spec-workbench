@@ -1358,3 +1358,13 @@ passed an open event's descriptor number to the path check and raised, so every 
 `crashed` and the kernel did not start (verify run 20261212_174131, 182 failing checks). Reviewed for
 `sandbox_runner`: the hook judges only an open that names a path. State 7 round 237 clear. The other
 twelve refreshed modules differ only in assembled note indices (slices compared against 6c7b029b).
+
+### Eighth Factory return, decision 82 (2026-12-12)
+
+Verify runs 20261212_143325 and 20261212_184721: sixteen checks fail on three defects of the
+generated `plan_run`. Reviewed for `run_graph`: the run's status reads one conclusion per node, never
+one per NodeExecution; an edge from a node whose conclusion closes the port
+(`PORT_CLOSING_CONCLUSIONS`) closes it whatever its delivery; a source that reaches another port keeps
+its variant. `models` gains the row model `PortClosingConclusion` and `data_provider` the table, both
+deterministic. State 3 round 211, State 4 round 185, State 5 round 226, State 7 rounds 238 (repaired)
+and 239 clear.
