@@ -2762,11 +2762,14 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       interpret what the code prints and keeps none of it; no note said
       that printing is allowed.
     - *Became.* The sentence leaves that note; a note of its own says the
-      program writes only to the channel and leaves standard output and
-      standard error open as the environment received them — it closes,
-      replaces and redirects neither — so what the code prints is accepted
-      and discarded outside the program and never makes an execution
-      `crashed`.
+      program gives the loaded code standard output and standard error open
+      as the environment received them — neither closed, replaced nor
+      redirected — so what the code prints is discarded outside the program
+      and never makes an execution `crashed`, while the program's own
+      messages go to the channel alone. State 7 round 235 found the first
+      wording ("the program MUST write only to the channel, never to
+      standard output") forbade the code's print too, the code running
+      inside the program, and read as a prohibition under `[BEHAVIOR]`.
     - No rule, model, contract, ceiling or outcome changes (A03, decision 32).
     - *Left as it is.* Where the two streams lead is `sandbox`'s: the
       generated `execute_function` starts bubblewrap with both on the null
