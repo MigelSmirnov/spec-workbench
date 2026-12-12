@@ -2634,16 +2634,28 @@ whether `plan_run` is split (2026-12-12).
       `refused` stands above all because a run with a refused record is
       refused whatever else holds (A10, A13 rule 7). Both notes now read the
       table; `run_graph` imports it.
+    - *Two more tables of `plan_run`.* `WAIT_REASON_RANKS` (row
+      `WaitReasonRank`, key `reason`, total): `owner_approval` 2,
+      `service_unreachable` 1, `outcome_unknown` 1; the run rests in the
+      resting status of a waiting reason of greatest rank (A13 rule 8), where
+      the note said "awaiting_approval winning over pending".
+      `MISSING_OUTPUT_REASONS` (row `MissingOutputReason`, key
+      `closed_by_guards`, total): true gives `skipped_by_guard`, false
+      `not_produced` (A13 rule 7), where the note wrote both cases out.
+      Neither had failed a generation; they are moved by the same rule.
     - No rule, contract, ceiling or outcome changes: decision 69, A13 and
-      A26 rule 4 stand as written. One row model and one table are new.
+      A26 rule 4 stand as written. Three row models and three tables are
+      new.
     - Left open: whether `plan_run` is split. Its notes are 14, the largest
       of the kernel, and this is the third return on them in two days.
 
 ## Texts of earlier states changed by State 6
 
-- States 1 and 3 (2026-12-12, decision 76): the row model
-  `GroupConclusionRule` (State 1); `data_provider` owns
-  `GROUP_CONCLUSION_RULES` (State 3). Reopens the rounds of States 1 and 3.
+- States 1 and 3 (2026-12-12, decision 76): the row models
+  `GroupConclusionRule`, `WaitReasonRank` and `MissingOutputReason`
+  (State 1); `data_provider` owns `GROUP_CONCLUSION_RULES`,
+  `WAIT_REASON_RANKS` and `MISSING_OUTPUT_REASONS` (State 3). Reopens the
+  rounds of States 1 and 3.
 
 - States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
   capability `canonical_value_bytes` (State 3); the flows that run a flow,
