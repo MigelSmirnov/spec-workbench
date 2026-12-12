@@ -1350,3 +1350,11 @@ program writes nothing to standard output or error, so a function that prints wa
 bad file descriptor. Reviewed for `sandbox_runner`: the runner gives the code both streams open as
 received and sends only its own messages to the channel. State 7 round 235 (repaired) and round 236
 clear. The other twelve refreshed modules differ only in assembled note indices.
+
+### Seventh Factory return, decision 81 (2026-12-12)
+
+Route B `cabinet_kernel-route-b-20261212T163736Z` regenerated only `sandbox_runner`; its audit hook
+passed an open event's descriptor number to the path check and raised, so every execution was
+`crashed` and the kernel did not start (verify run 20261212_174131, 182 failing checks). Reviewed for
+`sandbox_runner`: the hook judges only an open that names a path. State 7 round 237 clear. The other
+twelve refreshed modules differ only in assembled note indices (slices compared against 6c7b029b).
