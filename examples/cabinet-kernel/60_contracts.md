@@ -2607,7 +2607,7 @@ whether `plan_run` is split (2026-12-12).
       and no `map_index` stands in the trace for the node; once it stands
       the node has concluded failed, no draft is derived again and the node
       is never ready. A succeeded element's value of a mapped flow node's
-      output port of a name is the `RunPortRef` of the source that feeds the
+      output port of a name is the output ref of the source that feeds the
       named version's flow output of that name in that element; it is found
       by the flow output its source feeds, never by its port's name, and the
       `MappedList` of an output an edge takes holds one ref per element in
