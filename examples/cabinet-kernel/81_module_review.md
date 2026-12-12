@@ -1315,3 +1315,12 @@ generated `flows` refusing the guard schema `{"enum": [...]}` in phase `GUARDS`.
 `flows`: the note names the two closed-set keywords by their rows of `SCHEMA_KEYWORD_FORMS` and
 says that either alone makes a closed set; no rule, model, contract or outcome changes. The two
 `run_graph` failures of the same run are not part of this review and stay open.
+
+### Third Factory return on flow nodes, decision 76 (2026-12-12)
+
+Route B of spec b88fd3c0 stopped at verify (run 20261212_082036) on two witnesses of the generated
+`run_graph`. Reviewed for `run_graph`: the unequal-lists draft is derived once; a mapped flow node's
+element outputs are found by the flow output they feed; three correspondences left `plan_run` prose
+for the data room tables `GROUP_CONCLUSION_RULES`, `WAIT_REASON_RANKS` and `MISSING_OUTPUT_REASONS`
+(owner 2026-12-12: a table written as prose is a defect). `models` gains three row models and
+`data_provider` three constants, both deterministic. Whether `plan_run` is split stays open.

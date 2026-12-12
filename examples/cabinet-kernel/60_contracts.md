@@ -2577,7 +2577,85 @@ split), and the owner decides its shape after `flows` is clear.
       `kernel_a15_one_record_per_conclusion` and
       `kernel_a26_mapped_flow_node_one_value_per_output`.
 
+## Decision closed by the third Factory return on flow nodes (2026-12-12)
+
+Route B run `cabinet_kernel-route-b-20261212T071846Z` over spec `b88fd3c0`
+(decision 75) stopped at `verify`, run `20261212_082036`: every witness of
+decision 75 passes and two fail, both on the `run_graph` generated for
+decision 74 and reused since (its `plan_run` is held byte for byte in
+code-factory#366). The owner chose to repair the two notes before deciding
+whether `plan_run` is split (2026-12-12).
+
+76. **`plan_run` derives the unequal-lists draft once, and finds a mapped
+    flow node's element outputs by the flow output they feed.**
+    - *Was.* Decision 69 has `plan_run` derive one `contract_violation`
+      draft for a node mapped over lists of unequal length, and "that record
+      concludes the node failed". The note did not say that the draft is
+      derived only until the record stands. The generated `plan_run`
+      derived it on every plan; `advance_run` wrote it and planned again,
+      without end (`kernel_a13_unequal_lists_refuse_node`, a timeout).
+      For a mapped flow node the notes said that an element succeeded "when
+      every flow output of the version was produced" and that "a recorded
+      ref keeps the port it was recorded under", and nowhere which ref is
+      an element's value of the flow node's output port. The generated
+      `plan_run` looked among an element's refs for one whose port is the
+      name of the flow node's output; a ref carries the inner node's port,
+      so none was found, the node succeeded with a `MappedList` of no
+      elements and `assemble_mapped_lists` read no identity
+      (`kernel_a26_node_path_order`, `internal_error`).
+    - *Became.* The draft is derived only while no record with that status
+      and no `map_index` stands in the trace for the node; once it stands
+      the node has concluded failed, no draft is derived again and the node
+      is never ready. A succeeded element's value of a mapped flow node's
+      output port of a name is the output ref of the source that feeds the
+      named version's flow output of that name in that element; it is found
+      by the flow output its source feeds, never by its port's name, and the
+      `MappedList` of an output an edge takes holds one ref per element in
+      list order, never none.
+    - The same draft's `detail_code` and `resources_used` are written "no
+      detail_code, no resources_used" as its other absent fields are; they
+      stay None.
+    - *A group's conclusion is a table* (owner, 2026-12-12: a table written
+      as prose is a defect, the models break on it). `plan_run` said in two
+      notes how a mapped node concludes from its elements ("succeeded only
+      when all succeeded, and one with a waiting element among failed ones
+      waits") and an element of a mapped flow node from its inner nodes
+      ("succeeded when every inner node succeeded or concluded
+      skipped_by_guard"); the generated code wrote a chain of six tests in
+      an order the notes gave only in part. `GROUP_CONCLUSION_RULES` (row
+      `GroupConclusionRule`, key `conclusion`, total over `NodeConclusion`)
+      gives every member conclusion a `rank` and the `group_conclusion` a
+      group takes from it: `succeeded` 1 and `skipped_by_guard` 2 give
+      `succeeded`, `upstream_failed` 3 and `failed` 4 give `failed`,
+      `waiting` 5 gives `waiting`, `refused` 6 gives `refused`. A group
+      concludes as the row of greatest rank among its members' conclusions;
+      a group with a member not yet concluded has no conclusion unless a
+      member waits. The rows restate A13 rules 5, 6 and 8 and A26 rule 8;
+      `refused` stands above all because a run with a refused record is
+      refused whatever else holds (A10, A13 rule 7). Both notes now read the
+      table; `run_graph` imports it.
+    - *Two more tables of `plan_run`.* `WAIT_REASON_RANKS` (row
+      `WaitReasonRank`, key `reason`, total): `owner_approval` 2,
+      `service_unreachable` 1, `outcome_unknown` 1; the run rests in the
+      resting status of a waiting reason of greatest rank (A13 rule 8), where
+      the note said "awaiting_approval winning over pending".
+      `MISSING_OUTPUT_REASONS` (row `MissingOutputReason`, key
+      `closed_by_guards`, total): true gives `skipped_by_guard`, false
+      `not_produced` (A13 rule 7), where the note wrote both cases out.
+      Neither had failed a generation; they are moved by the same rule.
+    - No rule, contract, ceiling or outcome changes: decision 69, A13 and
+      A26 rule 4 stand as written. Three row models and three tables are
+      new.
+    - Left open: whether `plan_run` is split. Its notes are 14, the largest
+      of the kernel, and this is the third return on them in two days.
+
 ## Texts of earlier states changed by State 6
+
+- States 1 and 3 (2026-12-12, decision 76): the row models
+  `GroupConclusionRule`, `WaitReasonRank` and `MissingOutputReason`
+  (State 1); `data_provider` owns `GROUP_CONCLUSION_RULES`,
+  `WAIT_REASON_RANKS` and `MISSING_OUTPUT_REASONS` (State 3). Reopens the
+  rounds of States 1 and 3.
 
 - States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
   capability `canonical_value_bytes` (State 3); the flows that run a flow,
