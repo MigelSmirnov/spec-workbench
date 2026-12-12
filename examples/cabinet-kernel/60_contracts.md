@@ -2562,9 +2562,13 @@ split), and the owner decides its shape after `flows` is clear.
       of A05 (decision 30 item 7), in phase `GUARDS`; every flow with a
       guarded edge was unproven. The generation before read the same note
       the other way.
-    - *Became.* The note says the port's `value_schema` has the `enum`
-      keyword or the `const` keyword, which alone makes it a closed set
-      whatever other keywords it has or lacks.
+    - *Became.* The note says the port's `value_schema` has one of two
+      keywords, which alone makes it a closed set whatever other keywords
+      it has or lacks, and names the two by their rows of
+      `SCHEMA_KEYWORD_FORMS`, the forms `distinct_scalars` and `scalar` of
+      `SchemaValueForm` (State 7 round 224: the keywords have that home, so
+      the note may not write them). `flows` imports the table and the
+      enumeration.
     - No rule, model, contract, ceiling or outcome changes: A05 rule 1
       phase 4 and decision 2 stand as written.
     - Witnesses: `kernel_a05_exclusive_guards_share_input_port`,
