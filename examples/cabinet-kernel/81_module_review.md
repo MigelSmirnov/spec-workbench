@@ -1307,3 +1307,11 @@ are found without element indexes; `prove_version` copies the inner failure's fi
 round-222 blocked `flows` on the class of that note (now `FIELD_PROJECTION`); round-223 clear.
 The unpacking loop of `flows`' `CARDINALITY` phase is against no text and is left to the next
 generation. `refresh` re-stamped `flows` and `run_graph`; 0 blocks. All 21 modules PASS.
+
+### Second Factory return on flow nodes, decision 75 (2026-12-12)
+
+Route B of spec 0434e7cf stopped at verify (run 20261212_011850): eight witnesses failed on the
+generated `flows` refusing the guard schema `{"enum": [...]}` in phase `GUARDS`. Reviewed for
+`flows`: the note names the two closed-set keywords by their rows of `SCHEMA_KEYWORD_FORMS` and
+says that either alone makes a closed set; no rule, model, contract or outcome changes. The two
+`run_graph` failures of the same run are not part of this review and stay open.

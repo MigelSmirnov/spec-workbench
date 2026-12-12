@@ -2540,6 +2540,43 @@ notes let the generator read them otherwise.
       what `plan_run` already holds in `named_versions`, and the two could
       differ.
 
+## Decision closed by the second Factory return on flow nodes (2026-12-12)
+
+Route B run `cabinet_kernel-route-b-20261212T001114Z` over spec `0434e7cf`
+(decision 74) generated `flows` and `run_graph` again and stopped at
+`verify`, run `20261212_011850`: ten witness failures. The witnesses decision
+74 was made for pass. Eight of the ten are one reading of one `prove_version`
+note; this decision repairs that note. The other two are the generated
+`run_graph` and are left open here: `plan_run` is the largest operation of
+the kernel by its notes (15 950 characters, above both operations decision 32
+split), and the owner decides its shape after `flows` is clear.
+
+75. **A closed set is a schema with `enum` or `const`, and nothing else is
+    asked of it.**
+    - *Was.* The `prove_version` note of phase `GUARDS` said the guard port's
+      "schema is a closed set with enum or const". Decision 2 defines a closed
+      set as a schema with `enum` or `const`, but the note did not say that
+      this is the whole test, and "closed" is also what JSON Schema calls an
+      object schema with `additionalProperties` false. The generated proof
+      required that keyword and refused `{"enum": [...]}`, the guard schema
+      of A05 (decision 30 item 7), in phase `GUARDS`; every flow with a
+      guarded edge was unproven. The generation before read the same note
+      the other way.
+    - *Became.* The note says the port's `value_schema` has one of two
+      keywords, which alone makes it a closed set whatever other keywords
+      it has or lacks, and names the two by their rows of
+      `SCHEMA_KEYWORD_FORMS`, the forms `distinct_scalars` and `scalar` of
+      `SchemaValueForm` (State 7 round 224: the keywords have that home, so
+      the note may not write them). `flows` imports the table and the
+      enumeration.
+    - No rule, model, contract, ceiling or outcome changes: A05 rule 1
+      phase 4 and decision 2 stand as written.
+    - Witnesses: `kernel_a05_exclusive_guards_share_input_port`,
+      `kernel_a05_same_guard_value_edges_refused`, three A13 guard
+      witnesses, `kernel_a14_cancel_with_unproduced_output`,
+      `kernel_a15_one_record_per_conclusion` and
+      `kernel_a26_mapped_flow_node_one_value_per_output`.
+
 ## Texts of earlier states changed by State 6
 
 - States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
