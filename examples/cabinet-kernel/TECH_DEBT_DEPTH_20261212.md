@@ -16,7 +16,7 @@ functions counted inside their parent):
 |---|---|---|---|
 | `flows` | `prove_version` | 1 142 (`prove` nested in it, 915) | 9 241 (16) |
 | `run_graph` | `plan_run` | 878 (`evaluate_graph`, 560) | 17 870 (14) |
-| `store` | `record_change` | 833 | 14 763 (23) |
+| `store` | `record_change` | 833 (watched, not debt) | 14 763 (23) |
 | `sandbox_runner` | `runner_source` | 441 | 8 054 (11) |
 
 Every other kernel function is under 400 lines. `surface.answer_request`
@@ -54,11 +54,13 @@ Evidence that the rule applies again (handoff of 2026-12-12, open question
   the shape that passed OTK is one generation and holds only while the
   inputs of `plan_run` do not change.
 
-## Debt 3 — `store.record_change`, 833 lines
+## Watched, not debt — `store.record_change`, 833 lines
 
-One function writes every change kind of the store (23 notes). It has not
-failed in the recent returns; it is recorded for its size, and because a new
-change kind regenerates all of it.
+One function writes every change kind of the store (23 notes) in one
+transaction under one writer; its size is the branches of the change kinds.
+It has not failed in the recent returns, and the single transaction is the
+invariant a split would have to keep. Its size is recorded and watched; it
+becomes debt when a new change kind breaks an old one.
 
 ## Why it is debt and not a defect
 
@@ -68,6 +70,26 @@ one sentence in one note regenerates the whole function, and a large
 function comes back in a new shape with new defects. The verification
 returns of 2026-12-12 took four Workbench decisions and five Route B runs.
 
+## The cost of a split: the seams (reviewed 2026-12-13)
+
+A split is not free. Size in generated code costs at generation (the
+generator invents more of a large function: three shapes of
+`evaluate_graph`), not at reading: the notes are read top to bottom and hold
+the algorithm's integrity whatever the code's shape, and a nesting such as
+`plan_run → evaluate_graph` is the generator's choice, gone at the next
+generation unless the spec declares the boundary. But each new interface is a
+place where one rule must be said on both sides or have one home, and the
+defects of 2026-12-12 sat on such seams:
+
+- cause C: a source lost its variant when it reached another port across a
+  flow node's boundary (decision 82);
+- decision 83: "a `NodePorts` is found by node ids alone" was written for
+  `plan_run` (decision 74) and not for `runs`, which looks the same thing up
+  from its side.
+
+So a split is justified by where the defects arise, not by size: proven for
+`plan_run`, cheap for `prove_version`, not needed yet for `record_change`.
+
 ## To close
 
 Per State 3 and decision 32: each hidden action becomes a deep module or a
@@ -76,10 +98,17 @@ witnesses, so that a change regenerates only the action it touches.
 Candidates to examine, not decided:
 
 - `plan_run`: the element and node conclusions, the edge delivery and skip
-  derivation, the ready node with its sources, the status and outputs;
+  derivation, the ready node with its sources, the status and outputs. Each
+  link reads the result of the one before, so the intermediate results
+  become named models of the spec (for example the node conclusions and the
+  edge states), each with one home, never a dozen arguments passed between
+  operations; otherwise the split spreads the shared state across
+  signatures and moves the defects onto the seams. Causes A, B and C of
+  2026-12-12 sat in three different links: the boundaries are visible.
 - `prove_version`: one operation per proof phase, the version's proof
-  composing them;
-- `record_change`: one writer per change kind behind the one transaction.
+  composing them. The phases run in order and share little: each passes or
+  returns a `ProofFailure`; the interface is narrow.
+- `record_change`: not split while it is watched (above).
 
-Order the owner may choose: `plan_run` first (most defects), then
-`prove_version` (the largest function), then `record_change`.
+Order the owner may choose: `prove_version` is the cheapest and safest
+split; `plan_run` the most needed and the hardest.
