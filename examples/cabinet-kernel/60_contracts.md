@@ -2710,6 +2710,43 @@ failed on that alone.
       `send_under_authority`'s "canonical bytes exceed" only measures bytes
       it holds and is no such step.
 
+## Decision closed by the fifth Factory return (2026-12-12)
+
+Route B run `cabinet_kernel-route-b-20261212T110819Z` over spec `3f988a18`
+(decisions 77 and 78) reached `verify`, run `20261212_121917`: the kernel
+starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
+`NameError` in the regenerated `surface`.
+
+79. **A variant a note tells apart is a direct import of the module.**
+    - *Was.* `handle_start_run` says "each ProducedOutput becomes
+      ShownProducedOutput … each MissingOutput is kept as it is": the
+      handler tells two variants apart, which SPEC_STANDARD 7 calls a
+      checked type and a direct import. The imports table held
+      `MissingOutput` in `uses` and `ProducedOutput` in `rejected`, "the code
+      handles it without naming ProducedOutput": true of the code accepted
+      then, which told the variants another way. `handle_list_records` must
+      read a status value from a filter of either variant and its note said
+      "an in_set filter" without naming the variants. The `surface`
+      generated on 2026-12-12 wrote `isinstance` against `ProducedOutput`
+      and `EqualsFilter`; the Factory completes a module's imports from
+      `module_internal` alone, so both names were undefined and every run
+      that is shown failed.
+    - *Became.* `ProducedOutput` is a use of `surface.handle_start_run` and
+      `EqualsFilter` of `surface.handle_list_records`, both `inspects` on the
+      note that tells the variants apart; the `handle_list_records` note
+      names `EqualsFilter` and `InSetFilter` and the `STATUS` member of
+      `FilterField`.
+    - No rule, model, contract, ceiling or outcome changes.
+    - *The class, left open.* The gate `imports_code_unused` asks every use
+      to be named by the committed code, so a symbol the accepted
+      generation happened not to name is pushed into `rejected`; the table
+      holds 161 rejected note mentions of models on that ground, 37 of them
+      in `surface`. Each is true of one generation and unchecked for the
+      next. The Factory's `tools.slicer report --code-dir` names the two
+      symbols above ("undeclared imports the code uses") and is run by no
+      route. Reviewing the 161 rows and wiring that report are the owner's
+      decisions.
+
 ## Texts of earlier states changed by State 6
 
 - State 3 (2026-12-12, decision 77): `data_provider` owns
