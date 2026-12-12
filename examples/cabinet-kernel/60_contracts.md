@@ -2649,7 +2649,38 @@ whether `plan_run` is split (2026-12-12).
     - Left open: whether `plan_run` is split. Its notes are 14, the largest
       of the kernel, and this is the third return on them in two days.
 
+## Decision closed by the fourth Factory return (2026-12-12)
+
+Decision 76 added three row models, so `models` changed and Route B run
+`cabinet_kernel-route-b-20261212T091047Z` generated every module again. Its
+rerun `…T095125Z` over spec `77da7619` reached `verify`, run
+`20261212_105725`: the kernel did not start, and 179 of 186 command checks
+failed on that alone.
+
+77. **The code of an execution is written under one fixed name.**
+    - *Was.* `execute_function` writes "the runner_source text, the code,
+      and every input" into the exchange directory. The runner's file is
+      named by `SANDBOX_RUNNER_FILE_NAME`; the code's file had no name. The
+      earlier generations called it `implementation.py`; the generation of
+      2026-12-12 wrote it under a temporary name without a suffix. The
+      runner loads the code file with `spec_from_file_location`
+      (`runner_source`, decision 30), which finds no loader for a name
+      without a source suffix: every execution answered `crashed`
+      ("unable to load code module"), `probe_sandbox` refused, and the
+      kernel did not start.
+    - *Became.* `SANDBOX_CODE_FILE_NAME` (`implementation.py`) is the name of
+      the code file in the exchange directory; `execute_function` writes the
+      code there and gives its path inside the environment as the
+      `RunnerLaunch`'s `code_file`. `sandbox` imports the constant.
+    - No rule, model, contract, ceiling or outcome changes (A03).
+    - Not chosen: a rule in `runner_source` to load a file of any name. The
+      loader would be chosen by hand in the runner, against decision 30's
+      load "as by import".
+
 ## Texts of earlier states changed by State 6
+
+- State 3 (2026-12-12, decision 77): `data_provider` owns
+  `SANDBOX_CODE_FILE_NAME`. Reopens the rounds of State 3.
 
 - States 1 and 3 (2026-12-12, decision 76): the row models
   `GroupConclusionRule`, `WaitReasonRank` and `MissingOutputReason`
