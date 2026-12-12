@@ -2747,6 +2747,33 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       route. Reviewing the 161 rows and wiring that report are the owner's
       decisions.
 
+80. **The runner leaves standard output and error as it received them.**
+    - *Was.* The `runner_source` note on the returned message ended "It
+      writes nothing to standard output or standard error": a property of
+      the program's own writing, said in a sentence that also reads as a
+      step. The `sandbox_runner` generated on 2026-12-12 took the step and
+      closed descriptors 1 and 2 before loading the code. A function that
+      prints then raises `OSError` (bad file descriptor) from its `print`,
+      before its own exception: the execution is `crashed` with the wrong
+      failure, and a function that prints and returns is `crashed` instead
+      of succeeding. Verify run `20261212_143325`, check
+      `kernel_a15_failure_detail_bounded_no_secret` (cause D of the
+      handoff of 2026-12-12). A03 rule 6 already says the kernel does not
+      interpret what the code prints and keeps none of it; no note said
+      that printing is allowed.
+    - *Became.* The sentence leaves that note; a note of its own says the
+      program writes only to the channel and leaves standard output and
+      standard error open as the environment received them — it closes,
+      replaces and redirects neither — so what the code prints is accepted
+      and discarded outside the program and never makes an execution
+      `crashed`.
+    - No rule, model, contract, ceiling or outcome changes (A03, decision 32).
+    - *Left as it is.* Where the two streams lead is `sandbox`'s: the
+      generated `execute_function` starts bubblewrap with both on the null
+      device, which no `execute_function` note states. It is correct in the
+      accepted code; stating it would regenerate `sandbox` and is not part
+      of this decision.
+
 ## Texts of earlier states changed by State 6
 
 - State 3 (2026-12-12, decision 77): `data_provider` owns
