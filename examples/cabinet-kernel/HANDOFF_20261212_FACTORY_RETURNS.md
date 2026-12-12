@@ -78,8 +78,8 @@ Not explained:
 3. Factory: `python -m tools.slicer report --spec … --code-dir …` names
    undeclared imports the generated code uses and is run by no route. It
    named both symbols of decision 79.
-4. spec-workbench#273 (`tools/owned_ops_scan.py` into `main`) is open with
-   green CI. Whether the scan becomes a gate is undecided.
+4. `tools/owned_ops_scan.py` is on `main` (spec-workbench#273) and in this
+   branch (#277). Whether the scan becomes a gate is undecided.
 5. Still prose, named in decision 78: `handle_get_repair_view`'s
    continuation token has no model for its content; `plan_run` builds the
    JSON object of its unequal-lists `failure_detail` as text.
@@ -113,9 +113,9 @@ and took two or three rounds each.
 
 Tools worth knowing:
 
-- `tools/owned_ops_scan.py` (spec-workbench#273, worktree
-  `spec-workbench-worktrees/tools-owned-ops-scan`): prose that asks for a
-  step an operation owns. Run it after any note on JSON.
+- `tools/owned_ops_scan.py` with `tools/owned_ops_scan.cabinet-kernel.json`
+  (guide `tools/OWNED_OPS_SCAN.md`): prose that asks for a step an operation
+  owns. Run it after any note on JSON.
 - Factory `generation_microscope`: the static lens is free; the sampling
   lens is paid, writes into the real draft directory and is run before a
   route. Its chain-of-custody lens reports every `data_provider` table as
