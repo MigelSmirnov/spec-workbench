@@ -594,7 +594,7 @@ def _report_flow(semantic_runtime, flow_id):
         "report_size",
         purpose="A09 witness: report_size",
         inputs=[_file_port("report", "input")],
-        outputs=[_port("size", "output", NUMBER)],
+        outputs=[_port("size", "output", NUMBER, None)],
     )
     semantic_runtime.add_trial_case(
         contract_version_id,

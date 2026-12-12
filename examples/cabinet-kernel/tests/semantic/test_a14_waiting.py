@@ -1070,7 +1070,7 @@ def test_ended_run_has_no_waiting_points(semantic_runtime):
     )
     notify.on("POST", "/messages", json={})
     send = _note_binding(semantic_runtime, "notify", "send")
-    fanout = dict(_op_node("send", send), map_over="note")
+    fanout = dict(_op_node("send", send), map_over=["note"])
     _active_flow(
         semantic_runtime,
         "a14_fanout",
