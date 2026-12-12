@@ -2492,6 +2492,54 @@ a file through an operation.
       holds: a fact of the domain belongs in the type, not in a note that
       names the variants.
 
+## Decision closed by the Factory return on flow nodes (2026-12-12)
+
+Route B run `cabinet_kernel-route-b-20261211T204152Z` over spec `4213268f`
+(decision 73) stopped at `verify`, run `20261211_222411`: ten witness
+failures. Three were faults of the witness tests against decisions 61 and A02
+and were repaired in the Factory (`map_over` given as text, a function
+output given a disclosure class). Seven are the generated `run_graph` and
+`flows` against A13 required test 16 and A26 required tests 1, 2, 3, 5, 6
+and 7. A26 and A13 already decide each case; this decision records which
+notes let the generator read them otherwise.
+
+74. **`plan_run` says where a flow node's ports come from, and
+    `prove_version` that the inner failure keeps its phase.**
+    - *Was.* `plan_run` took "a node's ports" from the `NodePorts` `runs`
+      passes, "one per function or operation node", and nowhere said what
+      the ports of a flow node are; `prove_version` says it for the proof
+      (A26 rule 1) and `advance_run` for a flow node over an empty list. The
+      generated `plan_run` looked up a `NodePorts` for every node and raised
+      on the first flow node; it gave an unmapped flow node no inputs, so
+      nothing inside it received a value. Two sentences apart, `NodePorts`
+      were "matched … element indexes not compared" and "every element and
+      record is matched on enclosing, node_id and map_index compared whole";
+      the generated code compared a `NodePorts`' `enclosing` whole, so a
+      node inside a mapped flow node, whose `enclosing` holds the element
+      index, found none. In `prove_version` the parent "MUST fail in the
+      NODES member … with the inner ProofFailure's phase": two phases in one
+      sentence, and the generated proof answered `nodes` with the inner
+      phase written into `reason`.
+    - *Became.* `plan_run`: a function or operation node's ports are its
+      `NodePorts`, found by node ids alone, since a `NodePorts` holds every
+      level with `map_index` None and serves its node in every element; no
+      `NodePorts` is passed for a flow node, whose input ports are the flow
+      inputs and whose output ports are the flow outputs, by name, of the
+      version it names in `named_versions` (A26 rule 1); the note on node
+      path order says that only `NodePorts` are found without the element
+      indexes. `prove_version`: the parent's check, made in phase `NODES`,
+      returns a ProofFailure whose phase, port, edge and reason are the
+      inner failure's, unchanged (A26 rule 2, A05 rule 1).
+    - No rule, model, contract, ceiling or outcome changes. `runs` passes
+      what it passed (decision 60, `advance_run`).
+    - The third `flows` failure, a loop in the `CARDINALITY` phase that
+      unpacks a node's input ports as a pair, is against no text: the note
+      is right and is left as it is; the module is generated again with the
+      note above.
+    - Not chosen: passing a `NodePorts` for a flow node. `runs` would read
+      what `plan_run` already holds in `named_versions`, and the two could
+      differ.
+
 ## Texts of earlier states changed by State 6
 
 - States 3, 4 and 5 (2026-12-11, decision 71): `canonical_values` gains the
