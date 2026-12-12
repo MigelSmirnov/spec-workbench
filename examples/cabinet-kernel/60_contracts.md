@@ -2802,7 +2802,59 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       16 of causes A–C and two that fail only in the scratch directory (a
       socket path too long, a spec file the copy does not hold).
 
+82. **`plan_run`: a node's conclusion decides the run, a closing conclusion is a
+    table, a source keeps its variant.** Verify runs `20261212_143325` and
+    `20261212_184721` fail sixteen checks on three defects of the generated
+    `plan_run`, each read in the code (causes A–C of the handoff of
+    2026-12-12).
+    - *Was, A.* The note on the status says "succeeded when every node's
+      conclusion has lets_run_succeed" (decision 33). The generated status
+      took the root group's conclusion and, besides, tested
+      `lets_run_succeed` of the conclusion of every NodeExecution of the
+      trace, so an operation retried after `service_unreachable`, or an
+      unknown outcome resolved by the owner, ended the run `failed` (ten
+      checks: A09, A10 ×2, A11 ×5, A13 resolved unknown, A14 resume).
+    - *Became, A.* The same note says the conclusion is one per node, the
+      one derived from its elements, never one per NodeExecution: a record a
+      later attempt of its element superseded concludes nothing. The run's
+      rule stays decision 33's (`lets_run_succeed`); a group's stays
+      decision 76's (`GROUP_CONCLUSION_RULES`). The two agree on every
+      member today; the run is not a group, and no third rule is written.
+    - *Was, B.* A13 rule 4: a port that can no longer receive a value
+      because every edge into it is disabled "or comes from a skipped node"
+      skips its node. Two notes named the member `skipped_by_guard` in prose
+      — a subset of `NodeConclusion` that sets a category, an allow-list
+      SPEC_STANDARD 2 asks as a table. The generated `incoming` let an
+      edge from a skipped node, whose delivery is `undecided` by
+      `EDGE_DELIVERY_RULES`, reopen the port: a node behind it was never
+      skipped and the flow output stayed `not_produced` (four checks, A13).
+    - *Became, B.* `PORT_CLOSING_CONCLUSIONS` (row `PortClosingConclusion`,
+      key `conclusion`, total over `NodeConclusion`; `closes_port` true for
+      `skipped_by_guard` alone), written by the data room. The skip note and
+      the missing-output note read it; the skip note says such an edge
+      closes the port whatever its delivery, undecided included.
+    - *Was, C.* The helper that gives a source the port it reaches knew
+      `RecordedSource` and `MappedListSource` and turned every other source
+      into the second: a `ListElementSource` passed through an unmapped flow
+      node inside a mapped one lost its `map_index` (two checks, A26). No
+      note said what such a source keeps.
+    - *Became, C.* The sources note says a source that reaches another port,
+      along an edge or through an unmapped flow node planned as wiring,
+      keeps its variant and every field but its port.
+    - The first sentence of the edge note loses its list of kinds of
+      fallback ("no fallback status, delivery or effect exists" → "has no
+      fallback"); the lint read the list as data, and its earlier
+      `not_data` judgement belongs to the old text.
+    - No rule, contract, ceiling or outcome changes; one row model and one
+      table are new. Not chosen: splitting `plan_run` (the owner's open
+      question 1 of the handoff); this repairs the three defects in its
+      notes.
+
 ## Texts of earlier states changed by State 6
+
+- States 1 and 3 (2026-12-12, decision 82): the row model
+  `PortClosingConclusion` (State 1); `data_provider` owns
+  `PORT_CLOSING_CONCLUSIONS` (State 3). Reopens the rounds of States 1 and 3.
 
 - State 3 (2026-12-12, decision 77): `data_provider` owns
   `SANDBOX_CODE_FILE_NAME`. Reopens the rounds of State 3.
