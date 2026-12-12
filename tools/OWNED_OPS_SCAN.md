@@ -39,7 +39,9 @@ one config per project, kept beside the tool: `tools/owned_ops_scan.<project>.js
 
 `tools/owned_ops_scan.cabinet-kernel.json` holds the `canonical_values` owner of
 cabinet-kernel, tuned against a read of `--detail` on spec `6888b1d0`
-(2026-12-11). Add an owner to it only after such a read; an untuned owner gives
+(2026-12-11). `canonical_value_bytes` (cabinet-kernel decision 71, the one
+reading of a kernel value as JSON) was added to its operations on 2026-12-12;
+the phrases were not retuned. Add an owner to it only after such a read; an untuned owner gives
 mostly noise.
 
 ```json
