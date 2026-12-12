@@ -148,3 +148,33 @@ Things that cost time today:
 
 Start with `python3 tools/design_authoring_next.py examples/cabinet-kernel`:
 on 2026-12-12 it answers `stage9_factory_admission` with only FA008.
+
+## Closed the same day: OTK 20261212_222450
+
+Every cause above is closed and the kernel is promoted. Terminal OTK on
+accepted spec `fbe77ed3` (workbench `2812cace`): verification
+`20261212_222450`, 186/186 command checks, 200 gates PASS, properties pass
+(14 determinism checks), control audit PASS, lineage equivalence proven.
+The 19 generated files are in code-factory `main` (#379); the Factory
+checkout is clean for `cabinet_kernel` again.
+
+| cause | closed by |
+|---|---|
+| D, the runner closes descriptors 1 and 2 | decision 80 (spec-workbench#279, code-factory#373) |
+| the audit hook given a descriptor number, a regression of 80 | decision 81 (#280, #374) |
+| A, B and C in `run_graph` | decision 82 (#281, #376): one conclusion per node; `PORT_CLOSING_CONCLUSIONS` (row `PortClosingConclusion`) says which conclusion closes a port; a source keeps its variant |
+| two A26 checks, hidden behind C | decision 83 (#282, #377): `advance_run` finds the next node's ports by node ids, as decision 74 says for `plan_run` |
+| `a15_spool_run_ceiling` | code-factory#375: 600 s. The run takes about 230 s, about 160 of them in two canonicalisations of 89 MB of base64 per answer (decision 78, `canonical_values._reject_surrogates` loops per character) |
+| `properties` | code-factory#378: a behaviour fixture gives `array_schema` a schema text, as `f345fe02` did for `parse_json_text` |
+
+Open:
+
+- The spool ceiling run is slow because of `canonical_values`, not the
+  runner; speeding it up is a spec question.
+- Splitting `plan_run` (open question 1 above) was not taken up; the four
+  defects were repaired in its notes.
+- The release to the home server is the owner's step
+  (`platform/home_server/release.py build`, then `install.py` as
+  `cabinet`).
+
+Verify runs kept: `20261212_214632` and `20261212_222450`.
