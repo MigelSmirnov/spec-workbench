@@ -1,0 +1,180 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:Conventions every operation follows\",\"subject\":\"timestamp of propagation and unequal-length drafts\",\"kind\":\"contradiction\",\"text\":\"Every timestamp an operation records comes from\\n  `clock.kernel_now`, taken at the moment the field names: a `started_at` when\\n  the execution or send begins — for an operation's NodeExecution, the\\n  `recorded_at` of its EffectAttempt when it has one (A11 rule 4) — every other\\n  time when its store change is made. For a skip, upstream failure or unequal-length draft, `runs` takes that reading itself, just before it\\n  asks `run_graph.plan_run`, passes it as `now`, and writes the drafts in that\\n  very change.\",\"question\":\"Is a draft's timestamp the instant read before planning, or the later instant at which its store change is made?\",\"options\":[\"Use the single pre-planning `now` supplied to the planner for every draft it returns.\",\"Read the timestamp when `record_run_progress` is made, after planning.\"],\"default_guess\":\"Use the supplied pre-planning `now`, because the planning contracts explicitly make draft construction depend on it.\",\"witness\":{\"initial\":\"A run has recorded evidence that will produce an upstream-failure draft, and the injected clock can advance between calls.\",\"events\":[\"`runs` reads `clock.kernel_now` as t0 immediately before calling `run_graph.plan_run`.\",\"Planning reads the supplied history and returns the draft.\",\"The clock advances to t1 before `runs` makes the store change.\"],\"outcomes\":[\"The draft is stamped t0 because the special draft rule requires the supplied instant.\",\"The draft is stamped t1 because every non-start timestamp is taken when its store change is made.\"],\"observer\":\"A trace reader comparing the draft's recorded time with the store change.\"}},{\"unit\":\"50_public_apis.md:public_op:effects.operation_element_conclusion\",\"subject\":\"selection among multiple operation attempts\",\"kind\":\"missing precedence\",\"text\":\"The answer is succeeded with outputs, failed with its status or with\\n`applied_outputs_unknown` for an attempt resolved applied whose binding has\\noutputs; waiting with its reason and, for `owner_approval`, the `approval_id`\\nof the element's `requested` approval, so `runs` builds the run's answer\\n(Conventions) without reading approval records itself — an element waiting\\nfor its first approval has no NodeExecution yet, and the requested approval\\ndecides it; or not reached when no approval of the element is requested and\\nit either has no NodeExecution yet or its latest attempt the owner resolved\\n`not_applied`\",\"question\":\"When an element has several NodeExecutions and EffectAttempts, which attempt determines the returned conclusion, and how are ties or later retries ordered?\",\"options\":[\"Use the greatest `attempt_number`, with its NodeExecution and EffectAttempt read together.\",\"Use the latest record in store order.\",\"Prefer any resolved attempt over a later unresolved or unreachable attempt.\"],\"default_guess\":\"Use the greatest `attempt_number`, using store order only to detect or resolve inconsistent duplicate evidence.\",\"witness\":{\"initial\":\"Attempt 1 was `unknown`, the owner resolved it `not_applied`, and a fresh approved attempt 2 was then recorded `not_sent` with `service_unreachable`.\",\"events\":[\"`run_conclusions` asks `effects.operation_element_conclusion` for the element.\",\"The operation reads both attempts and their NodeExecutions.\"],\"outcomes\":[\"Using attempt 2 returns waiting on `service_unreachable`, making the element eligible only for resume.\",\"Giving precedence to the resolved attempt 1 returns not reached or waiting for fresh owner approval.\"],\"observer\":\"The caller reading the run's waiting reason and deciding whether `resume_run` is allowed.\"}},{\"unit\":\"50_public_apis.md:public_op:effects.operation_element_conclusion\",\"subject\":\"direct caller of operation conclusions\",\"kind\":\"caller boundary ambiguity\",\"text\":\"`module:runs`, `module:run_conclusions`.\",\"question\":\"May `runs` still invoke `effects.operation_element_conclusion` directly, or must every run derivation obtain that conclusion only through `run_graph` and `run_conclusions`?\",\"options\":[\"Keep both callers and identify the remaining direct use by `runs`.\",\"Remove `module:runs`; only `run_conclusions`, invoked by the facade, calls this operation.\"],\"default_guess\":\"Remove the direct `runs` caller because the revised flows say that only the resulting plan crosses back to `runs`.\",\"consequences\":[\"Keeping `runs` creates a direct conclusion dependency and requires its import surface to include this operation.\",\"Removing it makes `run_conclusions` the single conclusion boundary and keeps recovery, inspection and advancement on the same planning path.\"]},{\"unit\":\"50_public_apis.md:public_op:run_delivery.derive_run_delivery\",\"subject\":\"address of propagation drafts inside mapped-flow positions\",\"kind\":\"address ambiguity\",\"text\":\"For propagation, at most one whole-node draft per unsettled receiving\\nnode, with the supplied instant and no element index.\",\"question\":\"For a node nested in a mapped-flow position, does “no element index” omit only an index at the receiving node's own mapping level while preserving every enclosing position, or omit all enclosing indexes too?\",\"options\":[\"Preserve every enclosing mapped-flow index and omit only the receiving node's own `map_index`.\",\"Omit every element index and identify the draft by node path alone.\"],\"default_guess\":\"Preserve all enclosing indexes; otherwise distinct instances of the same inner node cannot be named.\",\"witness\":{\"initial\":\"A mapped flow has positions 0 and 1, and the same inner node `q` becomes skipped by guards in both positions.\",\"events\":[\"The facade derives delivery for position 0 and position 1.\",\"`run_delivery` returns a whole-node skip draft for each addressed instance.\"],\"outcomes\":[\"The drafts are addressed as distinct instances, retaining enclosing positions 0 and 1.\",\"Both drafts have only the same node path and collide or one instance is left without its required record.\"],\"observer\":\"Trace readers and recovery planning for the two mapped-flow positions.\"}},{\"unit\":\"50_public_apis.md:public_op:run_readiness.choose_run_node\",\"subject\":\"address of a selected unequal-length draft inside a mapped-flow position\",\"kind\":\"address ambiguity\",\"text\":\"Only a winning unequal-length candidate yields `contract_violation`\\nat the supplied instant, without an index, with port lengths encoded by\\n`canonical_values.canonical_bytes`.\",\"question\":\"When the winning node is inside a mapped-flow position, does “without an index” omit only that node's own mapping index while retaining enclosing position indexes?\",\"options\":[\"Retain every enclosing position and omit only the unequal-length node's own index.\",\"Remove all indexes and identify the violation by node path alone.\"],\"default_guess\":\"Retain every enclosing position and omit only the violated node's own mapping index.\",\"witness\":{\"initial\":\"Two positions of an outer mapped flow contain separate instances of the same inner mapped node; each receives unequal input-list lengths.\",\"events\":[\"The first instance wins selection and its length violation is recorded.\",\"Planning later reaches the second instance and selects its violation.\"],\"outcomes\":[\"Two distinct whole-node violations are recorded under their enclosing positions.\",\"The second violation has the same identity as the first, so it is rejected, treated as already settled, or overwrites its meaning.\"],\"observer\":\"The store invariant check, the trace reader and downstream planning.\"}},{\"unit\":\"50_public_apis.md:public_op:run_graph.plan_run\",\"subject\":\"cancelled runs and read-only replanning\",\"kind\":\"missing boundary behavior\",\"text\":\"The Run, ignoring its stored status, outputs and waiting points,\\nits RunContext (run identity, pinned version and activation position),\\nthe pinned version and all transitively named versions.\",\"question\":\"How does a read-only plan used after cancellation preserve the required `cancelled` status, suppress waits and work, and still derive missing-output reasons when the contract says to ignore the Run's stored status and the summary receives no cancellation evidence?\",\"options\":[\"Pass cancellation evidence to the planner and summary, which return `cancelled`, no waits, no drafts and no next node while deriving output reasons.\",\"Have `runs` retain the recorded terminal status and use a restricted planning result only for missing-output reasons.\",\"Do not call `plan_run` for cancelled runs; provide a separate read-only missing-output derivation.\"],\"default_guess\":\"Pass terminal cancellation evidence into planning and require the summary to preserve it while deriving output reasons.\",\"witness\":{\"initial\":\"A run waiting for owner approval is cancelled before producing its only flow output.\",\"events\":[\"`runs.cancel_run` records status `cancelled` and removes its waiting points.\",\"A later `get_run` needs the missing-output reason and invokes the same read-only plan.\",\"The planner ignores stored status and waiting points but sees the still-requested approval and unchanged trace.\"],\"outcomes\":[\"Cancellation evidence is preserved: the answer remains `cancelled`, has no waits or work, and reports the missing output.\",\"The trace-only summary reconstructs `awaiting_approval` or offers work, contradicting the recorded terminal run.\"],\"observer\":\"The owner or agent calling `get_run` after cancellation.\"}},{\"unit\":\"50_public_apis.md:public_op:run_graph.plan_run\",\"subject\":\"association of NodePorts with repeated node identifiers\",\"kind\":\"later-layer contract form\",\"text\":\"One NodePorts per\\nfunction or operation node in path order, with enclosing indexes absent.\",\"question\":\"How will the later contract form associate each NodePorts value with its node when different named versions or occurrences contain the same local `node_id`?\",\"decision_owner\":\"State 6\",\"options\":[\"Key declarations by the full node path, omitting only element indexes.\",\"Carry an ordered sequence explicitly aligned with expanded node paths.\",\"Key first by named-version occurrence and then by that version's local node id.\"],\"consequences\":[\"A full-path key is direct but repeats path data.\",\"An ordered sequence is compact but makes correctness depend on a separately fixed expansion order.\",\"A version-and-occurrence structure mirrors graph expansion but requires the occurrence context at every lookup.\"],\"requirement\":\"Each node inside is a node of the run, named by its node path (State 1): it becomes ready, is selected, executes, waits, is skipped or fails as A13 says, its inputs coming from the flow node's inputs through the named version's edges and constants, and the flow node's outputs taking its version's flow outputs as they are produced.\",\"default_guess\":\"Key by full node path with all element indexes absent.\",\"witness\":{\"initial\":\"The root version contains function node `x`, and nested flow node `f` names a version that also contains a function node `x`; their contracts have different ports.\",\"events\":[\"`runs` supplies both NodePorts declarations.\",\"`run_graph` resolves inputs for root `x` and nested `f/x`.\"],\"outcomes\":[\"A path-aware association selects the correct declaration for each node.\",\"A terminal-node-id association conflates the two declarations and validates or delivers against the wrong ports.\"],\"observer\":\"The run caller, through a wrong contract violation, wrong readiness decision or wrong function inputs.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis.md:Conventions every operation follows",
+   "subject": "timestamp of propagation and unequal-length drafts",
+   "kind": "contradiction",
+   "text": "Every timestamp an operation records comes from\n  `clock.kernel_now`, taken at the moment the field names: a `started_at` when\n  the execution or send begins — for an operation's NodeExecution, the\n  `recorded_at` of its EffectAttempt when it has one (A11 rule 4) — every other\n  time when its store change is made. For a skip, upstream failure or unequal-length draft, `runs` takes that reading itself, just before it\n  asks `run_graph.plan_run`, passes it as `now`, and writes the drafts in that\n  very change.",
+   "question": "Is a draft's timestamp the instant read before planning, or the later instant at which its store change is made?",
+   "options": [
+    "Use the single pre-planning `now` supplied to the planner for every draft it returns.",
+    "Read the timestamp when `record_run_progress` is made, after planning."
+   ],
+   "default_guess": "Use the supplied pre-planning `now`, because the planning contracts explicitly make draft construction depend on it.",
+   "witness": {
+    "initial": "A run has recorded evidence that will produce an upstream-failure draft, and the injected clock can advance between calls.",
+    "events": [
+     "`runs` reads `clock.kernel_now` as t0 immediately before calling `run_graph.plan_run`.",
+     "Planning reads the supplied history and returns the draft.",
+     "The clock advances to t1 before `runs` makes the store change."
+    ],
+    "outcomes": [
+     "The draft is stamped t0 because the special draft rule requires the supplied instant.",
+     "The draft is stamped t1 because every non-start timestamp is taken when its store change is made."
+    ],
+    "observer": "A trace reader comparing the draft's recorded time with the store change."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "50_public_apis.md:public_op:effects.operation_element_conclusion",
+   "subject": "selection among multiple operation attempts",
+   "kind": "missing precedence",
+   "text": "The answer is succeeded with outputs, failed with its status or with\n`applied_outputs_unknown` for an attempt resolved applied whose binding has\noutputs; waiting with its reason and, for `owner_approval`, the `approval_id`\nof the element's `requested` approval, so `runs` builds the run's answer\n(Conventions) without reading approval records itself — an element waiting\nfor its first approval has no NodeExecution yet, and the requested approval\ndecides it; or not reached when no approval of the element is requested and\nit either has no NodeExecution yet or its latest attempt the owner resolved\n`not_applied`",
+   "question": "When an element has several NodeExecutions and EffectAttempts, which attempt determines the returned conclusion, and how are ties or later retries ordered?",
+   "options": [
+    "Use the greatest `attempt_number`, with its NodeExecution and EffectAttempt read together.",
+    "Use the latest record in store order.",
+    "Prefer any resolved attempt over a later unresolved or unreachable attempt."
+   ],
+   "default_guess": "Use the greatest `attempt_number`, using store order only to detect or resolve inconsistent duplicate evidence.",
+   "witness": {
+    "initial": "Attempt 1 was `unknown`, the owner resolved it `not_applied`, and a fresh approved attempt 2 was then recorded `not_sent` with `service_unreachable`.",
+    "events": [
+     "`run_conclusions` asks `effects.operation_element_conclusion` for the element.",
+     "The operation reads both attempts and their NodeExecutions."
+    ],
+    "outcomes": [
+     "Using attempt 2 returns waiting on `service_unreachable`, making the element eligible only for resume.",
+     "Giving precedence to the resolved attempt 1 returns not reached or waiting for fresh owner approval."
+    ],
+    "observer": "The caller reading the run's waiting reason and deciding whether `resume_run` is allowed."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:effects.operation_element_conclusion",
+   "subject": "direct caller of operation conclusions",
+   "kind": "caller boundary ambiguity",
+   "text": "`module:runs`, `module:run_conclusions`.",
+   "question": "May `runs` still invoke `effects.operation_element_conclusion` directly, or must every run derivation obtain that conclusion only through `run_graph` and `run_conclusions`?",
+   "options": [
+    "Keep both callers and identify the remaining direct use by `runs`.",
+    "Remove `module:runs`; only `run_conclusions`, invoked by the facade, calls this operation."
+   ],
+   "default_guess": "Remove the direct `runs` caller because the revised flows say that only the resulting plan crosses back to `runs`.",
+   "consequences": [
+    "Keeping `runs` creates a direct conclusion dependency and requires its import surface to include this operation.",
+    "Removing it makes `run_conclusions` the single conclusion boundary and keeps recovery, inspection and advancement on the same planning path."
+   ]
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_delivery.derive_run_delivery",
+   "subject": "address of propagation drafts inside mapped-flow positions",
+   "kind": "address ambiguity",
+   "text": "For propagation, at most one whole-node draft per unsettled receiving\nnode, with the supplied instant and no element index.",
+   "question": "For a node nested in a mapped-flow position, does “no element index” omit only an index at the receiving node's own mapping level while preserving every enclosing position, or omit all enclosing indexes too?",
+   "options": [
+    "Preserve every enclosing mapped-flow index and omit only the receiving node's own `map_index`.",
+    "Omit every element index and identify the draft by node path alone."
+   ],
+   "default_guess": "Preserve all enclosing indexes; otherwise distinct instances of the same inner node cannot be named.",
+   "witness": {
+    "initial": "A mapped flow has positions 0 and 1, and the same inner node `q` becomes skipped by guards in both positions.",
+    "events": [
+     "The facade derives delivery for position 0 and position 1.",
+     "`run_delivery` returns a whole-node skip draft for each addressed instance."
+    ],
+    "outcomes": [
+     "The drafts are addressed as distinct instances, retaining enclosing positions 0 and 1.",
+     "Both drafts have only the same node path and collide or one instance is left without its required record."
+    ],
+    "observer": "Trace readers and recovery planning for the two mapped-flow positions."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_readiness.choose_run_node",
+   "subject": "address of a selected unequal-length draft inside a mapped-flow position",
+   "kind": "address ambiguity",
+   "text": "Only a winning unequal-length candidate yields `contract_violation`\nat the supplied instant, without an index, with port lengths encoded by\n`canonical_values.canonical_bytes`.",
+   "question": "When the winning node is inside a mapped-flow position, does “without an index” omit only that node's own mapping index while retaining enclosing position indexes?",
+   "options": [
+    "Retain every enclosing position and omit only the unequal-length node's own index.",
+    "Remove all indexes and identify the violation by node path alone."
+   ],
+   "default_guess": "Retain every enclosing position and omit only the violated node's own mapping index.",
+   "witness": {
+    "initial": "Two positions of an outer mapped flow contain separate instances of the same inner mapped node; each receives unequal input-list lengths.",
+    "events": [
+     "The first instance wins selection and its length violation is recorded.",
+     "Planning later reaches the second instance and selects its violation."
+    ],
+    "outcomes": [
+     "Two distinct whole-node violations are recorded under their enclosing positions.",
+     "The second violation has the same identity as the first, so it is rejected, treated as already settled, or overwrites its meaning."
+    ],
+    "observer": "The store invariant check, the trace reader and downstream planning."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_graph.plan_run",
+   "subject": "cancelled runs and read-only replanning",
+   "kind": "missing boundary behavior",
+   "text": "The Run, ignoring its stored status, outputs and waiting points,\nits RunContext (run identity, pinned version and activation position),\nthe pinned version and all transitively named versions.",
+   "question": "How does a read-only plan used after cancellation preserve the required `cancelled` status, suppress waits and work, and still derive missing-output reasons when the contract says to ignore the Run's stored status and the summary receives no cancellation evidence?",
+   "options": [
+    "Pass cancellation evidence to the planner and summary, which return `cancelled`, no waits, no drafts and no next node while deriving output reasons.",
+    "Have `runs` retain the recorded terminal status and use a restricted planning result only for missing-output reasons.",
+    "Do not call `plan_run` for cancelled runs; provide a separate read-only missing-output derivation."
+   ],
+   "default_guess": "Pass terminal cancellation evidence into planning and require the summary to preserve it while deriving output reasons.",
+   "witness": {
+    "initial": "A run waiting for owner approval is cancelled before producing its only flow output.",
+    "events": [
+     "`runs.cancel_run` records status `cancelled` and removes its waiting points.",
+     "A later `get_run` needs the missing-output reason and invokes the same read-only plan.",
+     "The planner ignores stored status and waiting points but sees the still-requested approval and unchanged trace."
+    ],
+    "outcomes": [
+     "Cancellation evidence is preserved: the answer remains `cancelled`, has no waits or work, and reports the missing output.",
+     "The trace-only summary reconstructs `awaiting_approval` or offers work, contradicting the recorded terminal run."
+    ],
+    "observer": "The owner or agent calling `get_run` after cancellation."
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_graph.plan_run",
+   "subject": "association of NodePorts with repeated node identifiers",
+   "kind": "later-layer contract form",
+   "text": "One NodePorts per\nfunction or operation node in path order, with enclosing indexes absent.",
+   "question": "How will the later contract form associate each NodePorts value with its node when different named versions or occurrences contain the same local `node_id`?",
+   "decision_owner": "State 6",
+   "options": [
+    "Key declarations by the full node path, omitting only element indexes.",
+    "Carry an ordered sequence explicitly aligned with expanded node paths.",
+    "Key first by named-version occurrence and then by that version's local node id."
+   ],
+   "consequences": [
+    "A full-path key is direct but repeats path data.",
+    "An ordered sequence is compact but makes correctness depend on a separately fixed expansion order.",
+    "A version-and-occurrence structure mirrors graph expansion but requires the occurrence context at every lookup."
+   ],
+   "requirement": "Each node inside is a node of the run, named by its node path (State 1): it becomes ready, is selected, executes, waits, is skipped or fails as A13 says, its inputs coming from the flow node's inputs through the named version's edges and constants, and the flow node's outputs taking its version's flow outputs as they are produced.",
+   "default_guess": "Key by full node path with all element indexes absent.",
+   "witness": {
+    "initial": "The root version contains function node `x`, and nested flow node `f` names a version that also contains a function node `x`; their contracts have different ports.",
+    "events": [
+     "`runs` supplies both NodePorts declarations.",
+     "`run_graph` resolves inputs for root `x` and nested `f/x`."
+    ],
+    "outcomes": [
+     "A path-aware association selects the correct declaration for each node.",
+     "A terminal-node-id association conflates the two declarations and validates or delivers against the wrong ports."
+    ],
+    "observer": "The run caller, through a wrong contract violation, wrong readiness decision or wrong function inputs."
+   }
+  }
+ ]
+}

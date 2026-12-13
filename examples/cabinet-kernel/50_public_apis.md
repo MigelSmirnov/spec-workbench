@@ -29,11 +29,10 @@ node is named by its node path and element indexes (State 1), and an order by
   `clock.kernel_now`, taken at the moment the field names: a `started_at` when
   the execution or send begins — for an operation's NodeExecution, the
   `recorded_at` of its EffectAttempt when it has one (A11 rule 4) — every other
-  time when its store change is made. For a `skipped_by_guard` or
-  `upstream_failed` draft, `runs` takes that reading itself, just before it
+  time when its store change is made. For a skip, upstream failure or unequal-length draft, `runs` takes that reading itself, just before it
   asks `run_graph.plan_run`, passes it as `now`, and writes the drafts in that
-  very change; `run_graph` reads no clock, so one set of facts gives one
-  answer.
+  very change. The facade and its four planning modules use only the
+  supplied instant. No planning operation reads a clock or writes a record.
 - **Refusal.** An operation either returns its output or refuses with one code
   of the closed set below and a bounded reason naming the first failing check
   in its rule's order. A refusal is decided before the operation's first store
@@ -83,7 +82,7 @@ node is named by its node path and element indexes (State 1), and an order by
   says it trusts the facts its caller passes down (State 3) —
   `effects.reach_operation_element`, called only by `runs`, and
   `effects.operation_element_conclusion`, called by `runs` and by
-  `run_graph.plan_run`, always for an element of a run `runs` has read and
+  `run_conclusions.conclude_run_node`, always for an element of a run `runs` has read and
   passed down — which make none of them and have no such refusal.
 - **Naming records.** A record with a minted or computed identity is named by
   it. A start-up operation passes the kernel as the Actor of the store changes
@@ -844,7 +843,7 @@ represent.
 
 ### Callers
 
-`module:sandbox`, `module:service_invoker`, `module:run_values`, `module:surface`.
+`module:sandbox`, `module:service_invoker`, `module:surface`, `module:run_values`, `module:run_readiness`.
 
 ### Inputs
 
@@ -1515,7 +1514,7 @@ its spool is checked by its caller.
 
 ### Callers
 
-`module:run_values`, `module:functions`, `module:effects`, `module:run_graph`, `module:runs`, `module:surface`.
+`module:functions`, `module:runs`, `module:effects`, `module:surface`, `module:run_values`, `module:run_delivery`, `module:run_readiness`.
 
 ### Inputs
 
@@ -2085,15 +2084,20 @@ Sends one request; writes nothing.
 
 ### Callers
 
-`module:run_graph`.
+`module:run_conclusions`.
 
 ### Inputs
 
-A mapped node and, for each output port whose list is delivered, its elements' output references in element order.
+The full address of a successful mapped node with nonempty positions.
+For each output taken by an edge, its port declaration and one recorded
+reference per position in list order. A reference keeps the original port
+name even when the flow output has another name (decision 76).
 
 ### Outputs
 
-Every list built — a value list as the StoredValue of the canonical array of the elements' values, a file list as the reference to the elements' files — each of the highest class among its elements; or that one list exceeds `stored_value_bytes_max`.
+Every list built — a value list as the StoredValue of the canonical array of the elements' values, a file list as the reference to the elements' files — each of the highest class among its elements. If any delivered value list
+exceeds `stored_value_bytes_max` or `json_depth_max`, report the ceiling
+failure for the group and return no lists (A13 rule 6).
 
 ### Observable effect
 
@@ -3076,15 +3080,18 @@ no active version, for a node not in it (A10 rule 5), a function node, or a
 
 ### Callers
 
-`module:run_graph`, `module:runs`.
+`module:runs`, `module:run_conclusions`.
 
 ### Inputs
 
-A run, node and element.
+The run context supplied by `runs`, directly or through the planner, and
+the full element address including enclosing positions.
 
 ### Outputs
 
-Its conclusion: succeeded with outputs; failed with its status, or with
+An unreachable service leaves the element waiting even after the attempt
+record is written. An unresolved unknown outcome also waits. An attempt resolved applied succeeds when its binding has no output ports.
+The answer is succeeded with outputs, failed with its status or with
 `applied_outputs_unknown` for an attempt resolved applied whose binding has
 outputs; waiting with its reason and, for `owner_approval`, the `approval_id`
 of the element's `requested` approval, so `runs` builds the run's answer
@@ -3270,6 +3277,207 @@ Any active grant, whether or not its version is still active (M25).
 
 `revoke`.
 
+## `public_op:run_conclusions.conclude_run_node`
+
+### Owner
+
+`module:run_conclusions`. Determine the recorded and aggregate conclusions of one addressed node and its available outputs.
+
+### Callers
+
+`module:run_graph`.
+
+### Inputs
+
+The run context and node at its full path, its trace in store order and
+the positions known from delivered inputs. Whole-node evidence is available
+even without positions. For a group, the member conclusions, the named
+flow outputs produced in each position and the outbound ports taken by
+edges. An absent input list is distinct from a delivered empty list.
+
+### Outputs
+
+The whole-node conclusion, or that it is still unsettled, the element
+states of functions and operations with any wait reasons, and the available
+output sources. The facade retains the inner states of a flow instance. There is no
+synthetic flow element state. Return a group's output lists together or
+none of them.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Compare full addresses. For a function take the greatest attempt number
+and break ties by later store order. For an operation ask
+`effects.operation_element_conclusion` using the supplied context. A
+waiting attempt cannot settle its element. A recorded whole-node skip,
+upstream failure or length refusal settles the node without positions.
+The one successful empty-case record supplies the empty outputs, even for
+a mapped flow with no inner execution (A13, A26). A mapped flow position
+needs every required flow output to succeed. Apply the group conclusion
+rules to member conclusions. For a successful nonempty group with used
+outputs ask `run_values.assemble_mapped_lists` once for all of them, in
+position order. A ceiling failure fails the node without changing a member
+record or exposing a partial list.
+
+### Errors
+
+Recorded failures and ceiling failures are conclusions. A failed
+dependency read is `internal_error`. No refusal of its own.
+
+### State impact
+
+Read-only.
+
+## `public_op:run_delivery.derive_run_delivery`
+
+### Owner
+
+`module:run_delivery`. Determine edge delivery and receiving port states and derive propagation drafts.
+
+### Callers
+
+`module:run_graph`.
+
+### Inputs
+
+The addressed wiring and source facts, including flow inputs, constants,
+predecessor conclusions and available output sources. For propagation the
+facade also supplies the receiving node's settlement, the run identity
+and the draft instant.
+
+### Outputs
+
+Delivery of each supplied edge and each receiving port's source or
+availability, including whether guards closed an unproduced output.
+For propagation, at most one whole-node draft per unsettled receiving
+node, with the supplied instant and no element index.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Resolve each port independently, including through unmapped flow wiring.
+Read a guard only from a successful source's own guard port using
+`store.read_value_bytes`. An unsuccessful source leaves delivery undecided.
+A port closes by guards only when every incoming edge is disabled or comes
+from a skipped source. Preserve the source variant, list, index and recorded
+reference across a change of receiving name (decision 82). An upstream
+failure wins over a skip. With an unavailable input the node cannot be
+selected for length refusal. A still-open port with neither failure nor
+closure causes no draft. Derive only from the supplied history, never
+from another draft in the same plan (A13 rules 4, 5 and 9).
+
+### Errors
+
+A missing or unreadable recorded guard value is `internal_error`.
+Closure and upstream failure are results, with no refusal of their own.
+
+### State impact
+
+Read-only.
+
+## `public_op:run_readiness.choose_run_node`
+
+### Owner
+
+`module:run_readiness`. Determine mapped positions and choose the next work or a selected length refusal.
+
+### Callers
+
+`module:run_graph`.
+
+### Inputs
+
+For position discovery, a node with all input sources delivered, its
+mapped ports and full address. For selection, the eligible candidates,
+their conclusions, waits and inner choices by enclosing position, the run
+identity and the supplied draft instant.
+
+### Outputs
+
+For discovery, the positions with their sources, an empty whole-node
+candidate or an unequal-length candidate with its port lengths. For final
+selection, at most one of a ready node with its ordered elements and
+sources, or a single whole-node length violation draft. Neither is returned
+when nothing is eligible.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Use `store.read_value_bytes` for recorded value lists, the supplied
+canonical array for an assembled value list and the file references for a
+file list. Pair equal nonempty lists by position. Keep the original list
+and position for each mapped input. Empty lists supply their whole sources
+without an index. Neither empty nor unequal lists open a nested graph.
+Exclude settled nodes and concluded or waiting elements. Compare siblings
+by node path, including a refusal candidate at its own path. In a selected
+mapped flow take the first position with work before comparing its inner
+paths. Return eligible elements in list order and sources in port name
+order. Only a winning unequal-length candidate yields `contract_violation`
+at the supplied instant, without an index, with port lengths encoded by
+`canonical_values.canonical_bytes`. An already recorded violation cannot
+recur (A13 rules 2 and 10, A26 rule 8, decision 76).
+
+### Errors
+
+Length mismatch is a result. A failed read of a promised list or failure
+to encode the proven port lengths is `internal_error`. No caller refusal.
+
+### State impact
+
+Read-only.
+
+## `public_op:run_summary.summarize_run`
+
+### Owner
+
+`module:run_summary`. Determine the run status, surviving waits, work suppression and output results.
+
+### Callers
+
+`module:run_graph`.
+
+### Inputs
+
+Evidence of owner refusal, node conclusions, waiting elements and reasons,
+whether drafts or selected work exist, and availability and guard closure
+for each root output.
+
+### Outputs
+
+The status, whether to suppress work and drafts, surviving waiting points,
+produced output sources and the reason per missing output.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+Owner refusal overrides work and drafts. Otherwise either keeps the run
+running. At rest use the highest ranked waiting reason, then, if no element
+waits, success only when every node conclusion permits it. Use the node
+conclusion after list assembly. Ended statuses retain no waiting points
+(decisions 33, 43 and 82). Retain produced outputs regardless of status.
+Distinguish guard closure from other missing results using the supplied
+port states. No service is contacted and no approval is decided.
+
+### Errors
+
+No refusal. Failure of a run is an ordinary status result.
+
+### State impact
+
+Read-only.
+
 ## `public_op:run_graph.plan_run`
 
 ### Owner
@@ -3282,11 +3490,21 @@ Any active grant, whether or not its version is still active (M25).
 
 ### Inputs
 
-The Run record — whose stored status, outputs and waiting points it ignores and derives again —; its RunContext (`run_id`, the pinned `flow_version_id`, and `started_under`, the store position of the activation the run started under), used only to ask `effects.operation_element_conclusion`; its pinned flow version; one NodePorts per node in `node_id` order, as `runs` read them (a function node's from its pinned contract version, an operation node's from its binding); its trace, the run's NodeExecutions as `store.read_records` answers ExecutionsOfRun, in store order; and `now`, the one `clock.kernel_now` reading `runs` took for the change that will write any draft.
+The Run, ignoring its stored status, outputs and waiting points,
+its RunContext (run identity, pinned version and activation position),
+the pinned version and all transitively named versions. One NodePorts per
+function or operation node in path order, with enclosing indexes absent.
+The run's NodeExecution trace in store order and the single `now` supplied
+by `runs` for drafts.
 
 ### Outputs
 
-The conclusion of every element; each edge enabled, disabled or undecided; the `skipped_by_guard` and `upstream_failed` records that became determined, as drafts in (`node_id`, `map_index`) order; the next ready node with its elements and the source of each input; the waiting points; the produced outputs and, once ended, the reason per missing output; the status the run stops in.
+One plan with function and operation element states, root edge states in
+declared order, whole-node drafts, the next node if any with elements and
+input sources, waiting points, status, produced output sources and a reason
+per missing output. Return states, drafts and waits in node path then index
+order and outputs in port name order. The caller reports missing reasons
+only when the run has ended.
 
 ### Observable effect
 
@@ -3294,11 +3512,21 @@ None.
 
 ### Enforces
 
-A13 rules 2, 4, 5, 7 and 8: the ready node with the smallest `node_id`, elements in list order, a guard read from the `guard_port` of the edge's own source node (M15) and only once that node concluded `succeeded`, `upstream_failed` over `skipped_by_guard`, a mapped list over `stored_value_bytes_max` failing its node with no record; an operation element's conclusion is `effects.operation_element_conclusion`'s (A11 rule 3); a `refused_by_owner` record ends the run `refused` (A10 rule 3).
+Only this facade invokes the four planning operations. It resolves
+dependencies independently of declaration order, using named versions for
+flow ports and node ids alone for port lookup while retaining all indexes
+for identity (decisions 74 and 83). It composes delivery and conclusions
+through the nested instances identified by readiness. A whole-node record
+remains visible even without inner positions. Propagation drafts precede
+selection. Otherwise the readiness result gives work or a selected refusal.
+Apply the summary's suppression before returning. A refused run offers
+neither drafts nor a next node. Reporting order cannot override the
+position-first choice within a mapped flow (A26 rule 8).
 
 ### Errors
 
-None of its own; a failed read is `internal_error`.
+No refusal of its own. Propagate a planning dependency's `internal_error`.
+Failures, skips, waiting and selection refusals belong to the plan.
 
 ### State impact
 

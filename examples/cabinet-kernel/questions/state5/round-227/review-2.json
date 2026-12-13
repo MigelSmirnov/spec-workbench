@@ -1,0 +1,204 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:public_op:run_graph.plan_run\",\"subject\":\"cancelled-run planning\",\"kind\":\"contradiction\",\"text\":\"The Run, ignoring its stored status, outputs and waiting points,\",\"question\":\"When plan_run is used after cancellation to obtain missing-output reasons, how does it learn that the run is cancelled, preserve that terminal status, and suppress drafts and work, given that it ignores the Run's stored status and run_summary receives no cancellation evidence?\",\"options\":[\"Pass the terminal cancelled status or cancellation evidence into planning and require the summary to preserve it and suppress all work and drafts.\",\"Define a separate read-only missing-output derivation for cancelled runs rather than asking plan_run.\",\"Let plan_run derive a hypothetical non-cancelled status from the trace and require callers to ignore every result except missing-output reasons.\"],\"default_guess\":\"Pass cancellation evidence into planning, preserve status cancelled, and return neither drafts nor work.\",\"witness\":{\"initial\":\"A run is waiting with an unproduced output and has executable work that would remain eligible if only its trace were considered.\",\"events\":[\"The owner cancels the run; runs records status cancelled and removes its waiting points.\",\"A later get_run asks the same read-only plan for missing-output reasons.\"],\"outcomes\":[\"The plan sees cancellation, returns cancelled, no drafts and no next node, plus the missing-output reason.\",\"The plan ignores stored status, derives running or pending and may return drafts or a next node while the caller separately reports cancelled.\"],\"observer\":\"module:runs and any inspection path consuming the plan\"}},{\"unit\":\"50_public_apis.md:public_op:effects.operation_element_conclusion\",\"subject\":\"selection of the operative attempt\",\"kind\":\"missing_boundary\",\"text\":\"Read from the NodeExecution and EffectAttempt together; the trace is the only source (A15 rule 7).\",\"question\":\"When an operation element has several recorded attempts, which NodeExecution and matching EffectAttempt determine its current conclusion?\",\"options\":[\"Use the greatest attempt_number, breaking any impossible tie by later store order.\",\"Return the first waiting attempt still present in the trace.\",\"Combine all attempts using an explicit precedence rule.\"],\"default_guess\":\"Use the greatest attempt_number and its matching EffectAttempt.\",\"witness\":{\"initial\":\"An operation element has attempt 1 recorded service_unreachable.\",\"events\":[\"A resume reaches the element again.\",\"Attempt 2 succeeds and records outputs.\",\"The planner asks operation_element_conclusion.\"],\"outcomes\":[\"The latest attempt makes the element succeeded with attempt 2's outputs.\",\"The earlier unreachable record leaves the element waiting despite the later success.\"],\"observer\":\"a dependant node and the run's returned status\"}},{\"unit\":\"50_public_apis.md:public_op:run_conclusions.conclude_run_node\",\"subject\":\"mapped-flow success over unused outputs\",\"kind\":\"ambiguous_result\",\"text\":\"A mapped flow position needs every required flow output to succeed.\",\"question\":\"Does “required” mean every declared output of the named flow version, as A26 rule 8 requires, or only outputs taken by edges in the parent?\",\"options\":[\"Every declared flow output must be produced for the mapped-flow position to succeed; only list assembly is limited to outputs taken by edges.\",\"Only outputs taken by parent edges participate in the position's success.\",\"Define a separate required-output subset and state who supplies it.\"],\"default_guess\":\"Require every declared flow output to be produced, while assembling lists only for outputs taken by edges.\",\"witness\":{\"initial\":\"A mapped flow has declared outputs a and b; the parent takes only a, and an inner guard leaves b unproduced.\",\"events\":[\"Position 0 produces a successfully.\",\"run_conclusions determines the mapped-flow position and group conclusions.\"],\"outcomes\":[\"The position does not succeed because declared output b was not produced.\",\"The position succeeds because every parent-used output was produced.\"],\"observer\":\"module:run_graph, downstream nodes and the final run status\"}},{\"unit\":\"50_public_apis.md:public_op:run_conclusions.conclude_run_node\",\"subject\":\"aggregate failure conclusion\",\"kind\":\"missing_boundary\",\"text\":\"Apply the group conclusion rules to member conclusions.\",\"question\":\"What exact whole-node conclusion is returned when different members fail with different statuses, and what deterministic precedence selects it if the result exposes a status or reason?\",\"options\":[\"Return a generic failed group conclusion without choosing a member status.\",\"Use the first failed member in position order.\",\"Use a stated status-precedence table independent of position.\"],\"consequences\":[\"A generic failure is sufficient for dependency propagation but loses a representative status.\",\"Position order is deterministic and exposes which member failure represents the group.\",\"A precedence table makes failure kind dominant but requires that table to be fixed and shared.\"],\"default_guess\":\"Return a generic failed group conclusion while retaining each member's own status in element states.\",\"witness\":{\"initial\":\"A mapped node has two positions.\",\"events\":[\"Position 0 concludes timeout.\",\"Position 1 concludes contract_violation.\",\"run_conclusions aggregates the group.\"],\"outcomes\":[\"The group is failed generically, with both detailed element states retained.\",\"The group carries timeout, contract_violation, or another selected member status according to an unstated rule.\"],\"observer\":\"module:run_graph and any plan consumer inspecting the node conclusion\"}},{\"unit\":\"50_public_apis.md:public_op:run_summary.summarize_run\",\"subject\":\"surviving waiting points\",\"kind\":\"missing_boundary\",\"text\":\"surviving waiting points\",\"question\":\"For a non-ended run, must the result retain every waiting element, or only waits having the highest-ranked reason used to select the run status?\",\"options\":[\"Return every waiting point; use the highest-ranked reason only to choose the run status.\",\"Return only waiting points whose reason has the highest rank.\",\"Return one representative waiting point.\"],\"default_guess\":\"Return every waiting point and use rank only for the run status.\",\"witness\":{\"initial\":\"One element waits for owner_approval and an independent element waits on service_unreachable.\",\"events\":[\"No drafts or executable work remain.\",\"run_summary summarizes the resting run.\"],\"outcomes\":[\"Status is awaiting_approval and both waiting points remain in the answer.\",\"Status is awaiting_approval and the lower-ranked service_unreachable waiting point is omitted.\"],\"observer\":\"the owner or agent reading the run\"}},{\"unit\":\"50_public_apis.md:public_op:run_values.assemble_mapped_lists\",\"subject\":\"deduplication of used output ports\",\"kind\":\"ambiguous_input\",\"text\":\"For each output taken by an edge, its port declaration and one recorded reference per position in list order.\",\"question\":\"When several mutually exclusive edges take the same output port, does the caller supply and the operation build that output list once per distinct output port or once per edge?\",\"options\":[\"Deduplicate by original output port and build and measure one list.\",\"Supply one entry per edge, allowing repeated entries for the same output.\",\"Require the caller to supply an explicitly keyed set of distinct output ports.\"],\"default_guess\":\"Build and measure exactly once per distinct original output port.\",\"witness\":{\"initial\":\"A mapped node's output x feeds two edges guarded by different values of the same guard port, which the proof permits.\",\"events\":[\"All mapped elements succeed.\",\"run_conclusions asks assemble_mapped_lists for outputs taken by edges.\"],\"outcomes\":[\"One list for x is built and measured once, then reused by whichever edge delivers.\",\"Two entries for x are built or returned because two edges take it.\"],\"observer\":\"module:run_conclusions and module:run_graph\"}},{\"unit\":\"50_public_apis.md:public_op:run_graph.plan_run\",\"subject\":\"typed planning contracts\",\"kind\":\"later_layer_choice\",\"text\":\"Inputs and outputs name State 1 models; field types, the JSON Schema subset and Python signatures are State 6's.\",\"question\":\"What exact typed models and signatures represent node and element conclusions, output sources, edge and port states, candidates, drafts, waits and the composed plan?\",\"decision_owner\":\"6\",\"options\":[\"Dedicated immutable model types for each fact family and one Plan model containing ordered collections.\",\"A smaller set of discriminated-union models shared across the four companions.\",\"Operation-specific result models with explicit conversion at the run_graph facade.\"],\"consequences\":[\"Dedicated types maximize static separation but create more models and conversion code.\",\"Shared unions reduce type count but permit more invalid combinations unless discriminants are strict.\",\"Operation-specific types isolate companions but make facade composition and import surfaces larger.\"],\"requirement\":\"Each companion returns named facts in models owned by `models`: node and element conclusions with output sources, edge and port states with derived drafts, positions and ready work with their sources or a length violation, and the run summary.\",\"default_guess\":\"Use dedicated immutable models for each fact family and one composed Plan model.\"},{\"unit\":\"50_public_apis.md:public_op:run_graph.plan_run\",\"subject\":\"declaration-order-independent planning procedure\",\"kind\":\"later_layer_choice\",\"text\":\"It resolves dependencies independently of declaration order\",\"question\":\"Which hidden planning procedure guarantees resolution independent of declaration order while composing nested graphs and the four companion results?\",\"decision_owner\":\"7\",\"options\":[\"A deterministic topological worklist over expanded instance addresses.\",\"Demand-driven recursive evaluation with memoization and explicit cycle guards.\",\"A staged fixed-point worklist over conclusions, deliveries, positions and summaries.\"],\"consequences\":[\"A topological worklist is direct for proven acyclic graphs but must account for positions materialized during planning.\",\"Demand-driven evaluation naturally follows requested outputs but needs careful memoization and deterministic reporting.\",\"A staged fixed point models fact dependencies explicitly but is more complex and must prove termination without treating drafts as recorded evidence.\"],\"requirement\":\"Every source must be resolvable regardless of declaration order.\",\"default_guess\":\"Use a deterministic memoized worklist keyed by full instance address, with final reporting sorted separately from selection.\"}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis.md:public_op:run_graph.plan_run",
+   "subject": "cancelled-run planning",
+   "kind": "contradiction",
+   "text": "The Run, ignoring its stored status, outputs and waiting points,",
+   "question": "When plan_run is used after cancellation to obtain missing-output reasons, how does it learn that the run is cancelled, preserve that terminal status, and suppress drafts and work, given that it ignores the Run's stored status and run_summary receives no cancellation evidence?",
+   "options": [
+    "Pass the terminal cancelled status or cancellation evidence into planning and require the summary to preserve it and suppress all work and drafts.",
+    "Define a separate read-only missing-output derivation for cancelled runs rather than asking plan_run.",
+    "Let plan_run derive a hypothetical non-cancelled status from the trace and require callers to ignore every result except missing-output reasons."
+   ],
+   "default_guess": "Pass cancellation evidence into planning, preserve status cancelled, and return neither drafts nor work.",
+   "witness": {
+    "initial": "A run is waiting with an unproduced output and has executable work that would remain eligible if only its trace were considered.",
+    "events": [
+     "The owner cancels the run; runs records status cancelled and removes its waiting points.",
+     "A later get_run asks the same read-only plan for missing-output reasons."
+    ],
+    "outcomes": [
+     "The plan sees cancellation, returns cancelled, no drafts and no next node, plus the missing-output reason.",
+     "The plan ignores stored status, derives running or pending and may return drafts or a next node while the caller separately reports cancelled."
+    ],
+    "observer": "module:runs and any inspection path consuming the plan"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:effects.operation_element_conclusion",
+   "subject": "selection of the operative attempt",
+   "kind": "missing_boundary",
+   "text": "Read from the NodeExecution and EffectAttempt together; the trace is the only source (A15 rule 7).",
+   "question": "When an operation element has several recorded attempts, which NodeExecution and matching EffectAttempt determine its current conclusion?",
+   "options": [
+    "Use the greatest attempt_number, breaking any impossible tie by later store order.",
+    "Return the first waiting attempt still present in the trace.",
+    "Combine all attempts using an explicit precedence rule."
+   ],
+   "default_guess": "Use the greatest attempt_number and its matching EffectAttempt.",
+   "witness": {
+    "initial": "An operation element has attempt 1 recorded service_unreachable.",
+    "events": [
+     "A resume reaches the element again.",
+     "Attempt 2 succeeds and records outputs.",
+     "The planner asks operation_element_conclusion."
+    ],
+    "outcomes": [
+     "The latest attempt makes the element succeeded with attempt 2's outputs.",
+     "The earlier unreachable record leaves the element waiting despite the later success."
+    ],
+    "observer": "a dependant node and the run's returned status"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_conclusions.conclude_run_node",
+   "subject": "mapped-flow success over unused outputs",
+   "kind": "ambiguous_result",
+   "text": "A mapped flow position needs every required flow output to succeed.",
+   "question": "Does “required” mean every declared output of the named flow version, as A26 rule 8 requires, or only outputs taken by edges in the parent?",
+   "options": [
+    "Every declared flow output must be produced for the mapped-flow position to succeed; only list assembly is limited to outputs taken by edges.",
+    "Only outputs taken by parent edges participate in the position's success.",
+    "Define a separate required-output subset and state who supplies it."
+   ],
+   "default_guess": "Require every declared flow output to be produced, while assembling lists only for outputs taken by edges.",
+   "witness": {
+    "initial": "A mapped flow has declared outputs a and b; the parent takes only a, and an inner guard leaves b unproduced.",
+    "events": [
+     "Position 0 produces a successfully.",
+     "run_conclusions determines the mapped-flow position and group conclusions."
+    ],
+    "outcomes": [
+     "The position does not succeed because declared output b was not produced.",
+     "The position succeeds because every parent-used output was produced."
+    ],
+    "observer": "module:run_graph, downstream nodes and the final run status"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_conclusions.conclude_run_node",
+   "subject": "aggregate failure conclusion",
+   "kind": "missing_boundary",
+   "text": "Apply the group conclusion rules to member conclusions.",
+   "question": "What exact whole-node conclusion is returned when different members fail with different statuses, and what deterministic precedence selects it if the result exposes a status or reason?",
+   "options": [
+    "Return a generic failed group conclusion without choosing a member status.",
+    "Use the first failed member in position order.",
+    "Use a stated status-precedence table independent of position."
+   ],
+   "consequences": [
+    "A generic failure is sufficient for dependency propagation but loses a representative status.",
+    "Position order is deterministic and exposes which member failure represents the group.",
+    "A precedence table makes failure kind dominant but requires that table to be fixed and shared."
+   ],
+   "default_guess": "Return a generic failed group conclusion while retaining each member's own status in element states.",
+   "witness": {
+    "initial": "A mapped node has two positions.",
+    "events": [
+     "Position 0 concludes timeout.",
+     "Position 1 concludes contract_violation.",
+     "run_conclusions aggregates the group."
+    ],
+    "outcomes": [
+     "The group is failed generically, with both detailed element states retained.",
+     "The group carries timeout, contract_violation, or another selected member status according to an unstated rule."
+    ],
+    "observer": "module:run_graph and any plan consumer inspecting the node conclusion"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_summary.summarize_run",
+   "subject": "surviving waiting points",
+   "kind": "missing_boundary",
+   "text": "surviving waiting points",
+   "question": "For a non-ended run, must the result retain every waiting element, or only waits having the highest-ranked reason used to select the run status?",
+   "options": [
+    "Return every waiting point; use the highest-ranked reason only to choose the run status.",
+    "Return only waiting points whose reason has the highest rank.",
+    "Return one representative waiting point."
+   ],
+   "default_guess": "Return every waiting point and use rank only for the run status.",
+   "witness": {
+    "initial": "One element waits for owner_approval and an independent element waits on service_unreachable.",
+    "events": [
+     "No drafts or executable work remain.",
+     "run_summary summarizes the resting run."
+    ],
+    "outcomes": [
+     "Status is awaiting_approval and both waiting points remain in the answer.",
+     "Status is awaiting_approval and the lower-ranked service_unreachable waiting point is omitted."
+    ],
+    "observer": "the owner or agent reading the run"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_values.assemble_mapped_lists",
+   "subject": "deduplication of used output ports",
+   "kind": "ambiguous_input",
+   "text": "For each output taken by an edge, its port declaration and one recorded reference per position in list order.",
+   "question": "When several mutually exclusive edges take the same output port, does the caller supply and the operation build that output list once per distinct output port or once per edge?",
+   "options": [
+    "Deduplicate by original output port and build and measure one list.",
+    "Supply one entry per edge, allowing repeated entries for the same output.",
+    "Require the caller to supply an explicitly keyed set of distinct output ports."
+   ],
+   "default_guess": "Build and measure exactly once per distinct original output port.",
+   "witness": {
+    "initial": "A mapped node's output x feeds two edges guarded by different values of the same guard port, which the proof permits.",
+    "events": [
+     "All mapped elements succeed.",
+     "run_conclusions asks assemble_mapped_lists for outputs taken by edges."
+    ],
+    "outcomes": [
+     "One list for x is built and measured once, then reused by whichever edge delivers.",
+     "Two entries for x are built or returned because two edges take it."
+    ],
+    "observer": "module:run_conclusions and module:run_graph"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_graph.plan_run",
+   "subject": "typed planning contracts",
+   "kind": "later_layer_choice",
+   "text": "Inputs and outputs name State 1 models; field types, the JSON Schema subset and Python signatures are State 6's.",
+   "question": "What exact typed models and signatures represent node and element conclusions, output sources, edge and port states, candidates, drafts, waits and the composed plan?",
+   "decision_owner": "6",
+   "options": [
+    "Dedicated immutable model types for each fact family and one Plan model containing ordered collections.",
+    "A smaller set of discriminated-union models shared across the four companions.",
+    "Operation-specific result models with explicit conversion at the run_graph facade."
+   ],
+   "consequences": [
+    "Dedicated types maximize static separation but create more models and conversion code.",
+    "Shared unions reduce type count but permit more invalid combinations unless discriminants are strict.",
+    "Operation-specific types isolate companions but make facade composition and import surfaces larger."
+   ],
+   "requirement": "Each companion returns named facts in models owned by `models`: node and element conclusions with output sources, edge and port states with derived drafts, positions and ready work with their sources or a length violation, and the run summary.",
+   "default_guess": "Use dedicated immutable models for each fact family and one composed Plan model."
+  },
+  {
+   "unit": "50_public_apis.md:public_op:run_graph.plan_run",
+   "subject": "declaration-order-independent planning procedure",
+   "kind": "later_layer_choice",
+   "text": "It resolves dependencies independently of declaration order",
+   "question": "Which hidden planning procedure guarantees resolution independent of declaration order while composing nested graphs and the four companion results?",
+   "decision_owner": "7",
+   "options": [
+    "A deterministic topological worklist over expanded instance addresses.",
+    "Demand-driven recursive evaluation with memoization and explicit cycle guards.",
+    "A staged fixed-point worklist over conclusions, deliveries, positions and summaries."
+   ],
+   "consequences": [
+    "A topological worklist is direct for proven acyclic graphs but must account for positions materialized during planning.",
+    "Demand-driven evaluation naturally follows requested outputs but needs careful memoization and deterministic reporting.",
+    "A staged fixed point models fact dependencies explicitly but is more complex and must prove termination without treating drafts as recorded evidence."
+   ],
+   "requirement": "Every source must be resolvable regardless of declaration order.",
+   "default_guess": "Use a deterministic memoized worklist keyed by full instance address, with final reporting sorted separately from selection."
+  }
+ ]
+}
