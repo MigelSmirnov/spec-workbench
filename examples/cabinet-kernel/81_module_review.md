@@ -1426,3 +1426,39 @@ after the corrections. Round 244 confirmed the summary ordering and
 determinism decision. Those rounds and this review do not establish the
 runtime performance of canonical encoding or the outcome of the previously
 interrupted Factory tests.
+
+### Planning after verification 20261213_194950 (2026-12-13)
+
+Factory `1d1f2c6a`, Workbench `6517f85f`, accepted specification
+`3c71195d4e155e0aee5ef1ace64ebc33aa9ef187ba62cd905c488f7296571b54`.
+The original end-to-end attempt stopped earlier at a stored value identity
+mismatch in `start_run`. The following cases isolate the planning calls
+without a store. They reproduce the three defects in the generated modules.
+
+- **Empty action (A13, A15, A26, decision 84).** Give a mapped function,
+  operation or flow one unindexed element carrying its original sources.
+  Selection set `over_empty_list` only for the flow. It must set it for all
+  three kinds. Both an unmapped unindexed leaf and a mapped leaf with one
+  indexed position are negative controls. The readiness packet states the
+  field assignment separately. PASS.
+- **Empty replay (A26, decision 84).** Give the same mapped flow a single
+  successful unindexed record and no inner members. The generated conclusion
+  checked for an empty collection of elements. As a result the next plan
+  offered the action again. The conclusion packet now identifies the single
+  unindexed element, consumes the whole record and returns its recorded
+  lists without assembly. Selection must then return no work. PASS.
+- **Refusal (A13 rules 2 and 10, decisions 76 and 84).** Give an otherwise
+  ready node lengths two and one. Before any record the generated conclusion
+  was failed, blocking the sole candidate's refusal draft. The conclusion
+  must stay absent until the whole refusal is recorded. After that record
+  its status selects the existing execution-status row. No second draft is
+  eligible. PASS.
+
+The typed evidence and the two calls of readiness already distinguish all
+three cases. State 7 supplies the missing consumer guidance and makes the
+selection obligation explicit. State 7 round 246 cleared both packets
+after the table reference and field classification corrections of round 245.
+The other seven refreshed packets differ only in assembled note indices.
+These verdicts cover the specification. Fresh generation and runtime
+verification remain separate. Resend order under A14 and A26 is outside
+this change.
