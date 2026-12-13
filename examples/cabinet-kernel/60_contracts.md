@@ -2887,8 +2887,12 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       `ElementRef` without a local index. No target means the outputs of
       this graph instance, never a draft. Ports are the receiving declarations.
       The facade gives every incoming `EdgeEvidence` in original edge order
-      with its source port's `PortDelivery` and the recorded guard source
-      only for a guarded successful source. A flow input supplies its
+      with its source port’s `PortDelivery` and the recorded guard source
+      only for a guarded successful source. State 7 exposed a missing fact
+      in this contract. Pass the producing node’s `origin_conclusion` when
+      known so that delivery alone can apply both provider tables to it.
+      For wiring and graph inputs leave that conclusion absent and carry
+      the individual port facts through.
       incoming availability. Constants name the receiving port. A present
       source keeps its variant and original reference (decision 82).
       Without a source, failure and guard closure are distinct, mutually
