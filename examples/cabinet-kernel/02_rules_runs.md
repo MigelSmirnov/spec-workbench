@@ -365,6 +365,8 @@ Reuses cabinet-flow decision 18, narrowed by K-09: no timed retries, no reconcil
 ```text
 wait_elapsed -/> state_change
 resume -> resend(service_unreachable elements) ONLY
+resend_key(e) = [(node_id by code point, index if mapped) at each level from root through e]
+resume -> resend in increasing lexicographic resend_key order
 resume AND none_waiting_unreachable -> refused
 cancel -> actor = owner AND run_not_ended
 spool_emptied <- ended(succeeded | refused | cancelled) OR released(failed)
@@ -418,6 +420,11 @@ startup: in_flight -> unknown; running runs advanced by kernel before surface op
     the kernel keeps serving, and after a restart `get_run` and a
     `list_records(run)` page give the same answer.
     [witness: verification:kernel_a14_cancel_with_unproduced_output]
+13. Under two nested mapped flow nodes, each with two positions, sibling
+    mapped operations `b` and `a` each wait on two unreachable reads.
+    Resume sends all sixteen requests in outer position, inner position,
+    sibling (`a`, then `b`), then operation element order (A26 test 6).
+    [witness: verification:kernel_a26_node_path_order]
 
 ### Consequence
 

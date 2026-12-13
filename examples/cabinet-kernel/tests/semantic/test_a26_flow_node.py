@@ -639,6 +639,62 @@ def test_node_path_order_and_mapped_elements(semantic_runtime):
         "/a?x=30", "/b?x=30", "/a?x=40", "/b?x=40",
     ]
 
+    # A14 rule 2 at two mapped flow levels, with two mapped operations.
+    # Scalar outputs keep both named versions mappable (A26 rule 4).
+    expand, _ = _function(
+        rt, "a26_expand", "def run(inputs):\n    x = 10 * inputs['x']\n    return {'y': [x, x + 1]}\n",
+        outputs=[_port("y", "output", cardinality="many")],
+    )
+    fold, _ = _function(
+        rt, "a26_fold", "def run(inputs):\n    return {'y': sum(inputs['x'])}\n",
+        inputs=[_port("x", "input", disclosure_class="open", cardinality="many")],
+        case=[_value("x", "[1,2]")],
+    )
+
+    def layer(name, children, ports):
+        version = _compose(
+            rt, name,
+            inputs=[_port("x", "input", disclosure_class="open")],
+            outputs=[_port("ya", "output"), _port("yb", "output")],
+            nodes=[_function_node("expand", expand), *children,
+                   _function_node("sum_a", fold), _function_node("sum_b", fold)],
+            edges=[_edge("", "x", "expand", "x")]
+            + [_edge("expand", "y", node["node_id"], "x") for node in children]
+            + [_edge(node, port, "sum_" + key, "x") for key, (node, port) in zip("ab", ports)]
+            + [_edge("sum_" + key, "y", "", "y" + key) for key in "ab"],
+        )
+        assert version.proof.proven is True, version.proof
+        return version.flow_version.flow_version_id
+
+    leaf = layer("a26_leaf", [
+        dict(_operation_node("b", look_b), map_over=["x"]),
+        dict(_operation_node("a", look_a), map_over=["x"]),
+    ], [("a", "y"), ("b", "y")])
+    middle = layer("a26_middle", [_flow_node("n", leaf, map_over=["x"])],
+                   [("n", "ya"), ("n", "yb")])
+    outer = _compose(
+        rt, "a26_outer",
+        inputs=[_port("xs", "input", disclosure_class="open", cardinality="many")],
+        outputs=[_port(key, "output", cardinality="many") for key in ("ya", "yb")],
+        nodes=[_flow_node("m", middle, map_over=["x"])],
+        edges=[_edge("", "xs", "m", "x"), _edge("m", "ya", "", "ya"),
+               _edge("m", "yb", "", "yb")],
+    )
+    assert outer.proof.proven is True, outer.proof
+    rt.activate_flow_version(outer.flow_version.flow_version_id, actor=OWNER)
+    stub.set_down(True)
+    pending = rt.start_run("a26_outer", inputs=[_value("xs", "[2,1]")])
+    assert _enum(pending.status) == "pending", pending
+    assert len(pending.waiting) == 16
+    stub.set_down(False)
+    seen = len(stub.requests)
+    done = rt.resume_run(pending.run_id)
+    assert [r.target for r in stub.requests[seen:]] == [
+        f"/{op}?x={base + offset}"
+        for base in (200, 210, 100, 110) for op in ("a", "b") for offset in (0, 1)
+    ]
+    assert _enum(done.status) == "succeeded", done
+
 
 def test_parent_keeps_named_version(semantic_runtime):
     """[witness: verification:kernel_a26_parent_keeps_named_version]
