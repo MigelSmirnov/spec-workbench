@@ -25,11 +25,11 @@ is the one mapping;
 | A08 | `bindings` | `installation`, `service_invoker`, `effects`, `data_provider`, `canonical_values` |
 | A09 | `service_invoker` | `bindings`, `effects`, `installation`, `data_provider`, `surface` |
 | A10 | `effects` | `service_invoker`, `runs`, `surface` |
-| A11 | `effects` | `runs`, `run_graph`, `store`, `data_provider` |
+| A11 | `effects` | `runs`, `run_graph`, `store`, `data_provider`, `run_conclusions` |
 | A12 | `runs` | `functions`, `flows`, `canonical_values` |
-| A13 | `run_graph` | `runs`, `run_values`, `sandbox`, `effects`, `canonical_values`, `data_provider` |
-| A14 | `runs` | `run_graph`, `effects`, `store`, `surface`, `data_provider` |
-| A15 | `runs` | `run_graph`, `run_values`, `store`, `functions`, `effects`, `surface`, `store_spool` |
+| A13 | `run_graph` | `runs`, `run_values`, `sandbox`, `effects`, `canonical_values`, `data_provider`, `run_conclusions`, `run_delivery`, `run_readiness`, `run_summary` |
+| A14 | `runs` | `run_graph`, `effects`, `store`, `surface`, `data_provider`, `run_summary` |
+| A15 | `runs` | `run_graph`, `run_values`, `store`, `functions`, `effects`, `surface`, `store_spool`, `run_conclusions`, `run_delivery`, `run_readiness` |
 | A16 | `surface` | `installation`, `store`, `data_provider` |
 | A17 | `installation` | `service_invoker`, `sandbox` |
 | A18 | `store` | `runs`, `surface`, `store_persistence`, `store_spool` |
@@ -39,7 +39,7 @@ is the one mapping;
 | A23 | `sandbox` | `store`, `surface`, `data_provider` |
 | A24 | `processes` | `store`, `canonical_values`, `clock`, `flows`, `runs`, `surface` |
 | A25 | `catalogue` | `store`, `canonical_values`, `clock`, `functions`, `flows`, `surface` |
-| A26 | `flows` | `run_graph`, `runs`, `effects`, `store`, `data_provider` |
+| A26 | `flows` | `run_graph`, `runs`, `effects`, `store`, `data_provider`, `run_conclusions`, `run_delivery`, `run_readiness` |
 
 The kernel is one process with one writer (K-17), so modules are not services:
 they are the parts of one program, and only the store module — `store` and its
@@ -65,6 +65,7 @@ sandbox, service_invoker, run_values
 functions, bindings
 flows
 effects, catalogue
+run_conclusions, run_delivery, run_readiness, run_summary
 run_graph
 runs
 processes
@@ -81,6 +82,10 @@ symbols on each are `imports.module_internal`, the one authoritative source of
 a consumer's internal imports by SPEC_STANDARD §7, which also says which types
 are imported structurally besides; `65_imports.json` is only the workbench file
 it is projected from, not a second source.
+
+The four planning companions are internal to `run_graph`. Their capabilities
+are callable only by that facade, including for inspection and recovery.
+References below to planning by `run_graph` include its companions.
 
 A21, the State 0–2 security review, has no runtime owner: it is an evidence
 record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
@@ -135,7 +140,8 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
   `functions.read_implementation`, reads every node's ports — a function
   node's from its pinned contract version, an operation node's through
   `bindings.read_binding` — and passes the graph, those ports and the run's
-  trace to `run_graph`, which reads no port declaration itself and reads an operation element's conclusion (A11 rule 3)
+  trace to `run_graph`, which reads no port declaration itself and whose
+  `run_conclusions` reads an operation element's conclusion (A11 rule 3)
   through `effects.operation_element_conclusion`. No module reads
   the records of a module above it.
 - **Facts passed down.** When a lower module needs a fact a module above owns,
@@ -237,7 +243,7 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
   rule 3) — is built and written by `runs`.
 - **Order of records written together.** A15 rule 1 orders the records of nodes
   that become non-executable together: skips and upstream failures, derived by
-  `run_graph` as drafts in that order and all written by `runs` in one call. An operation's concluding record is an executed record,
+  `run_delivery` as drafts, ordered by `run_graph` and all written by `runs` in one call. An operation's concluding record is an executed record,
   not one of them; it is written first, in `effects`' own call, and the records
   it makes non-executable follow in `runs`' next call, in (node path, element
   indexes) order (A15 rule 1). `runs` then writes the run's status and waiting points and
@@ -381,7 +387,8 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
 - **Delivering a value** (decision 32). `run_graph` names, for each element
   of the next ready node, where each input comes from: a record already
   written, the element of a list at a `map_index`, or a list a mapped node's
-  elements produced, which it has `run_values.assemble_mapped_lists` build and
+  elements produced, which `run_conclusions` asks
+  `run_values.assemble_mapped_lists` to build and
   measure without writing — every delivered list of the node against
   `stored_value_bytes_max`, so a list over it fails the node with no record
   (A13 rule 6, A15 rule 4). `runs` hands each source with its receiving port
@@ -394,7 +401,8 @@ record checked by `design_lint --state 2`, recorded as such in `30_trace.json`.
   written by `runs` with the node's one NodeExecution (A13 rule 6).
 - **Recovering a waiting point** (decision 32). Recovery has no rule of its
   own about a waiting point. At start `runs` derives every run not ended with
-  `run_graph`, which asks `effects.operation_element_conclusion` for each
+  `run_graph`, whose `run_conclusions` asks
+  `effects.operation_element_conclusion` for each
   operation element: a wait that still holds stands, with its present reason;
   an element whose approval the owner approved — a refused one ends the run
   `refused` through its `refused_by_owner` record — or whose attempt the owner resolved
@@ -1205,39 +1213,221 @@ recover_in_flight_attempts
   same two store calls around one send (A11 rule 1), so splitting them would
   split one transaction topology
 
+## `run_conclusions`
+
+### Owns
+
+The conclusion of an element, node or mapped group (A13 rules 5–7 and 10,
+A26 rule 8). For a function it interprets the latest recorded attempt. For an
+operation it takes the answer of `effects.operation_element_conclusion` under
+A11 rule 3, including the owner's resolution. A skip, upstream failure or
+unequal-length refusal recorded for a whole node settles it without positions.
+
+A delivered empty list has no positions. For a mapped flow over empty lists,
+its one record without an index settles the node and supplies its outputs.
+No inner graph or element state of the flow is needed to recognise that
+record. The same history cannot leave the node eligible again.
+
+For nonempty groups it interprets the member conclusions, including waits.
+A mapped flow element also needs all its flow outputs to succeed. For a
+successful group it asks `run_values.assemble_mapped_lists` for exactly the
+outputs taken by edges, preserving the recorded references in position
+order. A ceiling failure fails the node without changing a member's record
+or releasing a partial output. The result names the node's conclusion and
+available outputs separately from its element states.
+
+### Knows
+
+`models`, `data_provider` (execution and group conclusions), `effects`,
+`run_values`.
+
+### Must not own
+
+Approval or resolution policy, list measurement, edge delivery, selection,
+drafts, a run's resting status or any write.
+
+### Hides
+
+How recorded attempts, resolved effects, whole-node records, nested members
+and assembly outcomes determine what a node has produced.
+
+### Candidate public capabilities
+
+```text
+conclude_run_node
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: evidence for one node's conclusion across attempts and nesting
+
+## `run_delivery`
+
+### Owns
+
+Whether each edge delivers (A13 rules 3–5 and 9), the resulting availability
+and source at each receiving port, and the drafts for skips and upstream
+failures (A15 rule 1). Read a guard only on success, from the guard port of
+the source. Distinguish an undecided edge from a closed receiving port.
+Failure of a predecessor takes precedence over guard closure. A draft is
+based on the supplied history and cannot itself justify a further draft in
+this plan. A node already settled receives no new draft.
+
+Across the wiring of an unmapped flow (A26 rule 7), preserve each source's
+variant, recorded reference or list and position when the receiving name
+changes (decision 82). An output can be available independently of other
+outputs. Report the closure of an unproduced output to the facade.
+
+### Knows
+
+`models`, `data_provider` (edge delivery, closing conclusions and conclusion
+effects), `store` (guard value bytes).
+
+### Must not own
+
+Writing or validating a value at its destination, interpreting an attempt,
+selecting a ready node, declaring the run ended or reading a clock.
+
+### Hides
+
+How alternative edges, guards, upstream conclusions and wiring settle a port.
+
+### Candidate public capabilities
+
+```text
+derive_run_delivery
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: the distinction between an open port and one that can never receive a value
+
+## `run_readiness`
+
+### Owns
+
+The positions a node may take from its delivered inputs, the sources at
+each position, and the choice among ready work (A13 rules 2, 3 and 10,
+A26 rules 7–8). Undelivered lists have no positions yet. Equal nonzero
+lengths pair inputs by position. Unequal lengths allow no work and yield
+one violation draft with the canonical port lengths until its whole-node
+record stands. All empty lists allow only the whole-node action, with the
+original list sources, once the other inputs are available and only while
+the node remains unsettled. This also applies to a mapped flow.
+
+Among siblings choose by node path. Within a selected mapped flow, choose
+the first position with runnable work before comparing inner node paths in
+that position. A wait or failure cannot block later positions. Never offer
+a concluded or waiting element. Supply the selected elements' input sources
+in port-name order. A position keeps the list that delivered it.
+
+### Knows
+
+`models`, `store` (bytes of recorded lists), `canonical_values` (canonical
+failure detail).
+
+### Must not own
+
+Expanding a pinned version, deciding whether an edge delivers, reinterpreting
+a record, measuring output ceilings, ordering the trace or executing a node.
+
+### Hides
+
+How input cardinality and nested eligibility constrain the next action.
+
+### Candidate public capabilities
+
+```text
+choose_run_node
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: selection across sibling paths and ordered positions
+
+## `run_summary`
+
+### Owns
+
+The run-level decision from node conclusions, waits, available work and
+flow-output availability (A13 rules 7–8, A14 rule 1). An owner's refusal
+record rules out any next action or draft. Otherwise pending drafts or
+ready work keep the run advancing. At rest use the waiting reasons and
+their precedence, then node conclusions when nothing waits. Only a run
+that has not ended retains waiting points (decision 43). Preserve produced
+outputs and distinguish missing ones by the closure of their ports. The
+result tells the facade whether to suppress work and which waits remain.
+
+### Knows
+
+`models`, `data_provider` (conclusion effects, waiting reason ranks and
+resting statuses, ended statuses and missing-output reasons).
+
+### Must not own
+
+Resolving an attempt, applying a guard, choosing a node, assembling a list,
+cancelling the run or writing its status.
+
+### Hides
+
+How refusal, runnable work, waits and terminal outcomes determine one
+consistent answer including partial outputs.
+
+### Candidate public capabilities
+
+```text
+summarize_run
+```
+
+### Depth assessment
+
+- kind: deep
+- hidden mechanism: consistency of the run's status, waiting points and outputs
+
 ## `run_graph`
 
 ### Owns
 
-A13 rules 2, 4, 5, 7, 8 and 10 and A26 rules 7–8 as one derivation that
-writes nothing (decision 32): from a run, its pinned flow version — every flow
-node's graph expanded in its place, read through `flows.read_flow_version` by
-`runs` and passed in — and its trace, the conclusion of every element — a function element's from its NodeExecution, an operation element's
-from `effects.operation_element_conclusion` —, which nodes are ready and the
-next one by the smallest node path, with its elements in list order — over
-several `map_over` ports the n-th of each, lists of unequal length refused
-(A13 rule 10) — and where each input comes from; whether each edge is enabled, disabled or not yet
-decided, the guard read from the `guard_port` of the edge's own source node
-(M15); the `skipped_by_guard` and `upstream_failed` records that became
-determined, as drafts in (node path, element indexes) order (A15 rule 1); the
-WaitingPoints (A14 rule 1); the status the run stops in; its produced outputs
-and the reason of every missing one.
+The one read-only plan of the pinned graph for `runs` (A13, A26 rules 7–8,
+decision 32 and the owner's decision of 2026-12-13). Only this facade calls
+the four planning companions. It owns graph expansion, the addresses of
+nested instances, and the order in which facts become available. Every
+source must be resolvable regardless of declaration order. Conclusions enable
+delivery and delivered lists determine which positions can have conclusions
+downstream. These dependencies recur within each named graph.
+
+Use the supplied named versions for flow ports. Find function and operation
+port declarations by node ids alone, retaining every index for element
+identity (decisions 74 and 83). Expand only actual positions of a mapped
+flow. Pass upstream facts across unmapped wiring per port. Keep a whole-node
+record visible to the conclusion owner even when no inner graph exists.
+
+Each companion returns named facts in models owned by `models`: node and
+element conclusions with output sources, edge and port states with derived
+drafts, positions and ready work with their sources or a length violation,
+and the run summary. The facade supplies those facts to their consumers.
+It combines the answers into the existing plan, respecting the summary's
+suppression of work, in root edge order for edges, output name order for
+outputs, and node path then element index order for element states, drafts
+and waits (A15 rule 1). That reporting order never selects the next position.
 
 ### Knows
 
-`models`, `data_provider` (conclusion and edge-delivery tables), `store` (value bytes),
-`run_values` (mapped lists), `effects` (an operation element's conclusion); no
-clock — the time of a draft is the `now` `runs` passes.
+`models`, `run_conclusions`, `run_delivery`, `run_readiness`, `run_summary`.
+The time of every draft is the `now` supplied by `runs`.
 
 ### Must not own
 
-Any write, executing or reaching an element, delivering or checking a value,
-the size measure of a list (`run_values`), or when the run is advanced (`runs`).
+Any write, execution, validation of a delivered value, a second interpretation
+of the companions' decisions, or when to advance a run.
 
 ### Hides
 
-Readiness, the smallest-node-path choice, flow-node expansion, element order, guard evaluation, skip
-and upstream failure propagation, run conclusion.
+The dependency order and identities of expanded graphs and their intermediate
+facts. No caller of the facade sees an internal planning operation.
 
 ### Candidate public capabilities
 
@@ -1248,8 +1438,7 @@ plan_run
 ### Depth assessment
 
 - kind: deep
-- hidden mechanism: one deterministic answer to "where does this run stand and
-  what executes next", the same from any reader and after any restart
+- hidden mechanism: composing one deterministic plan across pinned nested graphs
 
 ## `runs`
 

@@ -1,0 +1,248 @@
+{
+ "open_points": [
+  {
+   "subject": "run_graph planning input",
+   "kind": "missing fact supplier",
+   "text": "Use the supplied named versions for flow ports.",
+   "question": "Who computes and supplies the complete closure of nested FlowVersions to run_graph, and is that closure part of plan_run's required input?",
+   "options": [
+    "runs recursively reads every named FlowVersion and supplies the closure",
+    "flows supplies an already expanded closure to runs",
+    "run_graph reads nested versions through a dependency not listed in Knows"
+   ],
+   "default_guess": "runs recursively reads and supplies every named FlowVersion because run_graph may not know flows",
+   "witness": {
+    "initial": "An active parent version contains a flow node naming an inactive inner version.",
+    "events": [
+     "The caller starts a run of the parent.",
+     "runs reads the parent's FlowVersion.",
+     "run_graph attempts to expand the flow node."
+    ],
+    "outcomes": [
+     "runs supplied the inner version, so planning and execution continue.",
+     "Only the root version was supplied, so run_graph cannot resolve the inner graph."
+    ],
+    "observer": "The caller starting the run"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "function and operation port lookup",
+   "kind": "ambiguous identity",
+   "text": "Find function and operation port declarations by node ids alone, retaining every index for element identity (decisions 74 and 83).",
+   "question": "Within what scope is a node id sufficient: the root run, each named FlowVersion, or a particular expanded graph occurrence, and how are equal node ids in different nested versions distinguished?",
+   "options": [
+    "key declarations by FlowVersion plus local node_id",
+    "key declarations by expanded node path",
+    "require node_id to be globally unique across the expanded run"
+   ],
+   "default_guess": "key declarations by the named FlowVersion and local node_id, then attach the expanded node path to runtime identities",
+   "witness": {
+    "initial": "The parent has a function node x and a nested version also has a function node x, with different contracts and ports.",
+    "events": [
+     "runs supplies both nodes' port declarations.",
+     "run_graph resolves inputs for the inner x."
+    ],
+    "outcomes": [
+     "The lookup is scoped to the inner version and uses its ports.",
+     "A run-wide node-id lookup selects or collides with the parent's ports."
+    ],
+    "observer": "The run caller, through success versus contract_violation or misdelivery"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "planning fact models",
+   "kind": "unnamed model contract",
+   "text": "Each companion returns named facts in models owned by `models`: node and element conclusions with output sources, edge and port states with derived drafts, positions and ready work with their sources or a length violation, and the run summary.",
+   "question": "What are the exact model names, fields, discriminants, identities and nesting rules for each fact exchanged among the companions and returned in the plan?",
+   "options": [
+    "add explicit dedicated planning models to models",
+    "reuse existing durable models plus ad hoc tuples or dictionaries",
+    "define the structures only in function contracts later"
+   ],
+   "default_guess": "add explicit immutable planning models with discriminated variants for conclusions, delivery, readiness and summary",
+   "unit": "?"
+  },
+  {
+   "subject": "A13 and A26 responsibility split",
+   "kind": "overlapping ownership",
+   "text": "The conclusion of an element, node or mapped group (A13 rules 5–7 and 10, A26 rule 8).",
+   "question": "Which exact sub-decisions of the cited rules belong to run_conclusions, run_delivery, run_readiness, run_summary and the run_graph facade when the sections cite overlapping rules?",
+   "options": [
+    "partition each cited rule into explicitly enumerated decisions",
+    "treat every cited companion as a joint owner of the whole rule",
+    "make run_graph the sole owner and treat companions as implementation details"
+   ],
+   "default_guess": "partition every rule explicitly so each conclusion, delivery, position, selection and run-status decision has one owner",
+   "witness": {
+    "initial": "A mapped node receives unequal lists and also has an upstream failure on another input.",
+    "events": [
+     "run_delivery derives input states.",
+     "run_readiness considers a length violation.",
+     "run_conclusions considers whether the node is already failed.",
+     "run_summary determines whether work remains."
+    ],
+    "outcomes": [
+     "A specified owner and precedence produce one whole-node conclusion and one draft.",
+     "Different companions independently decide the result, allowing either upstream_failed or the unequal-length contract_violation to be emitted."
+    ],
+    "observer": "The trace reader"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "run_graph dependency evaluation",
+   "kind": "unspecified orchestration",
+   "text": "Conclusions enable delivery and delivered lists determine which positions can have conclusions downstream. These dependencies recur within each named graph.",
+   "question": "What exact call order or fixed-point algorithm composes the four companions, what constitutes convergence, and how are recursive nested graphs evaluated without a companion reinterpreting another companion's decision?",
+   "options": [
+    "iterate all companion results to a monotone fixed point",
+    "perform a specified topological pass with explicit recursive entry and exit steps",
+    "call companions on demand while traversing the expanded graph"
+   ],
+   "default_guess": "use a deterministic monotone fixed-point loop with an explicitly specified phase order and convergence key",
+   "witness": {
+    "initial": "A guard closes one branch, that skip closes a downstream port, and another nested branch becomes ready.",
+    "events": [
+     "run_graph obtains conclusions and invokes delivery, readiness and summary.",
+     "New drafts and ready work appear during the same plan."
+    ],
+    "outcomes": [
+     "The facade iterates to the defined fixed point and returns all facts required by that plan.",
+     "The facade stops after one pass and returns a different set of drafts or ready work."
+    ],
+    "observer": "runs, through the records it writes and the next node it executes"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "derived draft propagation",
+   "kind": "ambiguous batching",
+   "text": "A draft is based on the supplied history and cannot itself justify a further draft in this plan.",
+   "question": "When a draft makes another node non-executable transitively, must plan_run return only the first wave and require runs to write and re-plan, or must the facade derive the whole transitive set while still treating only stored history as evidence?",
+   "options": [
+    "return one draft wave, write it, then call plan_run again",
+    "return the complete transitive closure in one plan",
+    "return grouped waves in one plan and require separate store calls"
+   ],
+   "default_guess": "return one wave from stored history, write it atomically, and re-plan until no draft remains",
+   "witness": {
+    "initial": "A is already skipped; B depends only on A; C depends only on B; neither B nor C has a record.",
+    "events": [
+     "runs calls plan_run once after A's record exists."
+    ],
+    "outcomes": [
+     "The plan contains only B, and C is drafted after B is stored in a later plan.",
+     "The plan contains both B and C and runs writes them together."
+    ],
+    "observer": "A trace reader, through store positions and change grouping"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "ready-work return granularity",
+   "kind": "ambiguous action unit",
+   "text": "Supply the selected elements' input sources in port-name order.",
+   "question": "Does choose_run_node return one element, every runnable element of one ordinary mapped node, all runnable work in one mapped-flow position, or another unit, and which unit is plan_run allowed to expose as next work?",
+   "options": [
+    "one executable element per plan",
+    "one selected node with all currently runnable elements",
+    "one mapped-flow position with its runnable inner nodes",
+    "a sequence of all work to perform before replanning"
+   ],
+   "default_guess": "return the selected node together with all elements A13 requires runs to process before selecting another node",
+   "witness": {
+    "initial": "A mapped operation has three runnable elements and a sibling node is also ready.",
+    "events": [
+     "run_graph asks run_readiness for the next work.",
+     "The first mapped element reaches an approval wait."
+    ],
+    "outcomes": [
+     "The returned unit keeps the mapped node selected and continues with its later elements before the sibling.",
+     "The caller replans after one element and may select the sibling before later mapped elements."
+    ],
+    "observer": "The trace reader through execution order"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "nested plan reporting order",
+   "kind": "undefined ordering",
+   "text": "It combines the answers into the existing plan, respecting the summary's suppression of work, in root edge order for edges, output name order for outputs, and node path then element index order for element states, drafts and waits (A15 rule 1).",
+   "question": "Which edges are included as plan edges, how are edges inside nested graph occurrences identified and ordered relative to root edges, and does output-name order mean Unicode code-point order?",
+   "options": [
+    "report root edges only",
+    "flatten all nested edges by expanded node path and then A05 edge order",
+    "group edges by graph occurrence, with root first and nested occurrences by path"
+   ],
+   "default_guess": "group by expanded graph occurrence ordered by node path, applying A05 edge order within each occurrence and Unicode code-point order to output names",
+   "witness": {
+    "initial": "A parent and two occurrences of one nested version each contain guarded edges with identical local endpoints.",
+    "events": [
+     "plan_run reports edge states for inspection or recovery."
+    ],
+    "outcomes": [
+     "Nested edge identities and their order distinguish all three occurrences deterministically.",
+     "Only local edge facts or root ordering are used, so occurrences collide or appear in an implementation-chosen order."
+    ],
+    "observer": "An inspection client or deterministic-plan test"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "whole-node records",
+   "kind": "ambiguous record matching",
+   "text": "Keep a whole-node record visible to the conclusion owner even when no inner graph exists.",
+   "question": "How does run_graph identify a whole-node record versus an element record at every mapped nesting level, and what precedence does that record have if inner or element records are also present after recovery?",
+   "options": [
+    "match by node path with no index at the node's mapped level and make it authoritative",
+    "infer whole-node status from status and missing inner graph",
+    "reject histories containing both whole-node and inner records as inconsistent"
+   ],
+   "default_guess": "identify it structurally by the node path and absence of the node's own element index, make it authoritative, and treat conflicting inner records as an internal error",
+   "witness": {
+    "initial": "A mapped flow has a stored whole-node unequal-length record, and stale or malformed inner records are also present.",
+    "events": [
+     "Startup recovery calls plan_run.",
+     "run_conclusions receives the whole-node and inner evidence."
+    ],
+    "outcomes": [
+     "The whole-node record settles the node and no inner work is offered.",
+     "The inner records are interpreted and the node becomes eligible or gets a different conclusion."
+    ],
+    "observer": "The owner reading the recovered run"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "plan_run callers",
+   "kind": "unclear dependency surface",
+   "text": "The one read-only plan of the pinned graph for `runs` (A13, A26 rules 7–8, decision 32 and the owner's decision of 2026-12-13). Only this facade calls the four planning companions.",
+   "question": "Is runs the only allowed caller of plan_run, or may surface, inspection or recovery code call it directly; and which module owns adapting its result into public run answers?",
+   "options": [
+    "only runs calls plan_run, including during recovery and inspection",
+    "surface may call plan_run directly for reads",
+    "any later module may call the facade while only the companions remain private"
+   ],
+   "default_guess": "only runs calls plan_run and owns every public run answer; surface calls runs capabilities",
+   "unit": "?"
+  },
+  {
+   "subject": "referenced owner decision",
+   "kind": "undefined authority",
+   "text": "The one read-only plan of the pinned graph for `runs` (A13, A26 rules 7–8, decision 32 and the owner's decision of 2026-12-13).",
+   "question": "What obligation is added by the owner's decision of 2026-12-13 beyond the obligations stated in this section?",
+   "options": [
+    "the citation adds no obligation beyond the following prose",
+    "the missing decision contains additional plan behavior that must be supplied",
+    "remove the citation and state its complete result here"
+   ],
+   "default_guess": "replace the citation with the complete operative decision and treat no unstated content as binding",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"run_graph planning input\",\"kind\":\"missing fact supplier\",\"text\":\"Use the supplied named versions for flow ports.\",\"question\":\"Who computes and supplies the complete closure of nested FlowVersions to run_graph, and is that closure part of plan_run's required input?\",\"options\":[\"runs recursively reads every named FlowVersion and supplies the closure\",\"flows supplies an already expanded closure to runs\",\"run_graph reads nested versions through a dependency not listed in Knows\"],\"default_guess\":\"runs recursively reads and supplies every named FlowVersion because run_graph may not know flows\",\"witness\":{\"initial\":\"An active parent version contains a flow node naming an inactive inner version.\",\"events\":[\"The caller starts a run of the parent.\",\"runs reads the parent's FlowVersion.\",\"run_graph attempts to expand the flow node.\"],\"outcomes\":[\"runs supplied the inner version, so planning and execution continue.\",\"Only the root version was supplied, so run_graph cannot resolve the inner graph.\"],\"observer\":\"The caller starting the run\"}},{\"subject\":\"function and operation port lookup\",\"kind\":\"ambiguous identity\",\"text\":\"Find function and operation port declarations by node ids alone, retaining every index for element identity (decisions 74 and 83).\",\"question\":\"Within what scope is a node id sufficient: the root run, each named FlowVersion, or a particular expanded graph occurrence, and how are equal node ids in different nested versions distinguished?\",\"options\":[\"key declarations by FlowVersion plus local node_id\",\"key declarations by expanded node path\",\"require node_id to be globally unique across the expanded run\"],\"default_guess\":\"key declarations by the named FlowVersion and local node_id, then attach the expanded node path to runtime identities\",\"witness\":{\"initial\":\"The parent has a function node x and a nested version also has a function node x, with different contracts and ports.\",\"events\":[\"runs supplies both nodes' port declarations.\",\"run_graph resolves inputs for the inner x.\"],\"outcomes\":[\"The lookup is scoped to the inner version and uses its ports.\",\"A run-wide node-id lookup selects or collides with the parent's ports.\"],\"observer\":\"The run caller, through success versus contract_violation or misdelivery\"}},{\"subject\":\"planning fact models\",\"kind\":\"unnamed model contract\",\"text\":\"Each companion returns named facts in models owned by `models`: node and element conclusions with output sources, edge and port states with derived drafts, positions and ready work with their sources or a length violation, and the run summary.\",\"question\":\"What are the exact model names, fields, discriminants, identities and nesting rules for each fact exchanged among the companions and returned in the plan?\",\"options\":[\"add explicit dedicated planning models to models\",\"reuse existing durable models plus ad hoc tuples or dictionaries\",\"define the structures only in function contracts later\"],\"default_guess\":\"add explicit immutable planning models with discriminated variants for conclusions, delivery, readiness and summary\"},{\"subject\":\"A13 and A26 responsibility split\",\"kind\":\"overlapping ownership\",\"text\":\"The conclusion of an element, node or mapped group (A13 rules 5–7 and 10, A26 rule 8).\",\"question\":\"Which exact sub-decisions of the cited rules belong to run_conclusions, run_delivery, run_readiness, run_summary and the run_graph facade when the sections cite overlapping rules?\",\"options\":[\"partition each cited rule into explicitly enumerated decisions\",\"treat every cited companion as a joint owner of the whole rule\",\"make run_graph the sole owner and treat companions as implementation details\"],\"default_guess\":\"partition every rule explicitly so each conclusion, delivery, position, selection and run-status decision has one owner\",\"witness\":{\"initial\":\"A mapped node receives unequal lists and also has an upstream failure on another input.\",\"events\":[\"run_delivery derives input states.\",\"run_readiness considers a length violation.\",\"run_conclusions considers whether the node is already failed.\",\"run_summary determines whether work remains.\"],\"outcomes\":[\"A specified owner and precedence produce one whole-node conclusion and one draft.\",\"Different companions independently decide the result, allowing either upstream_failed or the unequal-length contract_violation to be emitted.\"],\"observer\":\"The trace reader\"}},{\"subject\":\"run_graph dependency evaluation\",\"kind\":\"unspecified orchestration\",\"text\":\"Conclusions enable delivery and delivered lists determine which positions can have conclusions downstream. These dependencies recur within each named graph.\",\"question\":\"What exact call order or fixed-point algorithm composes the four companions, what constitutes convergence, and how are recursive nested graphs evaluated without a companion reinterpreting another companion's decision?\",\"options\":[\"iterate all companion results to a monotone fixed point\",\"perform a specified topological pass with explicit recursive entry and exit steps\",\"call companions on demand while traversing the expanded graph\"],\"default_guess\":\"use a deterministic monotone fixed-point loop with an explicitly specified phase order and convergence key\",\"witness\":{\"initial\":\"A guard closes one branch, that skip closes a downstream port, and another nested branch becomes ready.\",\"events\":[\"run_graph obtains conclusions and invokes delivery, readiness and summary.\",\"New drafts and ready work appear during the same plan.\"],\"outcomes\":[\"The facade iterates to the defined fixed point and returns all facts required by that plan.\",\"The facade stops after one pass and returns a different set of drafts or ready work.\"],\"observer\":\"runs, through the records it writes and the next node it executes\"}},{\"subject\":\"derived draft propagation\",\"kind\":\"ambiguous batching\",\"text\":\"A draft is based on the supplied history and cannot itself justify a further draft in this plan.\",\"question\":\"When a draft makes another node non-executable transitively, must plan_run return only the first wave and require runs to write and re-plan, or must the facade derive the whole transitive set while still treating only stored history as evidence?\",\"options\":[\"return one draft wave, write it, then call plan_run again\",\"return the complete transitive closure in one plan\",\"return grouped waves in one plan and require separate store calls\"],\"default_guess\":\"return one wave from stored history, write it atomically, and re-plan until no draft remains\",\"witness\":{\"initial\":\"A is already skipped; B depends only on A; C depends only on B; neither B nor C has a record.\",\"events\":[\"runs calls plan_run once after A's record exists.\"],\"outcomes\":[\"The plan contains only B, and C is drafted after B is stored in a later plan.\",\"The plan contains both B and C and runs writes them together.\"],\"observer\":\"A trace reader, through store positions and change grouping\"}},{\"subject\":\"ready-work return granularity\",\"kind\":\"ambiguous action unit\",\"text\":\"Supply the selected elements' input sources in port-name order.\",\"question\":\"Does choose_run_node return one element, every runnable element of one ordinary mapped node, all runnable work in one mapped-flow position, or another unit, and which unit is plan_run allowed to expose as next work?\",\"options\":[\"one executable element per plan\",\"one selected node with all currently runnable elements\",\"one mapped-flow position with its runnable inner nodes\",\"a sequence of all work to perform before replanning\"],\"default_guess\":\"return the selected node together with all elements A13 requires runs to process before selecting another node\",\"witness\":{\"initial\":\"A mapped operation has three runnable elements and a sibling node is also ready.\",\"events\":[\"run_graph asks run_readiness for the next work.\",\"The first mapped element reaches an approval wait.\"],\"outcomes\":[\"The returned unit keeps the mapped node selected and continues with its later elements before the sibling.\",\"The caller replans after one element and may select the sibling before later mapped elements.\"],\"observer\":\"The trace reader through execution order\"}},{\"subject\":\"nested plan reporting order\",\"kind\":\"undefined ordering\",\"text\":\"It combines the answers into the existing plan, respecting the summary's suppression of work, in root edge order for edges, output name order for outputs, and node path then element index order for element states, drafts and waits (A15 rule 1).\",\"question\":\"Which edges are included as plan edges, how are edges inside nested graph occurrences identified and ordered relative to root edges, and does output-name order mean Unicode code-point order?\",\"options\":[\"report root edges only\",\"flatten all nested edges by expanded node path and then A05 edge order\",\"group edges by graph occurrence, with root first and nested occurrences by path\"],\"default_guess\":\"group by expanded graph occurrence ordered by node path, applying A05 edge order within each occurrence and Unicode code-point order to output names\",\"witness\":{\"initial\":\"A parent and two occurrences of one nested version each contain guarded edges with identical local endpoints.\",\"events\":[\"plan_run reports edge states for inspection or recovery.\"],\"outcomes\":[\"Nested edge identities and their order distinguish all three occurrences deterministically.\",\"Only local edge facts or root ordering are used, so occurrences collide or appear in an implementation-chosen order.\"],\"observer\":\"An inspection client or deterministic-plan test\"}},{\"subject\":\"whole-node records\",\"kind\":\"ambiguous record matching\",\"text\":\"Keep a whole-node record visible to the conclusion owner even when no inner graph exists.\",\"question\":\"How does run_graph identify a whole-node record versus an element record at every mapped nesting level, and what precedence does that record have if inner or element records are also present after recovery?\",\"options\":[\"match by node path with no index at the node's mapped level and make it authoritative\",\"infer whole-node status from status and missing inner graph\",\"reject histories containing both whole-node and inner records as inconsistent\"],\"default_guess\":\"identify it structurally by the node path and absence of the node's own element index, make it authoritative, and treat conflicting inner records as an internal error\",\"witness\":{\"initial\":\"A mapped flow has a stored whole-node unequal-length record, and stale or malformed inner records are also present.\",\"events\":[\"Startup recovery calls plan_run.\",\"run_conclusions receives the whole-node and inner evidence.\"],\"outcomes\":[\"The whole-node record settles the node and no inner work is offered.\",\"The inner records are interpreted and the node becomes eligible or gets a different conclusion.\"],\"observer\":\"The owner reading the recovered run\"}},{\"subject\":\"plan_run callers\",\"kind\":\"unclear dependency surface\",\"text\":\"The one read-only plan of the pinned graph for `runs` (A13, A26 rules 7–8, decision 32 and the owner's decision of 2026-12-13). Only this facade calls the four planning companions.\",\"question\":\"Is runs the only allowed caller of plan_run, or may surface, inspection or recovery code call it directly; and which module owns adapting its result into public run answers?\",\"options\":[\"only runs calls plan_run, including during recovery and inspection\",\"surface may call plan_run directly for reads\",\"any later module may call the facade while only the companions remain private\"],\"default_guess\":\"only runs calls plan_run and owns every public run answer; surface calls runs capabilities\"},{\"subject\":\"referenced owner decision\",\"kind\":\"undefined authority\",\"text\":\"The one read-only plan of the pinned graph for `runs` (A13, A26 rules 7–8, decision 32 and the owner's decision of 2026-12-13).\",\"question\":\"What obligation is added by the owner's decision of 2026-12-13 beyond the obligations stated in this section?\",\"options\":[\"the citation adds no obligation beyond the following prose\",\"the missing decision contains additional plan behavior that must be supplied\",\"remove the citation and state its complete result here\"],\"default_guess\":\"replace the citation with the complete operative decision and treat no unstated content as binding\"}]}",
+ "set_aside": []
+}

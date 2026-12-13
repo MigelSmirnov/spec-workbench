@@ -1,0 +1,124 @@
+{
+ "open_points": [
+  {
+   "subject": "nested flow-version acquisition",
+   "kind": "missing_owner",
+   "text": "Use the supplied named versions for flow ports.",
+   "question": "Which module obtains and supplies the complete transitive set of FlowVersions needed to expand flow nodes, and does one supplied read contain that closure or only the root version?",
+   "options": [
+    "`runs` recursively reads every named FlowVersion and passes the complete closure to `run_graph`",
+    "`flows.read_flow_version` returns the complete transitive closure in one call",
+    "`run_graph` imports and calls `flows`, contrary to its stated `Knows` set"
+   ],
+   "default_guess": "Have `runs` recursively read and pass an id-keyed closure of every named FlowVersion.",
+   "witness": {
+    "initial": "An active root flow contains a flow node naming an inner version whose graph contains an executable function node.",
+    "events": [
+     "A caller starts the root flow.",
+     "`runs` reads the pinned root version and calls `run_graph.plan_run`.",
+     "`run_graph` attempts to expand the inner flow node."
+    ],
+    "outcomes": [
+     "The supplied graph data includes the inner version, so the inner function becomes ready and executes.",
+     "Only the root version was supplied, so expansion cannot resolve the inner version or requires an undeclared call from `run_graph` to `flows`."
+    ],
+    "observer": "The caller starting the run"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "port declaration lookup in nested graphs",
+   "kind": "unclear_scope",
+   "text": "Find function and operation port declarations by node ids alone, retaining every index for element identity (decisions 74 and 83).",
+   "question": "Are node ids looked up only within their containing named FlowVersion, by full node path, or in one global node-id map, and how are equal local node ids in different nested versions distinguished?",
+   "options": [
+    "Look up `(flow_version_id, node_id)` while node paths identify expanded occurrences",
+    "Look up by full expanded node path",
+    "Use one global `node_id` lookup, requiring node ids to be globally unique despite M14 only requiring uniqueness within a version"
+   ],
+   "default_guess": "Resolve declarations by `(flow_version_id, node_id)` and use the expanded node path plus element indexes for occurrence identity.",
+   "witness": {
+    "initial": "The root contains two flow nodes naming versions that each contain a function node named `x`, but the two `x` nodes have different ports.",
+    "events": [
+     "Both flow-node instances become reachable in one run.",
+     "`run_graph` resolves the port declaration for each inner `x`.",
+     "Inputs are delivered to both occurrences."
+    ],
+    "outcomes": [
+     "The lookup is scoped to the containing version, so each `x` receives and validates against its own ports.",
+     "A node-id-only map selects one declaration for both `x` nodes, so one occurrence receives the wrong sources or concludes `contract_violation`."
+    ],
+    "observer": "The run caller and trace reader"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "planning fact models",
+   "kind": "missing_model_contract",
+   "text": "Each companion returns named facts in models owned by `models`: node and element conclusions with output sources, edge and port states with derived drafts, positions and ready work with their sources or a length violation, and the run summary.",
+   "question": "What are the names, fields, discriminants, identity rules and nesting of these models, and which exact model is returned by each companion?",
+   "options": [
+    "Define separate immutable models for conclusions, delivery, readiness, violations and summary",
+    "Define one shared discriminated planning-fact model",
+    "Return untyped tuples or dictionaries chosen independently by each implementation"
+   ],
+   "default_guess": "Define explicit immutable models for each companion result, with node paths and element indexes as structural identity.",
+   "unit": "?"
+  },
+  {
+   "subject": "facade orchestration",
+   "kind": "unclear_dependency_protocol",
+   "text": "Conclusions enable delivery and delivered lists determine which positions can have conclusions downstream. These dependencies recur within each named graph.",
+   "question": "What exact call and iteration protocol does `run_graph` use across companions and nested graph positions: single passes, recursive evaluation, or iteration to a fixed point, and which facts derived during the current plan may be consumed by a later companion call in that same plan?",
+   "options": [
+    "Evaluate recursively in dependency order until no new facts appear",
+    "Make one ordered pass per named graph and defer newly enabled facts to the next `plan_run` call",
+    "Use separate expansion, conclusion, delivery, readiness and summary phases with a specified same-plan visibility boundary"
+   ],
+   "default_guess": "Use explicit recursive fixed-point evaluation, while honoring `run_delivery`'s rule that a newly returned draft cannot itself justify another draft in the same plan.",
+   "unit": "?"
+  },
+  {
+   "subject": "ordering expanded edge and output facts",
+   "kind": "incomplete_order",
+   "text": "It combines the answers into the existing plan, respecting the summary's suppression of work, in root edge order for edges, output name order for outputs, and node path then element index order for element states, drafts and waits (A15 rule 1).",
+   "question": "How are edges and outputs belonging to nested flow instances and mapped positions ordered relative to root facts and to one another?",
+   "options": [
+    "Order by expanded instance address, then the named version's local edge or output order",
+    "Emit all root facts first, followed by nested facts in expansion order",
+    "Flatten endpoints to full node paths and apply one global edge order"
+   ],
+   "default_guess": "Order by expanded instance node path and enclosing element indexes, then by the local edge order or output-name order within that named version.",
+   "witness": {
+    "initial": "A root graph and two nested flow instances each have reportable edge states and outputs.",
+    "events": [
+     "`run_graph` evaluates all three graphs.",
+     "It combines their facts into one plan.",
+     "The plan is consumed for inspection or trace reporting."
+    ],
+    "outcomes": [
+     "Nested facts are interleaved by expanded instance address and local order.",
+     "Root facts are emitted first and nested facts follow expansion order."
+    ],
+    "observer": "The consumer of `plan_run` and an inspection reader"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "`plan_run` result contract",
+   "kind": "undefined_result",
+   "text": "It combines the answers into the existing plan, respecting the summary's suppression of work",
+   "question": "What exactly is the existing plan's model and which companion facts remain in the returned `plan_run` result versus staying hidden inside the facade?",
+   "options": [
+    "Return the complete conclusions, delivery states, readiness choice, drafts, waits and summary",
+    "Return only executable work, drafts and the run summary",
+    "Return different projections for advancement, inspection and recovery"
+   ],
+   "default_guess": "Return one explicit plan model containing the selected work, ordered drafts, waits, produced or missing outputs and run status, while keeping intermediate edge, port and expansion facts private.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"nested flow-version acquisition\",\"kind\":\"missing_owner\",\"text\":\"Use the supplied named versions for flow ports.\",\"question\":\"Which module obtains and supplies the complete transitive set of FlowVersions needed to expand flow nodes, and does one supplied read contain that closure or only the root version?\",\"options\":[\"`runs` recursively reads every named FlowVersion and passes the complete closure to `run_graph`\",\"`flows.read_flow_version` returns the complete transitive closure in one call\",\"`run_graph` imports and calls `flows`, contrary to its stated `Knows` set\"],\"default_guess\":\"Have `runs` recursively read and pass an id-keyed closure of every named FlowVersion.\",\"witness\":{\"initial\":\"An active root flow contains a flow node naming an inner version whose graph contains an executable function node.\",\"events\":[\"A caller starts the root flow.\",\"`runs` reads the pinned root version and calls `run_graph.plan_run`.\",\"`run_graph` attempts to expand the inner flow node.\"],\"outcomes\":[\"The supplied graph data includes the inner version, so the inner function becomes ready and executes.\",\"Only the root version was supplied, so expansion cannot resolve the inner version or requires an undeclared call from `run_graph` to `flows`.\"],\"observer\":\"The caller starting the run\"}},{\"subject\":\"port declaration lookup in nested graphs\",\"kind\":\"unclear_scope\",\"text\":\"Find function and operation port declarations by node ids alone, retaining every index for element identity (decisions 74 and 83).\",\"question\":\"Are node ids looked up only within their containing named FlowVersion, by full node path, or in one global node-id map, and how are equal local node ids in different nested versions distinguished?\",\"options\":[\"Look up `(flow_version_id, node_id)` while node paths identify expanded occurrences\",\"Look up by full expanded node path\",\"Use one global `node_id` lookup, requiring node ids to be globally unique despite M14 only requiring uniqueness within a version\"],\"default_guess\":\"Resolve declarations by `(flow_version_id, node_id)` and use the expanded node path plus element indexes for occurrence identity.\",\"witness\":{\"initial\":\"The root contains two flow nodes naming versions that each contain a function node named `x`, but the two `x` nodes have different ports.\",\"events\":[\"Both flow-node instances become reachable in one run.\",\"`run_graph` resolves the port declaration for each inner `x`.\",\"Inputs are delivered to both occurrences.\"],\"outcomes\":[\"The lookup is scoped to the containing version, so each `x` receives and validates against its own ports.\",\"A node-id-only map selects one declaration for both `x` nodes, so one occurrence receives the wrong sources or concludes `contract_violation`.\"],\"observer\":\"The run caller and trace reader\"}},{\"subject\":\"planning fact models\",\"kind\":\"missing_model_contract\",\"text\":\"Each companion returns named facts in models owned by `models`: node and element conclusions with output sources, edge and port states with derived drafts, positions and ready work with their sources or a length violation, and the run summary.\",\"question\":\"What are the names, fields, discriminants, identity rules and nesting of these models, and which exact model is returned by each companion?\",\"options\":[\"Define separate immutable models for conclusions, delivery, readiness, violations and summary\",\"Define one shared discriminated planning-fact model\",\"Return untyped tuples or dictionaries chosen independently by each implementation\"],\"default_guess\":\"Define explicit immutable models for each companion result, with node paths and element indexes as structural identity.\"},{\"subject\":\"facade orchestration\",\"kind\":\"unclear_dependency_protocol\",\"text\":\"Conclusions enable delivery and delivered lists determine which positions can have conclusions downstream. These dependencies recur within each named graph.\",\"question\":\"What exact call and iteration protocol does `run_graph` use across companions and nested graph positions: single passes, recursive evaluation, or iteration to a fixed point, and which facts derived during the current plan may be consumed by a later companion call in that same plan?\",\"options\":[\"Evaluate recursively in dependency order until no new facts appear\",\"Make one ordered pass per named graph and defer newly enabled facts to the next `plan_run` call\",\"Use separate expansion, conclusion, delivery, readiness and summary phases with a specified same-plan visibility boundary\"],\"default_guess\":\"Use explicit recursive fixed-point evaluation, while honoring `run_delivery`'s rule that a newly returned draft cannot itself justify another draft in the same plan.\"},{\"subject\":\"ordering expanded edge and output facts\",\"kind\":\"incomplete_order\",\"text\":\"It combines the answers into the existing plan, respecting the summary's suppression of work, in root edge order for edges, output name order for outputs, and node path then element index order for element states, drafts and waits (A15 rule 1).\",\"question\":\"How are edges and outputs belonging to nested flow instances and mapped positions ordered relative to root facts and to one another?\",\"options\":[\"Order by expanded instance address, then the named version's local edge or output order\",\"Emit all root facts first, followed by nested facts in expansion order\",\"Flatten endpoints to full node paths and apply one global edge order\"],\"default_guess\":\"Order by expanded instance node path and enclosing element indexes, then by the local edge order or output-name order within that named version.\",\"witness\":{\"initial\":\"A root graph and two nested flow instances each have reportable edge states and outputs.\",\"events\":[\"`run_graph` evaluates all three graphs.\",\"It combines their facts into one plan.\",\"The plan is consumed for inspection or trace reporting.\"],\"outcomes\":[\"Nested facts are interleaved by expanded instance address and local order.\",\"Root facts are emitted first and nested facts follow expansion order.\"],\"observer\":\"The consumer of `plan_run` and an inspection reader\"}},{\"subject\":\"`plan_run` result contract\",\"kind\":\"undefined_result\",\"text\":\"It combines the answers into the existing plan, respecting the summary's suppression of work\",\"question\":\"What exactly is the existing plan's model and which companion facts remain in the returned `plan_run` result versus staying hidden inside the facade?\",\"options\":[\"Return the complete conclusions, delivery states, readiness choice, drafts, waits and summary\",\"Return only executable work, drafts and the run summary\",\"Return different projections for advancement, inspection and recovery\"],\"default_guess\":\"Return one explicit plan model containing the selected work, ordered drafts, waits, produced or missing outputs and run status, while keeping intermediate edge, port and expansion facts private.\"}]}",
+ "set_aside": []
+}
