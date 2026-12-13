@@ -312,12 +312,15 @@ Reuses cabinet-flow decision 18, narrowed by K-09: no timed retries, no reconcil
    `owner_approval`, `service_unreachable` or `outcome_unknown`. No time limit
    ends, fails, approves or retries anything. When a run ends, its waiting points
    are removed; the trace keeps what happened.
-2. Resume, by the owner or an agent, sends again, in (node path, element
-   indexes) order — node paths as A26 rule 7 compares them, then the element
-   indexes outermost first, an element without an index at a level before
-   index 0 there; in a flow without flow nodes (`node_id`, `map_index`) —
-   every element waiting
-   on `service_unreachable`. Each is reached again by the order of A11 rule 1, so
+2. Resume, by the owner or an agent, sends again every element waiting
+   on `service_unreachable`. Compare sibling node ids by Unicode code point
+   as in A26 rule 7. Within the same mapped flow visit positions in list
+   order before comparing inner node ids (A26 rule 8). Repeat at each
+   nesting level. Within a mapped operation send its waiting elements in
+   list order. Thus an outer position precedes the next even when the
+   latter contains a waiting node with an earlier name. This order governs
+   resends only. The order of reported waits and trace entries is unchanged.
+   Each is reached again by the order of A11 rule 1, so
    its authority is checked as it stands at the resume (A10 rule 1): a `read`
    element asks none (A10 rule 6); for a `draft-write` element, the flow activation under which the run started,
    unless it is a resend after `not_applied`; otherwise its unused approval
