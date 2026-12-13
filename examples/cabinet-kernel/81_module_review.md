@@ -1462,3 +1462,45 @@ The other seven refreshed packets differ only in assembled note indices.
 These verdicts cover the specification. Fresh generation and runtime
 verification remain separate. Resend order under A14 and A26 is outside
 this change.
+
+### Resends and dependency boundaries after verification 20261213_194950
+
+The Factory revision and accepted digest are those of the planning review
+above. Evidence comes from the rejected generation and isolated replays.
+No implementation from a replay is part of the specification.
+
+- **runs.resume_run (A14, A26).** With two mapped positions waiting at
+  both a and b, sorting whole node paths first sent a at position 1 before
+  b at position 0. A14 now agrees with A26 rule 8. The comparator visits
+  positions before inner names at each depth. Reporting keeps its own
+  order. The A26 witness also checks all sixteen requests across two mapped
+  levels and two mapped leaves, with the input values in descending order.
+  The recursive case passed on the diagnostic copy.
+- **runs.start_run and runs.execute_function_element.** Publishing bytes
+  yielded a digest. Comparing it to the record identifier stopped a run on
+  its first input or function output. The caller uses the digest for the
+  bytes and derives the record identifier including metadata for references.
+- **run_values.** A recorded input, a list before selection and an output
+  before assembly all require a byte source carrying the identifier.
+  Supplying the metadata record itself failed source validation. Both
+  callers own construction of the source and declare the model import.
+- **bindings.** A manifest below the repository root failed at its pinned
+  revision. The git object name must include the directory prefix. The
+  reader retains the service identifier check and searches no fallback.
+- **service_invoker.** A premature end of headers or a framed body can
+  surface as EOFError. The sender applies the existing transport decision
+  according to the effect class. Closing a close-delimited body completes it.
+- **sandbox.** Denied removal of the exchange directory escaped before the
+  caller could record the execution. The executor supplies unconfirmed
+  cleanup to the judge and returns the judgment for recording before stop.
+
+State 2 rounds 230–232 established the invariant and distinguished the
+actual sequence of results from newest-first inspection. State 4 round
+190 closed the trace conflict from round 189. State 7 rounds 247–248
+separated file handling from byte reads, cleanup confirmation from return,
+and manifest-relative file selection from repository-relative addressing.
+The byte publisher receives the computed digest and returns that same
+digest. The final runs review classifies argument passing as orchestration.
+The five packets pass structural review. The other refreshed hashes cover
+shared decision or flow context and note positions. Runtime acceptance
+still requires fresh Factory generation and verification.
