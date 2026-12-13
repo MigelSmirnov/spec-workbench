@@ -1,6 +1,12 @@
 # Stage 8.1 — assembled module semantic review
 
-## Verdict
+## Current verdict (2026-12-13)
+
+**Closed.** All 25 assembled modules pass Stage 8.1. The ledger records the
+exact packets. See the decision 84 review below for the four new modules
+and the delta from the 21-module review at `77e09699`.
+
+## Original verdict
 
 **Closed (2026-10-10; decision 32 delta 2026-10-11).** All 18 assembled modules are `PASS` (15 until decision 32 added `sandbox_runner`, `run_values` and `run_graph`, "Decision 32 delta" below). The cloud review left
 `functions`, `runs` and `surface` `AMBIGUITY`; the owner decided Q1–Q3 the same day (decision 24
@@ -1375,3 +1381,48 @@ Verify run 20261212_205134: after decision 82 two A26 checks fail with `internal
 whose lookup of the next node's ports compared `enclosing` whole. Reviewed for `runs`: the ports of
 `plan_run`'s next node are found by node ids alone, as decision 74 says for `plan_run`. State 7 round
 240 clear.
+
+### Decision 84 — planning behind plan_run (2026-12-13)
+
+Reviewed the assembly at `362aec4d`. All 21 baseline packet hashes matched
+the previous ledger. Of those packets, 18 changed. Four new packets cover
+the planning operations. Every current packet has zero structural findings.
+The semantic checks below compare the module contracts and notes with
+A11 and A13–A15, A26, the run flows, the State 5 callers and the existing
+A13, A14 and A26 witness cases. These are specification checks. Execution
+against regenerated code remains a Factory check.
+
+| Module | Distinguishing case and required result | Verdict |
+| --- | --- | --- |
+| `run_conclusions` | A later resolution can change the operation answer while the trace still records an unknown outcome. Use the effective answer. A successful empty mapped flow supplies its recorded lists on replay with no inner positions. For a nonempty group preserve each recorded reference through output renaming. A ceiling failure releases no partial list. | PASS |
+| `run_delivery` | A failed predecessor and a guard-closed port together produce only upstream failure. A still-open port alone produces no draft. On successful guarded input the caller supplies the recorded guard value by reference. Unmapped wiring retains each port's facts and source variant. | PASS |
+| `run_readiness` | With runnable sibling a and mismatched z, a wins. A missing ordinary input prevents measurement. Only the selected mismatch produces a length draft. Its whole record prevents replay. Within a mapped flow the first position with work wins even when a later position has an earlier inner name. | PASS |
+| `run_summary` | A refusal suppresses drafts and work even when other elements wait. The ended-status table removes waits while produced outputs survive. At rest use the highest ranked waiting reason, or effective node conclusions when nobody waits. Preserve the supplied waiting order and sort each output collection by name. | PASS |
+
+**Integration.** The facade resolves upstream facts independently of node
+declaration order. It constructs port facts from each producer's sources
+and passes its conclusion separately. Flow wiring can expose one output
+while another is unavailable. The facade expands actual indices, keeps
+whole records visible, and passes only committed evidence into propagation.
+Selection follows propagation. Reporting compares paths before indices.
+Swapping reporting order into selection would violate the mapped-flow case.
+Only `runs` calls the facade. It matches leaf declarations by node ids,
+retains indices for identity, and uses the named version's ports for an
+empty flow action. An unreachable operation leaves a wait after its attempt.
+The four companions have no write or clock authority.
+
+**Other packets.** The 18 new model types describe planning values. The
+existing public planning signature and stored records are unchanged.
+Compared with the baseline, model imports contract in `canonical_values`,
+`service_invoker` and `effects`. Their callable contracts and note text
+are unchanged. The caller lists of the encoding, operation evidence,
+assembly and value reads follow the division above. The remaining packet
+changes concern shared flow evidence, source locations and note positions.
+Only `plan_run` and `advance_run` changed note text among existing modules.
+
+**Evidence.** Round 242 cleared `canonical_values`, `service_invoker` and
+`store`. Round 243 closed the four companions, `run_graph` and `runs`
+after the corrections. Round 244 confirmed the summary ordering and
+determinism decision. Those rounds and this review do not establish the
+runtime performance of canonical encoding or the outcome of the previously
+interrupted Factory tests.
