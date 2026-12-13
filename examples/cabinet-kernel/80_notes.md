@@ -502,7 +502,7 @@ choose_run_node: [RETURN_SHAPE] For PositionQuery MUST produce NodePositions wit
 summarize_run: [BEHAVIOR] MUST set suppress_work exactly when the owner refused. In that case set the summary status to the REFUSED member of = models.RunStatus. Otherwise any available work or derived draft gives the summary status the RUNNING member of = models.RunStatus. Decide the resting status only in the remaining case.
 summarize_run: [BEHAVIOR] At rest with waits MUST take the greatest rank by reason from the imported WAIT_REASON_RANKS constant and the resting_status by that reason from the imported WAIT_REASON_RESTING_STATUSES constant. Tied reasons yield the same status. Without waits use lets_run_succeed by conclusion from the imported NODE_CONCLUSION_EFFECTS constant for each effective node. Require every conclusion present and permitting success for the SUCCEEDED member of = models.RunStatus, otherwise use the FAILED member of = models.RunStatus.
 summarize_run: [BEHAVIOR] MUST read ended by status from the imported RUN_STATUS_ENDED constant and retain every supplied WaitingPoint in order only while the run has not ended. At every status keep each produced output source. For each absent output construct MissingOutput with the receiving port and reason found by closed_by_guards in the imported MISSING_OUTPUT_REASONS constant.
-summarize_run: [RETURN_SHAPE] MUST include status and suppress_work and order each of outputs and missing_outputs by flow output name. The caller supplies waiting points in node path order.
+summarize_run: [DETERMINISM_OR_ORDERING] MUST preserve the node path order of the waiting points supplied by the caller whenever waits are retained. Order outputs and missing_outputs separately by flow output name.
 
 ## run_graph
 
