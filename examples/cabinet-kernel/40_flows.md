@@ -858,7 +858,8 @@ has not ended, and the element; EffectAttempt M26 is changed by
    outputs produced so far.
 2. **Resume.** `capability:runs.resume_run` refuses a run with no element
    waiting on `service_unreachable`. Otherwise it reaches every such element
-   again in node path then element index order (A14 rule 2) through
+   again in the resend order of A14 rule 2, visiting each mapped flow
+   position before the next regardless of inner names, through
    `capability:effects.reach_operation_element`, authority checked as it
    stands at the resume (A14 rule 2): none for a `read` element (A10 rule 6);
    for a `draft-write` element that is not

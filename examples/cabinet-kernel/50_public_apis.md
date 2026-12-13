@@ -3836,8 +3836,10 @@ Elements waiting on an unreachable service are sent again.
 
 ### Enforces
 
-Resends in (`node_id`, `map_index`) order before advancing; approval and
-outcome waits untouched (A14 rule 2).
+Resends before advancing in the order of A14 rule 2. Within each mapped
+flow, position takes precedence over inner node names. In a flat flow
+the order is (`node_id`, `map_index`). Approval and outcome waits stay
+untouched.
 
 ### Errors
 
