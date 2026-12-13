@@ -416,7 +416,7 @@ declared read operations, returning an analysis.
 `capability:installation.current_token_list` (A16 rules 1–2) and admits the request; the owner or any agent may run (A16 rule
 3), and it answers only once the run rests or ends (A18 rule 3).
 `module:runs` owns the start checks and pins, the advance inside the request,
-the trace other than an operation's concluding record, and the run's answer
+the trace except for the operation attempts recorded by `module:effects`, and the run's answer
 (A12, A13 rule 1, A15). `module:run_graph` derives from the trace, writing
 nothing, the order of execution, guards, maps, failures, waits and the status
 (A13 rules 2–10). Only this facade calls the four planning modules. It passes
@@ -432,8 +432,8 @@ run derives for delivery (A13 rules 3 and 6; decision 32). `module:flows`
 answers the active version and its graph. `module:functions` answers the
 current activation and an implementation's code and bounds. `module:sandbox`
 executes each function element, the runner inside it being
-`module:sandbox_runner`'s. `module:effects` reaches each operation element and writes its
-concluding record, even for `read`; for `read` it writes no EffectAttempt and
+`module:sandbox_runner`'s. `module:effects` reaches each operation element and records each
+attempt, even for `read`; for `read` it writes no EffectAttempt and
 asks no authority (A10 rule 6). `module:bindings` checks the binding is current
 before the send. `module:service_invoker` builds and sends the one request.
 `module:canonical_values` fits values and computes identities and classes.
@@ -601,9 +601,15 @@ records are the trace and the rest state.
    `capability:clock.monotonic_ns` reading — no redirect, proxy or retry — and names the outcome from the `read` column of
    the A09 rule 5 table; a 2xx answer with value output ports whose body, measured
    as a whole before it is parsed with `capability:canonical_values.json_depth`,
-   is deeper than `json_depth_max` is `contract_violation` (A20 rule 1). `module:effects` writes the concluding NodeExecution
-   and the output values, class from the binding, a returned file going to the
-   run's spool.
+   is deeper than `json_depth_max` is `contract_violation` (A20 rule 1).
+   `module:effects` writes one NodeExecution for the attempt. A
+   `service_unreachable` record has no outputs and leaves the element
+   waiting (A13 rule 5). It settles only that attempt. On replanning the
+   operation conclusion is waiting, so neither the element nor a dependant
+   needing its output can run. Other ready work continues. Only an explicit
+   resume reaches this waiting element again (A14 rule 2). On success
+   `module:effects` records the outputs with the binding's class, a returned
+   file going to the run's spool.
 4. **Propagate.** When the plan returned drafts, `module:runs` writes all
    of them in one store change in node path then index order (A15 rule 1),
    without executing any candidate from that plan. Otherwise each selected
@@ -626,8 +632,10 @@ records are the trace and the rest state.
 
 - A run of the active version with its answer: `succeeded`, `failed`, or
   resting `pending`. Produced by `module:runs` from the trace.
-- One NodeExecution per concluded element, skip and upstream failure; function
-  records by `module:runs`, operation records by `module:effects`.
+- One NodeExecution per recorded attempt, including an unreachable read.
+  `module:effects` records the operations it reaches. `module:runs` records
+  function elements, receiving misfits before invocation, whole-node empty
+  cases and length refusals, skips and upstream failures.
 - No EffectAttempt, no approval and nothing a service keeps: every operation
   is `read` (acceptance case 2, "releasing nothing").
 

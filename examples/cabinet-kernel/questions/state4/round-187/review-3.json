@@ -1,0 +1,243 @@
+{
+ "open_points": [
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "start-run persistence",
+   "kind": "unnamed capability",
+   "text": "writes the Run `running` with its pins — a function node inside a flow node pinned by its node path — and its `started_position` (`module:store`), starter and start time (`capability:clock.kernel_now`), and the input values with their identities",
+   "question": "Which exact store capabilities atomically publish the input bytes, StoredValues and Run, and what outcome follows if that store change fails?",
+   "options": [
+    "Use one `capability:store.record_change` that also publishes all input bytes.",
+    "Call `capability:store.put_value_bytes` for each input and then `capability:store.record_change`.",
+    "Use another start-specific store capability."
+   ],
+   "default_guess": "Publish the value bytes and create the Run in one start-specific `store.record_change`; on failure create no run and return `internal_error`."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "function port declarations supplied to planning",
+   "kind": "missing operation",
+   "text": "the function and operation port declarations",
+   "question": "Which operation obtains each function node's port declarations before `capability:run_graph.plan_run` is called?",
+   "options": [
+    "Call `capability:functions.read_contract_version` for every pinned function node.",
+    "Treat the declarations as embedded in the flow graph.",
+    "Extend `capability:functions.current_activation` to return the declarations."
+   ],
+   "default_guess": "Call `capability:functions.read_contract_version` for every contract version named by the pinned graph."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "operation port declarations supplied to planning",
+   "kind": "missing operation",
+   "text": "the function and operation port declarations",
+   "question": "Which operation obtains each operation node's accepted binding and port declarations before `capability:run_graph.plan_run` is called?",
+   "options": [
+    "Call `capability:bindings.read_binding` for every operation node.",
+    "Treat binding ports as embedded in the flow graph.",
+    "Have `capability:bindings.check_binding_current` supply them during planning."
+   ],
+   "default_guess": "Call `capability:bindings.read_binding`; do not perform the manifest-current check until the element is reached."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "planning context",
+   "kind": "undefined input",
+   "text": "with the run, its context, pinned version and all transitively named versions",
+   "question": "What exactly is the run's `context`, who constructs it, and which facts must it contain?",
+   "options": [
+    "It is a closed planning model derived from the Run and trace.",
+    "It is the request actor and request kind.",
+    "It is the operation-conclusion context required by `module:effects`.",
+    "Remove it and pass every required fact as an explicit argument."
+   ],
+   "default_guess": "Define a closed read-only planning-context model containing only the facts needed to interpret operation conclusions, and have `module:runs` construct it."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "delivery write failure",
+   "kind": "unstated failure outcome",
+   "text": "`capability:run_values.deliver_input`, which writes what is not yet written — a list element, a mapped node's list — and then checks it against the target port",
+   "question": "If writing the derived value fails before the target-port check, what is returned, is any NodeExecution written, and does the kernel stop after answering?",
+   "options": [
+    "Return `internal_error`, write no NodeExecution and stop the kernel after the answer.",
+    "Record the receiving element as `contract_violation`.",
+    "Retry the write inside the same advance."
+   ],
+   "default_guess": "Return `internal_error`, leave the element unconcluded, and stop the kernel after the answer."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "delivery misfit record",
+   "kind": "unnamed capability",
+   "text": "On a misfit `module:runs` records `contract_violation` without invoking the target",
+   "question": "Which exact store capability writes this NodeExecution, and what happens if that write fails?",
+   "options": [
+    "Use `capability:store.record_change`; on failure return `internal_error` and stop.",
+    "Give `module:run_values` a capability that writes the NodeExecution.",
+    "Treat the misfit returned by `deliver_input` as durable evidence without a record."
+   ],
+   "default_guess": "Have `module:runs` call `capability:store.record_change`; on failure leave the element unconcluded, return `internal_error`, and stop."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "empty mapped-node record",
+   "kind": "unnamed capability",
+   "text": "`module:runs` writes the sole record for the empty case, including a mapped flow",
+   "question": "Which capability writes the empty-case NodeExecution and its empty output references, and is that one atomic store change?",
+   "options": [
+    "One `capability:store.record_change` writes the record and all empty-output references.",
+    "Write empty StoredValues first, then write the NodeExecution.",
+    "Let `capability:run_values.empty_list_outputs` perform the write."
+   ],
+   "default_guess": "Use one `capability:store.record_change` owned by `module:runs` for the NodeExecution and its already-built empty-output references."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "function output validation",
+   "kind": "unnamed owner",
+   "text": "On success each output fits its source port, a failure concluding this node `contract_violation`",
+   "question": "Who invokes which capability to validate every successful sandbox output against its source port, and in what port order is the first failure selected?",
+   "options": [
+    "`module:runs` calls `capability:canonical_values.fit_port_value` in port-name order.",
+    "`module:sandbox` performs the port fit before returning success.",
+    "A new `module:run_values` operation validates produced outputs."
+   ],
+   "default_guess": "Have `module:runs` call `capability:canonical_values.fit_port_value` in output-port name order."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "function output value persistence",
+   "kind": "missing operations",
+   "text": "`module:runs` writes the element's NodeExecution and the outputs",
+   "question": "Which operations canonicalize successful value outputs, compute their identities, publish their bytes and atomically associate them with the NodeExecution?",
+   "options": [
+    "Call `canonical_value_bytes`, `content_identity`, `store.put_value_bytes`, then one `store.record_change`.",
+    "Have `capability:store.record_change` compute identities and publish bytes.",
+    "Have `module:sandbox` return complete StoredValues."
+   ],
+   "default_guess": "Have `module:runs` use `canonical_value_bytes` and `content_identity`, then commit the output StoredValues and NodeExecution through one store change with atomic byte publication."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "function file spooling failure",
+   "kind": "unstated failure outcome",
+   "text": "files go to the run's spool through `capability:store.spool_file`",
+   "question": "What precise result follows when `spool_file` reports a file ceiling, run ceiling, publication failure or other store refusal, and which module discards the attempt's files?",
+   "options": [
+    "Ceiling failures conclude `resource_exhausted`; other store failures return `internal_error`.",
+    "Every spooling failure concludes `resource_exhausted`.",
+    "Every spooling failure is an internal error with no NodeExecution."
+   ],
+   "default_guess": "Treat file/run ceiling failures as `resource_exhausted`, discard that attempt's files, and treat other store failures as `internal_error` leaving no conclusion."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "read-operation wait record",
+   "kind": "contradictory obligation",
+   "text": "`module:effects` writes the concluding NodeExecution",
+   "question": "When the read send outcome is `service_unreachable`, is the written NodeExecution a conclusion that settles the element or a non-concluding attempt record that leaves it waiting?",
+   "options": [
+    "It is non-concluding evidence and the element waits.",
+    "It is a concluding NodeExecution and the element is settled.",
+    "No NodeExecution is written until the read eventually succeeds or fails."
+   ],
+   "default_guess": "Write a NodeExecution with status `service_unreachable`, but explicitly define it as non-concluding evidence that leaves the element waiting.",
+   "witness": {
+    "initial": "A running read-only run has reached a read operation and the service is unreachable.",
+    "events": [
+     "`module:runs` calls `capability:effects.reach_operation_element`.",
+     "`module:service_invoker` returns `service_unreachable`.",
+     "`module:effects` writes the NodeExecution."
+    ],
+    "outcomes": [
+     "Following “writes the concluding NodeExecution,” the element is settled and cannot be selected again.",
+     "Following “`service_unreachable` is a wait, not a failure,” the element remains pending and is eligible after resume."
+    ],
+    "observer": "The owner or agent reading the run sees either a settled run or a `pending` run with a waiting point."
+   }
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "operation output persistence",
+   "kind": "missing operations",
+   "text": "`module:effects` writes the concluding NodeExecution and the output values, class from the binding, a returned file going to the run's spool",
+   "question": "Which capabilities canonicalize and identify value outputs, publish their bytes, spool a file, and atomically write the operation's NodeExecution and output references?",
+   "options": [
+    "`module:effects` calls canonical-value operations plus `store.put_value_bytes`, `store.spool_file` and `store.record_change`.",
+    "`module:service_invoker` returns already-persisted StoredValues and SpooledFiles.",
+    "A new effects-specific store operation owns the whole outcome commit."
+   ],
+   "default_guess": "Keep persistence in `module:effects`: canonicalize and identify values, spool files through `store.spool_file`, then commit the NodeExecution and output records in the operation-outcome store change."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "operation output persistence failure",
+   "kind": "unstated failure outcome",
+   "text": "`module:effects` writes the concluding NodeExecution and the output values, class from the binding, a returned file going to the run's spool",
+   "question": "What happens if value publication, file spooling or the final operation-outcome store change fails after a read request has received a valid response?",
+   "options": [
+    "Return `internal_error`, leave no concluded record and allow startup recovery to send the read again.",
+    "Record `contract_violation`.",
+    "Record `operation_failed`.",
+    "Retry persistence within the same request."
+   ],
+   "default_guess": "Return `internal_error`, stop the kernel after answering, and leave the read unconcluded so recovery may send it again."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "propagation draft batch",
+   "kind": "unnamed capability",
+   "text": "`module:runs` writes all of them in one store change in node path then index order",
+   "question": "Which exact store capability performs this batch, what records and run fields are included, and what happens if the change fails?",
+   "options": [
+    "One `capability:store.record_change` inserts only the draft NodeExecutions.",
+    "One `capability:store.record_change` also updates the Run's derived status and waits.",
+    "A dedicated draft-batch store capability is required."
+   ],
+   "default_guess": "Use one `capability:store.record_change` to insert the ordered NodeExecutions only; on failure return `internal_error` and stop."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "flow-output recording failure",
+   "kind": "unstated failure outcome",
+   "text": "`module:runs` asks `capability:run_values.record_flow_output` to record each produced output",
+   "question": "If recording one produced flow output fails, are earlier output recordings retained, is the run ended, and what response is returned?",
+   "options": [
+    "Each output is a separate durable change; a later failure leaves earlier ones and returns `internal_error`.",
+    "All flow outputs and the final Run update are one atomic change.",
+    "The operation is infallible because every output was already stored."
+   ],
+   "default_guess": "Make all output references and the final Run update one atomic change so a failure leaves the run unended and returns `internal_error`."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "final run update",
+   "kind": "unnamed capability",
+   "text": "writes the final status, waits and output references",
+   "question": "Which capability atomically writes the status, waiting points, output references and end position, and what happens if that write fails?",
+   "options": [
+    "Use one `capability:store.record_change`; failure returns `internal_error` and leaves the stored Run behind its trace.",
+    "Use separate changes for outputs, waits and status.",
+    "Let `capability:run_summary.summarize_run` persist the result."
+   ],
+   "default_guess": "Have `module:runs` call one `capability:store.record_change`; on failure answer `internal_error`, stop, and let startup recovery derive the Run again."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "successful-run spool cleanup",
+   "kind": "missing operation",
+   "text": "the spool of a `succeeded` run is emptied",
+   "question": "Who calls which capability to remove the spool, and does a removal failure alter the already-recorded `succeeded` result?",
+   "options": [
+    "`module:runs` calls `capability:store.remove_run_spool` after recording success; cleanup failure does not alter success.",
+    "The final store change removes the spool transactionally.",
+    "Startup cleanup alone removes successful-run spools."
+   ],
+   "default_guess": "After recording success, have `module:runs` call `capability:store.remove_run_spool`; failure does not alter the run and leftovers are removed at startup."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"start-run persistence\",\"kind\":\"unnamed capability\",\"text\":\"writes the Run `running` with its pins — a function node inside a flow node pinned by its node path — and its `started_position` (`module:store`), starter and start time (`capability:clock.kernel_now`), and the input values with their identities\",\"question\":\"Which exact store capabilities atomically publish the input bytes, StoredValues and Run, and what outcome follows if that store change fails?\",\"options\":[\"Use one `capability:store.record_change` that also publishes all input bytes.\",\"Call `capability:store.put_value_bytes` for each input and then `capability:store.record_change`.\",\"Use another start-specific store capability.\"],\"default_guess\":\"Publish the value bytes and create the Run in one start-specific `store.record_change`; on failure create no run and return `internal_error`.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"function port declarations supplied to planning\",\"kind\":\"missing operation\",\"text\":\"the function and operation port declarations\",\"question\":\"Which operation obtains each function node's port declarations before `capability:run_graph.plan_run` is called?\",\"options\":[\"Call `capability:functions.read_contract_version` for every pinned function node.\",\"Treat the declarations as embedded in the flow graph.\",\"Extend `capability:functions.current_activation` to return the declarations.\"],\"default_guess\":\"Call `capability:functions.read_contract_version` for every contract version named by the pinned graph.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"operation port declarations supplied to planning\",\"kind\":\"missing operation\",\"text\":\"the function and operation port declarations\",\"question\":\"Which operation obtains each operation node's accepted binding and port declarations before `capability:run_graph.plan_run` is called?\",\"options\":[\"Call `capability:bindings.read_binding` for every operation node.\",\"Treat binding ports as embedded in the flow graph.\",\"Have `capability:bindings.check_binding_current` supply them during planning.\"],\"default_guess\":\"Call `capability:bindings.read_binding`; do not perform the manifest-current check until the element is reached.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"planning context\",\"kind\":\"undefined input\",\"text\":\"with the run, its context, pinned version and all transitively named versions\",\"question\":\"What exactly is the run's `context`, who constructs it, and which facts must it contain?\",\"options\":[\"It is a closed planning model derived from the Run and trace.\",\"It is the request actor and request kind.\",\"It is the operation-conclusion context required by `module:effects`.\",\"Remove it and pass every required fact as an explicit argument.\"],\"default_guess\":\"Define a closed read-only planning-context model containing only the facts needed to interpret operation conclusions, and have `module:runs` construct it.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"delivery write failure\",\"kind\":\"unstated failure outcome\",\"text\":\"`capability:run_values.deliver_input`, which writes what is not yet written — a list element, a mapped node's list — and then checks it against the target port\",\"question\":\"If writing the derived value fails before the target-port check, what is returned, is any NodeExecution written, and does the kernel stop after answering?\",\"options\":[\"Return `internal_error`, write no NodeExecution and stop the kernel after the answer.\",\"Record the receiving element as `contract_violation`.\",\"Retry the write inside the same advance.\"],\"default_guess\":\"Return `internal_error`, leave the element unconcluded, and stop the kernel after the answer.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"delivery misfit record\",\"kind\":\"unnamed capability\",\"text\":\"On a misfit `module:runs` records `contract_violation` without invoking the target\",\"question\":\"Which exact store capability writes this NodeExecution, and what happens if that write fails?\",\"options\":[\"Use `capability:store.record_change`; on failure return `internal_error` and stop.\",\"Give `module:run_values` a capability that writes the NodeExecution.\",\"Treat the misfit returned by `deliver_input` as durable evidence without a record.\"],\"default_guess\":\"Have `module:runs` call `capability:store.record_change`; on failure leave the element unconcluded, return `internal_error`, and stop.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"empty mapped-node record\",\"kind\":\"unnamed capability\",\"text\":\"`module:runs` writes the sole record for the empty case, including a mapped flow\",\"question\":\"Which capability writes the empty-case NodeExecution and its empty output references, and is that one atomic store change?\",\"options\":[\"One `capability:store.record_change` writes the record and all empty-output references.\",\"Write empty StoredValues first, then write the NodeExecution.\",\"Let `capability:run_values.empty_list_outputs` perform the write.\"],\"default_guess\":\"Use one `capability:store.record_change` owned by `module:runs` for the NodeExecution and its already-built empty-output references.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"function output validation\",\"kind\":\"unnamed owner\",\"text\":\"On success each output fits its source port, a failure concluding this node `contract_violation`\",\"question\":\"Who invokes which capability to validate every successful sandbox output against its source port, and in what port order is the first failure selected?\",\"options\":[\"`module:runs` calls `capability:canonical_values.fit_port_value` in port-name order.\",\"`module:sandbox` performs the port fit before returning success.\",\"A new `module:run_values` operation validates produced outputs.\"],\"default_guess\":\"Have `module:runs` call `capability:canonical_values.fit_port_value` in output-port name order.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"function output value persistence\",\"kind\":\"missing operations\",\"text\":\"`module:runs` writes the element's NodeExecution and the outputs\",\"question\":\"Which operations canonicalize successful value outputs, compute their identities, publish their bytes and atomically associate them with the NodeExecution?\",\"options\":[\"Call `canonical_value_bytes`, `content_identity`, `store.put_value_bytes`, then one `store.record_change`.\",\"Have `capability:store.record_change` compute identities and publish bytes.\",\"Have `module:sandbox` return complete StoredValues.\"],\"default_guess\":\"Have `module:runs` use `canonical_value_bytes` and `content_identity`, then commit the output StoredValues and NodeExecution through one store change with atomic byte publication.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"function file spooling failure\",\"kind\":\"unstated failure outcome\",\"text\":\"files go to the run's spool through `capability:store.spool_file`\",\"question\":\"What precise result follows when `spool_file` reports a file ceiling, run ceiling, publication failure or other store refusal, and which module discards the attempt's files?\",\"options\":[\"Ceiling failures conclude `resource_exhausted`; other store failures return `internal_error`.\",\"Every spooling failure concludes `resource_exhausted`.\",\"Every spooling failure is an internal error with no NodeExecution.\"],\"default_guess\":\"Treat file/run ceiling failures as `resource_exhausted`, discard that attempt's files, and treat other store failures as `internal_error` leaving no conclusion.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"read-operation wait record\",\"kind\":\"contradictory obligation\",\"text\":\"`module:effects` writes the concluding NodeExecution\",\"question\":\"When the read send outcome is `service_unreachable`, is the written NodeExecution a conclusion that settles the element or a non-concluding attempt record that leaves it waiting?\",\"options\":[\"It is non-concluding evidence and the element waits.\",\"It is a concluding NodeExecution and the element is settled.\",\"No NodeExecution is written until the read eventually succeeds or fails.\"],\"default_guess\":\"Write a NodeExecution with status `service_unreachable`, but explicitly define it as non-concluding evidence that leaves the element waiting.\",\"witness\":{\"initial\":\"A running read-only run has reached a read operation and the service is unreachable.\",\"events\":[\"`module:runs` calls `capability:effects.reach_operation_element`.\",\"`module:service_invoker` returns `service_unreachable`.\",\"`module:effects` writes the NodeExecution.\"],\"outcomes\":[\"Following “writes the concluding NodeExecution,” the element is settled and cannot be selected again.\",\"Following “`service_unreachable` is a wait, not a failure,” the element remains pending and is eligible after resume.\"],\"observer\":\"The owner or agent reading the run sees either a settled run or a `pending` run with a waiting point.\"}},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"operation output persistence\",\"kind\":\"missing operations\",\"text\":\"`module:effects` writes the concluding NodeExecution and the output values, class from the binding, a returned file going to the run's spool\",\"question\":\"Which capabilities canonicalize and identify value outputs, publish their bytes, spool a file, and atomically write the operation's NodeExecution and output references?\",\"options\":[\"`module:effects` calls canonical-value operations plus `store.put_value_bytes`, `store.spool_file` and `store.record_change`.\",\"`module:service_invoker` returns already-persisted StoredValues and SpooledFiles.\",\"A new effects-specific store operation owns the whole outcome commit.\"],\"default_guess\":\"Keep persistence in `module:effects`: canonicalize and identify values, spool files through `store.spool_file`, then commit the NodeExecution and output records in the operation-outcome store change.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"operation output persistence failure\",\"kind\":\"unstated failure outcome\",\"text\":\"`module:effects` writes the concluding NodeExecution and the output values, class from the binding, a returned file going to the run's spool\",\"question\":\"What happens if value publication, file spooling or the final operation-outcome store change fails after a read request has received a valid response?\",\"options\":[\"Return `internal_error`, leave no concluded record and allow startup recovery to send the read again.\",\"Record `contract_violation`.\",\"Record `operation_failed`.\",\"Retry persistence within the same request.\"],\"default_guess\":\"Return `internal_error`, stop the kernel after answering, and leave the read unconcluded so recovery may send it again.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"propagation draft batch\",\"kind\":\"unnamed capability\",\"text\":\"`module:runs` writes all of them in one store change in node path then index order\",\"question\":\"Which exact store capability performs this batch, what records and run fields are included, and what happens if the change fails?\",\"options\":[\"One `capability:store.record_change` inserts only the draft NodeExecutions.\",\"One `capability:store.record_change` also updates the Run's derived status and waits.\",\"A dedicated draft-batch store capability is required.\"],\"default_guess\":\"Use one `capability:store.record_change` to insert the ordered NodeExecutions only; on failure return `internal_error` and stop.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"flow-output recording failure\",\"kind\":\"unstated failure outcome\",\"text\":\"`module:runs` asks `capability:run_values.record_flow_output` to record each produced output\",\"question\":\"If recording one produced flow output fails, are earlier output recordings retained, is the run ended, and what response is returned?\",\"options\":[\"Each output is a separate durable change; a later failure leaves earlier ones and returns `internal_error`.\",\"All flow outputs and the final Run update are one atomic change.\",\"The operation is infallible because every output was already stored.\"],\"default_guess\":\"Make all output references and the final Run update one atomic change so a failure leaves the run unended and returns `internal_error`.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"final run update\",\"kind\":\"unnamed capability\",\"text\":\"writes the final status, waits and output references\",\"question\":\"Which capability atomically writes the status, waiting points, output references and end position, and what happens if that write fails?\",\"options\":[\"Use one `capability:store.record_change`; failure returns `internal_error` and leaves the stored Run behind its trace.\",\"Use separate changes for outputs, waits and status.\",\"Let `capability:run_summary.summarize_run` persist the result.\"],\"default_guess\":\"Have `module:runs` call one `capability:store.record_change`; on failure answer `internal_error`, stop, and let startup recovery derive the Run again.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"successful-run spool cleanup\",\"kind\":\"missing operation\",\"text\":\"the spool of a `succeeded` run is emptied\",\"question\":\"Who calls which capability to remove the spool, and does a removal failure alter the already-recorded `succeeded` result?\",\"options\":[\"`module:runs` calls `capability:store.remove_run_spool` after recording success; cleanup failure does not alter success.\",\"The final store change removes the spool transactionally.\",\"Startup cleanup alone removes successful-run spools.\"],\"default_guess\":\"After recording success, have `module:runs` call `capability:store.remove_run_spool`; failure does not alter the run and leftovers are removed at startup.\"}]}",
+ "set_aside": []
+}

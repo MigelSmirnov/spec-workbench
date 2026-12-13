@@ -1,0 +1,148 @@
+{
+ "open_points": [
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — mapped-output planning",
+   "kind": "contradictory write ownership",
+   "text": "No planning call sends, writes or owns a spool. For successful nonempty groups the conclusion owner asks `capability:run_values.assemble_mapped_lists` once for all outputs taken by edges, with references in position order.",
+   "question": "Does `assemble_mapped_lists` write the mapped StoredValues while `plan_run` is executing, or must the plan return a materialization action that `module:runs` performs before replanning?",
+   "options": [
+    "Allow `assemble_mapped_lists` to write during planning.",
+    "Keep planning read-only; return a materialization action, have `module:runs` write the lists, then replan.",
+    "Make `assemble_mapped_lists` purely derive references and defer writing until an input or flow output is acted upon."
+   ],
+   "default_guess": "Keep `plan_run` read-only and add an explicit mapped-list materialization action executed by `module:runs` before replanning.",
+   "witness": {
+    "initial": "A nonempty mapped node has succeeded at every position; an outgoing edge needs its assembled value list, but no StoredValue for that list has yet been written.",
+    "events": [
+     "`module:runs` calls `capability:run_graph.plan_run`.",
+     "`module:run_conclusions` calls `capability:run_values.assemble_mapped_lists` to make the outgoing source available."
+    ],
+    "outcomes": [
+     "Obeying “No planning call sends, writes or owns a spool” leaves the list unwritten during this plan.",
+     "Obeying the stated `run_values` assembly semantics writes the list during this plan."
+    ],
+    "observer": "The store and the downstream node receiving the list see whether planning changed persistent state."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — plan input",
+   "kind": "undefined model",
+   "text": "asks `capability:run_graph.plan_run` with the run, its context, pinned version and all transitively named versions",
+   "question": "What exactly is “its context,” who constructs it, and which capability supplies every fact in it?",
+   "options": [
+    "Define a planning-context model containing node paths, enclosing indexes, pins and supplied facts.",
+    "Pass every required fact as a separate named argument and remove “context.”",
+    "Treat context as an opaque `module:runs` object, leaving its contents to the implementation."
+   ],
+   "default_guess": "Define an explicit immutable planning-context model and name the operation that constructs it.",
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — port declarations",
+   "kind": "missing capability calls",
+   "text": "asks `capability:run_graph.plan_run` with the run, its context, pinned version and all transitively named versions, the function and operation port declarations",
+   "question": "Which steps and capabilities obtain the function contract ports and accepted binding ports before they are passed to `plan_run`?",
+   "options": [
+    "`module:runs` calls `capability:functions.read_contract_version` and `capability:bindings.read_binding` for every referenced node.",
+    "`capability:flows.read_flow_version` returns expanded declarations in addition to the graph.",
+    "`module:run_graph` reads declarations itself, contradicting its listed dependencies and facade boundary."
+   ],
+   "default_guess": "Have `module:runs` call `functions.read_contract_version` and `bindings.read_binding` while loading the pinned graph, then pass the declarations to `plan_run`.",
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — start persistence",
+   "kind": "unnamed operation",
+   "text": "writes the Run `running` with its pins — a function node inside a flow node pinned by its node path — and its `started_position` (`module:store`), starter and start time (`capability:clock.kernel_now`), and the input values with their identities",
+   "question": "Which store capabilities publish the input bytes and atomically create the Run, its pins, inputs and `started_position`; what is the transaction boundary?",
+   "options": [
+    "Publish bytes with `capability:store.put_value_bytes`, then create all run records in one `capability:store.record_change`.",
+    "Use one new start-run store capability that publishes bytes and records the Run as one operation.",
+    "Record the Run, pins and values in several independent store changes."
+   ],
+   "default_guess": "Publish validated input bytes first, then use one atomic store change to create the Run, pins, input references and `started_position`.",
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — delivery refusal records",
+   "kind": "unnamed operation",
+   "text": "On a misfit `module:runs` records `contract_violation` without invoking the target and continues with the next selected element",
+   "question": "Which capability writes this NodeExecution, which delivered input references it names, and is that record one atomic change with any values `deliver_input` just wrote?",
+   "options": [
+    "Write the NodeExecution through `capability:store.record_change`, naming every input delivered before the misfit.",
+    "Give `capability:run_values.deliver_input` ownership of writing the refusal record.",
+    "Discard earlier delivered references and record only the offending input."
+   ],
+   "default_guess": "`module:runs` writes one NodeExecution through an explicit store-change capability, naming the inputs made available to that element; `run_values` writes no NodeExecution.",
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — function result persistence",
+   "kind": "unnamed operations and atomicity",
+   "text": "files go to the run's spool through `capability:store.spool_file`. `module:runs` writes the element's NodeExecution and the outputs.",
+   "question": "Which capabilities publish value-output bytes and write their StoredValues and NodeExecution, and which of those writes must be atomic with one another?",
+   "options": [
+    "Use `capability:store.put_value_bytes` for value bytes and one `capability:store.record_change` for all StoredValues and the NodeExecution.",
+    "Introduce one function-outcome store capability covering value publication, StoredValues and NodeExecution.",
+    "Write each output and the NodeExecution in separate record changes."
+   ],
+   "default_guess": "Publish value bytes with `store.put_value_bytes`, spool files with `store.spool_file`, then atomically record all successful output references and the NodeExecution in one store change.",
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — read-operation result persistence",
+   "kind": "unnamed operations",
+   "text": "`module:effects` writes the concluding NodeExecution and the output values, class from the binding, a returned file going to the run's spool.",
+   "question": "Which exact capabilities compute and persist operation-output identities, publish value bytes, spool a returned file and atomically record the read operation's NodeExecution?",
+   "options": [
+    "`module:effects` calls canonical identity operations, `store.put_value_bytes`, `store.spool_file` and one outcome `store.record_change`.",
+    "`service_invoker.send_prepared_request` persists outputs and returns their references.",
+    "A new effects-owned persistence capability writes everything without going through the store capabilities."
+   ],
+   "default_guess": "Keep persistence in `module:effects`: compute identities through `canonical_values`, publish bytes or spool the file through `store`, then write the NodeExecution and output records in one explicit store change.",
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — propagation batch",
+   "kind": "unnamed operation",
+   "text": "`module:runs` writes all of them in one store change in node path then index order",
+   "question": "What named store capability performs the draft batch, and what exact record set and attempt-number allocation belong to that single change?",
+   "options": [
+    "Name `capability:store.record_change` with an ordered batch of complete NodeExecutions.",
+    "Introduce a dedicated `capability:store.record_derived_conclusions` operation.",
+    "Call the store once per draft despite the phrase “one store change.”"
+   ],
+   "default_guess": "Define a dedicated typed store-change operation accepting the already ordered complete draft records and assigning all attempt numbers inside its one transaction.",
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — finalization",
+   "kind": "unspecified transaction boundary",
+   "text": "`module:runs` asks `capability:run_values.record_flow_output` to record each produced output and writes the final status, waits and output references.",
+   "question": "Are all flow-output references, final status, cleared waits, `ended_at` and `ended_position` committed in one change, or may `record_flow_output` commit each output separately before the run-ending change?",
+   "options": [
+    "Record derived output values as needed, then commit all output references and final Run fields in one atomic end-run change.",
+    "Commit each flow output separately and commit the final Run fields afterward.",
+    "Make `record_flow_output` itself finalize the Run after its last output."
+   ],
+   "default_guess": "Materialize any missing value bytes first, then atomically write every final output reference, status, waits, `ended_at` and `ended_position` in one end-run store change.",
+   "witness": {
+    "initial": "A running run has produced two flow outputs and has no work or waits.",
+    "events": [
+     "`module:runs` calls `record_flow_output` for the first output.",
+     "The next persistence operation fails before the second output or final status is written."
+    ],
+    "outcomes": [
+     "With per-output commits, the stored running Run contains a newly recorded partial final answer and recovery must interpret it.",
+     "With one atomic finalization change, neither output reference nor the ended status from this finalization is committed."
+    ],
+    "observer": "Startup recovery and a later `read_run` see different stored intermediate histories."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — mapped-output planning\",\"kind\":\"contradictory write ownership\",\"text\":\"No planning call sends, writes or owns a spool. For successful nonempty groups the conclusion owner asks `capability:run_values.assemble_mapped_lists` once for all outputs taken by edges, with references in position order.\",\"question\":\"Does `assemble_mapped_lists` write the mapped StoredValues while `plan_run` is executing, or must the plan return a materialization action that `module:runs` performs before replanning?\",\"options\":[\"Allow `assemble_mapped_lists` to write during planning.\",\"Keep planning read-only; return a materialization action, have `module:runs` write the lists, then replan.\",\"Make `assemble_mapped_lists` purely derive references and defer writing until an input or flow output is acted upon.\"],\"default_guess\":\"Keep `plan_run` read-only and add an explicit mapped-list materialization action executed by `module:runs` before replanning.\",\"witness\":{\"initial\":\"A nonempty mapped node has succeeded at every position; an outgoing edge needs its assembled value list, but no StoredValue for that list has yet been written.\",\"events\":[\"`module:runs` calls `capability:run_graph.plan_run`.\",\"`module:run_conclusions` calls `capability:run_values.assemble_mapped_lists` to make the outgoing source available.\"],\"outcomes\":[\"Obeying “No planning call sends, writes or owns a spool” leaves the list unwritten during this plan.\",\"Obeying the stated `run_values` assembly semantics writes the list during this plan.\"],\"observer\":\"The store and the downstream node receiving the list see whether planning changed persistent state.\"}},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — plan input\",\"kind\":\"undefined model\",\"text\":\"asks `capability:run_graph.plan_run` with the run, its context, pinned version and all transitively named versions\",\"question\":\"What exactly is “its context,” who constructs it, and which capability supplies every fact in it?\",\"options\":[\"Define a planning-context model containing node paths, enclosing indexes, pins and supplied facts.\",\"Pass every required fact as a separate named argument and remove “context.”\",\"Treat context as an opaque `module:runs` object, leaving its contents to the implementation.\"],\"default_guess\":\"Define an explicit immutable planning-context model and name the operation that constructs it.\"},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — port declarations\",\"kind\":\"missing capability calls\",\"text\":\"asks `capability:run_graph.plan_run` with the run, its context, pinned version and all transitively named versions, the function and operation port declarations\",\"question\":\"Which steps and capabilities obtain the function contract ports and accepted binding ports before they are passed to `plan_run`?\",\"options\":[\"`module:runs` calls `capability:functions.read_contract_version` and `capability:bindings.read_binding` for every referenced node.\",\"`capability:flows.read_flow_version` returns expanded declarations in addition to the graph.\",\"`module:run_graph` reads declarations itself, contradicting its listed dependencies and facade boundary.\"],\"default_guess\":\"Have `module:runs` call `functions.read_contract_version` and `bindings.read_binding` while loading the pinned graph, then pass the declarations to `plan_run`.\"},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — start persistence\",\"kind\":\"unnamed operation\",\"text\":\"writes the Run `running` with its pins — a function node inside a flow node pinned by its node path — and its `started_position` (`module:store`), starter and start time (`capability:clock.kernel_now`), and the input values with their identities\",\"question\":\"Which store capabilities publish the input bytes and atomically create the Run, its pins, inputs and `started_position`; what is the transaction boundary?\",\"options\":[\"Publish bytes with `capability:store.put_value_bytes`, then create all run records in one `capability:store.record_change`.\",\"Use one new start-run store capability that publishes bytes and records the Run as one operation.\",\"Record the Run, pins and values in several independent store changes.\"],\"default_guess\":\"Publish validated input bytes first, then use one atomic store change to create the Run, pins, input references and `started_position`.\"},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — delivery refusal records\",\"kind\":\"unnamed operation\",\"text\":\"On a misfit `module:runs` records `contract_violation` without invoking the target and continues with the next selected element\",\"question\":\"Which capability writes this NodeExecution, which delivered input references it names, and is that record one atomic change with any values `deliver_input` just wrote?\",\"options\":[\"Write the NodeExecution through `capability:store.record_change`, naming every input delivered before the misfit.\",\"Give `capability:run_values.deliver_input` ownership of writing the refusal record.\",\"Discard earlier delivered references and record only the offending input.\"],\"default_guess\":\"`module:runs` writes one NodeExecution through an explicit store-change capability, naming the inputs made available to that element; `run_values` writes no NodeExecution.\"},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — function result persistence\",\"kind\":\"unnamed operations and atomicity\",\"text\":\"files go to the run's spool through `capability:store.spool_file`. `module:runs` writes the element's NodeExecution and the outputs.\",\"question\":\"Which capabilities publish value-output bytes and write their StoredValues and NodeExecution, and which of those writes must be atomic with one another?\",\"options\":[\"Use `capability:store.put_value_bytes` for value bytes and one `capability:store.record_change` for all StoredValues and the NodeExecution.\",\"Introduce one function-outcome store capability covering value publication, StoredValues and NodeExecution.\",\"Write each output and the NodeExecution in separate record changes.\"],\"default_guess\":\"Publish value bytes with `store.put_value_bytes`, spool files with `store.spool_file`, then atomically record all successful output references and the NodeExecution in one store change.\"},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — read-operation result persistence\",\"kind\":\"unnamed operations\",\"text\":\"`module:effects` writes the concluding NodeExecution and the output values, class from the binding, a returned file going to the run's spool.\",\"question\":\"Which exact capabilities compute and persist operation-output identities, publish value bytes, spool a returned file and atomically record the read operation's NodeExecution?\",\"options\":[\"`module:effects` calls canonical identity operations, `store.put_value_bytes`, `store.spool_file` and one outcome `store.record_change`.\",\"`service_invoker.send_prepared_request` persists outputs and returns their references.\",\"A new effects-owned persistence capability writes everything without going through the store capabilities.\"],\"default_guess\":\"Keep persistence in `module:effects`: compute identities through `canonical_values`, publish bytes or spool the file through `store`, then write the NodeExecution and output records in one explicit store change.\"},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — propagation batch\",\"kind\":\"unnamed operation\",\"text\":\"`module:runs` writes all of them in one store change in node path then index order\",\"question\":\"What named store capability performs the draft batch, and what exact record set and attempt-number allocation belong to that single change?\",\"options\":[\"Name `capability:store.record_change` with an ordered batch of complete NodeExecutions.\",\"Introduce a dedicated `capability:store.record_derived_conclusions` operation.\",\"Call the store once per draft despite the phrase “one store change.”\"],\"default_guess\":\"Define a dedicated typed store-change operation accepting the already ordered complete draft records and assigning all attempt numbers inside its one transaction.\"},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — finalization\",\"kind\":\"unspecified transaction boundary\",\"text\":\"`module:runs` asks `capability:run_values.record_flow_output` to record each produced output and writes the final status, waits and output references.\",\"question\":\"Are all flow-output references, final status, cleared waits, `ended_at` and `ended_position` committed in one change, or may `record_flow_output` commit each output separately before the run-ending change?\",\"options\":[\"Record derived output values as needed, then commit all output references and final Run fields in one atomic end-run change.\",\"Commit each flow output separately and commit the final Run fields afterward.\",\"Make `record_flow_output` itself finalize the Run after its last output.\"],\"default_guess\":\"Materialize any missing value bytes first, then atomically write every final output reference, status, waits, `ended_at` and `ended_position` in one end-run store change.\",\"witness\":{\"initial\":\"A running run has produced two flow outputs and has no work or waits.\",\"events\":[\"`module:runs` calls `record_flow_output` for the first output.\",\"The next persistence operation fails before the second output or final status is written.\"],\"outcomes\":[\"With per-output commits, the stored running Run contains a newly recorded partial final answer and recovery must interpret it.\",\"With one atomic finalization change, neither output reference nor the ended status from this finalization is committed.\"],\"observer\":\"Startup recovery and a later `read_run` see different stored intermediate histories.\"}}]}",
+ "set_aside": []
+}

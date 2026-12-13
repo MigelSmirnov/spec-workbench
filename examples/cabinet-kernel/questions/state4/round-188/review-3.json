@@ -1,0 +1,85 @@
+{
+ "open_points": [
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "operation element conclusion after multiple read attempts",
+   "kind": "attempt precedence",
+   "text": "A `service_unreachable` record has no outputs and leaves the element waiting (A13 rule 5). It settles only that attempt. On replanning the operation conclusion is waiting",
+   "question": "After an explicit resume records another attempt for the same read element, which attempt or combination of attempts determines the element's current conclusion and removes or preserves its wait?",
+   "options": [
+    "The latest NodeExecution by attempt number alone determines the conclusion.",
+    "Any successful later attempt overrides earlier `service_unreachable` records, while any later terminal failure settles the element failed.",
+    "Any `service_unreachable` record keeps the element waiting even after a later attempt records another outcome."
+   ],
+   "default_guess": "Use the latest NodeExecution by attempt number; a later success or terminal failure replaces the earlier wait as the element's current conclusion.",
+   "witness": {
+    "initial": "A read operation element has attempt 1 recorded as `service_unreachable`, and the run rests `pending`.",
+    "events": [
+     "The owner explicitly resumes the run.",
+     "`module:effects` reaches the same element and records attempt 2 as `succeeded` with its outputs.",
+     "`module:run_graph` replans the run and asks for the operation element's conclusion."
+    ],
+    "outcomes": [
+     "Attempt 2 is current, the wait disappears, and dependants may consume its outputs.",
+     "Attempt 1 still makes the element waiting, so its successful outputs do not release dependants."
+    ],
+    "observer": "The caller reading the run and any downstream node needing the operation output"
+   }
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "successful read output and trace persistence",
+   "kind": "store-change atomicity",
+   "text": "`module:effects` writes one NodeExecution for the attempt. ... On success `module:effects` records the outputs with the binding's class, a returned file going to the run's spool.",
+   "question": "Must the successful attempt's NodeExecution, StoredValue or SpooledFile references, output records, and any value bytes or spool publication be committed as one logical store change, or may they be written in separate changes; if separate, what exact order and recovery rule applies?",
+   "options": [
+    "One `module:store` change atomically records the NodeExecution and all output records, with referenced bytes published as part of that change.",
+    "Output values or files are persisted first and the NodeExecution is recorded in a later change.",
+    "The NodeExecution is recorded first and outputs are attached in a later change."
+   ],
+   "default_guess": "Use one logical `module:store` change for the NodeExecution and all output records, publishing referenced bytes before that transaction commits."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "persistence calls for successful operation outputs",
+   "kind": "unnamed capability",
+   "text": "On success `module:effects` records the outputs with the binding's class, a returned file going to the run's spool.",
+   "question": "Which named capabilities does `module:effects` call to canonicalize and identify value outputs, publish their bytes, spool file outputs, and record the NodeExecution and output references, and in what order are those calls made?",
+   "options": [
+    "`module:effects` calls `capability:canonical_values.content_identity`, the applicable `module:store` value-publication operation, `capability:store.spool_file` for a file, and one record-change operation.",
+    "A single compound `module:store` capability accepts the validated service outputs and performs all publication and recording.",
+    "`module:effects` returns outputs to `module:runs`, which performs some or all persistence despite the sentence assigning recording to `module:effects`."
+   ],
+   "default_guess": "Have `module:effects` compute value identities, publish value bytes or call `capability:store.spool_file`, then make one store change containing the NodeExecution and output records."
+  },
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "timestamps of read-operation attempt records",
+   "kind": "missing clock step",
+   "text": "`module:effects` writes one NodeExecution for the attempt.",
+   "question": "When are the NodeExecution's `started_at` and `ended_at` readings taken, including for `service_unreachable` and pre-send failures, and which `capability:clock.kernel_now` calls supply them?",
+   "options": [
+    "Take `started_at` when the element is reached and `ended_at` after the send outcome and output validation are known.",
+    "Take both timestamps from one reading when the NodeExecution is recorded.",
+    "Take `started_at` immediately before the HTTP send, excluding pre-send checks, and `ended_at` when the outcome is recorded."
+   ],
+   "default_guess": "Read `started_at` when `module:effects` begins the attempt's pre-send checks and `ended_at` after its final outcome and outputs are known; for a pre-send failure, use one conclusion-time reading for both.",
+   "witness": {
+    "initial": "A read operation is ready and its binding is current.",
+    "events": [
+     "`module:effects` begins the pre-send checks.",
+     "The service request takes measurable time and ends `service_unreachable`.",
+     "The owner reads the resulting NodeExecution from the trace."
+    ],
+    "outcomes": [
+     "The trace shows a start before the request and an end after the transport outcome.",
+     "The trace shows equal conclusion-time timestamps, or a start taken only immediately before the HTTP send."
+    ],
+    "observer": "The owner or agent reading the trace"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"operation element conclusion after multiple read attempts\",\"kind\":\"attempt precedence\",\"text\":\"A `service_unreachable` record has no outputs and leaves the element waiting (A13 rule 5). It settles only that attempt. On replanning the operation conclusion is waiting\",\"question\":\"After an explicit resume records another attempt for the same read element, which attempt or combination of attempts determines the element's current conclusion and removes or preserves its wait?\",\"options\":[\"The latest NodeExecution by attempt number alone determines the conclusion.\",\"Any successful later attempt overrides earlier `service_unreachable` records, while any later terminal failure settles the element failed.\",\"Any `service_unreachable` record keeps the element waiting even after a later attempt records another outcome.\"],\"default_guess\":\"Use the latest NodeExecution by attempt number; a later success or terminal failure replaces the earlier wait as the element's current conclusion.\",\"witness\":{\"initial\":\"A read operation element has attempt 1 recorded as `service_unreachable`, and the run rests `pending`.\",\"events\":[\"The owner explicitly resumes the run.\",\"`module:effects` reaches the same element and records attempt 2 as `succeeded` with its outputs.\",\"`module:run_graph` replans the run and asks for the operation element's conclusion.\"],\"outcomes\":[\"Attempt 2 is current, the wait disappears, and dependants may consume its outputs.\",\"Attempt 1 still makes the element waiting, so its successful outputs do not release dependants.\"],\"observer\":\"The caller reading the run and any downstream node needing the operation output\"}},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"successful read output and trace persistence\",\"kind\":\"store-change atomicity\",\"text\":\"`module:effects` writes one NodeExecution for the attempt. ... On success `module:effects` records the outputs with the binding's class, a returned file going to the run's spool.\",\"question\":\"Must the successful attempt's NodeExecution, StoredValue or SpooledFile references, output records, and any value bytes or spool publication be committed as one logical store change, or may they be written in separate changes; if separate, what exact order and recovery rule applies?\",\"options\":[\"One `module:store` change atomically records the NodeExecution and all output records, with referenced bytes published as part of that change.\",\"Output values or files are persisted first and the NodeExecution is recorded in a later change.\",\"The NodeExecution is recorded first and outputs are attached in a later change.\"],\"default_guess\":\"Use one logical `module:store` change for the NodeExecution and all output records, publishing referenced bytes before that transaction commits.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"persistence calls for successful operation outputs\",\"kind\":\"unnamed capability\",\"text\":\"On success `module:effects` records the outputs with the binding's class, a returned file going to the run's spool.\",\"question\":\"Which named capabilities does `module:effects` call to canonicalize and identify value outputs, publish their bytes, spool file outputs, and record the NodeExecution and output references, and in what order are those calls made?\",\"options\":[\"`module:effects` calls `capability:canonical_values.content_identity`, the applicable `module:store` value-publication operation, `capability:store.spool_file` for a file, and one record-change operation.\",\"A single compound `module:store` capability accepts the validated service outputs and performs all publication and recording.\",\"`module:effects` returns outputs to `module:runs`, which performs some or all persistence despite the sentence assigning recording to `module:effects`.\"],\"default_guess\":\"Have `module:effects` compute value identities, publish value bytes or call `capability:store.spool_file`, then make one store change containing the NodeExecution and output records.\"},{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"timestamps of read-operation attempt records\",\"kind\":\"missing clock step\",\"text\":\"`module:effects` writes one NodeExecution for the attempt.\",\"question\":\"When are the NodeExecution's `started_at` and `ended_at` readings taken, including for `service_unreachable` and pre-send failures, and which `capability:clock.kernel_now` calls supply them?\",\"options\":[\"Take `started_at` when the element is reached and `ended_at` after the send outcome and output validation are known.\",\"Take both timestamps from one reading when the NodeExecution is recorded.\",\"Take `started_at` immediately before the HTTP send, excluding pre-send checks, and `ended_at` when the outcome is recorded.\"],\"default_guess\":\"Read `started_at` when `module:effects` begins the attempt's pre-send checks and `ended_at` after its final outcome and outputs are known; for a pre-send failure, use one conclusion-time reading for both.\",\"witness\":{\"initial\":\"A read operation is ready and its binding is current.\",\"events\":[\"`module:effects` begins the pre-send checks.\",\"The service request takes measurable time and ends `service_unreachable`.\",\"The owner reads the resulting NodeExecution from the trace.\"],\"outcomes\":[\"The trace shows a start before the request and an end after the transport outcome.\",\"The trace shows equal conclusion-time timestamps, or a start taken only immediately before the HTTP send.\"],\"observer\":\"The owner or agent reading the trace\"}}]}",
+ "set_aside": []
+}

@@ -1,0 +1,87 @@
+{
+ "open_points": [
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — successful read attempt persistence",
+   "kind": "transaction boundary",
+   "text": "`module:effects` writes one NodeExecution for the attempt. ... On success `module:effects` records the outputs with the binding's class, a returned file going to the run's spool.",
+   "question": "Are the successful attempt's NodeExecution, StoredValue/SpooledFile records, and output references committed in one `module:store` change, or may they be committed in separate changes, and in what order?",
+   "options": [
+    "Commit the NodeExecution and every output record/reference in one store change after output bytes or file bytes have been published.",
+    "Record outputs and the NodeExecution in separate store changes, with outputs first.",
+    "Record the NodeExecution first and outputs afterward."
+   ],
+   "default_guess": "Publish the bytes, then commit the NodeExecution and all output records and references atomically in one store change.",
+   "witness": {
+    "initial": "A read operation returns a valid value output, and the store is configured to refuse the second of two successive record changes.",
+    "events": [
+     "The service returns 2xx with a valid output.",
+     "`module:effects` persists whichever part its implementation writes first.",
+     "The next store change is refused.",
+     "After restart, the owner asks for process state using the returned value's known digest."
+    ],
+    "outcomes": [
+     "With one atomic change, neither the StoredValue record nor the NodeExecution exists, so the digest is not held and the state read is refused.",
+     "With outputs committed separately first, the StoredValue remains held without the NodeExecution, so the same state read passes its subject-existence check."
+    ],
+    "observer": "The owner reading process state, and recovery inspecting the run trace."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — operation-attempt record failure",
+   "kind": "unstated failure outcome",
+   "text": "`module:effects` writes one NodeExecution for the attempt.",
+   "question": "What happens when the store refuses the change that would record a read attempt and its outcome?",
+   "options": [
+    "Answer `internal_error`, stop the kernel after the answer, and let startup recovery reach the unrecorded read again.",
+    "Retry only the failed store change within the current request without sending the HTTP request again.",
+    "Leave the run `running` and continue serving without recording or retrying the attempt."
+   ],
+   "default_guess": "Answer `internal_error`, stop the kernel, and let startup recovery resend the read because it has no concluded record.",
+   "witness": {
+    "initial": "A read request has reached the service and received a valid response, but the store refuses the change containing its NodeExecution.",
+    "events": [
+     "`module:service_invoker` sends the read and receives 2xx.",
+     "`module:effects` attempts to write the NodeExecution.",
+     "The store refuses that change."
+    ],
+    "outcomes": [
+     "The kernel stops; startup recovery sees no record and sends the read a second time.",
+     "The kernel retries only the store change, records the original response, and the service sees no second request."
+    ],
+    "observer": "The service observes one request or two, and the owner observes whether the kernel restarts."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "40_flows.md:`flow:run_read_only_flow` — operation-attempt timestamps",
+   "kind": "unnamed timing decision",
+   "text": "`module:clock` the deadlines and the records' times; ... `module:effects` writes one NodeExecution for the attempt.",
+   "question": "Which `capability:clock.kernel_now` readings supply `started_at` and `ended_at` for each read attempt, including a `service_unreachable` attempt?",
+   "options": [
+    "Read `kernel_now` immediately before sending and again when the transport outcome is known.",
+    "Use one `kernel_now` reading at record creation for both timestamps.",
+    "Use the planning call's shared `kernel_now` for one or both timestamps."
+   ],
+   "default_guess": "Read `kernel_now` immediately before the send and again after the attempt's outcome and output validation are known.",
+   "witness": {
+    "initial": "A read operation blocks in transport and eventually records `service_unreachable`.",
+    "events": [
+     "`module:runs` obtains the planning call's shared wall-clock reading.",
+     "`module:effects` starts the HTTP request.",
+     "The transport times out later.",
+     "`module:effects` writes the attempt's NodeExecution."
+    ],
+    "outcomes": [
+     "The trace shows a nonzero interval from a start reading before the send to an end reading after timeout.",
+     "The trace gives `started_at` and `ended_at` the same conclusion-time value, or uses the earlier planning time."
+    ],
+    "observer": "The owner or agent reading the trace."
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — successful read attempt persistence\",\"kind\":\"transaction boundary\",\"text\":\"`module:effects` writes one NodeExecution for the attempt. ... On success `module:effects` records the outputs with the binding's class, a returned file going to the run's spool.\",\"question\":\"Are the successful attempt's NodeExecution, StoredValue/SpooledFile records, and output references committed in one `module:store` change, or may they be committed in separate changes, and in what order?\",\"options\":[\"Commit the NodeExecution and every output record/reference in one store change after output bytes or file bytes have been published.\",\"Record outputs and the NodeExecution in separate store changes, with outputs first.\",\"Record the NodeExecution first and outputs afterward.\"],\"default_guess\":\"Publish the bytes, then commit the NodeExecution and all output records and references atomically in one store change.\",\"witness\":{\"initial\":\"A read operation returns a valid value output, and the store is configured to refuse the second of two successive record changes.\",\"events\":[\"The service returns 2xx with a valid output.\",\"`module:effects` persists whichever part its implementation writes first.\",\"The next store change is refused.\",\"After restart, the owner asks for process state using the returned value's known digest.\"],\"outcomes\":[\"With one atomic change, neither the StoredValue record nor the NodeExecution exists, so the digest is not held and the state read is refused.\",\"With outputs committed separately first, the StoredValue remains held without the NodeExecution, so the same state read passes its subject-existence check.\"],\"observer\":\"The owner reading process state, and recovery inspecting the run trace.\"}},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — operation-attempt record failure\",\"kind\":\"unstated failure outcome\",\"text\":\"`module:effects` writes one NodeExecution for the attempt.\",\"question\":\"What happens when the store refuses the change that would record a read attempt and its outcome?\",\"options\":[\"Answer `internal_error`, stop the kernel after the answer, and let startup recovery reach the unrecorded read again.\",\"Retry only the failed store change within the current request without sending the HTTP request again.\",\"Leave the run `running` and continue serving without recording or retrying the attempt.\"],\"default_guess\":\"Answer `internal_error`, stop the kernel, and let startup recovery resend the read because it has no concluded record.\",\"witness\":{\"initial\":\"A read request has reached the service and received a valid response, but the store refuses the change containing its NodeExecution.\",\"events\":[\"`module:service_invoker` sends the read and receives 2xx.\",\"`module:effects` attempts to write the NodeExecution.\",\"The store refuses that change.\"],\"outcomes\":[\"The kernel stops; startup recovery sees no record and sends the read a second time.\",\"The kernel retries only the store change, records the original response, and the service sees no second request.\"],\"observer\":\"The service observes one request or two, and the owner observes whether the kernel restarts.\"}},{\"subject\":\"40_flows.md:`flow:run_read_only_flow` — operation-attempt timestamps\",\"kind\":\"unnamed timing decision\",\"text\":\"`module:clock` the deadlines and the records' times; ... `module:effects` writes one NodeExecution for the attempt.\",\"question\":\"Which `capability:clock.kernel_now` readings supply `started_at` and `ended_at` for each read attempt, including a `service_unreachable` attempt?\",\"options\":[\"Read `kernel_now` immediately before sending and again when the transport outcome is known.\",\"Use one `kernel_now` reading at record creation for both timestamps.\",\"Use the planning call's shared `kernel_now` for one or both timestamps.\"],\"default_guess\":\"Read `kernel_now` immediately before the send and again after the attempt's outcome and output validation are known.\",\"witness\":{\"initial\":\"A read operation blocks in transport and eventually records `service_unreachable`.\",\"events\":[\"`module:runs` obtains the planning call's shared wall-clock reading.\",\"`module:effects` starts the HTTP request.\",\"The transport times out later.\",\"`module:effects` writes the attempt's NodeExecution.\"],\"outcomes\":[\"The trace shows a nonzero interval from a start reading before the send to an end reading after timeout.\",\"The trace gives `started_at` and `ended_at` the same conclusion-time value, or uses the earlier planning time.\"],\"observer\":\"The owner or agent reading the trace.\"}}]}",
+ "set_aside": []
+}
