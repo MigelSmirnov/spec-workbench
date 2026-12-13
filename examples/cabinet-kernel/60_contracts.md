@@ -2872,6 +2872,84 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
     - No rule, model, contract, ceiling or outcome changes; decision 74
       stands and is extended to `runs`' own lookup.
 
+## Decision for the four planning operations (2026-12-13)
+
+84. **One plan, four typed decisions.** State 3 round 212, State 4 rounds
+    186–188 and State 5 round 227 keep the signature and answer of
+    `run_graph.plan_run`. Only that facade calls the companions. The new
+    records in the operations closure are contract-only values. They are
+    compared by content within a derivation and have no identity, clock or
+    lifetime of their own outside it. None is a stored record, a new product
+    object or a wire format. The supplied `now` is shared by all drafts.
+
+    - **Wiring.** `derive_run_delivery` takes one `DeliveryQuery` per
+      receiving node or graph output set. A node target is its full
+      `ElementRef` without a local index. No target means the outputs of
+      this graph instance, never a draft. Ports are the receiving declarations.
+      The facade gives every incoming `EdgeEvidence` in original edge order
+      with its source port's `PortDelivery` and the recorded guard source
+      only for a guarded successful source. A flow input supplies its
+      incoming availability. Constants name the receiving port. A present
+      source keeps its variant and original reference (decision 82).
+      Without a source, failure and guard closure are distinct, mutually
+      exclusive facts. With neither, the port is still open. The
+      `DeliveryResult` associates each edge state with its edge, each
+      port state with its receiving name and at most one draft with the
+      whole node. The facade uses port facts for discovery and takes
+      drafts only with settlement known from this history. A settled
+      target yields none. Drafts never become evidence within this plan.
+    - **Positions and selection.** `choose_run_node` has two calls with
+      different evidence and results. The `ReadinessQuery` and
+      `ReadinessResult` tags must match. A `PositionQuery` supplies all
+      received inputs of one `PlanningNode` (the node and its indexed
+      enclosing path). Its `NodePositions` gives one `ReadyElement` per
+      candidate position before filtering by history. An unmapped leaf
+      or a mapped empty case has one without an index, distinguished by
+      the node's mapping. Unequal lists give no positions and one
+      `LengthMismatch` with a `MappedPortLength` per mapped port.
+      An unavailable ordinary input precludes discovery, hence also
+      length refusal. Unmapped flow wiring needs no position.
+      A `SelectionQuery` supplies discovered candidates and node results
+      across expanded instances, matched by full node address. The
+      enclosing positions identify the sibling sets and the inner choices
+      of each mapped flow. A nonempty mapped flow competes through its
+      runnable descendants. Selection compares sibling names and, within
+      a selected mapped flow, positions before inner names. Only the
+      global winner may yield a length draft (A13 rules 2 and 10).
+      `SelectionResult` holds either that draft or the next node, neither
+      when no work remains. It never holds both. A refusal candidate is
+      never an executable node. A recorded refusal settles it (decision 76).
+    - **Conclusions.** `conclude_run_node` takes the run context for
+      operation evidence (A11) and one `NodeEvidence`. Its trace preserves
+      store order. Positions absent means discovery has not supplied them.
+      Whole-node evidence remains visible even then. The `NodeResult`
+      carries the addressed node, its own function or operation element
+      states, the conclusion when known and available output sources.
+      An absent conclusion is unsettled. The facade collects inner states
+      separately, once. For a mapped flow, pass one `FlowMember` per
+      actual index in list order with the inner node results and port
+      deliveries at the named version's outputs. Unmapped wiring passes
+      individual ports through. An empty mapped flow has no inner members.
+      Its successful whole-node record supplies its lists and excludes
+      reselection. Only output declarations taken by edges enter assembly.
+      A flow output name locates a source, whose recorded port can have
+      another name. A ceiling failure withholds the entire group of lists.
+    - **Rest.** `summarize_run` receives a `SummaryQuery` with refusal
+      evidence, effective node results (each mapped group once, unmapped
+      wiring expanded), waits from all addressed elements, draft and work
+      availability, and root output port states. The facade uses the
+      `PlanSummary` status, waits and produced and missing outputs in
+      `RunPlan`. Its suppression flag removes both drafts and selected work
+      on owner refusal. Decisions 33 and 43 keep the existing provider
+      tables authoritative and ended runs free of waits.
+
+    Carry to State 7 the call order and reporting order of State 4.
+    In particular replace the older unconditional length draft in the
+    planning notes. With a ready sibling a and mismatched z, a goes first.
+    With a closed ordinary input, z receives only the propagation draft.
+    An unreachable read records an attempt and leaves the element waiting.
+    Exercise those cases and the empty-flow replay before release.
+
 ## Texts of earlier states changed by State 6
 
 - States 1 and 3 (2026-12-12, decision 82): the row model
