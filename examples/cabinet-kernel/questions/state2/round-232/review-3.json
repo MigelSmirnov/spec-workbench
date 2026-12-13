@@ -1,0 +1,95 @@
+{
+ "open_points": [
+  {
+   "subject": "A14 rule 2 resend persistence",
+   "kind": "vague_required_guarantee",
+   "text": "Each resend records its outcome before the next send (A11).",
+   "question": "What exactly constitutes the recorded outcome, which run, waiting-point, NodeExecution and EffectAttempt changes must already be durable before the next service request, and what happens to the remaining resends if recording fails?",
+   "options": [
+    "The complete durable result of the resend, including all resulting records and run or waiting-point changes, is committed before the next send; a store failure prevents every later send.",
+    "Only the resend's NodeExecution or EffectAttempt is stored before the next send; derived run and waiting-point changes may be stored after all resends.",
+    "Receiving the service response counts as recording the outcome, so later sends may occur before any durable store change."
+   ],
+   "default_guess": "Require the complete durable result of one resend to commit before issuing the next send, and issue no later send after a store failure.",
+   "witness": {
+    "initial": "A run has two elements waiting on service_unreachable, ordered first and second by A14 rule 2.",
+    "events": [
+     "The owner resumes the run.",
+     "The service answers the first resend successfully.",
+     "The store call for some part of the first resend's resulting state fails."
+    ],
+    "outcomes": [
+     "The kernel sends nothing for the second element because the first outcome was not completely recorded.",
+     "The kernel sends the second request because a response, an EffectAttempt, or a NodeExecution was treated as enough to satisfy 'records its outcome'."
+    ],
+    "observer": "The service observes whether the second request was sent, and after restart the owner observes which part of the first outcome was durable."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 rule 2 trace-page ordering",
+   "kind": "undefined_result_scope",
+   "text": "Trace pages show the resulting store order newest first.",
+   "question": "Which records are members of a 'trace page', and how is their total display order determined when one resend changes more than one trace-related record in one store change?",
+   "options": [
+    "Trace pages contain only NodeExecution records, ordered by the store changes that wrote them, newest first.",
+    "Trace pages contain NodeExecutions, EffectAttempts, approvals and other run records, all interleaved by one specified record order.",
+    "Each record kind is ordered newest first independently, with kinds grouped in a specified order."
+   ],
+   "default_guess": "Treat a trace page as a page of NodeExecution records and order those records by their unique store order newest first.",
+   "witness": {
+    "initial": "A resumed draft-write element produces an EffectAttempt change and a NodeExecution while another element is resent afterward.",
+    "events": [
+     "The two resends finish and their durable records are written.",
+     "The owner requests the first trace page."
+    ],
+    "outcomes": [
+     "The page contains only the two NodeExecutions, with the later resend first.",
+     "The page also contains EffectAttempt entries, whose placement relative to the NodeExecutions depends on an unstated within-change order."
+    ],
+    "observer": "The owner reading the trace page sees different entries and ordering."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 rule 2 reported draft ordering",
+   "kind": "undefined_term_and_order",
+   "text": "Reported waits and batches of drafts retain node path then element index order (A15).",
+   "question": "What is a 'batch of drafts', which operation or response reports one, and for nested mapped nodes is its required key the complete node path followed by the complete element-index vector or some other grouping?",
+   "options": [
+    "Every response containing multiple draft-write results is one batch globally sorted by complete node path and then the full outermost-first element-index vector.",
+    "Drafts remain grouped by mapped position or operation, with only each group sorted by node path and element index.",
+    "The phrase applies only to a particular existing draft-list result, which must be named explicitly along with its ordering key."
+   ],
+   "default_guess": "Define the affected result explicitly and sort all of its entries globally by complete node path, then by the full outermost-first element-index vector.",
+   "witness": {
+    "initial": "Two sibling draft-write nodes a and b each have draft results at mapped positions 0 and 1.",
+    "events": [
+     "One request causes all four drafts to be reported."
+    ],
+    "outcomes": [
+     "Path-first reporting yields a/0, a/1, b/0, b/1.",
+     "Position-grouped reporting yields a/0, b/0, a/1, b/1."
+    ],
+    "observer": "The owner or agent receiving the draft batch sees the different order."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 formal invariants and Required tests",
+   "kind": "missing_invariant_test_coverage",
+   "text": "Each resend records its outcome before the next send (A11). Trace pages show the resulting store order newest first. Reported waits and batches of drafts retain node path then element index order (A15).",
+   "question": "Which formal invariants state these three new guarantees, and which Required tests demonstrate outcome-before-next-send, newest-first trace pages, and path-then-index ordering of reported waits and draft batches?",
+   "options": [
+    "Add separate formal invariants and witness-backed Required tests for all three guarantees.",
+    "Add one compound ordering invariant and one test that independently observes all three guarantees.",
+    "Remove any clause that is explanatory rather than required; retain and test every clause intended as a product guarantee."
+   ],
+   "default_guess": "Add separate invariants and witness-backed tests so a failure identifies the particular ordering guarantee that was broken.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A14 rule 2 resend persistence\",\"kind\":\"vague_required_guarantee\",\"text\":\"Each resend records its outcome before the next send (A11).\",\"question\":\"What exactly constitutes the recorded outcome, which run, waiting-point, NodeExecution and EffectAttempt changes must already be durable before the next service request, and what happens to the remaining resends if recording fails?\",\"options\":[\"The complete durable result of the resend, including all resulting records and run or waiting-point changes, is committed before the next send; a store failure prevents every later send.\",\"Only the resend's NodeExecution or EffectAttempt is stored before the next send; derived run and waiting-point changes may be stored after all resends.\",\"Receiving the service response counts as recording the outcome, so later sends may occur before any durable store change.\"],\"default_guess\":\"Require the complete durable result of one resend to commit before issuing the next send, and issue no later send after a store failure.\",\"witness\":{\"initial\":\"A run has two elements waiting on service_unreachable, ordered first and second by A14 rule 2.\",\"events\":[\"The owner resumes the run.\",\"The service answers the first resend successfully.\",\"The store call for some part of the first resend's resulting state fails.\"],\"outcomes\":[\"The kernel sends nothing for the second element because the first outcome was not completely recorded.\",\"The kernel sends the second request because a response, an EffectAttempt, or a NodeExecution was treated as enough to satisfy 'records its outcome'.\"],\"observer\":\"The service observes whether the second request was sent, and after restart the owner observes which part of the first outcome was durable.\"}},{\"subject\":\"A14 rule 2 trace-page ordering\",\"kind\":\"undefined_result_scope\",\"text\":\"Trace pages show the resulting store order newest first.\",\"question\":\"Which records are members of a 'trace page', and how is their total display order determined when one resend changes more than one trace-related record in one store change?\",\"options\":[\"Trace pages contain only NodeExecution records, ordered by the store changes that wrote them, newest first.\",\"Trace pages contain NodeExecutions, EffectAttempts, approvals and other run records, all interleaved by one specified record order.\",\"Each record kind is ordered newest first independently, with kinds grouped in a specified order.\"],\"default_guess\":\"Treat a trace page as a page of NodeExecution records and order those records by their unique store order newest first.\",\"witness\":{\"initial\":\"A resumed draft-write element produces an EffectAttempt change and a NodeExecution while another element is resent afterward.\",\"events\":[\"The two resends finish and their durable records are written.\",\"The owner requests the first trace page.\"],\"outcomes\":[\"The page contains only the two NodeExecutions, with the later resend first.\",\"The page also contains EffectAttempt entries, whose placement relative to the NodeExecutions depends on an unstated within-change order.\"],\"observer\":\"The owner reading the trace page sees different entries and ordering.\"}},{\"subject\":\"A14 rule 2 reported draft ordering\",\"kind\":\"undefined_term_and_order\",\"text\":\"Reported waits and batches of drafts retain node path then element index order (A15).\",\"question\":\"What is a 'batch of drafts', which operation or response reports one, and for nested mapped nodes is its required key the complete node path followed by the complete element-index vector or some other grouping?\",\"options\":[\"Every response containing multiple draft-write results is one batch globally sorted by complete node path and then the full outermost-first element-index vector.\",\"Drafts remain grouped by mapped position or operation, with only each group sorted by node path and element index.\",\"The phrase applies only to a particular existing draft-list result, which must be named explicitly along with its ordering key.\"],\"default_guess\":\"Define the affected result explicitly and sort all of its entries globally by complete node path, then by the full outermost-first element-index vector.\",\"witness\":{\"initial\":\"Two sibling draft-write nodes a and b each have draft results at mapped positions 0 and 1.\",\"events\":[\"One request causes all four drafts to be reported.\"],\"outcomes\":[\"Path-first reporting yields a/0, a/1, b/0, b/1.\",\"Position-grouped reporting yields a/0, b/0, a/1, b/1.\"],\"observer\":\"The owner or agent receiving the draft batch sees the different order.\"}},{\"subject\":\"A14 formal invariants and Required tests\",\"kind\":\"missing_invariant_test_coverage\",\"text\":\"Each resend records its outcome before the next send (A11). Trace pages show the resulting store order newest first. Reported waits and batches of drafts retain node path then element index order (A15).\",\"question\":\"Which formal invariants state these three new guarantees, and which Required tests demonstrate outcome-before-next-send, newest-first trace pages, and path-then-index ordering of reported waits and draft batches?\",\"options\":[\"Add separate formal invariants and witness-backed Required tests for all three guarantees.\",\"Add one compound ordering invariant and one test that independently observes all three guarantees.\",\"Remove any clause that is explanatory rather than required; retain and test every clause intended as a product guarantee.\"],\"default_guess\":\"Add separate invariants and witness-backed tests so a failure identifies the particular ordering guarantee that was broken.\"}]}",
+ "set_aside": []
+}

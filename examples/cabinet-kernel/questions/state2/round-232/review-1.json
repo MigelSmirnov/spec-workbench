@@ -1,0 +1,155 @@
+{
+ "open_points": [
+  {
+   "subject": "A14 rule 2 resend outcome",
+   "kind": "missing_definition",
+   "text": "Each resend records its outcome before the next send (A11).",
+   "question": "Which durable records and transitions constitute a resend's “outcome,” especially because A11 is not included in the supplied dependencies, and what must be stored before the next service request may be sent?",
+   "options": [
+    "The resulting NodeExecution alone must be stored before the next send.",
+    "Every applicable EffectAttempt transition and the resulting NodeExecution must be stored before the next send.",
+    "Only the EffectAttempt outcome must be stored; the NodeExecution may be written later."
+   ],
+   "default_guess": "Store every EffectAttempt transition and the resulting NodeExecution required to describe the resend before issuing the next service request.",
+   "witness": {
+    "initial": "A run has two elements waiting on service_unreachable.",
+    "events": [
+     "The owner resumes the run.",
+     "The first resend returns a definite service result.",
+     "Before the second resend, the owner or recovery reads the stored records."
+    ],
+    "outcomes": [
+     "The first resend already has a complete EffectAttempt and NodeExecution history.",
+     "Only one of those records is present, with the other written after the second send."
+    ],
+    "observer": "The owner reading the trace and the kernel recovering after a stop between the sends."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 rule 2 trace pages",
+   "kind": "ambiguous_result_scope",
+   "text": "Trace pages show the resulting store order newest first.",
+   "question": "What records are included in “trace pages,” and is newest-first ordering per run, per record kind, or across every trace-related record returned by the page?",
+   "options": [
+    "Pages contain only NodeExecution records for one run, ordered by their store order.",
+    "Pages merge NodeExecutions, EffectAttempts, approvals and other run records into one store-ordered sequence.",
+    "Each record kind is paged separately, newest first within that kind."
+   ],
+   "default_guess": "Treat a trace page as the run's NodeExecution page and order those records by store order, newest first.",
+   "witness": {
+    "initial": "One resend writes an EffectAttempt transition and a NodeExecution, while the run also has an approval record.",
+    "events": [
+     "The owner requests the first trace page after the resend."
+    ],
+    "outcomes": [
+     "The page contains only the newest NodeExecution.",
+     "The page interleaves the EffectAttempt, NodeExecution and approval according to store order."
+    ],
+    "observer": "The owner or repair agent reading the trace page."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 trace pagination consistency",
+   "kind": "missing_required_guarantee",
+   "text": "Trace pages show the resulting store order newest first.",
+   "question": "When new records are added between page requests, must traversal represent a fixed snapshot, omit newer records from the continuing traversal, or reflect the live trace even if that can shift page boundaries?",
+   "options": [
+    "Freeze a snapshot for the whole traversal.",
+    "Use a store-position boundary so continuation returns only records older than the last item already seen.",
+    "Page the live ordered result, allowing insertions to shift later pages."
+   ],
+   "default_guess": "Use a store-position boundary and exclude records newer than the first page from that traversal, preventing duplicates while allowing a later traversal to see them.",
+   "witness": {
+    "initial": "A run has three trace records and the page size is two.",
+    "events": [
+     "The owner reads the first page.",
+     "A resume adds a newer record.",
+     "The owner requests the continuation page."
+    ],
+    "outcomes": [
+     "The continuation contains only the previously unseen older record.",
+     "The newly inserted record shifts the live pages, causing an old record to be repeated or omitted."
+    ],
+    "observer": "The owner traversing the trace."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 rule 2 reported waits",
+   "kind": "ambiguous_result_scope",
+   "text": "Reported waits and batches of drafts retain node path then element index order (A15).",
+   "question": "Which responses or reads count as reporting waits: only the resume response, every Run representation including start, approve, resolve, resume and get_run, or also recovery and list endpoints?",
+   "options": [
+    "Every externally returned collection of WaitingPoints uses this order.",
+    "Only the response produced by resume uses this order.",
+    "Only a dedicated waiting-point listing uses this order."
+   ],
+   "default_guess": "Apply the order to every externally returned collection of WaitingPoints for a run.",
+   "witness": {
+    "initial": "A run has waiting points at two node paths and several nested mapped element indexes.",
+    "events": [
+     "The owner reads the run with get_run.",
+     "An agent resumes it and reads the returned run."
+    ],
+    "outcomes": [
+     "Both responses list the waits in the same node-path-then-index order.",
+     "Only the resume response is ordered; get_run uses persistence or derivation order."
+    ],
+    "observer": "The owner or agent comparing the two run representations."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A14 rule 2 batches of drafts",
+   "kind": "undefined_subject",
+   "text": "Reported waits and batches of drafts retain node path then element index order (A15).",
+   "question": "What is a “batch of drafts,” which records or response field form such a batch, and at what operation is its ordering observable?",
+   "options": [
+    "It is a collection of draft-write results returned by run inspection.",
+    "It is a collection of approval previews or requests for draft-write elements.",
+    "It is a service-facing batch of draft-write requests.",
+    "There is no batch object; the phrase should be replaced with the actual model or response it means."
+   ],
+   "default_guess": "Replace the phrase with the exact modeled response collection; no supplied model defines a draft batch.",
+   "witness": {
+    "initial": "Two mapped draft-write elements at different node paths both produce drafts during one request.",
+    "events": [
+     "The request returns and the owner inspects every result and approval-related collection."
+    ],
+    "outcomes": [
+     "A defined draft-result collection is ordered by node path and element index.",
+     "No such collection exists, or an approval/request collection is ordered instead."
+    ],
+    "observer": "The owner consuming the request result."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "trace-page continuation contract",
+   "kind": "later_layer_choice",
+   "text": "Trace pages show the resulting store order newest first.",
+   "question": "How does the trace-page contract represent continuation while preserving newest-first store order?",
+   "decision_owner": "state6",
+   "options": [
+    "An opaque cursor containing the last returned store position.",
+    "An explicit before_store_position parameter.",
+    "An offset-based page number.",
+    "A snapshot identifier plus an opaque cursor."
+   ],
+   "consequences": [
+    "An opaque cursor hides storage representation and can provide stable keyset pagination.",
+    "An explicit position is transparent but exposes the ordering representation in the public contract.",
+    "Offsets are simple but can duplicate or omit records when the trace grows.",
+    "A snapshot identifier gives fixed traversal semantics but requires snapshot lifecycle behavior."
+   ],
+   "requirement": "Trace pages show the resulting store order newest first.",
+   "default_guess": "Use an opaque cursor based on the last returned store position.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A14 rule 2 resend outcome\",\"kind\":\"missing_definition\",\"text\":\"Each resend records its outcome before the next send (A11).\",\"question\":\"Which durable records and transitions constitute a resend's “outcome,” especially because A11 is not included in the supplied dependencies, and what must be stored before the next service request may be sent?\",\"options\":[\"The resulting NodeExecution alone must be stored before the next send.\",\"Every applicable EffectAttempt transition and the resulting NodeExecution must be stored before the next send.\",\"Only the EffectAttempt outcome must be stored; the NodeExecution may be written later.\"],\"default_guess\":\"Store every EffectAttempt transition and the resulting NodeExecution required to describe the resend before issuing the next service request.\",\"witness\":{\"initial\":\"A run has two elements waiting on service_unreachable.\",\"events\":[\"The owner resumes the run.\",\"The first resend returns a definite service result.\",\"Before the second resend, the owner or recovery reads the stored records.\"],\"outcomes\":[\"The first resend already has a complete EffectAttempt and NodeExecution history.\",\"Only one of those records is present, with the other written after the second send.\"],\"observer\":\"The owner reading the trace and the kernel recovering after a stop between the sends.\"}},{\"subject\":\"A14 rule 2 trace pages\",\"kind\":\"ambiguous_result_scope\",\"text\":\"Trace pages show the resulting store order newest first.\",\"question\":\"What records are included in “trace pages,” and is newest-first ordering per run, per record kind, or across every trace-related record returned by the page?\",\"options\":[\"Pages contain only NodeExecution records for one run, ordered by their store order.\",\"Pages merge NodeExecutions, EffectAttempts, approvals and other run records into one store-ordered sequence.\",\"Each record kind is paged separately, newest first within that kind.\"],\"default_guess\":\"Treat a trace page as the run's NodeExecution page and order those records by store order, newest first.\",\"witness\":{\"initial\":\"One resend writes an EffectAttempt transition and a NodeExecution, while the run also has an approval record.\",\"events\":[\"The owner requests the first trace page after the resend.\"],\"outcomes\":[\"The page contains only the newest NodeExecution.\",\"The page interleaves the EffectAttempt, NodeExecution and approval according to store order.\"],\"observer\":\"The owner or repair agent reading the trace page.\"}},{\"subject\":\"A14 trace pagination consistency\",\"kind\":\"missing_required_guarantee\",\"text\":\"Trace pages show the resulting store order newest first.\",\"question\":\"When new records are added between page requests, must traversal represent a fixed snapshot, omit newer records from the continuing traversal, or reflect the live trace even if that can shift page boundaries?\",\"options\":[\"Freeze a snapshot for the whole traversal.\",\"Use a store-position boundary so continuation returns only records older than the last item already seen.\",\"Page the live ordered result, allowing insertions to shift later pages.\"],\"default_guess\":\"Use a store-position boundary and exclude records newer than the first page from that traversal, preventing duplicates while allowing a later traversal to see them.\",\"witness\":{\"initial\":\"A run has three trace records and the page size is two.\",\"events\":[\"The owner reads the first page.\",\"A resume adds a newer record.\",\"The owner requests the continuation page.\"],\"outcomes\":[\"The continuation contains only the previously unseen older record.\",\"The newly inserted record shifts the live pages, causing an old record to be repeated or omitted.\"],\"observer\":\"The owner traversing the trace.\"}},{\"subject\":\"A14 rule 2 reported waits\",\"kind\":\"ambiguous_result_scope\",\"text\":\"Reported waits and batches of drafts retain node path then element index order (A15).\",\"question\":\"Which responses or reads count as reporting waits: only the resume response, every Run representation including start, approve, resolve, resume and get_run, or also recovery and list endpoints?\",\"options\":[\"Every externally returned collection of WaitingPoints uses this order.\",\"Only the response produced by resume uses this order.\",\"Only a dedicated waiting-point listing uses this order.\"],\"default_guess\":\"Apply the order to every externally returned collection of WaitingPoints for a run.\",\"witness\":{\"initial\":\"A run has waiting points at two node paths and several nested mapped element indexes.\",\"events\":[\"The owner reads the run with get_run.\",\"An agent resumes it and reads the returned run.\"],\"outcomes\":[\"Both responses list the waits in the same node-path-then-index order.\",\"Only the resume response is ordered; get_run uses persistence or derivation order.\"],\"observer\":\"The owner or agent comparing the two run representations.\"}},{\"subject\":\"A14 rule 2 batches of drafts\",\"kind\":\"undefined_subject\",\"text\":\"Reported waits and batches of drafts retain node path then element index order (A15).\",\"question\":\"What is a “batch of drafts,” which records or response field form such a batch, and at what operation is its ordering observable?\",\"options\":[\"It is a collection of draft-write results returned by run inspection.\",\"It is a collection of approval previews or requests for draft-write elements.\",\"It is a service-facing batch of draft-write requests.\",\"There is no batch object; the phrase should be replaced with the actual model or response it means.\"],\"default_guess\":\"Replace the phrase with the exact modeled response collection; no supplied model defines a draft batch.\",\"witness\":{\"initial\":\"Two mapped draft-write elements at different node paths both produce drafts during one request.\",\"events\":[\"The request returns and the owner inspects every result and approval-related collection.\"],\"outcomes\":[\"A defined draft-result collection is ordered by node path and element index.\",\"No such collection exists, or an approval/request collection is ordered instead.\"],\"observer\":\"The owner consuming the request result.\"}},{\"subject\":\"trace-page continuation contract\",\"kind\":\"later_layer_choice\",\"text\":\"Trace pages show the resulting store order newest first.\",\"question\":\"How does the trace-page contract represent continuation while preserving newest-first store order?\",\"decision_owner\":\"state6\",\"options\":[\"An opaque cursor containing the last returned store position.\",\"An explicit before_store_position parameter.\",\"An offset-based page number.\",\"A snapshot identifier plus an opaque cursor.\"],\"consequences\":[\"An opaque cursor hides storage representation and can provide stable keyset pagination.\",\"An explicit position is transparent but exposes the ordering representation in the public contract.\",\"Offsets are simple but can duplicate or omit records when the trace grows.\",\"A snapshot identifier gives fixed traversal semantics but requires snapshot lifecycle behavior.\"],\"requirement\":\"Trace pages show the resulting store order newest first.\",\"default_guess\":\"Use an opaque cursor based on the last returned store position.\"}]}",
+ "set_aside": []
+}

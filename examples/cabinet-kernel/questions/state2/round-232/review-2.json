@@ -1,0 +1,117 @@
+{
+ "open_points": [
+  {
+   "unit": "A14",
+   "subject": "A14 rule 2 resend outcome",
+   "kind": "undefined durability boundary",
+   "text": "Each resend records its outcome before the next send",
+   "question": "Which durable facts constitute the recorded outcome that must exist before the next resend: the EffectAttempt transition, the NodeExecution, updated waiting points and run status, or all applicable facts atomically?",
+   "options": [
+    "The applicable EffectAttempt transition alone is sufficient before the next send; trace and run-derived records may follow.",
+    "The NodeExecution must also be stored before the next send.",
+    "All applicable attempt, execution, waiting-point and run-status facts must be stored as one completed change before the next send."
+   ],
+   "default_guess": "Require every durable fact needed to reconstruct the resend outcome, including its NodeExecution, to be stored before the next send.",
+   "witness": {
+    "initial": "A run has two draft-write elements waiting on service_unreachable.",
+    "events": [
+     "The owner resumes the run.",
+     "The first resend reaches the service and returns an applied result.",
+     "The kernel starts the second resend and then stops before all records of the first resend have been written.",
+     "After restart, the owner reads the trace and the run is recovered."
+    ],
+    "outcomes": [
+     "An implementation treats the applied EffectAttempt transition as the recorded outcome, sends the second request, and reconstructs or writes the first NodeExecution later.",
+     "Another implementation stores the first resend's EffectAttempt, NodeExecution and derived run facts before sending the second request."
+    ],
+    "observer": "The owner inspecting the trace after restart, and the second service receiving the next request."
+   }
+  },
+  {
+   "unit": "A14",
+   "subject": "A14 rule 2 reported waits",
+   "kind": "undefined result scope",
+   "text": "Reported waits and batches of drafts retain node path then element index order (A15).",
+   "question": "Which results are covered by “Reported waits”: only the response to resume, every run response and get_run result, process-state waiting details, or every surface that returns WaitingPoints?",
+   "options": [
+    "Only waits returned by the resume request.",
+    "Every result that directly reports a run's WaitingPoints.",
+    "Every result containing waits, including waits nested in a process-state answer."
+   ],
+   "default_guess": "Apply the ordering to every result that exposes WaitingPoints, including nested process-state results.",
+   "witness": {
+    "initial": "A nested mapped run has waits whose node-path-first order differs from its position-first resend order.",
+    "events": [
+     "An agent resumes the run.",
+     "The agent then reads the run directly and reads a process state that includes the same run's waits."
+    ],
+    "outcomes": [
+     "Only the resume and direct run result sort the waits by node path then element indexes; the process-state result uses its own order.",
+     "Every result, including process state, reports the waits in node-path-then-element-index order."
+    ],
+    "observer": "The agent comparing the two answers."
+   }
+  },
+  {
+   "unit": "A14",
+   "subject": "A14 rule 2 batches of drafts",
+   "kind": "undefined named result",
+   "text": "Reported waits and batches of drafts retain node path then element index order (A15).",
+   "question": "What exact result or collection is a “batch of drafts,” and at what boundary is node-path-then-element-index ordering required?",
+   "options": [
+    "All draft-write resend results produced by one resume form one batch.",
+    "Each operation or service request forms a separate batch.",
+    "The phrase refers to a different draft-reporting result, not resend results."
+   ],
+   "default_guess": "Treat all draft-write results returned from one resume as one globally ordered batch.",
+   "witness": {
+    "initial": "A resume reaches draft-write elements under two sibling nodes and two mapped positions.",
+    "events": [
+     "The kernel resends them in A14's position-first resend order.",
+     "The resume returns draft-related results to its caller."
+    ],
+    "outcomes": [
+     "The response contains one globally node-path-first batch.",
+     "The response contains separate per-node or per-service batches whose concatenation has a different order."
+    ],
+    "observer": "The caller consuming the resume result."
+   }
+  },
+  {
+   "unit": "A14",
+   "subject": "trace page continuation while new records arrive",
+   "kind": "later-layer contract choice",
+   "text": "Trace pages show the resulting store order newest first.",
+   "question": "When records are added between page requests, must continuation traverse a snapshot, continue from the last store position, or use a changing positional offset?",
+   "decision_owner": "state5",
+   "options": [
+    "Snapshot pagination.",
+    "Keyset continuation from the last returned store position.",
+    "Live offset pagination."
+   ],
+   "consequences": [
+    "A traversal is stable but requires a snapshot boundary in the result contract.",
+    "Newer records do not disturb continuation, while the traversal may intentionally exclude records inserted above its cursor.",
+    "A newly inserted record can shift offsets and cause duplicates or omissions across pages."
+   ],
+   "requirement": "Trace pages show the resulting store order newest first.",
+   "default_guess": "Use keyset continuation by store position, with each page ordered newest first.",
+   "witness": {
+    "initial": "The trace contains records at store positions 1 and 2, and the page size is one.",
+    "events": [
+     "A caller reads the first page and receives position 2.",
+     "A new record is stored at position 3.",
+     "The caller requests the continuation page."
+    ],
+    "outcomes": [
+     "A snapshot or keyset continuation returns position 1.",
+     "Live offset pagination returns position 2 again or otherwise shifts the traversal."
+    ],
+    "observer": "The trace-page caller."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A14\",\"subject\":\"A14 rule 2 resend outcome\",\"kind\":\"undefined durability boundary\",\"text\":\"Each resend records its outcome before the next send\",\"question\":\"Which durable facts constitute the recorded outcome that must exist before the next resend: the EffectAttempt transition, the NodeExecution, updated waiting points and run status, or all applicable facts atomically?\",\"options\":[\"The applicable EffectAttempt transition alone is sufficient before the next send; trace and run-derived records may follow.\",\"The NodeExecution must also be stored before the next send.\",\"All applicable attempt, execution, waiting-point and run-status facts must be stored as one completed change before the next send.\"],\"default_guess\":\"Require every durable fact needed to reconstruct the resend outcome, including its NodeExecution, to be stored before the next send.\",\"witness\":{\"initial\":\"A run has two draft-write elements waiting on service_unreachable.\",\"events\":[\"The owner resumes the run.\",\"The first resend reaches the service and returns an applied result.\",\"The kernel starts the second resend and then stops before all records of the first resend have been written.\",\"After restart, the owner reads the trace and the run is recovered.\"],\"outcomes\":[\"An implementation treats the applied EffectAttempt transition as the recorded outcome, sends the second request, and reconstructs or writes the first NodeExecution later.\",\"Another implementation stores the first resend's EffectAttempt, NodeExecution and derived run facts before sending the second request.\"],\"observer\":\"The owner inspecting the trace after restart, and the second service receiving the next request.\"}},{\"unit\":\"A14\",\"subject\":\"A14 rule 2 reported waits\",\"kind\":\"undefined result scope\",\"text\":\"Reported waits and batches of drafts retain node path then element index order (A15).\",\"question\":\"Which results are covered by “Reported waits”: only the response to resume, every run response and get_run result, process-state waiting details, or every surface that returns WaitingPoints?\",\"options\":[\"Only waits returned by the resume request.\",\"Every result that directly reports a run's WaitingPoints.\",\"Every result containing waits, including waits nested in a process-state answer.\"],\"default_guess\":\"Apply the ordering to every result that exposes WaitingPoints, including nested process-state results.\",\"witness\":{\"initial\":\"A nested mapped run has waits whose node-path-first order differs from its position-first resend order.\",\"events\":[\"An agent resumes the run.\",\"The agent then reads the run directly and reads a process state that includes the same run's waits.\"],\"outcomes\":[\"Only the resume and direct run result sort the waits by node path then element indexes; the process-state result uses its own order.\",\"Every result, including process state, reports the waits in node-path-then-element-index order.\"],\"observer\":\"The agent comparing the two answers.\"}},{\"unit\":\"A14\",\"subject\":\"A14 rule 2 batches of drafts\",\"kind\":\"undefined named result\",\"text\":\"Reported waits and batches of drafts retain node path then element index order (A15).\",\"question\":\"What exact result or collection is a “batch of drafts,” and at what boundary is node-path-then-element-index ordering required?\",\"options\":[\"All draft-write resend results produced by one resume form one batch.\",\"Each operation or service request forms a separate batch.\",\"The phrase refers to a different draft-reporting result, not resend results.\"],\"default_guess\":\"Treat all draft-write results returned from one resume as one globally ordered batch.\",\"witness\":{\"initial\":\"A resume reaches draft-write elements under two sibling nodes and two mapped positions.\",\"events\":[\"The kernel resends them in A14's position-first resend order.\",\"The resume returns draft-related results to its caller.\"],\"outcomes\":[\"The response contains one globally node-path-first batch.\",\"The response contains separate per-node or per-service batches whose concatenation has a different order.\"],\"observer\":\"The caller consuming the resume result.\"}},{\"unit\":\"A14\",\"subject\":\"trace page continuation while new records arrive\",\"kind\":\"later-layer contract choice\",\"text\":\"Trace pages show the resulting store order newest first.\",\"question\":\"When records are added between page requests, must continuation traverse a snapshot, continue from the last store position, or use a changing positional offset?\",\"decision_owner\":\"state5\",\"options\":[\"Snapshot pagination.\",\"Keyset continuation from the last returned store position.\",\"Live offset pagination.\"],\"consequences\":[\"A traversal is stable but requires a snapshot boundary in the result contract.\",\"Newer records do not disturb continuation, while the traversal may intentionally exclude records inserted above its cursor.\",\"A newly inserted record can shift offsets and cause duplicates or omissions across pages.\"],\"requirement\":\"Trace pages show the resulting store order newest first.\",\"default_guess\":\"Use keyset continuation by store position, with each page ordered newest first.\",\"witness\":{\"initial\":\"The trace contains records at store positions 1 and 2, and the page size is one.\",\"events\":[\"A caller reads the first page and receives position 2.\",\"A new record is stored at position 3.\",\"The caller requests the continuation page.\"],\"outcomes\":[\"A snapshot or keyset continuation returns position 1.\",\"Live offset pagination returns position 2 again or otherwise shifts the traversal.\"],\"observer\":\"The trace-page caller.\"}}]}",
+ "set_aside": []
+}

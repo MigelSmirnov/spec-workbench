@@ -319,7 +319,10 @@ Reuses cabinet-flow decision 18, narrowed by K-09: no timed retries, no reconcil
    nesting level. Within a mapped operation send its waiting elements in
    list order. Thus an outer position precedes the next even when the
    latter contains a waiting node with an earlier name. This order governs
-   resends only. The order of reported waits and trace entries is unchanged.
+   resends only. Each resend records its outcome before the next send
+   (A11). Trace pages show the resulting store order newest
+   first. Reported waits and batches of drafts retain node path then
+   element index order (A15).
    Each is reached again by the order of A11 rule 1, so
    its authority is checked as it stands at the resume (A10 rule 1): a `read`
    element asks none (A10 rule 6); for a `draft-write` element, the flow activation under which the run started,
