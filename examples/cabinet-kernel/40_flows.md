@@ -419,7 +419,15 @@ declared read operations, returning an analysis.
 the trace other than an operation's concluding record, and the run's answer
 (A12, A13 rule 1, A15). `module:run_graph` derives from the trace, writing
 nothing, the order of execution, guards, maps, failures, waits and the status
-(A13 rules 2, 4–8); `module:run_values` builds, writes and checks every value a
+(A13 rules 2–10). Only this facade calls the four planning modules. It passes
+the pinned instance address and facts between them. `module:run_conclusions`
+returns element and node conclusions and available outputs. `module:run_delivery`
+returns edge and port states, sources and propagation drafts.
+`module:run_readiness` returns positions, ready work with input sources or
+a length violation draft. `module:run_summary` returns the status, surviving
+waits, work suppression and output results. Only the resulting plan crosses
+back to `module:runs`. No planning call sends, writes or owns a spool.
+For delivery after selection, `module:run_values` builds, writes and checks every value a
 run derives for delivery (A13 rules 3 and 6; decision 32). `module:flows`
 answers the active version and its graph. `module:functions` answers the
 current activation and an implementation's code and bounds. `module:sandbox`
@@ -462,29 +470,105 @@ records are the trace and the rest state.
    (`capability:clock.kernel_now`), and the input values with their
    identities (`capability:canonical_values.content_identity`), their port's
    stored schema, from `capability:canonical_values.array_schema` for a `many` port (M21), and their port's
-   class. It delivers inputs and constants along their edges (A13 rule 3).
-2. **Function element.** `module:runs` reads the run's records through
-   `capability:store.read_records` and asks
-   `capability:run_graph.plan_run` where the run stands, passing the named
-   versions: `run_graph` expands each flow node in its place (A26 rules 7–8)
-   and the next node is the ready node with the smallest node path (A13 rule
-   2), with the source of each input of each element — over several
-   `map_over` ports the n-th element of each; lists of unequal length make
-   the node's one `contract_violation` record, written by `module:runs` (A13
-   rule 10). A mapped node's non-empty lists are built and
-   measured by `capability:run_values.assemble_mapped_lists` (A13 rule 6); a
-   node over an empty list is no list to build: its one NodeExecution names
-   its empty lists, and its consumers receive them from it (M21). `module:runs`
-   hands each source to `capability:run_values.deliver_input`, which writes
+   class.
+2. **Plan before acting.** For every advance, `module:runs` reads the trace
+   through `capability:store.read_records` and asks `capability:run_graph.plan_run`
+   with the run, its context, pinned version and all transitively named versions,
+   the function and operation port declarations, that trace and one
+   `capability:clock.kernel_now` reading shared by all drafts in this call.
+   The following decisions use that same history throughout the call.
+
+   - **Resolve inputs.** The facade starts with run inputs and constants.
+     For each receiving port it obtains the facts of all its sources, even
+     when a predecessor is declared later. It calls
+     `capability:run_delivery.derive_run_delivery` with those facts and the
+     incoming wiring. Only a successful source permits a guard read, from
+     that source's guard port. The result distinguishes delivered, still
+     possible and closed inputs. A failed predecessor overrides guard closure.
+     The facade passes availability through unmapped flow boundaries port by
+     port, retaining the source variant, original reference and any list
+     position when a receiving name changes (decision 82).
+   - **Find positions.** For a node that needs all its inputs together,
+     the facade asks `capability:run_readiness.choose_run_node` for positions
+     and input sources only when **every** input port has a value, including
+     ordinary ports (A13 rule 2). Until then the node cannot be selected.
+     If a predecessor failed, only upstream failure applies. Otherwise a
+     port closed by guards gives only a skip. With an input still pending
+     and neither condition, there is no draft. In all three cases lengths
+     of lists on other ports cannot cause a refusal (A13 rules 4, 5 and 10).
+     Unmapped flow wiring still resolves each port independently.
+     With all inputs present, equal positive lengths pair the same position
+     of every mapped input. All empty lists give a whole-node candidate
+     without an index and with the original list sources. Unequal lengths
+     give a candidate for refusal at selection, with no executable element.
+     This first use of readiness supplies no refusal draft.
+   - **Establish conclusions.** The facade asks
+     `capability:run_conclusions.conclude_run_node` about recorded evidence
+     for the node, including a whole-node record even when there are no
+     positions. The conclusion owner uses the latest function attempt and
+     asks `capability:effects.operation_element_conclusion` for operation
+     elements under the supplied context (A11 rule 3). A whole-node skip,
+     upstream failure or length violation settles the node. A completed
+     empty case supplies its recorded outputs and cannot be selected again.
+     No inner graph runs for empty or unequal lists.
+   - **Resolve nesting.** The facade repeats these decisions for each
+     actual position of a mapped flow, using its indexed enclosing path
+     and that position's inputs. For an unmapped flow it follows the named
+     graph once as wiring. Flow ports come from the named version. Only
+     function and operation port lookup omits enclosing indexes (decisions
+     74 and 83). The facade returns member conclusions and available flow
+     outputs to the conclusion owner. Each mapped flow element needs every
+     flow output to succeed. For successful nonempty groups the conclusion
+     owner asks `capability:run_values.assemble_mapped_lists` once for all
+     outputs taken by edges, with references in position order. A ceiling
+     failure withholds every list and fails the node without a new record.
+     These results feed downstream ports in this call. The proven acyclic
+     graph and finite positions bound the dependencies.
+   - **Propagate or select.** The facade gives the delivery owner the
+     receiving node's conclusion and port states. Only unsettled nodes
+     can receive a skip or upstream failure draft. If any such drafts
+     exist, pass them to the summary and omit selection in this plan. Drafts never count
+     as recorded evidence in this call.
+     Otherwise the facade gives the readiness owner the candidates,
+     conclusions and inner choices. Exclude settled nodes and concluded
+     or waiting elements. Compare eligible siblings by node path, including
+     an unequal-length candidate at its own path (A13 rules 2 and 10).
+     Inside a selected mapped flow take the first position with work
+     before comparing inner paths there (A26 rule 8). Waiting or failed
+     positions cannot block a later one. Apply this order also to a
+     selection that would refuse a node. Only the overall winner can
+     produce a selection result. If it has unequal lists the readiness
+     owner returns one whole-node `contract_violation` draft with canonical
+     port lengths and no next node. Otherwise it returns the next node
+     with its eligible elements in list order and sources in port-name
+     order. Thus a ready sibling a precedes a length refusal at z. Once
+     recorded, the refusal settles z on every later plan (decision 76).
+   - **Summarize.** The facade calls `capability:run_summary.summarize_run`
+     with refusal evidence, conclusions, waits, draft and work availability
+     and output port states. Owner refusal suppresses drafts and work.
+     Otherwise any draft or ready work keeps the run running. At rest waiting reasons decide
+     before node conclusions. An ended run keeps no waits (decision 43).
+     Return produced outputs and a reason for each missing one. The facade
+     returns the plan with root edges in declared order, outputs by name,
+     and element states, drafts and waits by node path then indexes.
+     Reporting order does not select work.
+
+   **Act on the plan.** If drafts exist, go directly to step 4. With neither
+   drafts nor work go to step 5. Otherwise `module:runs` takes the selected
+   elements in order. For each it hands each source to
+   `capability:run_values.deliver_input`, which writes
    what is not yet written — a list element, a mapped node's list — and then
    checks it against the target port with
    `capability:canonical_values.fit_port_value` — a list on a `map_over` port
-   as a list, each element against that port; a misfit concludes the
-   receiving element `contract_violation` (A13 rule 3). A mapped node over an
+   as a list, each element against that port. On a misfit `module:runs`
+   records `contract_violation` without invoking the target and continues
+   with the next selected element (A13 rule 3). With fitting inputs a mapped node over an
    empty list executes nothing: the empty list fits as a list, the node's
    other inputs are delivered and checked as always, and its outputs come
    from `capability:run_values.empty_list_outputs` (A13 rule 6). `module:runs`
-   reads the pinned implementation's code
+   writes the sole record for the empty case, including a mapped flow,
+   and goes to step 4. A remaining read operation goes to step 3. For a remaining
+   function element `module:runs` reads the pinned implementation's code
    and bounds through `capability:functions.read_implementation`, the inputs'
    bytes through `capability:store.read_value_bytes`, and calls
    `capability:sandbox.execute_function`, which sets its wall deadline from a
@@ -519,23 +603,23 @@ records are the trace and the rest state.
    as a whole before it is parsed with `capability:canonical_values.json_depth`,
    is deeper than `json_depth_max` is `contract_violation` (A20 rule 1). `module:effects` writes the concluding NodeExecution
    and the output values, class from the binding, a returned file going to the
-   run's spool. `module:runs` reads the
-   element's conclusion through
-   `capability:effects.operation_element_conclusion`.
-4. **Propagate.** In its next store call `module:runs` writes the skips and
-   upstream failures `capability:run_graph.plan_run` derived as drafts (A13
-   rules 4, 5), in (node path, element indexes) order (A15 rule 1), a guard read
-   from the `guard_port` of the edge's own source node (M15), then the run's
-   status and waiting points. Steps 2–4 repeat until nothing can execute; the
-   produced flow outputs are written by
-   `capability:run_values.record_flow_output`.
-5. **Rest or end.** When nothing executes and nothing waits, the run ends
+   run's spool.
+4. **Propagate.** When the plan returned drafts, `module:runs` writes all
+   of them in one store change in node path then index order (A15 rule 1),
+   without executing any candidate from that plan. Otherwise each selected
+   element has its own change as above. After the draft batch or the last
+   selected element, return to step 2 with the new trace. A derived failure
+   can propagate another step only after its record is present.
+5. **Rest or end.** `module:runs` asks
+   `capability:run_values.record_flow_output` to record each produced output
+   and writes the final status, waits and output references. When nothing executes and nothing waits, the run ends
    `succeeded` or `failed` (A13 rule 7) and the spool of a `succeeded` run is
    emptied (A14 rule 4). An element `service_unreachable` waits and the run
    rests `pending` after every other ready node has run (A13 rule 8;
    continued by `flow:wait_resume_resolve_cancel`). `capability:runs.read_run`
-   computes the answer from the trace: status, outputs produced, and once
-   ended the reason per missing output — `skipped_by_guard` or `not_produced`.
+   returns the recorded status and produced outputs. Once ended it obtains
+   missing-output reasons from the same read-only plan in step 2 without
+   acting on it, including after cancellation (decision 30).
    `module:surface` returns it, masked under A07 for an agent.
 
 ### Outcomes
@@ -557,7 +641,7 @@ records are the trace and the rest state.
   recorded by `module:runs`; `value_too_large`: produced and recorded by
   `module:runs`; a mapped list over `stored_value_bytes_max` or nested deeper
   than `json_depth_max`: measured by
-  `module:run_values`, its node failed by `module:run_graph` with no record.
+  `module:run_values`, its node failed by `module:run_conclusions` with no record.
 - Pre-send failures: `binding_stale` by `module:bindings`, instance, credential
   and input placement by `module:service_invoker`; both concluded
   `operation_failed` by `module:effects`. Send outcomes `operation_refused`,
@@ -621,7 +705,10 @@ call; the run's status and WaitingPoints M20 written by `module:runs`.
 ### Steps
 
 1. **Start and reach.** `capability:runs.start_run` starts the run as in
-   `flow:run_read_only_flow`; function nodes and `read` nodes execute as
+   `flow:run_read_only_flow`. On each advance, including after the owner's
+   decision, `module:runs` asks `module:run_graph` through
+   `capability:run_graph.plan_run` as in step 2 of that flow. A refusal
+   suppresses further work and drafts. Function nodes and `read` nodes execute as
    there. At an operation element above `read`, `module:runs` calls
    `capability:effects.reach_operation_element`. Pre-send checks come first:
    `capability:bindings.check_binding_current`, then
@@ -763,21 +850,24 @@ has not ended, and the element; EffectAttempt M26 is changed by
    outputs produced so far.
 2. **Resume.** `capability:runs.resume_run` refuses a run with no element
    waiting on `service_unreachable`. Otherwise it reaches every such element
-   again in (`node_id`, `map_index`) order through
+   again in node path then element index order (A14 rule 2) through
    `capability:effects.reach_operation_element`, authority checked as it
    stands at the resume (A14 rule 2): none for a `read` element (A10 rule 6);
    for a `draft-write` element that is not
    a resend after `not_applied`, the flow activation under which the run
    started; otherwise the unused approval first, then a grant still active;
    an element whose grant was revoked waits for approval instead.
-   Only after all resends does the run advance (A13). Elements waiting on
+   Only after all resends does `module:runs` advance the run through
+   `module:run_graph` by `capability:run_graph.plan_run`, as in
+   `flow:run_read_only_flow` step 2 (A13). Elements waiting on
    approval or an unknown outcome are not touched.
 3. **Resolve.** The owner's resolution enters through
    `capability:runs.continue_after_resolution`: `module:runs` refuses if the
    run has ended; `capability:effects.resolve_unknown_outcome` refuses an
    attempt that is not `unknown`, else sets it `applied` or `not_applied` with
    `resolved_by` — the only record of the resolution; no NodeExecution is
-   written (A11 rule 3). `module:runs` reads the element's conclusion: applied
+   written (A11 rule 3). `module:runs` asks for the same plan with the
+   resolution now visible to the operation conclusion owner: applied
    without output ports — succeeded; applied with output ports — failed,
    `applied_outputs_unknown`; not applied — waits `owner_approval` for a fresh
    approval, even under a grant, and the resend is the next attempt
@@ -989,8 +1079,11 @@ EffectAttempt M26 and the concluding NodeExecution M23 written by
 7. `capability:runs.recover_running_runs`: first names to
    `capability:store.remove_run_spool` every ended run that does not keep its
    spool (A14 rule 4, A18 rule 4); then derives every run that has not ended — `running`, `awaiting_approval`
-   or `pending` — from its records, oldest first, each operation element by
-   `capability:effects.operation_element_conclusion` (decision 32): a wait that
+   or `pending` — from its records, oldest first. For each, `module:runs`
+   asks `module:run_graph` through `capability:run_graph.plan_run` as in
+   `flow:run_read_only_flow` step 2. Within that plan `module:run_conclusions`
+   asks `capability:effects.operation_element_conclusion` (decision 32).
+   No execution occurs during this derivation. A wait that
    still holds stands with its present reason — an approved element whose
    `in_flight` attempt step 6 turned `unknown` now waits `outcome_unknown`
    (A11 rule 4); an element whose approval the owner approved — a refused one wrote a
