@@ -1,0 +1,108 @@
+{
+ "open_points": [
+  {
+   "unit": "40_flows.md:`flow:run_read_only_flow`",
+   "subject": "ordering of delivery and conclusion planning",
+   "kind": "unsequenced dependency",
+   "text": "“With the facts of a receiving node it passes that node's conclusion from its whole-node records” appears under “Resolve inputs”, while only later, under “Establish conclusions”, “The facade asks `capability:run_conclusions.conclude_run_node` about recorded evidence for the node”",
+   "question": "How does the facade obtain the receiving node's whole-node conclusion before its delivery call: call the conclusion capability first, reorder the phases, or initially pass an absent conclusion and repeat delivery?",
+   "options": [
+    "Precompute a whole-node-only conclusion before deriving delivery, then compute the full conclusion after positions are known.",
+    "Move the conclusion call before delivery and let it be refined after positions are found.",
+    "Pass an absent conclusion on the first delivery pass and repeat delivery after conclusion establishment."
+   ],
+   "default_guess": "Precompute the whole-node-only conclusion through `capability:run_conclusions.conclude_run_node` before the delivery call.",
+   "witness": {
+    "initial": "A run already has a whole-node `skipped_by_guard` record for node `x`; on the next plan, `x`'s input edges are still closed.",
+    "events": [
+     "`module:runs` asks `capability:run_graph.plan_run` to replan.",
+     "`module:run_graph` reaches “Resolve inputs” for `x`, before the stated “Establish conclusions” step."
+    ],
+    "outcomes": [
+     "The facade obtains and passes the recorded settled conclusion, so delivery emits no new draft for `x`.",
+     "The facade passes an absent conclusion, which does not settle the node, so delivery can emit another skip draft for `x`."
+    ],
+    "observer": "The run trace reader sees either one whole-node record or an additional duplicate conclusion record."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "selection call when propagation drafts exist",
+   "kind": "contradictory call obligation",
+   "text": "The flow says “If any such drafts exist, pass them to the summary and omit selection in this plan”, while `module:run_graph` says “It passes every set of positions it obtained to selection”",
+   "question": "When one node produces a propagation draft while another node has positions, must the facade call `capability:run_readiness.choose_run_node` for selection or omit that call?",
+   "options": [
+    "Omit selection whenever any propagation draft exists.",
+    "Always call selection with every obtained position set, then let the summary suppress the selected work."
+   ],
+   "default_guess": "Omit selection whenever a propagation draft exists, following the explicit flow step.",
+   "witness": {
+    "initial": "Node `a` has a permanently closed input and needs a skip draft; independent node `b` has all inputs and runnable positions.",
+    "events": [
+     "The facade derives the draft for `a`.",
+     "The facade obtains positions for `b`.",
+     "The facade reaches “Propagate or select”."
+    ],
+    "outcomes": [
+     "No selection call is made because a draft exists.",
+     "Selection is called with `b`'s positions because every obtained position set must be passed to selection, although its result is later suppressed."
+    ],
+    "observer": "The readiness owner and a call-sequence test observe whether `choose_run_node` was invoked."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "`NODE_CONCLUSION_SETTLES` provider table",
+   "kind": "missing policy values",
+   "text": "“A node is settled only when its conclusion settles it by the provider table” and the added capability name `NODE_CONCLUSION_SETTLES` do not state the table's rows or values",
+   "question": "For every node-conclusion variant, does it settle the node or not?",
+   "options": [
+    "Every terminal successful or failed conclusion settles; absent and waiting conclusions do not.",
+    "Only the explicitly named whole-node conclusions and completed empty case settle.",
+    "Define another total mapping over the node-conclusion enumeration."
+   ],
+   "default_guess": "Use a total table in which every terminal conclusion settles and only absent or waiting conclusions do not.",
+   "witness": {
+    "initial": "A completed nonempty flow node has a terminal conclusion and no element states of its own.",
+    "events": [
+     "A later plan passes that conclusion to delivery and readiness.",
+     "Each companion consults `NODE_CONCLUSION_SETTLES`."
+    ],
+    "outcomes": [
+     "The terminal conclusion maps to true, so the flow node is excluded from further drafts and selection.",
+     "The conclusion maps to false or has no defined row, so an implementer may continue treating the flow node as unsettled."
+    ],
+    "observer": "The run caller sees whether the completed flow node can be reconsidered or receive a later draft."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "all-empty mapped function or operation representation",
+   "kind": "candidate/state ambiguity",
+   "text": "The flow says “All empty lists give a whole-node candidate without an index”, while `run_conclusions` says “Without positions there are no element states, only whole-node records” and `run_readiness` says “At a function or operation node offer only an element whose state from the conclusion owner is not reached”",
+   "question": "Is an all-empty whole-node candidate a supplied position with a synthetic element state, or a positionless action that selection must offer without an element state?",
+   "options": [
+    "Represent it as a positionless whole-node action and add an explicit selection rule for empty function and operation nodes.",
+    "Represent it as one synthetic no-index position whose state is `not reached`.",
+    "Treat it as no eligible work until some other mechanism records the empty case."
+   ],
+   "default_guess": "Represent it as a positionless whole-node action, offered explicitly for every mapped node kind while the node is unsettled.",
+   "witness": {
+    "initial": "A mapped function node receives empty lists on all `map_over` ports and fitting values on every other input, with no whole-node record yet.",
+    "events": [
+     "Readiness returns the stated whole-node candidate without an index.",
+     "Conclusions are established with no actual element positions.",
+     "Selection applies the rule that a function node offers only an element whose state is `not reached`."
+    ],
+    "outcomes": [
+     "The candidate is a special positionless action, so it is selected and the required succeeded empty-case record and outputs are written.",
+     "There is no element state to offer, so no work is selected and the required empty-case record is never produced."
+    ],
+    "observer": "The run caller sees either a succeeded run with empty outputs or a run that cannot correctly complete the empty mapped node."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"40_flows.md:`flow:run_read_only_flow`\",\"subject\":\"ordering of delivery and conclusion planning\",\"kind\":\"unsequenced dependency\",\"text\":\"“With the facts of a receiving node it passes that node's conclusion from its whole-node records” appears under “Resolve inputs”, while only later, under “Establish conclusions”, “The facade asks `capability:run_conclusions.conclude_run_node` about recorded evidence for the node”\",\"question\":\"How does the facade obtain the receiving node's whole-node conclusion before its delivery call: call the conclusion capability first, reorder the phases, or initially pass an absent conclusion and repeat delivery?\",\"options\":[\"Precompute a whole-node-only conclusion before deriving delivery, then compute the full conclusion after positions are known.\",\"Move the conclusion call before delivery and let it be refined after positions are found.\",\"Pass an absent conclusion on the first delivery pass and repeat delivery after conclusion establishment.\"],\"default_guess\":\"Precompute the whole-node-only conclusion through `capability:run_conclusions.conclude_run_node` before the delivery call.\",\"witness\":{\"initial\":\"A run already has a whole-node `skipped_by_guard` record for node `x`; on the next plan, `x`'s input edges are still closed.\",\"events\":[\"`module:runs` asks `capability:run_graph.plan_run` to replan.\",\"`module:run_graph` reaches “Resolve inputs” for `x`, before the stated “Establish conclusions” step.\"],\"outcomes\":[\"The facade obtains and passes the recorded settled conclusion, so delivery emits no new draft for `x`.\",\"The facade passes an absent conclusion, which does not settle the node, so delivery can emit another skip draft for `x`.\"],\"observer\":\"The run trace reader sees either one whole-node record or an additional duplicate conclusion record.\"}},{\"unit\":\"context\",\"subject\":\"selection call when propagation drafts exist\",\"kind\":\"contradictory call obligation\",\"text\":\"The flow says “If any such drafts exist, pass them to the summary and omit selection in this plan”, while `module:run_graph` says “It passes every set of positions it obtained to selection”\",\"question\":\"When one node produces a propagation draft while another node has positions, must the facade call `capability:run_readiness.choose_run_node` for selection or omit that call?\",\"options\":[\"Omit selection whenever any propagation draft exists.\",\"Always call selection with every obtained position set, then let the summary suppress the selected work.\"],\"default_guess\":\"Omit selection whenever a propagation draft exists, following the explicit flow step.\",\"witness\":{\"initial\":\"Node `a` has a permanently closed input and needs a skip draft; independent node `b` has all inputs and runnable positions.\",\"events\":[\"The facade derives the draft for `a`.\",\"The facade obtains positions for `b`.\",\"The facade reaches “Propagate or select”.\"],\"outcomes\":[\"No selection call is made because a draft exists.\",\"Selection is called with `b`'s positions because every obtained position set must be passed to selection, although its result is later suppressed.\"],\"observer\":\"The readiness owner and a call-sequence test observe whether `choose_run_node` was invoked.\"}},{\"unit\":\"context\",\"subject\":\"`NODE_CONCLUSION_SETTLES` provider table\",\"kind\":\"missing policy values\",\"text\":\"“A node is settled only when its conclusion settles it by the provider table” and the added capability name `NODE_CONCLUSION_SETTLES` do not state the table's rows or values\",\"question\":\"For every node-conclusion variant, does it settle the node or not?\",\"options\":[\"Every terminal successful or failed conclusion settles; absent and waiting conclusions do not.\",\"Only the explicitly named whole-node conclusions and completed empty case settle.\",\"Define another total mapping over the node-conclusion enumeration.\"],\"default_guess\":\"Use a total table in which every terminal conclusion settles and only absent or waiting conclusions do not.\",\"witness\":{\"initial\":\"A completed nonempty flow node has a terminal conclusion and no element states of its own.\",\"events\":[\"A later plan passes that conclusion to delivery and readiness.\",\"Each companion consults `NODE_CONCLUSION_SETTLES`.\"],\"outcomes\":[\"The terminal conclusion maps to true, so the flow node is excluded from further drafts and selection.\",\"The conclusion maps to false or has no defined row, so an implementer may continue treating the flow node as unsettled.\"],\"observer\":\"The run caller sees whether the completed flow node can be reconsidered or receive a later draft.\"}},{\"unit\":\"context\",\"subject\":\"all-empty mapped function or operation representation\",\"kind\":\"candidate/state ambiguity\",\"text\":\"The flow says “All empty lists give a whole-node candidate without an index”, while `run_conclusions` says “Without positions there are no element states, only whole-node records” and `run_readiness` says “At a function or operation node offer only an element whose state from the conclusion owner is not reached”\",\"question\":\"Is an all-empty whole-node candidate a supplied position with a synthetic element state, or a positionless action that selection must offer without an element state?\",\"options\":[\"Represent it as a positionless whole-node action and add an explicit selection rule for empty function and operation nodes.\",\"Represent it as one synthetic no-index position whose state is `not reached`.\",\"Treat it as no eligible work until some other mechanism records the empty case.\"],\"default_guess\":\"Represent it as a positionless whole-node action, offered explicitly for every mapped node kind while the node is unsettled.\",\"witness\":{\"initial\":\"A mapped function node receives empty lists on all `map_over` ports and fitting values on every other input, with no whole-node record yet.\",\"events\":[\"Readiness returns the stated whole-node candidate without an index.\",\"Conclusions are established with no actual element positions.\",\"Selection applies the rule that a function node offers only an element whose state is `not reached`.\"],\"outcomes\":[\"The candidate is a special positionless action, so it is selected and the required succeeded empty-case record and outputs are written.\",\"There is no element state to offer, so no work is selected and the required empty-case record is never produced.\"],\"observer\":\"The run caller sees either a succeeded run with empty outputs or a run that cannot correctly complete the empty mapped node.\"}}]}",
+ "set_aside": []
+}
