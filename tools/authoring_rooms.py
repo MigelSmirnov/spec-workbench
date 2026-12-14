@@ -136,6 +136,7 @@ ROOMS = {
         "reconcile": Operation(_data("reconcile"), "Compare Field Projection table roles"),
         "create": Operation(_data("create"), "New table form: SYMBOL --row-model MODEL --key FIELD ...", template=True),
         "add_rows": Operation(_data("add_rows"), "Append form: SYMBOL", template=True),
+        "add_column": Operation(_data("add_column"), "New column form: SYMBOL --column FIELD --type TYPE", template=True),
         "set_constant": Operation(_data("set_constant"), "New or changed scalar constant form: SYMBOL", template=True),
         "rename_constant": Operation(_data("rename_constant"), "Rename a scalar constant form: SYMBOL", template=True),
         "remove_constant": Operation(_data("remove_constant"), "Remove a scalar constant form: SYMBOL", template=True),
