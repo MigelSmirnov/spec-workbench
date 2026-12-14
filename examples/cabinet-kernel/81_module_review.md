@@ -1565,3 +1565,14 @@ not well-formed JSON names the character position at which the parser found it m
 parse recurses past `RELEASE_CEILING_JSON_DEPTH_MAX` (decision 42), and reads that constant. State 7 round
 259 raised a mechanism in the note (repaired 89a9715d), round 260 clear. Notes only; the other modules'
 PASS stands.
+
+### Decision 87, a mapped flow position's conclusion (2026-12-14)
+
+Route B `cabinet_kernel-route-b-20261214T203351Z` stopped at the draft gate of `run_conclusions`: the
+candidate read `member.conclusion` of a `FlowMember`, which has `map_index`, `members` and `outputs` only
+(`model_attribute_unknown`). Reviewed for `run_conclusions`: each `FlowMember` is one position and concludes
+as the group, by `GROUP_CONCLUSION_RULES`, of the `conclusion` of every `NodeResult` in its `members`; a
+successful position with a named output that has no source among its `outputs` concludes with the `FAILED`
+member of `models.NodeConclusion`; the node then groups its positions' conclusions by the same table
+(decisions 76, 84). State 7 round 261 raised a conclusion named by its value (repaired 66320914), round 262
+clear. Notes only; the other modules' PASS stands.
