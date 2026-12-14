@@ -1543,3 +1543,13 @@ function or operation node concludes at its unindexed address as its single elem
 "Establish conclusions": a whole-node record counts without positions), reports the outputs of that
 element's `ElementSucceeded` on success, and has no element state without positions. State 7 round
 256 repaired (871cc36e), round 257 clear. Notes only; the other modules' PASS stands.
+
+### Fourth three-model reading, item H (2026-12-14)
+
+An unknown outcome the owner resolved as failed returns `ElementFailed` with status `outcome_unknown`,
+whose `conclusion` in `EXECUTION_STATUS_CONCLUSIONS` reads `waiting`; one model kept the node waiting.
+The owner chose a second column: `failed_conclusion`, the conclusion of an element answered
+`ElementFailed` with that status, added by the data room's `add_column` (ed7b0a98). Reviewed for
+`run_conclusions`: an `ElementFailed` of a function or an operation concludes with `failed_conclusion`;
+the function-only caveat is gone. State 7 round 258 clear. `models` and `data_provider` moved by one
+deterministic field and column; the other modules' PASS stands.
