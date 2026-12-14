@@ -1,0 +1,129 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis.md:`public_op:run_readiness.choose_run_node`",
+   "subject": "empty mapped-node whole-node action",
+   "kind": "missing_selection_rule",
+   "text": "Empty lists supply their whole sources without an index. Neither empty nor unequal lists open a nested graph.",
+   "question": "When an empty-list candidate is unsettled, must final selection return it as a ready whole-node action with no element index and with its original list sources, even though there is no element state that can be not reached?",
+   "options": [
+    "Select the unsettled empty candidate once as a whole-node action with no element index.",
+    "Treat it as ineligible because there are no elements whose state is not reached.",
+    "Return a distinct empty-case result rather than the documented ready-node result."
+   ],
+   "default_guess": "Select it once as a ready whole-node action with no element index and the original list sources.",
+   "witness": {
+    "initial": "A mapped function receives an empty list, all ordinary inputs are available, and no whole-node record exists.",
+    "events": [
+     "Position discovery returns an empty whole-node candidate.",
+     "run_graph submits all discovered candidates to final selection."
+    ],
+    "outcomes": [
+     "Selection returns the candidate; runs writes the sole succeeded empty-case record and empty outputs.",
+     "Selection returns nothing because the candidate has no element state; the required empty case is never recorded and the run rests or ends incorrectly."
+    ],
+    "observer": "The caller reading the run and its trace"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:run_delivery.derive_run_delivery`",
+   "subject": "run_delivery import of the settlement table",
+   "kind": "missing_import_surface",
+   "text": "A node is settled when the provider table of settling conclusions says so for its supplied conclusion; an absent or waiting conclusion does not settle (decision 85).",
+   "question": "Does module_internal declare `data_provider.NODE_CONCLUSION_SETTLES` as a direct runtime import of module:run_delivery?",
+   "options": [
+    "Declare `NODE_CONCLUSION_SETTLES` as a direct import of run_delivery.",
+    "Have run_graph perform the lookup and pass a settled boolean.",
+    "Leave the symbol undeclared and rely on textual import inference."
+   ],
+   "default_guess": "Declare `NODE_CONCLUSION_SETTLES` directly for run_delivery; the facade must not decide settlement.",
+   "witness": {
+    "initial": "Strict imports are enabled and run_delivery is generated from this contract.",
+    "events": [
+     "Generated run_delivery implements the required provider-table lookup.",
+     "The local specification is projected and checked."
+    ],
+    "outcomes": [
+     "With the direct module_internal entry, the table symbol is available and the module passes strict import checking.",
+     "Without the entry, strict projection omits the symbol or reports `SLICE_IMPORT_UNDECLARED`, so generation is rejected or the module cannot perform the lookup."
+    ],
+    "observer": "factory_checks"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:run_readiness.choose_run_node`",
+   "subject": "run_readiness import of the settlement table",
+   "kind": "missing_import_surface",
+   "text": "Exclude a node whose conclusion settles it by the provider table of settling conclusions; an absent or waiting conclusion does not (decision 85).",
+   "question": "Does module_internal declare `data_provider.NODE_CONCLUSION_SETTLES` as a direct runtime import of module:run_readiness?",
+   "options": [
+    "Declare `NODE_CONCLUSION_SETTLES` as a direct import of run_readiness.",
+    "Have run_graph filter settled nodes before calling run_readiness.",
+    "Leave the symbol undeclared and rely on textual import inference."
+   ],
+   "default_guess": "Declare `NODE_CONCLUSION_SETTLES` directly for run_readiness; selection alone is required to apply history.",
+   "witness": {
+    "initial": "Strict imports are enabled and run_readiness receives both settled and unsettled candidates.",
+    "events": [
+     "Generated run_readiness implements the required settlement lookup.",
+     "The local specification is projected and checked."
+    ],
+    "outcomes": [
+     "With the direct module_internal entry, run_readiness filters candidates using the provider table.",
+     "Without it, strict projection rejects or omits the symbol; moving the lookup to run_graph also breaks the stated ownership of history filtering."
+    ],
+    "observer": "factory_checks and module:run_graph"
+   }
+  },
+  {
+   "unit": "50_public_apis.md:`public_op:run_conclusions.conclude_run_node`",
+   "subject": "representation associating element states with supplied positions",
+   "kind": "later_contract_form",
+   "text": "Element states are exactly one per supplied position, not reached where nothing is recorded, and none without positions (decision 85).",
+   "question": "What exact State 6 contract form associates each returned element state with its supplied position while preserving the one-to-one guarantee?",
+   "options": [
+    "A position-ordered list whose entries carry or inherit their position.",
+    "A mapping keyed by the complete position identity.",
+    "A list of explicit position-and-state records."
+   ],
+   "default_guess": "Use explicit position-and-state records in position order so nested identities remain unambiguous.",
+   "decision_owner": "State 6",
+   "consequences": [
+    "A positional list is compact but makes ordering part of the contract and is fragile for nested positions.",
+    "A keyed mapping makes correspondence explicit but requires a canonical key representation and ordering for deterministic output.",
+    "Explicit records are verbose but preserve identity and deterministic ordering without encoding positions as map keys."
+   ],
+   "requirement": "Element states are exactly one per supplied position, not reached where nothing is recorded, and none without positions (decision 85)."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"50_public_apis.md:`public_op:run_readiness.choose_run_node`\",\"subject\":\"selection input from run_conclusions\",\"kind\":\"missing_boundary_input\",\"text\":\"For selection, the eligible candidates, their conclusions, waits and inner choices by enclosing position, the run identity and the supplied draft instant.\",\"question\":\"Must the caller supply the conclusion owner's state for every candidate position, including an explicit not-reached state, or must run_readiness derive per-position eligibility from the less specific conclusions and waits?\",\"options\":[\"The caller supplies exactly one element state per function or operation position, and run_readiness only tests whether that supplied state is not reached.\",\"The caller supplies aggregate conclusions and waits, and run_readiness reconstructs each position's state.\",\"The caller supplies only not-reached positions, despite the new requirement that selection alone apply history.\"],\"default_guess\":\"Require the caller to supply exactly one conclusion-owner element state per position and forbid run_readiness from reconstructing it.\",\"witness\":{\"initial\":\"A mapped function has positions 0 and 1; position 0 has a succeeded NodeExecution and position 1 has no recorded evidence.\",\"events\":[\"run_conclusions returns succeeded for position 0 and not reached for position 1.\",\"run_graph calls run_readiness for final selection.\"],\"outcomes\":[\"run_readiness consumes both supplied element states and offers only position 1.\",\"run_readiness receives only an aggregate conclusion or prefiltered candidates and either offers position 0 again or fails to offer position 1.\"],\"observer\":\"module:runs, through the selected elements and the resulting trace\"}},{\"unit\":\"50_public_apis.md:`public_op:run_readiness.choose_run_node`\",\"subject\":\"empty mapped-node whole-node action\",\"kind\":\"missing_selection_rule\",\"text\":\"Empty lists supply their whole sources without an index. Neither empty nor unequal lists open a nested graph.\",\"question\":\"When an empty-list candidate is unsettled, must final selection return it as a ready whole-node action with no element index and with its original list sources, even though there is no element state that can be not reached?\",\"options\":[\"Select the unsettled empty candidate once as a whole-node action with no element index.\",\"Treat it as ineligible because there are no elements whose state is not reached.\",\"Return a distinct empty-case result rather than the documented ready-node result.\"],\"default_guess\":\"Select it once as a ready whole-node action with no element index and the original list sources.\",\"witness\":{\"initial\":\"A mapped function receives an empty list, all ordinary inputs are available, and no whole-node record exists.\",\"events\":[\"Position discovery returns an empty whole-node candidate.\",\"run_graph submits all discovered candidates to final selection.\"],\"outcomes\":[\"Selection returns the candidate; runs writes the sole succeeded empty-case record and empty outputs.\",\"Selection returns nothing because the candidate has no element state; the required empty case is never recorded and the run rests or ends incorrectly.\"],\"observer\":\"The caller reading the run and its trace\"}},{\"unit\":\"50_public_apis.md:`public_op:run_delivery.derive_run_delivery`\",\"subject\":\"run_delivery import of the settlement table\",\"kind\":\"missing_import_surface\",\"text\":\"A node is settled when the provider table of settling conclusions says so for its supplied conclusion; an absent or waiting conclusion does not settle (decision 85).\",\"question\":\"Does module_internal declare `data_provider.NODE_CONCLUSION_SETTLES` as a direct runtime import of module:run_delivery?\",\"options\":[\"Declare `NODE_CONCLUSION_SETTLES` as a direct import of run_delivery.\",\"Have run_graph perform the lookup and pass a settled boolean.\",\"Leave the symbol undeclared and rely on textual import inference.\"],\"default_guess\":\"Declare `NODE_CONCLUSION_SETTLES` directly for run_delivery; the facade must not decide settlement.\",\"witness\":{\"initial\":\"Strict imports are enabled and run_delivery is generated from this contract.\",\"events\":[\"Generated run_delivery implements the required provider-table lookup.\",\"The local specification is projected and checked.\"],\"outcomes\":[\"With the direct module_internal entry, the table symbol is available and the module passes strict import checking.\",\"Without the entry, strict projection omits the symbol or reports `SLICE_IMPORT_UNDECLARED`, so generation is rejected or the module cannot perform the lookup.\"],\"observer\":\"factory_checks\"}},{\"unit\":\"50_public_apis.md:`public_op:run_readiness.choose_run_node`\",\"subject\":\"run_readiness import of the settlement table\",\"kind\":\"missing_import_surface\",\"text\":\"Exclude a node whose conclusion settles it by the provider table of settling conclusions; an absent or waiting conclusion does not (decision 85).\",\"question\":\"Does module_internal declare `data_provider.NODE_CONCLUSION_SETTLES` as a direct runtime import of module:run_readiness?\",\"options\":[\"Declare `NODE_CONCLUSION_SETTLES` as a direct import of run_readiness.\",\"Have run_graph filter settled nodes before calling run_readiness.\",\"Leave the symbol undeclared and rely on textual import inference.\"],\"default_guess\":\"Declare `NODE_CONCLUSION_SETTLES` directly for run_readiness; selection alone is required to apply history.\",\"witness\":{\"initial\":\"Strict imports are enabled and run_readiness receives both settled and unsettled candidates.\",\"events\":[\"Generated run_readiness implements the required settlement lookup.\",\"The local specification is projected and checked.\"],\"outcomes\":[\"With the direct module_internal entry, run_readiness filters candidates using the provider table.\",\"Without it, strict projection rejects or omits the symbol; moving the lookup to run_graph also breaks the stated ownership of history filtering.\"],\"observer\":\"factory_checks and module:run_graph\"}},{\"unit\":\"50_public_apis.md:`public_op:run_conclusions.conclude_run_node`\",\"subject\":\"representation associating element states with supplied positions\",\"kind\":\"later_contract_form\",\"text\":\"Element states are exactly one per supplied position, not reached where nothing is recorded, and none without positions (decision 85).\",\"question\":\"What exact State 6 contract form associates each returned element state with its supplied position while preserving the one-to-one guarantee?\",\"options\":[\"A position-ordered list whose entries carry or inherit their position.\",\"A mapping keyed by the complete position identity.\",\"A list of explicit position-and-state records.\"],\"default_guess\":\"Use explicit position-and-state records in position order so nested identities remain unambiguous.\",\"decision_owner\":\"State 6\",\"consequences\":[\"A positional list is compact but makes ordering part of the contract and is fragile for nested positions.\",\"A keyed mapping makes correspondence explicit but requires a canonical key representation and ordering for deterministic output.\",\"Explicit records are verbose but preserve identity and deterministic ordering without encoding positions as map keys.\"],\"requirement\":\"Element states are exactly one per supplied position, not reached where nothing is recorded, and none without positions (decision 85).\"}]}",
+ "set_aside": [
+  {
+   "unit": "50_public_apis.md:`public_op:run_readiness.choose_run_node`",
+   "subject": "selection input from run_conclusions",
+   "kind": "missing_boundary_input",
+   "text": "For selection, the eligible candidates, their conclusions, waits and inner choices by enclosing position, the run identity and the supplied draft instant.",
+   "question": "Must the caller supply the conclusion owner's state for every candidate position, including an explicit not-reached state, or must run_readiness derive per-position eligibility from the less specific conclusions and waits?",
+   "options": [
+    "The caller supplies exactly one element state per function or operation position, and run_readiness only tests whether that supplied state is not reached.",
+    "The caller supplies aggregate conclusions and waits, and run_readiness reconstructs each position's state.",
+    "The caller supplies only not-reached positions, despite the new requirement that selection alone apply history."
+   ],
+   "default_guess": "Require the caller to supply exactly one conclusion-owner element state per position and forbid run_readiness from reconstructing it.",
+   "witness": {
+    "initial": "A mapped function has positions 0 and 1; position 0 has a succeeded NodeExecution and position 1 has no recorded evidence.",
+    "events": [
+     "run_conclusions returns succeeded for position 0 and not reached for position 1.",
+     "run_graph calls run_readiness for final selection."
+    ],
+    "outcomes": [
+     "run_readiness consumes both supplied element states and offers only position 1.",
+     "run_readiness receives only an aggregate conclusion or prefiltered candidates and either offers position 0 again or fails to offer position 1."
+    ],
+    "observer": "module:runs, through the selected elements and the resulting trace"
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}
