@@ -1533,3 +1533,13 @@ a constant has no edge (A05 phase 6). For `run_readiness`: a `ListElementSource`
 holds a waiting status, which only sending produces (A09). State 7 rounds 253-254 repaired
 (e2a3e7db, 6331723d), round 255 clear. Notes only; contracts, models and tables are unchanged and
 the other modules' PASS stands.
+
+### Third three-model reading, item G (2026-12-14)
+
+The third reading over spec `8cd72ba5` confirmed A–E and found one open choice in `run_conclusions`:
+asked with positions absent, as `plan_run` asks for a target's conclusion, an unmapped leaf's
+unindexed record was concluded by two models and ignored by the third. Reviewed: an unmapped
+function or operation node concludes at its unindexed address as its single element would (State 4,
+"Establish conclusions": a whole-node record counts without positions), reports the outputs of that
+element's `ElementSucceeded` on success, and has no element state without positions. State 7 round
+256 repaired (871cc36e), round 257 clear. Notes only; the other modules' PASS stands.
