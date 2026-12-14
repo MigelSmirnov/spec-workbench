@@ -3053,8 +3053,10 @@ stopped at the draft gate of `canonical_values`: the candidate's
       This is the fifth stop of the class decision 78 counts.
     - *Became.* A reason of `canonical_bytes` names the condition the first
       offending item breaks and quotes no part of the text; for a text that
-      is not well-formed JSON it names the character position of the
-      `JSONDecodeError`, read from that exception caught by its own type.
+      is not well-formed JSON it names the character position at which the
+      parser found it malformed. How the code obtains the position is left
+      to the static gates (State 7 round 259: a note states behaviour, not
+      the mechanism).
       `parse_json_text` refuses exactly the texts `canonical_bytes` refuses,
       its depth check included and first, with the reason `canonical_bytes`
       gives.
