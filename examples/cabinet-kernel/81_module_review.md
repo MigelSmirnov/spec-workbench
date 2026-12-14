@@ -1504,3 +1504,18 @@ digest. The final runs review classifies argument passing as orchestration.
 The five packets pass structural review. The other refreshed hashes cover
 shared decision or flow context and note positions. Runtime acceptance
 still requires fresh Factory generation and verification.
+
+### Route B return on planning, decision 85 (2026-12-14)
+
+Route B `20261214_001347` over spec `ce52bfe8` stopped at verify; three models generated from the
+Factory's own prompts diverged on five open choices in the planning notes. Reviewed for
+`run_readiness`: exclusion reads `NODE_CONCLUSION_SETTLES` (every conclusion settles except
+`waiting`), so a waiting group keeps competing; a leaf position is offered only on
+`ElementNotReached`. For `run_conclusions`: one element state per supplied position, an operation's
+from `effects` even without a record. For `run_delivery`: the draft depends on the target's
+conclusion and the table, no longer on a flag the facade decides. For `run_graph`: the facade
+filters nothing by history and passes every set of positions to selection. `models` gains one row
+model and retypes `DeliveryQuery.settled`; `data_provider` gains one constant, both deterministic.
+State 3 round 215, 4 round 191, 5 round 229 closed; State 7 rounds 250-251 repaired (b8a08721,
+1e26b632), round 252 clear. The other modules' slices moved only through `models` and
+`data_provider`; their contracts and notes are unchanged and their PASS stands.
