@@ -3125,6 +3125,8 @@ without repair.
     - *Became.* The four notes say that every field holding no record is an
       empty tuple and that each field is given, none having a default; an
       empty answer is a `RecordSet` whose every field is an empty tuple.
+      The four notes state it with `MUST return` (State 7 round 263,
+      SPEC_STANDARD 2).
     - Decisions 20, 24, 28 (store T6) and 69 stand. No model, contract or
       outcome changes; the answer each note describes is the same value.
     - Not chosen: a default `()` on every field of both models, as
