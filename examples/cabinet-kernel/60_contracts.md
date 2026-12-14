@@ -3094,6 +3094,8 @@ stopped at the draft gate of `run_conclusions`: the candidate's
       `NodeResult` in its `members`; a successful position with a named
       output that has no source among its `outputs` concludes failed. The
       node then groups the conclusions of its positions by the same table.
+      The note names that conclusion as the `FAILED` member of
+      `models.NodeConclusion` (State 7 round 261, SPEC_STANDARD 15.3.1).
     - Decisions 76, 82, 84 and 85 stand. No rule, model, table, contract or
       outcome changes; only the note names where a position's conclusion
       comes from.
