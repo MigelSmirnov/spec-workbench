@@ -1576,3 +1576,15 @@ successful position with a named output that has no source among its `outputs` c
 member of `models.NodeConclusion`; the node then groups its positions' conclusions by the same table
 (decisions 76, 84). State 7 round 261 raised a conclusion named by its value (repaired 66320914), round 262
 clear. Notes only; the other modules' PASS stands.
+
+### Decision 88, an empty field of a record set (2026-12-15)
+
+Route B `cabinet_kernel-route-b-20261214T232339Z` stopped at the draft gate of `store`: the candidate built
+every `RecordSet` with the one field of a record type (`model_constructor_missing_required_field`, 81
+constructions). Reviewed for `store` and `surface`: `read_records`, `page_records` and `record_change` MUST
+return a `RecordSet` with each record in the field of its type and an empty tuple in every other field, each
+field given since none has a default; an empty answer is a `RecordSet` whose every field is an empty tuple;
+`handle_list_records` returns `ShownRecords` the same way. A scan of every generated draft of the Factory
+exports against its own spec finds no other model built without a required field. State 7 round 263 raised
+return notes without positive modality (repaired 05c31a90), round 264 clear. Notes only; the other modules'
+PASS stands.
