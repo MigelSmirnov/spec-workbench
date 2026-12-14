@@ -3069,6 +3069,38 @@ stopped at the draft gate of `canonical_values`: the candidate's
       home. No model carries the reason; the caller sees it only as
       bounded text (`translate_failure`), and no rule reads it.
 
+## Decision closed by the Route B stop of 2026-12-14, evening
+
+Route B run `cabinet_kernel-route-b-20261214T203351Z` over spec `cca6ca23`
+stopped at the draft gate of `run_conclusions`: the candidate's
+`conclude_run_node` read `member.conclusion` of each `FlowMember`, and
+`model_attribute_unknown` refused it, without repair. `FlowMember` has
+`map_index`, `members` and `outputs` only.
+
+87. **A position of a mapped flow concludes as the group of its members'
+    conclusions.**
+    - *Was.* The grouping note of `conclude_run_node` said "for a mapped
+      flow first group each FlowMember's effective inner results". It
+      named neither the field that holds those results nor that a position
+      has no conclusion until it is grouped. Decision 76 had made the group
+      a table and decision 84 had `plan_run` pass one `FlowMember` per
+      position "with the inner node results"; neither said in the note
+      where a position's conclusion comes from. The accepted generation of
+      export `d44a64a0` grouped `member.members` in a helper of its own;
+      the refused candidate took the conclusion for a field. This is the
+      sixth stop of the class decision 78 counts.
+    - *Became.* Each `FlowMember` is one position. It concludes as the
+      group, by `GROUP_CONCLUSION_RULES`, of the `conclusion` of every
+      `NodeResult` in its `members`; a successful position with a named
+      output that has no source among its `outputs` concludes failed. The
+      node then groups the conclusions of its positions by the same table.
+    - Decisions 76, 82, 84 and 85 stand. No rule, model, table, contract or
+      outcome changes; only the note names where a position's conclusion
+      comes from.
+    - Not chosen: a `conclusion` field on `FlowMember`. The position's
+      conclusion is derived from evidence the facade already passes;
+      storing it would let the facade and `conclude_run_node` disagree.
+
 ## Texts of earlier states changed by State 6
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
