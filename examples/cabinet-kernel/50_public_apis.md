@@ -3299,7 +3299,8 @@ edges. An absent input list is distinct from a delivered empty list.
 
 The whole-node conclusion, or that it is still unsettled, the element
 states of functions and operations with any wait reasons, and the available
-output sources. The facade retains the inner states of a flow instance. There is no
+output sources. Element states are exactly one per supplied position, not
+reached where nothing is recorded, and none without positions (decision 85). The facade retains the inner states of a flow instance. There is no
 synthetic flow element state. Return a group's output lists together or
 none of them.
 
@@ -3345,15 +3346,17 @@ Read-only.
 
 The addressed wiring and source facts, including flow inputs, constants,
 predecessor conclusions and available output sources. For propagation the
-facade also supplies the receiving node's settlement, the run identity
-and the draft instant.
+facade also supplies the receiving node's conclusion from its whole-node
+records, the run identity and the draft instant.
 
 ### Outputs
 
 Delivery of each supplied edge and each receiving port's source or
 availability, including whether guards closed an unproduced output.
 For propagation, at most one whole-node draft per unsettled receiving
-node, with the supplied instant and no element index.
+node, with the supplied instant and no element index. A node is settled
+when the provider table of settling conclusions says so for its supplied
+conclusion; an absent or waiting conclusion does not settle (decision 85).
 
 ### Observable effect
 
@@ -3417,7 +3420,10 @@ canonical array for an assembled value list and the file references for a
 file list. Pair equal nonempty lists by position. Keep the original list
 and position for each mapped input. Empty lists supply their whole sources
 without an index. Neither empty nor unequal lists open a nested graph.
-Exclude settled nodes and concluded or waiting elements. Compare siblings
+Selection alone applies the history. Exclude a node whose conclusion
+settles it by the provider table of settling conclusions; an absent or
+waiting conclusion does not (decision 85). At a function or operation node
+offer only elements whose state is not reached. Compare siblings
 by node path, including a refusal candidate at its own path. In a selected
 mapped flow take the first position with work before comparing its inner
 paths. Return eligible elements in list order and sources in port name

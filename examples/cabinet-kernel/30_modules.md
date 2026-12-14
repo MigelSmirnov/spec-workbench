@@ -523,6 +523,7 @@ MANIFEST_RECORD_FILE_SUFFIX
 EXECUTION_STATUS_CONCLUSIONS
 NODE_CONCLUSION_EFFECTS
 GROUP_CONCLUSION_RULES
+NODE_CONCLUSION_SETTLES
 EDGE_DELIVERY_RULES
 WAIT_REASON_RESTING_STATUSES
 WAIT_REASON_RANKS
@@ -1236,6 +1237,12 @@ order. A ceiling failure fails the node without changing a member's record
 or releasing a partial output. The result names the node's conclusion and
 available outputs separately from its element states.
 
+The element states of a function or operation node are total over the
+positions supplied: exactly one per position, in index order, and a position
+with no recorded evidence is not reached (decision 85). Without positions
+there are no element states, only whole-node records. A consumer therefore
+never meets a position without a state.
+
 ### Knows
 
 `models`, `data_provider` (execution and group conclusions), `effects`,
@@ -1272,7 +1279,10 @@ failures (A15 rule 1). Read a guard only on success, from the guard port of
 the source. Distinguish an undecided edge from a closed receiving port.
 Failure of a predecessor takes precedence over guard closure. A draft is
 based on the supplied history and cannot itself justify a further draft in
-this plan. A node already settled receives no new draft.
+this plan. The facade supplies the receiving node's conclusion as known from
+its whole-node records. A node whose conclusion settles it, by the provider
+table of settling conclusions, receives no new draft. An absent or waiting
+conclusion does not settle (decision 85).
 
 Across the wiring of an unmapped flow (A26 rule 7), preserve each source's
 variant, recorded reference or list and position when the receiving name
@@ -1281,8 +1291,8 @@ outputs. Report the closure of an unproduced output to the facade.
 
 ### Knows
 
-`models`, `data_provider` (edge delivery, closing conclusions and conclusion
-effects), `store` (guard value bytes).
+`models`, `data_provider` (edge delivery, closing conclusions, conclusion
+effects and settling conclusions), `store` (guard value bytes).
 
 ### Must not own
 
@@ -1317,16 +1327,25 @@ record stands. All empty lists allow only the whole-node action, with the
 original list sources, once the other inputs are available and only while
 the node remains unsettled. This also applies to a mapped flow.
 
+A node is settled only when its conclusion settles it by the provider table
+of settling conclusions (decision 85). An absent or waiting conclusion does
+not settle, so a waiting group still competes through its other positions.
+Selection alone applies the history: the facade passes every node it found
+positions for, of every kind.
+
 Among siblings choose by node path. Within a selected mapped flow, choose
 the first position with runnable work before comparing inner node paths in
-that position. A wait or failure cannot block later positions. Never offer
-a concluded or waiting element. Supply the selected elements' input sources
+that position. A wait or failure cannot block later positions. At a
+function or operation node offer only an element whose state from the
+conclusion owner is not reached; each of its positions has exactly one
+state. A flow has no element states: the single action of an empty mapped
+flow is offered while the node is unsettled. Supply the selected elements' input sources
 in port-name order. A position keeps the list that delivered it.
 
 ### Knows
 
-`models`, `store` (bytes of recorded lists), `canonical_values` (canonical
-failure detail).
+`models`, `data_provider` (settling conclusions), `store` (bytes of recorded
+lists), `canonical_values` (canonical failure detail).
 
 ### Must not own
 
@@ -1404,6 +1423,13 @@ port declarations by node ids alone, retaining every index for element
 identity (decisions 74 and 83). Expand only actual positions of a mapped
 flow. Pass upstream facts across unmapped wiring per port. Keep a whole-node
 record visible to the conclusion owner even when no inner graph exists.
+
+The facade filters nothing by history (decision 85). It passes every set of
+positions it obtained to selection, and a receiving node's conclusion from
+its whole-node records to delivery. A propagation draft arises only for a
+node whose inputs can no longer all arrive, so such a node has no positions
+and whole-node records are all that can settle it. The companions read
+settlement from the provider table; the facade does not decide it.
 
 Each companion returns named facts in models owned by `models`: node and
 element conclusions with output sources, edge and port states with derived

@@ -487,7 +487,10 @@ records are the trace and the rest state.
      possible and closed inputs. A failed predecessor overrides guard closure.
      The facade passes availability through unmapped flow boundaries port by
      port, retaining the source variant, original reference and any list
-     position when a receiving name changes (decision 82).
+     position when a receiving name changes (decision 82). With the facts
+     of a receiving node it passes that node's conclusion from its
+     whole-node records, which needs no positions. Delivery reads from the
+     provider table whether that conclusion settles the node (decision 85).
    - **Find positions.** For a node that needs all its inputs together,
      the facade asks `capability:run_readiness.choose_run_node` for positions
      and input sources only when **every** input port has a value, including
@@ -501,7 +504,8 @@ records are the trace and the rest state.
      of every mapped input. All empty lists give a whole-node candidate
      without an index and with the original list sources. Unequal lengths
      give a candidate for refusal at selection, with no executable element.
-     This first use of readiness supplies no refusal draft.
+     This first use of readiness supplies no refusal draft. The facade
+     keeps every returned set of positions and removes none by history.
    - **Establish conclusions.** The facade asks
      `capability:run_conclusions.conclude_run_node` about recorded evidence
      for the node, including a whole-node record even when there are no
@@ -510,6 +514,8 @@ records are the trace and the rest state.
      elements under the supplied context (A11 rule 3). A whole-node skip,
      upstream failure or length violation settles the node. A completed
      empty case supplies its recorded outputs and cannot be selected again.
+     A function or operation node with positions has exactly one element
+     state per position, not reached where nothing is recorded.
      No inner graph runs for empty or unequal lists.
    - **Resolve nesting.** The facade repeats these decisions for each
      actual position of a mapped flow, using its indexed enclosing path
@@ -526,12 +532,16 @@ records are the trace and the rest state.
      graph and finite positions bound the dependencies.
    - **Propagate or select.** The facade gives the delivery owner the
      receiving node's conclusion and port states. Only unsettled nodes
-     can receive a skip or upstream failure draft. If any such drafts
+     can receive a skip or upstream failure draft. A node is settled when
+     the provider table of settling conclusions says so for its
+     conclusion; an absent or waiting conclusion does not settle
+     (decision 85). If any such drafts
      exist, pass them to the summary and omit selection in this plan. Drafts never count
      as recorded evidence in this call.
-     Otherwise the facade gives the readiness owner the candidates,
-     conclusions and inner choices. Exclude settled nodes and concluded
-     or waiting elements. Compare eligible siblings by node path, including
+     Otherwise the facade gives the readiness owner every set of
+     positions it obtained, of every node kind, with all conclusions and
+     inner choices. The readiness owner alone applies the history: it
+     excludes settled nodes and offers only elements not reached. Compare eligible siblings by node path, including
      an unequal-length candidate at its own path (A13 rules 2 and 10).
      Inside a selected mapped flow take the first position with work
      before comparing inner paths there (A26 rule 8). Waiting or failed

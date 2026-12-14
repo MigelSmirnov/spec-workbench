@@ -2907,7 +2907,7 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       `ReadinessResult` tags must match. A `PositionQuery` supplies all
       received inputs of one `PlanningNode` (the node and its indexed
       enclosing path). Its `NodePositions` gives one `ReadyElement` per
-      candidate position before filtering by history. An unmapped leaf
+      candidate position before selection applies the history (decision 85). An unmapped leaf
       or a mapped empty case has one without an index, distinguished by
       the node's mapping. Unequal lists give no positions and one
       `LengthMismatch` with a `MappedPortLength` per mapped port.
@@ -2954,7 +2954,89 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
     An unreachable read records an attempt and leaves the element waiting.
     Exercise those cases and the empty-flow replay before release.
 
+85. **Settlement is a table, element states are total, and only selection
+    reads the history.**
+    - *Was.* Route B `20261214_001347` over spec `ce52bfe8` stopped at
+      verify; 24 tests of A10, A11, A13 and A26 failed. Three models
+      (Opus, Sonnet, Haiku) then generated `run_graph`, `run_conclusions`
+      and `run_readiness` from the Factory's own prompts of that spec. All
+      nine candidates passed the static gates; they diverged where the texts
+      left a choice open:
+      1. `choose_run_node` excluded "terminal nodes" — prose, with
+         `NodeConclusion` not among its imports. Every model excluded a
+         waiting node, so a group with one waiting element lost its other
+         positions (A26: 8 waits of 16 before resume). After the Factory
+         printed the enum values the models read "terminal" as "not
+         waiting", still guessing at the other members.
+      2. `conclude_run_node` reported a state "per reached or pending
+         element"; `choose_run_node` offered "only elements with
+         ElementNotReached". Whether an unreached position has a state was
+         said nowhere. In 4 of the 9 writer × reader pairs a leaf with any
+         result was never selected again: an operation element resolved
+         `not_applied` (A11 rule 3, not reached) stayed unsent.
+      3. `plan_run` used positions "before filtering by history" (also in
+         decision 84), a rule written nowhere. One model dropped every
+         element with a trace record, another filtered nothing.
+      4. "SelectionQuery supplies discovered candidates" named none. Two of
+         three facades did not pass an empty mapped flow, whose single
+         action then never ran and the run ended without its record.
+      5. Each model defined "settled" its own way, and one found the order
+         circular: delivery needed settlement, settlement a conclusion, the
+         conclusion positions, and positions delivery.
+    - *Became.*
+      1. `NODE_CONCLUSION_SETTLES` (row `NodeConclusionSettlement`, key
+         `conclusion`, total over `NodeConclusion`): every conclusion
+         settles a node except `waiting`. A settled node takes no further
+         work, receives no propagation draft and is never a selection
+         candidate. An absent conclusion is no row and does not settle.
+         The rows restate A13 rules 5–7, A10 and A14 (only people end a
+         wait) and A26 rule 8 (a wait cannot block later positions).
+         `run_readiness` and `run_delivery` read it; `data_provider` owns it.
+         Not chosen: a column of `NODE_CONCLUSION_EFFECTS`. Decision 33 put
+         two readings in one table because both are asked together of
+         every conclusion; this one is asked by other modules, and a new
+         column would change a row model `runs`, `store` and `surface` read.
+      2. `DeliveryQuery.settled: bool` becomes `target_conclusion:
+         NodeConclusion | None`. The facade passes the receiving node's
+         conclusion from its whole-node records; delivery applies the table,
+         as `origin_conclusion` lets it apply the other two (decision 84).
+         The facade interprets no conclusion (State 3). This breaks the
+         cycle: a propagation draft arises only when an input can no longer
+         arrive, so the node has no positions and whole-node records are all
+         that can settle it.
+      3. For a function or operation node with positions, `NodeResult`
+         holds exactly one `ElementState` per position, in index order,
+         `ElementNotReached` where nothing is recorded; without positions it
+         holds none. `choose_run_node` offers at such a node only elements
+         whose state is `ElementNotReached`, and never meets a position
+         without one. A flow has no element states; the single action of an
+         empty mapped flow competes while the node is unsettled.
+      4. The facade filters nothing by history. `SelectionQuery.candidates`
+         holds every `NodePositions` the facade obtained in this plan, of
+         every node kind — leaf, empty or nonempty mapped flow, length
+         mismatch — and `results` every `NodeResult`. Only `choose_run_node`
+         applies the history, through 1 and 3. Decision 84's "before
+         filtering by history" now reads "before selection applies the
+         history".
+    - Decisions 33, 76, 82 and 84 stand: no product rule, table value,
+      operation signature or caller-facing answer changes. One row model and
+      one table are new; one field of a contract-only query is retyped.
+    - Not decided here: whether the Factory prompt assembler prints the
+      values of an enumeration seen only through a field (a Factory task,
+      2026-12-14), and the 16 failures of `fit_port_value` (A02, A08), which
+      lie outside these modules.
+
 ## Texts of earlier states changed by State 6
+
+- States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
+  `NodeConclusionSettlement` (State 1); `data_provider` owns
+  `NODE_CONCLUSION_SETTLES`, `run_readiness` and `run_delivery` know it,
+  element states are total over positions, and the facade filters nothing
+  by history (State 3); the `plan_run` steps pass the receiving node's
+  whole-node conclusion to delivery and every set of positions to selection
+  (State 4); the descriptions of `conclude_run_node`, `derive_run_delivery`
+  and `choose_run_node` (State 5). Reopens the rounds of States 1, 3, 4
+  and 5.
 
 - States 1 and 3 (2026-12-12, decision 82): the row model
   `PortClosingConclusion` (State 1); `data_provider` owns
