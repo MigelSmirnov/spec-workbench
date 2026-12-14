@@ -1519,3 +1519,17 @@ model and retypes `DeliveryQuery.settled`; `data_provider` gains one constant, b
 State 3 round 215, 4 round 191, 5 round 229 closed; State 7 rounds 250-251 repaired (b8a08721,
 1e26b632), round 252 clear. The other modules' slices moved only through `models` and
 `data_provider`; their contracts and notes are unchanged and their PASS stands.
+
+### Second three-model reading of planning, after decision 85 (2026-12-14)
+
+The Factory's second three-model experiment over spec `ba74e618` confirmed decision 85 on all
+three models and left four choices open. Reviewed for `run_delivery`: a port with any failing
+origin has `upstream_failed` and no source, whatever its other edges deliver (A13 rule 5); a port
+without it takes its constant or the unique source on an enabled edge when one exists; a port with
+a constant has no edge (A05 phase 6). For `run_readiness`: a `ListElementSource` never reaches a
+`map_over` port (A05 phase 5, A26 rule 4), so nothing else is measured; every candidate has one
+`NodeResult`; an empty flow action competes whenever the flow stays a candidate. For
+`run_conclusions`: a function's `ElementFailed` keeps the table's conclusion, and no function record
+holds a waiting status, which only sending produces (A09). State 7 rounds 253-254 repaired
+(e2a3e7db, 6331723d), round 255 clear. Notes only; contracts, models and tables are unchanged and
+the other modules' PASS stands.
