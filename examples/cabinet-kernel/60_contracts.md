@@ -3026,6 +3026,47 @@ starts, 106 of 187 command checks pass. 320 of 328 kernel tracebacks are one
       2026-12-14), and the 16 failures of `fit_port_value` (A02, A08), which
       lie outside these modules.
 
+## Decision closed by the Route B stop of 2026-12-14
+
+Route B run `cabinet_kernel-route-b-20261214T172145Z` over spec `8b0411a3`
+stopped at the draft gate of `canonical_values`: the candidate's
+`_parse_json` wrote `getattr(error, 'pos', 0)` and
+`reflective_attribute_access` refused it, without repair.
+
+86. **A refusal of a JSON text names the condition and a position, and
+    `parse_json_text` refuses as `canonical_bytes` does, depth first.**
+    - *Was.* `canonical_bytes` asked for "a reason naming the first
+      offending item in text order" and said nothing of what naming an item
+      is. The candidate named a position: it caught `ValueError`,
+      `TypeError` and `RecursionError` together and probed the caught
+      exception for `pos`, which only `JSONDecodeError` holds. The accepted
+      generation named items by quoting them (`repeated object member
+      {key!r}`, `non-finite number {value!r}`); `translate_failure` hands
+      that reason to the caller as the reason of `invalid_request`, and its
+      security note says a kernel message holds no stored value.
+      `parse_json_text` refused "exactly the texts canonical_bytes refuses
+      after its depth check": read as written, a well-formed text nested
+      deeper than `json_depth_max` is not refused and is parsed by
+      recursion, which decision 42 forbids. Two accepted generations
+      differ here: one checks the depth in `parse_json_text`, the other
+      does not; the refused candidate caught `RecursionError` instead.
+      This is the fifth stop of the class decision 78 counts.
+    - *Became.* A reason of `canonical_bytes` names the condition the first
+      offending item breaks and quotes no part of the text; for a text that
+      is not well-formed JSON it names the character position of the
+      `JSONDecodeError`, read from that exception caught by its own type.
+      `parse_json_text` refuses exactly the texts `canonical_bytes` refuses,
+      its depth check included and first, with the reason `canonical_bytes`
+      gives.
+    - Decisions 42 and 70 stand. No rule, model, contract, ceiling or
+      outcome changes: a text reaches `parse_json_text` only after its depth
+      was checked where it entered (decision 42), so the same texts are
+      refused with the same code; only the text of a reason and the place of
+      the depth check are fixed.
+    - Not chosen: an enumeration of refusal conditions as the reason's
+      home. No model carries the reason; the caller sees it only as
+      bounded text (`translate_failure`), and no rule reads it.
+
 ## Texts of earlier states changed by State 6
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
