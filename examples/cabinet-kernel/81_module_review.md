@@ -1553,3 +1553,15 @@ The owner chose a second column: `failed_conclusion`, the conclusion of an eleme
 `run_conclusions`: an `ElementFailed` of a function or an operation concludes with `failed_conclusion`;
 the function-only caveat is gone. State 7 round 258 clear. `models` and `data_provider` moved by one
 deterministic field and column; the other modules' PASS stands.
+
+### Decision 86, a refusal of a JSON text (2026-12-14)
+
+Route B `cabinet_kernel-route-b-20261214T172145Z` stopped at the draft gate of `canonical_values`: the
+candidate probed a caught exception with `getattr(error, 'pos', 0)` to name an "offending item". Reviewed
+for `canonical_values`: a reason of `canonical_bytes` names the condition the first offending item breaks,
+quotes no part of `json_text` (it reaches the caller through `translate_failure`), and for a text that is
+not well-formed JSON names the character position at which the parser found it malformed;
+`parse_json_text` refuses exactly what `canonical_bytes` refuses, its depth check included and first, so no
+parse recurses past `RELEASE_CEILING_JSON_DEPTH_MAX` (decision 42), and reads that constant. State 7 round
+259 raised a mechanism in the note (repaired 89a9715d), round 260 clear. Notes only; the other modules'
+PASS stands.
