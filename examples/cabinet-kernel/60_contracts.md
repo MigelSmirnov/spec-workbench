@@ -3103,6 +3103,39 @@ stopped at the draft gate of `run_conclusions`: the candidate's
       conclusion is derived from evidence the facade already passes;
       storing it would let the facade and `conclude_run_node` disagree.
 
+## Decision closed by the Route B stop of 2026-12-15
+
+Route B run `cabinet_kernel-route-b-20261214T232339Z` over spec `0d762ba9`
+stopped at the draft gate of `store`: the candidate built every `RecordSet`
+with the one field of a record type, `RecordSet(activations=records)`, and
+`model_constructor_missing_required_field` refused 81 such constructions,
+without repair.
+
+88. **An empty field of a record set is an empty tuple, given.**
+    - *Was.* `read_records` answered a `RecordSet` "with every other field
+      empty" and "an empty RecordSet"; `page_records` and `record_change`
+      named the fields they fill and nothing of the rest; `handle_list_records`
+      answered `ShownRecords` "whose other fields are empty". Every field of
+      both models is a tuple with no default (22 and 14 fields), so "empty"
+      left open whether a field is given empty or left out. The generations
+      read it three ways: export `d44a64a0` gave every field; export
+      `abe1c7ba` called `RecordSet()` with no field, which the draft gates
+      did not refuse and which fails when it runs; this run gave one field.
+      Seventh stop of the class decision 78 counts.
+    - *Became.* The four notes say that every field holding no record is an
+      empty tuple and that each field is given, none having a default; an
+      empty answer is a `RecordSet` whose every field is an empty tuple.
+    - Decisions 20, 24, 28 (store T6) and 69 stand. No model, contract or
+      outcome changes; the answer each note describes is the same value.
+    - Not chosen: a default `()` on every field of both models, as
+      `enclosing` has. It would change 36 fields for a reading the notes can
+      state, and a reader of either model would no longer see that a field
+      left out is a choice. Owner, 2026-12-15: the requirement is stated in
+      the notes.
+    - Found by scanning every generated draft of the Factory exports against
+      its own spec for a model built without a required field: only these
+      two models, the record sets keyed by type, are built partly filled.
+
 ## Texts of earlier states changed by State 6
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
