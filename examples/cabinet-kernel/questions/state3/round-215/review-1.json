@@ -1,0 +1,148 @@
+{
+ "open_points": [
+  {
+   "subject": "NODE_CONCLUSION_SETTLES",
+   "kind": "undefined table contract",
+   "text": "NODE_CONCLUSION_SETTLES",
+   "question": "What are this table's key and cell types, is it total, and exactly which node conclusions settle a node?",
+   "options": [
+    "A total NodeConclusion-to-boolean table",
+    "A closed set containing the settling NodeConclusion members",
+    "A table whose cells name another enumeration or settlement state"
+   ],
+   "default_guess": "Use a total table keyed by every NodeConclusion, with true for every terminal conclusion and false for waiting; represent absence outside the table.",
+   "unit": "?"
+  },
+  {
+   "subject": "settlement decision ownership",
+   "kind": "unclear owner",
+   "text": "The companions read settlement from the provider table; the facade does not decide it.",
+   "question": "Which module owns the rule that applies NODE_CONCLUSION_SETTLES to decide whether a node is settled: run_graph, each companion, or one shared conclusion service?",
+   "options": [
+    "run_graph owns and supplies the resulting settled flag",
+    "run_conclusions owns and supplies the resulting settled flag",
+    "run_delivery and run_readiness each apply the provider table independently"
+   ],
+   "default_guess": "Have run_conclusions apply the table once and have run_graph pass the resulting conclusion and settled flag to the other companions.",
+   "unit": "?"
+  },
+  {
+   "subject": "delivery conclusion input",
+   "kind": "incomplete dependency",
+   "text": "The facade supplies the receiving node's conclusion as known from its whole-node records.",
+   "question": "How does delivery receive the conclusion of a nonempty mapped node whose conclusion is derived from element records and has no whole-node record?",
+   "options": [
+    "run_graph passes the conclusion returned by run_conclusions",
+    "run_graph derives a conclusion itself from element records",
+    "run_delivery receives element states and derives the node conclusion",
+    "Only whole-node conclusions are supplied, so other conclusions are absent"
+   ],
+   "default_guess": "Pass the authoritative node conclusion returned by run_conclusions, regardless of whether it came from a whole-node record or element records.",
+   "unit": "?"
+  },
+  {
+   "subject": "run_readiness element-state dependency",
+   "kind": "missing dependency direction",
+   "text": "At a function or operation node offer only an element whose state from the conclusion owner is not reached; each of its positions has exactly one state.",
+   "question": "Who supplies these authoritative element states to run_readiness, and through which declared dependency or input?",
+   "options": [
+    "run_graph passes element states produced by run_conclusions",
+    "run_readiness imports and calls run_conclusions",
+    "run_readiness reinterprets records from the store"
+   ],
+   "default_guess": "run_graph passes the element states produced by run_conclusions as explicit inputs to run_readiness.",
+   "witness": {
+    "initial": "A two-position mapped function has a succeeded record for position 0 and no record for position 1.",
+    "events": [
+     "The facade asks readiness to choose the next work without an explicitly specified element-state input.",
+     "One implementation obtains the conclusion owner's states; another treats the supplied positions alone as candidates."
+    ],
+    "outcomes": [
+     "Only position 1 is offered.",
+     "Position 0 can be offered again or the node cannot be selected because readiness lacks the state needed to distinguish the positions."
+    ],
+    "observer": "The trace reader sees either no repeated execution of position 0 or an extra execution/selection failure."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "position materialization",
+   "kind": "unclear lifecycle",
+   "text": "A propagation draft arises only for a node whose inputs can no longer all arrive, so such a node has no positions and whole-node records are all that can settle it.",
+   "question": "Are positions created as soon as mapped lists are delivered, or only after every other input is available; specifically, what happens when mapped lists are delivered and another input later becomes impossible to receive?",
+   "options": [
+    "Positions already exist from the delivered mapped lists",
+    "No positions exist until every required input is available",
+    "Tentative positions exist but are discarded before the propagation draft is made"
+   ],
+   "default_guess": "Create positions only when all required inputs are available; otherwise make the whole-node propagation draft without positions.",
+   "unit": "?"
+  },
+  {
+   "subject": "unmapped function and operation positions",
+   "kind": "undefined representation",
+   "text": "The element states of a function or operation node are total over the positions supplied: exactly one per position, in index order, and a position with no recorded evidence is not reached (decision 85). Without positions there are no element states, only whole-node records.",
+   "question": "Does an unmapped function or operation have one implicit position, or no positions, and how is its ordinary ready action represented to selection?",
+   "options": [
+    "Every unmapped executable node has one implicit unindexed position",
+    "Only mapped nodes have positions; unmapped readiness is a separate node-level action",
+    "An unmapped node has no positions until it has recorded evidence"
+   ],
+   "default_guess": "Give every unmapped function or operation one implicit unindexed position whose initial state is not reached.",
+   "witness": {
+    "initial": "An unmapped function has all inputs delivered and no NodeExecution.",
+    "events": [
+     "The facade obtains candidates and asks run_readiness to select work.",
+     "One implementation creates one implicit position; another treats the node as having no positions."
+    ],
+    "outcomes": [
+     "The function is selected and executed.",
+     "The function is omitted from selection and the run cannot advance."
+    ],
+    "observer": "The caller sees the run complete in one implementation and remain running in the other."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "mapped flow position state",
+   "kind": "missing state model",
+   "text": "A flow has no element states: the single action of an empty mapped flow is offered while the node is unsettled.",
+   "question": "What authoritative state tells run_readiness whether each nonempty mapped-flow position is complete, waiting, failed, or still has runnable inner work, given that flows have no element states?",
+   "options": [
+    "A per-position inner-graph summary supplied by run_graph",
+    "The conclusions of all expanded inner nodes supplied to run_readiness",
+    "run_readiness traverses and interprets the inner graph's records itself"
+   ],
+   "default_guess": "Have run_graph supply a per-position inner-graph summary derived by the conclusion owner, including whether runnable inner work remains.",
+   "witness": {
+    "initial": "A mapped flow has two positions; every inner node in position 0 is waiting, while an inner node in position 1 is ready.",
+    "events": [
+     "The facade asks run_readiness for the next action.",
+     "One implementation receives an inner-graph summary; another has only positions and no flow element states."
+    ],
+    "outcomes": [
+     "The ready inner node in position 1 is selected.",
+     "Selection stops at position 0 or cannot determine whether position 1 is eligible."
+    ],
+    "observer": "The run caller sees the independent second position advance in one implementation and remain untouched in the other."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "empty mapped-node action",
+   "kind": "unclear action representation",
+   "text": "All empty lists allow only the whole-node action, with the original list sources, once the other inputs are available and only while the node remains unsettled. This also applies to a mapped flow.",
+   "question": "What model and selection result represents this whole-node action for an empty mapped function, operation, and flow, and is it distinct from an element action?",
+   "options": [
+    "One common node-level action variant for all three kinds",
+    "A synthetic unindexed element action for functions and operations and a node-level action for flows",
+    "The conclusion owner creates the empty result without readiness selecting any action"
+   ],
+   "default_guess": "Use one explicit node-level empty-map action variant for every node kind, carrying the original list sources and no element index.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"NODE_CONCLUSION_SETTLES\",\"kind\":\"undefined table contract\",\"text\":\"NODE_CONCLUSION_SETTLES\",\"question\":\"What are this table's key and cell types, is it total, and exactly which node conclusions settle a node?\",\"options\":[\"A total NodeConclusion-to-boolean table\",\"A closed set containing the settling NodeConclusion members\",\"A table whose cells name another enumeration or settlement state\"],\"default_guess\":\"Use a total table keyed by every NodeConclusion, with true for every terminal conclusion and false for waiting; represent absence outside the table.\"},{\"subject\":\"settlement decision ownership\",\"kind\":\"unclear owner\",\"text\":\"The companions read settlement from the provider table; the facade does not decide it.\",\"question\":\"Which module owns the rule that applies NODE_CONCLUSION_SETTLES to decide whether a node is settled: run_graph, each companion, or one shared conclusion service?\",\"options\":[\"run_graph owns and supplies the resulting settled flag\",\"run_conclusions owns and supplies the resulting settled flag\",\"run_delivery and run_readiness each apply the provider table independently\"],\"default_guess\":\"Have run_conclusions apply the table once and have run_graph pass the resulting conclusion and settled flag to the other companions.\"},{\"subject\":\"delivery conclusion input\",\"kind\":\"incomplete dependency\",\"text\":\"The facade supplies the receiving node's conclusion as known from its whole-node records.\",\"question\":\"How does delivery receive the conclusion of a nonempty mapped node whose conclusion is derived from element records and has no whole-node record?\",\"options\":[\"run_graph passes the conclusion returned by run_conclusions\",\"run_graph derives a conclusion itself from element records\",\"run_delivery receives element states and derives the node conclusion\",\"Only whole-node conclusions are supplied, so other conclusions are absent\"],\"default_guess\":\"Pass the authoritative node conclusion returned by run_conclusions, regardless of whether it came from a whole-node record or element records.\"},{\"subject\":\"run_readiness element-state dependency\",\"kind\":\"missing dependency direction\",\"text\":\"At a function or operation node offer only an element whose state from the conclusion owner is not reached; each of its positions has exactly one state.\",\"question\":\"Who supplies these authoritative element states to run_readiness, and through which declared dependency or input?\",\"options\":[\"run_graph passes element states produced by run_conclusions\",\"run_readiness imports and calls run_conclusions\",\"run_readiness reinterprets records from the store\"],\"default_guess\":\"run_graph passes the element states produced by run_conclusions as explicit inputs to run_readiness.\",\"witness\":{\"initial\":\"A two-position mapped function has a succeeded record for position 0 and no record for position 1.\",\"events\":[\"The facade asks readiness to choose the next work without an explicitly specified element-state input.\",\"One implementation obtains the conclusion owner's states; another treats the supplied positions alone as candidates.\"],\"outcomes\":[\"Only position 1 is offered.\",\"Position 0 can be offered again or the node cannot be selected because readiness lacks the state needed to distinguish the positions.\"],\"observer\":\"The trace reader sees either no repeated execution of position 0 or an extra execution/selection failure.\"}},{\"subject\":\"position materialization\",\"kind\":\"unclear lifecycle\",\"text\":\"A propagation draft arises only for a node whose inputs can no longer all arrive, so such a node has no positions and whole-node records are all that can settle it.\",\"question\":\"Are positions created as soon as mapped lists are delivered, or only after every other input is available; specifically, what happens when mapped lists are delivered and another input later becomes impossible to receive?\",\"options\":[\"Positions already exist from the delivered mapped lists\",\"No positions exist until every required input is available\",\"Tentative positions exist but are discarded before the propagation draft is made\"],\"default_guess\":\"Create positions only when all required inputs are available; otherwise make the whole-node propagation draft without positions.\"},{\"subject\":\"unmapped function and operation positions\",\"kind\":\"undefined representation\",\"text\":\"The element states of a function or operation node are total over the positions supplied: exactly one per position, in index order, and a position with no recorded evidence is not reached (decision 85). Without positions there are no element states, only whole-node records.\",\"question\":\"Does an unmapped function or operation have one implicit position, or no positions, and how is its ordinary ready action represented to selection?\",\"options\":[\"Every unmapped executable node has one implicit unindexed position\",\"Only mapped nodes have positions; unmapped readiness is a separate node-level action\",\"An unmapped node has no positions until it has recorded evidence\"],\"default_guess\":\"Give every unmapped function or operation one implicit unindexed position whose initial state is not reached.\",\"witness\":{\"initial\":\"An unmapped function has all inputs delivered and no NodeExecution.\",\"events\":[\"The facade obtains candidates and asks run_readiness to select work.\",\"One implementation creates one implicit position; another treats the node as having no positions.\"],\"outcomes\":[\"The function is selected and executed.\",\"The function is omitted from selection and the run cannot advance.\"],\"observer\":\"The caller sees the run complete in one implementation and remain running in the other.\"}},{\"subject\":\"mapped flow position state\",\"kind\":\"missing state model\",\"text\":\"A flow has no element states: the single action of an empty mapped flow is offered while the node is unsettled.\",\"question\":\"What authoritative state tells run_readiness whether each nonempty mapped-flow position is complete, waiting, failed, or still has runnable inner work, given that flows have no element states?\",\"options\":[\"A per-position inner-graph summary supplied by run_graph\",\"The conclusions of all expanded inner nodes supplied to run_readiness\",\"run_readiness traverses and interprets the inner graph's records itself\"],\"default_guess\":\"Have run_graph supply a per-position inner-graph summary derived by the conclusion owner, including whether runnable inner work remains.\",\"witness\":{\"initial\":\"A mapped flow has two positions; every inner node in position 0 is waiting, while an inner node in position 1 is ready.\",\"events\":[\"The facade asks run_readiness for the next action.\",\"One implementation receives an inner-graph summary; another has only positions and no flow element states.\"],\"outcomes\":[\"The ready inner node in position 1 is selected.\",\"Selection stops at position 0 or cannot determine whether position 1 is eligible.\"],\"observer\":\"The run caller sees the independent second position advance in one implementation and remain untouched in the other.\"}},{\"subject\":\"empty mapped-node action\",\"kind\":\"unclear action representation\",\"text\":\"All empty lists allow only the whole-node action, with the original list sources, once the other inputs are available and only while the node remains unsettled. This also applies to a mapped flow.\",\"question\":\"What model and selection result represents this whole-node action for an empty mapped function, operation, and flow, and is it distinct from an element action?\",\"options\":[\"One common node-level action variant for all three kinds\",\"A synthetic unindexed element action for functions and operations and a node-level action for flows\",\"The conclusion owner creates the empty result without readiness selecting any action\"],\"default_guess\":\"Use one explicit node-level empty-map action variant for every node kind, carrying the original list sources and no element index.\"}]}",
+ "set_aside": []
+}
