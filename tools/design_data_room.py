@@ -386,13 +386,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("operation", choices=("list", "open", "reconcile",
-                                               "create", "add_rows", "set_constant", "rename_constant",
+                                               "create", "add_rows", "add_column", "set_constant", "rename_constant",
                                                "remove_constant", "preview", "apply"))
     parser.add_argument("symbol", nargs="?", help="table symbol, or form path for preview/apply")
     parser.add_argument("--json", action="store_true", help="JSON report (default)")
     parser.add_argument("--row-model")
     parser.add_argument("--key", nargs="+")
     parser.add_argument("--total", action="store_true")
+    parser.add_argument("--column", help="add_column: the new row field")
+    parser.add_argument("--type", dest="column_type", help="add_column: its field type")
     parser.add_argument("--approve", "--preview-digest", dest="approve",
                         help="exact preview digest (integrity only, not independent authorization)")
     args = parser.parse_args(argv)
@@ -405,6 +407,11 @@ def main(argv=None):
             parser.error("create requires --row-model and --key")
     elif args.row_model or args.key or args.total:
         parser.error("row-model, key and total are specified only for create")
+    if args.operation == "add_column":
+        if not args.column or not args.column_type:
+            parser.error("add_column requires --column and --type")
+    elif args.column or args.column_type:
+        parser.error("column and type are specified only for add_column")
     if args.operation == "apply":
         if not args.approve:
             parser.error("apply requires --preview-digest (or --approve) with the preview digest")
@@ -422,6 +429,9 @@ def main(argv=None):
                                      row_model=args.row_model, key=args.key, total=args.total)
         elif args.operation == "add_rows":
             report = author.template(args.project, author.ADD, args.symbol)
+        elif args.operation == "add_column":
+            report = author.template(args.project, author.ADD_COLUMN, args.symbol,
+                                     column=args.column, column_type=args.column_type)
         elif args.operation.endswith("_constant"):
             report = constants.template(args.project, "constant." + args.operation[:-len("_constant")],
                                         args.symbol)

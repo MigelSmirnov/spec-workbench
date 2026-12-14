@@ -27,7 +27,7 @@ python tools/authoring.py local registry data preview /tmp/table-form.json
 python tools/authoring.py local registry data apply /tmp/table-form.json --preview-digest DIGEST
 ```
 
-The same commands accept `--worktree` before the project name when the tools and case are in different local worktrees. Replace DIGEST with the digest of the exact preview. See [Data Room](DATA_ROOM_WORKBENCH.md) for limitations. `add_rows SYMBOL` emits an append form for an existing keyed table. The legacy enum mapping form is available as `data enum-template`, `enum-preview`, `enum-apply`, with the original enum form's contract and flags; the general table form has its own stricter preview-digest workflow.
+The same commands accept `--worktree` before the project name when the tools and case are in different local worktrees. Replace DIGEST with the digest of the exact preview. See [Data Room](DATA_ROOM_WORKBENCH.md) for limitations. `add_rows SYMBOL` emits an append form for an existing keyed table; `add_column SYMBOL --column FIELD --type TYPE` a form that adds a field to its row model and a cell to every row. The legacy enum mapping form is available as `data enum-template`, `enum-preview`, `enum-apply`, with the original enum form's contract and flags; the general table form has its own stricter preview-digest workflow.
 
 ## Decision room
 
