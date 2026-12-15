@@ -3307,8 +3307,11 @@ of the answer of `operation_element_conclusion`, and
       `plan_run` takes the guard source through the same wiring as the
       data source (decision 69: "the value feeding the named version's flow
       output"), which by the proof starts at the same origin. Hence the
-      `derive_run_delivery` invariant holds for every guard. No State 0,
-      1 or 2 text changes: the refusal is A05 phase 4's under A26.
+      `derive_run_delivery` invariant holds for every guard. No rule of
+      State 0, 1 or 2 changes: the refusal is A05 phase 4's under A26. A26
+      required test 8 shows it, since no witness reached a guard on a flow
+      node's output: two producers refused at the edge, one producer
+      proven and branching by its guard value.
     - Decision 32 (the guard is read from the `guard_port` of the edge's
       own source node, M15) and A13 rule 4 are now carried out for such a
       port. Decision 84 stands: only taken outputs enter assembly, and
@@ -3330,7 +3333,8 @@ of the answer of `operation_element_conclusion`, and
 ## Texts of earlier states changed by State 6
 
 - State 2 (2026-12-15, decision 92): A13 required test 17, a guard port
-  that no edge leaves by. Reopens the rounds of State 2.
+  that no edge leaves by, and A26 required test 8, a guard on a flow node's
+  output with one producer. Reopens the rounds of State 2.
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
   `NodeConclusionSettlement` (State 1); `data_provider` owns
