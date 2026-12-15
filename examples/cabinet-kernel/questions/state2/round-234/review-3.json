@@ -1,0 +1,148 @@
+{
+ "open_points": [
+  {
+   "unit": "A26",
+   "subject": "A26 guard provenance invariant",
+   "kind": "missing_formal_rule",
+   "text": "A26-1: An edge guarded on a flow node's output is refused in phase 4 at that edge when the named version feeds the edge's data output and its guard output from two different nodes; when one node of the version feeds both, the parent is proven, and a run delivers the edge exactly when that node's guard value equals the edge's, whether or not another edge leaves by the guard output.",
+   "question": "What normative rule and formal invariant define this new producer-coherence requirement, and which invariant is this Required tests item intended to demonstrate? A26-1 currently defines only missing or unproven named versions.",
+   "options": [
+    "Add a new invariant for guard and data outputs having one producer and name it in this test.",
+    "Extend A26-1 to include this provenance rule and state its general form.",
+    "Treat the test label as erroneous and remove this new required behavior."
+   ],
+   "default_guess": "Add a separate A26 invariant and relabel the test to it.",
+   "witness": {
+    "initial": "A parent has a guarded edge from a flow node whose named version is held and proven, but its data and guard flow outputs come from different inner nodes.",
+    "events": [
+     "An agent composes and proves the parent."
+    ],
+    "outcomes": [
+     "The new Required tests prose makes proof fail in phase 4 at the edge.",
+     "The stated A26-1 invariant is satisfied because the named version is held and proven, and no formal invariant requires this failure."
+    ],
+    "observer": "The composing agent sees a failed proof or a proven parent."
+   }
+  },
+  {
+   "unit": "A26",
+   "subject": "producer identity for nested flow outputs",
+   "kind": "vague_producer_scope",
+   "text": "when the named version feeds the edge's data output and its guard output from two different nodes; when one node of the version feeds both",
+   "question": "Does “node” mean the immediate node connected to each named version output, or the recursively expanded executing node identified by its full node path?",
+   "options": [
+    "Compare only the immediate source nodes in the named version.",
+    "Expand nested flow nodes and compare the ultimate function or operation node paths.",
+    "Treat each flow-node boundary as one producer regardless of which nodes inside produce its outputs."
+   ],
+   "default_guess": "Compare ultimate executing node paths after recursive expansion.",
+   "witness": {
+    "initial": "The named version exposes two outputs from one nested flow node; inside that nested flow, separate function nodes produce the data and guard values.",
+    "events": [
+     "An agent composes a parent edge using one exposed output as data and the other as its guard.",
+     "The kernel proves the parent."
+    ],
+    "outcomes": [
+     "Immediate-source comparison sees one flow node and proves the parent.",
+     "Expanded-source comparison sees two executing node paths and refuses the edge in phase 4."
+    ],
+    "observer": "The composing agent sees a proven or failed proof."
+   }
+  },
+  {
+   "unit": "A26",
+   "subject": "flow-input provenance for guarded flow-node outputs",
+   "kind": "missing_source_case",
+   "text": "when one node of the version feeds both",
+   "question": "What result is required when one or both exposed outputs are fed directly from the named version's flow inputs, so no inner node feeds them?",
+   "options": [
+    "Refuse because the outputs do not share one node producer.",
+    "Allow them when both derive from the same flow input.",
+    "Treat the flow-node boundary as their common producer and allow any such pair.",
+    "Define a generalized source identity covering both node paths and flow-input ports, then require equal source identities."
+   ],
+   "default_guess": "Generalize provenance to node paths or flow-input endpoints and require the same source identity.",
+   "witness": {
+    "initial": "A named version connects one flow input directly to both its data and guard flow outputs.",
+    "events": [
+     "An agent uses those outputs for a guarded edge in a parent.",
+     "The kernel proves the parent."
+    ],
+    "outcomes": [
+     "The edge is refused because no node feeds both outputs.",
+     "The edge is proven because both outputs have the same flow-input source."
+    ],
+    "observer": "The composing agent sees the different proof result."
+   }
+  },
+  {
+   "unit": "A26",
+   "subject": "runtime guard value availability",
+   "kind": "missing_runtime_outcome",
+   "text": "a run delivers the edge exactly when that node's guard value equals the edge's",
+   "question": "Must the named version's guard flow output itself be produced before the parent edge can be enabled, or may the parent inspect the inner node's guard value even when the edge to that flow output was disabled and the flow output is `skipped_by_guard`? The text must also say what happens to the parent edge and its target when the guard flow output is absent.",
+   "options": [
+    "Require the exposed guard output to be produced; otherwise the parent edge remains undecided and normal skip propagation applies.",
+    "Use the inner producer's recorded guard value even when the exposed guard flow output was not produced.",
+    "Refuse at proof time any such parent guard when the named version can leave the guard output unproduced."
+   ],
+   "default_guess": "Require both exposed data and guard outputs to be produced; otherwise apply A13's existing undecided and skip rules.",
+   "witness": {
+    "initial": "One inner node produces data, a guard value equal to the parent's guard value, and another value that disables the inner edge exposing the guard as a flow output; the data flow output is produced.",
+    "events": [
+     "The parent was proven under the one-producer case.",
+     "A run executes the inner node.",
+     "The inner guard flow output becomes `skipped_by_guard` while the data flow output exists."
+    ],
+    "outcomes": [
+     "The parent edge delivers because the inner node's guard value matches.",
+     "The parent edge does not deliver because its declared guard flow output was not produced."
+    ],
+    "observer": "The run caller and the downstream node observe whether the guarded branch executes."
+   }
+  },
+  {
+   "unit": "A26",
+   "subject": "proof failure reason for split producers",
+   "kind": "later_contract_choice",
+   "text": "is refused in phase 4 at that edge",
+   "question": "What State 5 failure result identifies this new phase-4 refusal to callers?",
+   "decision_owner": "5",
+   "options": [
+    "Introduce a distinct split-producer guard failure code.",
+    "Use a broader invalid-guard-provenance failure code shared with related guard faults.",
+    "Represent it under an existing phase-4 guard failure with structured details naming both producers."
+   ],
+   "consequences": [
+    "A distinct code lets callers act specifically but expands the failure contract.",
+    "A shared code keeps the contract smaller but gives callers less precise branching.",
+    "Structured details preserve diagnostics while requiring State 5 to define their stable fields."
+   ],
+   "requirement": "An edge guarded on a flow node's output is refused in phase 4 at that edge when the named version feeds the edge's data output and its guard output from two different nodes",
+   "default_guess": "Use a phase-4 invalid-guard-provenance result with both resolved producer paths in its details."
+  },
+  {
+   "unit": "A26",
+   "subject": "implementation of producer provenance checking",
+   "kind": "later_implementation_choice",
+   "text": "the named version feeds the edge's data output and its guard output from two different nodes",
+   "question": "How will generated code determine and compare the two producers once State 2 defines producer identity?",
+   "decision_owner": "generation",
+   "options": [
+    "Resolve producer paths recursively during every proof.",
+    "Precompute output provenance for each proven flow version and reuse it in parent proofs.",
+    "Flatten the named graph for proof and compare the flattened source endpoints."
+   ],
+   "consequences": [
+    "Recursive resolution is direct but may repeat traversal.",
+    "Cached provenance avoids repeated traversal but requires invalidation or immutable-version indexing.",
+    "Flattening aligns with A26's in-place graph semantics but may increase proof memory and complicate failure paths."
+   ],
+   "requirement": "An edge guarded on a flow node's output is refused in phase 4 at that edge when the named version feeds the edge's data output and its guard output from two different nodes; when one node of the version feeds both, the parent is proven",
+   "default_guess": "Precompute immutable output provenance by expanded node path for each proven version."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A26\",\"subject\":\"A26 guard provenance invariant\",\"kind\":\"missing_formal_rule\",\"text\":\"A26-1: An edge guarded on a flow node's output is refused in phase 4 at that edge when the named version feeds the edge's data output and its guard output from two different nodes; when one node of the version feeds both, the parent is proven, and a run delivers the edge exactly when that node's guard value equals the edge's, whether or not another edge leaves by the guard output.\",\"question\":\"What normative rule and formal invariant define this new producer-coherence requirement, and which invariant is this Required tests item intended to demonstrate? A26-1 currently defines only missing or unproven named versions.\",\"options\":[\"Add a new invariant for guard and data outputs having one producer and name it in this test.\",\"Extend A26-1 to include this provenance rule and state its general form.\",\"Treat the test label as erroneous and remove this new required behavior.\"],\"default_guess\":\"Add a separate A26 invariant and relabel the test to it.\",\"witness\":{\"initial\":\"A parent has a guarded edge from a flow node whose named version is held and proven, but its data and guard flow outputs come from different inner nodes.\",\"events\":[\"An agent composes and proves the parent.\"],\"outcomes\":[\"The new Required tests prose makes proof fail in phase 4 at the edge.\",\"The stated A26-1 invariant is satisfied because the named version is held and proven, and no formal invariant requires this failure.\"],\"observer\":\"The composing agent sees a failed proof or a proven parent.\"}},{\"unit\":\"A26\",\"subject\":\"producer identity for nested flow outputs\",\"kind\":\"vague_producer_scope\",\"text\":\"when the named version feeds the edge's data output and its guard output from two different nodes; when one node of the version feeds both\",\"question\":\"Does “node” mean the immediate node connected to each named version output, or the recursively expanded executing node identified by its full node path?\",\"options\":[\"Compare only the immediate source nodes in the named version.\",\"Expand nested flow nodes and compare the ultimate function or operation node paths.\",\"Treat each flow-node boundary as one producer regardless of which nodes inside produce its outputs.\"],\"default_guess\":\"Compare ultimate executing node paths after recursive expansion.\",\"witness\":{\"initial\":\"The named version exposes two outputs from one nested flow node; inside that nested flow, separate function nodes produce the data and guard values.\",\"events\":[\"An agent composes a parent edge using one exposed output as data and the other as its guard.\",\"The kernel proves the parent.\"],\"outcomes\":[\"Immediate-source comparison sees one flow node and proves the parent.\",\"Expanded-source comparison sees two executing node paths and refuses the edge in phase 4.\"],\"observer\":\"The composing agent sees a proven or failed proof.\"}},{\"unit\":\"A26\",\"subject\":\"flow-input provenance for guarded flow-node outputs\",\"kind\":\"missing_source_case\",\"text\":\"when one node of the version feeds both\",\"question\":\"What result is required when one or both exposed outputs are fed directly from the named version's flow inputs, so no inner node feeds them?\",\"options\":[\"Refuse because the outputs do not share one node producer.\",\"Allow them when both derive from the same flow input.\",\"Treat the flow-node boundary as their common producer and allow any such pair.\",\"Define a generalized source identity covering both node paths and flow-input ports, then require equal source identities.\"],\"default_guess\":\"Generalize provenance to node paths or flow-input endpoints and require the same source identity.\",\"witness\":{\"initial\":\"A named version connects one flow input directly to both its data and guard flow outputs.\",\"events\":[\"An agent uses those outputs for a guarded edge in a parent.\",\"The kernel proves the parent.\"],\"outcomes\":[\"The edge is refused because no node feeds both outputs.\",\"The edge is proven because both outputs have the same flow-input source.\"],\"observer\":\"The composing agent sees the different proof result.\"}},{\"unit\":\"A26\",\"subject\":\"runtime guard value availability\",\"kind\":\"missing_runtime_outcome\",\"text\":\"a run delivers the edge exactly when that node's guard value equals the edge's\",\"question\":\"Must the named version's guard flow output itself be produced before the parent edge can be enabled, or may the parent inspect the inner node's guard value even when the edge to that flow output was disabled and the flow output is `skipped_by_guard`? The text must also say what happens to the parent edge and its target when the guard flow output is absent.\",\"options\":[\"Require the exposed guard output to be produced; otherwise the parent edge remains undecided and normal skip propagation applies.\",\"Use the inner producer's recorded guard value even when the exposed guard flow output was not produced.\",\"Refuse at proof time any such parent guard when the named version can leave the guard output unproduced.\"],\"default_guess\":\"Require both exposed data and guard outputs to be produced; otherwise apply A13's existing undecided and skip rules.\",\"witness\":{\"initial\":\"One inner node produces data, a guard value equal to the parent's guard value, and another value that disables the inner edge exposing the guard as a flow output; the data flow output is produced.\",\"events\":[\"The parent was proven under the one-producer case.\",\"A run executes the inner node.\",\"The inner guard flow output becomes `skipped_by_guard` while the data flow output exists.\"],\"outcomes\":[\"The parent edge delivers because the inner node's guard value matches.\",\"The parent edge does not deliver because its declared guard flow output was not produced.\"],\"observer\":\"The run caller and the downstream node observe whether the guarded branch executes.\"}},{\"unit\":\"A26\",\"subject\":\"proof failure reason for split producers\",\"kind\":\"later_contract_choice\",\"text\":\"is refused in phase 4 at that edge\",\"question\":\"What State 5 failure result identifies this new phase-4 refusal to callers?\",\"decision_owner\":\"5\",\"options\":[\"Introduce a distinct split-producer guard failure code.\",\"Use a broader invalid-guard-provenance failure code shared with related guard faults.\",\"Represent it under an existing phase-4 guard failure with structured details naming both producers.\"],\"consequences\":[\"A distinct code lets callers act specifically but expands the failure contract.\",\"A shared code keeps the contract smaller but gives callers less precise branching.\",\"Structured details preserve diagnostics while requiring State 5 to define their stable fields.\"],\"requirement\":\"An edge guarded on a flow node's output is refused in phase 4 at that edge when the named version feeds the edge's data output and its guard output from two different nodes\",\"default_guess\":\"Use a phase-4 invalid-guard-provenance result with both resolved producer paths in its details.\"},{\"unit\":\"A26\",\"subject\":\"implementation of producer provenance checking\",\"kind\":\"later_implementation_choice\",\"text\":\"the named version feeds the edge's data output and its guard output from two different nodes\",\"question\":\"How will generated code determine and compare the two producers once State 2 defines producer identity?\",\"decision_owner\":\"generation\",\"options\":[\"Resolve producer paths recursively during every proof.\",\"Precompute output provenance for each proven flow version and reuse it in parent proofs.\",\"Flatten the named graph for proof and compare the flattened source endpoints.\"],\"consequences\":[\"Recursive resolution is direct but may repeat traversal.\",\"Cached provenance avoids repeated traversal but requires invalidation or immutable-version indexing.\",\"Flattening aligns with A26's in-place graph semantics but may increase proof memory and complicate failure paths.\"],\"requirement\":\"An edge guarded on a flow node's output is refused in phase 4 at that edge when the named version feeds the edge's data output and its guard output from two different nodes; when one node of the version feeds both, the parent is proven\",\"default_guess\":\"Precompute immutable output provenance by expanded node path for each proven version.\"}]}",
+ "set_aside": []
+}
