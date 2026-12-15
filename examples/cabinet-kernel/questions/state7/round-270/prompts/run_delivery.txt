@@ -1,0 +1,159 @@
+Module: run_delivery
+Target path: cabinet_kernel/run_delivery.py
+Target file: run_delivery.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from cabinet_kernel.data_provider import EDGE_DELIVERY_RULES, NODE_CONCLUSION_EFFECTS, NODE_CONCLUSION_SETTLES, PORT_CLOSING_CONCLUSIONS
+from cabinet_kernel.models import ByteSource, DeliveryQuery, DeliveryResult, EdgeDelivery, EdgeEvidence, EdgeState, ListElementSource, MappedListSource, NodeExecutionDraft, NodeExecutionStatus, PortDelivery, RecordedSource, StoredValueSource, StoredValuesRef, AssembledValueList, AssembledFileList, SpooledFilesRef
+from cabinet_kernel.store import StoreInternalError, read_value_bytes
+
+CONTRACTS (function signatures — follow exactly):
+def derive_run_delivery(query: DeliveryQuery) -> DeliveryResult
+
+IMPORTED FUNCTION SIGNATURES (these come from the imports above):
+def read_value_bytes(source: ByteSource) -> bytes
+
+IMPORTED DATA ACCESS SIGNATURES (constants from the imports above — read them, never redefine them; their values are not part of this context):
+EDGE_DELIVERY_RULES: tuple[EdgeDeliveryRule, ...]
+NODE_CONCLUSION_EFFECTS: tuple[ConclusionEffect, ...]
+NODE_CONCLUSION_SETTLES: tuple[NodeConclusionSettlement, ...]
+PORT_CLOSING_CONCLUSIONS: tuple[PortClosingConclusion, ...]
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- derive_run_delivery: (query: DeliveryQuery) -> DeliveryResult
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+No owned local classes required.
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- derive_run_delivery: [BEHAVIOR] By the flow proof the guard port and the source of a guarded edge start at the same origin, whose success recorded the guard port, so a successful guarded source whose guard_source is absent or holds no StoredValuesRef is a missing recorded guard value: a broken invariant MUST be raised as StoreInternalError before any EdgeState is answered and is never taken as a mismatch. For every other EdgeEvidence MUST read delivery from the imported EDGE_DELIVERY_RULES constant keyed by source_succeeded, guard_present and guard_matches. A present origin source means success, including a supplied flow input. The edge's guard determines presence. For a successful guarded source whose guard_source holds a StoredValuesRef MUST compare the canonical JSON text from read_value_bytes of a StoredValueSource naming that ref's value_id with guard_value. Without a guard or without a successful source guard_matches is false and no bytes are read.
+- derive_run_delivery: [BEHAVIOR] For each known origin_conclusion MUST read closes_port by conclusion from the imported PORT_CLOSING_CONCLUSIONS constant and fails_dependants by conclusion from the imported NODE_CONCLUSION_EFFECTS constant. For wiring use the supplied origin flags. A port with any incoming edge whose origin has fails_dependants true or the upstream_failed flag gets upstream_failed, no source and no closed_by_guards, whatever its other edges deliver. Otherwise a port without a source has closed_by_guards only when every incoming edge has the DISABLED member of = models.EdgeDelivery or a closing origin, even if that origin's edge has the UNDECIDED member of = models.EdgeDelivery. Without either fact leave the port open.
+- derive_run_delivery: [BEHAVIOR] A port without upstream_failed MUST take its constant, when it has one, as RecordedSource with StoredValuesRef naming to_port and the constant's value as value_id, and otherwise the unique source on an edge with the ENABLED member of = models.EdgeDelivery when such an edge exists; with neither it has no source. A port with upstream_failed takes none. Trust the flow proof that a port with a constant has no incoming edge. Change only the source port to the receiving name. RecordedSource keeps its ref, MappedListSource its list and ListElementSource its list and map_index. A delivered source has neither absence flag.
+- derive_run_delivery: [BEHAVIOR] Only for a target whose target_conclusion is absent or whose row in the imported NODE_CONCLUSION_SETTLES constant keyed by conclusion has settles_node false MUST derive one NodeExecutionDraft when any input has upstream_failed or otherwise any input has closed_by_guards. Use respectively the UPSTREAM_FAILED or SKIPPED_BY_GUARD member of = models.NodeExecutionStatus. Copy run_id, enclosing and node_id, set started_at and ended_at to now, leave map_index, executed, detail_code, failure_detail and resources_used absent and inputs and outputs empty. No draft for graph outputs or for a target whose row has settles_node true.
+- derive_run_delivery: [RETURN_SHAPE] MUST report one EdgeState per incoming edge in query order, one PortDelivery per receiving declaration in name order and the optional draft.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- EdgeDelivery: omitted because it is an imported runtime model schema
+- NodeExecutionStatus: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not cabinet_kernel.models imports.
+Only import runtime model symbols from cabinet_kernel.models when they are explicitly listed in IMPORTS.
+- models.EdgeDelivery: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.NodeExecutionStatus: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from cabinet_kernel.models. Use the listed enum member names and model fields exactly.
+A model field whose type is a Literal of one value (a union's tag) is set by the model itself and is not listed below: never pass it, read it or compare it. Tell the variants of a union apart with isinstance on the variant class, and compare an enum value with its member, never with a string.
+- AssembledFileList fields (exact, no others exist): port: str, ref: SpooledFilesRef
+- AssembledValueList fields (exact, no others exist): canonical_json: bytes, port: str, ref: StoredValuesRef, stored_value: StoredValue
+- ByteSource discriminated union (exact variants, no others exist): StoredValueSource, SpooledFileSource; a value of ByteSource is an instance of one of these variants, never of another model, told apart with isinstance; ByteSource itself is not constructed
+- DeliveryQuery fields (exact, no others exist): constants: tuple[FlowConstant, ...], incoming: tuple[EdgeEvidence, ...], now: KernelInstant, ports: tuple[Port, ...], run_id: str, target: ElementRef | None, target_conclusion: NodeConclusion | None
+- DeliveryResult fields (exact, no others exist): draft: NodeExecutionDraft | None, edges: tuple[EdgeState, ...], ports: tuple[PortDelivery, ...]
+- EdgeDelivery enum members: DISABLED='disabled', ENABLED='enabled', UNDECIDED='undecided'
+- EdgeEvidence fields (exact, no others exist): edge: FlowEdge, guard_source: RecordedSource | None, origin: PortDelivery, origin_conclusion: NodeConclusion | None
+- EdgeState fields (exact, no others exist): delivery: EdgeDelivery, edge: FlowEdge
+- ListElementSource fields (exact, no others exist): list: ListSource, map_index: int, port: str
+- MappedListSource fields (exact, no others exist): list: AssembledList, port: str
+- NodeExecutionDraft fields (exact, no others exist): detail_code: DetailCode | None, enclosing: tuple[EnclosingLevel, ...], ended_at: KernelInstant, executed: Executed | None, failure_detail: str | None, inputs: tuple[RunPortRef, ...], map_index: int | None, node_id: str, outputs: tuple[RunPortRef, ...], resources_used: ResourceUsage | None, run_id: str, started_at: KernelInstant, status: NodeExecutionStatus
+- NodeExecutionStatus enum members: CONTRACT_VIOLATION='contract_violation', CRASHED='crashed', OPERATION_FAILED='operation_failed', OPERATION_REFUSED='operation_refused', OUTCOME_UNKNOWN='outcome_unknown', REFUSED_BY_OWNER='refused_by_owner', RESOURCE_EXHAUSTED='resource_exhausted', SANDBOX_VIOLATION='sandbox_violation', SERVICE_UNREACHABLE='service_unreachable', SKIPPED_BY_GUARD='skipped_by_guard', SUCCEEDED='succeeded', TIMEOUT='timeout', UPSTREAM_FAILED='upstream_failed'
+- PortDelivery fields (exact, no others exist): closed_by_guards: bool, port: str, source: InputSource | None, upstream_failed: bool
+- RecordedSource fields (exact, no others exist): port: str, ref: RunPortRef
+- SpooledFilesRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[SpooledFileKey, ...], port: str
+- StoredValueSource fields (exact, no others exist): value_id: str
+- StoredValuesRef fields (exact, no others exist): port: str, value_id: str
+Field-type models reachable from the imports above (read their fields through the owning field; not imported here):
+- AssembledList discriminated union (exact variants, no others exist): AssembledValueList, AssembledFileList; a value of AssembledList is an instance of one of these variants, never of another model, told apart with isinstance; AssembledList itself is not constructed
+- ElementRef fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], node_id: str, map_index: int | None
+- EnclosingLevel fields (exact, no others exist): node_id: str, map_index: int | None
+- Executed discriminated union (exact variants, no others exist): ExecutedImplementation, ExecutedBinding; a value of Executed is an instance of one of these variants, never of another model, told apart with isinstance; Executed itself is not constructed
+- FlowConstant fields (exact, no others exist): to_node: str, to_port: str, value: str
+- FlowEdge fields (exact, no others exist): from_node: str, from_port: str, to_node: str, to_port: str, guard: EdgeGuard | None
+- InputSource discriminated union (exact variants, no others exist): RecordedSource, ListElementSource, MappedListSource; a value of InputSource is an instance of one of these variants, never of another model, told apart with isinstance; InputSource itself is not constructed
+- KernelInstant fields (exact, no others exist): epoch_us: int
+- ListSource discriminated union (exact variants, no others exist): RecordedSource, MappedListSource; a value of ListSource is an instance of one of these variants, never of another model, told apart with isinstance; ListSource itself is not constructed
+- Port fields (exact, no others exist): name: str, direction: PortDirection, value_schema: str, carriage: Carriage, media_type: str | None, cardinality: Cardinality, disclosure_class: DisclosureClass | None
+- ResourceUsage fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int
+- RunPortRef discriminated union (exact variants, no others exist): StoredValuesRef, SpooledFilesRef; a value of RunPortRef is an instance of one of these variants, never of another model, told apart with isinstance; RunPortRef itself is not constructed
+- SpooledFileKey fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), producer_node_id: str, map_index: int | None, attempt_number: int, producer_port: str, list_index: int | None
+- StoredValue fields (exact, no others exist): value_id: str, value_digest: str, carriage: Carriage, media_type: str | None, value_schema: str, disclosure_class: DisclosureClass, size_bytes: int
+- EdgeGuard fields (exact, no others exist): guard_port: str, guard_value: str
+Models named by the signatures above (read their fields on the values those signatures give; not imported here unless listed above):
+- ConclusionEffect fields (exact, no others exist): conclusion: NodeConclusion, lets_run_succeed: bool, fails_dependants: bool
+- EdgeDeliveryRule fields (exact, no others exist): source_succeeded: bool, guard_present: bool, guard_matches: bool, delivery: EdgeDelivery
+- NodeConclusionSettlement fields (exact, no others exist): conclusion: NodeConclusion, settles_node: bool
+- PortClosingConclusion fields (exact, no others exist): conclusion: NodeConclusion, closes_port: bool
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+No module-local exception exports required.
+
+FUNCTION ORDER (define in this order):
+derive_run_delivery
+
+MODELS CONTEXT:
+Runtime models live in cabinet_kernel.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete run_delivery.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in cabinet_kernel.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and cabinet_kernel.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.
