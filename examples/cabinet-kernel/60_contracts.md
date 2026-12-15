@@ -3233,6 +3233,27 @@ cover 70 checks, the seventy-first being the focused run of the same tests.
     - Decisions 69, 82, 84 and 85 and A09 rules 5 and 7 stand. No rule,
       model, contract, table, ceiling or outcome changes.
 
+## Decision closed by the Route B stop of 2026-12-15, morning
+
+Route B run over spec `9dd92ed0` stopped at the draft gate of `runs`: the
+candidate's `derive_run_answer` asked `hasattr(conclusion, "approval_id")`
+of the answer of `operation_element_conclusion`, and
+`reflective_attribute_access` refused it.
+
+91. **A wait's approval id is read from an `ElementWaiting` answer.**
+    - *Was.* The `derive_run_answer` note carried, for a wait on the
+      owner's approval, "the approval_id that operation_element_conclusion
+      gives". That operation answers the union `ElementConclusion`; only its
+      `ElementWaiting` variant has `approval_id`. The note named no variant,
+      and the candidate probed the answer for the field. Tenth stop of the
+      class decision 78 counts.
+    - *Became.* The approval id is that of the answer when it is an
+      `ElementWaiting`, the only variant with the field; any other variant
+      gives none. The note's two other sentences of the function state
+      their requirement with MUST (SPEC_STANDARD 2, as round 263 asked of
+      `store`).
+    - A10 and A14 stand; no rule, model, contract or outcome changes.
+
 ## Texts of earlier states changed by State 6
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
