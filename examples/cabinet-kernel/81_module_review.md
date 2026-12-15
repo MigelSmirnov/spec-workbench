@@ -1613,3 +1613,13 @@ at `RELEASE_CEILING_FLOW_EXPANDED_NODES_MAX`. For `service_invoker`: credential 
 `CONTRACT_VIOLATION` only to a 2xx answer and otherwise decide only `failure_detail` (A09 rules 5 and 7).
 State 7 round 266 raised four wordings (repaired 03d408dd), round 267 clear. Notes only; the other modules'
 PASS stands.
+
+### Decision 91, a wait's approval id (2026-12-15)
+
+Route B over spec `9dd92ed0` stopped at the draft gate of `runs`: the candidate's `derive_run_answer` probed
+the answer of `operation_element_conclusion` with `hasattr(conclusion, "approval_id")`. Reviewed for `runs`:
+a wait on the owner's approval carries the `approval_id` of that answer when it is an `ElementWaiting`, the
+only variant of `ElementConclusion` with the field, and none for any other; the function's projection and
+return notes carry MUST. A scan of every note that reads a field from an operation answering a union found
+no other variant-only field read without its variant. State 7 round 268 clear. Notes only; the other
+modules' PASS stands.
