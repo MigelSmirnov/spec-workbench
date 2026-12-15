@@ -1598,3 +1598,18 @@ EDGES phase a node's source port has direction `OUTPUT` and its target port dire
 endpoint the source is a port in the version's `inputs` and the target one in its `outputs`, found by the
 field that holds it whatever its direction; a node port of the other direction does not count (A05 rule 1
 phase 3). State 7 round 265 clear. Notes only; the other modules' PASS stands.
+
+### Decision 90, five readings the verify of b106ef54 exposed (2026-12-15)
+
+Route B `cabinet_kernel-route-b-20261215T010815Z` reached verify and failed 71 checks; replaying them on a
+copy of the kernel with one defect changed at a time confirmed five causes. Reviewed for `run_graph`: the
+source of an output port is the value among a `NodeResult`'s outputs with that port, itself a source, unlike
+a `FlowMember`'s `PortDelivery` outputs; the effective root results given to `summarize_run` expand an
+unmapped flow node into the results of its graph at every depth and give a mapped flow node once (decision
+84). For `run_conclusions`: before execution an empty-list action of a function gives its one unindexed
+`ElementNotReached` state with no conclusion, an operation's concludes from `operation_element_conclusion`
+(decision 85). For `flows`: finding the class that can reach a source is a walk that completes for a chain
+at `RELEASE_CEILING_FLOW_EXPANDED_NODES_MAX`. For `service_invoker`: credential bytes give
+`CONTRACT_VIOLATION` only to a 2xx answer and otherwise decide only `failure_detail` (A09 rules 5 and 7).
+State 7 round 266 raised four wordings (repaired 03d408dd), round 267 clear. Notes only; the other modules'
+PASS stands.
