@@ -296,6 +296,14 @@ A13-12: element(n) = (list(p)[n] for p IN map_over_ports)
     a path before a longer one it begins; without flow nodes the order is the
     `node_id` order of test 1.
     [witness: verification:kernel_a13_next_node_by_node_path]
+17. A13-4, A13-8: A function node `v` has the outputs `verdict` and
+    `amount`; no edge leaves by `verdict`, and two edges leave by `amount`,
+    to `bill` and to `hold`, each guarded on `verdict` with its own guard
+    value. With `verdict` equal to the guard value of the edge to `bill`,
+    `bill` receives `amount` and executes, `hold` concludes
+    `skipped_by_guard`, and the run ends `succeeded` with `bill`'s flow
+    output produced; with the other value the two branches change places.
+    [witness: verification:kernel_a13_guard_port_without_edge]
 
 ### Consequence
 

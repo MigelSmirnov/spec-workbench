@@ -3254,7 +3254,55 @@ of the answer of `operation_element_conclusion`, and
       `store`).
     - A10 and A14 stand; no rule, model, contract or outcome changes.
 
+92. **An edge takes the output its guard is read from.**
+    - *Was.* The `plan_run` note gave `conclude_run_node` "exactly the
+      output declarations taken by outgoing edges" and said nowhere what an
+      edge takes. The generated `plan_run` took the `from_port` of each
+      outgoing edge alone, and `conclude_run_node` gives a leaf's outputs
+      for its taken declarations only, so a guard port that no edge leaves
+      by had no source. The `plan_run` note then promised that "the flow
+      proof guarantees a recorded stored value there"; the proof (phase
+      `GUARDS`) guarantees only that the guard port is an output of one
+      cardinality of the edge's own source node, whose `map_over` is
+      empty. `guard_source` was omitted, and the `derive_run_delivery`
+      note read every guarded edge without it as a mismatch ("Otherwise
+      guard_matches is false"), against State 5, which makes a missing
+      recorded guard value `internal_error`. Every guarded edge from such
+      a port was disabled: both branches concluded `skipped_by_guard` and
+      the run ended `succeeded`. Operator scenario S5 (accepted kernel of
+      code-factory#396, spec `bea80890`): at a sum of 700 the invoice
+      was not sent to Billing and the run ended without an error. The
+      witness of A13 required test 2 wires its guard port to a flow output
+      as well, so the verify passed. The class decision 78 counts, found
+      after acceptance by operator scenarios rather than by a stop.
+    - *Became.* An outgoing edge takes its `from_port` and, when it has a
+      guard, its `guard_port`; a guard port is taken even when no edge
+      leaves by it. Because the guard port is taken, the origin's success
+      gives its recorded source and `plan_run` supplies it as
+      `guard_source`. A successful guarded source without a `guard_source`
+      holding a `StoredValuesRef` is a missing recorded guard value:
+      `derive_run_delivery` raises it as `StoreInternalError`, the
+      broken-invariant form `empty_list_outputs` uses, and never reads it as
+      a mismatch. A13 required test 17 is witnessed with a guard port that
+      no edge leaves by.
+    - Decision 32 (the guard is read from the `guard_port` of the edge's
+      own source node, M15) and A13 rule 4 are now carried out for such a
+      port. Decision 84 stands: only taken outputs enter assembly, and
+      since the proof gives a guard only from a node whose `map_over` is
+      empty, a guard port never enters a mapped list. The `REACH` phase
+      already counts a guard port output. State 4 and State 5 ("outputs
+      taken by edges") read the same under this meaning and do not change.
+      No model, contract, ceiling or outcome changes: the `internal_error`
+      is State 5's.
+    - Not chosen: a field of `NodeEvidence` for guard ports apart from
+      `taken_outputs`. It would change a contract to pass a fact `plan_run`
+      already holds, and `conclude_run_node` would still have to give the
+      port's source.
+
 ## Texts of earlier states changed by State 6
+
+- State 2 (2026-12-15, decision 92): A13 required test 17, a guard port
+  that no edge leaves by. Reopens the rounds of State 2.
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
   `NodeConclusionSettlement` (State 1); `data_provider` owns
