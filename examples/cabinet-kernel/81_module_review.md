@@ -1588,3 +1588,13 @@ field given since none has a default; an empty answer is a `RecordSet` whose eve
 exports against its own spec finds no other model built without a required field. State 7 round 263 raised
 return notes without positive modality (repaired 05c31a90), round 264 clear. Notes only; the other modules'
 PASS stands.
+
+### Decision 89, an edge's flow endpoint port (2026-12-15)
+
+Route B `cabinet_kernel-route-b-20261215T002238Z` reached verify and failed 114 checks on one defect: the
+generated `prove_version` looked for an edge target at the flow endpoint among the version's outputs and kept
+only ports of direction `input`, so every edge into a flow output was refused. Reviewed for `flows`: in the
+EDGES phase a node's source port has direction `OUTPUT` and its target port direction `INPUT`; at the flow
+endpoint the source is a port in the version's `inputs` and the target one in its `outputs`, found by the
+field that holds it whatever its direction; a node port of the other direction does not count (A05 rule 1
+phase 3). State 7 round 265 clear. Notes only; the other modules' PASS stands.
