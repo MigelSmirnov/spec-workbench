@@ -1662,3 +1662,7 @@ membership in a tuple of fifteen imported model types and refused every answer m
 kernel wrote no answer. Reviewed for `canonical_values`: a model is any model of the case, whichever module
 hands it over, told by the JSON form it writes itself and never by a list of model types; decisions 71 and
 78 stand. State 7 round 273 clear. Notes only; the other modules' PASS stands.
+
+### Decision 94, the type a model canonical_value_bytes reads is told by (2026-12-15)
+
+The owner refused decision 93 before Route B ran on it: telling a model by the JSON form it writes is a guess at a shape. Reviewed for `canonical_values`: the `canonical_value_bytes` note knows each kind only by the one imported type it is a value of — a model by `BaseModel`, read as the JSON object pydantic writes for it in JSON mode, its tag included; an enumeration member by `Enum`; a mapping by `Mapping` — and never by a list of model types or an attribute the value has or lacks. The module declares those imports (`third_party_by_module`, `stdlib_by_module`), so each type the note names reaches the local spec. State 7 round 274 raised two §2 violations (the note prescribed `isinstance` and a `model_dump` call); the note was rewritten as behaviour and round 275 is clear. Contracts unchanged; the other modules' PASS stands.
