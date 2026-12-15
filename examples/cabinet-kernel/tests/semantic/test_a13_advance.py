@@ -404,6 +404,82 @@ def test_guard_skip_transitive_run_succeeds(semantic_runtime):
     assert _enum(_only_record(fresh_trace, "save").status) == "succeeded"
 
 
+def test_guard_port_without_edge(semantic_runtime):
+    """[witness: verification:kernel_a13_guard_port_without_edge]
+
+    A13 Required test 17: a function node `v` has the outputs `verdict` and
+    `amount`; no edge leaves by `verdict`, and two edges leave by `amount`, to
+    `bill` and to `hold`, each guarded on `verdict` with its own guard value.
+    With `verdict` equal to the guard value of the edge to `bill`, `bill`
+    receives `amount` and executes, `hold` concludes `skipped_by_guard`, and the
+    run ends `succeeded` with `bill`'s flow output produced; with the other
+    value the two branches change places (decision 92).
+    """
+    screen = _function(
+        semantic_runtime,
+        "a13_guard_screen",
+        inputs=[_port("x", "input", NUMBER, "open")],
+        outputs=[_port("amount", "output", NUMBER), _port("verdict", "output", VERDICT)],
+        case_inputs=[_value("x", "700")],
+        code=(
+            "def run(inputs):\n"
+            "    verdict = 'new' if inputs['x'] >= 500 else 'duplicate'\n"
+            "    return {'verdict': verdict, 'amount': inputs['x']}\n"
+        ),
+    )
+    copy = _function(
+        semantic_runtime,
+        "a13_guard_copy",
+        inputs=[_port("x", "input", NUMBER, "open")],
+        outputs=[_port("y", "output", NUMBER)],
+        case_inputs=[_value("x", "700")],
+        code="def run(inputs):\n    return {'y': inputs['x']}\n",
+    )
+    _compose_active(
+        semantic_runtime,
+        "a13_guard_port_without_edge",
+        inputs=[_port("sum", "input", NUMBER, "open")],
+        outputs=[_port("billed", "output", NUMBER), _port("held", "output", NUMBER)],
+        nodes=[
+            _function_node("bill", copy),
+            _function_node("hold", copy),
+            _function_node("v", screen),
+        ],
+        edges=[
+            _edge("", "sum", "v", "x"),
+            # No edge leaves by `verdict`: it is read only as the guard port.
+            _edge("v", "amount", "bill", "x", guard=_guard("verdict", '"new"')),
+            _edge("v", "amount", "hold", "x", guard=_guard("verdict", '"duplicate"')),
+            _edge("bill", "y", "", "billed"),
+            _edge("hold", "y", "", "held"),
+        ],
+    )
+
+    run = semantic_runtime.start_run(
+        "a13_guard_port_without_edge", inputs=[_value("sum", "700")]
+    )
+    trace = _trace(semantic_runtime, run.run_id)
+    assert _enum(_only_record(trace, "v").status) == "succeeded"
+    # A13 rule 4: the guard is read from `verdict` although no edge leaves by it.
+    assert _enum(_only_record(trace, "bill").status) == "succeeded"
+    assert _enum(_only_record(trace, "hold").status) == "skipped_by_guard"
+    assert _produced(run, "billed") == "700"
+    assert _missing(run, "held") == "skipped_by_guard"
+    assert _enum(run.status) == "succeeded"
+
+    # The other guard value: the branches change places, so neither outcome
+    # above comes from the order of the edges.
+    small = semantic_runtime.start_run(
+        "a13_guard_port_without_edge", inputs=[_value("sum", "40")]
+    )
+    small_trace = _trace(semantic_runtime, small.run_id)
+    assert _enum(_only_record(small_trace, "bill").status) == "skipped_by_guard"
+    assert _enum(_only_record(small_trace, "hold").status) == "succeeded"
+    assert _missing(small, "billed") == "skipped_by_guard"
+    assert _produced(small, "held") == "40"
+    assert _enum(small.status) == "succeeded"
+
+
 def test_edge_delivery_exhaustive(semantic_runtime):
     """[witness: verification:kernel_a13_edge_delivery_exhaustive]
 

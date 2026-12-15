@@ -725,3 +725,133 @@ def test_parent_keeps_named_version(semantic_runtime):
     (inner_record,) = [r for r in _trace(rt, after.run_id) if r.node_id == "a"]
     assert _path(inner_record) == (("f", None), ("a", None))
     assert inner_record.executed.implementation_id == add_impl
+
+
+SCREEN = (
+    "def run(inputs):\n"
+    "    verdict = 'new' if inputs['x'] >= 500 else 'duplicate'\n"
+    "    return {'verdict': verdict, 'amount': inputs['x']}\n"
+)
+VERDICT_ONLY = (
+    "def run(inputs):\n"
+    "    return {'verdict': 'new' if inputs['x'] >= 500 else 'duplicate'}\n"
+)
+
+
+def _guarded_parent(rt, flow_id, flow_version_id):
+    """A parent: `sum` → flow node `f`; `f.amount` → `bill` and `hold`, each
+    guarded on `f.verdict`; no edge of the parent leaves by `verdict`."""
+    copy, _ = _function(rt, f"{flow_id}_copy", COPY_X)
+    return _compose(
+        rt, flow_id,
+        inputs=[_port("sum", "input", disclosure_class="open")],
+        outputs=[_port("billed", "output"), _port("held", "output")],
+        nodes=[
+            _function_node("bill", copy),
+            _flow_node("f", flow_version_id),
+            _function_node("hold", copy),
+        ],
+        edges=[
+            _edge("", "sum", "f", "x"),
+            _edge("f", "amount", "bill", "x",
+                  guard={"guard_port": "verdict", "guard_value": '"new"'}),
+            _edge("f", "amount", "hold", "x",
+                  guard={"guard_port": "verdict", "guard_value": '"duplicate"'}),
+            _edge("bill", "y", "", "billed"),
+            _edge("hold", "y", "", "held"),
+        ],
+    )
+
+
+def test_guard_on_flow_output_one_producer(semantic_runtime):
+    """[witness: verification:kernel_a26_guard_on_flow_output_one_producer]
+
+    A26 Required test 8, A26-1: an edge guarded on a flow node's output is
+    refused in phase 4 at that edge when the named version feeds the data
+    output and the guard output from two different nodes, or feeds the guard
+    output through a guarded edge; when one node of the version feeds both
+    outputs through unguarded edges, the parent is proven and a run
+    delivers the edge exactly when that node's guard value equals the edge's,
+    though no edge of the parent leaves by the guard output (decision 92).
+    """
+    rt = semantic_runtime
+    flow_outputs = [_port("amount", "output"), _port("verdict", "output", VERDICT)]
+
+    # Two producers: `s` feeds `amount`, `p` feeds `verdict`.
+    copy, _ = _function(rt, "a26_guard_amount", COPY_X)
+    judge, _ = _function(
+        rt, "a26_guard_verdict", VERDICT_ONLY,
+        outputs=[_port("verdict", "output", VERDICT)],
+    )
+    split = _compose(
+        rt, "a26_guard_split",
+        inputs=[_port("x", "input", disclosure_class="open")],
+        outputs=[_port("amount", "output"), _port("verdict", "output", VERDICT)],
+        nodes=[_function_node("p", judge), _function_node("s", copy)],
+        edges=[
+            _edge("", "x", "s", "x"),
+            _edge("", "x", "p", "x"),
+            _edge("s", "y", "", "amount"),
+            _edge("p", "verdict", "", "verdict"),
+        ],
+    )
+    assert split.proof.proven is True
+    refused = _guarded_parent(rt, "a26_guard_split_parent", split.flow_version.flow_version_id)
+    assert refused.proof.proven is False
+    assert _phase(refused.proof.failure) == "guards"
+    assert _edge_key(refused.proof.failure) == ("f", "amount", "bill", "x")
+
+    # One producer, but the guard output is fed through a guarded edge, which
+    # can leave it unproduced: refused at the same edge and condition.
+    screen, _ = _function(
+        rt, "a26_guard_screen", SCREEN,
+        outputs=flow_outputs,
+    )
+    gated = _compose(
+        rt, "a26_guard_gated",
+        inputs=[_port("x", "input", disclosure_class="open")],
+        outputs=flow_outputs,
+        nodes=[_function_node("n", screen)],
+        edges=[
+            _edge("", "x", "n", "x"),
+            _edge("n", "amount", "", "amount"),
+            _edge("n", "verdict", "", "verdict",
+                  guard={"guard_port": "verdict", "guard_value": '"new"'}),
+        ],
+    )
+    assert gated.proof.proven is True
+    refused = _guarded_parent(rt, "a26_guard_gated_parent", gated.flow_version.flow_version_id)
+    assert refused.proof.proven is False
+    assert _phase(refused.proof.failure) == "guards"
+    assert _edge_key(refused.proof.failure) == ("f", "amount", "bill", "x")
+
+    # One producer: `n` feeds both flow outputs through unguarded edges.
+    single = _compose(
+        rt, "a26_guard_single",
+        inputs=[_port("x", "input", disclosure_class="open")],
+        outputs=flow_outputs,
+        nodes=[_function_node("n", screen)],
+        edges=[
+            _edge("", "x", "n", "x"),
+            _edge("n", "amount", "", "amount"),
+            _edge("n", "verdict", "", "verdict"),
+        ],
+    )
+    assert single.proof.proven is True
+    parent = _guarded_parent(rt, "a26_guard_single_parent", single.flow_version.flow_version_id)
+    assert parent.proof.proven is True, parent.proof.failure
+    rt.activate_flow_version(parent.flow_version.flow_version_id, actor=OWNER)
+
+    big = rt.start_run("a26_guard_single_parent", inputs=[_value("sum", "700")])
+    assert _enum(big.status) == "succeeded", big
+    statuses = {r.node_id: _enum(r.status) for r in _trace(rt, big.run_id)}
+    assert statuses["bill"] == "succeeded"
+    assert statuses["hold"] == "skipped_by_guard"
+    assert _produced(big, "billed").json_text == "700"
+
+    small = rt.start_run("a26_guard_single_parent", inputs=[_value("sum", "40")])
+    assert _enum(small.status) == "succeeded", small
+    statuses = {r.node_id: _enum(r.status) for r in _trace(rt, small.run_id)}
+    assert statuses["bill"] == "skipped_by_guard"
+    assert statuses["hold"] == "succeeded"
+    assert _produced(small, "held").json_text == "40"
