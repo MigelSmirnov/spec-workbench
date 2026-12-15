@@ -3168,6 +3168,66 @@ flow with an output was proven.
     - Not chosen: requiring the stored direction of a flow endpoint port.
       No rule fixes it, and the field already says which end it is.
 
+## Decision closed by the verification of 2026-12-15, morning
+
+Route B run `cabinet_kernel-route-b-20261215T010815Z` over spec `b106ef54`
+generated, built and deployed every module and stopped at verify: 71
+blocking checks. Each cause was confirmed by replaying the failing checks
+on a copy of the deployed kernel with the one defect changed: five causes
+cover 70 checks, the seventy-first being the focused run of the same tests.
+
+90. **Five readings the verify of `b106ef54` exposed.**
+    - *Was, A (58 checks, `internal_error`).* The `plan_run` note said "use
+      the resulting conclusion and output sources for downstream delivery".
+      A `NodeResult`'s `outputs` hold `InputSource` values, each the source
+      itself with its port; a `FlowMember`'s `outputs` hold `PortDelivery`
+      values that carry a source. The generated `plan_run` read every
+      node's outputs as deliveries and asked a `RecordedSource` for its
+      `source`, so every run with a node feeding another failed at start.
+      Ninth stop of the class decision 78 counts.
+    - *Became, A.* The source of an output port is the `InputSource` among
+      the `NodeResult` outputs with that port, the source itself and never a
+      `PortDelivery`; only a `FlowMember`'s outputs are `PortDelivery`.
+    - *Was, B (5 checks, A13).* `conclude_run_node`: "Before execution leave
+      the node unconcluded" for an empty-list action, while its return note
+      gives such an action's one unindexed `ElementState` holding
+      `ElementNotReached`. The generated module returned no element state;
+      `choose_run_node`, which offers only `ElementNotReached` elements,
+      found no work and the run ended `failed` without a record.
+    - *Became, B.* Before execution the conclusion is absent and a function
+      or operation node still gives its one unindexed `ElementState`:
+      `ElementNotReached` for a function, the answer of
+      `operation_element_conclusion` for an operation (decision 85, 2).
+    - *Was, C (5 checks, A13 and A26).* Decision 84 gives `summarize_run`
+      "effective node results (each mapped group once, unmapped wiring
+      expanded)"; the note said "effective root results" without saying
+      what they are. The generated `plan_run` passed an unmapped flow node's
+      own result, whose conclusion is always absent, so a run through one
+      ended `failed` with its outputs produced.
+    - *Became, C.* The effective root results are the `NodeResult` of every
+      root node, an unmapped flow node replaced at every depth by the
+      effective results of the graph it names, a mapped flow node given once
+      by its own result: decision 84's words, now in the note.
+    - *Was, D (1 check, A26 required test 4).* The CYCLES note says every
+      walk of one version's nodes and edges in any phase completes for a
+      chain as long as `RELEASE_CEILING_FLOW_EXPANDED_NODES_MAX` allows; the
+      generated DISCLOSURE phase found the class that can reach a source by
+      recursion and a chain of 4096 nodes ended on the recursion limit.
+    - *Became, D.* The note that defines the class that can reach a source
+      says that finding it is such a walk and repeats the requirement.
+    - *Was, E (1 check, A09 required test 7).* The outcome order makes a 2xx
+      whose body holds the credential `contract_violation` and a 4xx
+      `operation_refused`. The generated `send_prepared_request` tested the
+      credential before the status, so a 401 echoing the key became
+      `contract_violation`.
+    - *Became, E.* The `failure_detail` note says the credential bytes make
+      `contract_violation` only of a 2xx answer and in any other answer
+      leave the outcome as the order gives it, deciding only the text.
+    - D and E were against texts that already decided them; each requirement
+      now also stands where the generator reads the step it governs.
+    - Decisions 69, 82, 84 and 85 and A09 rules 5 and 7 stand. No rule,
+      model, contract, table, ceiling or outcome changes.
+
 ## Texts of earlier states changed by State 6
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
