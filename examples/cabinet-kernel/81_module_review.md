@@ -1623,3 +1623,22 @@ only variant of `ElementConclusion` with the field, and none for any other; the 
 return notes carry MUST. A scan of every note that reads a field from an operation answering a union found
 no other variant-only field read without its variant. State 7 round 268 clear. Notes only; the other
 modules' PASS stands.
+
+### Imports closure and decision 92, a guard port an edge takes (2026-12-15)
+
+The imports closure against the first code of the planning modules (7c8ab845, code evidence d958f654)
+changed lowered specifications only: `canonical_values`, `run_conclusions` and `run_graph` import the
+models their accepted code inspects (`StoredValueContent`, `CorpusContent`, `ProcessVersionContent`,
+`ContractVersionContent`, `AssembledValueList`, `AssembledFileList`, `SelectionResult`, `NodePositions`),
+and `store` no longer imports `FilterField`, which no note and no contract named. Decision 92 changed the
+notes of three modules. For `run_graph`: an outgoing edge takes its `from_port` and, with a guard, its
+`guard_port`, a guard port taken even when no edge leaves by it; the guard source is reached by the wiring
+that brings the data source, both starting at the same producing node, never a graph input. For `flows`:
+phase `GUARDS` proves the parent as K-21 and A26 say, with each named graph in its flow node's place — the
+data port and the guard port must be produced by one node, found through flow nodes by the one edge
+feeding each output; an edge from the flow input endpoint, or an output fed by several edges or by a flow
+input, has no producing node and fails. For `run_delivery`: a successful guarded source without a
+recorded guard value raises `StoreInternalError` before any `EdgeState`; only a recorded one is compared.
+No State 0-6 text changed except A13 required test 17 (State 2 round 233), which moved the accepted
+context of every module quoting A13. State 7 rounds 269 (three topics, repaired 1f1b7201), 270 (two,
+repaired 145196d5) and 271 clear. Contracts unchanged; the other modules' PASS stands.
