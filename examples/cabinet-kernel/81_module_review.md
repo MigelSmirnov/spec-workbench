@@ -1642,3 +1642,15 @@ recorded guard value raises `StoreInternalError` before any `EdgeState`; only a 
 No State 0-6 text changed except A13 required test 17 (State 2 round 233), which moved the accepted
 context of every module quoting A13. State 7 rounds 269 (three topics, repaired 1f1b7201), 270 (two,
 repaired 145196d5) and 271 clear. Contracts unchanged; the other modules' PASS stands.
+
+### Decision 92, A26 required test 8 (2026-12-15)
+
+A26 required test 8 shows phase 4 under A26's substitution: an edge guarded on a flow node's output is
+refused at that edge, by the phase's first condition, when the named version feeds the data output and
+the guard output from two different nodes or feeds the guard output through a guarded edge; when one
+node feeds both through unguarded edges, the parent is proven and branches by that node's guard value.
+For `flows`: the `GUARDS` note names a guard port reached through an edge with a guard among the cases
+without a producing node, failing at the first condition. Every other changed module moved only by the
+accepted text of A26 and source positions. State 2 rounds 234 (two topics, repaired 9f9b6d9e), 235 (one,
+repaired 62923331) and 236 clear; States 3 217, 4 193, 5 231 and 7 272 clear. Contracts unchanged; the
+other modules' PASS stands.
