@@ -1654,3 +1654,11 @@ without a producing node, failing at the first condition. Every other changed mo
 accepted text of A26 and source positions. State 2 rounds 234 (two topics, repaired 9f9b6d9e), 235 (one,
 repaired 62923331) and 236 clear; States 3 217, 4 193, 5 231 and 7 272 clear. Contracts unchanged; the
 other modules' PASS stands.
+
+### Decision 93, which model canonical_value_bytes reads (2026-12-15)
+
+Verify `20261215_192459` over spec `a9d592a1` blocked: the regenerated `canonical_values` told a model by
+membership in a tuple of fifteen imported model types and refused every answer model of `surface`, so the
+kernel wrote no answer. Reviewed for `canonical_values`: a model is any model of the case, whichever module
+hands it over, told by the JSON form it writes itself and never by a list of model types; decisions 71 and
+78 stand. State 7 round 273 clear. Notes only; the other modules' PASS stands.
