@@ -423,9 +423,9 @@ A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version
    node — when the named version feeds the edge's data output and its guard
    output from two different nodes, or feeds the guard output through a
    guarded edge, which can leave it unproduced. When one node of the version
-   feeds both, the guard output through an unguarded edge, the parent is
-   proven, and a run delivers the edge exactly when that node's guard value
-   equals the edge's, whether or not another edge leaves by the guard output.
+   feeds both outputs through unguarded edges, the parent is proven, and a run
+   delivers the edge exactly when that node's guard value equals the edge's,
+   whether or not another edge leaves by the guard output.
    [witness: verification:kernel_a26_guard_on_flow_output_one_producer]
 
 ### Consequence
