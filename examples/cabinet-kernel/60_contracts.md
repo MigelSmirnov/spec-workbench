@@ -3303,15 +3303,19 @@ of the answer of `operation_element_conclusion`, and
       the inner nodes at which the one edge feeding each flow output
       starts, followed through nested flow nodes, and they must be one
       function or operation node with an empty `map_over`; an output fed
-      by several edges or by a flow input has no producing node and fails.
+      by several edges or by a flow input, and a guard output fed through
+      a guarded edge, which can leave it unproduced (State 2 round 234),
+      have no producing node and fail at phase 4's first condition.
       `plan_run` takes the guard source through the same wiring as the
       data source (decision 69: "the value feeding the named version's flow
       output"), which by the proof starts at the same origin. Hence the
       `derive_run_delivery` invariant holds for every guard. No rule of
       State 0, 1 or 2 changes: the refusal is A05 phase 4's under A26. A26
       required test 8 shows it, since no witness reached a guard on a flow
-      node's output: two producers refused at the edge, one producer
-      proven and branching by its guard value.
+      node's output: two producers, or a guard output behind a guarded
+      edge, refused at the edge by phase 4's first condition, one producer
+      proven and branching by its guard value. `ProofFailure.reason` is
+      text, so no reason code is chosen.
     - Decision 32 (the guard is read from the `guard_port` of the edge's
       own source node, M15) and A13 rule 4 are now carried out for such a
       port. Decision 84 stands: only taken outputs enter assembly, and

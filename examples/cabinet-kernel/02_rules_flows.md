@@ -418,11 +418,14 @@ A26-7: grant.target IS operation_node AND grant.node_path IN grant.flow_version
    activated, leaves the parent's runs executing the version it names.
    [witness: verification:kernel_a26_parent_keeps_named_version]
 8. A26-1: An edge guarded on a flow node's output is refused in phase 4 at
-   that edge when the named version feeds the edge's data output and its guard
-   output from two different nodes; when one node of the version feeds both,
-   the parent is proven, and a run delivers the edge exactly when that node's
-   guard value equals the edge's, whether or not another edge leaves by the
-   guard output.
+   that edge, by the phase's first condition — with the named graph in the
+   flow node's place, the guard port is not an output of the edge's source
+   node — when the named version feeds the edge's data output and its guard
+   output from two different nodes, or feeds the guard output through a
+   guarded edge, which can leave it unproduced. When one node of the version
+   feeds both, the guard output through an unguarded edge, the parent is
+   proven, and a run delivers the edge exactly when that node's guard value
+   equals the edge's, whether or not another edge leaves by the guard output.
    [witness: verification:kernel_a26_guard_on_flow_output_one_producer]
 
 ### Consequence
