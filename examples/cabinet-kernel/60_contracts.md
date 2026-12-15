@@ -3138,6 +3138,36 @@ without repair.
       its own spec for a model built without a required field: only these
       two models, the record sets keyed by type, are built partly filled.
 
+## Decision closed by the verification of 2026-12-15
+
+Route B run `cabinet_kernel-route-b-20261215T002238Z` over spec `733daeab`
+generated, built and deployed every module and stopped at verify: 114
+blocking checks, 106 of them one failure. The generated `prove_version`
+refused every edge into a flow output, "edge target does not exist", so no
+flow with an output was proven.
+
+89. **An edge's flow endpoint port is found in the version's inputs or
+    outputs, whatever its direction.**
+    - *Was.* The EDGES note said the source "exists as an output port of a
+      node or an input port of the flow, then the target as an input port of
+      a node or an output port of the flow, a port of the other direction
+      not counting". The generated helper looked for the target of an edge
+      at the flow endpoint among the version's `outputs` and then kept only
+      ports whose `direction` is `input`: a flow output's direction is
+      `output`, so every edge into a flow output failed. Earlier
+      generations found the endpoint port by its field and passed. Eighth
+      stop of the class decision 78 counts, the first at verify.
+    - *Became.* At a node the source is a port of direction `OUTPUT` and the
+      target one of direction `INPUT` (`models.PortDirection`); at the flow
+      endpoint the source is a port in the version's `inputs` and the target
+      one in its `outputs`, found by the field that holds it, whatever its
+      direction. A node port of the other direction does not count.
+    - A05 rule 1 phase 3 stands: "a port of the other direction does not
+      count" keeps its meaning, a flow input never being a target nor a flow
+      output a source. No rule, model, contract or outcome changes.
+    - Not chosen: requiring the stored direction of a flow endpoint port.
+      No rule fixes it, and the field already says which end it is.
+
 ## Texts of earlier states changed by State 6
 
 - States 1, 3, 4 and 5 (2026-12-14, decision 85): the row model
