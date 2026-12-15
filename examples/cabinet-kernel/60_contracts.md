@@ -3365,6 +3365,50 @@ contains an unsupported item") for an answer model.
     - Not chosen: importing every answer model into `canonical_values`. It
       would invert the module order (`surface` depends on it) and grow the
       list each time an answer is added.
+    - *Withdrawn* the same day by decision 94, before any generation ran on it.
+
+## Decision closed by the owner's review of decision 93 (2026-12-15)
+
+The owner refused decision 93 before Route B ran on it: telling a model by
+the JSON form it writes is again a guess at a shape, only made another way.
+The accepted generation of `d958f654` did exactly that — it called
+`value.model_dump` and took an `AttributeError` for "not a model" — and passed
+the `reflective_attribute_access` gate only because it caught the error
+instead of asking `hasattr`; decision 78 counts that class. A universal
+writer need not import every model: it needs the one type every model
+conforms to, named and imported.
+
+94. **A model is an instance of `BaseModel`; decision 93 is withdrawn.**
+    - *Was.* Decision 93: "the code tells a model by the JSON form it writes
+      itself and never by a list of model types", on the ground that "a
+      module cannot name a type it does not import". The note named no type
+      for a model or an enumeration member, and `canonical_value_bytes` had
+      no import from which either kind could be recognised.
+    - *Became.* `canonical_values` declares `from pydantic import BaseModel`
+      (`imports.third_party_by_module`), the base every model of the case is
+      emitted on (decision 25), and `from enum import Enum` and
+      `from collections.abc import Mapping` (`imports.stdlib_by_module`, both
+      bound in `imports.stdlib`, SPEC_STANDARD §7 and §12), so every type the
+      note tells a kind by reaches the module's local spec as an import and
+      not as prose. The `canonical_value_bytes` note knows each kind only
+      by the one imported type it is a value of: a model by `BaseModel`, read
+      as the JSON object pydantic writes for it in JSON mode, its tag
+      included as decisions 71 and 78 require; an enumeration member by
+      `Enum`; a mapping by `Mapping`. No kind is known by a list of model
+      types or by an attribute the value has or lacks. The note states the
+      behaviour and names the types; the code's means of telling them is not
+      prescribed (SPEC_STANDARD §2, State 7 round 274).
+    - Decision 27 is widened, not reversed: its reason — a model class is
+      recognised by naming `BaseModel`, never by reflection — is the reason
+      here. Two generated modules now name pydantic, `surface` and
+      `canonical_values`; every other module still reaches it only through
+      the models it imports. Decision 25's pin is unchanged, and so is the
+      module order: `BaseModel` comes from the pinned package, not from a
+      module that depends on `canonical_values`.
+    - Decisions 71 and 78 stand. No rule, model, contract, ceiling or outcome
+      changes; the bytes of every value are the ones `d958f654` wrote.
+    - Not chosen: decision 93's reading by form, for the reason above; and
+      importing every answer model, for the reason decision 93 gave.
 
 ## Texts of earlier states changed by State 6
 
