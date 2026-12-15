@@ -1,0 +1,190 @@
+Module: run_graph
+Target path: cabinet_kernel/run_graph.py
+Target file: run_graph.py
+
+IMPORTS (every listed symbol is available; import the ones the module uses):
+from cabinet_kernel.models import DeliveryQuery, DeliveryResult, EdgeEvidence, ElementRef, ElementWaiting, EnclosingLevel, FlowMember, FlowVersion, KernelInstant, NodeEvidence, NodeExecution, NodeExecutionStatus, NodeKind, NodePorts, NodePositions, NodeResult, PlanSummary, PlanningNode, PortDelivery, PositionQuery, ReadinessQuery, ReadinessResult, RecordedSource, Run, RunContext, RunPlan, SelectionQuery, SelectionResult, SummaryQuery, WaitingPoint, AssembledValueList, AssembledFileList, ElementSucceeded, ElementFailed, ElementNotReached, ExecutedImplementation, ExecutedBinding, ListElementSource, MappedListSource, StoredValuesRef, SpooledFilesRef
+from cabinet_kernel.run_conclusions import conclude_run_node
+from cabinet_kernel.run_delivery import derive_run_delivery
+from cabinet_kernel.run_readiness import choose_run_node
+from cabinet_kernel.run_summary import summarize_run
+
+CONTRACTS (function signatures — follow exactly):
+def plan_run(run: Run, context: RunContext, flow_version: FlowVersion, named_versions: tuple[FlowVersion, ...], node_ports: tuple[NodePorts, ...], trace: tuple[NodeExecution, ...], now: KernelInstant) -> RunPlan
+
+IMPORTED FUNCTION SIGNATURES (these come from the imports above):
+def conclude_run_node(context: RunContext, evidence: NodeEvidence) -> NodeResult
+def derive_run_delivery(query: DeliveryQuery) -> DeliveryResult
+def choose_run_node(query: ReadinessQuery) -> ReadinessResult
+def summarize_run(query: SummaryQuery) -> PlanSummary
+
+OWNED FUNCTIONS REQUIRED (must be defined as top-level functions):
+- plan_run: (run: Run, context: RunContext, flow_version: FlowVersion, named_versions: tuple[FlowVersion, ...], node_ports: tuple[NodePorts, ...], trace: tuple[NodeExecution, ...], now: KernelInstant) -> RunPlan
+
+STATIC GATE CONTRACT (deterministic checks; a violating candidate is rejected without repair):
+- Reflective attribute access is rejected: never call getattr, hasattr,
+  setattr, delattr, or vars; a declared field or operation is
+  addressed by its name, including in try/finally cleanup, and a
+  model's fields read generically come from iterating the model,
+  in place or inside an imported operation that does so.
+- A definition whose parameter list differs from its declared contract
+  signature is rejected; keep names and order exactly.
+- A constructed record accepted by a declared insert_*/upsert_*/append_*
+  operation must reach a call or return; a built-and-dropped record is
+  rejected.
+- Instantiating a spec-declared interface is rejected; construct the
+  module-owned concrete class instead.
+- A stub, placeholder, or fail-closed body for a contracted callable is
+  rejected; implement the complete specified behavior.
+- A top-level import of a package outside the Python standard library and
+  this project's own modules is rejected unless IMPORTS lists it; a note
+  never adds a package to IMPORTS.
+- A model is constructed with values of its declared field types; a field
+  typed tuple[...] receives a tuple, built with tuple(...) where the items
+  were collected in a list, never the list itself.
+- A value passed to a model field is narrowed at the call itself: a name
+  seeded with None, set on some branches and passed later under a test of
+  another name is rejected; build the value where it is obtained and pass
+  it there, or test that same name for None at the call.
+- An enum member is read only by a name the models module declares for it;
+  a member or attribute the enum does not have is rejected, read through
+  the class or through a value of the enum. Compare a value with the
+  member itself, never its .name with a text: .name is the first name the
+  models module declares for the value, and a text no member's .name is
+  is rejected.
+
+OWNED CLASSES REQUIRED (must be defined locally, not merely referenced):
+No owned local classes required.
+
+CONCRETE IMPLEMENTATION OBLIGATIONS:
+No local concrete-to-interface obligations.
+
+REQUIREMENTS (notes — implement these):
+- plan_run: [DEPENDENCY_BOUNDARY] MUST derive a fresh plan from the trusted run inputs, supplied versions, declarations, context and recorded trace. Ignore the saved status and derive waits and outputs afresh. Propagate dependency errors unchanged. Read no clock or additional versions and write nothing. Trust the proved acyclic wiring, coverage of receiving ports, uniqueness of delivery, canonical guard data and recorded origin of each taken mapped flow output. Use the supplied now for every draft.
+- plan_run: [DETERMINISM_OR_ORDERING] MUST compare node paths by enclosing node ids followed by node_id in Unicode code point order, prefix first, then all indices outermost first with absence before any index. Match elements by this entire address. Only for function and operation declarations find NodePorts by the complete sequence of node ids alone. For the FLOW member of = models.NodeKind use the inputs and outputs of the named_versions entry identified by flow_version_id, including for empty lists.
+- plan_run: [ORCHESTRATION] MUST resolve dependencies in each graph instance regardless of declaration order, starting at flow_version with RecordedSource for each original run input ref. Form a PlanningNode with the full enclosing path for each node. For each receiving node and each graph output set ask derive_run_delivery with a DeliveryQuery containing run_id and now, receiving ports and constants and each incoming EdgeEvidence in original edge order. Use an ElementRef with no local index for a node target and no target for graph outputs. A source endpoint outside this graph’s node set identifies a graph input and a destination outside it identifies a graph output.
+- plan_run: [ORCHESTRATION] For a node origin MUST construct PortDelivery for from_port using the matching source in the producing node’s outputs or no source if unavailable. Clear both absence flags and pass the producing node’s conclusion separately as origin_conclusion. For graph inputs and unmapped wiring pass individual port facts with no origin_conclusion. For a guarded edge with available source supply as guard_source the recorded source that reaches guard_port by the wiring that brings the from_port source, an unmapped flow node's guard_port being the output fact taken by name from its graph: by the flow proof both start at the same origin, a function or operation node, so its success recorded the guard port, which its outgoing edges take whether or not another edge leaves by that port. Otherwise omit guard_source. Use the returned port facts for discovery. Set target_conclusion to the receiving node's conclusion from conclude_run_node over its whole-node records with positions absent, absent when it has none, and never decide settlement itself. Collect any returned draft. Never propagate a draft as evidence.
+- plan_run: [ORCHESTRATION] MUST expand an unmapped flow as wiring per port even while other inputs are unavailable. Forward its input facts by name to its graph and take its output facts by name from that graph. Request no propagation draft for the wiring itself. For any other node ask choose_run_node with PositionQuery only once every input source is available, including ordinary ports. Keep every returned NodePositions unfiltered and never drop a position or node because the trace holds a record for it. For a mapped flow expand the named graph only for actual indices with the corresponding element sources. Append an EnclosingLevel with the flow node id and this index, absent for unmapped wiring. An empty flow action and a mismatch expand nothing.
+- plan_run: [ORCHESTRATION] For each effective node MUST ask conclude_run_node with context and NodeEvidence holding its target, trace in store order, discovered positions when available and as taken_outputs exactly the output declarations its outgoing edges take: the from_port of each outgoing edge and the guard_port of each outgoing edge with a guard, a guard port taken even when no edge leaves by it. Include one FlowMember per actual mapped flow position in index order with its map_index, effective inner NodeResult values and output port deliveries. Keep whole records visible without positions. Use the resulting conclusion for downstream delivery, and as the source of an output port the value among the NodeResult outputs whose port is that name: each of those outputs is itself a source, never a PortDelivery holding one, unlike the outputs of a FlowMember; no source when none has that port. Count each mapped group once in its parent and expand unmapped wiring into its members.
+- plan_run: [ORCHESTRATION] MUST gather all propagation drafts from committed evidence first. With any such draft omit selection. Otherwise ask choose_run_node with SelectionQuery carrying run_id and now, candidates holding every NodePositions obtained in this plan for every node kind, an empty or nonempty mapped flow and a length mismatch included, and results holding every NodeResult across expanded instances. Use only its selected work or its single length draft. Detect owner refusal from any trace record with the REFUSED_BY_OWNER member of = models.NodeExecutionStatus. Ask summarize_run with SummaryQuery carrying that fact, effective root results, a WaitingPoint at every ElementWaiting address with its reason in node path order, draft and work presence and root output port facts. The effective root results are the NodeResult of every node of the root graph, an unmapped flow node replaced, at every depth, by the effective results of the graph it names, and a mapped flow node given once by its own NodeResult. When suppress_work holds clear both drafts and next_node.
+- plan_run: [RETURN_SHAPE] MUST report conclusions from all function and operation element states across expanded instances exactly once in node path order, edges from the root graph alone restored to original edge order, derived drafts in node path order and the optional next_node. Take status, waiting, outputs and missing_outputs unchanged from the summary.
+
+MODEL DATA DEFINITIONS (READ-ONLY SPEC DATA, NOT CODE):
+The following JSON values are read-only spec data, not Python class definitions.
+Do not emit classes, Pydantic models, create_model calls, or assignments from this section.
+Omitted model-schema/data references:
+- NodeExecutionStatus: omitted because it is an imported runtime model schema
+- NodeKind: omitted because it is an imported runtime model schema
+
+MODEL DATA ADDRESSES (SPEC DATA, NOT IMPORT PATHS):
+The following = models.* references are canonical spec data addresses, not Python module paths.
+Read their structured JSON values from MODEL DATA DEFINITIONS when present in this prompt.
+Never convert a spec data address into `import models` or `from models.* import ...`.
+models.* entries listed as spec data are read-only spec addresses, not Python import paths and not cabinet_kernel.models imports.
+Only import runtime model symbols from cabinet_kernel.models when they are explicitly listed in IMPORTS.
+- models.NodeExecutionStatus: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+- models.NodeKind: runtime model schema omitted from non-model prompt; exported from cabinet_kernel.models by IMPORTS.
+
+IMPORTED MODEL OWNERSHIP (DO NOT REDEFINE):
+Imported runtime model symbols are owned by their source modules listed in IMPORTS; use them as imported and do not redefine them here.
+
+RUNTIME MODEL SURFACE (CORE.MODELS IMPORTS):
+These are imported runtime symbols from cabinet_kernel.models. Use the listed enum member names and model fields exactly.
+A model field whose type is a Literal of one value (a union's tag) is set by the model itself and is not listed below: never pass it, read it or compare it. Tell the variants of a union apart with isinstance on the variant class, and compare an enum value with its member, never with a string.
+- AssembledFileList fields (exact, no others exist): port: str, ref: SpooledFilesRef
+- AssembledValueList fields (exact, no others exist): canonical_json: bytes, port: str, ref: StoredValuesRef, stored_value: StoredValue
+- DeliveryQuery fields (exact, no others exist): constants: tuple[FlowConstant, ...], incoming: tuple[EdgeEvidence, ...], now: KernelInstant, ports: tuple[Port, ...], run_id: str, target: ElementRef | None, target_conclusion: NodeConclusion | None
+- DeliveryResult fields (exact, no others exist): draft: NodeExecutionDraft | None, edges: tuple[EdgeState, ...], ports: tuple[PortDelivery, ...]
+- EdgeEvidence fields (exact, no others exist): edge: FlowEdge, guard_source: RecordedSource | None, origin: PortDelivery, origin_conclusion: NodeConclusion | None
+- ElementFailed fields (exact, no others exist): detail_code: DetailCode | None, status: NodeExecutionStatus
+- ElementNotReached fields (exact, no others exist): (no fields besides its tag)
+- ElementRef fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], map_index: int | None, node_id: str
+- ElementSucceeded fields (exact, no others exist): outputs: tuple[RunPortRef, ...]
+- ElementWaiting fields (exact, no others exist): approval_id: str | None, reason: WaitReason
+- EnclosingLevel fields (exact, no others exist): map_index: int | None, node_id: str
+- ExecutedBinding fields (exact, no others exist): binding_id: str
+- ExecutedImplementation fields (exact, no others exist): implementation_id: str
+- FlowMember fields (exact, no others exist): map_index: int, members: tuple[NodeResult, ...], outputs: tuple[PortDelivery, ...]
+- FlowVersion fields (exact, no others exist): authored_at: KernelInstant, authored_by: Actor, constants: tuple[FlowConstant, ...], edges: tuple[FlowEdge, ...], flow_id: str, flow_version_id: str, inputs: tuple[Port, ...], nodes: tuple[FlowNode, ...], outputs: tuple[Port, ...]
+- KernelInstant fields (exact, no others exist): epoch_us: int
+- ListElementSource fields (exact, no others exist): list: ListSource, map_index: int, port: str
+- MappedListSource fields (exact, no others exist): list: AssembledList, port: str
+- NodeEvidence fields (exact, no others exist): members: tuple[FlowMember, ...], positions: NodePositions | None, taken_outputs: tuple[Port, ...], target: PlanningNode, trace: tuple[NodeExecution, ...]
+- NodeExecution fields (exact, no others exist): attempt_number: int, detail_code: DetailCode | None, enclosing: tuple[EnclosingLevel, ...] = (), ended_at: KernelInstant, executed: Executed | None, failure_detail: str | None, inputs: tuple[RunPortRef, ...], map_index: int | None, node_id: str, outputs: tuple[RunPortRef, ...], resources_used: ResourceUsage | None, run_id: str, started_at: KernelInstant, status: NodeExecutionStatus
+- NodeExecutionStatus enum members: CONTRACT_VIOLATION='contract_violation', CRASHED='crashed', OPERATION_FAILED='operation_failed', OPERATION_REFUSED='operation_refused', OUTCOME_UNKNOWN='outcome_unknown', REFUSED_BY_OWNER='refused_by_owner', RESOURCE_EXHAUSTED='resource_exhausted', SANDBOX_VIOLATION='sandbox_violation', SERVICE_UNREACHABLE='service_unreachable', SKIPPED_BY_GUARD='skipped_by_guard', SUCCEEDED='succeeded', TIMEOUT='timeout', UPSTREAM_FAILED='upstream_failed'
+- NodeKind enum members: FLOW='flow', FUNCTION='function', OPERATION='operation'
+- NodePorts fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], inputs: tuple[Port, ...], node_id: str, outputs: tuple[Port, ...]
+- NodePositions fields (exact, no others exist): elements: tuple[ReadyElement, ...], mismatch: LengthMismatch | None, target: PlanningNode
+- NodeResult fields (exact, no others exist): conclusion: NodeConclusion | None, elements: tuple[ElementState, ...], outputs: tuple[InputSource, ...], target: PlanningNode
+- PlanSummary fields (exact, no others exist): missing_outputs: tuple[MissingOutput, ...], outputs: tuple[InputSource, ...], status: RunStatus, suppress_work: bool, waiting: tuple[WaitingPoint, ...]
+- PlanningNode fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], node: FlowNode
+- PortDelivery fields (exact, no others exist): closed_by_guards: bool, port: str, source: InputSource | None, upstream_failed: bool
+- PositionQuery fields (exact, no others exist): sources: tuple[InputSource, ...], target: PlanningNode
+- ReadinessQuery discriminated union (exact variants, no others exist): PositionQuery, SelectionQuery; a value of ReadinessQuery is an instance of one of these variants, never of another model, told apart with isinstance; ReadinessQuery itself is not constructed
+- ReadinessResult discriminated union (exact variants, no others exist): NodePositions, SelectionResult; a value of ReadinessResult is an instance of one of these variants, never of another model, told apart with isinstance; ReadinessResult itself is not constructed
+- RecordedSource fields (exact, no others exist): port: str, ref: RunPortRef
+- Run fields (exact, no others exist): cancelled_by: Actor | None, ended_at: KernelInstant | None, ended_position: int | None, flow_version_id: str, inputs: tuple[RunPortRef, ...], outputs: tuple[RunPortRef, ...], pinned_implementations: tuple[PinnedImplementation, ...], released_at: KernelInstant | None, released_by: Actor | None, resumptions: tuple[Resumption, ...], run_id: str, started_at: KernelInstant, started_by: Actor, started_position: int | None, status: RunStatus, waiting: tuple[WaitingPoint, ...]
+- RunContext fields (exact, no others exist): flow_version_id: str, run_id: str, started_under: int
+- RunPlan fields (exact, no others exist): conclusions: tuple[ElementState, ...], derived: tuple[NodeExecutionDraft, ...], edges: tuple[EdgeState, ...], missing_outputs: tuple[MissingOutput, ...], next_node: ReadyNode | None, outputs: tuple[InputSource, ...], status: RunStatus, waiting: tuple[WaitingPoint, ...]
+- SelectionQuery fields (exact, no others exist): candidates: tuple[NodePositions, ...], now: KernelInstant, results: tuple[NodeResult, ...], run_id: str
+- SelectionResult fields (exact, no others exist): draft: NodeExecutionDraft | None, next_node: ReadyNode | None
+- SpooledFilesRef fields (exact, no others exist): disclosure_class: DisclosureClass, files: tuple[SpooledFileKey, ...], port: str
+- StoredValuesRef fields (exact, no others exist): port: str, value_id: str
+- SummaryQuery fields (exact, no others exist): has_drafts: bool, has_work: bool, nodes: tuple[NodeResult, ...], outputs: tuple[PortDelivery, ...], refused_by_owner: bool, waiting: tuple[WaitingPoint, ...]
+- WaitingPoint fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...] = (), map_index: int | None, node_id: str, reason: WaitReason
+Field-type models reachable from the imports above (read their fields through the owning field; not imported here):
+- Actor fields (exact, no others exist): kind: ActorKind, agent_name: str | None
+- AssembledList discriminated union (exact variants, no others exist): AssembledValueList, AssembledFileList; a value of AssembledList is an instance of one of these variants, never of another model, told apart with isinstance; AssembledList itself is not constructed
+- EdgeState fields (exact, no others exist): edge: FlowEdge, delivery: EdgeDelivery
+- ElementState fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], node_id: str, map_index: int | None, conclusion: ElementConclusion
+- Executed discriminated union (exact variants, no others exist): ExecutedImplementation, ExecutedBinding; a value of Executed is an instance of one of these variants, never of another model, told apart with isinstance; Executed itself is not constructed
+- FlowConstant fields (exact, no others exist): to_node: str, to_port: str, value: str
+- FlowEdge fields (exact, no others exist): from_node: str, from_port: str, to_node: str, to_port: str, guard: EdgeGuard | None
+- FlowNode fields (exact, no others exist): node_id: str, kind: NodeKind, contract_version_id: str | None, binding_id: str | None, flow_version_id: str | None, map_over: tuple[str, ...]
+- InputSource discriminated union (exact variants, no others exist): RecordedSource, ListElementSource, MappedListSource; a value of InputSource is an instance of one of these variants, never of another model, told apart with isinstance; InputSource itself is not constructed
+- LengthMismatch fields (exact, no others exist): lengths: tuple[MappedPortLength, ...]
+- ListSource discriminated union (exact variants, no others exist): RecordedSource, MappedListSource; a value of ListSource is an instance of one of these variants, never of another model, told apart with isinstance; ListSource itself is not constructed
+- MissingOutput fields (exact, no others exist): port: str, reason: OutputReason
+- NodeExecutionDraft fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...], node_id: str, map_index: int | None, executed: Executed | None, inputs: tuple[RunPortRef, ...], outputs: tuple[RunPortRef, ...], status: NodeExecutionStatus, detail_code: DetailCode | None, failure_detail: str | None, resources_used: ResourceUsage | None, started_at: KernelInstant, ended_at: KernelInstant
+- PinnedImplementation fields (exact, no others exist): enclosing_nodes: tuple[str, ...] = (), node_id: str, implementation_id: str
+- Port fields (exact, no others exist): name: str, direction: PortDirection, value_schema: str, carriage: Carriage, media_type: str | None, cardinality: Cardinality, disclosure_class: DisclosureClass | None
+- ReadyElement fields (exact, no others exist): map_index: int | None, sources: tuple[InputSource, ...]
+- ReadyNode fields (exact, no others exist): enclosing: tuple[EnclosingLevel, ...], node: FlowNode, over_empty_list: bool, elements: tuple[ReadyElement, ...]
+- ResourceUsage fields (exact, no others exist): wall_time_ms: int, memory_bytes: int, output_bytes: int
+- Resumption fields (exact, no others exist): resumed_by: Actor, resumed_at: KernelInstant
+- RunPortRef discriminated union (exact variants, no others exist): StoredValuesRef, SpooledFilesRef; a value of RunPortRef is an instance of one of these variants, never of another model, told apart with isinstance; RunPortRef itself is not constructed
+- SpooledFileKey fields (exact, no others exist): run_id: str, enclosing: tuple[EnclosingLevel, ...] = (), producer_node_id: str, map_index: int | None, attempt_number: int, producer_port: str, list_index: int | None
+- StoredValue fields (exact, no others exist): value_id: str, value_digest: str, carriage: Carriage, media_type: str | None, value_schema: str, disclosure_class: DisclosureClass, size_bytes: int
+- ElementConclusion discriminated union (exact variants, no others exist): ElementSucceeded, ElementFailed, ElementWaiting, ElementNotReached; a value of ElementConclusion is an instance of one of these variants, never of another model, told apart with isinstance; ElementConclusion itself is not constructed
+- EdgeGuard fields (exact, no others exist): guard_port: str, guard_value: str
+- MappedPortLength fields (exact, no others exist): port: str, length: int
+
+MODULE-LOCAL EXCEPTION EXPORTS:
+If any exception class is listed here, define it in this file at top level.
+Do not import these classes from core.errors or any other module.
+No module-local exception exports required.
+
+FUNCTION ORDER (define in this order):
+plan_run
+
+MODELS CONTEXT:
+Runtime models live in cabinet_kernel.models. Use IMPORTS and IMPORTED MODEL
+OWNERSHIP for runtime model symbols; do not reproduce model schemas
+or import from a top-level models module.
+
+Generate the complete run_graph.py file.
+Every owned function listed above must be implemented exactly once at module top level.
+Define every class and method listed in OWNED CLASSES REQUIRED in this file.
+For every local binding in CONCRETE IMPLEMENTATION OBLIGATIONS, inherit the declared interface and implement its complete method surface with non-placeholder bodies.
+If this is the models module, emit every enum/model in MODEL DEFINITIONS exactly once.
+If this is not the models module, do not emit Pydantic model classes, enums, create_model calls, or local model schema shadows.
+Do not invent model fields or enum values not present in the imported runtime models.
+Use only the IMPORTS listed above plus required standard library imports.
+Import from IMPORTS every symbol the module uses, including symbols used only in annotations, and annotate each parameter with the type its CONTRACTS signature declares, never object or nothing in its place; a parameter the signature itself declares as object is annotated object.
+Never import from a top-level models module or models.*; runtime models live in cabinet_kernel.models only when listed in IMPORTS.
+`models.<name>` in notes is a canonical spec data address, not an importable Python module.
+When one owner module provides a function and cabinet_kernel.models provides a DTO with a similar name, split the imports by source exactly as listed in IMPORTS.
+Construct imported runtime models only with the fields listed in IMPORTED MODEL SURFACE; models are frozen and forbid extra fields, so an invented keyword argument fails at runtime.
+Read from a model value only the fields listed for its type; never use getattr(value, name, default) to probe for a field that is not declared.
+Never assign to an attribute of a model value (models are frozen): derive a changed value with value.model_copy(update={...}) or construct a new instance.
+Define every class listed in MODULE-LOCAL EXCEPTION EXPORTS in this file.
