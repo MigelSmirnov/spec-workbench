@@ -3285,6 +3285,30 @@ of the answer of `operation_element_conclusion`, and
       broken-invariant form `empty_list_outputs` uses, and never reads it as
       a mismatch. A13 required test 17 is witnessed with a guard port that
       no edge leaves by.
+    - *Was, the flow node (2026-12-15, after the probe).* The `GUARDS` note
+      checked the guard port against the edge's source node as written, so
+      an edge from a flow node was proven whenever the flow output was a
+      closed set, though the named version may feed the data output and
+      the guard output from different inner nodes. A probe on the same
+      kernel (flow node `f`, its `amount` fed by `s`, its `verdict` by `p`,
+      `bill` guarded on `verdict`) was proven and, at 700, concluded `bill`
+      `skipped_by_guard` when `amount` arrived, before `p` had run. K-21
+      and A26 already decide it: the parent is proven as if the named graph
+      stood in the node's place, and A05 phase 4 asks the guard port to be
+      an output of the edge's own source node. Under substitution `s` and
+      `p` are two nodes, so the flow must be refused. The State 7 notes
+      read the graph as written.
+    - *Became, the flow node.* The `GUARDS` note applies the substitution:
+      for a flow node the source node and the guard's producing node are
+      the inner nodes at which the one edge feeding each flow output
+      starts, followed through nested flow nodes, and they must be one
+      function or operation node with an empty `map_over`; an output fed
+      by several edges or by a flow input has no producing node and fails.
+      `plan_run` takes the guard source through the same wiring as the
+      data source (decision 69: "the value feeding the named version's flow
+      output"), which by the proof starts at the same origin. Hence the
+      `derive_run_delivery` invariant holds for every guard. No State 0,
+      1 or 2 text changes: the refusal is A05 phase 4's under A26.
     - Decision 32 (the guard is read from the `guard_port` of the edge's
       own source node, M15) and A13 rule 4 are now carried out for such a
       port. Decision 84 stands: only taken outputs enter assembly, and
@@ -3298,6 +3322,10 @@ of the answer of `operation_element_conclusion`, and
       `taken_outputs`. It would change a contract to pass a fact `plan_run`
       already holds, and `conclude_run_node` would still have to give the
       port's source.
+    - Not chosen either (owner, 2026-12-15): refusing every guard from a
+      flow node in A05 and K-21. That would add a product rule and an
+      exception to K-21's substitution for what is a reading of the graph,
+      the mechanics of State 7.
 
 ## Texts of earlier states changed by State 6
 
