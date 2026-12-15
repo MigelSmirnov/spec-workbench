@@ -3185,19 +3185,23 @@ cover 70 checks, the seventy-first being the focused run of the same tests.
       node's outputs as deliveries and asked a `RecordedSource` for its
       `source`, so every run with a node feeding another failed at start.
       Ninth stop of the class decision 78 counts.
-    - *Became, A.* The source of an output port is the `InputSource` among
-      the `NodeResult` outputs with that port, the source itself and never a
-      `PortDelivery`; only a `FlowMember`'s outputs are `PortDelivery`.
+    - *Became, A.* The source of an output port is the value among the
+      `NodeResult` outputs with that port, itself a source and never a
+      `PortDelivery`, unlike a `FlowMember`'s outputs. The note does not
+      name the union `InputSource`, which `run_graph` does not import
+      (State 7 round 266).
     - *Was, B (5 checks, A13).* `conclude_run_node`: "Before execution leave
       the node unconcluded" for an empty-list action, while its return note
       gives such an action's one unindexed `ElementState` holding
       `ElementNotReached`. The generated module returned no element state;
       `choose_run_node`, which offers only `ElementNotReached` elements,
       found no work and the run ended `failed` without a record.
-    - *Became, B.* Before execution the conclusion is absent and a function
-      or operation node still gives its one unindexed `ElementState`:
-      `ElementNotReached` for a function, the answer of
-      `operation_element_conclusion` for an operation (decision 85, 2).
+    - *Became, B.* Before execution a function node's conclusion is absent
+      and it still gives its one unindexed `ElementState` holding
+      `ElementNotReached`; an operation node gives one holding the answer of
+      `operation_element_conclusion` and concludes from it as any operation
+      element does, `ElementNotReached` leaving it absent; a flow node's
+      conclusion is absent (decision 85, 2; State 7 round 266).
     - *Was, C (5 checks, A13 and A26).* Decision 84 gives `summarize_run`
       "effective node results (each mapped group once, unmapped wiring
       expanded)"; the note said "effective root results" without saying
@@ -3222,7 +3226,8 @@ cover 70 checks, the seventy-first being the focused run of the same tests.
       `contract_violation`.
     - *Became, E.* The `failure_detail` note says the credential bytes make
       `contract_violation` only of a 2xx answer and in any other answer
-      leave the outcome as the order gives it, deciding only the text.
+      leave the outcome as the order gives it, deciding only the text; the
+      member is named `CONTRACT_VIOLATION` of `models.ServiceOutcome`.
     - D and E were against texts that already decided them; each requirement
       now also stands where the generator reads the step it governs.
     - Decisions 69, 82, 84 and 85 and A09 rules 5 and 7 stand. No rule,
