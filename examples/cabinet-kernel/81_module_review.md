@@ -1643,7 +1643,7 @@ No State 0-6 text changed except A13 required test 17 (State 2 round 233), which
 context of every module quoting A13. State 7 rounds 269 (three topics, repaired 1f1b7201), 270 (two,
 repaired 145196d5) and 271 clear. Contracts unchanged; the other modules' PASS stands.
 
-### Decision 92, A26 required test 8 (2026-12-15)
+### Decision 92, a guard on a flow node's output (2026-12-15)
 
 A26 required test 8 shows phase 4 under A26's substitution: an edge guarded on a flow node's output is
 refused at that edge, by the phase's first condition, when the named version feeds the data output and
