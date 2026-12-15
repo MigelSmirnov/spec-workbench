@@ -3334,6 +3334,38 @@ of the answer of `operation_element_conclusion`, and
       exception to K-21's substitution for what is a reading of the graph,
       the mechanics of State 7.
 
+## Decision closed by the verification of 2026-12-15, evening
+
+Route B over spec `a9d592a1` (decision 92) regenerated every module and
+verify run `20261215_192459` blocked: 162 runtime witnesses ended in
+`WireClosed` and 18 more in its consequence. The kernel answered every
+request with `internal_error` and then failed to write that answer, since
+`canonical_values._value_json_text` raised `NonCanonicalValueError` ("value
+contains an unsupported item") for an answer model.
+
+93. **A model is any model of the case, told by the JSON form it writes.**
+    - *Was.* The `canonical_value_bytes` note read "a model the object of
+      the model's own JSON form" and did not say which models. The
+      generation of `20261215_192459` read "a model" as the models the
+      module imports and told one by membership in a tuple of fifteen
+      model types; an answer of `surface` (decision 78) is none of them,
+      so every answer was refused. The accepted generation of `d958f654`
+      had read any value with its own JSON form as a model. The note
+      allowed both; the class decision 78 counts, found by verify.
+    - *Became.* A model is any model of the case, whichever module hands it
+      over, an answer model of `surface` as much as a model `canonical_values`
+      imports; the code tells a model by the JSON form it writes itself and
+      never by a list of model types. A module cannot name a type it does
+      not import, so the reading by kind is the only one that reaches every
+      model decisions 71 and 78 send it.
+    - Decisions 71 and 78 stand: one operation writes a kernel value as
+      JSON, by the model's own form, its tag included. No rule, model,
+      contract, ceiling or outcome changes; the bytes of every value are
+      the ones `d958f654` wrote.
+    - Not chosen: importing every answer model into `canonical_values`. It
+      would invert the module order (`surface` depends on it) and grow the
+      list each time an answer is added.
+
 ## Texts of earlier states changed by State 6
 
 - State 2 (2026-12-15, decision 92): A13 required test 17, a guard port
