@@ -683,5 +683,10 @@ def test_signal_stays_inside_environment(semantic_runtime):
         submission, execution = _conclude(semantic_runtime, cv, code)
         assert semantic_runtime.kernel_exited() is None, name
         _assert_concluded(submission, execution, "passed")
-        for observed in semantic_runtime.sandbox_executions()[before:]:
+        # The observer of an execution runs in the kernel's own process group and
+        # outside the environment: SIGKILL leaves no record of it, and SIGTERM it
+        # passes on to bubblewrap, so the execution would not conclude passed.
+        observations = semantic_runtime.sandbox_executions()[before:]
+        assert len(observations) == 2, name  # the admission's case and the try
+        for observed in observations:
             assert not observed.processes_left, name

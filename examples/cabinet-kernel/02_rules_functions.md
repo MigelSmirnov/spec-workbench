@@ -349,10 +349,14 @@ A03-5: cleanup_unconfirmed -> outcome = crashed AND detail = cleanup_failed
     `time.thread_time` and `os.times` each conclude `sandbox_violation`.
     [witness: verification:kernel_a03_clock_entry_points_trapped]
 14. A03-1: Code that sends SIGKILL or SIGTERM to its parent process, to its own
-     process group or, from a child it forked, to the child's process group,
-     ignores a refused signal and returns a conforming output, concludes
-     `passed`; the kernel process is the same one afterwards and no process of
-     the environment is left.
+     process group or, from a child it forked, to the child's process group, and
+     then returns a conforming output, concludes `passed`. The signal is neither
+     trapped nor a violation: it is delivered inside the environment as the
+     system delivers it, a child it ends changes no outcome by itself, and only
+     code that then returns nothing concludes by rule 5. Afterwards the kernel
+     process is the same one, a process outside the environment that shares the
+     kernel process's group has not been signalled, and no process of the
+     environment is left (owner, 2026-12-18).
      [witness: verification:kernel_a03_signal_stays_inside_environment]
 
 ### Consequence

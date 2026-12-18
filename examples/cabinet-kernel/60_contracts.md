@@ -3442,8 +3442,15 @@ conforms to, named and imported.
     - Not chosen: a trap on signals in the audit hook. The traps classify
       ordinary attempts; the isolation of rule 1 is the boundary (A03 rule 4).
     - No model, contract, ceiling or outcome changes. A signal to the
-      environment's own group is no violation: it concludes by what the code
-      then does.
+      environment's own group is no violation: it is delivered inside the
+      environment and the execution concludes by what the code then does
+      (owner, 2026-12-18; State 2 round 237, T1). Not chosen: refusing the
+      signals before delivery, a trap that would say nothing about isolation.
+    - Required test 14 also looks from outside (owner, 2026-12-18; round 237,
+      T3): a process that shares the kernel process's group is not signalled.
+      In the witness it is the fixture's observer of bubblewrap, which the
+      kernel starts in its own group and which records each execution only if
+      it lives to the execution's end.
 
 ## Decisions closed by the server request on numbers below one (2026-12-18)
 
