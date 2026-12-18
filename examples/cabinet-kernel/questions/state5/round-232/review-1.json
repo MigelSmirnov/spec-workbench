@@ -1,0 +1,127 @@
+{
+ "open_points": [
+  {
+   "subject": "canonical_values.canonical_bytes numeric refusal",
+   "kind": "contradictory_failure_contract",
+   "text": "`refused` for a value JCS cannot represent — a non-finite number, a duplicate\nkey — and for a value whose `json_depth` exceeds `json_depth_max` (A20\nrule 1).",
+   "question": "Must this Errors contract also refuse a numeric spelling that cannot be held exactly and reproduced as its shortest IEEE-double round trip, as A01 requires, rather than accepting a rounded value?",
+   "options": [
+    "Add the non-round-tripping numeric-spelling refusal to `canonical_bytes`; `surface` translates it to `invalid_request` for request-carried JSON text.",
+    "Accept and round such spellings, contradicting A01's required result.",
+    "Give numeric-spelling validation to `surface` and state that `canonical_bytes` receives only already-valid numeric representations."
+   ],
+   "default_guess": "Add the refusal to `canonical_bytes` and preserve the new `invalid_request` translation at request entry.",
+   "witness": {
+    "initial": "An authenticated request carries the JSON number text `18014398509481991`.",
+    "events": [
+     "`module:surface` validates the request and asks `canonical_values.canonical_bytes` to canonicalise the carried JSON text."
+    ],
+    "outcomes": [
+     "Following A01, `canonical_bytes` refuses because the spelling is not exactly held and does not round-trip; the surface answers `invalid_request`.",
+     "Following the stated Errors list, `canonical_bytes` accepts a rounded IEEE-double value and returns canonical bytes."
+    ],
+    "observer": "The request caller sees acceptance instead of `invalid_request`, and any resulting identity or stored value differs."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "canonical_values.canonical_bytes input meaning",
+   "kind": "ambiguous_boundary_input",
+   "text": "One JSON value.",
+   "question": "When `surface` supplies a JSON text carried inside a request, does `canonical_bytes` receive the raw JSON document, a parsed semantic value, or a distinct wrapper preserving the original number spelling and duplicate object members? The boundary must distinguish a JSON document from a JSON string value and must preserve enough information to enforce duplicate-key and numeric-spelling refusals.",
+   "options": [
+    "Accept a raw JSON-document input distinct from an ordinary string value, with its exact contract form deferred to State 6.",
+    "Have `surface` parse and validate the document, then pass a semantic JSON value plus the validation facts needed by `canonical_bytes`.",
+    "Split raw-text canonicalisation from semantic-value canonicalisation into separate public operations."
+   ],
+   "default_guess": "Use a distinct raw-JSON-document input form whose exact type is defined in State 6.",
+   "witness": {
+    "initial": "A request field carries the JSON text `{\"a\":1,\"a\":2}`.",
+    "events": [
+     "`module:surface` passes the field through the canonicalisation boundary before any lower module sees it."
+    ],
+    "outcomes": [
+     "If the boundary receives the raw document, `canonical_bytes` detects the duplicate key and the surface answers `invalid_request`.",
+     "If the boundary receives an ordinary parsed value or treats the host string as a JSON string, the duplicate is lost or the text itself is canonicalised and the request is accepted."
+    ],
+    "observer": "The request caller sees refusal versus acceptance."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "data_provider.NUMBER_NOTATION_RULES public obligation",
+   "kind": "missing_module_contract",
+   "text": "the ordered bounds and digit-count condition of\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1), keyed by\nnotation with no row for the exponent fallback, which applies when\nno row holds",
+   "question": "What State 5 public obligation exposes `NUMBER_NOTATION_RULES` from `module:data_provider`, and which modules may rely on its ordering, fixed-notation rows, digit-count condition and exponent fallback?",
+   "options": [
+    "Expose `NUMBER_NOTATION_RULES` directly to `module:canonical_values` as a release-fixed public constant with those semantics.",
+    "Expose an accessor that answers the applicable notation rule while keeping the table hidden.",
+    "Make `canonical_values` own or duplicate the thresholds, contrary to the stated `data_provider` ownership."
+   ],
+   "default_guess": "Expose the release-fixed constant directly to `canonical_values`, while deferring its exact field shape to State 6.",
+   "unit": "?"
+  },
+  {
+   "subject": "NUMBER_NOTATION_RULES representation",
+   "kind": "later_layer_contract_form",
+   "text": "the ordered bounds and digit-count condition of\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1), keyed by\nnotation with no row for the exponent fallback, which applies when\nno row holds",
+   "question": "What exact typed representation records the ordered fixed-notation rows, their bounds and digit-count condition while leaving exponent form as the no-row fallback?",
+   "decision_owner": "6",
+   "options": [
+    "An insertion-ordered mapping from notation identifiers to typed rule records.",
+    "An ordered tuple of typed rows, each carrying its notation identifier.",
+    "A dedicated immutable table model with an operation that selects the first matching row."
+   ],
+   "consequences": [
+    "A mapping makes keyed lookup direct but requires its iteration order to be contractually significant.",
+    "A tuple makes precedence explicit but requires lookup and uniqueness checks.",
+    "A dedicated model hides selection mechanics but adds a public type and dependency."
+   ],
+   "requirement": "For each nonzero IEEE double below one in magnitude, the RFC 8785\n   canonical spelling parses back to the same double, preserving its sign\n   and magnitude.",
+   "default_guess": "Use an ordered mapping to immutable typed rule records, with absence of a matching row selecting exponent notation.",
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox exchange-directory layout",
+   "kind": "later_layer_hidden_procedure",
+   "text": "A fresh environment was created, with its own new exchange directory made\ninside the exchange area and used by no other execution",
+   "question": "How does `module:sandbox` choose and associate the private exchange directory for each execution?",
+   "decision_owner": "7",
+   "options": [
+    "Use a fixed private child such as `exchange` or `.exchange`, recreated for each execution.",
+    "Use a child name derived from a non-secret execution identifier.",
+    "Use a randomly minted name or another backend-private deterministic layout."
+   ],
+   "consequences": [
+    "A fixed or derived layout becomes filesystem compatibility and may expose identifiers.",
+    "Random or backend-private names require reliable association and make diagnosis less direct."
+   ],
+   "requirement": "module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).",
+   "default_guess": "Use one fixed private child recreated for each execution, since executions are serialized.",
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox session and process-group establishment",
+   "kind": "later_layer_hidden_procedure",
+   "text": "Isolation, traps, limits set by the runner before the code loads, deadline and output count kept from outside, and the outcome order of A03",
+   "question": "Which generated component establishes the execution's private session and process group inside its PID namespace?",
+   "decision_owner": "7",
+   "options": [
+    "The in-sandbox runner creates the session and process group before loading user code.",
+    "The bubblewrap launch path or a small wrapper establishes them before starting the runner.",
+    "A dedicated in-namespace supervisor establishes them and then launches and reaps the runner."
+   ],
+   "consequences": [
+    "Runner ownership keeps setup in one program but makes runner startup failure part of report handling.",
+    "Launcher or wrapper ownership establishes containment earlier but adds launch coordination.",
+    "A supervisor gives explicit reaping and signal control but adds another process and affects process-limit accounting."
+   ],
+   "requirement": "The environment runs in a session and a process group of its own, made inside\n   its PID namespace, so a signal the code sends, to its own process group\n   included, reaches no process outside the environment: neither the kernel\n   process nor the bubblewrap process whose exit confirms the cleanup of rule 7",
+   "default_guess": "Have the in-namespace runner establish the session and process group before loading user code, with its own process accounted for by the fixed runner headroom.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"canonical_values.canonical_bytes numeric refusal\",\"kind\":\"contradictory_failure_contract\",\"text\":\"`refused` for a value JCS cannot represent — a non-finite number, a duplicate\\nkey — and for a value whose `json_depth` exceeds `json_depth_max` (A20\\nrule 1).\",\"question\":\"Must this Errors contract also refuse a numeric spelling that cannot be held exactly and reproduced as its shortest IEEE-double round trip, as A01 requires, rather than accepting a rounded value?\",\"options\":[\"Add the non-round-tripping numeric-spelling refusal to `canonical_bytes`; `surface` translates it to `invalid_request` for request-carried JSON text.\",\"Accept and round such spellings, contradicting A01's required result.\",\"Give numeric-spelling validation to `surface` and state that `canonical_bytes` receives only already-valid numeric representations.\"],\"default_guess\":\"Add the refusal to `canonical_bytes` and preserve the new `invalid_request` translation at request entry.\",\"witness\":{\"initial\":\"An authenticated request carries the JSON number text `18014398509481991`.\",\"events\":[\"`module:surface` validates the request and asks `canonical_values.canonical_bytes` to canonicalise the carried JSON text.\"],\"outcomes\":[\"Following A01, `canonical_bytes` refuses because the spelling is not exactly held and does not round-trip; the surface answers `invalid_request`.\",\"Following the stated Errors list, `canonical_bytes` accepts a rounded IEEE-double value and returns canonical bytes.\"],\"observer\":\"The request caller sees acceptance instead of `invalid_request`, and any resulting identity or stored value differs.\"}},{\"subject\":\"canonical_values.canonical_bytes input meaning\",\"kind\":\"ambiguous_boundary_input\",\"text\":\"One JSON value.\",\"question\":\"When `surface` supplies a JSON text carried inside a request, does `canonical_bytes` receive the raw JSON document, a parsed semantic value, or a distinct wrapper preserving the original number spelling and duplicate object members? The boundary must distinguish a JSON document from a JSON string value and must preserve enough information to enforce duplicate-key and numeric-spelling refusals.\",\"options\":[\"Accept a raw JSON-document input distinct from an ordinary string value, with its exact contract form deferred to State 6.\",\"Have `surface` parse and validate the document, then pass a semantic JSON value plus the validation facts needed by `canonical_bytes`.\",\"Split raw-text canonicalisation from semantic-value canonicalisation into separate public operations.\"],\"default_guess\":\"Use a distinct raw-JSON-document input form whose exact type is defined in State 6.\",\"witness\":{\"initial\":\"A request field carries the JSON text `{\\\"a\\\":1,\\\"a\\\":2}`.\",\"events\":[\"`module:surface` passes the field through the canonicalisation boundary before any lower module sees it.\"],\"outcomes\":[\"If the boundary receives the raw document, `canonical_bytes` detects the duplicate key and the surface answers `invalid_request`.\",\"If the boundary receives an ordinary parsed value or treats the host string as a JSON string, the duplicate is lost or the text itself is canonicalised and the request is accepted.\"],\"observer\":\"The request caller sees refusal versus acceptance.\"}},{\"subject\":\"data_provider.NUMBER_NOTATION_RULES public obligation\",\"kind\":\"missing_module_contract\",\"text\":\"the ordered bounds and digit-count condition of\\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1), keyed by\\nnotation with no row for the exponent fallback, which applies when\\nno row holds\",\"question\":\"What State 5 public obligation exposes `NUMBER_NOTATION_RULES` from `module:data_provider`, and which modules may rely on its ordering, fixed-notation rows, digit-count condition and exponent fallback?\",\"options\":[\"Expose `NUMBER_NOTATION_RULES` directly to `module:canonical_values` as a release-fixed public constant with those semantics.\",\"Expose an accessor that answers the applicable notation rule while keeping the table hidden.\",\"Make `canonical_values` own or duplicate the thresholds, contrary to the stated `data_provider` ownership.\"],\"default_guess\":\"Expose the release-fixed constant directly to `canonical_values`, while deferring its exact field shape to State 6.\"},{\"subject\":\"NUMBER_NOTATION_RULES representation\",\"kind\":\"later_layer_contract_form\",\"text\":\"the ordered bounds and digit-count condition of\\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1), keyed by\\nnotation with no row for the exponent fallback, which applies when\\nno row holds\",\"question\":\"What exact typed representation records the ordered fixed-notation rows, their bounds and digit-count condition while leaving exponent form as the no-row fallback?\",\"decision_owner\":\"6\",\"options\":[\"An insertion-ordered mapping from notation identifiers to typed rule records.\",\"An ordered tuple of typed rows, each carrying its notation identifier.\",\"A dedicated immutable table model with an operation that selects the first matching row.\"],\"consequences\":[\"A mapping makes keyed lookup direct but requires its iteration order to be contractually significant.\",\"A tuple makes precedence explicit but requires lookup and uniqueness checks.\",\"A dedicated model hides selection mechanics but adds a public type and dependency.\"],\"requirement\":\"For each nonzero IEEE double below one in magnitude, the RFC 8785\\n   canonical spelling parses back to the same double, preserving its sign\\n   and magnitude.\",\"default_guess\":\"Use an ordered mapping to immutable typed rule records, with absence of a matching row selecting exponent notation.\"},{\"subject\":\"sandbox exchange-directory layout\",\"kind\":\"later_layer_hidden_procedure\",\"text\":\"A fresh environment was created, with its own new exchange directory made\\ninside the exchange area and used by no other execution\",\"question\":\"How does `module:sandbox` choose and associate the private exchange directory for each execution?\",\"decision_owner\":\"7\",\"options\":[\"Use a fixed private child such as `exchange` or `.exchange`, recreated for each execution.\",\"Use a child name derived from a non-secret execution identifier.\",\"Use a randomly minted name or another backend-private deterministic layout.\"],\"consequences\":[\"A fixed or derived layout becomes filesystem compatibility and may expose identifiers.\",\"Random or backend-private names require reliable association and make diagnosis less direct.\"],\"requirement\":\"module:sandbox is handed the exchange area of the data directory by the start that opens that directory, and the area's place in the data directory is fixed once; the sandbox makes every exchange directory there (A23 rule 1).\",\"default_guess\":\"Use one fixed private child recreated for each execution, since executions are serialized.\"},{\"subject\":\"sandbox session and process-group establishment\",\"kind\":\"later_layer_hidden_procedure\",\"text\":\"Isolation, traps, limits set by the runner before the code loads, deadline and output count kept from outside, and the outcome order of A03\",\"question\":\"Which generated component establishes the execution's private session and process group inside its PID namespace?\",\"decision_owner\":\"7\",\"options\":[\"The in-sandbox runner creates the session and process group before loading user code.\",\"The bubblewrap launch path or a small wrapper establishes them before starting the runner.\",\"A dedicated in-namespace supervisor establishes them and then launches and reaps the runner.\"],\"consequences\":[\"Runner ownership keeps setup in one program but makes runner startup failure part of report handling.\",\"Launcher or wrapper ownership establishes containment earlier but adds launch coordination.\",\"A supervisor gives explicit reaping and signal control but adds another process and affects process-limit accounting.\"],\"requirement\":\"The environment runs in a session and a process group of its own, made inside\\n   its PID namespace, so a signal the code sends, to its own process group\\n   included, reaches no process outside the environment: neither the kernel\\n   process nor the bubblewrap process whose exit confirms the cleanup of rule 7\",\"default_guess\":\"Have the in-namespace runner establish the session and process group before loading user code, with its own process accounted for by the fixed runner headroom.\"}]}",
+ "set_aside": []
+}
