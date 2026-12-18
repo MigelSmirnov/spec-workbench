@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Callable
 
+import design_behavior_checks
 import design_closure_gaps
 import design_decision_witness
 import design_router_context
@@ -79,6 +80,10 @@ def _normalize(name: str, report: dict[str, Any]) -> CheckResult:
         ready = bool(summary.get("handoff_ready"))
     elif name == "imports":
         errors = int(summary.get("errors", len(findings)))
+        warnings = 0
+        ready = bool(summary.get("handoff_ready")) and errors == 0
+    elif name == "behavior":
+        errors = int(summary.get("blocks", len(findings)))
         warnings = 0
         ready = bool(summary.get("handoff_ready")) and errors == 0
     elif name in {"witness", "flows", "factory"}:
@@ -181,6 +186,7 @@ CHECKS: dict[str, ReportFunction] = {
     "persistence": lambda project: persistence_coverage(project, storage_resolver=_factory_storage_resolver()),
     "witness": design_decision_witness.coverage,
     "imports": lambda project: imports_coverage(project, factory_root=None),
+    "behavior": design_behavior_checks.coverage,
     "flows": flow_closure.coverage,
     "factory": lambda project: factory_validation(project, factory_root=_factory_root()),
 }
@@ -286,6 +292,8 @@ def run(project: Path, name: str, *, factory_root: Path | None = None) -> CheckR
             )
         elif name == "imports":
             report = imports_coverage(project, factory_root=factory_root)
+        elif name == "factory" and factory_root is not None:
+            report = factory_validation(project, factory_root=factory_root)
         elif name == "witness" and factory_root is not None:
             # the verification checks a witness names are read from the chosen Factory
             report = design_decision_witness.coverage(project, factory_root)

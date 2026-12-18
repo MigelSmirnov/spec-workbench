@@ -10,9 +10,9 @@ def _validate_project(project: Path) -> None:
     if not project.is_dir():
         raise AssemblyWorkbenchError(f"Project directory not found: {project}")
 
-def inspect_check(project: Path, name: str) -> dict[str, Any]:
+def inspect_check(project: Path, name: str, *, factory_root: Path | None = None) -> dict[str, Any]:
     _validate_project(project)
-    check = run(project, name)
+    check = run(project, name, factory_root=factory_root)
     return {
         "schema_version": INSPECTION_SCHEMA,
         "project_root": project.resolve().name,

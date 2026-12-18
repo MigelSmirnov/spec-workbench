@@ -27,7 +27,7 @@ def test_enforce_raises_every_soft_finding_to_a_stop_with_a_hint():
 
 
 def test_assembly_runs_the_witness_imports_flow_and_factory_checks():
-    assert CHECK_ORDER[-4:] == ("witness", "imports", "flows", "factory")
+    assert CHECK_ORDER[-5:] == ("witness", "imports", "behavior", "flows", "factory")
 
 
 def test_flow_closure_stops_on_capabilities_nothing_reaches():

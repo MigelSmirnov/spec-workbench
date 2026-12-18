@@ -57,6 +57,10 @@ def factory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv(question_documents.FACTORY_ROOT_ENV, str(root))
     monkeypatch.setattr(spec_projection_workbench, "projected_spec",
                         lambda project: {"standard_version": 3, "models": {}, "rules": {}})
+    # these tests judge the address resolver; the projection above declares no
+    # contracts, so the data lint (gate._data_lint) would only add note_unbound
+    from notes_workbench import gate
+    monkeypatch.setattr(gate, "_data_lint", lambda project: [])
     return root
 
 

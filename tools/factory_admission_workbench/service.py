@@ -14,7 +14,7 @@ from typing import Any
 from assembly_workbench import verify as verify_assembly
 from spec_projection_workbench import verify as verify_projection
 from spec_projection_workbench.model import SpecProjectionError
-from module_review_workbench import build_slice
+from module_review_workbench import slice_sha256
 from external_contract_workbench import coverage as external_contract_coverage
 from notes_workbench.language import signature_parameters
 from factory_slice_workbench import probe as probe_factory_slices
@@ -201,12 +201,7 @@ def _review_check(case_root: Path | None) -> AdmissionCheck:
     changed: list[str] = []
     if closed:
         for item in modules:
-            packet = build_slice(case_root, item["module"])
-            rendered = json.dumps(
-                packet, indent=2, ensure_ascii=False, sort_keys=True
-            ) + "\n"
-            actual = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
-            if actual != item.get("slice_sha256"):
+            if slice_sha256(case_root, item["module"]) != item.get("slice_sha256"):
                 changed.append(item["module"])
     if not closed or changed:
         return AdmissionCheck(
@@ -626,6 +621,78 @@ def _projection_drift_check(case_root: Path | None) -> AdmissionCheck:
     )
 
 
+def _behavior_checks_check(case_root: Path | None) -> AdmissionCheck:
+    """FA024: every function the Factory can call is decided (design_behavior_checks.py).
+
+    The Factory's properties and determinism gate is required and blocking and
+    checks only what the specification decides. Registry passed every other
+    check and reached OTK with that gate checking nothing (OTK 20261128_223258,
+    CONTROL_CAUTION). Recomputed here as the imports closure is (FA022), so an
+    edit after the phase closed cannot pass admission.
+    """
+    if case_root is None:
+        return AdmissionCheck("FA024", CHECK_NOT_APPLICABLE,
+                              "Explicit --spec admission has no Workbench behaviour checks closure.", {})
+    import design_behavior_checks
+
+    report = design_behavior_checks.coverage(case_root)
+    summary = report["summary"]
+    if not summary.get("handoff_ready"):
+        codes: dict[str, int] = {}
+        for item in report["findings"]:
+            codes[item["code"]] = codes.get(item["code"], 0) + 1
+        return AdmissionCheck(
+            "FA024", CHECK_BLOCK,
+            "The behaviour checks closure is not closed: the Factory's required properties and determinism "
+            f"gate would not check what the specification leaves undecided "
+            f"({', '.join(f'{code} {count}' for code, count in sorted(codes.items()))}).",
+            {"summary": summary, "codes": codes},
+        )
+    return AdmissionCheck(
+        "FA024", CHECK_PASS,
+        f"Every function the Factory can call is decided ({summary.get('candidates', 0)} candidates; "
+        f"{summary.get('deterministic', 0)} deterministic, {summary.get('properties', 0)} with properties).",
+        {"summary": summary},
+    )
+
+
+def _notes_data_lint_check(case_root: Path | None) -> AdmissionCheck:
+    """FA025: no note of the case carries data the lint blocks (notes_authoring.lint).
+
+    Owner's decision 2026-12-08. The lint was a report and the case's rounds
+    wrote 80_notes.md around it: cabinet-kernel was exported with 209
+    blocking findings, a member-by-member table of an enumeration in the prose
+    of schema_within_subset among them (SPEC_STANDARD §15.2). Recomputed here,
+    strictly: sources that do not project, or a lint that cannot run, block.
+    """
+    if case_root is None:
+        return AdmissionCheck("FA025", CHECK_NOT_APPLICABLE,
+                              "Explicit --spec admission has no Workbench notes to lint.", {})
+    from notes_authoring.lint import lint_project
+
+    try:
+        report = lint_project(case_root)
+    except Exception as exc:
+        return AdmissionCheck("FA025", CHECK_BLOCK,
+                              f"The notes data lint could not run: {type(exc).__name__}: {exc}.", {})
+    summary = report["summary"]
+    if summary["blocks"]:
+        first = [
+            f"{item.get('path')}:{item.get('line')} {item.get('scope')} {item['rule']} {item.get('signal') or item['code']}"
+            for item in report["findings"] if item["severity"] == "block"
+        ][:10]
+        return AdmissionCheck(
+            "FA025", CHECK_BLOCK,
+            f"{summary['blocks']} notes carry data the lint blocks "
+            f"({', '.join(f'{rule} {count}' for rule, count in summary['by_rule'].items())}); "
+            "python tools/design_notes_lint.py <case> lists them with their edits.",
+            {"summary": summary, "first": first},
+        )
+    return AdmissionCheck("FA025", CHECK_PASS,
+                          f"No note carries data the lint blocks ({summary['notes']} notes).",
+                          {"summary": summary})
+
+
 def _imports_closure_check(case_root: Path | None, factory_root: Path) -> AdmissionCheck:
     """FA022: every internal import of the exported specification is an author's decision.
 
@@ -803,11 +870,12 @@ def _factory_validation_check(factory_root: Path, source: Path) -> tuple[Admissi
         report = _load_json(report_path)
     source_spec = _load_json(source)
     expected_sha = _canonical_spec_sha(source_spec)
+    # validate_spec exits 2 with status WARNINGS_ONLY when it finds warnings and
+    # no error; a warning does not refuse the specification.
     ready = (
-        report.get("status") == "PASS"
+        (report.get("status"), result.returncode) in {("PASS", 0), ("WARNINGS_ONLY", 2)}
         and report.get("summary", {}).get("error") == 0
         and report.get("spec_sha") == expected_sha
-        and result.returncode in (0, 2)
     )
     return AdmissionCheck(
         "FA005",
@@ -945,6 +1013,14 @@ def _question_rounds_check(case_root: Path | None, factory_root: Path) -> Admiss
         )
     states: dict[str, Any] = {}
     for state in question_documents.question_states():
+        unnamed = question_documents.unnamed_state_document(case_root, state)
+        if unnamed is not None:
+            states[f"state{state}"] = {
+                "closed": False,
+                "reason": question_documents.unnamed_state_reason(unnamed, state),
+                "unnamed_document": unnamed.name,
+            }
+            continue
         if not any(found == state for found, _ in question_documents.design_documents(case_root, state)):
             continue
         status = question_rounds.status(case_root, state, factory_root)
@@ -1455,6 +1531,8 @@ def check(
         _closure_gaps_check(case_root),
         _projection_drift_check(case_root),
         _imports_closure_check(case_root, factory_root),
+        _behavior_checks_check(case_root),
+        _notes_data_lint_check(case_root),
     ]
     validation_check, validation_report = _factory_validation_check(factory_root, source)
     inspector_check, inspector_report = _factory_inspector_check(

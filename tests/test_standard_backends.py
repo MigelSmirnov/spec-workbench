@@ -644,3 +644,111 @@ def test_standard_612_form_equals_the_factory_generator_constants() -> None:
     assert frozen("BOOTSTRAP_KEYS") == set(form["bootstrap_store"])
     assert literal("UNIT_OF_WORK_TRANSACTION") == form["transaction"]
     assert literal("BOOTSTRAP_TRANSACTION") == form["bootstrap_store"]["transaction"]
+
+
+_FIELD_PROJECTION = {
+    "kind": "field_projection_backend",
+    "schema_version": 1,
+    "backend": {"emitter": "python_field_projection_v1"},
+    "wiring": {"module": "form_fields", "function": "form_fields", "models_module": "app.models",
+               "data_provider_module": "app.data_provider",
+               "record_items": {"module": "app.model_fields", "function": "model_items"}},
+    "codecs": {"constant": "CODECS", "pattern": "name", "carrier": "carrier", "reads_as": "reads_as"},
+    "action_fields": {"constant": "ACTION_FIELDS", "action": "action", "pattern": "field", "source": "source"},
+    "path": {"separator": "SEPARATOR", "marker": "MARK"},
+    "roots": {"values": "values", "request": "request"},
+    "result": "FormFieldValue",
+}
+
+
+def test_field_projection_owns_its_one_function(tmp_path: Path) -> None:
+    project = tmp_path / "forms"
+    project.mkdir()
+    (project / "70_field_projection_closure.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_field_projection_backend_closure.v1",
+        "status": "closed",
+        "backend_ir": _FIELD_PROJECTION,
+    }), encoding="utf-8")
+    (project / "global_spec.json").write_text(
+        json.dumps({"rules": {"field_projection_backend": _FIELD_PROJECTION}}), encoding="utf-8"
+    )
+    backend = next(item for item in deterministic_backends(project) if item.id == "field_projection")
+    assert backend.deterministic_method_scopes(project) == {"form_fields"}
+    assert backend.module_slice(project, "form_fields") == {
+        "enabled": True,
+        "backend_ir": _FIELD_PROJECTION,
+        "deterministic_method_scopes": ["form_fields"],
+    }
+    assert backend.module_slice(project, "owner_interface") is None
+
+
+_FORM_READING = {
+    "kind": "form_reading_backend",
+    "schema_version": 1,
+    "backend": {"emitter": "python_form_reading_v1"},
+    "wiring": {"module": "form_values", "function": "form_values", "models_module": "app.models",
+               "data_provider_module": "app.data_provider",
+               "integer_text": {"module": "app.numbers", "function": "read_digits"}},
+    "codecs": {"constant": "CODECS", "pattern": "name", "carrier": "carrier", "reads_as": "reads_as"},
+    "path": {"separator": "SEPARATOR", "marker": "MARK"},
+    "reads_as": {"text": "text", "integer": "integer", "boolean": "boolean", "member": "member"},
+    "pair": {"model": "FieldPair", "name": "name", "text": "text"},
+    "result": "FormReading",
+}
+
+
+def test_form_reading_owns_its_one_function(tmp_path: Path) -> None:
+    project = tmp_path / "forms"
+    project.mkdir()
+    (project / "70_form_reading_closure.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_form_reading_backend_closure.v1",
+        "status": "closed",
+        "backend_ir": _FORM_READING,
+    }), encoding="utf-8")
+    (project / "global_spec.json").write_text(
+        json.dumps({"rules": {"form_reading_backend": _FORM_READING}}), encoding="utf-8"
+    )
+    backend = next(item for item in deterministic_backends(project) if item.id == "form_reading")
+    assert backend.deterministic_method_scopes(project) == {"form_values"}
+    assert backend.module_slice(project, "form_values") == {
+        "enabled": True,
+        "backend_ir": _FORM_READING,
+        "deterministic_method_scopes": ["form_values"],
+    }
+    assert backend.module_slice(project, "owner_interface") is None
+
+
+_HTML_PAGES = {
+    "kind": "html_pages_backend",
+    "schema_version": 1,
+    "backend": {"emitter": "python_html_pages_v1"},
+    "wiring": {"module": "pages", "function": "render_page", "models_module": "app.models",
+               "data_provider_module": "app.data_provider",
+               "record_items": {"module": "app.fields", "function": "model_items"}},
+    "entry": "page",
+    "templates": {"page": "<p>{{ answer.kind }}</p>"},
+    "ports": {},
+    "labels": {},
+    "formats": {"date": "%d.%m.%Y", "datetime": "%d.%m.%Y %H:%M", "timezone": "Europe/Madrid"},
+}
+
+
+def test_html_pages_owns_its_one_function(tmp_path: Path) -> None:
+    project = tmp_path / "pages"
+    project.mkdir()
+    (project / "70_html_pages_closure.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_html_pages_backend_closure.v1",
+        "status": "closed",
+        "backend_ir": _HTML_PAGES,
+    }), encoding="utf-8")
+    (project / "global_spec.json").write_text(
+        json.dumps({"rules": {"html_pages_backend": _HTML_PAGES}}), encoding="utf-8"
+    )
+    backend = next(item for item in deterministic_backends(project) if item.id == "html_pages")
+    assert backend.deterministic_method_scopes(project) == {"render_page"}
+    assert backend.module_slice(project, "pages") == {
+        "enabled": True,
+        "backend_ir": _HTML_PAGES,
+        "deterministic_method_scopes": ["render_page"],
+    }
+    assert backend.module_slice(project, "owner_interface") is None

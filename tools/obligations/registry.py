@@ -95,6 +95,9 @@ TYPES: dict[str, ObligationType] = {
         _t("imports_undecided", "convergence", "module function",
            "a project symbol an operation or module names is not decided in 65_imports.json, or the assembly "
            "does not carry the table's projection", "check:imports"),
+        _t("behavior_check_undecided", "convergence", "contract function",
+           "a function the Factory can call is neither decided in determinism nor excluded with a reason, or "
+           "the Factory's properties and determinism gate would check nothing", "check:behavior"),
         # ---- implementation ------------------------------------------------------
         _t("router_closure_unproven", "implementation", "public_op",
            "the router closure cannot be proven for this operation yet", "check:router"),
@@ -153,6 +156,7 @@ CHECK_FALLBACK: dict[str, str] = {
     "persistence": "persistence_closure_unproven",
     "witness": "decision_without_witness",
     "imports": "imports_undecided",
+    "behavior": "behavior_check_undecided",
     "flows": "capability_unreachable",
     "factory": "factory_validation_rejected",
 }

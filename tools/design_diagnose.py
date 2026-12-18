@@ -167,6 +167,8 @@ ASSEMBLY_ROWS: dict[str, dict[str, Any]] = {
     "persistence": {"owner": "Deterministic closures (after State 6)", "needs": ["60_contracts.json"],
                     "rule": "the persistence backend is closed against the contracts"},
     "witness": {"owner": "State 2", "needs": ["02_*.md"], "rule": "every formal invariant is witnessed"},
+    "behavior": {"owner": "Behaviour checks closure (after State 7)", "needs": ["60_data_closure.json", "60_contracts.json"],
+                 "rule": "every function the Factory can call is decided"},
     "imports": {"owner": "Imports closure (after State 7)", "needs": ["65_imports.json", SPEC_FILE],
                 "rule": "every symbol a module names is decided"},
     "flows": {"owner": "State 4", "needs": ["40_*.md", "60_contract_plan.json", "60_contracts.json"],

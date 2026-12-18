@@ -18,7 +18,9 @@ on someone's working checkout. Pure case-level functions take a materialized
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +42,42 @@ ASSEMBLED_SPEC_FILE = "global_spec.json"
 MAX_MENTIONED_ITEMS = 12
 MAX_SECTION_LINES = 40
 MAX_NOTES = 20
+
+
+FACTORY_ROOT_ENV = "SPEC_WORKBENCH_FACTORY_ROOT"
+
+
+def _git_out(path: Path, *args: str) -> str | None:
+    proc = subprocess.run(["git", "-C", str(path), *args], text=True, capture_output=True)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def adopt_session_factory_root(environ: dict[str, str] | None = None, cwd: Path | None = None) -> str:
+    """Point the workbench's Factory lookups at the checkout the session works in.
+
+    Every tool that reads the Factory (decision witnesses, emitter catalog,
+    imports, address resolution) honours SPEC_WORKBENCH_FACTORY_ROOT, else a
+    sibling `code_factory`. The gateway answers on temporary worktrees, where no
+    sibling exists, so the variable used to be pinned in the MCP registration —
+    and a pin set for one task outlived it: on 2026-12-08 it still named the
+    Registry worktree, and workbench_state reported 19 witness checks as
+    undefined that the kernel's line in `code_factory` defines.
+
+    Claude Code starts a stdio server in the session's working directory. When
+    the variable is unset and that directory lies in a Factory checkout (a git
+    top level holding factory_control/), the variable is set to it for this
+    process and every tool it runs. An explicit variable still wins; a session
+    outside the Factory keeps the tools' own sibling discovery. Returns the
+    source: "env", "session_cwd" or "sibling".
+    """
+    env = os.environ if environ is None else environ
+    if env.get(FACTORY_ROOT_ENV):
+        return "env"
+    top = _git_out(cwd or Path.cwd(), "rev-parse", "--show-toplevel")
+    if top and (Path(top) / "factory_control").is_dir():
+        env[FACTORY_ROOT_ENV] = str(Path(top).resolve())
+        return "session_cwd"
+    return "sibling"
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -166,6 +204,101 @@ def _scoped_notes(case_root: Path, name: str) -> list[str]:
     return scoped[:MAX_NOTES]
 
 
+NUMBERED_SECTION_RE = re.compile(r"^#{1,6}\s+Decisions?\b", re.IGNORECASE)
+NUMBERED_DECISION_RE = re.compile(r"^(\d+)\.\s+\*\*")
+HEADING_LINE_RE = re.compile(r"^#{1,6}\s")
+MAX_FIELD_DECISIONS = 20
+
+
+def _numbered_decisions(case_root: Path) -> list[dict[str, Any]]:
+    """The numbered decisions a case records under a "Decision(s) ..." heading.
+
+    State 6 and later stages record decisions as a numbered list in
+    60_contracts.md ("67. **The store kept before K-18 ...**" under "## Decision
+    closed ..."), not as headings, so design_index does not hold them. Without
+    them design_provenance answered "no decisions" for names those decisions
+    shaped (Cabinet Kernel's ElementKey and decision 67, 2026-12-10).
+    """
+    found: list[dict[str, Any]] = []
+    for path in design_index.iter_markdown(case_root):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        rel = path.relative_to(case_root).as_posix()
+        in_section = False
+        current: dict[str, Any] | None = None
+        for number, line in enumerate(lines, start=1):
+            if HEADING_LINE_RE.match(line):
+                in_section = bool(NUMBERED_SECTION_RE.match(line))
+                current = None
+                continue
+            match = NUMBERED_DECISION_RE.match(line) if in_section else None
+            if match:
+                current = {"number": int(match.group(1)), "path": rel, "start_line": number, "lines": []}
+                found.append(current)
+            if current is not None:
+                current["lines"].append(line)
+    for decision in found:
+        text = "\n".join(decision["lines"]).rstrip()
+        decision["lines"] = text.splitlines()
+        title = re.search(r"\*\*(.+?)\*\*", text, re.DOTALL)
+        decision["title"] = " ".join(title.group(1).split()) if title else ""
+        decision["text"] = text
+    return found
+
+
+def _model_fields(case_root: Path, name: str) -> list[str]:
+    spec = _load_json(case_root / ASSEMBLED_SPEC_FILE) or {}
+    models = spec.get("models") or []
+    if isinstance(models, dict):
+        model = models.get(name)
+    else:
+        model = next((m for m in models if isinstance(m, dict) and m.get("name") == name), None)
+    fields = (model or {}).get("fields") if isinstance(model, dict) else None
+    if isinstance(fields, dict):
+        return [str(f) for f in fields]
+    return [str(f["name"]) for f in fields or [] if isinstance(f, dict) and f.get("name")]
+
+
+def _numbered_decision_row(decision: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "key": f"decision {decision['number']}",
+        "kind": "decision",
+        "state": None,
+        "title": decision["title"],
+        "location": f"{decision['path']}:{decision['start_line']}",
+    }
+
+
+def _numbered_decisions_for(case_root: Path, name: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Numbered decisions naming ``name``, and those naming one of its fields.
+
+    A decision about a model's fields shapes the model as much as one naming
+    it: decision 67 names `enclosing`, never ElementKey. Field matches need the
+    field in backticks (`enclosing` or `ElementKey.enclosing`) and come back
+    with the fields that matched, since a common field name (`status`) also
+    matches decisions about other models.
+    """
+    decisions = _numbered_decisions(case_root)
+    named_re = re.compile(r"(?<![\w.])" + re.escape(name) + r"(?!\w)")
+    named, by_field = [], []
+    fields = _model_fields(case_root, name)
+    for decision in decisions:
+        text = decision["text"]
+        if named_re.search(text):
+            body = decision["lines"]
+            if len(body) > MAX_SECTION_LINES:
+                body = body[:MAX_SECTION_LINES] + [f"... ({len(decision['lines']) - MAX_SECTION_LINES} more lines; "
+                                                   f"design_context {decision['path']}:{decision['start_line']})"]
+            named.append({**_numbered_decision_row(decision), "mentions": len(named_re.findall(text)), "body": body})
+            continue
+        matched = [f for f in fields if f"`{f}`" in text or f"`{name}.{f}`" in text]
+        if matched:
+            by_field.append({**_numbered_decision_row(decision), "fields": matched})
+    return named[:MAX_MENTIONED_ITEMS], by_field[:MAX_FIELD_DECISIONS]
+
+
 def provenance(case_root: Path, name: str) -> dict[str, Any]:
     """Everything the design corpus states about one name, decisions first.
 
@@ -222,16 +355,21 @@ def provenance(case_root: Path, name: str) -> dict[str, Any]:
                     "body": _section_text(case_root, item) if trace_row["role"] == "owner" else [],
                 })
 
+    numbered, field_decisions = _numbered_decisions_for(case_root, name)
+    decisions.extend(numbered)
+    waivers = _waivers_for(case_root, name, module)
+
     return {
         "schema_version": f"{SCHEMA_PREFIX}_provenance.v1",
         "name": name,
         "surface": surface,
         "module": module,
         "decisions": decisions,
+        "field_decisions": field_decisions,
         "referenced_in": referenced,
-        "waivers": _waivers_for(case_root, name, module),
+        "waivers": waivers,
         "notes": _scoped_notes(case_root, name),
-        "deliberate_design_signals": bool(decisions) or bool(_waivers_for(case_root, name, module)),
+        "deliberate_design_signals": bool(decisions) or bool(field_decisions) or bool(waivers),
     }
 
 
@@ -419,9 +557,10 @@ def check_note_draft(case_root: Path, note: str, factory_root: Path | None = Non
     """One draft note ``<scope>: [CLASS] text`` through what will judge it:
     the State 7 gate's own checks of one note (``gate.note_findings``; from
     standard_version 3 its address and class checks by the Factory's
-    resolver), then lint L2–L5 against the case's other notes. The lint is
-    the writing environment's acceptance, not yet a gate."""
-    from notes_authoring import binding
+    resolver), then lint L2–L5 against the case's other notes, each suspect
+    settled by the case's judgements (notes_authoring.judge) — the same
+    findings the State 7 gate and admission FA025 block on."""
+    from notes_authoring import binding, judge
     from notes_authoring.lint import lint
     from notes_workbench import factory_addresses, gate
 
@@ -438,7 +577,7 @@ def check_note_draft(case_root: Path, note: str, factory_root: Path | None = Non
         item.setdefault("rule", "gate")
         item["path"] = DRAFT_PATH
     spec = _surface(case_root)
-    report = lint(language.authored_notes(case_root) + [draft], spec)
+    report = judge.apply(lint(language.authored_notes(case_root) + [draft], spec), judge.load(case_root))
     findings += [f for f in report["findings"] if f["path"] == DRAFT_PATH]
     owners = binding.owners(spec)
     module = owners.get(draft["scope"]) or owners.get(draft["scope"].split(".", 1)[0])

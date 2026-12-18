@@ -15,6 +15,11 @@ Run (stdio transport):
 Register with Claude Code:
     claude mcp add workbench -- <spec-workbench>/tools/workbench_mcp/.venv/bin/python \\
         <spec-workbench>/tools/workbench_mcp/server.py
+
+The Factory checkout whose checks the answers read is the one the session was
+started in (Claude Code starts the server in the session's directory); do not
+pin SPEC_WORKBENCH_FACTORY_ROOT in a user-wide registration — a pin outlives
+its task. workbench_state names the checkout it used (authoring.factory).
 """
 from __future__ import annotations
 
@@ -28,6 +33,7 @@ sys.path.insert(0, str(TOOLS_DIR))
 from mcp.server.fastmcp import FastMCP
 
 import authoring_pipeline
+import find_enum_lookup as enum_lookup
 import project_navigation
 from notes_workbench.factory_addresses import ResolverUnavailable
 from spec_projection_workbench.model import SpecProjectionError
@@ -70,6 +76,7 @@ report the discrepancy instead of following the tool.
 mcp = FastMCP("spec-workbench", instructions=_INSTRUCTIONS)
 
 _REPO_ROOT = authoring_pipeline.find_repo_root(Path(__file__).resolve().parent)
+service.adopt_session_factory_root()
 
 _ERRORS = (
     authoring_pipeline.AuthoringPipelineError,
@@ -107,6 +114,10 @@ def workbench_state(project: str) -> dict[str, Any]:
     """Current authoring state of one workbench case: canonical ref, the first
     not-ready design phase, and why it is not ready.
 
+    `authoring.factory` names the Factory checkout whose checks were read and
+    `gateway_commit` the workbench commit answering: compare both with the
+    line you work on.
+
     `authoring.diagnosis` is the whole case beside that phase: what every
     check of the standard leaves open per owning state, what could not be
     checked, and the Factory's spec check (design_diagnose in brief). The
@@ -118,9 +129,11 @@ def workbench_state(project: str) -> dict[str, Any]:
     repository work on the canonical project branch.
     """
     try:
-        return authoring_pipeline.project_next(_REPO_ROOT, project, with_diagnosis=True)
+        answer = authoring_pipeline.project_next(_REPO_ROOT, project, with_diagnosis=True)
     except _ERRORS as exc:
         return {"error": str(exc), "known_cases": _known_cases()}
+    answer["gateway_commit"] = service._git_out(_REPO_ROOT, "rev-parse", "--short", "HEAD")
+    return answer
 
 
 @mcp.tool()
@@ -128,6 +141,12 @@ def design_provenance(project: str, name: str) -> dict[str, Any]:
     """Where one name came from: the accepted design decisions that own or
     consume it (with their authored body), its State 6 surface entry, trace
     ownership, closure-gap waivers touching it, and the notes scoped to it.
+
+    Decisions come from decision headings and from the numbered decisions a
+    case records under a "Decision(s) ..." heading (60_contracts.md). A
+    numbered decision that does not name it but names one of its model's
+    fields in backticks is listed in `field_decisions` with the fields it
+    names: read it, a common field name also matches other models.
 
     Call this for every name a contemplated spec change would touch. When
     `deliberate_design_signals` is true, the current shape was decided on
@@ -207,6 +226,18 @@ def find_value_homes(project: str, value: str) -> dict[str, Any]:
     try:
         with authoring_pipeline.materialized_project(_REPO_ROOT, project) as (_, case_root):
             return service.value_homes(case_root, value)
+    except _ERRORS as exc:
+        return {"error": str(exc), "known_cases": _known_cases()}
+
+
+@mcp.tool()
+def find_enum_lookup(project: str, source: str, target: str) -> dict[str, Any]:
+    """Find provider tables that select by one source enum and return a target enum field."""
+    try:
+        with authoring_pipeline.materialized_project(_REPO_ROOT, project) as (view, case_root):
+            # The form calls must open the author's checkout, not this materialized copy.
+            return {**enum_lookup.find_enum_lookup(case_root, source, target, shown_case="CASE"),
+                    "resolved_ref": view.resolved_ref}
     except _ERRORS as exc:
         return {"error": str(exc), "known_cases": _known_cases()}
 

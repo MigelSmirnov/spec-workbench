@@ -8,7 +8,7 @@ structure requests, and this module decides:
   they are — a module is not written while its request is open;
 - notes: each must be one line `<scope>: [CLASS] prose` with a scope of this
   module; each must pass the State 7 gate's checks of one note (from
-  standard_version 3 the Factory's resolver, L1) and lint L2–L5 against the
+  standard_version 3 the Factory's resolver, L1) and lint L2–L7 against the
   case's other notes, and every contract callable must keep a semantic note
   with a positive modal (the gate's coverage rule); then they replace the
   module's notes in `80_notes.md`, and the module's answered requests are
@@ -24,6 +24,7 @@ from typing import Any
 
 from notes_authoring import binding, request
 from notes_authoring.index import SpecIndex
+from notes_authoring import judge
 from notes_authoring.lint import lint
 from notes_authoring.prompt import RESULT_SCHEMA
 
@@ -224,8 +225,9 @@ def accept(project: Path, module: str, result: Any, *, spec: dict[str, Any] | No
     if errors:
         return _refused(module, "notes do not parse or bind to the module", errors=errors)
     others = [n for n in authored if n not in by_module[module]]
+    linted = judge.apply(lint(others + parsed, spec), judge.load(project))
     findings = _gate(project, parsed, factory_root) + [
-        f for f in lint(others + parsed, spec)["findings"] if f["path"] == AUTHOR_PATH
+        f for f in linted["findings"] if f["path"] == AUTHOR_PATH
     ]
     blocks = [f for f in findings if f["severity"] == "block"]
     if blocks:

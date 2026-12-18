@@ -25,6 +25,9 @@ from typing import Any
 from factory_admission_workbench import check as check_factory_admission
 from notes_workbench import propagation as notes_propagation
 import semantic_test_subject
+import factory_binding
+import verification_impact
+import factory_worktree
 
 HANDOFF_SCHEMA = "spec_workbench_handoff.v1"
 SEMANTIC_EXPORT_SCHEMA = "spec_workbench_semantic_test_export.v1"
@@ -540,17 +543,54 @@ def main() -> int:
     source_group = parser.add_mutually_exclusive_group(required=True)
     source_group.add_argument("--case", help="Case name under examples/")
     source_group.add_argument("--spec", type=Path, help="Explicit global_spec.json path")
+    parser.add_argument("--workbench-root", type=Path, help="Actual Workbench checkout containing the source case")
     parser.add_argument("--project", required=True, help="Target project under Factory projects/")
-    parser.add_argument("--factory-root", type=Path, default=workbench_root.parent / "code_factory", help="Sibling Code Factory checkout")
+    parser.add_argument("--factory-root", type=Path, help="Explicit Code Factory checkout (or SPEC_WORKBENCH_FACTORY_ROOT)")
     parser.add_argument("--update-existing", action="store_true", help="Explicitly replace an existing project's canonical specification and differing semantic tests")
     parser.add_argument("--allow-dirty-source", action="store_true", help="Allow a non-reproducible export from a dirty Workbench checkout")
     parser.add_argument("--check", action="store_true", help="Run the Stage 9 admission gate without modifying Factory")
+    parser.add_argument("--fresh-worktree", action="store_true",
+                        help="Export into a new worktree of --factory-base beside the Factory checkout "
+                             "(kept for commit and pull request; removed after --check or a failure)")
+    parser.add_argument("--factory-base", default="origin/main",
+                        help="Base of --fresh-worktree, <remote>/<branch> (default origin/main)")
     args = parser.parse_args()
+    if args.workbench_root is not None:
+        workbench_root = args.workbench_root.resolve()
+        if not (workbench_root / "PROJECT_INDEX.json").is_file():
+            raise SystemExit("--workbench-root must be a Workbench checkout")
 
     if not PROJECT_RE.fullmatch(args.project):
         raise SystemExit("project must contain only letters, numbers, underscores, or hyphens")
 
-    factory_root = args.factory_root.resolve()
+    try:
+        factory_root = factory_binding.require(args.factory_root)
+    except (ValueError, OSError) as exc:
+        raise SystemExit(str(exc)) from exc
+    if not args.fresh_worktree:
+        return _export(args, workbench_root, factory_root, export_started_at)
+    try:
+        worktree = factory_worktree.create(factory_root, args.project,
+                                           git_metadata(workbench_root).get("commit"), args.factory_base)
+    except factory_worktree.WorktreeError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"fresh Factory worktree: {worktree.path} ({worktree.base} {worktree.head[:8]})", file=sys.stderr)
+    keep = False
+    try:
+        status = _export(args, workbench_root, worktree.path, export_started_at)
+        keep = status == 0 and not args.check
+    finally:
+        if keep:
+            for line in factory_worktree.next_steps(worktree, args.project):
+                print(line)
+        else:
+            factory_worktree.remove(worktree)
+            print(f"removed the fresh Factory worktree {worktree.path} and branch {worktree.branch}",
+                  file=sys.stderr)
+    return status
+
+
+def _export(args: argparse.Namespace, workbench_root: Path, factory_root: Path, export_started_at: str) -> int:
     required = require_factory(factory_root)
     source = resolve_spec(workbench_root, args.case, args.spec)
     semantic_plan = semantic_export_plan(source, args.case)
@@ -623,11 +663,17 @@ def main() -> int:
         change_scope, project_ever_carried(factory_root, args.project, paths["working"])
     )
     admission["projected_change_scope"] = change_scope
+    # advice, never a gate: the Factory's verification files that name what this export changes
+    impact = verification_impact.impact(factory_root, args.project, paths["root"],
+                                        previous_spec if isinstance(previous_spec, dict) else {}, source_spec)
     if args.check:
         change_scope["artifact_cleanup"] = remove_module_artifacts(
             factory_root, structure, args.project, change_scope["removed_modules"], apply=False,
         )
-        print(json.dumps(admission, ensure_ascii=False, indent=2, sort_keys=True))
+        print(json.dumps({**admission, "verification_impact": impact}, ensure_ascii=False, indent=2,
+                         sort_keys=True))
+        for line in verification_impact.summary_lines(impact):
+            print(line, file=sys.stderr)
         return 0 if admission["ready"] else 1
     if not admission["ready"]:
         blockers = [
@@ -762,6 +808,8 @@ def main() -> int:
     print(f"handoff manifest: {manifest_path}")
     print(f"accepted lineage: {lineage_path}")
     print(f"tracked acceptance: {accepted_dir} (commit it with the canonical spec)")
+    for line in verification_impact.summary_lines(impact):
+        print(line)
     return 0
 
 
