@@ -441,3 +441,52 @@ def test_a_rule_per_member_must_cover_every_member():
     assert (found["code"], found["missing"], found["certainty"]) == ("claimed_members_incomplete", ["flag"], "certain")
     walk = {**full, "text": "MUST visit the classes in the declared order of = models.Form, starting at name."}
     assert _l4(walk, "m", index) == []
+
+
+# ── L7: a kind of an object parameter is known by a type the module reaches (owner 2026-12-15) ──
+
+L7_SPEC = {
+    **SPEC,
+    "contracts": {**SPEC["contracts"], "write_value": "(value: object) -> bytes", "load_rows": "(limit: int) -> list[Row]"},
+    "module_functions": {**SPEC["module_functions"], "values": ["write_value", "ValueError"]},
+    "imports": {"third_party_by_module": {"values": ["from pydantic import BaseModel"]},
+                "stdlib_by_module": {"values": ["from enum import Enum", "from collections.abc import Mapping"]}},
+}
+TYPED = ("MUST write the JSON value value reads as: a model is a value of the imported BaseModel and reads as "
+         "its JSON form; an enumeration member is a value of the imported Enum and reads as its value; a value of "
+         "the imported Mapping whose keys are all text an object; a tuple an array.")
+
+
+def _l7(*texts: str, spec: dict = L7_SPEC) -> list[dict]:
+    notes = [_note("write_value", text, line) for line, text in enumerate(texts, 1)]
+    return [f for f in lint(notes, spec)["findings"] if f["rule"] == "L7"]
+
+
+def test_l7_each_kind_known_by_a_reachable_type_passes():
+    assert _l7(TYPED, "MUST raise ValueError when value is none of those kinds or is a mapping with a key that is not text.") == []
+
+
+def test_l7_a_kind_with_no_type_blocks_once_per_kind():
+    found = _l7("MUST write a model the object of its own JSON form, so the code never reads a tag; "
+                "an enumeration member its value; a mapping an object.",
+                "MUST raise ValueError when value is a mapping with a key that is not text.")
+    assert sorted((f["kind"], f["severity"], f["code"]) for f in found) == [
+        ("enumeration member", "block", "kind_without_type"),
+        ("mapping", "block", "kind_without_type"),
+        ("model", "block", "kind_without_type")]
+
+
+def test_l7_a_named_type_the_module_does_not_import_blocks():
+    spec = {**L7_SPEC, "imports": {"stdlib_by_module": L7_SPEC["imports"]["stdlib_by_module"]}}
+    [found] = _l7(TYPED, spec=spec)
+    assert found["kind"] == "model" and "BaseModel" in found["message"]
+
+
+def test_l7_an_exception_never_types_a_kind():
+    [found] = _l7("MUST raise ValueError when value is a mapping with a key that is not text.")
+    assert found["kind"] == "mapping"
+
+
+def test_l7_reads_only_object_parameters():
+    notes = [_note("load_rows", "MUST return a model for each row, any mapping read as an object.")]
+    assert [f for f in lint(notes, L7_SPEC)["findings"] if f["rule"] == "L7"] == []
