@@ -1,0 +1,150 @@
+{
+ "open_points": [
+  {
+   "subject": "NUMBER_NOTATION_RULES",
+   "kind": "undefined_table_contract",
+   "text": "the ordered bounds and digit-count condition of\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1), keyed by\nnotation with no row for the exponent fallback, which applies when\nno row holds",
+   "question": "What is the exact row model of NUMBER_NOTATION_RULES: the notation keys, fields, value types, row order, bound inclusivity, and representation of the digit-count condition?",
+   "options": [
+    "A models-owned typed row with explicit lower and upper bounds plus a digit-count predicate",
+    "A mapping from notation names to scalar bounds, with the digit-count test implemented in canonical_values",
+    "An ordered sequence of predicates whose keys are descriptive only"
+   ],
+   "default_guess": "Define a models-owned immutable row containing notation, inclusive lower bound, exclusive upper bound, and digit-count predicate, and store the rows in evaluation order.",
+   "unit": "?"
+  },
+  {
+   "subject": "NUMBER_NOTATION_RULES selection",
+   "kind": "circular_lookup",
+   "text": "keyed by\nnotation with no row for the exponent fallback, which applies when\nno row holds",
+   "question": "Does canonical_values first choose a notation and then consult its row, or do the rows themselves choose the notation by being tested in order; and what exactly constitutes a row not holding?",
+   "options": [
+    "Test ordered rows against the number and use the first matching row's notation",
+    "Choose a candidate notation by RFC 8785 and use the keyed row only to validate it",
+    "Evaluate every fixed-notation row and use exponent notation only if none matches"
+   ],
+   "default_guess": "Test the rows in their declared order and use the first matching fixed notation; use exponent notation when none matches.",
+   "unit": "?"
+  },
+  {
+   "subject": "NUMBER_NOTATION_RULES consumer boundary",
+   "kind": "unspecified_dependency_surface",
+   "text": "the ordered bounds and digit-count condition of\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1)",
+   "question": "Which canonical_values capability directly consumes NUMBER_NOTATION_RULES, and is the table authoritative for notation selection or merely data duplicating RFC 8785 rules embedded in canonical_values?",
+   "options": [
+    "canonical_bytes consumes the table and the table is authoritative",
+    "A private canonical_values formatter consumes the table and the table is authoritative",
+    "canonical_values implements RFC 8785 directly and the table is only descriptive"
+   ],
+   "default_guess": "Treat the table as authoritative data consumed by canonical_values' private number formatter used by canonical_bytes and canonical_value_bytes.",
+   "unit": "?"
+  },
+  {
+   "subject": "sandbox session and process-group creation",
+   "kind": "unclear_owner",
+   "text": "The environment runs in a session and a process group of its own, made inside\n   its PID namespace",
+   "question": "Which module creates the session and process group: sandbox as part of the bubblewrap launch, sandbox_runner before loading agent code, or both with separate responsibilities?",
+   "options": [
+    "sandbox configures both during launch",
+    "sandbox_runner calls the in-namespace session/process-group operations",
+    "sandbox creates the PID namespace and sandbox_runner creates the session and process group inside it"
+   ],
+   "default_guess": "Make sandbox responsible for the namespace and launch topology, and have sandbox_runner perform the in-namespace session creation before loading code, with that split stated explicitly.",
+   "unit": "?"
+  },
+  {
+   "subject": "PID-namespace first process",
+   "kind": "unclear_process_topology",
+   "text": "The process that runs `run` is the first process of the\nenvironment's PID namespace",
+   "question": "Must the sandbox_runner process itself be PID 1, or may a supervising PID-1 process launch the runner while preserving the stated signal behavior?",
+   "options": [
+    "sandbox_runner is PID 1 and directly calls run",
+    "bubblewrap or a supervisor is PID 1 and the runner is its child",
+    "Either topology is allowed if the signal and cleanup observations match"
+   ],
+   "default_guess": "Require sandbox_runner itself to be PID 1, because the signal immunity asserted by the test is attached to the process that calls run.",
+   "witness": {
+    "initial": "A conforming implementation is about to execute in a fresh PID namespace.",
+    "events": [
+     "sandbox launches the environment",
+     "sandbox_runner or an in-namespace supervisor starts the implementation",
+     "the implementation sends SIGKILL to what it identifies as its parent and then returns conforming output"
+    ],
+    "outcomes": [
+     "The runner is PID 1, the target cannot terminate it, and the execution succeeds",
+     "A supervisor is PID 1, the runner is killable or its parent is killed, and the execution crashes or cleanup follows a different path"
+    ],
+    "observer": "The caller and the A03 signal-isolation verification"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "signal target called parent process",
+   "kind": "undefined_target",
+   "text": "Code that sends SIGKILL or SIGTERM to its parent process",
+   "question": "How does code identify the parent-process target from inside a PID namespace whose first process runs run, where that process may observe parent PID 0; is the target getppid(), a supplied host-visible PID, or another defined process?",
+   "options": [
+    "Call os.getppid() and signal the returned value, including 0",
+    "Use a test-provided numeric PID for the outer parent",
+    "Run the signal from a child, whose parent is the PID-1 runner"
+   ],
+   "default_guess": "Exercise the parent case from a forked child, signalling its actual parent, the PID-1 runner; do not expose a host PID.",
+   "unit": "?"
+  },
+  {
+   "subject": "child process group",
+   "kind": "undefined_group_topology",
+   "text": "from a child it forked, to the child's process group",
+   "question": "Does the child remain in the runner's process group or create a distinct child process group before signalling, and which component performs that group creation?",
+   "options": [
+    "The child remains in the runner's process group",
+    "The child calls setpgid and signals a child-only process group",
+    "The runner creates a child process group before agent child code runs"
+   ],
+   "default_guess": "Require the child to create a distinct process group with setpgid before signalling it, so this case is observably different from signalling the runner's own group.",
+   "witness": {
+    "initial": "The PID-1 runner and agent code are in the environment's initial process group.",
+    "events": [
+     "agent code forks a child",
+     "the child targets what the test calls the child's process group with SIGKILL",
+     "the parent attempts to return conforming output"
+    ],
+    "outcomes": [
+     "The child kept the parent's group, so the signal targets both child and PID-1 runner",
+     "The child created its own group, so the signal targets only the child"
+    ],
+    "observer": "The operator probe examining group membership and delivered signal targets"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "successful signal-test outcome",
+   "kind": "status_mapping",
+   "text": "concludes `passed` for every such signal\n     and target",
+   "question": "Is passed the sandbox execution outcome, a TrialExecution outcome produced after sandbox success, or informal test language for the sandbox outcome succeeded?",
+   "options": [
+    "Add passed to the sandbox outcome vocabulary",
+    "Interpret passed as TrialExecution.passed after sandbox outcome succeeded",
+    "Replace passed with succeeded in this A03 test"
+   ],
+   "default_guess": "Replace passed with succeeded for the sandbox result, and let functions map a successful matching trial execution to TrialExecution.passed.",
+   "witness": {
+    "initial": "A trial implementation sends one of the listed signals and returns conforming outputs equal to the expected outputs.",
+    "events": [
+     "sandbox executes the implementation",
+     "sandbox reports its outcome to functions",
+     "functions records the TrialExecution"
+    ],
+    "outcomes": [
+     "sandbox reports succeeded and functions records passed",
+     "sandbox itself reports passed as its execution outcome"
+    ],
+    "observer": "The generated sandbox/functions interface and the verification assertion"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"NUMBER_NOTATION_RULES\",\"kind\":\"undefined_table_contract\",\"text\":\"the ordered bounds and digit-count condition of\\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1), keyed by\\nnotation with no row for the exponent fallback, which applies when\\nno row holds\",\"question\":\"What is the exact row model of NUMBER_NOTATION_RULES: the notation keys, fields, value types, row order, bound inclusivity, and representation of the digit-count condition?\",\"options\":[\"A models-owned typed row with explicit lower and upper bounds plus a digit-count predicate\",\"A mapping from notation names to scalar bounds, with the digit-count test implemented in canonical_values\",\"An ordered sequence of predicates whose keys are descriptive only\"],\"default_guess\":\"Define a models-owned immutable row containing notation, inclusive lower bound, exclusive upper bound, and digit-count predicate, and store the rows in evaluation order.\"},{\"subject\":\"NUMBER_NOTATION_RULES selection\",\"kind\":\"circular_lookup\",\"text\":\"keyed by\\nnotation with no row for the exponent fallback, which applies when\\nno row holds\",\"question\":\"Does canonical_values first choose a notation and then consult its row, or do the rows themselves choose the notation by being tested in order; and what exactly constitutes a row not holding?\",\"options\":[\"Test ordered rows against the number and use the first matching row's notation\",\"Choose a candidate notation by RFC 8785 and use the keyed row only to validate it\",\"Evaluate every fixed-notation row and use exponent notation only if none matches\"],\"default_guess\":\"Test the rows in their declared order and use the first matching fixed notation; use exponent notation when none matches.\"},{\"subject\":\"NUMBER_NOTATION_RULES consumer boundary\",\"kind\":\"unspecified_dependency_surface\",\"text\":\"the ordered bounds and digit-count condition of\\n`NUMBER_NOTATION_RULES` for fixed number notation (A01 rule 1)\",\"question\":\"Which canonical_values capability directly consumes NUMBER_NOTATION_RULES, and is the table authoritative for notation selection or merely data duplicating RFC 8785 rules embedded in canonical_values?\",\"options\":[\"canonical_bytes consumes the table and the table is authoritative\",\"A private canonical_values formatter consumes the table and the table is authoritative\",\"canonical_values implements RFC 8785 directly and the table is only descriptive\"],\"default_guess\":\"Treat the table as authoritative data consumed by canonical_values' private number formatter used by canonical_bytes and canonical_value_bytes.\"},{\"subject\":\"sandbox session and process-group creation\",\"kind\":\"unclear_owner\",\"text\":\"The environment runs in a session and a process group of its own, made inside\\n   its PID namespace\",\"question\":\"Which module creates the session and process group: sandbox as part of the bubblewrap launch, sandbox_runner before loading agent code, or both with separate responsibilities?\",\"options\":[\"sandbox configures both during launch\",\"sandbox_runner calls the in-namespace session/process-group operations\",\"sandbox creates the PID namespace and sandbox_runner creates the session and process group inside it\"],\"default_guess\":\"Make sandbox responsible for the namespace and launch topology, and have sandbox_runner perform the in-namespace session creation before loading code, with that split stated explicitly.\"},{\"subject\":\"PID-namespace first process\",\"kind\":\"unclear_process_topology\",\"text\":\"The process that runs `run` is the first process of the\\nenvironment's PID namespace\",\"question\":\"Must the sandbox_runner process itself be PID 1, or may a supervising PID-1 process launch the runner while preserving the stated signal behavior?\",\"options\":[\"sandbox_runner is PID 1 and directly calls run\",\"bubblewrap or a supervisor is PID 1 and the runner is its child\",\"Either topology is allowed if the signal and cleanup observations match\"],\"default_guess\":\"Require sandbox_runner itself to be PID 1, because the signal immunity asserted by the test is attached to the process that calls run.\",\"witness\":{\"initial\":\"A conforming implementation is about to execute in a fresh PID namespace.\",\"events\":[\"sandbox launches the environment\",\"sandbox_runner or an in-namespace supervisor starts the implementation\",\"the implementation sends SIGKILL to what it identifies as its parent and then returns conforming output\"],\"outcomes\":[\"The runner is PID 1, the target cannot terminate it, and the execution succeeds\",\"A supervisor is PID 1, the runner is killable or its parent is killed, and the execution crashes or cleanup follows a different path\"],\"observer\":\"The caller and the A03 signal-isolation verification\"}},{\"subject\":\"signal target called parent process\",\"kind\":\"undefined_target\",\"text\":\"Code that sends SIGKILL or SIGTERM to its parent process\",\"question\":\"How does code identify the parent-process target from inside a PID namespace whose first process runs run, where that process may observe parent PID 0; is the target getppid(), a supplied host-visible PID, or another defined process?\",\"options\":[\"Call os.getppid() and signal the returned value, including 0\",\"Use a test-provided numeric PID for the outer parent\",\"Run the signal from a child, whose parent is the PID-1 runner\"],\"default_guess\":\"Exercise the parent case from a forked child, signalling its actual parent, the PID-1 runner; do not expose a host PID.\"},{\"subject\":\"child process group\",\"kind\":\"undefined_group_topology\",\"text\":\"from a child it forked, to the child's process group\",\"question\":\"Does the child remain in the runner's process group or create a distinct child process group before signalling, and which component performs that group creation?\",\"options\":[\"The child remains in the runner's process group\",\"The child calls setpgid and signals a child-only process group\",\"The runner creates a child process group before agent child code runs\"],\"default_guess\":\"Require the child to create a distinct process group with setpgid before signalling it, so this case is observably different from signalling the runner's own group.\",\"witness\":{\"initial\":\"The PID-1 runner and agent code are in the environment's initial process group.\",\"events\":[\"agent code forks a child\",\"the child targets what the test calls the child's process group with SIGKILL\",\"the parent attempts to return conforming output\"],\"outcomes\":[\"The child kept the parent's group, so the signal targets both child and PID-1 runner\",\"The child created its own group, so the signal targets only the child\"],\"observer\":\"The operator probe examining group membership and delivered signal targets\"}},{\"subject\":\"successful signal-test outcome\",\"kind\":\"status_mapping\",\"text\":\"concludes `passed` for every such signal\\n     and target\",\"question\":\"Is passed the sandbox execution outcome, a TrialExecution outcome produced after sandbox success, or informal test language for the sandbox outcome succeeded?\",\"options\":[\"Add passed to the sandbox outcome vocabulary\",\"Interpret passed as TrialExecution.passed after sandbox outcome succeeded\",\"Replace passed with succeeded in this A03 test\"],\"default_guess\":\"Replace passed with succeeded for the sandbox result, and let functions map a successful matching trial execution to TrialExecution.passed.\",\"witness\":{\"initial\":\"A trial implementation sends one of the listed signals and returns conforming outputs equal to the expected outputs.\",\"events\":[\"sandbox executes the implementation\",\"sandbox reports its outcome to functions\",\"functions records the TrialExecution\"],\"outcomes\":[\"sandbox reports succeeded and functions records passed\",\"sandbox itself reports passed as its execution outcome\"],\"observer\":\"The generated sandbox/functions interface and the verification assertion\"}}]}",
+ "set_aside": []
+}
