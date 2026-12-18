@@ -3526,13 +3526,17 @@ as code.
       §15 gives the data of the rule one home in a typed constant.
     - *Became.* `data_provider.NUMBER_NOTATION_RULES` now holds the bounds
       and digit-count condition in ordered `NumberNotationRule` rows keyed
-      by `NumberNotation`. The notes of `canonical_bytes` define the digits,
-      k and n and give each member its spelling. The first matching row
+      by `NumberNotation`. The notes of `canonical_bytes` define the digits
+      and the decimal exponent and give each member its spelling. The first matching row
       selects fixed notation. Exponent notation has no row and applies
       when none matches. Admission and the required bytes are unchanged.
       The owner removed the example "so a number written 1.0 becomes 1"
       from the accepted note (2026-12-17): an input spelling and its output
       are data, and the DIGITS_THEN_ZEROS row and note now state the case.
+    - *Wording.* The experiment's notes gave a recipe in k and n; State 7 round
+      276 refused it as an inline expression (SPEC_STANDARD §2). The notes here
+      state the result and say that leading fractional zeros count in the
+      exponent, the step every wrong generation missed.
 
 ## Texts of earlier states changed by State 6
 
