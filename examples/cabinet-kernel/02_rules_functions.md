@@ -91,6 +91,17 @@ purpose(slot | flow) fixed_at_creation
    (`18014398509481991`) is refused, and one it holds exactly
    (`1152921504606846976`) is still accepted.
    [witness: verification:kernel_a01_canonical_bytes_are_a_fixed_point]
+10. For each nonzero IEEE double below one in magnitude, the RFC 8785
+   canonical spelling parses back to the same double, preserving its sign
+   and magnitude. All input spellings of that double give the same bytes,
+   regardless of trailing fractional zeros or exponent notation. Either
+   signed zero is written `0`. The spellings
+   `0.980`, `9.8e-1` and `98e-2` all give `0.98`, which canonicalises again
+   to itself and differs from `9.8`. The numbers `0.05`, `-0.05` and `0.001`
+   keep their leading fractional zeros. At the RFC 8785 Appendix B boundary,
+   `9.999999999999997e-07` gives `9.999999999999997e-7` and `1e-06` gives
+   `0.000001`.
+   [witness: verification:kernel_a01_canonical_numbers_below_one]
 
 ### Consequence
 

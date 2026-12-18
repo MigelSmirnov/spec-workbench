@@ -638,3 +638,60 @@ def test_canonical_bytes_are_a_fixed_point(semantic_runtime):
     with pytest.raises(Exception) as exc:
         semantic_runtime.start_run("a01_fixed_point", inputs=[_json("x", "18014398509481991")])
     assert exc.value.code in ("invalid_request", "refused")
+
+
+def test_canonical_numbers_below_one(semantic_runtime):
+    """[witness: verification:kernel_a01_canonical_numbers_below_one]
+
+    A01 Required test 10 checks that a copy preserves the input double
+    even when shifting the decimal point would also give a fixed point.
+    """
+    contract = semantic_runtime.issue_contract_version(
+        "a01_below_one_slot",
+        purpose="A01 witness: canonical numbers below one",
+        inputs=[_port("x", "input", ANY_NUMBER, "open")],
+        outputs=[_port("y", "output", ANY_NUMBER)],
+    )
+    semantic_runtime.add_trial_case(contract, inputs=[_json("x", "1")])
+    submission = semantic_runtime.submit_implementation(contract, COPY)
+    assert _value(submission.verdict.verdict) == "admitted"
+    composed = semantic_runtime.compose_flow_version(
+        "a01_below_one_flow",
+        purpose="A01 witness: canonical numbers below one",
+        inputs=[_port("x", "input", ANY_NUMBER, "open")],
+        outputs=[_port("out", "output", ANY_NUMBER)],
+        nodes=[_node("copy", contract)],
+        edges=[
+            {"from_node": "", "from_port": "x", "to_node": "copy", "to_port": "x", "guard": None},
+            {"from_node": "copy", "from_port": "y", "to_node": "", "to_port": "out", "guard": None},
+        ],
+        constants=[],
+    )
+    semantic_runtime.activate_flow_version(composed.flow_version.flow_version_id)
+
+    def copied(json_text):
+        run = semantic_runtime.start_run("a01_below_one_flow", inputs=[_json("x", json_text)])
+        assert _value(run.status) == "succeeded"
+        (output,) = [output for output in run.outputs if output.port == "out"]
+        return output.value.json_text
+
+    # ECMAScript gives equivalent spellings the same fixed point.
+    assert copied("0.980") == "0.98"
+    assert copied("9.8e-1") == "0.98"
+    assert copied("98e-2") == "0.98"
+    assert copied("0.98") == "0.98"
+    assert copied("9.8") == "9.8"
+
+    assert copied("0.5") == "0.5"
+    assert copied("-0.5") == "-0.5"
+    assert copied("0.05") == "0.05"
+    assert copied("-0.05") == "-0.05"
+    assert copied("0.001") == "0.001"
+    assert copied("0.9999999999999999") == "0.9999999999999999"
+    assert copied("-0.0") == "0"
+
+    # Adjacent doubles in RFC 8785 Appendix B straddle the notation change.
+    assert copied("9.999999999999997e-07") == "9.999999999999997e-7"
+    assert copied("1e-06") == "0.000001"
+    assert copied("1e-6") == "0.000001"
+    assert copied("1e-7") == "1e-7"

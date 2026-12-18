@@ -140,7 +140,10 @@ Returned to a caller of the MCP surface:
 
 Between modules, a refusal is the same pair (code, reason); `module:surface`
 returns it unchanged except `internal_error` and `stop_required`, which it
-answers as `internal_error`.
+answers as `internal_error`, and except a `refused` from
+`canonical_values.canonical_bytes` for a JSON text the request itself carries,
+which it answers at request entry as `invalid_request` with the same reason
+(A01 rule 1, A16 rule 1; decision 98).
 
 Details of an element that concluded `operation_failed` (A09 rule 6, A08 rule
 6) are a closed set too, because the owner acts on each differently:

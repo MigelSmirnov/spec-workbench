@@ -3445,7 +3445,88 @@ conforms to, named and imported.
       environment's own group is no violation: it concludes by what the code
       then does.
 
+## Decisions closed by the server request on numbers below one (2026-12-18)
+
+The change was worked out and verified in the execution-kernel experiment
+(issue #6, PR #7, its `MIGRATION.md`); it is authored here again, not copied
+as code.
+
+96. **Canonical spellings of nonzero numbers below one in magnitude parse back to the same IEEE double.**
+    The `canonical_bytes` note required the ECMAScript shortest round-trip
+    form. The generated writer dropped leading zeros without moving the
+    decimal point to account for them. It wrote `0.98` as `9.8`, giving
+    different doubles the same bytes to hash. A01 required test 9 included
+    `1.5` but no fraction below one in magnitude. Even a second pass over
+    `9.8` gives `9.8`, so a fixed point alone cannot catch the error.
+    The behaviour note now says that the spelling must recover the same
+    double at every depth and retain the leading fractional zeros in fixed
+    notation. A01 required test 10 checks the copy flow against ECMAScript
+    spellings and the switch of notation in RFC 8785 Appendix B.
+    A01 rule 1 and decisions 1, 28, 30, 41, 42, 45, 46, 69, 71 and 86 stand.
+    Admission, byte counting and the identity procedure are unchanged.
+    A01 already requires the RFC 8785 bytes of the facts, and shifting a
+    decimal point changes the facts before the kernel hashes them.
+
+97. **Remove five unused model imports from `canonical_values`**.
+    - *Was.* In `65_imports.json`, `canonical_values` recorded inspections of
+      `ContractVersionContent`, `CorpusContent`, `ImplementationContent` and
+      `StoredValueContent`. `canonical_values.content_identity` recorded
+      `FlowNode` as an annotation. All five records cited the code. The Factory
+      report found no direct use of any of the five. Their names appear only
+      in the generated import list, which repeats the declarations.
+      `content_identity` works with nodes as dictionaries from `model_dump`
+      and needs no `FlowNode` annotation.
+    - *Rule.* SPEC_STANDARD §7 makes `imports.module_internal` the authoritative,
+      complete and minimal graph of direct consumer imports. A provider export
+      or a type reached through a union or field alone creates no dependency.
+    - *Became.* Drop just these five `uses` entries from their respective
+      scopes. Keep the `models` exports and all other uses, including
+      `ProcessVersionContent`, `IdentitySubject` and `Port`. No requirement
+      calls for the missing inspections or annotation, so there is no reason
+      to mark the code `code_outdated`.
+    - No rule, model, contract or note changes. Refresh the projected
+      `canonical_values` → `models` imports through Factory regeneration and
+      rerun the gate. The generated code is never edited by hand.
+
+98. **A request's own unrepresentable JSON text is the caller's to fix (owner, 2026-12-18).**
+    - *Was.* The closed set of refusal codes answers a JSON text JCS cannot
+      represent with `invalid_request` (A01 rule 1, A16 rule 1), while the
+      rule between modules returned every refusal unchanged except
+      `internal_error` and `stop_required`, and `canonical_bytes` documents
+      `refused` for such a value. The two rules gave the caller different
+      codes for the same request (State 5 question round, round-232, T2).
+    - *Decided by the owner.* At request entry `module:surface` answers a
+      `refused` of `canonical_values.canonical_bytes` for a JSON text the
+      request carries as `invalid_request`, with the same reason: the caller
+      fixes the request. The generated surface already answers so; no code
+      changes. Every other caller keeps its stated failure rule.
+
+99. **Give the bounds for canonical number notation one home.**
+    - *Was.* Decision 96 required the spelling to recover the same double,
+      but the notes left the generator to recall when to use fixed notation.
+      In the Factory measurement with gpt-5.6-sol, five of ten generations
+      wrote `0.98` as `9.8`. With the table and notes naming it, one of ten
+      did so. Defining n alone gave the same score, but every generation
+      given the table read the bounds from it.
+    - *Rule.* A01 rule 1 and decision 1 adopt RFC 8785. Section 3.2.2.3
+      uses ECMA-262 `Number::toString` for decimal numbers. SPEC_STANDARD
+      §15 gives the data of the rule one home in a typed constant.
+    - *Became.* `data_provider.NUMBER_NOTATION_RULES` now holds the bounds
+      and digit-count condition in ordered `NumberNotationRule` rows keyed
+      by `NumberNotation`. The notes of `canonical_bytes` define the digits,
+      k and n and give each member its spelling. The first matching row
+      selects fixed notation. Exponent notation has no row and applies
+      when none matches. Admission and the required bytes are unchanged.
+      The owner removed the example "so a number written 1.0 becomes 1"
+      from the accepted note (2026-12-17): an input spelling and its output
+      are data, and the DIGITS_THEN_ZEROS row and note now state the case.
+
 ## Texts of earlier states changed by State 6
+
+- State 2 (2026-12-18, decision 96): A01 required test 10, numbers below one
+  in magnitude. State 3 (decision 99): `data_provider` owns
+  `NUMBER_NOTATION_RULES`. State 5 (decision 98): the refusal of a request's
+  own JSON text. Reopens the rounds of States 2, 3 and 5.
 
 - State 2 (2026-12-15, decision 92): A13 required test 17, a guard port
   that no edge leaves by, and A26 required test 8, a guard on a flow node's
