@@ -1,4 +1,4 @@
-"""Lint L2–L6 of the Data Closure contract (§6), without a model.
+"""Lint L2–L7 of the Data Closure contract (§6), without a model.
 
 L1 — every address resolves and is legal — is the Factory's resolver
 (`notes_workbench.factory_addresses`). The rules here check that a note
@@ -6,7 +6,10 @@ followed §15: a literal with a home is named by its address (L2), every
 data signal is covered (L3), an addressed enumeration is not restated (L4),
 prose repeated across modules has not diverged (L5), and a member of an
 addressed enumeration is named by its NAME, its value at most beside it (L6,
-SPEC_STANDARD §15.3.1; owner decision 2026-11-09).
+SPEC_STANDARD §15.3.1; owner decision 2026-11-09). A note that gives a kind
+of a parameter typed `object` its own branch names, in the same clause, the
+type that kind is known by, and that type reaches the module (L7, owner
+decision 2026-12-15).
 
 The lint gives no verdict "data / not data". A signal it cannot cover is a
 reason for a structure request (contract §5), never for an explanation in
@@ -224,6 +227,127 @@ def _l6(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[dict
     return out
 
 
+# L7 (owner decision 2026-12-15, cabinet-kernel decisions 93 and 94). A
+# parameter typed ``object`` admits any value; a note that gives one kind of it
+# its own branch must say how that kind is known, or the generator guesses: by
+# a list of the types it happens to import, by an attribute, by the error a
+# missing attribute raises. Each kind below is known only by a type, so its
+# clause names one, and the type reaches the module: a type of the module's
+# own contracts, a symbol of ``imports.module_internal`` or a name bound by the
+# module's line of ``imports.stdlib_by_module`` / ``imports.third_party_by_module``
+# (SPEC_STANDARD §7, §12). Builtin kinds (text, bytes, a tuple, a list, a bool,
+# an int, a float, None) are their own types and need nothing.
+TYPED_KINDS: dict[str, re.Pattern[str]] = {
+    "model": re.compile(r"\b(?:a|an|any|every|each)\s+(?:\w+\s+)?model\b(?!\s*\.)", re.IGNORECASE),
+    "enumeration member": re.compile(r"\b(?:an?|any|every|each)\s+(?:enumeration|enum)\s+member\b", re.IGNORECASE),
+    "mapping": re.compile(r"\b(?:a|any|every|each)\s+(?:mapping|dictionary)\b", re.IGNORECASE),
+}
+# The same kinds read loosely: a clause that names the kind in any form beside
+# a reachable type gives it its reading ("a value of the imported Mapping").
+KIND_WORDS: dict[str, re.Pattern[str]] = {
+    "model": re.compile(r"\bmodels?\b", re.IGNORECASE),
+    "enumeration member": re.compile(r"\benum(?:eration)?s?\b", re.IGNORECASE),
+    "mapping": re.compile(r"\b(?:mappings?|dictionar(?:y|ies))\b", re.IGNORECASE),
+}
+_OBJECT_PARAM_RE = re.compile(r"(?:^|[(,])\s*(?P<name>[A-Za-z_]\w*)\s*:\s*(?P<ann>[^,()]*\bobject\b[^,()]*)")
+_IMPORT_RE = re.compile(r"^\s*from\s+[\w.]+\s+import\s+(?P<names>.+)$|^\s*import\s+(?P<mods>.+)$")
+_TYPE_WORD_RE = re.compile(r"\b[A-Z][A-Za-z0-9_]*\b")
+# An exception a clause raises is what the kind is refused with, never what it
+# is known by.
+_EXCEPTION_RE = re.compile(r"(?:Error|Exception)$")
+# Capitalised words of prose that name no type.
+_NOT_TYPES = frozenset({"MUST", "SHOULD", "MAY", "NOT", "JSON", "UTF", "None", "True", "False"})
+
+
+def _object_params(signature: Any) -> list[str]:
+    if not isinstance(signature, str):
+        return []
+    head = signature.split("->", 1)[0]
+    return [m.group("name") for m in _OBJECT_PARAM_RE.finditer(head) if m.group("name") != "self"]
+
+
+def _bound_names(statements: Any) -> set[str]:
+    names: set[str] = set()
+    for statement in statements if isinstance(statements, list) else []:
+        match = _IMPORT_RE.match(statement) if isinstance(statement, str) else None
+        if not match:
+            continue
+        for part in (match.group("names") or match.group("mods") or "").split(","):
+            words = part.strip().strip("()").split()
+            if words:
+                names.add(words[-1].split(".")[-1])
+    return names
+
+
+def module_type_reach(spec: dict[str, Any], module: str) -> set[str]:
+    """Every type name the code of ``module`` may name: its contracts' types,
+    its declared internal imports and the names its module-scoped import
+    lines bind."""
+    imports = spec.get("imports") if isinstance(spec.get("imports"), dict) else {}
+    reach: set[str] = set()
+    for key in ("stdlib_by_module", "third_party_by_module"):
+        table = imports.get(key)
+        reach |= _bound_names(table.get(module) if isinstance(table, dict) else None)
+    internal = imports.get("module_internal")
+    for symbols in (internal.get(module) or {}).values() if isinstance(internal, dict) else []:
+        reach |= {s for s in symbols if isinstance(s, str)}
+    functions = spec.get("module_functions", {}).get(module, [])
+    contracts = spec.get("contracts", {})
+    for name in functions if isinstance(functions, list) else []:
+        if isinstance(name, str) and name[:1].isupper():
+            reach.add(name)
+        signature = contracts.get(name)
+        if isinstance(signature, str):
+            reach |= set(_TYPE_WORD_RE.findall(signature))
+    return reach
+
+
+def _l7(notes: list[dict[str, Any]], module: str, spec: dict[str, Any]) -> list[dict[str, Any]]:
+    """A kind of an ``object`` parameter given its own branch without the
+    type it is known by, or with a type the module cannot name.
+
+    The notes of one callable are read together: a kind one note knows by a
+    reachable type (the behaviour) may be named bare by another (the refusal
+    of what is none of those kinds). Each untyped kind is reported once, on
+    the first note that names it."""
+    contracts = spec.get("contracts", {})
+    reach: set[str] | None = None
+    by_scope: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for note in notes:
+        if _object_params(contracts.get(note.get("scope"))):
+            by_scope[note["scope"]].append(note)
+    out = []
+    for scope, scope_notes in by_scope.items():
+        if reach is None:
+            reach = module_type_reach(spec, module)
+        params = _object_params(contracts.get(scope))
+        typed: set[str] = set()
+        first: dict[str, tuple[dict[str, Any], str, list[str]]] = {}
+        for note in scope_notes:
+            for clause in re.split(r";|\.\s+(?=[A-Z])", note["text"]):
+                named = {n for n in _TYPE_WORD_RE.findall(clause) if not _EXCEPTION_RE.search(n)}
+                for kind, pattern in TYPED_KINDS.items():
+                    if named & reach and KIND_WORDS[kind].search(clause):
+                        typed.add(kind)
+                    elif pattern.search(clause) and kind not in first:
+                        outside = sorted(n for n in named - reach if n not in _NOT_TYPES)
+                        first[kind] = (note, clause.strip(), outside)
+        for kind, (note, clause, outside) in sorted(first.items()):
+            if kind in typed:
+                continue
+            out.append(_finding(
+                "L7", "kind_without_type", "block", note, module,
+                f"the notes of {scope} give {kind!r} of the object-typed {', '.join(params)} its own branch "
+                + (f"but name no type the module reaches ({', '.join(outside)}: not imported by {module}); "
+                   if outside else "but name no type it is known by; ")
+                + "name the type in the clause that gives the kind its reading and declare its import "
+                "for the module (imports.module_internal, stdlib_by_module or third_party_by_module; "
+                "SPEC_STANDARD §7, §12).",
+                kind=kind, parameters=params, clause=clause[:240],
+            ))
+    return out
+
+
 def _sentences(text: str) -> list[str]:
     return re.split(r"(?<=[.;])\s+", text)
 
@@ -315,6 +439,7 @@ def lint(notes: list[dict[str, Any]], spec: dict[str, Any]) -> dict[str, Any]:
             findings.extend(_l2_l3(note, module, index))
             findings.extend(_l4(note, module, index))
             findings.extend(_l6(note, module, index))
+        findings.extend(_l7(module_notes, module, spec))
     findings.extend(_l5(by_module, index))
     modules: dict[str, dict[str, int]] = {}
     for module, module_notes in by_module.items():

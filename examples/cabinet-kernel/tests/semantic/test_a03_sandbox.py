@@ -651,3 +651,42 @@ def test_clock_entry_points_trapped(semantic_runtime):
         code += "    return {'y': str(value)}\n"
         submission, execution = _conclude(semantic_runtime, cv, code)
         assert _value(execution.outcome) == "sandbox_violation", (name, execution.failure_detail)
+
+
+def test_signal_stays_inside_environment(semantic_runtime):
+    """[witness: verification:kernel_a03_signal_stays_inside_environment]
+
+    A03 Required test 14, rule 1: the environment has a session and a process
+    group of its own, so a signal its code sends reaches no process outside it.
+    Before decision 95 (60_contracts.md) each of these stopped the kernel
+    process: the runner was in the kernel's own process group.
+    """
+    signals = {
+        "parent": "os.kill(os.getppid(), signal.SIGKILL)",
+        "group": "os.killpg(os.getpgrp(), signal.SIGTERM)",
+        "own_group": "os.kill(0, signal.SIGKILL)",
+        "from_child": (
+            "child = os.fork()\n"
+            "if child == 0:\n"
+            "    os.kill(0, signal.SIGKILL)\n"
+            "    os._exit(0)\n"
+            "os.waitpid(child, 0)"
+        ),
+    }
+    for name, body in signals.items():
+        cv = _function(semantic_runtime, f"a03_signal_{name}")
+        code = "import os\nimport signal\n\ndef run(inputs):\n    try:\n"
+        code += "".join(f"        {line}\n" for line in body.split("\n"))
+        code += "    except ProcessLookupError:\n        pass\n"
+        code += "    return {'y': inputs['x']}\n"
+        before = len(semantic_runtime.sandbox_executions())
+        submission, execution = _conclude(semantic_runtime, cv, code)
+        assert semantic_runtime.kernel_exited() is None, name
+        _assert_concluded(submission, execution, "passed")
+        # The observer of an execution runs in the kernel's own process group and
+        # outside the environment: SIGKILL leaves no record of it, and SIGTERM it
+        # passes on to bubblewrap, so the execution would not conclude passed.
+        observations = semantic_runtime.sandbox_executions()[before:]
+        assert len(observations) == 2, name  # the admission's case and the try
+        for observed in observations:
+            assert not observed.processes_left, name

@@ -1,0 +1,115 @@
+{
+ "open_points": [
+  {
+   "unit": "A03",
+   "subject": "Required test 14: SIGKILL or SIGTERM sent to the sender's own process group",
+   "kind": "contradiction",
+   "text": "Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, and then returns a conforming output, concludes `passed`.",
+   "question": "What outcome is required when the code sends an uncatchable SIGKILL to its own process group, which necessarily includes and terminates the process that would have to return the conforming output: `passed` as test 14 requires, or `crashed` under rule 5 because the process exits abnormally and returns nothing?",
+   "options": [
+    "Require `crashed` for SIGKILL to the sender's own process group and restrict `passed` to cases in which the executing process survives and returns.",
+    "Require `passed` by making the own-process-group signal refused or otherwise not delivered to the sender, contradicting the statement that it is delivered as the system delivers it.",
+    "Change the test target so SIGKILL is sent only by or to a subordinate process whose death does not prevent the main execution from returning."
+   ],
+   "default_guess": "Require `crashed` when SIGKILL terminates the executing process, and test successful confinement with a subordinate process group instead.",
+   "witness": {
+    "initial": "A sandboxed function process is alive, is a member of its own process group, and cleanup can otherwise be confirmed.",
+    "events": [
+     "The function calls the Linux equivalent of killpg on its own process group with SIGKILL.",
+     "Linux delivers SIGKILL to every member of that group, including the function process.",
+     "The function process terminates before `run` can return."
+    ],
+    "outcomes": [
+     "Required test 14 says the execution concludes `passed`.",
+     "A03 rule 5 says an abnormally exited process, with no returned output, concludes `crashed`."
+    ],
+    "observer": "The caller and the stored TrialExecution or NodeExecution see different outcomes."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Required test 14 evidence for the signal-confinement guarantee of rule 1",
+   "kind": "invariant_test_gap",
+   "text": "Afterwards the kernel process is the same one, a process outside the environment that shares the kernel process's group has not been signalled, and no process of the environment is left",
+   "question": "Must the test demonstrate that no outside process was signalled, including the bubblewrap process expressly protected by rule 1, rather than checking only one outside process in the kernel process's group?",
+   "options": [
+    "Observe the bubblewrap process and every deliberately placed outside sentinel that could share a tested group, and show that none receives the signal.",
+    "Check only one sentinel in the kernel process's group; an outside bubblewrap process in another accidentally shared group may be signalled without failing the test.",
+    "Use an equivalent host-level observation that proves the signal target set is wholly contained in the environment."
+   ],
+   "default_guess": "Require host-level evidence that the bubblewrap process and all outside sentinels remain unsignalled.",
+   "witness": {
+    "initial": "The kernel and an outside sentinel use host process group G. Because of a confinement defect, the bubblewrap process outside the environment shares host process group H with a forked sandbox child; the main sandbox process can still return.",
+    "events": [
+     "The child sends SIGKILL to its own process group H.",
+     "The signal kills the child and the outside bubblewrap process.",
+     "The main sandbox process returns a conforming output.",
+     "The kernel process remains the same, the sentinel in group G is not signalled, and no environment process remains."
+    ],
+    "outcomes": [
+     "The stated observations in test 14 all pass even though bubblewrap, an outside process protected by rule 1, was signalled.",
+     "A test that observes bubblewrap or proves the complete host target set fails and exposes the confinement violation."
+    ],
+    "observer": "A host-level operator probe monitoring the bubblewrap process sees the difference."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A03\",\"subject\":\"Required test 14: SIGKILL or SIGTERM sent to the sender's own process group\",\"kind\":\"contradiction\",\"text\":\"Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, and then returns a conforming output, concludes `passed`.\",\"question\":\"What outcome is required when the code sends an uncatchable SIGKILL to its own process group, which necessarily includes and terminates the process that would have to return the conforming output: `passed` as test 14 requires, or `crashed` under rule 5 because the process exits abnormally and returns nothing?\",\"options\":[\"Require `crashed` for SIGKILL to the sender's own process group and restrict `passed` to cases in which the executing process survives and returns.\",\"Require `passed` by making the own-process-group signal refused or otherwise not delivered to the sender, contradicting the statement that it is delivered as the system delivers it.\",\"Change the test target so SIGKILL is sent only by or to a subordinate process whose death does not prevent the main execution from returning.\"],\"default_guess\":\"Require `crashed` when SIGKILL terminates the executing process, and test successful confinement with a subordinate process group instead.\",\"witness\":{\"initial\":\"A sandboxed function process is alive, is a member of its own process group, and cleanup can otherwise be confirmed.\",\"events\":[\"The function calls the Linux equivalent of killpg on its own process group with SIGKILL.\",\"Linux delivers SIGKILL to every member of that group, including the function process.\",\"The function process terminates before `run` can return.\"],\"outcomes\":[\"Required test 14 says the execution concludes `passed`.\",\"A03 rule 5 says an abnormally exited process, with no returned output, concludes `crashed`.\"],\"observer\":\"The caller and the stored TrialExecution or NodeExecution see different outcomes.\"}},{\"unit\":\"A03\",\"subject\":\"Audit-hook treatment of a child created for Required test 14\",\"kind\":\"ambiguous_boundary\",\"text\":\"installs an audit hook that raises on socket, subprocess, `ctypes`\",\"question\":\"Does “subprocess” include `os.fork` and its audit event, or must direct forking remain allowed so test 14 can create the child whose process group it signals?\",\"options\":[\"Treat every child-process creation mechanism, including `os.fork`, as subprocess activity; the fork attempt is a recorded trap and the execution is `sandbox_violation`.\",\"Trap subprocess-launch APIs but permit bounded direct `os.fork`; the child can be created and the signal test can conclude `passed`.\",\"Permit only a specifically enumerated child-creation operation and state its required outcome.\"],\"default_guess\":\"Permit bounded `os.fork` while trapping higher-level subprocess execution, because test 14 and the process-count resource bound both require child creation to be possible.\",\"witness\":{\"initial\":\"The function has a process limit greater than one and otherwise returns a conforming output.\",\"events\":[\"The function calls `os.fork`.\",\"The child forms or uses its process group and signals that group.\",\"The parent function returns a conforming output after the child ends.\"],\"outcomes\":[\"An audit hook interpreting `os.fork` as “subprocess” records a trap and produces `sandbox_violation`.\",\"An audit hook interpreting “subprocess” as excluding bounded direct fork allows the sequence and produces `passed`.\"],\"observer\":\"The caller and trace reader see `sandbox_violation` versus success.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 abnormal-exit classification when a signalled auxiliary or parent process dies\",\"kind\":\"outcome_scope_ambiguity\",\"text\":\"the process exited abnormally — `crashed`\",\"question\":\"Does “the process” mean only the process executing `run`, or any process in the execution environment, including the parent targeted by test 14?\",\"options\":[\"Only abnormal exit of the process executing `run` causes `crashed`; a parent or child dying from the tested signal does not change a conforming return's successful outcome.\",\"Abnormal exit of any environment process causes `crashed`.\",\"Auxiliary-process exits are classified by role: explicitly enumerate which process deaths affect the outcome.\"],\"default_guess\":\"Make only abnormal exit of the process executing `run` outcome-determining, and state explicitly that permitted auxiliary-process deaths do not override a conforming return.\",\"witness\":{\"initial\":\"The process executing `run` has a distinct parent inside the isolated environment, and cleanup can be confirmed.\",\"events\":[\"The function sends SIGTERM to that parent.\",\"The parent terminates abnormally.\",\"The function itself returns a conforming output.\"],\"outcomes\":[\"Reading “the process” as any environment process produces `crashed`.\",\"Reading it as the process executing `run`, together with test 14, produces `passed`.\"],\"observer\":\"The caller and trace reader see different execution outcomes.\"}},{\"unit\":\"A03\",\"subject\":\"Required test 14 evidence for the signal-confinement guarantee of rule 1\",\"kind\":\"invariant_test_gap\",\"text\":\"Afterwards the kernel process is the same one, a process outside the environment that shares the kernel process's group has not been signalled, and no process of the environment is left\",\"question\":\"Must the test demonstrate that no outside process was signalled, including the bubblewrap process expressly protected by rule 1, rather than checking only one outside process in the kernel process's group?\",\"options\":[\"Observe the bubblewrap process and every deliberately placed outside sentinel that could share a tested group, and show that none receives the signal.\",\"Check only one sentinel in the kernel process's group; an outside bubblewrap process in another accidentally shared group may be signalled without failing the test.\",\"Use an equivalent host-level observation that proves the signal target set is wholly contained in the environment.\"],\"default_guess\":\"Require host-level evidence that the bubblewrap process and all outside sentinels remain unsignalled.\",\"witness\":{\"initial\":\"The kernel and an outside sentinel use host process group G. Because of a confinement defect, the bubblewrap process outside the environment shares host process group H with a forked sandbox child; the main sandbox process can still return.\",\"events\":[\"The child sends SIGKILL to its own process group H.\",\"The signal kills the child and the outside bubblewrap process.\",\"The main sandbox process returns a conforming output.\",\"The kernel process remains the same, the sentinel in group G is not signalled, and no environment process remains.\"],\"outcomes\":[\"The stated observations in test 14 all pass even though bubblewrap, an outside process protected by rule 1, was signalled.\",\"A test that observes bubblewrap or proves the complete host target set fails and exposes the confinement violation.\"],\"observer\":\"A host-level operator probe monitoring the bubblewrap process sees the difference.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "A03",
+   "subject": "Audit-hook treatment of a child created for Required test 14",
+   "kind": "ambiguous_boundary",
+   "text": "installs an audit hook that raises on socket, subprocess, `ctypes`",
+   "question": "Does “subprocess” include `os.fork` and its audit event, or must direct forking remain allowed so test 14 can create the child whose process group it signals?",
+   "options": [
+    "Treat every child-process creation mechanism, including `os.fork`, as subprocess activity; the fork attempt is a recorded trap and the execution is `sandbox_violation`.",
+    "Trap subprocess-launch APIs but permit bounded direct `os.fork`; the child can be created and the signal test can conclude `passed`.",
+    "Permit only a specifically enumerated child-creation operation and state its required outcome."
+   ],
+   "default_guess": "Permit bounded `os.fork` while trapping higher-level subprocess execution, because test 14 and the process-count resource bound both require child creation to be possible.",
+   "witness": {
+    "initial": "The function has a process limit greater than one and otherwise returns a conforming output.",
+    "events": [
+     "The function calls `os.fork`.",
+     "The child forms or uses its process group and signals that group.",
+     "The parent function returns a conforming output after the child ends."
+    ],
+    "outcomes": [
+     "An audit hook interpreting `os.fork` as “subprocess” records a trap and produces `sandbox_violation`.",
+     "An audit hook interpreting “subprocess” as excluding bounded direct fork allows the sequence and produces `passed`."
+    ],
+    "observer": "The caller and trace reader see `sandbox_violation` versus success."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 abnormal-exit classification when a signalled auxiliary or parent process dies",
+   "kind": "outcome_scope_ambiguity",
+   "text": "the process exited abnormally — `crashed`",
+   "question": "Does “the process” mean only the process executing `run`, or any process in the execution environment, including the parent targeted by test 14?",
+   "options": [
+    "Only abnormal exit of the process executing `run` causes `crashed`; a parent or child dying from the tested signal does not change a conforming return's successful outcome.",
+    "Abnormal exit of any environment process causes `crashed`.",
+    "Auxiliary-process exits are classified by role: explicitly enumerate which process deaths affect the outcome."
+   ],
+   "default_guess": "Make only abnormal exit of the process executing `run` outcome-determining, and state explicitly that permitted auxiliary-process deaths do not override a conforming return.",
+   "witness": {
+    "initial": "The process executing `run` has a distinct parent inside the isolated environment, and cleanup can be confirmed.",
+    "events": [
+     "The function sends SIGTERM to that parent.",
+     "The parent terminates abnormally.",
+     "The function itself returns a conforming output."
+    ],
+    "outcomes": [
+     "Reading “the process” as any environment process produces `crashed`.",
+     "Reading it as the process executing `run`, together with test 14, produces `passed`."
+    ],
+    "observer": "The caller and trace reader see different execution outcomes."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

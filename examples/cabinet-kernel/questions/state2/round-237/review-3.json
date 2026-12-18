@@ -1,0 +1,173 @@
+{
+ "open_points": [
+  {
+   "unit": "A03",
+   "subject": "signal handling inside a function environment",
+   "kind": "missing_signal_semantics",
+   "text": "Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, ignores a refused signal and returns a conforming output, concludes `passed`; the kernel process is the same one afterwards and no process of the environment is left.",
+   "question": "Must signal-sending calls be refused before delivery, and with what observable result, or may signals be delivered normally to processes inside the environment? In particular, how can SIGKILL sent to the sender's own process group both include the sender and still allow it to return a conforming output?",
+   "options": [
+    "Refuse signal-sending calls before delivery, let code handle the refusal, and conclude `passed` when it returns conforming output.",
+    "Deliver signals normally inside the PID namespace; SIGKILL to the sender's own process group kills the execution and rule 5 concludes `crashed`.",
+    "Refuse only targets that could include the environment's supervisor or parent, while permitting other intra-environment signals."
+   ],
+   "default_guess": "Refuse all signal-sending syscalls without recording an A03 rule 4 trap, so code can catch the refusal and return a conforming output.",
+   "witness": {
+    "initial": "A fresh sandbox execution is below every resource limit, cleanup is confirmable, and its code can return a conforming output.",
+    "events": [
+     "The executing code obtains its own process-group identifier.",
+     "The code asks the operating system to send SIGKILL to that process group.",
+     "If the call is refused, the code catches or ignores the refusal and returns the conforming output."
+    ],
+    "outcomes": [
+     "The signal is refused before delivery; the execution returns conforming output and the required test says `passed`.",
+     "The signal is delivered within the isolated environment; it kills the sender, and A03 rule 5 classifies the abnormal exit as `crashed`."
+    ],
+    "observer": "The caller reading the TrialExecution or NodeExecution outcome."
+   }
+  },
+  {
+   "unit": "A01",
+   "subject": "verification:kernel_a01_canonical_numbers_below_one",
+   "kind": "later_layer_choice",
+   "text": "For each nonzero IEEE double below one in magnitude, the RFC 8785 canonical spelling parses back to the same double, preserving its sign and magnitude.",
+   "question": "How will the factory check establish this universal property over the finite but enormous set of qualifying IEEE doubles?",
+   "options": [
+    "Exhaustively enumerate every qualifying bit pattern.",
+    "Use a mechanically checked proof or verified formatter/parser equivalence.",
+    "Use partitions, boundary vectors and property-generated samples as test evidence, accepting that the check is not exhaustive."
+   ],
+   "default_guess": "Use a mechanically justified property check with exhaustive boundary classes and generated samples.",
+   "decision_owner": "factory_checks",
+   "consequences": [
+    "Exhaustive enumeration directly matches “For each” but is impractical at ordinary gate time.",
+    "A proof can establish the universal requirement but adds proof tooling and maintenance.",
+    "Sampling is inexpensive but does not by itself demonstrate the stated universal guarantee."
+   ],
+   "requirement": "For each nonzero IEEE double below one in magnitude, the RFC 8785 canonical spelling parses back to the same double, preserving its sign and magnitude."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "inspection operation for spooled-file bytes",
+   "kind": "later_layer_choice",
+   "text": "the inspection operation through which the owner reads a spooled file's bytes (A10 rule 2) — its request, its size and paging limits; once the run's spool is emptied or released the bytes are gone and the request is refused.",
+   "question": "What request identifies the file, and does the operation return bounded bytes in one response, byte ranges, or pages/chunks?",
+   "options": [
+    "Return the whole file in one response subject to one response-size ceiling.",
+    "Accept an offset and bounded length and return a byte range.",
+    "Expose an opaque continuation token for bounded chunks."
+   ],
+   "default_guess": "Use offset and bounded length, with an explicit maximum chunk size.",
+   "decision_owner": "state5",
+   "consequences": [
+    "A whole-file response is simple but cannot serve files larger than its response ceiling.",
+    "Byte ranges permit bounded memory and random access but expose offset semantics.",
+    "Opaque chunks hide storage layout but require continuation-token failure and consistency rules."
+   ],
+   "requirement": "once the run's spool is emptied or released the bytes are gone and the request is refused."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "supported JSON Schema subset",
+   "kind": "later_layer_choice",
+   "text": "the supported JSON Schema subset",
+   "question": "Which JSON Schema keywords, drafts and equality rules are supported for ports and runtime validation?",
+   "options": [
+    "A small closed structural subset covering scalar types, objects, arrays, required properties and closed enumerations.",
+    "A larger named JSON Schema draft with an explicit list of unsupported keywords.",
+    "The full selected JSON Schema draft."
+   ],
+   "default_guess": "Define a small closed subset sufficient for the existing port rules.",
+   "decision_owner": "state6",
+   "consequences": [
+    "A small subset makes proof and runtime validation deterministic but rejects more contracts.",
+    "A larger subset improves expressiveness while increasing proof, canonicalization and compatibility work.",
+    "Full-draft support delegates substantial behavior to a validator dependency and makes exact compatibility depend on that implementation."
+   ],
+   "requirement": "Every port carries a value schema. An edge is valid when both ports carry the same schema."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "idempotency-key field syntax",
+   "kind": "later_layer_choice",
+   "text": "the syntax of idempotency-key fields",
+   "question": "How does a manifest field select values from a built request, including nesting, arrays, missing members and nulls?",
+   "options": [
+    "Use a restricted JSON Pointer syntax with explicit missing-value refusal.",
+    "Use a closed dotted-path syntax with escaping and defined array-index rules.",
+    "Allow only top-level request-field names."
+   ],
+   "default_guess": "Use a restricted JSON Pointer syntax and refuse a send when a declared field is missing.",
+   "decision_owner": "state6",
+   "consequences": [
+    "JSON Pointer has established escaping but needs rules for arrays and request components outside JSON bodies.",
+    "A dotted syntax is readable but requires a new escaping grammar.",
+    "Top-level names are simplest but cannot identify nested idempotency inputs."
+   ],
+   "requirement": "The kernel supplies the declared idempotency key and never repeats an effect without a fresh approval."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "refusal and operation-failure reason codes",
+   "kind": "later_layer_choice",
+   "text": "the closed set of reason codes a refusal or an `operation_failed` detail names — only where a caller acts on the difference (K-17); State 2 fixes which check is named first.",
+   "question": "Which failures receive distinct machine-readable codes, and which share a general refusal code with a bounded explanatory reason?",
+   "options": [
+    "Give every named State 2 check a distinct code.",
+    "Define distinct codes only for branches a caller can act on and use one general code elsewhere.",
+    "Use one refusal code for all refusals and encode every distinction only in the reason text."
+   ],
+   "default_guess": "Define distinct codes only for documented caller decisions and use a general refusal code plus bounded reason elsewhere.",
+   "decision_owner": "state5",
+   "consequences": [
+    "Fine-grained codes create a large stable public contract.",
+    "Selective codes keep the contract smaller but require an explicit list of actionable distinctions.",
+    "Reason-text-only failures are simpler but unsuitable where callers must branch reliably."
+   ],
+   "requirement": "A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "list continuation-token encoding",
+   "kind": "later_layer_choice",
+   "text": "the encoding of a list continuation token (A16 rule 6 fixes its meaning: a store position).",
+   "question": "How is the store position represented and validated at the external contract boundary?",
+   "options": [
+    "Expose the store position as a decimal integer.",
+    "Encode the position as an opaque base64url token with a version tag.",
+    "Encode and authenticate the position so callers cannot construct other valid positions."
+   ],
+   "default_guess": "Use an opaque, versioned base64url encoding that decodes to exactly one store position.",
+   "decision_owner": "state6",
+   "consequences": [
+    "A decimal position is transparent and simple but exposes store ordering and is freely forgeable.",
+    "An opaque versioned token allows representation changes but still needs malformed and nonexistent-position rules.",
+    "An authenticated token prevents construction but adds key management and token-rotation behavior."
+   ],
+   "requirement": "The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item."
+  },
+  {
+   "unit": "02_rules_runs.md:Carried to later states",
+   "subject": "contracts for operations that write fresh timestamps",
+   "kind": "later_layer_choice",
+   "text": "every mutating operation that writes a fresh timestamp receives the time source State 2 decided, in its contract (a datetime parameter, a clock port in __init__, or a declared authority module)",
+   "question": "Which contract form supplies time to each timestamp-writing operation?",
+   "options": [
+    "Pass the already-read datetime as an operation parameter.",
+    "Inject a clock port into the owning object or module constructor.",
+    "Require timestamp-writing modules to call one declared clock-authority module."
+   ],
+   "default_guess": "Inject a clock port into each timestamp-writing component and have each operation perform only the number of readings required by State 2.",
+   "decision_owner": "state6",
+   "consequences": [
+    "A datetime parameter makes the reading explicit at every call but expands caller contracts.",
+    "A clock port supports repeated operations and test injection but permits accidental extra readings unless contracts constrain them.",
+    "A declared authority module reduces parameter plumbing but introduces an ambient dependency that notes and checks must track."
+   ],
+   "requirement": "Every timestamp the kernel records comes from one clock module; no other part of the kernel reads the wall clock. A request never supplies the current time."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A03\",\"subject\":\"signal handling inside a function environment\",\"kind\":\"missing_signal_semantics\",\"text\":\"Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, ignores a refused signal and returns a conforming output, concludes `passed`; the kernel process is the same one afterwards and no process of the environment is left.\",\"question\":\"Must signal-sending calls be refused before delivery, and with what observable result, or may signals be delivered normally to processes inside the environment? In particular, how can SIGKILL sent to the sender's own process group both include the sender and still allow it to return a conforming output?\",\"options\":[\"Refuse signal-sending calls before delivery, let code handle the refusal, and conclude `passed` when it returns conforming output.\",\"Deliver signals normally inside the PID namespace; SIGKILL to the sender's own process group kills the execution and rule 5 concludes `crashed`.\",\"Refuse only targets that could include the environment's supervisor or parent, while permitting other intra-environment signals.\"],\"default_guess\":\"Refuse all signal-sending syscalls without recording an A03 rule 4 trap, so code can catch the refusal and return a conforming output.\",\"witness\":{\"initial\":\"A fresh sandbox execution is below every resource limit, cleanup is confirmable, and its code can return a conforming output.\",\"events\":[\"The executing code obtains its own process-group identifier.\",\"The code asks the operating system to send SIGKILL to that process group.\",\"If the call is refused, the code catches or ignores the refusal and returns the conforming output.\"],\"outcomes\":[\"The signal is refused before delivery; the execution returns conforming output and the required test says `passed`.\",\"The signal is delivered within the isolated environment; it kills the sender, and A03 rule 5 classifies the abnormal exit as `crashed`.\"],\"observer\":\"The caller reading the TrialExecution or NodeExecution outcome.\"}},{\"unit\":\"A01\",\"subject\":\"verification:kernel_a01_canonical_numbers_below_one\",\"kind\":\"later_layer_choice\",\"text\":\"For each nonzero IEEE double below one in magnitude, the RFC 8785 canonical spelling parses back to the same double, preserving its sign and magnitude.\",\"question\":\"How will the factory check establish this universal property over the finite but enormous set of qualifying IEEE doubles?\",\"options\":[\"Exhaustively enumerate every qualifying bit pattern.\",\"Use a mechanically checked proof or verified formatter/parser equivalence.\",\"Use partitions, boundary vectors and property-generated samples as test evidence, accepting that the check is not exhaustive.\"],\"default_guess\":\"Use a mechanically justified property check with exhaustive boundary classes and generated samples.\",\"decision_owner\":\"factory_checks\",\"consequences\":[\"Exhaustive enumeration directly matches “For each” but is impractical at ordinary gate time.\",\"A proof can establish the universal requirement but adds proof tooling and maintenance.\",\"Sampling is inexpensive but does not by itself demonstrate the stated universal guarantee.\"],\"requirement\":\"For each nonzero IEEE double below one in magnitude, the RFC 8785 canonical spelling parses back to the same double, preserving its sign and magnitude.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"inspection operation for spooled-file bytes\",\"kind\":\"later_layer_choice\",\"text\":\"the inspection operation through which the owner reads a spooled file's bytes (A10 rule 2) — its request, its size and paging limits; once the run's spool is emptied or released the bytes are gone and the request is refused.\",\"question\":\"What request identifies the file, and does the operation return bounded bytes in one response, byte ranges, or pages/chunks?\",\"options\":[\"Return the whole file in one response subject to one response-size ceiling.\",\"Accept an offset and bounded length and return a byte range.\",\"Expose an opaque continuation token for bounded chunks.\"],\"default_guess\":\"Use offset and bounded length, with an explicit maximum chunk size.\",\"decision_owner\":\"state5\",\"consequences\":[\"A whole-file response is simple but cannot serve files larger than its response ceiling.\",\"Byte ranges permit bounded memory and random access but expose offset semantics.\",\"Opaque chunks hide storage layout but require continuation-token failure and consistency rules.\"],\"requirement\":\"once the run's spool is emptied or released the bytes are gone and the request is refused.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"supported JSON Schema subset\",\"kind\":\"later_layer_choice\",\"text\":\"the supported JSON Schema subset\",\"question\":\"Which JSON Schema keywords, drafts and equality rules are supported for ports and runtime validation?\",\"options\":[\"A small closed structural subset covering scalar types, objects, arrays, required properties and closed enumerations.\",\"A larger named JSON Schema draft with an explicit list of unsupported keywords.\",\"The full selected JSON Schema draft.\"],\"default_guess\":\"Define a small closed subset sufficient for the existing port rules.\",\"decision_owner\":\"state6\",\"consequences\":[\"A small subset makes proof and runtime validation deterministic but rejects more contracts.\",\"A larger subset improves expressiveness while increasing proof, canonicalization and compatibility work.\",\"Full-draft support delegates substantial behavior to a validator dependency and makes exact compatibility depend on that implementation.\"],\"requirement\":\"Every port carries a value schema. An edge is valid when both ports carry the same schema.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"idempotency-key field syntax\",\"kind\":\"later_layer_choice\",\"text\":\"the syntax of idempotency-key fields\",\"question\":\"How does a manifest field select values from a built request, including nesting, arrays, missing members and nulls?\",\"options\":[\"Use a restricted JSON Pointer syntax with explicit missing-value refusal.\",\"Use a closed dotted-path syntax with escaping and defined array-index rules.\",\"Allow only top-level request-field names.\"],\"default_guess\":\"Use a restricted JSON Pointer syntax and refuse a send when a declared field is missing.\",\"decision_owner\":\"state6\",\"consequences\":[\"JSON Pointer has established escaping but needs rules for arrays and request components outside JSON bodies.\",\"A dotted syntax is readable but requires a new escaping grammar.\",\"Top-level names are simplest but cannot identify nested idempotency inputs.\"],\"requirement\":\"The kernel supplies the declared idempotency key and never repeats an effect without a fresh approval.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"refusal and operation-failure reason codes\",\"kind\":\"later_layer_choice\",\"text\":\"the closed set of reason codes a refusal or an `operation_failed` detail names — only where a caller acts on the difference (K-17); State 2 fixes which check is named first.\",\"question\":\"Which failures receive distinct machine-readable codes, and which share a general refusal code with a bounded explanatory reason?\",\"options\":[\"Give every named State 2 check a distinct code.\",\"Define distinct codes only for branches a caller can act on and use one general code elsewhere.\",\"Use one refusal code for all refusals and encode every distinction only in the reason text.\"],\"default_guess\":\"Define distinct codes only for documented caller decisions and use a general refusal code plus bounded reason elsewhere.\",\"decision_owner\":\"state5\",\"consequences\":[\"Fine-grained codes create a large stable public contract.\",\"Selective codes keep the contract smaller but require an explicit list of actionable distinctions.\",\"Reason-text-only failures are simpler but unsuitable where callers must branch reliably.\"],\"requirement\":\"A refusal carries a distinct code only where some caller acts on the difference; otherwise one refusal with a reason for the trace.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"list continuation-token encoding\",\"kind\":\"later_layer_choice\",\"text\":\"the encoding of a list continuation token (A16 rule 6 fixes its meaning: a store position).\",\"question\":\"How is the store position represented and validated at the external contract boundary?\",\"options\":[\"Expose the store position as a decimal integer.\",\"Encode the position as an opaque base64url token with a version tag.\",\"Encode and authenticate the position so callers cannot construct other valid positions.\"],\"default_guess\":\"Use an opaque, versioned base64url encoding that decodes to exactly one store position.\",\"decision_owner\":\"state6\",\"consequences\":[\"A decimal position is transparent and simple but exposes store ordering and is freely forgeable.\",\"An opaque versioned token allows representation changes but still needs malformed and nonexistent-position rules.\",\"An authenticated token prevents construction but adds key management and token-rotation behavior.\"],\"requirement\":\"The continuation token is the store position of the last item returned; the next page starts below it, so a record added meanwhile never shifts, repeats or hides an item.\"},{\"unit\":\"02_rules_runs.md:Carried to later states\",\"subject\":\"contracts for operations that write fresh timestamps\",\"kind\":\"later_layer_choice\",\"text\":\"every mutating operation that writes a fresh timestamp receives the time source State 2 decided, in its contract (a datetime parameter, a clock port in __init__, or a declared authority module)\",\"question\":\"Which contract form supplies time to each timestamp-writing operation?\",\"options\":[\"Pass the already-read datetime as an operation parameter.\",\"Inject a clock port into the owning object or module constructor.\",\"Require timestamp-writing modules to call one declared clock-authority module.\"],\"default_guess\":\"Inject a clock port into each timestamp-writing component and have each operation perform only the number of readings required by State 2.\",\"decision_owner\":\"state6\",\"consequences\":[\"A datetime parameter makes the reading explicit at every call but expands caller contracts.\",\"A clock port supports repeated operations and test injection but permits accidental extra readings unless contracts constrain them.\",\"A declared authority module reduces parameter plumbing but introduces an ambient dependency that notes and checks must track.\"],\"requirement\":\"Every timestamp the kernel records comes from one clock module; no other part of the kernel reads the wall clock. A request never supplies the current time.\"}]}",
+ "set_aside": []
+}

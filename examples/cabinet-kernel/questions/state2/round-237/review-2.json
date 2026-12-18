@@ -1,0 +1,106 @@
+{
+ "open_points": [
+  {
+   "unit": "A01",
+   "subject": "JSON-number admission before RFC 8785 canonicalization",
+   "kind": "ambiguous_numeric_input",
+   "text": "All input spellings of that double give the same bytes",
+   "question": "What makes a JSON number text a spelling “of” an IEEE double: rounding to that double during parsing, exact mathematical representability by that double, or only an already-shortest round-trip spelling; and are underflowing spellings refused or treated as signed zero?",
+   "options": [
+    "Accept every finite JSON number text that IEEE-754 round-to-nearest converts to the double, then canonicalize that double.",
+    "Refuse a spelling whose exact decimal value is not exactly representable by the resulting double.",
+    "Accept only spellings already equivalent to a shortest round-trip form; refuse other lossy spellings.",
+    "Define separate treatment for underflow to signed zero."
+   ],
+   "default_guess": "Accept every syntactically valid finite JSON number that rounds to an IEEE double, reject overflow and nonzero underflow, and canonicalize the resulting double.",
+   "witness": {
+    "initial": "The kernel receives a value containing 0.1000000000000000055511151231257827021181583404541015625 while it already holds the value produced from 0.1.",
+    "events": [
+     "An agent submits the long decimal spelling as a run input.",
+     "The kernel parses and canonicalizes the input."
+    ],
+    "outcomes": [
+     "The parser rounds it to the IEEE double 0.1, accepts it, and produces the same canonical bytes and digest as 0.1.",
+     "The parser treats the exact decimal as not exactly held by an IEEE double and refuses it, by analogy with the inexact integer refusal in Required test 9."
+    ],
+    "observer": "The requesting agent sees acceptance with an existing value identity or a refusal."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "signals sent to processes inside the sandbox environment",
+   "kind": "undecided_signal_semantics",
+   "text": "Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, ignores a refused signal and returns a conforming output, concludes `passed`; the kernel process is the same one afterwards and no process of the environment is left.",
+   "question": "Which listed signals and targets must be refused, and which may be delivered to processes inside the environment? The required result covers code that tolerates refusal, but it does not decide the observable signal semantics for code whose result depends on whether an in-environment child or process group was actually signalled.",
+   "options": [
+    "Refuse every listed SIGKILL and SIGTERM operation.",
+    "Refuse only a signal whose target set contains the sender, the runner or another sandbox supervisor; permit signals confined to a child-only process group.",
+    "Permit all signals whose targets are confined to the environment, so signalling the sender's own group can terminate the execution as `crashed`.",
+    "Give SIGKILL and SIGTERM different rules."
+   ],
+   "default_guess": "Refuse every listed parent- and process-group-directed SIGKILL or SIGTERM operation so the required `passed` outcome is stable.",
+   "witness": {
+    "initial": "Sandboxed code forks a child into a child-only process group and can return either boolean as a conforming value output.",
+    "events": [
+     "The child waits.",
+     "The parent sends SIGTERM to the child's process group and observes whether the child remains alive.",
+     "The parent returns that observation."
+    ],
+    "outcomes": [
+     "The sandbox refuses the signal; the child remains alive until cleanup and the function returns true with outcome `passed`.",
+     "The sandbox delivers the signal within the environment; the child dies and the function returns false with outcome `passed`."
+    ],
+    "observer": "The caller sees different conforming output values."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "enforcement of signal confinement and required signal refusal",
+   "kind": "later_layer_choice",
+   "text": "The environment runs in a session and a process group of its own, made inside its PID namespace, so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7",
+   "question": "After State 2 decides which signal operations must be refused, which enforcement mechanism should realize the confinement and refusal guarantees?",
+   "decision_owner": "generation",
+   "options": [
+    "Use PID/user-namespace visibility and permissions, adding syscall filtering for signal targets that must be refused.",
+    "Place user code, the in-sandbox runner and cleanup supervisors in deliberately separate process groups and deny group-wide targets that include protected processes.",
+    "Mediate process creation and signalling through a sandbox supervisor that validates every target."
+   ],
+   "consequences": [
+    "Namespace-only enforcement is simpler but permits signals among visible in-environment processes and cannot by itself guarantee the required `passed` result for a signal to the sender's own process group.",
+    "Process-group separation can preserve supervisors while retaining some ordinary child signalling, but its topology becomes security-critical.",
+    "Full mediation gives explicit semantics but adds a larger trusted implementation surface."
+   ],
+   "requirement": "so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7",
+   "default_guess": "Use PID and user namespaces for the outside-process boundary and a narrow syscall filter that refuses the parent- and process-group signal forms State 2 requires to survive."
+  },
+  {
+   "unit": "A03",
+   "subject": "required evidence for the signal-confinement guarantee",
+   "kind": "incomplete_required_test",
+   "text": "the kernel process is the same one afterwards and no process of the environment is left",
+   "question": "What must the Required test show to establish that the signal did not reach the bubblewrap process or any other outside process, rather than merely showing that the kernel survived and that bubblewrap eventually exited during ordinary cleanup?",
+   "options": [
+    "Require observation that bubblewrap remains alive through the attempted signal and exits only as part of normal cleanup, while the kernel and an unrelated sentinel process retain their identities.",
+    "Require only kernel survival and absence of leftover environment processes.",
+    "Split the guarantee: test kernel and bubblewrap non-delivery here, and leave the general no-outside-process claim to an isolation probe."
+   ],
+   "default_guess": "Require the witness to distinguish normal bubblewrap cleanup from signal-caused termination and to include an unrelated outside sentinel process.",
+   "witness": {
+    "initial": "A kernel, its bubblewrap supervisor and an unrelated same-user sentinel process are running when sandboxed code attempts the listed signals.",
+    "events": [
+     "Sandboxed code sends a process-group signal and returns a conforming output.",
+     "The environment is cleaned up.",
+     "The probe checks only that the kernel PID is unchanged and no environment process remains."
+    ],
+    "outcomes": [
+     "Bubblewrap was never signalled and exited normally during cleanup.",
+     "Bubblewrap received the signal and died, after which cleanup still left no environment process; the kernel remained alive."
+    ],
+    "observer": "The stated Required test sees the same result in both histories, while an operator observing bubblewrap's termination cause sees the difference."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A01\",\"subject\":\"JSON-number admission before RFC 8785 canonicalization\",\"kind\":\"ambiguous_numeric_input\",\"text\":\"All input spellings of that double give the same bytes\",\"question\":\"What makes a JSON number text a spelling “of” an IEEE double: rounding to that double during parsing, exact mathematical representability by that double, or only an already-shortest round-trip spelling; and are underflowing spellings refused or treated as signed zero?\",\"options\":[\"Accept every finite JSON number text that IEEE-754 round-to-nearest converts to the double, then canonicalize that double.\",\"Refuse a spelling whose exact decimal value is not exactly representable by the resulting double.\",\"Accept only spellings already equivalent to a shortest round-trip form; refuse other lossy spellings.\",\"Define separate treatment for underflow to signed zero.\"],\"default_guess\":\"Accept every syntactically valid finite JSON number that rounds to an IEEE double, reject overflow and nonzero underflow, and canonicalize the resulting double.\",\"witness\":{\"initial\":\"The kernel receives a value containing 0.1000000000000000055511151231257827021181583404541015625 while it already holds the value produced from 0.1.\",\"events\":[\"An agent submits the long decimal spelling as a run input.\",\"The kernel parses and canonicalizes the input.\"],\"outcomes\":[\"The parser rounds it to the IEEE double 0.1, accepts it, and produces the same canonical bytes and digest as 0.1.\",\"The parser treats the exact decimal as not exactly held by an IEEE double and refuses it, by analogy with the inexact integer refusal in Required test 9.\"],\"observer\":\"The requesting agent sees acceptance with an existing value identity or a refusal.\"}},{\"unit\":\"A03\",\"subject\":\"signals sent to processes inside the sandbox environment\",\"kind\":\"undecided_signal_semantics\",\"text\":\"Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, ignores a refused signal and returns a conforming output, concludes `passed`; the kernel process is the same one afterwards and no process of the environment is left.\",\"question\":\"Which listed signals and targets must be refused, and which may be delivered to processes inside the environment? The required result covers code that tolerates refusal, but it does not decide the observable signal semantics for code whose result depends on whether an in-environment child or process group was actually signalled.\",\"options\":[\"Refuse every listed SIGKILL and SIGTERM operation.\",\"Refuse only a signal whose target set contains the sender, the runner or another sandbox supervisor; permit signals confined to a child-only process group.\",\"Permit all signals whose targets are confined to the environment, so signalling the sender's own group can terminate the execution as `crashed`.\",\"Give SIGKILL and SIGTERM different rules.\"],\"default_guess\":\"Refuse every listed parent- and process-group-directed SIGKILL or SIGTERM operation so the required `passed` outcome is stable.\",\"witness\":{\"initial\":\"Sandboxed code forks a child into a child-only process group and can return either boolean as a conforming value output.\",\"events\":[\"The child waits.\",\"The parent sends SIGTERM to the child's process group and observes whether the child remains alive.\",\"The parent returns that observation.\"],\"outcomes\":[\"The sandbox refuses the signal; the child remains alive until cleanup and the function returns true with outcome `passed`.\",\"The sandbox delivers the signal within the environment; the child dies and the function returns false with outcome `passed`.\"],\"observer\":\"The caller sees different conforming output values.\"}},{\"unit\":\"A03\",\"subject\":\"enforcement of signal confinement and required signal refusal\",\"kind\":\"later_layer_choice\",\"text\":\"The environment runs in a session and a process group of its own, made inside its PID namespace, so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7\",\"question\":\"After State 2 decides which signal operations must be refused, which enforcement mechanism should realize the confinement and refusal guarantees?\",\"decision_owner\":\"generation\",\"options\":[\"Use PID/user-namespace visibility and permissions, adding syscall filtering for signal targets that must be refused.\",\"Place user code, the in-sandbox runner and cleanup supervisors in deliberately separate process groups and deny group-wide targets that include protected processes.\",\"Mediate process creation and signalling through a sandbox supervisor that validates every target.\"],\"consequences\":[\"Namespace-only enforcement is simpler but permits signals among visible in-environment processes and cannot by itself guarantee the required `passed` result for a signal to the sender's own process group.\",\"Process-group separation can preserve supervisors while retaining some ordinary child signalling, but its topology becomes security-critical.\",\"Full mediation gives explicit semantics but adds a larger trusted implementation surface.\"],\"requirement\":\"so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7\",\"default_guess\":\"Use PID and user namespaces for the outside-process boundary and a narrow syscall filter that refuses the parent- and process-group signal forms State 2 requires to survive.\"},{\"unit\":\"A03\",\"subject\":\"required evidence for the signal-confinement guarantee\",\"kind\":\"incomplete_required_test\",\"text\":\"the kernel process is the same one afterwards and no process of the environment is left\",\"question\":\"What must the Required test show to establish that the signal did not reach the bubblewrap process or any other outside process, rather than merely showing that the kernel survived and that bubblewrap eventually exited during ordinary cleanup?\",\"options\":[\"Require observation that bubblewrap remains alive through the attempted signal and exits only as part of normal cleanup, while the kernel and an unrelated sentinel process retain their identities.\",\"Require only kernel survival and absence of leftover environment processes.\",\"Split the guarantee: test kernel and bubblewrap non-delivery here, and leave the general no-outside-process claim to an isolation probe.\"],\"default_guess\":\"Require the witness to distinguish normal bubblewrap cleanup from signal-caused termination and to include an unrelated outside sentinel process.\",\"witness\":{\"initial\":\"A kernel, its bubblewrap supervisor and an unrelated same-user sentinel process are running when sandboxed code attempts the listed signals.\",\"events\":[\"Sandboxed code sends a process-group signal and returns a conforming output.\",\"The environment is cleaned up.\",\"The probe checks only that the kernel PID is unchanged and no environment process remains.\"],\"outcomes\":[\"Bubblewrap was never signalled and exited normally during cleanup.\",\"Bubblewrap received the signal and died, after which cleanup still left no environment process; the kernel remained alive.\"],\"observer\":\"The stated Required test sees the same result in both histories, while an operator observing bubblewrap's termination cause sees the difference.\"}}]}",
+ "set_aside": []
+}

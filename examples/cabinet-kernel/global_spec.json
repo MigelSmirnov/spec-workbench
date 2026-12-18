@@ -491,9 +491,14 @@
     "parse_json_text: [BEHAVIOR] MUST read json_text as one JSON value — an object as a mapping of its member names, an array as a list in its order, a number written without a fraction or exponent whose absolute value is at most the imported JSON_SAFE_INTEGER_MAX constant as an integer and any other number as a floating-point number, a string, true, false and null as themselves — and MUST refuse, with NonCanonicalValueError and the reason canonical_bytes gives, exactly the texts canonical_bytes refuses, its depth check included and first, so no parse recurses deeper than the imported RELEASE_CEILING_JSON_DEPTH_MAX constant.",
     "parse_json_text: [RETURN_SHAPE] MUST return the value read and MUST judge nothing about a schema or a port.",
     "fit_port_value: [DEPENDENCY_BOUNDARY] MUST be pure, like every function of its module: it reads no file, no clock, no environment and no store, writes nothing, and decides nothing about what a failed fit or a refused value means for its caller.",
-    "canonical_bytes: [BEHAVIOR] MUST parse json_text as one JSON value and emit its RFC 8785 (JCS) canonical form encoded as UTF-8: object members sorted by the UTF-16 code units of their names, numbers written in the ECMAScript shortest round-trip form (an integral double without a fraction or exponent, so a number written 1.0 becomes 1), strings escaped exactly as JCS prescribes, and no whitespace; it applies no Unicode normalization, so two texts that differ only in normalization give different bytes.",
+    "canonical_bytes: [BEHAVIOR] MUST parse json_text as one JSON value and emit its RFC 8785 (JCS) canonical form encoded as UTF-8: object members sorted by the UTF-16 code units of their names, numbers written in the ECMAScript shortest round-trip form (an integral double without a fraction or exponent), strings escaped exactly as JCS prescribes, and no whitespace; it applies no Unicode normalization, so two texts that differ only in normalization give different bytes. At the root and at every nesting depth, canonical_bytes MUST use the same ECMAScript spelling for all accepted number texts that parse to the same IEEE double and MUST write both signs of zero identically. For every accepted nonzero double, the emitted number MUST parse back to that same double with its sign and magnitude intact. The description of an integral double without a fraction or exponent applies only when a row selects fixed notation. An integral double for which no row holds takes exponent notation.",
     "canonical_bytes: [VALIDATION_ERROR] MUST first, before json_text is parsed, raise NonCanonicalValueError with a reason naming the depth when json_depth of the UTF-8 bytes of json_text — encoded with the surrogatepass error handler, so that a lone surrogate never makes the encoding fail and is refused below — exceeds the imported RELEASE_CEILING_JSON_DEPTH_MAX constant, so no parse recurses deeper than that constant; otherwise MUST raise NonCanonicalValueError, with a reason naming the condition the first offending item in text order breaks, when json_text is not one well-formed JSON value, when an object repeats a member name at any depth, when it holds a non-finite number (NaN, Infinity or -Infinity tokens, which the default Python parser would accept and therefore MUST be rejected explicitly), when a number written without a fraction or exponent has an absolute value above the imported JSON_SAFE_INTEGER_MAX constant and fails both of two tests — the IEEE double nearest to it holds it exactly; it is written exactly as that double's ECMAScript shortest round-trip form —, or when a string holds a lone surrogate. Passing either test accepts such a number and only a spelling that passes neither is refused, so canonical bytes always parse again to the same bytes. A reason quotes no part of json_text; for a text that is not well-formed JSON it names the character position at which the parser found it malformed.",
     "canonical_bytes: [RETURN_SHAPE] MUST return the canonical UTF-8 bytes only; the length of these bytes is the size of the JSON value wherever the kernel measures a value.",
+    "canonical_bytes: [BEHAVIOR] MUST give each finite nonzero double the notation of the first row of the imported NUMBER_NOTATION_RULES constant that holds for it, the rows taken in their order, and the EXPONENT member of = models.NumberNotation when no row holds. A row holds when the number's decimal exponent is above exponent_above and at most exponent_at_most and, where digit_count_at_most_exponent is true, the number has at most as many digits as that exponent. The digits of a number are the shortest round-trip significant decimal digits of its magnitude, without leading or trailing zeros. Its decimal exponent is the place of the decimal point counted from just before the first of those digits: a magnitude of one or more has as its exponent the count of digits of its integer part; a magnitude below one has exponent zero when its first fractional digit is nonzero, and each zero between the decimal point and the first nonzero digit lowers the exponent by one. Leading zeros are no digits, yet they always count in the exponent. A minus sign stands before the magnitude of a negative double and no sign before a positive one.",
+    "canonical_bytes: [BEHAVIOR] MUST write a number whose notation is the DIGITS_THEN_ZEROS member of = models.NumberNotation as an integer without a decimal point: its digits, followed by the zeros its integer part ends with.",
+    "canonical_bytes: [BEHAVIOR] MUST write a number whose notation is the POINT_WITHIN_DIGITS member of = models.NumberNotation as its digits with the decimal point among them, at the place its decimal exponent names.",
+    "canonical_bytes: [BEHAVIOR] MUST write a number whose notation is the ZERO_POINT_ZEROS_DIGITS member of = models.NumberNotation with a zero integer part, the decimal point, every zero its magnitude has between the decimal point and its first nonzero digit, and then its digits, so the spelling keeps the magnitude.",
+    "canonical_bytes: [BEHAVIOR] MUST write a number whose notation is the EXPONENT member of = models.NumberNotation in the scientific form of ECMAScript: its first digit as the integer part, its remaining digits, when it has any, as the fraction, then a lowercase e and the power of ten of its first digit as a decimal integer without leading zeros that always carries its sign, plus or minus.",
     "canonical_value_bytes: [BEHAVIOR] MUST return canonical_bytes of the JSON text of the one JSON value that value reads as, each kind known only by the one imported type it is a value of: a model is a value of the imported BaseModel, the base on which every model of the case is emitted, whichever module hands it over, an answer model of surface as much as a model this module imports, and reads as the JSON object pydantic writes for it in JSON mode: its declared fields under their declared names, a union's Literal tag among them as the model sets it, so the code never reads or names a tag; an enumeration member is a value of the imported Enum and reads as the JSON value its value reads as; a tuple or a list an array of its elements in order; bytes the one JSON value their UTF-8 text holds, the form in which the kernel carries a value's canonical JSON; a value of the imported Mapping whose keys are all text an object with one member per key; text a string; a bool true or false, never a number; an int an integer; a float a number; None null. No kind is known by a list of model types or by an attribute the value has or lacks.",
     "canonical_value_bytes: [VALIDATION_ERROR] MUST raise NonCanonicalValueError, with a reason naming the first offending item in reading order, when value or anything nested in it is none of the kinds the behavior note reads, is bytes that are not the UTF-8 text of one JSON value, or is a mapping with a key that is not text; MUST let NonCanonicalValueError from canonical_bytes propagate unchanged.",
     "canonical_value_bytes: [RETURN_SHAPE] MUST return exactly the bytes canonical_bytes returns for that JSON text, so a value and the JSON text it reads as have one canonical form.",
@@ -623,6 +628,7 @@
     "read_runner_messages: [RETURN_SHAPE] MUST return the tuple of = models.RunnerWireMessage decoded before the first invalid line, in channel order, empty when none was decoded; channel content never makes it raise.",
     "execute_function: [SECURITY_BOUNDARY] Agent code is untrusted: it MUST only ever run inside a fresh bubblewrap environment created for that one execution, never in the kernel process and never through a faster path, and the environment never receives a credential.",
     "execute_function: [SECURITY_BOUNDARY] MUST start bubblewrap with exactly the options of the imported SANDBOX_UNSHARE_OPTIONS constant for its new namespaces, and so with no network interface but the new namespace's own loopback, which bubblewrap brings up, with no capability option, the environment cleared and then set exactly to the imported SANDBOX_ENVIRONMENT constant, exactly the host paths of the imported SANDBOX_RUNTIME_PATHS constant bound read-only, inside the new root the symbolic links of the imported SANDBOX_ROOT_SYMLINKS constant (each name linking to its target, made by bubblewrap --symlink), one fresh private exchange directory bound read-write at the imported SANDBOX_EXCHANGE_MOUNT constant, bubblewrap's own fresh proc mounted at the imported SANDBOX_PROC_MOUNT constant and minimal dev mounts, and no other host directory; the child dies with its parent, and the runner is the init of the new PID namespace (bubblewrap --as-pid-1), so bubblewrap exits only after the host kernel has killed and reaped every other process of that namespace. The interpreter it starts there is os.path.realpath(sys.executable), the kernel's own CPython under a path of the imported SANDBOX_RUNTIME_PATHS constant, never a launcher such as a virtual environment's.",
+    "execute_function: [SECURITY_BOUNDARY] The environment MUST run in a session and process group of its own, which the options of the imported SANDBOX_UNSHARE_OPTIONS constant make inside the new PID namespace, and a signal the code sends to its own process group, to its session or to every process it can reach MUST reach no process outside the environment, neither the kernel process nor bubblewrap. The module MUST start bubblewrap in the kernel's own session.",
     "execute_function: [SECURITY_BOUNDARY] Every descriptor the environment needs from the parent — the write end of the runner's channel, the --info-fd pipe — MUST reach bubblewrap by inheritance, passed with subprocess pass_fds, and keeps the number it has in the parent: the module never renumbers a descriptor (no os.dup2, no preexec_fn), --info-fd names the pipe's own number, and the runner learns the channel's number from runner_arguments. bubblewrap has no option naming a descriptor to keep. The sandboxed process's standard input, standard output and standard error MUST be connected to the null device, so nothing the code prints is read, kept or counted; code that writes without end concludes timeout.",
     "execute_function: [PATH_OR_ARTIFACT_POLICY] MUST make each execution's exchange directory as a new directory directly inside the exchange area probe_sandbox kept, never anywhere else (A23): its name is unpredictable and carries no execution identifier, it is private to the kernel's user, and no other execution uses it. probe_sandbox keeps the area before its own probe execution, and the start runs probe_sandbox before any other execution, so the area is kept whenever this function runs.",
     "execute_function: [BEHAVIOR] MUST write into the exchange directory the runner_source text, the code — into the file named by the imported SANDBOX_CODE_FILE_NAME constant, whose path inside the environment is the code_file of the RunnerLaunch —, and every input — a value port's canonical JSON, a file port's bytes, a many file port one file per element in list order — and start the interpreter on the runner file: the command bubblewrap runs is the resolved interpreter path, then the runner file's path inside the environment — the file named by the imported SANDBOX_RUNNER_FILE_NAME constant in the exchange directory, which is bound at the imported SANDBOX_EXCHANGE_MOUNT constant —, then the two runner_arguments, in that order, of a RunnerLaunch naming those files by their paths inside the environment, the output ports, the bounds and the channel's descriptor number; it MUST close its own copy of the channel's write end once bubblewrap has started, read the channel while the environment runs until it closes or its bound below is passed, and decode what it read with read_runner_report. It MUST read from the channel no more than the imported RUNNER_CHANNEL_OUTPUT_MULTIPLIER constant in bytes for each byte the output_bytes field of bounds allows, and the imported RUNNER_CHANNEL_OVERHEAD_BYTES constant in bytes besides, room for base64, JSON escaping, trap lines and the failure, this being its channel bound; when the runner writes more it stops reading, kills the environment as for its wall deadline, decodes what it read and observes channel_over_bound, so the execution concludes resource_exhausted. The parent sets no setrlimit limit: there the process limit would count every process of the user on the host and bubblewrap could not create its namespace (EAGAIN).",
@@ -5077,6 +5083,24 @@
         "conclusion": "NodeConclusion",
         "settles_node": "bool"
       }
+    },
+    "NumberNotation": {
+      "kind": "enum",
+      "values": [
+        "digits_then_zeros",
+        "point_within_digits",
+        "zero_point_zeros_digits",
+        "exponent"
+      ]
+    },
+    "NumberNotationRule": {
+      "identity": "value",
+      "fields": {
+        "notation": "NumberNotation",
+        "exponent_above": "int",
+        "exponent_at_most": "int",
+        "digit_count_at_most_exponent": "bool"
+      }
     }
   },
   "rules": {
@@ -6246,7 +6270,8 @@
             "--unshare-pid",
             "--unshare-ipc",
             "--unshare-uts",
-            "--unshare-net"
+            "--unshare-net",
+            "--new-session"
           ]
         },
         "SCHEMA_KEYWORD_FORMS": {
@@ -6490,6 +6515,33 @@
             {
               "conclusion": "upstream_failed",
               "settles_node": true
+            }
+          ]
+        },
+        "NUMBER_NOTATION_RULES": {
+          "value_type": "record_tuple",
+          "row_model": "NumberNotationRule",
+          "key": [
+            "notation"
+          ],
+          "value": [
+            {
+              "notation": "digits_then_zeros",
+              "exponent_above": 0,
+              "exponent_at_most": 21,
+              "digit_count_at_most_exponent": true
+            },
+            {
+              "notation": "point_within_digits",
+              "exponent_above": 0,
+              "exponent_at_most": 21,
+              "digit_count_at_most_exponent": false
+            },
+            {
+              "notation": "zero_point_zeros_digits",
+              "exponent_above": -6,
+              "exponent_at_most": 0,
+              "digit_count_at_most_exponent": false
             }
           ]
         }
@@ -10229,6 +10281,7 @@
         "MISSING_OUTPUT_REASONS",
         "NODE_CONCLUSION_EFFECTS",
         "NODE_CONCLUSION_SETTLES",
+        "NUMBER_NOTATION_RULES",
         "OPERATION_ACTORS",
         "ORDER_FREE_LIST_KEYS",
         "PAGE_FILTERS",
@@ -10841,7 +10894,9 @@
         "ReadinessResult",
         "SummaryQuery",
         "PlanSummary",
-        "NodeConclusionSettlement"
+        "NodeConclusionSettlement",
+        "NumberNotation",
+        "NumberNotationRule"
       ],
       "store_spool": [
         "SpoolInternalError",
@@ -10882,6 +10937,7 @@
         "data_provider": [
           "DISCLOSURE_CLASS_RANKS",
           "JSON_SAFE_INTEGER_MAX",
+          "NUMBER_NOTATION_RULES",
           "ORDER_FREE_LIST_KEYS",
           "RELEASE_CEILING_JSON_DEPTH_MAX",
           "SCHEMA_KEYWORD_FORMS",
@@ -10890,21 +10946,17 @@
         "models": [
           "Cardinality",
           "Carriage",
-          "ContractVersionContent",
-          "CorpusContent",
           "DisclosureClass",
           "FitCheck",
-          "FlowNode",
           "IdentitySubject",
-          "ImplementationContent",
           "JsonValueKind",
+          "NumberNotation",
           "OrderFreeList",
           "Port",
           "PortCandidate",
           "PortFit",
           "ProcessVersionContent",
-          "SchemaValueForm",
-          "StoredValueContent"
+          "SchemaValueForm"
         ]
       },
       "clock": {
@@ -12872,7 +12924,9 @@
       "ReadinessResult",
       "SummaryQuery",
       "PlanSummary",
-      "NodeConclusionSettlement"
+      "NodeConclusionSettlement",
+      "NumberNotation",
+      "NumberNotationRule"
     ],
     "data_provider": [
       "ACCESS_TOKEN_LENGTH_MIN",
@@ -12901,6 +12955,7 @@
       "MISSING_OUTPUT_REASONS",
       "NODE_CONCLUSION_EFFECTS",
       "NODE_CONCLUSION_SETTLES",
+      "NUMBER_NOTATION_RULES",
       "OPERATION_ACTORS",
       "ORDER_FREE_LIST_KEYS",
       "PAGE_FILTERS",

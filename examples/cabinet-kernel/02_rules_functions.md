@@ -91,6 +91,17 @@ purpose(slot | flow) fixed_at_creation
    (`18014398509481991`) is refused, and one it holds exactly
    (`1152921504606846976`) is still accepted.
    [witness: verification:kernel_a01_canonical_bytes_are_a_fixed_point]
+10. For each nonzero IEEE double below one in magnitude, the RFC 8785
+   canonical spelling parses back to the same double, preserving its sign
+   and magnitude. All input spellings of that double give the same bytes,
+   regardless of trailing fractional zeros or exponent notation. Either
+   signed zero is written `0`. The spellings
+   `0.980`, `9.8e-1` and `98e-2` all give `0.98`, which canonicalises again
+   to itself and differs from `9.8`. The numbers `0.05`, `-0.05` and `0.001`
+   keep their leading fractional zeros. At the RFC 8785 Appendix B boundary,
+   `9.999999999999997e-07` gives `9.999999999999997e-7` and `1e-06` gives
+   `0.000001`.
+   [witness: verification:kernel_a01_canonical_numbers_below_one]
 
 ### Consequence
 
@@ -178,6 +189,11 @@ and no detection promises the runtime cannot keep.
    holding only `PYTHONHASHSEED=0` (rule 2), a read-only runtime, and one private exchange directory in which every file the code writes is
    bounded by `sandbox_scratch_bytes_max` (rule 5). No host directory is mounted except the read-only
    runtime and that exchange directory. There is no in-process or fast path.
+   The environment runs in a session and a process group of its own, made inside
+   its PID namespace, so a signal the code sends, to its own process group
+   included, reaches no process outside the environment: neither the kernel
+   process nor the bubblewrap process whose exit confirms the cleanup of rule 7
+   (owner's review of the operator probes of 2026-12-15; 60_contracts.md decision 95).
 2. The runtime is one Python interpreter with its standard library and nothing
    else, fixed by the kernel release (State 0 questions 4 and 17: photo processing
    is the agent's own work outside the kernel), started with a fixed
@@ -332,6 +348,20 @@ A03-5: cleanup_unconfirmed -> outcome = crashed AND detail = cleanup_failed
 13. A03-3: `datetime.datetime.now`, `datetime.date.today`, `time.clock_gettime`,
     `time.thread_time` and `os.times` each conclude `sandbox_violation`.
     [witness: verification:kernel_a03_clock_entry_points_trapped]
+14. A03-1: Code that sends SIGKILL or SIGTERM to its parent process, to its own
+     process group or, from a child it forked, to the child's process group, and
+     then returns a conforming output, concludes `passed` for every such signal
+     and target. The process that runs `run` is the first process of the
+     environment's PID namespace, and the system lets no signal sent from inside
+     end that process, so it goes on after each of them and returns; a child the
+     signal ends changes no outcome. The signal is neither trapped nor a
+     violation. Without rule 1's own session each of these targets is the kernel
+     process's group, whose processes outside the environment are the kernel
+     process, bubblewrap and whatever else the kernel started; so the evidence
+     covers each kind: the kernel process is the same one afterwards, bubblewrap
+     has exited normally, a further process of that group has not been signalled,
+     and no process of the environment is left (owner, 2026-12-18).
+     [witness: verification:kernel_a03_signal_stays_inside_environment]
 
 ### Consequence
 

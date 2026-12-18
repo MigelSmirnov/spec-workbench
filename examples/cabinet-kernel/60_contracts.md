@@ -3410,7 +3410,142 @@ conforms to, named and imported.
     - Not chosen: decision 93's reading by form, for the reason above; and
       importing every answer model, for the reason decision 93 gave.
 
+## Decision closed by the operator probes of the sandbox (2026-12-18)
+
+95. **The environment has a session of its own, inside its PID namespace.**
+    - *Was.* `SANDBOX_UNSHARE_OPTIONS` gave the environment its own user, PID,
+      IPC, UTS and network namespaces and left it in the kernel's session and
+      process group. A PID namespace hides the kernel process but does not
+      take the runner out of its group: inside, `getppid()` and `getpgrp()`
+      answer 0, and `kill(0, SIGKILL)` reaches every process of the group the
+      kernel started bubblewrap in, the kernel process with them. An agent
+      with `may_author` could stop the kernel by submitting a function: the
+      operator probes of 2026-12-15 (Factory PR #401, defect 2), reproduced
+      on 2026-12-18 on the accepted code of `be68ffd0` (exit 137 and 143).
+      The store keeps its records; a run in progress is recovered as after any
+      stop.
+    - *Became.* The constant holds bubblewrap's `--new-session` as well, so the
+      runner is the leader of a new session and group made inside the
+      namespace (`getpgrp()` and `getsid(0)` answer 1). A03 rule 1 says it;
+      required test 14 witnesses it. The constant keeps its name: both
+      callers, `execute_function` and `probe_sandbox`, start bubblewrap with
+      exactly its options, and a second constant would be a second list both
+      must remember.
+    - Not chosen: starting bubblewrap in a new session from the parent
+      (`start_new_session`), which the probes proposed. It saves the kernel
+      process, but bubblewrap's own process stays in the code's group and is
+      killed with it; its exit then no longer says that the environment is
+      reaped, which A03 rule 7 and the cleanup note rest on. Measured on
+      2026-12-18 with code that forks three busy children and then signals
+      its group: in 5 of 25 executions the namespace's init was still alive
+      when bubblewrap had been reaped; with `--new-session`, in 0 of 25.
+    - Not chosen: a trap on signals in the audit hook. The traps classify
+      ordinary attempts; the isolation of rule 1 is the boundary (A03 rule 4).
+    - No model, contract, ceiling or outcome changes. A signal to the
+      environment's own group is no violation: it is delivered inside the
+      environment and the execution concludes by what the code then does
+      (owner, 2026-12-18; State 2 rounds 237 and 238, T1). The process that
+      runs the code is the PID namespace's init, which no signal from inside
+      ends: measured on 2026-12-18 with bubblewrap 0.9.0, it goes on after
+      SIGKILL and SIGTERM to itself, to its group and to its parent. Not chosen: refusing the
+      signals before delivery, a trap that would say nothing about isolation.
+    - Required test 14 also looks from outside (owner, 2026-12-18; round 237,
+      T3): a process that shares the kernel process's group is not signalled. The
+      kernel process, bubblewrap and that process are the three kinds a signal
+      to the kernel's group would reach (round 238, T2); `passed` needs
+      bubblewrap's normal exit (rule 7).
+      In the witness it is the fixture's observer of bubblewrap, which the
+      kernel starts in its own group and which records each execution only if
+      it lives to the execution's end.
+
+## Decisions closed by the server request on numbers below one (2026-12-18)
+
+The change was worked out and verified in the execution-kernel experiment
+(issue #6, PR #7, its `MIGRATION.md`); it is authored here again, not copied
+as code.
+
+96. **Canonical spellings of nonzero numbers below one in magnitude parse back to the same IEEE double.**
+    The `canonical_bytes` note required the ECMAScript shortest round-trip
+    form. The generated writer dropped leading zeros without moving the
+    decimal point to account for them. It wrote `0.98` as `9.8`, giving
+    different doubles the same bytes to hash. A01 required test 9 included
+    `1.5` but no fraction below one in magnitude. Even a second pass over
+    `9.8` gives `9.8`, so a fixed point alone cannot catch the error.
+    The behaviour note now says that the spelling must recover the same
+    double at every depth and retain the leading fractional zeros in fixed
+    notation. A01 required test 10 checks the copy flow against ECMAScript
+    spellings and the switch of notation in RFC 8785 Appendix B.
+    A01 rule 1 and decisions 1, 28, 30, 41, 42, 45, 46, 69, 71 and 86 stand.
+    Admission, byte counting and the identity procedure are unchanged.
+    A01 already requires the RFC 8785 bytes of the facts, and shifting a
+    decimal point changes the facts before the kernel hashes them.
+
+97. **Remove five unused model imports from `canonical_values`**.
+    - *Was.* In `65_imports.json`, `canonical_values` recorded inspections of
+      `ContractVersionContent`, `CorpusContent`, `ImplementationContent` and
+      `StoredValueContent`. `canonical_values.content_identity` recorded
+      `FlowNode` as an annotation. All five records cited the code. The Factory
+      report found no direct use of any of the five. Their names appear only
+      in the generated import list, which repeats the declarations.
+      `content_identity` works with nodes as dictionaries from `model_dump`
+      and needs no `FlowNode` annotation.
+    - *Rule.* SPEC_STANDARD §7 makes `imports.module_internal` the authoritative,
+      complete and minimal graph of direct consumer imports. A provider export
+      or a type reached through a union or field alone creates no dependency.
+    - *Became.* Drop just these five `uses` entries from their respective
+      scopes. Keep the `models` exports and all other uses, including
+      `ProcessVersionContent`, `IdentitySubject` and `Port`. No requirement
+      calls for the missing inspections or annotation, so there is no reason
+      to mark the code `code_outdated`.
+    - No rule, model, contract or note changes. Refresh the projected
+      `canonical_values` → `models` imports through Factory regeneration and
+      rerun the gate. The generated code is never edited by hand.
+
+98. **A request's own unrepresentable JSON text is the caller's to fix (owner, 2026-12-18).**
+    - *Was.* The closed set of refusal codes answers a JSON text JCS cannot
+      represent with `invalid_request` (A01 rule 1, A16 rule 1), while the
+      rule between modules returned every refusal unchanged except
+      `internal_error` and `stop_required`, and `canonical_bytes` documents
+      `refused` for such a value. The two rules gave the caller different
+      codes for the same request (State 5 question round, round-232, T2).
+    - *Decided by the owner.* At request entry `module:surface` answers a
+      `refused` of `canonical_values.canonical_bytes` for a JSON text the
+      request carries as `invalid_request`, with the same reason: the caller
+      fixes the request. The generated surface already answers so; no code
+      changes. Every other caller keeps its stated failure rule.
+
+99. **Give the bounds for canonical number notation one home.**
+    - *Was.* Decision 96 required the spelling to recover the same double,
+      but the notes left the generator to recall when to use fixed notation.
+      In the Factory measurement with gpt-5.6-sol, five of ten generations
+      wrote `0.98` as `9.8`. With the table and notes naming it, one of ten
+      did so. Defining n alone gave the same score, but every generation
+      given the table read the bounds from it.
+    - *Rule.* A01 rule 1 and decision 1 adopt RFC 8785. Section 3.2.2.3
+      uses ECMA-262 `Number::toString` for decimal numbers. SPEC_STANDARD
+      §15 gives the data of the rule one home in a typed constant.
+    - *Became.* `data_provider.NUMBER_NOTATION_RULES` now holds the bounds
+      and digit-count condition in ordered `NumberNotationRule` rows keyed
+      by `NumberNotation`. The notes of `canonical_bytes` define the digits
+      and the decimal exponent and give each member its spelling. The first matching row
+      selects fixed notation. Exponent notation has no row and applies
+      when none matches. Admission and the required bytes are unchanged.
+      The owner removed the example "so a number written 1.0 becomes 1"
+      from the accepted note (2026-12-17): an input spelling and its output
+      are data, and the DIGITS_THEN_ZEROS row and note now state the case.
+    - *Wording.* The experiment's notes gave a recipe in k and n; State 7 round
+      276 refused it as an inline expression (SPEC_STANDARD §2). The notes here
+      state the result and say that leading fractional zeros count in the
+      exponent, the step every wrong generation missed.
+
 ## Texts of earlier states changed by State 6
+
+- State 2 (2026-12-18, decision 96): A01 required test 10, numbers below one
+  in magnitude. State 3 (decision 99): `data_provider` owns
+  `NUMBER_NOTATION_RULES`. State 5 (decision 98): the refusal of a request's
+  own JSON text. Reopens the rounds of States 2, 3 and 5.
+  State 4 (round 194, T1): the flows' general sentence on `canonical_values`
+  now names writing canonical JSON, which decision 71 gave it.
 
 - State 2 (2026-12-15, decision 92): A13 required test 17, a guard port
   that no edge leaves by, and A26 required test 8, a guard on a flow node's

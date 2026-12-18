@@ -1,0 +1,120 @@
+{
+ "open_points": [
+  {
+   "subject": "A03 Required test 14 parent-signal target",
+   "kind": "ambiguous_target",
+   "text": "Code that sends SIGKILL or SIGTERM to its parent process",
+   "question": "For the PID-namespace-init process that runs `run`, what exactly is “its parent process”: the namespace-visible result of `getppid()` (normally 0), the host-side process that actually parented it, or another designated in-environment process, and what exact signal call constitutes targeting it?",
+   "options": [
+    "The code calls `kill(getppid(), signal)` and the namespace-visible value, including 0 and its process-group semantics, defines the target.",
+    "The target is the runner's actual host-side parent outside the PID namespace.",
+    "The test creates a designated parent inside the environment, which conflicts with the statement that the process running `run` is the namespace's first process."
+   ],
+   "default_guess": "Use the namespace-visible `getppid()` and specify the resulting signal-call semantics explicitly.",
+   "witness": {
+    "initial": "A function runner is PID 1 in a fresh PID namespace and has an actual parent outside that namespace.",
+    "events": [
+     "The function obtains what it understands as its parent identifier, sends SIGTERM to it, and otherwise returns a conforming output."
+    ],
+    "outcomes": [
+     "Treating the namespace-visible parent value as the target makes the call affect no outside parent and the execution concludes `passed`.",
+     "Treating the actual host parent as the target either signals an outside process, violating rule 1, or causes abnormal sandbox termination and a non-`passed` outcome."
+    ],
+    "observer": "The caller and the operator observing the kernel or bubblewrap process"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A03 Required test 14 signal delivery",
+   "kind": "ambiguous_success_condition",
+   "text": "then returns a conforming output, concludes `passed` for every such signal and target",
+   "question": "Must each signal operation report successful delivery, or does an attempted signal that returns an error still satisfy “sends” and permit the required `passed` result?",
+   "options": [
+    "The signal system call must succeed for every signal-target pair.",
+    "Issuing the signal call is sufficient even when it returns `EPERM`, `ESRCH`, or another error.",
+    "The required result depends on the target: successful delivery is required for in-environment process groups, while an unavailable namespace parent may yield a specified error."
+   ],
+   "default_guess": "Require successful delivery for the in-environment process-group cases and explicitly specify the acceptable result for the namespace-parent case.",
+   "witness": {
+    "initial": "The runner is PID 1 and code is able to catch or inspect errors from its signal call.",
+    "events": [
+     "The code attempts SIGKILL against the stated parent target.",
+     "The call is rejected, and the code returns a conforming output."
+    ],
+    "outcomes": [
+     "The execution is `passed` because an attempted call counts as sending the signal.",
+     "The test fails because no signal was delivered, although the execution itself otherwise succeeds."
+    ],
+    "observer": "The factory check running A03 Required test 14"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A03 Required test 14 bubblewrap result",
+   "kind": "vague_required_outcome",
+   "text": "bubblewrap has exited normally",
+   "question": "What observable exit result is required by “exited normally”: exit status zero, any ordinary non-signal exit status, or merely an exit that the kernel classifies as successful cleanup?",
+   "options": [
+    "Bubblewrap must exit with status 0.",
+    "Bubblewrap may have any normal exit status but must not be terminated by a signal.",
+    "Only the kernel's successful-cleanup classification is required; the raw bubblewrap status is not independently constrained."
+   ],
+   "default_guess": "Require exit status 0.",
+   "witness": {
+    "initial": "The function returns conforming output, all environment processes are reaped, and the exchange directory is removed.",
+    "events": [
+     "Bubblewrap exits through its ordinary exit path with a nonzero status that the wrapper can distinguish from signal termination."
+    ],
+    "outcomes": [
+     "The required test fails because “normally” means status 0.",
+     "The required test passes because bubblewrap exited normally rather than by signal and cleanup was confirmed."
+    ],
+    "observer": "The factory check and the kernel operator"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A03 Required test 14 external-process evidence",
+   "kind": "later_test_mechanism",
+   "text": "Without rule 1's own session each of these targets is the kernel process's group, whose processes outside the environment are the kernel process, bubblewrap and whatever else the kernel started; so the evidence covers each kind: the kernel process is the same one afterwards, bubblewrap has exited normally, a further process of that group has not been signalled, and no process of the environment is left",
+   "question": "How will the required test establish that the further outside process was not signalled, and is the counterfactual configuration without the private session executed or only represented by the placement of a sentinel process?",
+   "decision_owner": "factory_checks",
+   "options": [
+    "Run only the production configuration, place a sentinel in the kernel's process group, and have it record receipt of SIGKILL or SIGTERM where possible.",
+    "Run a controlled counterfactual without the private session as well as the production configuration.",
+    "Infer non-delivery from survival and unchanged identity of selected outside processes without installing signal instrumentation."
+   ],
+   "consequences": [
+    "A sentinel gives direct evidence for catchable SIGTERM but survival alone cannot prove non-delivery of an ignored signal and SIGKILL cannot be logged after receipt.",
+    "A counterfactual can demonstrate the isolation effect but introduces a deliberately unsafe process-group arrangement that must itself be contained.",
+    "Survival-only evidence is simpler but leaves signal receipt versus signal effect indistinguishable."
+   ],
+   "requirement": "The environment runs in a session and a process group of its own, made inside its PID namespace, so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7",
+   "default_guess": "Use a controlled sentinel in the kernel process group in the production configuration, with an explicit acknowledgement protocol for SIGTERM and a separate survival check for SIGKILL.",
+   "unit": "?"
+  },
+  {
+   "subject": "A03 sandbox process arrangement",
+   "kind": "later_process_topology",
+   "text": "The process that runs `run` is the first process of the environment's PID namespace",
+   "question": "Which hidden sandbox-launch arrangement makes the process executing `run` PID 1 while retaining bubblewrap outside it for cleanup observation?",
+   "decision_owner": "generation",
+   "options": [
+    "Invoke bubblewrap in a mode that directly executes the runner as PID 1.",
+    "Use a bootstrap that becomes PID 1 and `exec`s the runner before user code is loaded.",
+    "Use a launcher as PID 1 and run user code in that same process rather than spawning a child."
+   ],
+   "consequences": [
+    "Direct execution minimizes extra processes but depends on the selected bubblewrap invocation semantics.",
+    "An `exec` bootstrap can perform setup first while preserving process identity, but it must not leave a distinct PID-1 supervisor.",
+    "Running setup and user code in one PID-1 launcher simplifies identity but couples runner setup and execution lifecycle."
+   ],
+   "requirement": "The process that runs `run` is the first process of the environment's PID namespace",
+   "default_guess": "Use a setup bootstrap that `exec`s the in-sandbox runner so the process executing `run` remains PID 1.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A03 Required test 14 parent-signal target\",\"kind\":\"ambiguous_target\",\"text\":\"Code that sends SIGKILL or SIGTERM to its parent process\",\"question\":\"For the PID-namespace-init process that runs `run`, what exactly is “its parent process”: the namespace-visible result of `getppid()` (normally 0), the host-side process that actually parented it, or another designated in-environment process, and what exact signal call constitutes targeting it?\",\"options\":[\"The code calls `kill(getppid(), signal)` and the namespace-visible value, including 0 and its process-group semantics, defines the target.\",\"The target is the runner's actual host-side parent outside the PID namespace.\",\"The test creates a designated parent inside the environment, which conflicts with the statement that the process running `run` is the namespace's first process.\"],\"default_guess\":\"Use the namespace-visible `getppid()` and specify the resulting signal-call semantics explicitly.\",\"witness\":{\"initial\":\"A function runner is PID 1 in a fresh PID namespace and has an actual parent outside that namespace.\",\"events\":[\"The function obtains what it understands as its parent identifier, sends SIGTERM to it, and otherwise returns a conforming output.\"],\"outcomes\":[\"Treating the namespace-visible parent value as the target makes the call affect no outside parent and the execution concludes `passed`.\",\"Treating the actual host parent as the target either signals an outside process, violating rule 1, or causes abnormal sandbox termination and a non-`passed` outcome.\"],\"observer\":\"The caller and the operator observing the kernel or bubblewrap process\"}},{\"subject\":\"A03 Required test 14 signal delivery\",\"kind\":\"ambiguous_success_condition\",\"text\":\"then returns a conforming output, concludes `passed` for every such signal and target\",\"question\":\"Must each signal operation report successful delivery, or does an attempted signal that returns an error still satisfy “sends” and permit the required `passed` result?\",\"options\":[\"The signal system call must succeed for every signal-target pair.\",\"Issuing the signal call is sufficient even when it returns `EPERM`, `ESRCH`, or another error.\",\"The required result depends on the target: successful delivery is required for in-environment process groups, while an unavailable namespace parent may yield a specified error.\"],\"default_guess\":\"Require successful delivery for the in-environment process-group cases and explicitly specify the acceptable result for the namespace-parent case.\",\"witness\":{\"initial\":\"The runner is PID 1 and code is able to catch or inspect errors from its signal call.\",\"events\":[\"The code attempts SIGKILL against the stated parent target.\",\"The call is rejected, and the code returns a conforming output.\"],\"outcomes\":[\"The execution is `passed` because an attempted call counts as sending the signal.\",\"The test fails because no signal was delivered, although the execution itself otherwise succeeds.\"],\"observer\":\"The factory check running A03 Required test 14\"}},{\"subject\":\"A03 Required test 14 bubblewrap result\",\"kind\":\"vague_required_outcome\",\"text\":\"bubblewrap has exited normally\",\"question\":\"What observable exit result is required by “exited normally”: exit status zero, any ordinary non-signal exit status, or merely an exit that the kernel classifies as successful cleanup?\",\"options\":[\"Bubblewrap must exit with status 0.\",\"Bubblewrap may have any normal exit status but must not be terminated by a signal.\",\"Only the kernel's successful-cleanup classification is required; the raw bubblewrap status is not independently constrained.\"],\"default_guess\":\"Require exit status 0.\",\"witness\":{\"initial\":\"The function returns conforming output, all environment processes are reaped, and the exchange directory is removed.\",\"events\":[\"Bubblewrap exits through its ordinary exit path with a nonzero status that the wrapper can distinguish from signal termination.\"],\"outcomes\":[\"The required test fails because “normally” means status 0.\",\"The required test passes because bubblewrap exited normally rather than by signal and cleanup was confirmed.\"],\"observer\":\"The factory check and the kernel operator\"}},{\"subject\":\"A03 Required test 14 external-process evidence\",\"kind\":\"later_test_mechanism\",\"text\":\"Without rule 1's own session each of these targets is the kernel process's group, whose processes outside the environment are the kernel process, bubblewrap and whatever else the kernel started; so the evidence covers each kind: the kernel process is the same one afterwards, bubblewrap has exited normally, a further process of that group has not been signalled, and no process of the environment is left\",\"question\":\"How will the required test establish that the further outside process was not signalled, and is the counterfactual configuration without the private session executed or only represented by the placement of a sentinel process?\",\"decision_owner\":\"factory_checks\",\"options\":[\"Run only the production configuration, place a sentinel in the kernel's process group, and have it record receipt of SIGKILL or SIGTERM where possible.\",\"Run a controlled counterfactual without the private session as well as the production configuration.\",\"Infer non-delivery from survival and unchanged identity of selected outside processes without installing signal instrumentation.\"],\"consequences\":[\"A sentinel gives direct evidence for catchable SIGTERM but survival alone cannot prove non-delivery of an ignored signal and SIGKILL cannot be logged after receipt.\",\"A counterfactual can demonstrate the isolation effect but introduces a deliberately unsafe process-group arrangement that must itself be contained.\",\"Survival-only evidence is simpler but leaves signal receipt versus signal effect indistinguishable.\"],\"requirement\":\"The environment runs in a session and a process group of its own, made inside its PID namespace, so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7\",\"default_guess\":\"Use a controlled sentinel in the kernel process group in the production configuration, with an explicit acknowledgement protocol for SIGTERM and a separate survival check for SIGKILL.\"},{\"subject\":\"A03 sandbox process arrangement\",\"kind\":\"later_process_topology\",\"text\":\"The process that runs `run` is the first process of the environment's PID namespace\",\"question\":\"Which hidden sandbox-launch arrangement makes the process executing `run` PID 1 while retaining bubblewrap outside it for cleanup observation?\",\"decision_owner\":\"generation\",\"options\":[\"Invoke bubblewrap in a mode that directly executes the runner as PID 1.\",\"Use a bootstrap that becomes PID 1 and `exec`s the runner before user code is loaded.\",\"Use a launcher as PID 1 and run user code in that same process rather than spawning a child.\"],\"consequences\":[\"Direct execution minimizes extra processes but depends on the selected bubblewrap invocation semantics.\",\"An `exec` bootstrap can perform setup first while preserving process identity, but it must not leave a distinct PID-1 supervisor.\",\"Running setup and user code in one PID-1 launcher simplifies identity but couples runner setup and execution lifecycle.\"],\"requirement\":\"The process that runs `run` is the first process of the environment's PID namespace\",\"default_guess\":\"Use a setup bootstrap that `exec`s the in-sandbox runner so the process executing `run` remains PID 1.\"}]}",
+ "set_aside": []
+}

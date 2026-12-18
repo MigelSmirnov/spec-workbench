@@ -1666,3 +1666,16 @@ hands it over, told by the JSON form it writes itself and never by a list of mod
 ### Decision 94, the type a model canonical_value_bytes reads is told by (2026-12-15)
 
 The owner refused decision 93 before Route B ran on it: telling a model by the JSON form it writes is a guess at a shape. Reviewed for `canonical_values`: the `canonical_value_bytes` note knows each kind only by the one imported type it is a value of — a model by `BaseModel`, read as the JSON object pydantic writes for it in JSON mode, its tag included; an enumeration member by `Enum`; a mapping by `Mapping` — and never by a list of model types or an attribute the value has or lacks. The module declares those imports (`third_party_by_module`, `stdlib_by_module`), so each type the note names reaches the local spec. State 7 round 274 raised two §2 violations (the note prescribed `isinstance` and a `model_dump` call); the note was rewritten as behaviour and round 275 is clear. Contracts unchanged; the other modules' PASS stands.
+
+### Decisions 95-99, the sandbox's own session and the numbers below one (2026-12-18)
+
+Every packet was compared with the one of decision 94 by note scope, class and text and by lowered
+specification. Four modules changed in meaning. `models` gains `NumberNotation` and `NumberNotationRule`.
+`data_provider` gains `NUMBER_NOTATION_RULES` and `--new-session` in `SANDBOX_UNSHARE_OPTIONS`.
+`canonical_values`: the former single number note of `canonical_bytes` is now six, which take the notation
+from the table, define the digits and the decimal exponent, and give each notation its spelling; the zeros
+between the point and the first nonzero digit are said to count in the exponent, the step the accepted code
+missed. `sandbox`: one note more, the environment's own session and process group. State 7 round 276 raised
+two §2 violations (a recipe in k and n; a security note without MUST); both were rewritten and round 277 is
+clear. Every other module differs only in note indices, source positions and the A01 and A03 text; its PASS
+stands.
