@@ -3540,6 +3540,8 @@ as code.
   in magnitude. State 3 (decision 99): `data_provider` owns
   `NUMBER_NOTATION_RULES`. State 5 (decision 98): the refusal of a request's
   own JSON text. Reopens the rounds of States 2, 3 and 5.
+  State 4 (round 194, T1): the flows' general sentence on `canonical_values`
+  now names writing canonical JSON, which decision 71 gave it.
 
 - State 2 (2026-12-15, decision 92): A13 required test 17, a guard port
   that no edge leaves by, and A26 required test 8, a guard on a flow node's

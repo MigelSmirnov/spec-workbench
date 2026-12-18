@@ -29,8 +29,10 @@ gives that refusal (State 3, "Inspection, traces and the repair view"); the clos
 5's (K-17). Every identity of a content record
 is computed by the module that writes it through `module:canonical_values` (A01
 rule 1); an equal submission returns the existing record and records nothing for
-it (A01 rule 4). A flow references `module:canonical_values` only where its own
-steps compute an identity, fit a value to a port or compare disclosure classes.
+it (A01 rule 4). A flow references `module:canonical_values` only
+where its own steps compute an identity, write a value's canonical JSON — the
+values, body and description of a service request among them (60_contracts.md
+decision 71) —, fit a value to a port or compare disclosure classes.
 
 Every record is written through `module:store`, one call and one transaction
 (K-17). A flow references `module:store` only where its own steps use a
