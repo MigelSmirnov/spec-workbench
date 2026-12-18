@@ -178,6 +178,11 @@ and no detection promises the runtime cannot keep.
    holding only `PYTHONHASHSEED=0` (rule 2), a read-only runtime, and one private exchange directory in which every file the code writes is
    bounded by `sandbox_scratch_bytes_max` (rule 5). No host directory is mounted except the read-only
    runtime and that exchange directory. There is no in-process or fast path.
+   The environment runs in a session and a process group of its own, made inside
+   its PID namespace, so a signal the code sends, to its own process group
+   included, reaches no process outside the environment: neither the kernel
+   process nor the bubblewrap process whose exit confirms the cleanup of rule 7
+   (owner's review of the operator probes of 2026-12-15; 60_contracts.md decision 95).
 2. The runtime is one Python interpreter with its standard library and nothing
    else, fixed by the kernel release (State 0 questions 4 and 17: photo processing
    is the agent's own work outside the kernel), started with a fixed
@@ -332,6 +337,12 @@ A03-5: cleanup_unconfirmed -> outcome = crashed AND detail = cleanup_failed
 13. A03-3: `datetime.datetime.now`, `datetime.date.today`, `time.clock_gettime`,
     `time.thread_time` and `os.times` each conclude `sandbox_violation`.
     [witness: verification:kernel_a03_clock_entry_points_trapped]
+14. A03-1: Code that sends SIGKILL or SIGTERM to its parent process, to its own
+     process group or, from a child it forked, to the child's process group,
+     ignores a refused signal and returns a conforming output, concludes
+     `passed`; the kernel process is the same one afterwards and no process of
+     the environment is left.
+     [witness: verification:kernel_a03_signal_stays_inside_environment]
 
 ### Consequence
 

@@ -158,6 +158,7 @@ is not written around.
 | `kernel_a03_unconfirmed_cleanup_stops_kernel` | `faults.unconfirmed_cleanup()`, `kernel_exited()`, `faults.remove_unremovable_entries()`, `restart()`: a cleanup that cannot be confirmed, and the process stopping |
 | `kernel_a03_unloadable_module_is_crashed` | `sandbox_executions()`: that the outcome comes from executions in the sandbox, not from the kernel reading the code |
 | `kernel_a03_module_loaded_as_by_import` | no capability beyond the public calls |
+| `kernel_a03_signal_stays_inside_environment` | `kernel_exited()`, `sandbox_executions()`: the kernel process survives the code's signals and no process of the environment does |
 | `kernel_a04_verdict_set_only_by_kernel` | `mcp_request`: requests carrying a verdict field, by the owner and by an author |
 | `kernel_a05_proof_recomputed_on_demand` | `manifest.write_record`, `installation.select_instance`, `stub_service()`: an accepted binding needs a manifest record and a selected instance |
 | `kernel_a05_highest_effect_class_max_or_read` | `manifest.write_record`, `installation.select_instance`, `stub_service()` |

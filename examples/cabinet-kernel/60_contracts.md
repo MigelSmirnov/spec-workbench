@@ -3410,6 +3410,41 @@ conforms to, named and imported.
     - Not chosen: decision 93's reading by form, for the reason above; and
       importing every answer model, for the reason decision 93 gave.
 
+## Decision closed by the operator probes of the sandbox (2026-12-18)
+
+95. **The environment has a session of its own, inside its PID namespace.**
+    - *Was.* `SANDBOX_UNSHARE_OPTIONS` gave the environment its own user, PID,
+      IPC, UTS and network namespaces and left it in the kernel's session and
+      process group. A PID namespace hides the kernel process but does not
+      take the runner out of its group: inside, `getppid()` and `getpgrp()`
+      answer 0, and `kill(0, SIGKILL)` reaches every process of the group the
+      kernel started bubblewrap in, the kernel process with them. An agent
+      with `may_author` could stop the kernel by submitting a function: the
+      operator probes of 2026-12-15 (Factory PR #401, defect 2), reproduced
+      on 2026-12-18 on the accepted code of `be68ffd0` (exit 137 and 143).
+      The store keeps its records; a run in progress is recovered as after any
+      stop.
+    - *Became.* The constant holds bubblewrap's `--new-session` as well, so the
+      runner is the leader of a new session and group made inside the
+      namespace (`getpgrp()` and `getsid(0)` answer 1). A03 rule 1 says it;
+      required test 14 witnesses it. The constant keeps its name: both
+      callers, `execute_function` and `probe_sandbox`, start bubblewrap with
+      exactly its options, and a second constant would be a second list both
+      must remember.
+    - Not chosen: starting bubblewrap in a new session from the parent
+      (`start_new_session`), which the probes proposed. It saves the kernel
+      process, but bubblewrap's own process stays in the code's group and is
+      killed with it; its exit then no longer says that the environment is
+      reaped, which A03 rule 7 and the cleanup note rest on. Measured on
+      2026-12-18 with code that forks three busy children and then signals
+      its group: in 5 of 25 executions the namespace's init was still alive
+      when bubblewrap had been reaped; with `--new-session`, in 0 of 25.
+    - Not chosen: a trap on signals in the audit hook. The traps classify
+      ordinary attempts; the isolation of rule 1 is the boundary (A03 rule 4).
+    - No model, contract, ceiling or outcome changes. A signal to the
+      environment's own group is no violation: it concludes by what the code
+      then does.
+
 ## Texts of earlier states changed by State 6
 
 - State 2 (2026-12-15, decision 92): A13 required test 17, a guard port
