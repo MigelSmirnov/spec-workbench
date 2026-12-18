@@ -1,0 +1,78 @@
+{
+ "open_points": [
+  {
+   "subject": "A03 required signal-delivery and outcome semantics",
+   "kind": "undecided_signal_semantics",
+   "text": "The signal is neither trapped nor a violation: it is delivered inside the environment as the system delivers it",
+   "question": "For each combination of SIGKILL or SIGTERM with the parent process, the sender's own process group, and a forked child's process group, must delivery succeed, may it be refused, and what outcome is required when delivery terminates the sender, its parent, or only a child?",
+   "options": [
+    "Specify a closed per-signal, per-target matrix of delivery or refusal and the resulting execution outcome.",
+    "Require every listed signal to be delivered, with `passed` only when the process running `run` survives and returns a conforming output.",
+    "Leave delivery to the host and require only confinement, applying rule 5 to whatever process termination results."
+   ],
+   "default_guess": "Require confinement, allow Linux delivery semantics, and apply rule 5 when the process running `run` does not return; explicitly enumerate the six cases so the required tests are deterministic.",
+   "witness": {
+    "initial": "A fresh sandbox has the process running `run` in its own process group; no timeout, resource limit, trap or cleanup failure occurs, and the inherited SIGTERM disposition is not specified.",
+    "events": [
+     "The submitted code sends SIGTERM to its own process group and attempts to return a conforming dict.",
+     "One implementation arranges for the runner to ignore SIGTERM; another leaves the default terminating disposition."
+    ],
+    "outcomes": [
+     "The signal is delivered, the runner survives and returns, so the execution is `passed`.",
+     "The signal is delivered and terminates the runner, so rule 5 makes the execution `crashed`."
+    ],
+    "observer": "The caller of the trial or run sees `passed` in one conforming implementation and `crashed` in the other."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A03 Required test 14 SIGKILL to the sender's own process group",
+   "kind": "unrealizable_required_result",
+   "text": "Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, and then returns a conforming output, concludes `passed`.",
+   "question": "Does the `passed` requirement cover SIGKILL sent by the process running `run` to its own process group? If so, how can that process subsequently return; otherwise, which actor sends the signal and which signal-target cases are instead required to conclude `crashed`?",
+   "options": [
+    "Require the process running `run` to send SIGKILL to its own group; delivery terminates it and the required outcome is `crashed`.",
+    "Have a forked helper send SIGKILL to the helper's own group while the process running `run` survives and returns; that case is `passed`.",
+    "Require the own-group SIGKILL attempt to be refused or redirected so the process running `run` can return, contradicting the statement that it is delivered as the system delivers it.",
+    "Make the sentence explicitly conditional and remove an impossible combination from the required test matrix."
+   ],
+   "default_guess": "Treat SIGKILL sent by the process running `run` to its own process group as `crashed`, and reserve the `passed` child-group case for a child whose termination does not terminate the runner.",
+   "witness": {
+    "initial": "The process executing `run` is a member of the execution's own process group, as A03 rule 1 requires, and cleanup can be confirmed.",
+    "events": [
+     "That process sends SIGKILL to its own process group.",
+     "SIGKILL is delivered inside the environment as the changed text requires."
+    ],
+    "outcomes": [
+     "Required test 14 demands that the code then return a conforming output and conclude `passed`.",
+     "Delivery terminates the process executing `run`, so it cannot return and rule 5 classifies the abnormal exit as `crashed`."
+    ],
+    "observer": "The admission or trial caller observes `passed` versus `crashed`, and a factory check cannot satisfy both readings."
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "A03 sandbox process topology for the parent-signal case",
+   "kind": "later_layer_choice",
+   "text": "to its parent process",
+   "question": "Which sandbox-internal process is the parent visible to code, and how is the result channel kept usable if that parent is terminated?",
+   "decision_owner": "generation",
+   "options": [
+    "Make the visible parent a disposable sandbox-internal supervisor whose termination does not prevent the runner from returning its result.",
+    "Make the visible parent the process that owns result collection; killing it prevents a result and produces `crashed`.",
+    "Insert a namespace-init or intermediary process and define the runner's result channel independently of the parent relationship."
+   ],
+   "consequences": [
+    "A disposable parent can support the stated conditional `passed` result but adds an internal process that must be reaped.",
+    "A result-owning parent makes successful SIGKILL delivery incompatible with a later conforming return.",
+    "An intermediary preserves confinement and result delivery but changes process accounting and which process a parent-targeted signal exercises."
+   ],
+   "requirement": "The environment runs in a session and a process group of its own, made inside its PID namespace, so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7",
+   "default_guess": "Use a sandbox-internal intermediary or supervisor and an independent result channel, while preserving the quoted confinement guarantee.",
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"A03 required signal-delivery and outcome semantics\",\"kind\":\"undecided_signal_semantics\",\"text\":\"The signal is neither trapped nor a violation: it is delivered inside the environment as the system delivers it\",\"question\":\"For each combination of SIGKILL or SIGTERM with the parent process, the sender's own process group, and a forked child's process group, must delivery succeed, may it be refused, and what outcome is required when delivery terminates the sender, its parent, or only a child?\",\"options\":[\"Specify a closed per-signal, per-target matrix of delivery or refusal and the resulting execution outcome.\",\"Require every listed signal to be delivered, with `passed` only when the process running `run` survives and returns a conforming output.\",\"Leave delivery to the host and require only confinement, applying rule 5 to whatever process termination results.\"],\"default_guess\":\"Require confinement, allow Linux delivery semantics, and apply rule 5 when the process running `run` does not return; explicitly enumerate the six cases so the required tests are deterministic.\",\"witness\":{\"initial\":\"A fresh sandbox has the process running `run` in its own process group; no timeout, resource limit, trap or cleanup failure occurs, and the inherited SIGTERM disposition is not specified.\",\"events\":[\"The submitted code sends SIGTERM to its own process group and attempts to return a conforming dict.\",\"One implementation arranges for the runner to ignore SIGTERM; another leaves the default terminating disposition.\"],\"outcomes\":[\"The signal is delivered, the runner survives and returns, so the execution is `passed`.\",\"The signal is delivered and terminates the runner, so rule 5 makes the execution `crashed`.\"],\"observer\":\"The caller of the trial or run sees `passed` in one conforming implementation and `crashed` in the other.\"}},{\"subject\":\"A03 Required test 14 SIGKILL to the sender's own process group\",\"kind\":\"unrealizable_required_result\",\"text\":\"Code that sends SIGKILL or SIGTERM to its parent process, to its own process group or, from a child it forked, to the child's process group, and then returns a conforming output, concludes `passed`.\",\"question\":\"Does the `passed` requirement cover SIGKILL sent by the process running `run` to its own process group? If so, how can that process subsequently return; otherwise, which actor sends the signal and which signal-target cases are instead required to conclude `crashed`?\",\"options\":[\"Require the process running `run` to send SIGKILL to its own group; delivery terminates it and the required outcome is `crashed`.\",\"Have a forked helper send SIGKILL to the helper's own group while the process running `run` survives and returns; that case is `passed`.\",\"Require the own-group SIGKILL attempt to be refused or redirected so the process running `run` can return, contradicting the statement that it is delivered as the system delivers it.\",\"Make the sentence explicitly conditional and remove an impossible combination from the required test matrix.\"],\"default_guess\":\"Treat SIGKILL sent by the process running `run` to its own process group as `crashed`, and reserve the `passed` child-group case for a child whose termination does not terminate the runner.\",\"witness\":{\"initial\":\"The process executing `run` is a member of the execution's own process group, as A03 rule 1 requires, and cleanup can be confirmed.\",\"events\":[\"That process sends SIGKILL to its own process group.\",\"SIGKILL is delivered inside the environment as the changed text requires.\"],\"outcomes\":[\"Required test 14 demands that the code then return a conforming output and conclude `passed`.\",\"Delivery terminates the process executing `run`, so it cannot return and rule 5 classifies the abnormal exit as `crashed`.\"],\"observer\":\"The admission or trial caller observes `passed` versus `crashed`, and a factory check cannot satisfy both readings.\"}},{\"subject\":\"A03 sandbox process topology for the parent-signal case\",\"kind\":\"later_layer_choice\",\"text\":\"to its parent process\",\"question\":\"Which sandbox-internal process is the parent visible to code, and how is the result channel kept usable if that parent is terminated?\",\"decision_owner\":\"generation\",\"options\":[\"Make the visible parent a disposable sandbox-internal supervisor whose termination does not prevent the runner from returning its result.\",\"Make the visible parent the process that owns result collection; killing it prevents a result and produces `crashed`.\",\"Insert a namespace-init or intermediary process and define the runner's result channel independently of the parent relationship.\"],\"consequences\":[\"A disposable parent can support the stated conditional `passed` result but adds an internal process that must be reaped.\",\"A result-owning parent makes successful SIGKILL delivery incompatible with a later conforming return.\",\"An intermediary preserves confinement and result delivery but changes process accounting and which process a parent-targeted signal exercises.\"],\"requirement\":\"The environment runs in a session and a process group of its own, made inside its PID namespace, so a signal the code sends, to its own process group included, reaches no process outside the environment: neither the kernel process nor the bubblewrap process whose exit confirms the cleanup of rule 7\",\"default_guess\":\"Use a sandbox-internal intermediary or supervisor and an independent result channel, while preserving the quoted confinement guarantee.\"}]}",
+ "set_aside": []
+}
