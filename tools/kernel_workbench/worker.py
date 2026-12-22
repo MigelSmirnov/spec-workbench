@@ -3,8 +3,8 @@
 ``cabinet_kernel`` keeps its installation and store in module state, so it is
 never imported into a Workbench process. The worker reads one request on stdin,
 builds a disposable installation (data directory, git manifest, credential),
-serves the registered checks as ``read`` operations on loopback, composes one
-graph out of them, runs it once and prints one JSON answer.
+serves the nodes of the named graph as ``read`` operations on loopback, composes
+them, runs it once and prints one JSON answer.
 """
 from __future__ import annotations
 
@@ -20,10 +20,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
 
-from kernel_workbench.model import check_result, encode, tree_digest
+from kernel_workbench.graphs import DECISION, GRAPHS
+from kernel_workbench.model import encode
 
 SERVICE = "spec_workbench"
-FLOW = "assembly_checks"
 HEADER = "X-Workbench-Key"
 OBJECT = {"type": "object"}
 STRING = {"type": "string"}
@@ -53,7 +53,8 @@ def _manifest(work: Path, record: dict[str, Any]) -> tuple[Path, str]:
 
 
 def _server(request: dict[str, Any], key: str) -> HTTPServer:
-    case, tools_root = Path(request["case"]), Path(request["tools_root"])
+    case, graph = Path(request["case"]), GRAPHS[request["graph"]]
+    bound = {"snapshot": request["snapshot"], "tools": request["tools"]}
     factory_root = Path(request["factory_root"]) if request["factory_root"] else None
     names = frozenset(request["checks"])
 
@@ -66,15 +67,17 @@ def _server(request: dict[str, Any], key: str) -> HTTPServer:
             name = self.path.removeprefix("/")
             if not secrets.compare_digest(self.headers.get(HEADER, ""), key):
                 return self.send_error(403)
-            if name not in names:
+            if name not in names and not (graph.decide and name == DECISION):
                 return self.send_error(404)
-            if json.loads(body) != {"snapshot": request["snapshot"], "tools": request["tools"]}:
+            given = json.loads(body)
+            expected = names if name == DECISION else frozenset()
+            if {key: given.pop(key, None) for key in bound} != bound or set(given) != expected:
                 return self.send_error(409)
             with contextlib.redirect_stdout(sys.stderr):
-                result = check_result(case, name, factory_root=factory_root, snapshot=request["snapshot"],
-                                      tools=request["tools"])
+                result = graph.decide(given, **bound) if name == DECISION else \
+                    graph.served(case, name, factory_root=factory_root, **bound)
             # what the check read is what the request named, or there is no result
-            if tree_digest(case) != request["snapshot"] or tree_digest(tools_root, "*.py") != request["tools"]:
+            if graph.snapshot(case) != request["snapshot"] or graph.tools() != request["tools"]:
                 return self.send_error(409)
             answer = encode({"result": result})
             self.send_response(200)
@@ -90,11 +93,13 @@ def execute(request: dict[str, Any], work: Path, port: int, key: str) -> dict[st
     from cabinet_kernel import bindings, flows, installation, runs, store
     from cabinet_kernel.models import Actor, FlowEdge, FlowNode, JsonPayload, Port, StoredValueSource
 
+    graph = GRAPHS[request["graph"]]
+    served = [*request["checks"], *([DECISION] if graph.decide else [])]
     location, revision = _manifest(work, {
         "service": SERVICE,
         "instances": {"local": {"class": "disposable_rig", "api_base_url": f"http://127.0.0.1:{port}"}},
         "capabilities": [{"name": name, "effect_class": "read", "exposed_as": {"http_api": ["POST /" + name]}}
-                         for name in request["checks"]],
+                         for name in served],
     })
     (work / "data").mkdir(mode=0o700)
     _private(work / "service.secret", key)
@@ -115,20 +120,23 @@ def execute(request: dict[str, Any], work: Path, port: int, key: str) -> dict[st
 
     inputs = (make_port("snapshot", "input", STRING), make_port("tools", "input", STRING))
     nodes, edges, outputs = [], [], []
-    for name in request["checks"]:
-        proposed = bindings.propose_binding(SERVICE, name, inputs, (make_port("result", "output", OBJECT),), owner)
+    for name in served:
+        before = request["checks"] if name == DECISION else []
+        taken = (*inputs, *(make_port(item, "input", OBJECT) for item in before))
+        edges += [FlowEdge(from_node=item, from_port="result", to_node=name, to_port=item) for item in before]
+        proposed = bindings.propose_binding(SERVICE, name, taken, (make_port("result", "output", OBJECT),), owner)
         accepted = bindings.accept_binding(proposed.binding_id, owner)
         nodes.append(FlowNode(node_id=name, kind="operation", binding_id=accepted.binding_id, map_over=()))
         edges += [FlowEdge(from_node="", from_port=item, to_node=name, to_port=item) for item in ("snapshot", "tools")]
         edges.append(FlowEdge(from_node=name, from_port="result", to_node="", to_port=name))
         outputs.append(make_port(name, "output", OBJECT, None))
-    composed = flows.compose_flow_version(FLOW, "Spec Workbench assembly checks", inputs, tuple(outputs),
+    composed = flows.compose_flow_version(graph.flow, graph.purpose, inputs, tuple(outputs),
                                           tuple(nodes), tuple(edges), (), owner)
     if not composed.proof.proven or composed.proof.highest_effect_class != "read":
         raise RuntimeError(f"the kernel did not prove the graph as read-only: {composed.proof}")
     version = composed.flow_version.flow_version_id
     flows.activate_flow_version(version, owner)
-    answer = runs.start_run(FLOW, tuple(JsonPayload(port=item, canonical_json=encode(request[item]))
+    answer = runs.start_run(graph.flow, tuple(JsonPayload(port=item, canonical_json=encode(request[item]))
                                         for item in ("snapshot", "tools")), owner)
     results = {output.port: json.loads(store.read_value_bytes(StoredValueSource(value_id=output.value_id)))
                for output in answer.outputs if output.output_kind == "produced"}

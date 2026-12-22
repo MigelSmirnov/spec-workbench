@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 SHADOW_SCHEMA = "spec_workbench_kernel_shadow.v1"
-RESULT_FIELDS = frozenset({"check", "snapshot", "tools", "outcome", "ready", "errors", "warnings", "report_sha256"})
 
 
 class KernelWorkbenchError(RuntimeError):
@@ -77,11 +76,11 @@ def compare(direct: dict[str, dict[str, Any]], kernel: dict[str, Any], *, snapsh
         actual = results.get(name)
         if actual is None:
             differ("missing_result", "The graph produced no result for this check.", name)
-        elif not isinstance(actual, dict) or set(actual) != RESULT_FIELDS:
+        elif not isinstance(actual, dict) or set(actual) != set(expected):
             differ("malformed_result", "The graph result does not have the agreed fields.", name)
         elif actual["snapshot"] != snapshot or actual["tools"] != tools:
             differ("stale_result", "The graph result is bound to another snapshot or other tools.", name)
         elif actual != expected:
-            fields = sorted(key for key in RESULT_FIELDS if actual[key] != expected[key])
+            fields = sorted(key for key in expected if actual[key] != expected[key])
             differ("result_differs", "Direct call and graph disagree on: " + ", ".join(fields), name)
     return found
