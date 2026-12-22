@@ -68,29 +68,50 @@ def _notes_served(case: Path, name: str, *, factory_root: Path | None, snapshot:
                                  snapshot=snapshot, tools=tools)
 
 
-def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
-    """The first step that is not ready and what closes it.
+def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
+    import design_state0
 
-    The order matters: the notes gate skips its data lint while the sources do
+    call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report}[name]
+    try:
+        report = call(case)
+    except (ValueError, OSError):
+        return adapter.failure(name, "no_report", snapshot=snapshot, tools=tools)
+    return adapter.reduce_report(name, adapter.load_operations()[name], report, snapshot=snapshot, tools=tools)
+
+
+def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
+    """The first step of ``order`` that is not ready and what closes it."""
+    def decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
+        operations = adapter.load_operations()
+        step, action, codes = "", "none", {}
+        for name in order:
+            result = results[name]
+            if not result["ready"]:
+                step, codes = name, result["codes"]
+                action = "repair_tool_run" if result["outcome"] == "error" else \
+                    operations[name]["action_on_findings" if result["errors"] else "action"]
+                break
+        return {"check": DECISION, "snapshot": snapshot, "tools": tools, "outcome": "reported", "ready": not step,
+                "step": step, "action": action, "codes": codes}
+    return decide
+
+
+def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
+    """The order matters: the notes gate skips its data lint while the sources do
     not project, so its green counts only after ``projection_verify``.
     """
-    operations = adapter.load_operations()
-    step, action, codes = "", "none", {}
-    for name in NOTES_ORDER:
-        result = results[name]
-        if not result["ready"]:
-            step, codes = name, result["codes"]
-            action = "repair_tool_run" if result["outcome"] == "error" else \
-                operations[name]["action_on_findings" if result["errors"] else "action"]
-            break
-    return {"check": DECISION, "snapshot": snapshot, "tools": tools, "outcome": "reported", "ready": not step,
-            "step": step, "action": action, "codes": codes}
+    return _decide(NOTES_ORDER)(results, snapshot=snapshot, tools=tools)
 
 
 NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
+# The form of the frame first: a frame the gate refuses is one the rounds cannot see.
+STATE0_ORDER = ("state0_frame", "state0_round")
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
     "notes": Graph("notes_readiness", "Whether the State 7 notes are ready for a question round", NOTES_ORDER,
                    _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _notes_decide),
+    "state0": Graph("state0_readiness", "Whether the State 0 product frame is ready for the owner's acceptance",
+                    STATE0_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools,
+                    _decide(STATE0_ORDER)),
 }
