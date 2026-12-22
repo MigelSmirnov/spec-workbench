@@ -54,11 +54,50 @@ def test_empty_case_routes_to_state0(tmp_path: Path):
     result = design_authoring_next.next_step(tmp_path)
     assert result["phase"] == "state0_product_frame"
     assert result["blocked"] is False
-    assert "--json" not in result["action"]["args"]  # design_index emits JSON by default
+    assert result["action"]["tool"] == "tools/design_state0.py" and "--json" in result["action"]["args"]
+
+
+FRAME = """# State 0 — Product frame
+
+## Product statement
+
+The product counts things for its owner.
+
+## Actors and trust boundaries
+
+The owner, at the keyboard of the one machine the product runs on.
+
+## Primary actions
+
+| action | who | output | failure |
+|---|---|---|---|
+| count a thing | owner | the new total | an unknown thing is refused |
+
+## Decisions
+
+### R0-01 — The total is kept between runs
+
+## Open questions
+
+None.
+"""
+
+
+def _models(count: int = 0):
+    return lambda project, state: SimpleNamespace(
+        summary=SimpleNamespace(models=count, decisions=0, errors=0, warnings=0))
+
+
+def test_a_frame_not_written_as_one_blocks_state0(tmp_path: Path, monkeypatch):
+    (tmp_path / "00_product.md").write_text("# Product. Stage 0\n\nProse.\n", encoding="utf-8")
+    monkeypatch.setattr(design_authoring_next.design_lint, "lint_project", _models())
+    result = design_authoring_next.next_step(tmp_path)
+    assert result["phase"] == "state0_product_frame" and result["blocked"] is True
+    assert [item["code"] for item in result["findings"]] == ["S0-HEADING"]
 
 
 def test_product_frame_without_state1_remains_manual_state0(tmp_path: Path, monkeypatch):
-    (tmp_path / "00_product.md").write_text("# State 0 — Product frame\n", encoding="utf-8")
+    (tmp_path / "00_product.md").write_text(FRAME, encoding="utf-8")
     monkeypatch.setattr(
         design_authoring_next.design_lint,
         "lint_project",

@@ -169,7 +169,7 @@ def test_the_decision_names_the_first_open_step(changes: dict, step: str, action
 
 def test_the_described_commands_answer_as_their_functions() -> None:
     graph = graphs.GRAPHS["notes"]
-    assert set(graph.nodes) == set(adapter.load_operations())
+    assert set(graph.nodes) | set(graphs.GRAPHS["state0"].nodes) == set(adapter.load_operations())
     for name in graph.nodes:
         bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
         served = graph.served(CASE, name, **bound)
@@ -193,3 +193,28 @@ def test_the_notes_graph_names_the_next_action() -> None:
     report = shadow(CASE, graph="notes")
     assert report["agree"] is True and report["complete"] is True and report["ready"] is False
     assert (report["next"]["step"], report["next"]["action"]) == ("projection_verify", "close_blocking_phases")
+
+
+@pytest.mark.parametrize("changes, step, action", [
+    ({}, "", "none"),
+    ({"state0_frame": {"ready": False, "errors": 2}}, "state0_frame", "author_product_frame"),
+    ({"state0_round": {"ready": False}}, "state0_round", "questions.ask"),
+    ({"state0_round": {"ready": False, "errors": 1}}, "state0_round", "dispose_topics"),
+    ({"state0_frame": {"ready": False, "errors": 1}, "state0_round": {"ready": False}},
+     "state0_frame", "author_product_frame"),
+])
+def test_the_state0_decision_names_the_first_open_step(changes: dict, step: str, action: str) -> None:
+    results = {name: {"ready": True, "errors": 0, "outcome": "reported", "codes": {}, **changes.get(name, {})}
+               for name in graphs.STATE0_ORDER}
+    decision = graphs.GRAPHS["state0"].decide(results, snapshot="s", tools="t")
+    assert (decision["step"], decision["action"], decision["ready"]) == (step, action, not step)
+
+
+def test_the_state0_commands_answer_as_their_functions(tmp_path: Path) -> None:
+    (tmp_path / "00_product.md").write_text("# Product\n", encoding="utf-8")
+    graph = graphs.GRAPHS["state0"]
+    for name in graph.nodes:
+        bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
+        served = graph.served(tmp_path, name, **bound)
+        assert served["outcome"] == "reported" and served == graph.direct(tmp_path, name, **bound)
+        assert served["ready"] is False
