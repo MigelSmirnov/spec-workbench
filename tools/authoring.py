@@ -24,6 +24,8 @@ def _print_next(payload: dict[str, object]) -> None:
     print(f"Project: {project['title']} ({project['id']})")
     print(f"Ref:     {project['canonical_ref']}")
     print(f"Path:    {project['path']}")
+    if authoring.get("accepted_line_warning"):
+        print(f"WARNING: {authoring['accepted_line_warning']}")
     print(f"Next:    {authoring['phase']}")
     print(authoring["reason"])
     action = authoring.get("action")

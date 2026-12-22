@@ -25,6 +25,8 @@ python tools/authoring.py local --worktree /path/to/registry-worktree --factory-
 
 Before each step the notes graph of [Execution Kernel](KERNEL_SHADOW_WORKBENCH.md) must name the same action; if it does not, nothing is written. Without a kernel checkout the direct rule decides alone and `performed` says `engine: direct` with the reason. `--engine kernel` requires the kernel, `--engine direct` skips it.
 
+When the case holds an earlier specification than the one its Factory project accepted (`accepted_line`, status `behind`), nothing is done: the message names the branch that holds the accepted one.
+
 ### Rounds and judges
 
 ```bash
