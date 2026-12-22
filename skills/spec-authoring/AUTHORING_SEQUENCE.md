@@ -98,10 +98,29 @@ of these closures are semantic State 7. State 7 remains Notes.
 
 ### State 0 — Product frame
 
-State 0 is currently a manual semantic gate. `design_index.py` can inspect
-explicit design structure from the beginning, but there is not yet a separate
-State 0 deterministic linter. The sequencer must therefore report State 0 as an
-explicit manual authoring step rather than silently treating it as validated.
+```bash
+python tools/design_state0.py examples/<case> --json
+python tools/design_kernel_shadow.py <project> --graph state0
+```
+
+State 0 has a form gate and a manual acceptance. `design_state0.py` checks that
+the frame is written as one: `00_product.md` under the heading
+`# State 0 — <title>`; the sections `Product statement`, `Actors and trust
+boundaries`, `Primary actions`, `Decisions` and `Open questions`; a table of
+actions whose every row states an action, its observable output and its
+failure; each decision under `### <ID> — …`; each open question under an
+`OQ-nn` id, or `None`; and no code structure (Python, signatures, module
+paths). A finding blocks the phase: a frame the gate refuses is one the
+question rounds cannot see.
+
+The gate does not judge what the frame says. That is the question round of
+State 0 and then the owner: starting a State 1 source remains the explicit
+transition out of State 0. The `state0` graph names the first open step:
+`author_product_frame`, `questions.ask`, `dispose_topics`, or none.
+
+It exists because PresuPro's frame stayed prose under another heading from
+2026-12-09 to 2026-12-22: the index held no item, the round answered "no
+State 0 document", and the boundary was argued operation by operation.
 
 ### State 1 — Models
 

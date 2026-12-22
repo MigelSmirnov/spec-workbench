@@ -27,6 +27,7 @@ import design_semantic_handoff
 import design_behavior_checks
 import design_router_context
 import design_stage3
+import design_state0
 import design_stage4
 import design_stage5
 import design_stage6_contracts
@@ -602,6 +603,16 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
         )
     s1 = state1.summary
     if s1.models == 0 and not state1_source:
+        frame = design_state0.check(project)
+        if not frame["ready"]:
+            return _result(
+                sequence=sequence, project=project, project_text=project_text,
+                phase="state0_product_frame", blocked=True,
+                reason=("The State 0 product frame is not written as one. Repair its form findings before "
+                        "any question round or owner acceptance: until then the rounds cannot see the frame."),
+                summary={"errors": frame["summary"]["errors"], "frame": frame["frame"]},
+                findings=frame["findings"],
+            )
         return _result(
             sequence=sequence,
             project=project,
@@ -609,8 +620,9 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
             phase="state0_product_frame",
             blocked=False,
             reason=(
-                "State 0 exists but has no deterministic acceptance gate. Review the product frame "
-                "semantically; starting a State 1 source is the explicit transition out of State 0."
+                "The State 0 frame passes its form gate; what it says has no deterministic gate. Ask its "
+                "question round, dispose of the topics, and let the owner accept the frame; starting a "
+                "State 1 source is the explicit transition out of State 0."
             ),
             summary={"manual_review_required": True},
         )

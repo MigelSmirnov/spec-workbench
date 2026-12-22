@@ -9,6 +9,7 @@ name the step it is about to take.
 ```bash
 python tools/design_kernel_shadow.py <project>            # the canonical ref
 python tools/design_kernel_shadow.py <project> --graph notes   # State 7 readiness
+python tools/design_kernel_shadow.py <project> --graph state0  # the product frame
 python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
 ```
 
@@ -17,7 +18,7 @@ did not run. Readiness of the case is the `ready` field, not the exit code.
 
 ## Graphs
 
-`assembly` takes the registered assembly checks. `notes` takes the three steps
+`assembly` takes the registered assembly checks, which need an assembled case. `notes` takes the three steps
 before a State 7 question round and a decision node, whose answer is the `next`
 field: the first step that is not ready and the action that closes it.
 
@@ -26,6 +27,16 @@ field: the first step that is not ready and the action that closes it.
 | `projection_verify` | `projection.apply` | `close_blocking_phases` |
 | `notes_gate` | — | `author_notes` |
 | `notes_propagated` | `notes.propagate` | `resolve_propagation_findings` |
+
+`state0` takes the form gate of the product frame and the state of its question
+rounds, in that order, and names the first open one:
+
+| Step | Not ready, no findings | Findings |
+|---|---|---|
+| `state0_frame` | — | `author_product_frame` |
+| `state0_round` | `questions.ask` | `dispose_topics` |
+
+When both are ready the frame waits for the owner's acceptance, which no graph gives.
 
 `authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
 notes gate skips its data lint while the sources do not project. The graph names
