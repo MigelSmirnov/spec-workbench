@@ -628,6 +628,12 @@ def _spec_out_of_sync(case: Path) -> str | None:
                    if n not in spec_notes]
         if missing:
             return f"{len(missing)} note(s) of {propagation.DEFAULT_SOURCE} are not in {documents.SPEC_FILE}"
+        try:
+            removed = propagation.removed_but_assembled(case)
+        except propagation.NotesPropagationError as exc:
+            return f"the notes cannot be compared with their last sync: {exc}"
+        if removed:
+            return f"{len(removed)} note(s) removed from {propagation.DEFAULT_SOURCE} are still in {documents.SPEC_FILE}"
     return None
 
 
@@ -660,7 +666,8 @@ def state_texts(case: Path, state: int, factory_root: Path | None = None) -> Sta
     if reason is not None:
         raise QuestionRoundError(
             f"State 7 is asked on the Factory's prompts, built from {documents.SPEC_FILE}, and {reason}: "
-            f"run `python tools/design_spec_projection.py {case} --apply` (and propagate the notes) first")
+            f"run `python tools/design_spec_projection.py {case} --apply` and "
+            f"`python tools/design_notes.py {case} --propagate --base-ref last-sync` first")
     root = factory_root or documents.factory_root()
     found = _prompts_of(case / documents.SPEC_FILE, root)
     if not found:

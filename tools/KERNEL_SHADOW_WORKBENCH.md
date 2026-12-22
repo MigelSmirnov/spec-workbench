@@ -1,0 +1,74 @@
+# Kernel Shadow Workbench
+
+Runs Workbench checks twice on one snapshot, directly and as a graph of
+[Execution Kernel](https://github.com/MigelSmirnov/execution-kernel),
+and compares the results. The direct result decides, and nothing is written into
+the case. `authoring.py local <project> advance` requires the `notes` graph to
+name the step it is about to take.
+
+```bash
+python tools/design_kernel_shadow.py <project>            # the canonical ref
+python tools/design_kernel_shadow.py <project> --graph notes   # State 7 readiness
+python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
+```
+
+Exit code 0 means both sides agree, 1 that they differ, 2 that the comparison
+did not run. Readiness of the case is the `ready` field, not the exit code.
+
+## Graphs
+
+`assembly` takes the registered assembly checks. `notes` takes the three steps
+before a State 7 question round and a decision node, whose answer is the `next`
+field: the first step that is not ready and the action that closes it.
+
+| Step | Not ready, no findings | Findings |
+|---|---|---|
+| `projection_verify` | `projection.apply` | `close_blocking_phases` |
+| `notes_gate` | — | `author_notes` |
+| `notes_propagated` | `notes.propagate` | `resolve_propagation_findings` |
+
+`authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
+notes gate skips its data lint while the sources do not project. The graph names
+the action and performs none.
+
+`notes_propagated` compares with `80_notes.md` at the last commit that changed
+the assembled notes, so it sees an edit, or a removed note, that was committed
+without its propagation. Close it with `--propagate --base-ref last-sync`.
+
+## Read operations as data
+
+`kernel_workbench/operations.json` describes a command: its arguments, the
+schema of its report, which exit codes mean ready and not ready, and the report
+fields that say the same. `kernel_workbench/adapter.py` runs it. "Not ready" is a
+delivered result; a crash, a timeout, a report of another shape or a code that
+contradicts the report is `outcome: error`, never a verdict.
+
+To add a step: describe it there, add it to its graph in
+`kernel_workbench/graphs.py`, and give the direct function it is compared with.
+
+## Requirements
+
+Linux, Python 3.12, `pydantic` 2.12.5, git, loopback, and a checkout of the
+private `execution-kernel` repository: `--kernel-root`,
+`SPEC_WORKBENCH_KERNEL_ROOT`, or beside this repository. None of its code is
+copied here. Without it the kernel tests are skipped, CI included.
+
+## Boundaries
+
+- `assembly_workbench` owns the checks and `CHECK_ORDER`. A check added there
+  becomes a graph node with no change here.
+- `kernel_workbench/worker.py` is the only place that imports `cabinet_kernel`,
+  in a process of its own, on a disposable data directory, manifest and key.
+- `kernel_workbench/model.py` owns the comparison. A finished run is not a
+  result: it must have succeeded on the composed flow version, with every
+  output produced and bound to the digests of the case and of `tools/**/*.py`. The
+  `notes` graph also binds `HEAD`, the authoring sequence and the descriptions.
+- The graph carries the verdict, the counts and the SHA-256 of the report, not
+  the findings. Read those with `design_assembly.py --check <name>`.
+
+## Limits
+
+The kernel bounds one service call by 60 s; a slower check fails the run and
+shows as a difference. Checks run one after another inside the graph. Both
+sides read one Factory checkout (`--factory-root`, `SPEC_WORKBENCH_FACTORY_ROOT`
+or the sibling); its commit is reported, but it is not part of the snapshot.

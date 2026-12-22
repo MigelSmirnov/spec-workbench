@@ -118,6 +118,10 @@ def workbench_state(project: str) -> dict[str, Any]:
     `gateway_commit` the workbench commit answering: compare both with the
     line you work on.
 
+    `authoring.accepted_line_warning`, when set, says the case is not on the
+    specification its Factory project accepted: stop and report it, the rest of
+    the answer describes an outdated case.
+
     `authoring.diagnosis` is the whole case beside that phase: what every
     check of the standard leaves open per owning state, what could not be
     checked, and the Factory's spec check (design_diagnose in brief). The
@@ -141,6 +145,12 @@ def design_provenance(project: str, name: str) -> dict[str, Any]:
     """Where one name came from: the accepted design decisions that own or
     consume it (with their authored body), its State 6 surface entry, trace
     ownership, closure-gap waivers touching it, and the notes scoped to it.
+
+    Decisions come from decision headings and from the numbered decisions a
+    case records under a "Decision(s) ..." heading (60_contracts.md). A
+    numbered decision that does not name it but names one of its model's
+    fields in backticks is listed in `field_decisions` with the fields it
+    names: read it, a common field name also matches other models.
 
     Call this for every name a contemplated spec change would touch. When
     `deliberate_design_signals` is true, the current shape was decided on

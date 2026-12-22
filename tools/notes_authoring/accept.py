@@ -8,7 +8,7 @@ structure requests, and this module decides:
   they are — a module is not written while its request is open;
 - notes: each must be one line `<scope>: [CLASS] prose` with a scope of this
   module; each must pass the State 7 gate's checks of one note (from
-  standard_version 3 the Factory's resolver, L1) and lint L2–L5 against the
+  standard_version 3 the Factory's resolver, L1) and lint L2–L7 against the
   case's other notes, and every contract callable must keep a semantic note
   with a positive modal (the gate's coverage rule); then they replace the
   module's notes in `80_notes.md`, and the module's answered requests are

@@ -25,6 +25,7 @@ from notes_workbench.note_parser import NOTE_RE
 SCHEMA_VERSION = "spec_workbench_notes_propagation.v1"
 DEFAULT_SOURCE = "80_notes.md"
 DEFAULT_ASSEMBLED = "global_spec.json"
+LAST_SYNC = "last-sync"
 
 
 class NotesPropagationError(ValueError):
@@ -89,6 +90,29 @@ def _repo_root(project: Path) -> Path:
     return Path(result.stdout.strip()).resolve()
 
 
+def last_sync(project: Path) -> str:
+    """The last commit that changed the assembled notes: the base every later note edit is compared with.
+
+    ``HEAD`` cannot serve once an edit of 80_notes.md is committed: an added note then has no
+    base and a removed one is not seen at all. A commit that touched global_spec.json but left
+    its notes as they were, such as a projection, synced nothing.
+    """
+    root = _repo_root(project)
+    relative = (project / DEFAULT_ASSEMBLED).resolve().relative_to(root).as_posix()
+    result = subprocess.run(["git", "-C", str(root), "log", "--format=%H", "--", relative],
+                            check=False, capture_output=True, text=True)
+    commits = result.stdout.split()
+    if result.returncode != 0 or not commits:
+        raise NotesPropagationError(f"no commit holds {relative}: there is no last sync to compare with")
+    notes = _read_base_assembled_notes(project, commits[0])
+    for newer, older in zip(commits, commits[1:]):
+        before = _read_base_assembled_notes(project, older)
+        if before != notes:
+            return newer
+        notes = before
+    return commits[-1]
+
+
 def _read_base_source(project: Path, base_ref: str) -> str:
     if not base_ref.strip():
         raise NotesPropagationError("base_ref must be non-empty")
@@ -137,6 +161,28 @@ def _read_base_assembled_notes(project: Path, base_ref: str) -> list[str] | None
             f"assembled specification 'notes' at {base_ref} must be a list of strings"
         )
     return notes
+
+
+def removed_but_assembled(project: Path) -> list[str]:
+    """Notes gone from 80_notes.md since the last sync that global_spec.json still holds.
+
+    Only a note the canonical source held at the sync counts: assembled notes of other sources
+    are not its to remove. A case with no commit of its own has no earlier source to compare with.
+    """
+    relative = f"./{DEFAULT_ASSEMBLED}"
+    known = subprocess.run(["git", "-C", str(project), "log", "-1", "--format=%H", "--", relative],
+                           check=False, capture_output=True, text=True)
+    if known.returncode != 0 or not known.stdout.strip():
+        return []
+    base = last_sync(project)
+    held = subprocess.run(["git", "-C", str(project), "cat-file", "-e", f"{base}:./{DEFAULT_SOURCE}"],
+                          check=False, capture_output=True)
+    if held.returncode != 0:  # the canonical source is younger than the last sync
+        return []
+    current = set(_canonical_notes((project / DEFAULT_SOURCE).read_text(encoding="utf-8")))
+    assembled = set(_load_spec(project)["notes"])
+    return [note for note in _canonical_notes(_read_base_source(project, base))
+            if note not in current and note in assembled]
 
 
 def _load_spec(project: Path) -> dict[str, Any]:
@@ -201,6 +247,8 @@ def _prepare(
     prune_stale: bool = False,
     replace_all: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+    if base_ref == LAST_SYNC and base_text is None and not replace_all:
+        base_ref = last_sync(project)
     source_path = project / DEFAULT_SOURCE
     try:
         current_text = source_path.read_text(encoding="utf-8")
@@ -548,6 +596,24 @@ def plan(
     return report
 
 
+def _whole_list(project: Path, base: str) -> tuple[dict[str, Any], dict[str, Any], list[str]] | None:
+    """The replacement of all notes, when it loses nothing; None when it could.
+
+    Several changed notes of one scope and class cannot be paired one by one. Taking the whole of
+    80_notes.md answers that, provided it deletes only notes 80_notes.md itself held at the base:
+    an assembled note of another source is then never dropped.
+    """
+    held = set(_canonical_notes(_read_base_source(project, base)))
+    try:
+        report, spec, working = _prepare(project, base_ref=base, base_text=None, replace_all=True)
+    except NotesPropagationError:  # the notes gate is not ready, so 80_notes.md may be incomplete
+        return None
+    if not report["ready"] or any(item["kind"] == "delete" and item["old"] not in held
+                                  for item in report["operations"]):
+        return None
+    return {**report, "base_ref": base}, spec, working
+
+
 def propagate(
     project: Path,
     *,
@@ -563,6 +629,8 @@ def propagate(
         base_assembled_notes=base_assembled_notes, prune_stale=prune_stale,
         replace_all=replace_all,
     )
+    if base_ref == LAST_SYNC and any(item["code"] == "ambiguous_scope_class_match" for item in report["findings"]):
+        report, spec, working = _whole_list(project, report["base_ref"]) or (report, spec, working)
     if not report["ready"] or not write or not report["changed"]:
         return report
 

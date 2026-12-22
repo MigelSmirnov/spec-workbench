@@ -24,6 +24,8 @@ def _print_next(payload: dict[str, object]) -> None:
     print(f"Project: {project['title']} ({project['id']})")
     print(f"Ref:     {project['canonical_ref']}")
     print(f"Path:    {project['path']}")
+    if authoring.get("accepted_line_warning"):
+        print(f"WARNING: {authoring['accepted_line_warning']}")
     print(f"Next:    {authoring['phase']}")
     print(authoring["reason"])
     action = authoring.get("action")
@@ -57,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     local.add_argument("--factory-root", type=Path, help="exact Factory worktree for this invocation")
     local.add_argument("--from", dest="origin", help="return to a case-relative Markdown PATH:LINE")
     local.add_argument("project", help="indexed project id, title or alias")
-    local.add_argument("action", choices=("rooms", "next", "context", *authoring_rooms.ROOMS))
+    local.add_argument("action", choices=("rooms", "next", "advance", "context", *authoring_rooms.ROOMS))
     local.add_argument("room_args", nargs=argparse.REMAINDER)
     return parser
 

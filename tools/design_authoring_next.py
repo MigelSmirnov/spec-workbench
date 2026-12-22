@@ -16,6 +16,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+import accepted_line
 import design_decision_witness
 from imports_workbench import service as imports_closure
 from imports_workbench.model import ImportsError
@@ -198,6 +199,10 @@ def _transition_stop(sequence: dict[str, Any], project: Path, project_text: str,
     payload["action"] = {"tool": "tools/transition.py", "args": [project_text, "--phase", phase, "--json"],
                          "command": _command("tools/transition.py", project_text, ["--phase", phase, "--json"])}
     payload["transition_results"] = report["results"]
+    open_findings = [item for r in stopped for item in r.get("findings") or [] if item.get("severity") == "error"]
+    if open_findings and all(item.get("judgeable") for item in open_findings):
+        payload["action"] = _named_action("questions.judge_checks", "tools/design_questions.py",
+                                          ["judge-checks", project_text])
     return payload
 
 
@@ -243,7 +248,12 @@ def _late_step(sequence, project, project_text, previous):
     except (ValueError, OSError, RuntimeError) as exc:
         return result("state8_assembly", True, f"Projection could not be verified: {exc}",
                       "tools/design_spec_projection.py", [project_text, "--verify"])
-    if not projection["ready"] or not projection["in_sync"]:
+    if projection["ready"] and not projection["in_sync"]:
+        tool, args, reason = NOTES_SYNC["projection.apply"]
+        step = result("state8_assembly", True, reason + ".", tool, [project_text, *args], summary=projection["summary"])
+        step["action"]["operation"] = "projection.apply"
+        return step
+    if not projection["ready"]:
         return result("state8_assembly", True, "The assembled specification is not in sync with its sources.",
                       "tools/design_spec_projection.py", [project_text, "--plan"],
                       summary=projection["summary"], findings=projection["findings"])
@@ -389,6 +399,10 @@ def next_step(project: Path, *, display_path: str | None = None, with_diagnosis:
         step = question or step
         if question is None and step["phase"] == "state8_assembly":
             step = _late_step(sequence, project, project_text, step)
+    accepted = accepted_line.compare(project)
+    if accepted is not None:
+        step["accepted_line"] = accepted
+        step["accepted_line_warning"] = accepted_line.line(accepted)
     if with_diagnosis:
         step["diagnosis"] = diagnosis(project, project_text)
     return step
@@ -436,6 +450,69 @@ def diagnosis_line(payload: dict[str, Any]) -> str | None:
     return f"diagnosis: open — {' · '.join(parts)}; see: {found['command']}"
 
 
+NOTES_SYNC = {
+    "projection.apply": ("tools/design_spec_projection.py", ["--apply"],
+                         "global_spec.json is behind the closed design: project it"),
+    "notes.propagate": ("tools/design_notes.py", ["--propagate", "--base-ref", "last-sync"],
+                        "Changed notes of 80_notes.md are not in global_spec.json: propagate them"),
+    "resolve_propagation_findings": ("tools/design_notes.py",
+                                     ["--propagate", "--base-ref", "last-sync", "--check", "--json"],
+                                     "The changed notes cannot be carried into global_spec.json unambiguously: "
+                                     "resolve the findings of the check"),
+}
+# what a tool may do by itself: deterministic, repeatable, and refused by the tool when it is not safe
+PERFORMABLE = frozenset({"projection.apply", "notes.propagate"})
+# what a model answers; asked only when the author says so (authoring.py local PROJECT advance --rounds)
+MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge"})
+
+
+def _named_action(operation: str, tool: str, args: list[str]) -> dict[str, Any]:
+    return {"tool": tool, "args": args, "operation": operation, "command": shlex.join(["python", tool, *args])}
+
+
+def _notes_judgement(findings: list[dict[str, Any]], project_text: str) -> tuple[dict[str, Any], str] | None:
+    """When only the lint's suspicions block the notes, whose step it is: the judge's, or the owner's.
+
+    A finding that is certain, or judged to be data, is the author's: the text will change, so nothing is
+    judged before it has.
+    """
+    judged = [item.get("judgement") for item in findings if item["severity"] == "block"]
+    awaits = [isinstance(j, dict) and j.get("verdict") == "not_data" and not j.get("confirmed_at") for j in judged]
+    if not judged or not all(j == "missing" or waits for j, waits in zip(judged, awaits)):
+        return None
+    if "missing" in judged:
+        return (_named_action("notes.judge", "tools/design_notes_judge.py", ["judge", project_text]),
+                f"Only suspicions of the notes lint block the notes; {judged.count('missing')} are not judged yet.")
+    return (_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]),
+            f"The judge found {len(judged)} suspicion(s) of the notes lint to be no data; the owner confirms them.")
+
+
+def _notes_sync_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
+    """Bring global_spec.json up to the design before State 7 is asked on the prompts built from it.
+
+    The rule is the notes graph's own (kernel_workbench.graphs), so this answer and the kernel's are one
+    rule. The notes gate is ready here: the chain has passed it. A projection its sources block is left
+    to the phases that close them.
+    """
+    if not (project / "global_spec.json").is_file():
+        return None
+    from kernel_workbench.graphs import GRAPHS
+
+    graph, bound = GRAPHS["notes"], {"snapshot": "", "tools": ""}
+    results = {name: graph.direct(project, name, factory_root=None, **bound)
+               for name in graph.nodes if name != "notes_gate"}
+    decision = graph.decide({**results, "notes_gate": {"ready": True}}, **bound)
+    if decision["action"] not in NOTES_SYNC:
+        return None
+    tool, args, reason = NOTES_SYNC[decision["action"]]
+    result = _result(sequence=sequence, project=project, project_text=project_text,
+                     phase="state7_notes", blocked=True, reason=reason + ".",
+                     summary={"state": 7, "step": decision["step"], "codes": decision["codes"]})
+    result["action"] = _named_action(decision["action"], tool, [project_text, *args])
+    result["question_round"] = None  # not before the specification holds the design
+    return result
+
+
 def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, reached: str) -> dict[str, Any] | None:
     """The first state whose question round is not closed on its current texts.
 
@@ -462,6 +539,10 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             )
         if not any(found == state for found, _ in question_documents.design_documents(project, state)):
             continue
+        if phase["id"] == "state7_notes":
+            sync = _notes_sync_step(sequence, project, project_text)
+            if sync is not None:
+                return sync
         status = question_rounds.status(project, state)
         if status["closed"]:
             continue
@@ -492,6 +573,8 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             question_round=shlex.join(command),
         )
         result["action"] = {"tool": command[1], "args": command[2:], "command": shlex.join(command)}
+        if status.get("open_units") and (status.get("needs_round") or "needs_round" not in status):
+            result["action"]["operation"] = "questions.ask"
         return result
     return None
 
@@ -946,6 +1029,14 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
     notes = notes_gate.coverage(project)
     if not notes["summary"]["handoff_ready"]:
         only_missing = notes["findings"] and all(item["code"] == "missing_notes_file" for item in notes["findings"])
+        judgement = _notes_judgement(notes["findings"], project_text)
+        if judgement is not None:
+            return _result(
+                sequence=sequence, project=project, project_text=project_text,
+                phase="state7_notes", blocked=True, reason=judgement[1],
+                summary=notes["summary"], findings=notes["findings"],
+                router_allowed=True, persistence_allowed=True, action=judgement[0],
+            )
         return _result(
             sequence=sequence, project=project, project_text=project_text,
             phase="state7_notes",

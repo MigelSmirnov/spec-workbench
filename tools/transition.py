@@ -306,6 +306,8 @@ def check_witness_material(project: Path, factory: Path | None = None) -> dict[s
                 continue
             findings.append({"severity": "error", "code": "witness_material_not_checked", "outcome": "not_checked",
                              "decision": row["decision"], "witness": row["witness"],
+                             # the material is here, only the judgement is not: judge-checks makes it
+                             "judgeable": checks[row["witness"]]["status"] == "available",
                              "message": (f"{row['decision']}: whether {row['witness']} asserts {names} is not judged: "
                                          f"{row['reason']} — not checked is not a pass")})
         elif row["outcome"] != "asserts" and not factory_check:
