@@ -6,6 +6,7 @@ indexed case in the author's actual working tree.
 """
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
@@ -69,6 +70,19 @@ def open_workspace(worktree: Path, query: str) -> Workspace:
 def local_next(workspace: Workspace):
     return design_authoring_next.next_step(workspace.case,
         display_path=str(workspace.case), with_diagnosis=True)
+
+
+def _advance(workspace: Workspace, argv, factory):
+    import authoring_advance
+
+    parser = argparse.ArgumentParser(prog="authoring.py local PROJECT advance", description=authoring_advance.__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--engine", choices=authoring_advance.ENGINES, default="auto")
+    args = parser.parse_args(argv)
+    return authoring_advance.advance(
+        workspace.case, engine=args.engine,
+        following=lambda: design_authoring_next.next_step(workspace.case, display_path=str(workspace.case)),
+        factory_root=Path(factory["root"]) if factory["status"] == "bound" else None)
 
 
 def _command(workspace, *args):
@@ -239,18 +253,24 @@ def run_local(worktree, project, action, argv, origin=None, factory_root=None):
             raise LocalRoomError("rooms takes no arguments")
         payload = room_catalog(workspace)
         payload["factory"] = factory
-    elif action == "next":
-        if argv:
-            raise LocalRoomError("next takes no arguments")
+    elif action in ("next", "advance"):
+        moved = {}
         with factory_binding.local_selection(factory):
-            step = local_next(workspace)
+            if action == "advance":
+                moved = _advance(workspace, argv, factory)
+                step = moved.pop("next")
+                workspace = open_workspace(worktree, project)  # the working copy has changed
+            elif argv:
+                raise LocalRoomError("next takes no arguments")
+            else:
+                step = local_next(workspace)
         # Make the returned command reproducible outside this process, too.
         action_info = step.get("action")
         if factory["status"] == "bound" and action_info:
             action_info["command"] = shlex.join(["env", "SPEC_WORKBENCH_FACTORY_ROOT=" + factory["root"],
                                                *shlex.split(action_info["command"])])
             action_info["environment"] = {"SPEC_WORKBENCH_FACTORY_ROOT": factory["root"]}
-        payload = {"workspace": workspace.describe(), "factory": factory, "authoring": step,
+        payload = {"workspace": workspace.describe(), "factory": factory, "authoring": step, **({"advance": moved} if moved else {}),
                    "rooms": _command(workspace, "rooms")}
         if factory["status"] != "bound":
             payload["factory_guidance"] = "Select --factory-root or SPEC_WORKBENCH_FACTORY_ROOT; no sibling checkout was used."
@@ -262,4 +282,4 @@ def run_local(worktree, project, action, argv, origin=None, factory_root=None):
         with factory_binding.local_selection(factory):
             return run_room(workspace, action, argv, origin=origin)
     print(json.dumps(payload, ensure_ascii=False, indent=2))
-    return 1 if action == "next" and payload["authoring"].get("blocked") else 0
+    return 1 if action in ("next", "advance") and payload["authoring"].get("blocked") else 0

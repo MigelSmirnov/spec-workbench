@@ -243,7 +243,12 @@ def _late_step(sequence, project, project_text, previous):
     except (ValueError, OSError, RuntimeError) as exc:
         return result("state8_assembly", True, f"Projection could not be verified: {exc}",
                       "tools/design_spec_projection.py", [project_text, "--verify"])
-    if not projection["ready"] or not projection["in_sync"]:
+    if projection["ready"] and not projection["in_sync"]:
+        tool, args, reason = NOTES_SYNC["projection.apply"]
+        step = result("state8_assembly", True, reason + ".", tool, [project_text, *args], summary=projection["summary"])
+        step["action"]["operation"] = "projection.apply"
+        return step
+    if not projection["ready"]:
         return result("state8_assembly", True, "The assembled specification is not in sync with its sources.",
                       "tools/design_spec_projection.py", [project_text, "--plan"],
                       summary=projection["summary"], findings=projection["findings"])
@@ -436,6 +441,47 @@ def diagnosis_line(payload: dict[str, Any]) -> str | None:
     return f"diagnosis: open — {' · '.join(parts)}; see: {found['command']}"
 
 
+NOTES_SYNC = {
+    "projection.apply": ("tools/design_spec_projection.py", ["--apply"],
+                         "global_spec.json is behind the closed design: project it"),
+    "notes.propagate": ("tools/design_notes.py", ["--propagate", "--base-ref", "last-sync"],
+                        "Changed notes of 80_notes.md are not in global_spec.json: propagate them"),
+    "resolve_propagation_findings": ("tools/design_notes.py",
+                                     ["--propagate", "--base-ref", "last-sync", "--check", "--json"],
+                                     "The changed notes cannot be carried into global_spec.json unambiguously: "
+                                     "resolve the findings of the check"),
+}
+# what a tool may do by itself: deterministic, repeatable, and refused by the tool when it is not safe
+PERFORMABLE = frozenset({"projection.apply", "notes.propagate"})
+
+
+def _notes_sync_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
+    """Bring global_spec.json up to the design before State 7 is asked on the prompts built from it.
+
+    The rule is the notes graph's own (kernel_workbench.graphs), so this answer and the kernel's are one
+    rule. The notes gate is ready here: the chain has passed it. A projection its sources block is left
+    to the phases that close them.
+    """
+    if not (project / "global_spec.json").is_file():
+        return None
+    from kernel_workbench.graphs import GRAPHS
+
+    graph, bound = GRAPHS["notes"], {"snapshot": "", "tools": ""}
+    results = {name: graph.direct(project, name, factory_root=None, **bound)
+               for name in graph.nodes if name != "notes_gate"}
+    decision = graph.decide({**results, "notes_gate": {"ready": True}}, **bound)
+    if decision["action"] not in NOTES_SYNC:
+        return None
+    tool, args, reason = NOTES_SYNC[decision["action"]]
+    result = _result(sequence=sequence, project=project, project_text=project_text,
+                     phase="state7_notes", blocked=True, reason=reason + ".",
+                     summary={"state": 7, "step": decision["step"], "codes": decision["codes"]})
+    result["action"] = {"tool": tool, "args": [project_text, *args], "operation": decision["action"],
+                        "command": shlex.join(["python", tool, project_text, *args])}
+    result["question_round"] = None  # not before the specification holds the design
+    return result
+
+
 def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, reached: str) -> dict[str, Any] | None:
     """The first state whose question round is not closed on its current texts.
 
@@ -462,6 +508,10 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             )
         if not any(found == state for found, _ in question_documents.design_documents(project, state)):
             continue
+        if phase["id"] == "state7_notes":
+            sync = _notes_sync_step(sequence, project, project_text)
+            if sync is not None:
+                return sync
         status = question_rounds.status(project, state)
         if status["closed"]:
             continue

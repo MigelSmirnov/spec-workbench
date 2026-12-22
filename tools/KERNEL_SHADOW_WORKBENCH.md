@@ -2,8 +2,9 @@
 
 Runs Workbench checks twice on one snapshot, directly and as a graph of
 [Execution Kernel](https://github.com/MigelSmirnov/execution-kernel),
-and compares the results. It is a diagnostic: the direct result decides, no
-phase or gate reads this report, and nothing is written into the case.
+and compares the results. The direct result decides, and nothing is written into
+the case. `authoring.py local <project> advance` requires the `notes` graph to
+name the step it is about to take.
 
 ```bash
 python tools/design_kernel_shadow.py <project>            # the canonical ref
@@ -26,7 +27,7 @@ field: the first step that is not ready and the action that closes it.
 | `notes_gate` | — | `author_notes` |
 | `notes_propagated` | `notes.propagate` | `resolve_propagation_findings` |
 
-A step whose command failed answers `repair_tool_run`. The order matters: the
+`authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
 notes gate skips its data lint while the sources do not project. The graph names
 the action and performs none.
 

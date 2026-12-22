@@ -500,6 +500,11 @@ blocked too ("no question round yet"): that is the rule, not a migration gap. A 
 dispositions gets the `dispose` command instead of `ask`: its text did not
 change, so no round is asked.
 
+State 7 is asked on prompts built from `global_spec.json`, so before its round
+`authoring.py next` names what brings that file up to the design:
+`design_spec_projection.py --apply`, then `design_notes.py --propagate
+--base-ref last-sync`. `authoring.py local <project> advance` does both.
+
 ### Where a quoted earlier passage came from
 
 Every passage of an earlier state that a judgement quotes is kept in the round

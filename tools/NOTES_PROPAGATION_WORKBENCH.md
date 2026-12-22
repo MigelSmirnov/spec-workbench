@@ -35,6 +35,11 @@ python tools/design_notes.py examples/<case> \
 committed removal is reported as `in_sync` while the note stays in
 `global_spec.json`. Any other Git revision may be named instead.
 
+Several changed notes of one scope and class cannot be paired one by one. With
+`last-sync` the whole list is then replaced, if the State 7 gate is ready and the
+replacement deletes only notes `80_notes.md` held at that commit; otherwise the
+run blocks with `ambiguous_scope_class_match`.
+
 Propagating twice before a commit is safe. The second run finds the notes the first one wrote
 and that are no longer in `80_notes.md` (a rewritten or removed note) and blocks on them with
 `stale_propagated_note`. To delete them in the same run, add `--prune-stale`:

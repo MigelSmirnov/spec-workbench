@@ -596,6 +596,24 @@ def plan(
     return report
 
 
+def _whole_list(project: Path, base: str) -> tuple[dict[str, Any], dict[str, Any], list[str]] | None:
+    """The replacement of all notes, when it loses nothing; None when it could.
+
+    Several changed notes of one scope and class cannot be paired one by one. Taking the whole of
+    80_notes.md answers that, provided it deletes only notes 80_notes.md itself held at the base:
+    an assembled note of another source is then never dropped.
+    """
+    held = set(_canonical_notes(_read_base_source(project, base)))
+    try:
+        report, spec, working = _prepare(project, base_ref=base, base_text=None, replace_all=True)
+    except NotesPropagationError:  # the notes gate is not ready, so 80_notes.md may be incomplete
+        return None
+    if not report["ready"] or any(item["kind"] == "delete" and item["old"] not in held
+                                  for item in report["operations"]):
+        return None
+    return {**report, "base_ref": base}, spec, working
+
+
 def propagate(
     project: Path,
     *,
@@ -611,6 +629,8 @@ def propagate(
         base_assembled_notes=base_assembled_notes, prune_stale=prune_stale,
         replace_all=replace_all,
     )
+    if base_ref == LAST_SYNC and any(item["code"] == "ambiguous_scope_class_match" for item in report["findings"]):
+        report, spec, working = _whole_list(project, report["base_ref"]) or (report, spec, working)
     if not report["ready"] or not write or not report["changed"]:
         return report
 
