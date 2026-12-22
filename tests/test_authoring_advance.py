@@ -130,3 +130,111 @@ def test_several_changed_notes_of_one_key_are_replaced_whole_unless_a_foreign_no
     else:
         assert report["mode"] == "replace_all" and len(report["base_ref"]) == 40
         assert _assembled_notes(case) == rewritten
+
+
+# --- steps a model answers ------------------------------------------------------
+
+
+class Model:
+    name = "fake"
+
+
+def _step(operation: str, state: int | None = None) -> dict:
+    return {"phase": "state7_notes", "blocked": True, "summary": {} if state is None else {"state": state},
+            "action": {"operation": operation}}
+
+
+@pytest.fixture
+def asked(monkeypatch):
+    calls: list[tuple] = []
+    monkeypatch.setattr(authoring_advance, "_ask_model", lambda case, step, provider, factory: calls.append(
+        (step["action"]["operation"], step["summary"].get("state"))) or {})
+    return calls
+
+
+@pytest.mark.parametrize("operation", sorted(sequencer.MODEL_STEPS))
+def test_no_model_is_asked_unless_the_author_says_so(asked, tmp_path, operation):
+    report = authoring_advance.advance(tmp_path, following=lambda: _step(operation))
+    assert not asked and "--rounds" in report["stopped"]
+
+
+def test_a_round_is_asked_once_for_a_state_and_then_left_open(asked, tmp_path):
+    answers = [_step("questions.ask", 2), _step("questions.ask", 5), _step("questions.ask", 5)]
+    report = authoring_advance.advance(tmp_path, following=lambda: answers.pop(0), provider=Model())
+    assert asked == [("questions.ask", 2), ("questions.ask", 5)]
+    assert "same run" in report["stopped"] and report["next"]["summary"]["state"] == 5
+    assert [item["provider"] for item in report["performed"]] == ["fake", "fake"]
+
+
+@pytest.mark.parametrize("operation", ["notes.confirm", None])
+def test_the_owner_and_the_author_are_never_answered_for(asked, done, tmp_path, operation):
+    report = authoring_advance.advance(tmp_path, following=lambda: _step(operation), provider=Model())
+    assert not asked and not done and report["stopped"] == "a person decides this step"
+
+
+def test_a_model_that_fails_stops_the_run_and_names_what_was_done(done, tmp_path, monkeypatch):
+    def fails(*args):
+        raise RuntimeError("codex exec failed (1)")
+    monkeypatch.setattr(authoring_advance, "_ask_model", fails)
+    answers = [_step("notes.propagate"), _step("questions.ask", 7)]
+    with pytest.raises(authoring_advance.AdvanceError, match=r"codex exec failed.*written before it: notes.propagate"):
+        authoring_advance.advance(tmp_path, engine="direct", following=lambda: answers.pop(0), provider=Model())
+
+
+NOT_DATA = {"verdict": "not_data", "confirmed_at": None}
+
+
+@pytest.mark.parametrize(("judgements", "operation"), [
+    (["missing", "missing"], "notes.judge"),
+    (["missing", NOT_DATA], "notes.judge"),
+    ([NOT_DATA], "notes.confirm"),
+    (["missing", None], None),  # a certain finding: the author changes the text first
+    (["missing", {"verdict": "data", "confirmed_at": None}], None),
+    ([], None),
+])
+def test_whose_step_a_blocked_notes_gate_is(judgements, operation):
+    findings = [{"severity": "block", **({} if j is None else {"judgement": j})} for j in judgements]
+    named = sequencer._notes_judgement(findings, "examples/demo")
+    assert (named[0]["operation"] if named else None) == operation
+
+
+def _reopened(tmp_path, monkeypatch):
+    import test_design_questions_gates as rounds
+
+    case = rounds._closed_as_one_text(tmp_path)
+    monkeypatch.setattr(sequencer, "_promoted_states_step", lambda sequence, project, text: None)
+    monkeypatch.setattr(sequencer, "_post_state5_step", rounds._assembly_step)
+    monkeypatch.setattr(sequencer, "_late_step", lambda sequence, project, text, previous: previous)
+    (case / "30_modules.md").write_text(rounds.MODULES.replace("serves the owner.", "serves the owner only."),
+                                        encoding="utf-8")
+    return rounds, case
+
+
+def test_a_round_closes_a_reopened_state_and_the_chain_goes_on(tmp_path, monkeypatch):
+    rounds, case = _reopened(tmp_path, monkeypatch)
+    report = authoring_advance.advance(case, following=lambda: sequencer.next_step(case), provider=rounds.Provider())
+    (one,) = report["performed"]
+    assert (one["operation"], one["state"], one["scope"], one["closed"]) == (
+        "questions.ask", 3, ["30_modules.md:Module surface"], True)
+    assert report["next"]["phase"] == "state8_assembly"
+
+
+def test_a_contradiction_found_by_the_round_is_left_to_the_author(tmp_path, monkeypatch):
+    rounds, case = _reopened(tmp_path, monkeypatch)
+    provider = rounds.Provider([rounds._point("owner")], contradictions={
+        "owner": ["The surface serves the owner only.", "The store keeps every record."]})
+    report = authoring_advance.advance(case, following=lambda: sequencer.next_step(case), provider=provider)
+    assert len(report["performed"]) == 1 and report["performed"][0]["closed"] is False
+    assert report["next"]["phase"] == "state3_module_responsibilities"
+    assert report["next"]["action"].get("operation") is None and report["stopped"] == "a person decides this step"
+
+
+def test_only_checks_whose_material_is_here_are_the_judges_step(tmp_path, monkeypatch):
+    def stop(*judgeable):
+        findings = [{"severity": "error", "code": "witness_material_not_checked", "judgeable": j} for j in judgeable]
+        monkeypatch.setattr(sequencer.transition, "run_phase", lambda project, phase, sequence: {
+            "ready": False, "summary": {}, "findings": findings,
+            "results": [{"check": "witness_material", "outcome": "not_checked", "from": "own", "findings": findings}]})
+        return sequencer._transition_stop(sequencer.load_sequence(), tmp_path, "c", "state7_notes")["action"]
+    assert stop(True, True)["operation"] == "questions.judge_checks"
+    assert "operation" not in stop(True, False)

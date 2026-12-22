@@ -78,9 +78,12 @@ def _advance(workspace: Workspace, argv, factory):
     parser = argparse.ArgumentParser(prog="authoring.py local PROJECT advance", description=authoring_advance.__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--engine", choices=authoring_advance.ENGINES, default="auto")
+    parser.add_argument("--rounds", action="store_true", help="also do the steps a model answers")
+    parser.add_argument("--provider", choices=authoring_advance.PROVIDERS, default="codex", help="with --rounds")
     args = parser.parse_args(argv)
     return authoring_advance.advance(
         workspace.case, engine=args.engine,
+        provider=authoring_advance.model_provider(args.provider) if args.rounds else None,
         following=lambda: design_authoring_next.next_step(workspace.case, display_path=str(workspace.case)),
         factory_root=Path(factory["root"]) if factory["status"] == "bound" else None)
 

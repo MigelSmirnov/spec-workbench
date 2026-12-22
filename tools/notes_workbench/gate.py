@@ -327,6 +327,8 @@ def _data_lint(project: Path) -> list[dict[str, Any]]:
         finding = _finding("block", f"data_lint_{item['rule']}_{item['code']}", item["message"],
                            line=item.get("line"), scope=item.get("scope"))
         finding["path"] = item.get("path")
+        if "judgement" in item:  # a suspicion of the lint: "missing", or what its judge answered
+            finding["judgement"] = item["judgement"]
         if item.get("edit"):
             finding["hint"] = item["edit"]
         out.append(finding)

@@ -18,6 +18,7 @@ python tools/authoring.py next <project> --json
 
 After an edit on the canonical local branch, run `python tools/authoring.py local <project> advance`: it does the
 steps a tool may do (projection, propagation of notes) and returns the next step that needs you. It commits nothing.
+`--rounds` also asks the question rounds and judges, which spend the model's quota: use it when the owner agreed to that.
 
 For actual author edits on the canonical local branch, use `python tools/authoring.py local <project> next`; its `rooms` field opens the registered forms in that same working copy. See [local authoring rooms](tools/AUTHORING_ROOMS.md).
 
