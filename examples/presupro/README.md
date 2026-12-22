@@ -1,28 +1,22 @@
-# PresuPro — case in research
+# PresuPro («Сметчик»)
 
-PresuPro is the platform's estimate service: renovation estimates by zones and
-items, material prices, PDF/XLSX documents, invoicing in Holded. It runs on the
-home server (`cabinet-presupro`, `127.0.0.1:8017`) and is reached by the agent
-through Cabinet Kernel.
+The platform's estimate service: calculation, versions, price catalogues and
+actual purchases of a renovation estimate.
 
 ## Status
 
-**Research, before State 0** (opened 2026-12-01 by the owner). There is no
-design state yet. The Factory project `PresuPro_sandbox` has a standard v1
-specification that the Factory refuses (`factory_state`: `BLOCK
-unsupported_standard_version`), so the code and its platform manifest record
-are maintained by hand.
-
-Until State 0 is authored, this case holds:
+**State 0, a draft under the owner's review.** Start from
+[`HANDOFF_20261222.md`](HANDOFF_20261222.md), then ask
+`python tools/authoring.py next presupro`.
 
 | file | what |
 |---|---|
-| `00_requirements.md` | the requirements table (PP-R…) and the register of hand changes made to the Factory without a spec |
-| `SOURCE.md` | the evidence: Factory paths and earlier research on PresuPro |
+| `00_product.md` | State 0: the product boundary, draft of 2026-12-09 |
+| `sources/requirements_20261201.md` | the running service as of 2026-12-01: requirements PP-R01 – PP-R23, the operations Kernel can call, the register of hand changes |
+| `sources/evidence_20261201.md` | Factory paths, earlier research, decisions of other cases that bind PresuPro |
+| `../../experiments/presupro/PRODUCT_BRIEF.md` | the owner's requirements and decisions of 2026-12-08 and 2026-12-09 |
 
-The requirements are owner input, as `sources/registry_vnext_requirements_20261027.md`
-was for Registry: State 0 records each one as a decision, narrows or replaces
-it, and the hand changes in the register are then either adopted by the
-design or reverted. Method for the migration:
-`skills/spec-authoring/LEGACY_MIGRATION_EVIDENCE.md` (code and tests are probes,
-never sources of norm).
+The Factory project `PresuPro_sandbox` runs on a standard v1 specification that
+the Factory no longer accepts, so its code is maintained by hand. Every hand
+change goes into the register until the design adopts or reverts it. The old
+specification is not a source of requirements (owner's decision).

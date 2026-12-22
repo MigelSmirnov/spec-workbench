@@ -1,5 +1,11 @@
 # PresuPro — requirements table
 
+> **Read with the later decisions.** This table describes the running code as of
+> 2026-12-01. The owner's decisions of 2026-12-08 and 2026-12-09
+> (`experiments/presupro/PRODUCT_BRIEF.md`, `../00_product.md`) are later and
+> prevail where the two differ: PresuPro keeps no personal data, and the client's
+> PDF and Holded belong to the service «Документы».
+
 Owner input for State 0, opened 2026-12-01. Each row is a requirement the
 design must record as a decision (or narrow, or replace, saying so). Status
 says where the running code stands today:
@@ -103,6 +109,21 @@ Not callable by Kernel, and why:
 | PP-R22 | The description is proved by Kernel's own code, not by the gate's copy of its rules: every port set passes `bindings._validate_binding`, and every real answer of PresuPro on a temporary database passes `fit_port_value`. | hand change (`tools/test_presupro_ports_runtime.py`; files, `invoicing.convert` and the price-book details not called) |
 | PP-R23 | Describing an operation never changes a capability a binding may hold: the capability's text is in its digest; prose goes to ports or the instance. | hand change (`543793b6`, after the pin was refused for `71cec27e` and `90db9f10`) |
 
+### Added after this table was generated
+
+Read from `platform/manifest/presupro.json` at Factory `4490ab43` (2026-12-22):
+31 operations have ports, the 27 above and these four.
+
+| operation (capability) | since | what |
+|---|---|---|
+| `estimate.list.agent`, `estimate.detail.agent` | `af763f50` | estimates under an alias, without the client |
+| `estimate.update.agent` | `6df73538` | the zones of an estimate changed under its alias |
+| `materials.categories.kernel` | `8125fd74` | the material categories |
+
+`estimate.agent_aliases.owner` (`a8a9ba7c`) pairs real ids with aliases for the
+owner's screen and has no ports on purpose. Since `af763f50` the ids of
+estimates in every port are `personal_data`, not `open` as the table shows.
+
 ## Questions for the owner
 
 - **Q1** (PP-R13). For an estimate linked to a project, should `client_name`
@@ -139,3 +160,15 @@ by the design states.
 | 2026-12-01 | `543793b6` | `agent/presupro-manifest-ports` | PP-R04, PP-R23 | bound capabilities restored byte-identical so the kernel can move its pin |
 | 2026-12-01 | `8bc4675c` | `agent/presupro-manifest-ports` | PP-R17 | length bounds dropped from ports; the gate refuses them |
 | 2026-12-01 | `7b92eb2f` | `agent/presupro-manifest-ports` | PP-R02, PP-R03, PP-R12, PP-R15, PP-R18 – PP-R22 | every operation described and callable: object twins, single-route projections, store search in the backend, gate rules, run-time proof |
+| 2026-12-06 | `af763f50` | `main` | none yet | an estimate is read by the agent under an alias (HMAC of its id), never with the client; estimate ids become `personal_data` |
+| 2026-12-06 | `a8a9ba7c` | `main` | none yet | the owner copies an estimate's agent alias from the list |
+| 2026-12-06 | `eb1c4e07` | `main` | none yet | the alias button always answers; frontend files are revalidated (`Cache-Control: no-cache`) |
+| 2026-12-06 | `081b60fe` | `main` | none yet | the page never edits mock data silently: a banner and the save indicator say when changes do not reach the server |
+| 2026-12-06 | `6df73538` | `main` | none yet | the agent replaces an estimate's zones under its alias, with the expected revision and an idempotency key; one stored answer per key |
+| 2026-12-18 | `8125fd74` | `main` | none yet | material categories are listed for the kernel; an empty category is no filter |
+| 2026-12-19 | `898483b1` | `main` | none yet | estimates created from 2026-12-21 UTC: exact decimals, each line amount rounded half up, IVA rounded once per rate; earlier estimates keep the old arithmetic (brief, section 5) |
+| 2026-12-19 | `e8c21ea6` | `main` | none yet | waste and margin of a line reach the Holded document in its unit price; how Holded rounds a price of more than two decimals is not verified |
+| 2026-12-20 | `4eea435f` | `main` | none yet | the client's PDF shows no margin, its line prices include waste and margin, a discount is a row of the totals; the XLSX stays internal and has a margin column |
+
+The rows from 2026-12-06 on were added on 2026-12-22 from the Factory history of
+`projects/PresuPro_sandbox`; no PP-R row was written for them.
