@@ -30,10 +30,9 @@ A step whose command failed answers `repair_tool_run`. The order matters: the
 notes gate skips its data lint while the sources do not project. The graph names
 the action and performs none.
 
-`notes_propagated` compares with `80_notes.md` at `HEAD`. A change committed
-without its propagation has no such base and blocks with
-`canonical_note_not_closed`: propagate with `--base-ref` naming the last synced
-commit.
+`notes_propagated` compares with `80_notes.md` at the last commit that changed
+the assembled notes, so it sees an edit, or a removed note, that was committed
+without its propagation. Close it with `--propagate --base-ref last-sync`.
 
 ## Read operations as data
 
