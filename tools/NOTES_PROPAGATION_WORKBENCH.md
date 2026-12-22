@@ -21,19 +21,19 @@ python tools/design_notes.py examples/<case> \
   --propagate --base-ref HEAD
 ```
 
-When the State 7 source change is already committed and its parent is the
-pre-edit state:
+When the State 7 source change is already committed:
 
 ```bash
 python tools/design_notes.py examples/<case> \
-  --propagate --base-ref HEAD^ --check
+  --propagate --base-ref last-sync --check
 
 python tools/design_notes.py examples/<case> \
-  --propagate --base-ref HEAD^
+  --propagate --base-ref last-sync
 ```
 
-A different explicit Git revision may be supplied when the pre-edit source is
-not `HEAD` or `HEAD^`.
+`last-sync` is the last commit that changed the assembled notes. Against `HEAD` a
+committed removal is reported as `in_sync` while the note stays in
+`global_spec.json`. Any other Git revision may be named instead.
 
 Propagating twice before a commit is safe. The second run finds the notes the first one wrote
 and that are no longer in `80_notes.md` (a rewritten or removed note) and blocks on them with

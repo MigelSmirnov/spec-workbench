@@ -181,6 +181,8 @@ def test_removed_canonical_note_is_deleted_by_exact_identity(tmp_path):
 
 import subprocess
 
+import pytest
+
 SIBLING = "show: [FIELD_PROJECTION] MUST show an attempt with every field copied."
 V1 = "show: [FIELD_PROJECTION] MUST show every other record with every field copied."
 V2 = "show: [FIELD_PROJECTION] MUST show each other record as its own handler shows it."
@@ -264,6 +266,52 @@ def test_assembled_note_of_another_scope_added_since_base_is_left_alone(tmp_path
 
     assert report["status"] == "in_sync"
     assert report["findings"] == []
+
+
+def _commit(tmp_path, message):
+    _git(tmp_path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-am", message)
+
+
+def _touch_spec(case, value):
+    """A projection commit: global_spec.json changes, its notes do not."""
+    spec = json.loads((case / "global_spec.json").read_text(encoding="utf-8"))
+    spec["projected"] = value
+    (case / "global_spec.json").write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+
+
+def test_a_committed_removal_is_seen_from_the_last_sync_and_not_from_head(tmp_path):
+    case = _committed_case(tmp_path)
+    (case / "80_notes.md").write_text(SIBLING + "\n" + V1 + "\n", encoding="utf-8")
+    propagation.propagate(case)
+    _commit(tmp_path, "both notes")
+    (case / "80_notes.md").write_text(SIBLING + "\n", encoding="utf-8")
+    _commit(tmp_path, "one note removed")
+    _touch_spec(case, 1)
+    _commit(tmp_path, "a projection")
+
+    assert propagation.propagate(case, write=False)["status"] == "in_sync"  # HEAD already holds the removal
+    assert propagation.propagate(case, base_ref="last-sync", write=False)["status"] == "drift"
+    assert propagation.propagate(case, base_ref="last-sync")["status"] == "applied"
+    assert _assembled_notes(case) == [SIBLING]
+    _commit(tmp_path, "propagated")
+    assert propagation.propagate(case, base_ref="last-sync", write=False)["status"] == "in_sync"
+
+
+def test_a_committed_rewrite_is_paired_from_the_last_sync(tmp_path):
+    case = _committed_case(tmp_path)
+    (case / "80_notes.md").write_text(V2 + "\n", encoding="utf-8")
+    _commit(tmp_path, "rewritten")
+
+    assert propagation.propagate(case, write=False)["status"] == "blocked"
+    report = propagation.propagate(case, base_ref="last-sync")
+    assert report["status"] == "applied" and len(report["base_ref"]) == 40
+    assert _assembled_notes(case) == [V2]
+
+
+def test_a_case_that_was_never_committed_has_no_last_sync(tmp_path):
+    _git(tmp_path, "init", "-q")
+    with pytest.raises(propagation.NotesPropagationError, match="no last sync|no commit|git log"):
+        propagation.propagate(_project(tmp_path, source=SIBLING + "\n", notes=[SIBLING]), base_ref="last-sync")
 
 
 def _gate_ready(monkeypatch, ready: bool):

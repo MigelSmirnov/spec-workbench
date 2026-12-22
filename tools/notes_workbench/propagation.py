@@ -25,6 +25,7 @@ from notes_workbench.note_parser import NOTE_RE
 SCHEMA_VERSION = "spec_workbench_notes_propagation.v1"
 DEFAULT_SOURCE = "80_notes.md"
 DEFAULT_ASSEMBLED = "global_spec.json"
+LAST_SYNC = "last-sync"
 
 
 class NotesPropagationError(ValueError):
@@ -87,6 +88,29 @@ def _repo_root(project: Path) -> Path:
         message = result.stderr.strip() or "not inside a Git worktree"
         raise NotesPropagationError(f"cannot resolve Git repository root: {message}")
     return Path(result.stdout.strip()).resolve()
+
+
+def last_sync(project: Path) -> str:
+    """The last commit that changed the assembled notes: the base every later note edit is compared with.
+
+    ``HEAD`` cannot serve once an edit of 80_notes.md is committed: an added note then has no
+    base and a removed one is not seen at all. A commit that touched global_spec.json but left
+    its notes as they were, such as a projection, synced nothing.
+    """
+    root = _repo_root(project)
+    relative = (project / DEFAULT_ASSEMBLED).resolve().relative_to(root).as_posix()
+    result = subprocess.run(["git", "-C", str(root), "log", "--format=%H", "--", relative],
+                            check=False, capture_output=True, text=True)
+    commits = result.stdout.split()
+    if result.returncode != 0 or not commits:
+        raise NotesPropagationError(f"no commit holds {relative}: there is no last sync to compare with")
+    notes = _read_base_assembled_notes(project, commits[0])
+    for newer, older in zip(commits, commits[1:]):
+        before = _read_base_assembled_notes(project, older)
+        if before != notes:
+            return newer
+        notes = before
+    return commits[-1]
 
 
 def _read_base_source(project: Path, base_ref: str) -> str:
@@ -201,6 +225,8 @@ def _prepare(
     prune_stale: bool = False,
     replace_all: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
+    if base_ref == LAST_SYNC and base_text is None and not replace_all:
+        base_ref = last_sync(project)
     source_path = project / DEFAULT_SOURCE
     try:
         current_text = source_path.read_text(encoding="utf-8")

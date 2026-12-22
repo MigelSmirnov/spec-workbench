@@ -54,7 +54,8 @@ def _notes_direct(case: Path, name: str, *, factory_root: Path | None, snapshot:
     from spec_projection_workbench import verify
 
     call = {"projection_verify": verify, "notes_gate": gate.coverage,
-            "notes_propagated": lambda project: propagation.propagate(project, write=False)}[name]
+            "notes_propagated": lambda project: propagation.propagate(
+                project, base_ref=propagation.LAST_SYNC, write=False)}[name]
     try:
         report = call(case)
     except (ValueError, OSError):  # what the commands answer with exit 2 and no report
