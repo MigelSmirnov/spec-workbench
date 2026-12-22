@@ -198,6 +198,10 @@ def _transition_stop(sequence: dict[str, Any], project: Path, project_text: str,
     payload["action"] = {"tool": "tools/transition.py", "args": [project_text, "--phase", phase, "--json"],
                          "command": _command("tools/transition.py", project_text, ["--phase", phase, "--json"])}
     payload["transition_results"] = report["results"]
+    open_findings = [item for r in stopped for item in r.get("findings") or [] if item.get("severity") == "error"]
+    if open_findings and all(item.get("judgeable") for item in open_findings):
+        payload["action"] = _named_action("questions.judge_checks", "tools/design_questions.py",
+                                          ["judge-checks", project_text])
     return payload
 
 
@@ -453,6 +457,29 @@ NOTES_SYNC = {
 }
 # what a tool may do by itself: deterministic, repeatable, and refused by the tool when it is not safe
 PERFORMABLE = frozenset({"projection.apply", "notes.propagate"})
+# what a model answers; asked only when the author says so (authoring.py local PROJECT advance --rounds)
+MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge"})
+
+
+def _named_action(operation: str, tool: str, args: list[str]) -> dict[str, Any]:
+    return {"tool": tool, "args": args, "operation": operation, "command": shlex.join(["python", tool, *args])}
+
+
+def _notes_judgement(findings: list[dict[str, Any]], project_text: str) -> tuple[dict[str, Any], str] | None:
+    """When only the lint's suspicions block the notes, whose step it is: the judge's, or the owner's.
+
+    A finding that is certain, or judged to be data, is the author's: the text will change, so nothing is
+    judged before it has.
+    """
+    judged = [item.get("judgement") for item in findings if item["severity"] == "block"]
+    awaits = [isinstance(j, dict) and j.get("verdict") == "not_data" and not j.get("confirmed_at") for j in judged]
+    if not judged or not all(j == "missing" or waits for j, waits in zip(judged, awaits)):
+        return None
+    if "missing" in judged:
+        return (_named_action("notes.judge", "tools/design_notes_judge.py", ["judge", project_text]),
+                f"Only suspicions of the notes lint block the notes; {judged.count('missing')} are not judged yet.")
+    return (_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]),
+            f"The judge found {len(judged)} suspicion(s) of the notes lint to be no data; the owner confirms them.")
 
 
 def _notes_sync_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
@@ -476,8 +503,7 @@ def _notes_sync_step(sequence: dict[str, Any], project: Path, project_text: str)
     result = _result(sequence=sequence, project=project, project_text=project_text,
                      phase="state7_notes", blocked=True, reason=reason + ".",
                      summary={"state": 7, "step": decision["step"], "codes": decision["codes"]})
-    result["action"] = {"tool": tool, "args": [project_text, *args], "operation": decision["action"],
-                        "command": shlex.join(["python", tool, project_text, *args])}
+    result["action"] = _named_action(decision["action"], tool, [project_text, *args])
     result["question_round"] = None  # not before the specification holds the design
     return result
 
@@ -542,6 +568,8 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             question_round=shlex.join(command),
         )
         result["action"] = {"tool": command[1], "args": command[2:], "command": shlex.join(command)}
+        if status.get("open_units") and (status.get("needs_round") or "needs_round" not in status):
+            result["action"]["operation"] = "questions.ask"
         return result
     return None
 
@@ -996,6 +1024,14 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
     notes = notes_gate.coverage(project)
     if not notes["summary"]["handoff_ready"]:
         only_missing = notes["findings"] and all(item["code"] == "missing_notes_file" for item in notes["findings"])
+        judgement = _notes_judgement(notes["findings"], project_text)
+        if judgement is not None:
+            return _result(
+                sequence=sequence, project=project, project_text=project_text,
+                phase="state7_notes", blocked=True, reason=judgement[1],
+                summary=notes["summary"], findings=notes["findings"],
+                router_allowed=True, persistence_allowed=True, action=judgement[0],
+            )
         return _result(
             sequence=sequence, project=project, project_text=project_text,
             phase="state7_notes",

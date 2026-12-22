@@ -21,9 +21,25 @@ All options for the local workspace (`--worktree`, `--from`) go before the proje
 python tools/authoring.py local --worktree /path/to/registry-worktree --factory-root /path/to/factory registry advance
 ```
 
-`advance` asks `next`, does the step if a tool may do it, and asks again. It does two steps, both deterministic: project the closed design into `global_spec.json`, and propagate the changed notes. At any other step it stops and returns that step as `authoring`: a gate to satisfy, a question round to ask, a disposition, an export. It writes only `global_spec.json`, commits nothing, asks no model and exports nothing. The `advance` field lists what was done.
+`advance` asks `next`, does the step if a tool may do it, and asks again. It does two steps, both deterministic: project the closed design into `global_spec.json`, and propagate the changed notes. At any other step it stops and returns that step as `authoring`: a gate to satisfy, a question round to ask, a disposition, an export. Without `--rounds` it writes only `global_spec.json`, commits nothing, asks no model and exports nothing. The `advance` field lists what was done.
 
 Before each step the notes graph of [Execution Kernel](KERNEL_SHADOW_WORKBENCH.md) must name the same action; if it does not, nothing is written. Without a kernel checkout the direct rule decides alone and `performed` says `engine: direct` with the reason. `--engine kernel` requires the kernel, `--engine direct` skips it.
+
+### Rounds and judges
+
+```bash
+python tools/authoring.py local --worktree /path/to/registry-worktree --factory-root /path/to/factory registry advance --rounds
+```
+
+`--rounds` also does the steps a model answers, through the Codex CLI login (`--provider openai` for the API). They take minutes and spend the model's quota:
+
+| `next` names | What is asked |
+|---|---|
+| `questions.ask` | A question round over the units that need one |
+| `questions.judge_checks` | Whether a bound check asserts its decision |
+| `notes.judge` | The suspicions of the notes lint, when nothing certain blocks the notes |
+
+Each is asked at most once for a state in one run. It never disposes of a topic, fixes a contradiction or confirms a judgement (`notes.confirm` is the owner's): there it stops, and `stopped` says why. The rounds and judgements are written into the case, uncommitted.
 
 Exit code: 0 the returned step is not blocked, 1 it is, 2 a step could not be done. An operation that is named again after it was done stops the command.
 
