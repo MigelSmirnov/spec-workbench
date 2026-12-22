@@ -16,6 +16,9 @@ python tools/authoring.py next <project> --json
 - `findings` — deterministic blockers to resolve;
 - `read` — the methodology documents that apply to this phase.
 
+After an edit on the canonical local branch, run `python tools/authoring.py local <project> advance`: it does the
+steps a tool may do (projection, propagation of notes) and returns the next step that needs you. It commits nothing.
+
 For actual author edits on the canonical local branch, use `python tools/authoring.py local <project> next`; its `rooms` field opens the registered forms in that same working copy. See [local authoring rooms](tools/AUTHORING_ROOMS.md).
 
 Read `AGENTS.md` and the documents in `read`. Nothing else is required before

@@ -15,6 +15,18 @@ If the current checkout already contains the tools and is the project's canonica
 
 All options for the local workspace (`--worktree`, `--from`) go before the project name. Room-specific options follow the operation. To discover commands, use `rooms` (also exposed as a command in `local ... next`), then `data` or `state2` without an operation.
 
+## After an edit: advance
+
+```bash
+python tools/authoring.py local --worktree /path/to/registry-worktree --factory-root /path/to/factory registry advance
+```
+
+`advance` asks `next`, does the step if a tool may do it, and asks again. It does two steps, both deterministic: project the closed design into `global_spec.json`, and propagate the changed notes. At any other step it stops and returns that step as `authoring`: a gate to satisfy, a question round to ask, a disposition, an export. It writes only `global_spec.json`, commits nothing, asks no model and exports nothing. The `advance` field lists what was done.
+
+Before each step the notes graph of [Execution Kernel](KERNEL_SHADOW_WORKBENCH.md) must name the same action; if it does not, nothing is written. Without a kernel checkout the direct rule decides alone and `performed` says `engine: direct` with the reason. `--engine kernel` requires the kernel, `--engine direct` skips it.
+
+Exit code: 0 the returned step is not blocked, 1 it is, 2 a step could not be done. An operation that is named again after it was done stops the command.
+
 ## Data room
 
 ```bash
