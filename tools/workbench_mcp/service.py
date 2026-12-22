@@ -18,7 +18,9 @@ on someone's working checkout. Pure case-level functions take a materialized
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +42,42 @@ ASSEMBLED_SPEC_FILE = "global_spec.json"
 MAX_MENTIONED_ITEMS = 12
 MAX_SECTION_LINES = 40
 MAX_NOTES = 20
+
+
+FACTORY_ROOT_ENV = "SPEC_WORKBENCH_FACTORY_ROOT"
+
+
+def _git_out(path: Path, *args: str) -> str | None:
+    proc = subprocess.run(["git", "-C", str(path), *args], text=True, capture_output=True)
+    return proc.stdout.strip() if proc.returncode == 0 else None
+
+
+def adopt_session_factory_root(environ: dict[str, str] | None = None, cwd: Path | None = None) -> str:
+    """Point the workbench's Factory lookups at the checkout the session works in.
+
+    Every tool that reads the Factory (decision witnesses, emitter catalog,
+    imports, address resolution) honours SPEC_WORKBENCH_FACTORY_ROOT, else a
+    sibling `code_factory`. The gateway answers on temporary worktrees, where no
+    sibling exists, so the variable used to be pinned in the MCP registration —
+    and a pin set for one task outlived it: on 2026-12-08 it still named the
+    Registry worktree, and workbench_state reported 19 witness checks as
+    undefined that the kernel's line in `code_factory` defines.
+
+    Claude Code starts a stdio server in the session's working directory. When
+    the variable is unset and that directory lies in a Factory checkout (a git
+    top level holding factory_control/), the variable is set to it for this
+    process and every tool it runs. An explicit variable still wins; a session
+    outside the Factory keeps the tools' own sibling discovery. Returns the
+    source: "env", "session_cwd" or "sibling".
+    """
+    env = os.environ if environ is None else environ
+    if env.get(FACTORY_ROOT_ENV):
+        return "env"
+    top = _git_out(cwd or Path.cwd(), "rev-parse", "--show-toplevel")
+    if top and (Path(top) / "factory_control").is_dir():
+        env[FACTORY_ROOT_ENV] = str(Path(top).resolve())
+        return "session_cwd"
+    return "sibling"
 
 
 def _load_json(path: Path) -> dict[str, Any] | None:
@@ -419,9 +457,10 @@ def check_note_draft(case_root: Path, note: str, factory_root: Path | None = Non
     """One draft note ``<scope>: [CLASS] text`` through what will judge it:
     the State 7 gate's own checks of one note (``gate.note_findings``; from
     standard_version 3 its address and class checks by the Factory's
-    resolver), then lint L2–L5 against the case's other notes. The lint is
-    the writing environment's acceptance, not yet a gate."""
-    from notes_authoring import binding
+    resolver), then lint L2–L5 against the case's other notes, each suspect
+    settled by the case's judgements (notes_authoring.judge) — the same
+    findings the State 7 gate and admission FA025 block on."""
+    from notes_authoring import binding, judge
     from notes_authoring.lint import lint
     from notes_workbench import factory_addresses, gate
 
@@ -438,7 +477,7 @@ def check_note_draft(case_root: Path, note: str, factory_root: Path | None = Non
         item.setdefault("rule", "gate")
         item["path"] = DRAFT_PATH
     spec = _surface(case_root)
-    report = lint(language.authored_notes(case_root) + [draft], spec)
+    report = judge.apply(lint(language.authored_notes(case_root) + [draft], spec), judge.load(case_root))
     findings += [f for f in report["findings"] if f["path"] == DRAFT_PATH]
     owners = binding.owners(spec)
     module = owners.get(draft["scope"]) or owners.get(draft["scope"].split(".", 1)[0])

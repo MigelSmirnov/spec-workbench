@@ -80,6 +80,30 @@ python -m pytest -q tests/test_record_tuple_authoring.py tests/test_design_enum_
 
 The W4 regression suite also uses pinned Registry table extracts with actual enum declarations and the M35 source excerpt: replay the missing confirm_action row (same rows as the author's fix, not the same ordering), recreate the 69-row table exactly in its original order, and refuse the review's not_a_codec example without writing. These are reduced fixtures, not a new Route B or full case validation.
 
+## Scalar constants: set, rename, remove
+
+The scalar constants of the data provider (`string`, `positive_integer`, `boolean`, `string_tuple`, `string_mapping`, SPEC_STANDARD 6.10) are data of the same closure as the tables. Until 2026-12-03 the room knew only tables, so on 2026-12-02 (client-portal, Registry v2) four path constants were renamed into operation names and four literals of the notes became constants by hand. `list` now lists them under `constants`, `open SYMBOL` gives a constant's card (value, every place that names it, its forms), and three forms edit them (`tools/constant_authoring.py`):
+
+```bash
+python tools/design_data_room.py examples/<case> set_constant REGISTRY_TIMEOUT_SECONDS > /tmp/form.json   # new or changed value
+python tools/design_data_room.py examples/<case> rename_constant REGISTRY_PROJECTS_PATH > /tmp/form.json  # fill new_symbol; value may change too
+python tools/design_data_room.py examples/<case> remove_constant REGISTRY_ACTIVE_SEGMENT > /tmp/form.json
+python tools/design_data_room.py examples/<case> preview /tmp/form.json
+python tools/design_data_room.py examples/<case> apply /tmp/form.json --preview-digest <approval_digest>
+```
+
+The author fills `value_type` and `value` (set, rename), `new_symbol` (rename), `source_refs` (the decision that owns the value: `decision:A30`) and a `basis`, recorded once as a rationale paragraph. Values are checked against 6.10; a `record_tuple` is refused (tables keep `create`/`add_rows`); rename never overwrites, remove never empties the provider. Constants stay in alphabetical order.
+
+**The form writes only `70_data_provider_closure.json`.** Every other place is listed in the preview as `follow_up` and edited by the author (owner 2026-12-03: a typo in a new name must stay in one file, where the preview shows it, and not be copied into the notes, the modules and the imports):
+
+- `export`: a new constant is not yet among what `data_provider` owns in `30_modules.md`;
+- `literal`: a note writes the new value as a literal (`"Authorization"`, `404`): name the constant there and add the consumer's `reads` row;
+- `same_value`: another constant already holds the value: one home (15.4), unless the match is chance;
+- `reader` / `mention`: every Markdown line (question rounds excepted: they are history), every `uses`/`pending` row of `65_imports.json` and every rationale paragraph that names the changed, renamed or removed constant;
+- `then`: propagate notes, reproject, run the rounds `authoring next` names. The Factory verification files that name the constant are reported by the export (`verification_impact`).
+
+The room is the `edit_tool` of the `pre_contract_structured_data_closure` phase, so `authoring next` names it; a notes lint L3 finding of a number or a quoted value carries the `set_constant` command (`edit`).
+
 ## Next work
 
 Complete W0/W2 cross-project evidence survey and methodology decision on composition/consumer bindings, including the repeated AuditErasureInputs → OwnerValues conversion defect. Independent authorization and findings-based repair stay behind P0/W5. Do not add a second writer, a new gate or infer a product decision from a finding.

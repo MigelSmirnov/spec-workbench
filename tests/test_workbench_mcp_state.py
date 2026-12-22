@@ -21,3 +21,9 @@ def test_workbench_state_asks_for_the_diagnosis(monkeypatch: pytest.MonkeyPatch)
     answer = server.workbench_state("portal-deliverer")
     assert asked == [("portal-deliverer", True)]
     assert answer["authoring"]["diagnosis"] == {"outcome": "open"}
+
+
+def test_workbench_state_names_the_gateway_commit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(authoring_pipeline, "project_next", lambda *a, **k: {"authoring": {}})
+    answer = server.workbench_state("portal-deliverer")
+    assert answer["gateway_commit"]

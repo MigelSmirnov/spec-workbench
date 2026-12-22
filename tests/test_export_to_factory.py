@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -624,3 +625,69 @@ def test_lineage_refuses_a_removal_without_cleanup_evidence(tmp_path):
             admission_path=tmp_path / 'admission.json', validation_path=tmp_path / 'validation.json',
             handoff_path=tmp_path / 'handoff.json', change_scope={'removed_modules': ['retired']},
         )
+
+
+def test_export_check_lists_verification_files_naming_what_it_changes(tmp_path, monkeypatch, capsys):
+    factory, project, source = _replacement(tmp_path, monkeypatch)
+    previous = json.loads((project / 'specs/base/global_spec.json').read_text())
+    previous['contracts']['old'] = '() -> None'
+    _write_json(project / 'specs/base/global_spec.json', previous)
+    _write(factory / 'verification/configs/demo.yaml', 'commands:\n  - verification/demo_check.py\n')
+    _write(factory / 'verification/demo_check.py', 'import demo_support\n')
+    _write(factory / 'verification/demo_support.py', 'from app import old\nold()\n')
+    _write(factory / 'verification/unrelated_check.py', 'old = 1\n')
+    monkeypatch.setattr(sys, 'argv', [*sys.argv, '--check'])
+    assert export_to_factory.main() == 0
+    captured = capsys.readouterr()
+    impact = json.loads(captured.out)['verification_impact']
+    assert impact['changed']['names'] == {'old': 'removed function'}
+    # the config's check and the support module it imports; a file the config never reaches is not read
+    assert impact['files'] == [{'path': 'verification/demo_support.py', 'names': ['old']}]
+    assert 'verification/demo_support.py: old' in captured.err
+
+
+def _git(root: Path, *args: str) -> str:
+    return subprocess.run(['git', '-C', str(root), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _factory_under_git(tmp_path: Path, factory: Path) -> None:
+    """The fake factory as a clone of an origin, with a dirty main working tree.
+
+    Its structure root is ".", as in the real Factory: a worktree is another root."""
+    structure_path = factory / 'project_index/structure.json'
+    _write_json(structure_path, {**json.loads(structure_path.read_text()), 'root': '.'})
+    origin = tmp_path / 'origin.git'
+    subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', str(origin)], check=True)
+    for args in (['init', '-q', '-b', 'main'], ['config', 'user.email', 't@example.invalid'],
+                 ['config', 'user.name', 't'], ['add', '-A'], ['commit', '-q', '-m', 'factory'],
+                 ['remote', 'add', 'origin', str(origin)], ['push', '-q', 'origin', 'main']):
+        _git(factory, *args)
+    _write(factory / 'leftover_of_a_failed_deploy.py', 'dirty')
+
+
+def test_fresh_worktree_check_leaves_nothing_behind(tmp_path, monkeypatch, capsys):
+    factory, project, source = _replacement(tmp_path, monkeypatch)
+    _factory_under_git(tmp_path, factory)
+    monkeypatch.setattr(sys, 'argv', [*sys.argv, '--check', '--fresh-worktree'])
+    assert export_to_factory.main() == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)['ready'] is True
+    assert 'removed the fresh Factory worktree' in captured.err
+    assert not (tmp_path / 'code_factory_worktrees').exists()
+    assert _git(factory, 'branch', '--list', 'agent/demo-export-*') == ''
+
+
+def test_fresh_worktree_export_lands_in_the_worktree_not_the_dirty_checkout(tmp_path, monkeypatch, capsys):
+    factory, project, source = _replacement(tmp_path, monkeypatch)
+    _factory_under_git(tmp_path, factory)
+    before = (project / 'specs/base/global_spec.json').read_bytes()
+    monkeypatch.setattr(sys, 'argv', [*sys.argv, '--fresh-worktree'])
+    assert export_to_factory.main() == 0
+    out = capsys.readouterr().out
+    trees = list((tmp_path / 'code_factory_worktrees').iterdir())
+    assert len(trees) == 1 and trees[0].name.startswith('demo-export-')
+    exported = trees[0] / 'projects/demo'
+    assert json.loads((exported / 'specs/base/global_spec.json').read_text()) == json.loads(source.read_text())
+    assert (exported / 'specs/accepted/spec_workbench_handoff.json').is_file()
+    assert (project / 'specs/base/global_spec.json').read_bytes() == before   # the main checkout is untouched
+    assert f'git -C {trees[0]} push -u origin agent/demo-export-' in out

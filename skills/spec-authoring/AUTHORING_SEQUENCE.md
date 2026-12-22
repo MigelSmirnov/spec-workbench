@@ -83,8 +83,10 @@ The behaviour checks closure (`tools/design_behavior_checks.py`) decides,
 for every function the Factory can call from its contract alone, what the
 Factory's required properties and determinism gate checks: `determinism` true
 or false in `60_data_closure.json` (SPEC_STANDARD §14), or an exclusion in
-`72_behavior_checks.json` with a closed reason naming the state its answer
-depends on. It runs after State 7 because a function's notes say what it
+`72_behavior_checks.json` with a closed reason: the state its answer depends
+on, inputs the Factory cannot build, or a result that compares by identity
+(an exception, a framework response or application object), which the
+Factory's double run cannot compare. It runs after State 7 because a function's notes say what it
 reads. Stage 8 assembly (`behavior`) and Stage 9 admission (`FA024`) recompute
 it. It exists because Registry reached OTK with that gate checking nothing
 (OTK 20261128_223258): the standard allows an empty section, and no link of

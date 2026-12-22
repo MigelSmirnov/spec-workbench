@@ -162,9 +162,34 @@ def _projection_impact(case, before, after, symbol):
             "removed_findings": removed, "baseline_comparable": comparable}
 
 
-def _plan(case, form):
-    # Import lazily: the CLI is also the read-only data-room entry.
+def resolve_source_refs(case, doc, refs, attestations):
+    """Resolve the author's source_refs against the case; shared by the data-room forms."""
     from design_data_room import _source_catalog, _resolve_ref
+    catalog = _source_catalog(case)
+    resolution = [_resolve_ref(ref, catalog) for ref in refs]
+    if not isinstance(attestations, dict) or set(attestations) - set(refs):
+        raise ValueError("source_attestations must name only selected source_refs")
+    # Existing owner/carried references are legitimate historical evidence
+    # even when the current address resolver cannot interpret their syntax.
+    # Only the human author can attest them; dangling/ambiguous refs still fail.
+    existing_refs = doc.get("source_refs", [])
+    for item in resolution:
+        ref = item["reference"]
+        if item["status"] == "resolved":
+            if ref in attestations:
+                raise ValueError("source attestation is only for unsupported existing refs")
+            continue
+        reason = attestations.get(ref)
+        if (item["status"] != "unsupported" or ref not in existing_refs
+                or not isinstance(reason, str) or not reason.strip()):
+            raise ValueError("source_refs must resolve uniquely or have an explicit attestation of an existing unsupported ref: "
+                             + json.dumps(item, ensure_ascii=False))
+        item["author_attestation"] = reason.strip()
+        item["evidence_status"] = "author_attested_not_machine_resolved"
+    return resolution
+
+
+def _plan(case, form):
     case = case.resolve()
     if form.get("schema_version") != SCHEMA or form.get("working_copy") != str(case):
         raise ValueError("form schema or working copy does not match")
@@ -234,28 +259,7 @@ def _plan(case, form):
     if (not isinstance(refs, list) or not refs or not all(isinstance(r, str) and r for r in refs)
             or len(set(refs)) != len(refs) or not isinstance(basis, str) or not basis.strip()):
         raise ValueError("provide exact source_refs and an author-approved basis for the rows")
-    catalog = _source_catalog(case)
-    resolution = [_resolve_ref(ref, catalog) for ref in refs]
-    attestations = form.get("source_attestations", {})
-    if not isinstance(attestations, dict) or set(attestations) - set(refs):
-        raise ValueError("source_attestations must name only selected source_refs")
-    # Existing owner/carried references are legitimate historical evidence
-    # even when the current address resolver cannot interpret their syntax.
-    # Only the human author can attest them; dangling/ambiguous refs still fail.
-    existing_refs = doc.get("source_refs", [])
-    for item in resolution:
-        ref = item["reference"]
-        if item["status"] == "resolved":
-            if ref in attestations:
-                raise ValueError("source attestation is only for unsupported existing refs")
-            continue
-        reason = attestations.get(ref)
-        if (item["status"] != "unsupported" or ref not in existing_refs
-                or not isinstance(reason, str) or not reason.strip()):
-            raise ValueError("source_refs must resolve uniquely or have an explicit attestation of an existing unsupported ref: "
-                             + json.dumps(item, ensure_ascii=False))
-        item["author_attestation"] = reason.strip()
-        item["evidence_status"] = "author_attested_not_machine_resolved"
+    resolution = resolve_source_refs(case, doc, refs, form.get("source_attestations", {}))
     updated = copy.deepcopy(doc)
     declare_record_tuple(updated["backend_ir"], models, symbol, row_model, key, combined, total)
     existing_refs = updated.get("source_refs", [])

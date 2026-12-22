@@ -81,10 +81,11 @@ def render_edit(text, before, after):
         if old == new:
             return []
         if not isinstance(old, dict) or not isinstance(new, dict) or old.keys() != new.keys():
-            # Append a new entry to an existing object without rewriting its siblings.
+            # Append a new entry to an existing object without rewriting its siblings,
+            # when the caller put the new keys last; another order re-renders the object.
             if isinstance(old, dict) and old and isinstance(new, dict) and old.keys() < new.keys() and all(
                 old[k] == new[k] for k in old
-            ):
+            ) and list(new)[: len(old)] == list(old):
                 cursor = space(pos + 1)
                 for item in old:
                     key_pos = cursor
