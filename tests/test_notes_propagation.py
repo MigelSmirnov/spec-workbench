@@ -308,6 +308,36 @@ def test_a_committed_rewrite_is_paired_from_the_last_sync(tmp_path):
     assert _assembled_notes(case) == [V2]
 
 
+def test_a_round_is_refused_while_a_removed_note_is_still_assembled(tmp_path, monkeypatch):
+    import spec_projection_workbench
+    from questions_workbench import service
+
+    monkeypatch.setattr(spec_projection_workbench, "verify", lambda case: {"ready": True, "in_sync": True})
+    case = _committed_case(tmp_path)
+    modular = "Other.method: [BEHAVIOR] MUST remain untouched."
+    (case / "80_notes.md").write_text(SIBLING + "\n" + V1 + "\n", encoding="utf-8")
+    propagation.propagate(case)
+    spec = json.loads((case / "global_spec.json").read_text(encoding="utf-8"))
+    spec["notes"].append(modular)
+    (case / "global_spec.json").write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
+    _commit(tmp_path, "synced")
+    assert service._spec_out_of_sync(case) is None
+
+    (case / "80_notes.md").write_text(SIBLING + "\n", encoding="utf-8")
+    assert "1 note(s) removed" in service._spec_out_of_sync(case)  # not committed yet
+    _commit(tmp_path, "one note removed")
+    assert "1 note(s) removed" in service._spec_out_of_sync(case)
+
+    propagation.propagate(case, base_ref="last-sync")
+    assert service._spec_out_of_sync(case) is None
+    assert modular in _assembled_notes(case)
+
+
+def test_without_an_earlier_source_nothing_counts_as_removed(tmp_path):
+    project = _project(tmp_path, source=SIBLING + "\n", notes=[SIBLING, V1])
+    assert propagation.removed_but_assembled(project) == []
+
+
 def test_a_case_that_was_never_committed_has_no_last_sync(tmp_path):
     _git(tmp_path, "init", "-q")
     with pytest.raises(propagation.NotesPropagationError, match="no last sync|no commit|git log"):

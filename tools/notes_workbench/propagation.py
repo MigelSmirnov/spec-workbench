@@ -163,6 +163,28 @@ def _read_base_assembled_notes(project: Path, base_ref: str) -> list[str] | None
     return notes
 
 
+def removed_but_assembled(project: Path) -> list[str]:
+    """Notes gone from 80_notes.md since the last sync that global_spec.json still holds.
+
+    Only a note the canonical source held at the sync counts: assembled notes of other sources
+    are not its to remove. A case with no commit of its own has no earlier source to compare with.
+    """
+    relative = f"./{DEFAULT_ASSEMBLED}"
+    known = subprocess.run(["git", "-C", str(project), "log", "-1", "--format=%H", "--", relative],
+                           check=False, capture_output=True, text=True)
+    if known.returncode != 0 or not known.stdout.strip():
+        return []
+    base = last_sync(project)
+    held = subprocess.run(["git", "-C", str(project), "cat-file", "-e", f"{base}:./{DEFAULT_SOURCE}"],
+                          check=False, capture_output=True)
+    if held.returncode != 0:  # the canonical source is younger than the last sync
+        return []
+    current = set(_canonical_notes((project / DEFAULT_SOURCE).read_text(encoding="utf-8")))
+    assembled = set(_load_spec(project)["notes"])
+    return [note for note in _canonical_notes(_read_base_source(project, base))
+            if note not in current and note in assembled]
+
+
 def _load_spec(project: Path) -> dict[str, Any]:
     path = project / DEFAULT_ASSEMBLED
     try:
