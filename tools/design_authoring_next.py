@@ -16,6 +16,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+import accepted_line
 import design_decision_witness
 from imports_workbench import service as imports_closure
 from imports_workbench.model import ImportsError
@@ -398,6 +399,10 @@ def next_step(project: Path, *, display_path: str | None = None, with_diagnosis:
         step = question or step
         if question is None and step["phase"] == "state8_assembly":
             step = _late_step(sequence, project, project_text, step)
+    accepted = accepted_line.compare(project)
+    if accepted is not None:
+        step["accepted_line"] = accepted
+        step["accepted_line_warning"] = accepted_line.line(accepted)
     if with_diagnosis:
         step["diagnosis"] = diagnosis(project, project_text)
     return step

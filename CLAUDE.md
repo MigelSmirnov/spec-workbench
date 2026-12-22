@@ -14,7 +14,9 @@ python tools/authoring.py next <project> --json
 - `phase` — the first not-ready authoring phase;
 - `action` — the gate tool and args the pipeline will run;
 - `findings` — deterministic blockers to resolve;
-- `read` — the methodology documents that apply to this phase.
+- `read` — the methodology documents that apply to this phase;
+- `accepted_line_warning` — set when the case is not on the specification its Factory project accepted. Stop and
+  settle that first: everything else in the answer describes an outdated case.
 
 After an edit on the canonical local branch, run `python tools/authoring.py local <project> advance`: it does the
 steps a tool may do (projection, propagation of notes) and returns the next step that needs you. It commits nothing.
