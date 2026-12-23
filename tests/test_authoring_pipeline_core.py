@@ -107,7 +107,7 @@ def test_product_frame_without_state1_remains_manual_state0(tmp_path: Path, monk
     )
     result = design_authoring_next.next_step(tmp_path)
     assert result["phase"] == "state0_product_frame"
-    assert result["summary"] == {"manual_review_required": True}
+    assert result["summary"]["manual_review_required"] is True and result["summary"]["rounds_closed"] is False
 
 
 def test_started_state1_without_models_routes_to_state1(tmp_path: Path, monkeypatch):
