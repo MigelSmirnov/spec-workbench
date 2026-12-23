@@ -96,6 +96,16 @@ Likewise, `70_record_construction_closure.json`, `70_persistence_closure.json`, 
 `70_router_context.json` are workbench artifact names, not statements that any
 of these closures are semantic State 7. State 7 remains Notes.
 
+### The form of States 0 to 5
+
+The tools read a state's items by their headings; a text without them is not
+seen by any gate or question round. `authoring.py next` shows the form of the
+phase, what is not decided in it (`Not here`), and the command of its round.
+`tools/state_forms_examples/stateN.md` holds the forms: one small product that
+passes every gate. The headings are written as they stand there, the text in
+any language. A document of a state that holds no item, or a heading meant as
+an item and not read as one, blocks the phase.
+
 ### State 0 — Product frame
 
 ```bash

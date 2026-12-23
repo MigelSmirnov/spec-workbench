@@ -32,6 +32,20 @@ def _print_next(payload: dict[str, object]) -> None:
     if action:
         print(f"Gate:    {action['tool']}")
         print("Args:    " + " ".join(action["args"]))
+    form = authoring.get("form")
+    if authoring.get("purpose"):
+        print(f"Purpose: {authoring['purpose']}")
+    findings = authoring.get("findings") or []
+    for item in findings[:20]:
+        source = item.get("source") if isinstance(item.get("source"), dict) else {}
+        where = f"{source.get('path')}:{source.get('line') or source.get('start_line') or 1}: " if str(source.get("path") or "(").endswith((".md", ".json")) else ""
+        print(f"Finding: {where}{item.get('code', '')}: {item.get('message', '')}")
+    if len(findings) > 20:
+        print(f"Finding: and {len(findings) - 20} more: --json shows them all")
+    for item in authoring.get("later") or []:
+        print(f"Not here: {item['what']} — State {item['state']}")
+    if authoring.get("later"):
+        print("Not here: such a thing said too early is listed under '## Carried to later states' with its state")
     for doc in authoring.get("read") or []:
         where = f"{doc['path']}#{doc['section']}" if doc.get("section") else doc["path"]
         print(f"Read:    {where}")
@@ -39,6 +53,19 @@ def _print_next(payload: dict[str, object]) -> None:
         print(f"Ask:     {question}")
     for line in authoring.get("author_guidance") or []:
         print(f"Author:  {line}")
+    if authoring.get("question_round"):
+        print(f"Round:   {authoring['question_round']}   (asks a model: agree on it with the owner)")
+    if authoring.get("rounds_owed"):
+        states = ", ".join(str(state) for state in authoring["rounds_owed"])
+        print(f"Owed:    the question rounds of State {states} are not closed; passing a form gate does not close them, "
+              "and nothing is assembled before they are")
+    if authoring.get("then"):
+        print(f"Then:    {authoring['then']}")
+    if form:
+        print(f"Form:    write {form['file']} as {form['example']} is written: its headings as they are, the text "
+              "in any language")
+        if authoring["phase"] != "state0_product_frame" or authoring["blocked"] or not authoring["summary"]:
+            print("\n".join("  | " + row for row in form["text"].rstrip().splitlines()))
     line = design_authoring_next.diagnosis_line(authoring)
     if line:
         print(line)
