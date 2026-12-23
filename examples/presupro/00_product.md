@@ -320,9 +320,9 @@ no export of its own, and without the platform the owner gets no document.
 
 ## Carried to later states
 
-- The owner's decisions about rules, R0-09, R0-12, R0-13, R0-14, R0-16,
-  R0-18, R0-30, R0-31, R0-35 and R0-36, and the fuller text of R0-08, R0-10,
-  R0-11, R0-19 and R0-28 (`sources/owner_rules_20261223.md`): States 1, 2 and 4.
+- The owner's decisions about rules that stood in this frame until
+  2026-12-23, and the fuller text of R0-08, R0-10, R0-11, R0-19 and R0-28
+  (`sources/owner_rules_20261223.md`): States 1, 2 and 4.
 - The models of estimate, line, version, offer, catalogue and edition: State 1.
 - The rounding rule, the tax rules and their control examples (brief §5): State 2.
 - The operations, their action classes and data classes, and what replaces

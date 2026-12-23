@@ -7,14 +7,16 @@
 как он себя ведёт. До 23 декабря они стояли в границе продукта
 (`../00_product.md`) и вызывали там вопросы об устройстве. Владелец решил
 оставить в границе состав продукта, а правила вынести сюда. Решения остаются в
-силе под своими номерами; этапы 1 (модели), 2 (правила) и 4 (сквозные ходы)
+силе. Перенесённые целиком получили приставку OR вместо R0 при том же
+номере (R0-09 стало OR-09): номера R0 принадлежат решениям, которые стоят в
+границе; этапы 1 (модели), 2 (правила) и 4 (сквозные ходы)
 берут их как вход и записывают в своей форме.
 
 Тексты решений приведены дословно, как они стояли в границе.
 
 ## Перенесены целиком
 
-### R0-09 — A line has a client side and an internal side (brief §3)
+### OR-09 — A line has a client side and an internal side (brief §3)
 
 The client side is the name, material, quantity, price and total the client
 sees. The internal side is the composition of cost. A change of the client
@@ -22,7 +24,7 @@ side is a departure from the accepted offer; a change of the internal side
 alone is not presented to the client. A replaced material is recorded as
 "was, became".
 
-### R0-12 — Reasons, and a refusal as an ordinary outcome (brief §4)
+### OR-12 — Reasons, and a refusal as an ordinary outcome (brief §4)
 
 A change may carry a reason and a comment; one comment may explain several
 lines. When the client refuses a difference, the last accepted version stays
@@ -30,27 +32,27 @@ agreed, the line keeps the client's earlier price and the internal actual
 one, and is marked as borne by the owner with its reason. The object shows
 the sum borne by the owner.
 
-### R0-13 — A linked estimate is archived, never deleted (brief §4)
+### OR-13 — A linked estimate is archived, never deleted (brief §4)
 
 A linked estimate is archived and can be restored; the archive also serves
 the analysis of estimates that did not go through. Only a draft without an
 object is deleted directly, and only by the owner.
 
-### R0-14 — Erasing a project is the owner's review (brief §4)
+### OR-14 — Erasing a project is the owner's review (brief §4)
 
 PresuPro keeps no retention terms of its own. The owner erases a project in
 Registry and in «Documents»; the estimate, free of personal data, stays for
 analysis. At the owner's wish the free text of an estimate is cleared
 (R0-31).
 
-### R0-16 — The organisation fee is a line the client sees (brief §5)
+### OR-16 — The organisation fee is a line the client sees (brief §5)
 
 The core has a calculated line "organisation, a percentage of the base" that
 keeps the percentage and the lines it is taken from. It is distinct from a
 markup included in a line's price. The percentage and its base are client
 conditions.
 
-### R0-18 — The tax mode is a property of the estimate, set by the owner (brief §5)
+### OR-18 — The tax mode is a property of the estimate, set by the owner (brief §5)
 
 The mode is 21 %, 10 % or "no IVA, inversión del sujeto pasivo"; the default
 is 21 %. The owner sets the mode; the core does not verify the facts that
@@ -58,19 +60,19 @@ allow it. When a version would carry the share of materials
 over the threshold, the core shows the new rate and the difference before the
 version is fixed. A fixed version keeps its mode.
 
-### R0-30 — The owner's manual mark records acceptance or refusal (owner, 2026-12-23)
+### OR-30 — The owner's manual mark records acceptance or refusal (owner, 2026-12-23)
 
 A client may accept or refuse outside the portal, by telephone for one. The
 owner's manual mark records either, with its channel and date. This repairs
 R0-11 and R0-23 as first written, which named consent only.
 
-### R0-31 — Clearing free text reaches fixed versions (owner, 2026-12-23)
+### OR-31 — Clearing free text reaches fixed versions (owner, 2026-12-23)
 
 Clearing removes comments and reasons from the working estimate and from its
 fixed versions: protection of data comes before the keeping of text. It is the
 one change a fixed version admits; its lines, prices and sums stay (R0-08).
 
-### R0-35 — How existing estimates move (owner, 2026-12-23)
+### OR-35 — How existing estimates move (owner, 2026-12-23)
 
 The owner starts the move, once. Sums already shown to a client or invoiced
 move as they were and are not recalculated, even where the new calculation
@@ -79,13 +81,20 @@ keeps its earlier number as a reference to be found by. The short names the
 agent gave to estimates are not moved (R0-34). The move ends with a report of
 what moved and what did not, each with its reason.
 
-### R0-36 — The owner's price list: items are archived, never deleted (owner, 2026-12-23)
+### OR-36 — The owner's price list: items are archived, never deleted (owner, 2026-12-23)
 
 The owner and the agent add and change items of the owner's price list: it is
 working data that does not leave the workstation. An item that is no longer
 needed is archived, not deleted: it is no longer offered for new lines and
 stays in the history. Estimates that applied it keep their applied values
 (R0-20). Only the owner archives an item and brings it back.
+
+### OR-40 — Что переезжает вместе со сметой (владелец, 24 декабря 2026)
+
+Смета переезжает со всей историей: рабочая смета, её зафиксированные версии,
+решения клиента и ссылки на выпущенные документы. Старые комментарии не
+переезжают: в них могут быть имена и адреса. Дополняет OR-35; записано в
+модели M01 этапа 1.
 
 ## Полный текст решений, которые в границе сокращены
 
