@@ -1,0 +1,176 @@
+# PresuPro: решения владельца о правилах — источник для этапов 1, 2 и 4
+
+Записано 23 декабря 2026. Это не документ этапа: раунды вопросов этапа 0 его
+не читают.
+
+Здесь лежат решения владельца, которые говорят не о составе продукта, а о том,
+как он себя ведёт. До 23 декабря они стояли в границе продукта
+(`../00_product.md`) и вызывали там вопросы об устройстве. Владелец решил
+оставить в границе состав продукта, а правила вынести сюда. Решения остаются в
+силе под своими номерами; этапы 1 (модели), 2 (правила) и 4 (сквозные ходы)
+берут их как вход и записывают в своей форме.
+
+Тексты решений приведены дословно, как они стояли в границе.
+
+## Перенесены целиком
+
+### R0-09 — A line has a client side and an internal side (brief §3)
+
+The client side is the name, material, quantity, price and total the client
+sees. The internal side is the composition of cost. A change of the client
+side is a departure from the accepted offer; a change of the internal side
+alone is not presented to the client. A replaced material is recorded as
+"was, became".
+
+### R0-12 — Reasons, and a refusal as an ordinary outcome (brief §4)
+
+A change may carry a reason and a comment; one comment may explain several
+lines. When the client refuses a difference, the last accepted version stays
+agreed, the line keeps the client's earlier price and the internal actual
+one, and is marked as borne by the owner with its reason. The object shows
+the sum borne by the owner.
+
+### R0-13 — A linked estimate is archived, never deleted (brief §4)
+
+A linked estimate is archived and can be restored; the archive also serves
+the analysis of estimates that did not go through. Only a draft without an
+object is deleted directly, and only by the owner.
+
+### R0-14 — Erasing a project is the owner's review (brief §4)
+
+PresuPro keeps no retention terms of its own. The owner erases a project in
+Registry and in «Documents»; the estimate, free of personal data, stays for
+analysis. At the owner's wish the free text of an estimate is cleared
+(R0-31).
+
+### R0-16 — The organisation fee is a line the client sees (brief §5)
+
+The core has a calculated line "organisation, a percentage of the base" that
+keeps the percentage and the lines it is taken from. It is distinct from a
+markup included in a line's price. The percentage and its base are client
+conditions.
+
+### R0-18 — The tax mode is a property of the estimate, set by the owner (brief §5)
+
+The mode is 21 %, 10 % or "no IVA, inversión del sujeto pasivo"; the default
+is 21 %. The owner sets the mode; the core does not verify the facts that
+allow it. When a version would carry the share of materials
+over the threshold, the core shows the new rate and the difference before the
+version is fixed. A fixed version keeps its mode.
+
+### R0-30 — The owner's manual mark records acceptance or refusal (owner, 2026-12-23)
+
+A client may accept or refuse outside the portal, by telephone for one. The
+owner's manual mark records either, with its channel and date. This repairs
+R0-11 and R0-23 as first written, which named consent only.
+
+### R0-31 — Clearing free text reaches fixed versions (owner, 2026-12-23)
+
+Clearing removes comments and reasons from the working estimate and from its
+fixed versions: protection of data comes before the keeping of text. It is the
+one change a fixed version admits; its lines, prices and sums stay (R0-08).
+
+### R0-35 — How existing estimates move (owner, 2026-12-23)
+
+The owner starts the move, once. Sums already shown to a client or invoiced
+move as they were and are not recalculated, even where the new calculation
+would give another figure. A moved estimate gets a new identity (R0-07) and
+keeps its earlier number as a reference to be found by. The short names the
+agent gave to estimates are not moved (R0-34). The move ends with a report of
+what moved and what did not, each with its reason.
+
+### R0-36 — The owner's price list: items are archived, never deleted (owner, 2026-12-23)
+
+The owner and the agent add and change items of the owner's price list: it is
+working data that does not leave the workstation. An item that is no longer
+needed is archived, not deleted: it is no longer offered for new lines and
+stays in the history. Estimates that applied it keep their applied values
+(R0-20). Only the owner archives an item and brings it back.
+
+## Полный текст решений, которые в границе сокращены
+
+В границе от этих решений оставлена часть о составе продукта. Ниже прежний
+полный текст: жизненный цикл предложения, каналы решения клиента, расписание
+резервных копий, передача публичной редакции прайса.
+
+### R0-08 — Working estimate, version, offer (owner, brief §3; narrowed by R0-26)
+
+A working estimate is one per object and is edited freely. A version is an
+immutable numbered snapshot made by an explicit action. An offer is a version
+published to the client, with its own status. Not every version becomes an
+offer. An offer waits for the client's decision and ends accepted, refused or
+replaced; it is replaced when a newer offer of the same estimate is
+published, whatever its state then. The lines, prices and sums of a fixed
+version are never corrected: an error is repaired by a new version. Edits
+between two fixings spend no version numbers. The brief's fourth entity, the journal of
+purchases, is not PresuPro's (R0-26).
+
+### R0-10 — The client's consent belongs to a fixed version (brief §3, INV-01)
+
+Consent is tied to one fixed version. Recalculation and any change of the
+working estimate leave the accepted version as it was. A change of the client
+side (R0-09) reaches the client only as a new offer, which gets its own
+decision. An answer covers the whole version. Until a new consent the last
+accepted version stands. A snapshot for a Holded document is given only for
+an accepted version, whether accepted by the client's answer or by the
+owner's manual mark.
+
+### R0-11 — The decisions service is the source of consent (brief §3)
+
+The client only reads in the portal and answers in the decisions service,
+which keeps the first record. PresuPro keeps a copy that names that record
+and the exact version. The client's decision has two channels: the client's
+answer, and the owner's manual mark with its channel and date, kept as a
+separate kind of record (R0-30). Silence is not consent: "waiting" has no
+time limit and is closed by an answer, a manual mark or a replacing offer. The agent may carry
+decisions over; it cannot create or change one.
+
+### R0-19 — One local store, saved whole, with backups (owner, brief §5)
+
+All of PresuPro's data lives in one directory on the workstation, in a
+SQLite store the owner chose. Related changes are saved together: after an
+interruption either the earlier or the complete new revision opens. Backup
+copies are taken hourly when there are changes and at closing; the tolerated
+loss on a disk failure is one hour of work. A copy that could not be taken is
+shown to the owner.
+
+### R0-28 — The public estimator is a separate product (owner, 2026-12-22)
+
+The public estimator has its own calculation by packages. The owner hands it
+the public edition of the price list as a file; PresuPro sends nothing to it.
+A copy of the working PresuPro on a public server is not part of this
+product.
+
+## Отменено
+
+R0-32 отменено решением владельца от 23 декабря (R0-37 в границе): агент видит
+и правит комментарии. Прежний текст:
+
+### R0-32 — Free text is comments and reasons, nothing else (owner, 2026-12-23)
+
+The free text the agent never receives is the comments and the reasons. The
+names of lines and materials are calculation data, and the agent reads them:
+without them it cannot calculate.
+
+## Действия, убранные из таблицы границы
+
+Строки таблицы «Primary actions», которые описывали правила, а не состав
+продукта. Их место — этапы 2, 4 и 5.
+
+| action | who | output | failure |
+|---|---|---|---|
+| add or change an item of the owner's price list | owner; agent (R0-36) | the item with its price, unit and tax basis, available for pricing | a failed save is shown and the previous item stays (R0-21) |
+| archive an item of the owner's price list, or bring it back | owner only (R0-36) | an archived item is no longer offered for new lines and stays in the history; estimates that applied it are unchanged (R0-20) | — refused for anyone but the owner |
+| mark a refused difference as borne by the owner | owner only | the line keeps the client's earlier price and the internal actual one; the object shows the sum borne by the owner (R0-12) | — refused for anyone but the owner |
+| choose the tax mode of an estimate | owner only | the mode and its effect on the total; a fixed version keeps the mode it was fixed with (R0-18) | a command of the agent to change the mode is refused |
+| hand the public edition of the price list to the public estimator | owner only (R0-28) | a file with the public edition, written where the owner chooses | a failed write is shown and leaves no partial file |
+| move the estimates of the running service into the new PresuPro | owner only, once (R0-35) | the moved estimates with their earlier sums, and a report of which estimates moved and which did not, each with its reason | an estimate that cannot be moved is named in the report and stays in the running service untouched; a repeated run moves nothing twice |
+| archive and restore an estimate; delete an unlinked draft | owner | an archived estimate keeps its history and can be restored; only a draft without an object is deleted | deleting a linked estimate is refused (R0-13) |
+| clear the free text of an estimate | owner | comments and reasons are removed from the working estimate and from its fixed versions; lines, prices, versions and sums stay (R0-31) | — refused for anyone but the owner |
+| restore from a backup copy | owner | the whole store as of the copy's date (R0-19) | a copy that cannot be read is refused and the current store stays; the outcome of an outside action newer than the copy is reconciled with its receiver before anything is sent again (R0-19) |
+
+## Темы раундов вопросов, перенесённые вместе с правилами
+
+Раунды 1 и 2 этапа 0 подняли темы об этих правилах. Их отметки с вопросом,
+вариантами и гарантией лежат в `../questions/state0/round-01/dispositions.json`
+и `../questions/state0/round-02/dispositions.json`.

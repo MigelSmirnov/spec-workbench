@@ -12,6 +12,7 @@ actual purchases of a renovation estimate.
 | file | what |
 |---|---|
 | `00_product.md` | State 0: the product boundary, decisions R0-01 – R0-29 and open questions OQ-01 – OQ-12; draft of 2026-12-22 for the owner's acceptance |
+| `sources/owner_rules_20261223.md` | the owner's decisions about rules, moved out of the State 0 frame on 2026-12-23: input for States 1, 2 and 4 |
 | `sources/boundary_review_20261222.md` | the boundary checked against the running service, operation by operation: evidence for States 5 and 6 |
 | `sources/requirements_20261201.md` | the running service as of 2026-12-01: requirements PP-R01 – PP-R23, the operations Kernel can call, the register of hand changes |
 | `sources/evidence_20261201.md` | Factory paths, earlier research, decisions of other cases that bind PresuPro |
