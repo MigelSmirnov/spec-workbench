@@ -28,6 +28,7 @@ import design_behavior_checks
 import design_router_context
 import design_stage3
 import design_state0
+import state_forms
 import design_stage4
 import design_stage5
 import design_stage6_contracts
@@ -146,6 +147,9 @@ def _result(
         "edit_tool": _phase(sequence, phase).get("edit_tool"),
         "ask": [str(item) for item in _phase(sequence, phase).get("questions") or []],
         "question_round": _question_round(sequence, phase, project_text),
+        # how the state is written, and what is not decided in it (authoring_sequence.json later)
+        "form": state_forms.example(_phase(sequence, phase).get("semantic_state")),
+        "later": list(_phase(sequence, phase).get("later") or []),
         "author_guidance": question_rounds.author_guidance(_phase(sequence, phase).get("semantic_state")) if _phase(sequence, phase).get("question_scope") else [],
         "layer": transition.layer(sequence, phase),
         "carried_dispositions": _carried_dispositions(project, _phase(sequence, phase)),
@@ -212,20 +216,69 @@ def _lint_findings(report: object) -> list[dict[str, Any]]:
 
 
 def _has_state_source(project: Path, state: int) -> bool:
-    for path in sorted(project.rglob("*.md")):
-        if not path.is_file():
-            continue
-        lines = path.read_text(encoding="utf-8").splitlines()[:40]
-        if any((match := STATE_RE.search(line)) and int(match.group(1)) == state for line in lines):
-            return True
-        name = path.name
-        if state == 0 and (name.startswith("00_") or name == "01_product_boundary.md"):
-            return True
-        if state == 1 and (name.startswith("10_") or name.startswith("01_models")):
-            return True
-        if state == 2 and (name.startswith("20_") or name.startswith("02_rules")):
-            return True
-    return False
+    """Whether the case holds a document of the state; a mention of the state in another text is none."""
+    if state == 0:
+        return bool(design_state0.frame_documents(project)) or (project / "01_product_boundary.md").is_file() or any(
+            state_forms._titled(path) == 0 for path in project.glob("*.md"))
+    return bool(state_forms.documents(project, state))
+
+
+def _rounds_owed(sequence: dict[str, Any], project: Path, phase: str) -> list[int]:
+    """The states before this one whose texts are written and whose question rounds are not closed."""
+    here = _phase(sequence, phase).get("semantic_state")
+    if here is None or (project / "global_spec.json").is_file():
+        return []
+    return [state for state in range(min(int(here), 6))
+            if any(found == state for found, _ in question_documents.design_documents(project, state))
+            and not question_rounds.status(project, state)["closed"]]
+
+
+def _frame_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any]:
+    """A frame in its form: the round, then the topics, then the owner."""
+    rounds = design_state0.round_report(project)
+    owed = [item["code"] for item in rounds["findings"]]
+    if rounds["closed"]:
+        reason = ("The State 0 frame passes its form gate and its question rounds are closed. The owner accepts it: "
+                  "show them what it decides and its open questions; starting a State 1 source is the explicit "
+                  "transition out of State 0.")
+    elif owed:
+        reason = ("The last question round of State 0 left topics to the author: repair contradictions in the text and "
+                  "dispose of the rest (python tools/design_questions.py status, dispose). A topic of a later state is "
+                  "carried there, not answered here.")
+    else:
+        reason = ("The State 0 frame passes its form gate; what it says is asked by its question round. The round asks "
+                  "a model: agree on it with the owner. Then dispose of the topics; one of a later state is carried "
+                  "there, not answered here.")
+    result = _result(sequence=sequence, project=project, project_text=project_text, phase="state0_product_frame",
+                     blocked=False, reason=reason, findings=rounds["findings"],
+                     summary={"manual_review_required": True, "rounds_closed": rounds["closed"], "state": 0})
+    if rounds["closed"] or owed:
+        result["question_round"] = None
+    form = state_forms.example(1)
+    result["then"] = (f"when the owner accepts the frame, start State 1: write {form['file']} as {form['example']} "
+                      "is written")
+    return result
+
+
+def _unread_step(sequence: dict[str, Any], project: Path, project_text: str, phase: str,
+                 items: int) -> dict[str, Any] | None:
+    """The state has a text the tools do not see: said before "author it" and before any round.
+
+    An assembled case is not sent back for a heading beside items that are read.
+    """
+    state = int(_phase(sequence, phase)["semantic_state"])
+    if items and (project / "global_spec.json").is_file():
+        return None
+    findings = state_forms.check(project, state)
+    if not findings:
+        return None
+    result = _result(
+        sequence=sequence, project=project, project_text=project_text, phase=phase, blocked=True,
+        reason=(f"State {state} has a text the tools do not read, so no gate and no question round sees it. "
+                "Give it the form of the state before anything else."),
+        summary={"errors": len(findings), "items_read": items}, findings=findings)
+    result["question_round"] = None
+    return result
 
 
 def _late_step(sequence, project, project_text, previous):
@@ -400,6 +453,9 @@ def next_step(project: Path, *, display_path: str | None = None, with_diagnosis:
         step = question or step
         if question is None and step["phase"] == "state8_assembly":
             step = _late_step(sequence, project, project_text, step)
+    owed = _rounds_owed(load_sequence(), project, step["phase"])
+    if owed:
+        step["rounds_owed"] = owed
     accepted = accepted_line.compare(project)
     if accepted is not None:
         step["accepted_line"] = accepted
@@ -613,19 +669,10 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
                 summary={"errors": frame["summary"]["errors"], "frame": frame["frame"]},
                 findings=frame["findings"],
             )
-        return _result(
-            sequence=sequence,
-            project=project,
-            project_text=project_text,
-            phase="state0_product_frame",
-            blocked=False,
-            reason=(
-                "The State 0 frame passes its form gate; what it says has no deterministic gate. Ask its "
-                "question round, dispose of the topics, and let the owner accept the frame; starting a "
-                "State 1 source is the explicit transition out of State 0."
-            ),
-            summary={"manual_review_required": True},
-        )
+        return _frame_step(sequence, project, project_text)
+    unread = _unread_step(sequence, project, project_text, "state1_models", s1.models)
+    if unread is not None:
+        return unread
     if s1.models == 0 or s1.errors:
         if s1.models == 0 and state1_source:
             reason = "State 1 source exists but is not indexed as canonical models; normalize or migrate its model structure."
@@ -648,6 +695,9 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
             reason=f"State 2 could not be inspected deterministically: {exc}",
         )
     s2 = state2.summary
+    unread = _unread_step(sequence, project, project_text, "state2_rules_decisions", s2.decisions)
+    if unread is not None:
+        return unread
     if s2.decisions == 0 or s2.errors:
         if s2.decisions == 0 and state2_source:
             reason = "State 2 source exists but has no indexed accepted decisions; normalize or migrate its decision structure."
@@ -668,6 +718,9 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
 
     state3 = design_stage3.lint(project)
     s3 = state3["summary"]
+    unread = _unread_step(sequence, project, project_text, "state3_module_responsibilities", s3["modules"])
+    if unread is not None:
+        return unread
     if not s3["modules"] or s3["errors"]:
         return _result(
             sequence=sequence, project=project, project_text=project_text,
@@ -701,6 +754,9 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
 
     state4 = design_stage4.lint(project)
     s4 = state4["summary"]
+    unread = _unread_step(sequence, project, project_text, "state4_reviewed_flows", s4["flows"])
+    if unread is not None:
+        return unread
     if not s4["flows"] or s4["errors"]:
         return _result(
             sequence=sequence, project=project, project_text=project_text,
@@ -724,6 +780,9 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
 
     state5 = design_stage5.lint(project)
     s5 = state5["summary"]
+    unread = _unread_step(sequence, project, project_text, "state5_public_module_operations", s5["operations"])
+    if unread is not None:
+        return unread
     if not s5["operations"] or s5["errors"]:
         return _result(
             sequence=sequence, project=project, project_text=project_text,
