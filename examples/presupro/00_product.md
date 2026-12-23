@@ -12,7 +12,7 @@ Sources, in order of authority:
 1. The owner's requirements and decisions of 2026-12-08 and 2026-12-09,
    `experiments/presupro/PRODUCT_BRIEF.md`, cited as brief §n.
 2. The owner's decisions of 2026-12-22 and 2026-12-23, taken in the sessions
-   that produced this frame (R0-24 to R0-37). Where they differ from the
+   that produced this frame (R0-24 to R0-39). Where they differ from the
    brief they are later and prevail; each says what it replaces.
 3. `sources/requirements_20261201.md` and `sources/boundary_review_20261222.md`:
    what the running service does. Evidence, not norm. The earlier
@@ -281,6 +281,19 @@ running service belong to its earlier arrangement and are not carried over
 The agent reads and edits the comments and reasons of the estimates it works
 with, as it does their lines. They hold no personal data (R0-02).
 
+### R0-38 — A view across services is a scenario, not PresuPro's (owner, 2026-12-23)
+
+The platform's services are described by manifests. A view that joins
+PresuPro's "agreed" and "plan" with Cabinet's "spent" is a scenario the agent
+builds over the operations both services publish. PresuPro neither shows nor
+keeps "spent".
+
+### R0-39 — PresuPro makes no file of an estimate (owner, 2026-12-23)
+
+Any document made from an estimate, a spreadsheet included, is made by the
+service «Documents», which puts the client's data on it (R0-03). PresuPro has
+no export of its own, and without the platform the owner gets no document.
+
 ## Explicit exclusions
 
 - A journal of purchases, suppliers' invoices and their reconciliation (R0-26).
@@ -291,18 +304,19 @@ with, as it does their lines. They hold no personal data (R0-02).
 - The mode "costs by receipts plus a percentage" (brief §5).
 - Retention terms of PresuPro's own (brief §4).
 - A direct tool surface for the agent and a chat in the window (R0-34).
+- The sum "spent" and any view that joins it with the estimate (R0-38).
+- An export file of an estimate (R0-39).
 
 ## Open questions
 
-- OQ-01 What is presented to the client when a line consumes part of a pack: the consumed quantity or the full pack (brief §5, T1)?
-- OQ-02 In what order do price, waste, discount, markup and tax apply to a line, and is there one canonical total of a line? The owner gives a control example (brief §9).
-- OQ-03 Which conditions of retention and of presenting changes apply by territory and kind of client, business clients included? The consultation with the gestor is postponed; the defaults of brief §9 are not legally checked.
-- OQ-04 What must a version snapshot carry so that «Documents» can make a Holded document in the mode "inversión del sujeto pasivo"? To be checked on a test receiver only.
-- OQ-05 Which properties of the installation are already met: disk encryption, the old Registry on the public server switched off, values kept earlier by Kernel, Kernel's own check of a data class? They need evidence apart from the design.
-- OQ-06 Which scenarios built on the home server use PresuPro? They are not visible from the Factory; the server's agent lists them without client data.
-- OQ-07 How does Cabinet name a line of the plan when it reconciles a purchase, and where does the owner see "spent" beside "agreed" and "plan": in the PresuPro window, read from Cabinet for showing, or only in the reconciliation?
-- OQ-09 Does an internal spreadsheet export of an estimate stay in PresuPro, without the client, move to «Documents», or go? And is it confirmed that without the platform the owner gets no PDF?
-- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version?
+- OQ-01 What is presented to the client when a line consumes part of a pack: the consumed quantity or the full pack (brief §5, T1)? Decided in State 2.
+- OQ-02 In what order do price, waste, discount, markup and tax apply to a line, and is there one canonical total of a line? The owner gives a control example (brief §9). Decided in State 2.
+- OQ-03 Which conditions of retention and of presenting changes apply by territory and kind of client, business clients included? The consultation with the gestor is postponed; the defaults of brief §9 are not legally checked. Stays open by the owner's decision; it does not hold State 1.
+- OQ-04 What must a version snapshot carry so that «Documents» can make a Holded document in the mode "inversión del sujeto pasivo"? To be checked on a test receiver only. Decided in State 5.
+- OQ-05 Which properties of the installation are already met: disk encryption, the old Registry on the public server switched off, values kept earlier by Kernel, Kernel's own check of a data class? They need evidence apart from the design. Not a design question: checked apart from the specification.
+- OQ-06 Which scenarios built on the home server use PresuPro? They are not visible from the Factory; the server's agent lists them without client data. Answered by the server's agent, apart from the specification.
+- OQ-07 How does Cabinet name a line of the plan when it reconciles a purchase? Decided in State 5, with the operation that gives the plan (R0-26).
+- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version? Decided in State 4.
 
 ## Carried to later states
 
