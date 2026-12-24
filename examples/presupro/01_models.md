@@ -11,13 +11,14 @@ an ordinary record of its model and is identified as its model says. Where
 PresuPro mints the identifier of a model, it mints one at the move as it
 would for a new record; an identifier another service gave, as for a copied
 client decision (M06), is kept; a moved version keeps the number it had
-within its estimate.
+within its estimate. A moved record that names another moved record names it
+by the identifier that record has here.
 
 An estimate moves with its lines, versions, client decisions and document
 links (OR-40) and with whatever else the running service holds about it that
-is a record of a model here: an offer, a proposal that awaits the owner's
-decision (owner, 2026-12-24: the move is a migration written for the data as
-it stands at that moment). Its comments do not move, and a moved version
+is a record of a model here, in whatever state that record is; offers and
+proposals, decided or not, are among them (owner, 2026-12-24: the move is a
+migration written for the data as it stands at that moment). Its comments do not move, and a moved version
 carries no comment text: old comments may hold names and addresses (OR-40).
 Which record of the running service becomes which record here is a rule of
 the move, State 2.
@@ -157,13 +158,15 @@ None.
 An immutable numbered snapshot of an estimate, made by an explicit action
 (R0-08). It carries its number within the estimate, who fixed it and when,
 a copy of every line as it stood, each naming the line (M02) it was taken
-from, with its applied price and the text of the comments that explained it;
-the organisation fee; the tax mode; the calculated breakdown (M09); and the
+from, with its applied price; the organisation fee; the tax mode; the calculated breakdown (M09); and the
 version of the algorithm and the edition of the calculation rules it was made
 with, so that it is reproducible later (R0-17). A copy of a line is a value
 of its version: it has no identifier of its own and is told from the other
 copies of that version by the line it names, whether or not that line still
-exists. The client's consent belongs to one version (R0-10).
+exists. Beside the snapshot the version keeps the text of the comments that
+explained its lines when it was fixed. That text is not part of the snapshot:
+the snapshot never changes, and the text can be removed (OR-31). The client's
+consent belongs to one version (R0-10).
 
 ### Identity
 
@@ -184,9 +187,9 @@ PresuPro's own record, issued once from the working estimate.
 
 ### Lifecycle candidate
 
-None: a version is fixed and stays. The text of comments it copied is the
-one part that can be removed from it later, when the owner clears the free
-text of the estimate (OR-31).
+None: a version is fixed and stays. The text of comments kept beside its
+snapshot is removed when the owner clears the free text of the estimate
+(OR-31).
 
 ### Persistence candidate
 
@@ -324,9 +327,11 @@ None.
 
 The values an estimate keeps when a price is chosen for a line: the price,
 the unit, whether the price includes tax, the source and the edition it came
-from (R0-20). For a price of a shop or of a reference book the edition is the
-catalogue edition (M11); for a price of the owner's price list it is the
-revision of the item (M12). With them the estimate opens and recalculates
+from (R0-20). The source is the catalogue and the item in it the price was
+taken from. For a price of a shop or of a reference book that is a catalogue
+item (M15), and the edition is its catalogue edition (M11); for a price of
+the owner's price list it is an own price item (M12), and the edition is the
+revision of that item. With them the estimate opens and recalculates
 after the catalogue is disconnected.
 
 ### Identity
@@ -400,13 +405,14 @@ None.
 One source of prices connected to PresuPro: the owner's own price list, the
 offers of a shop, or a regional reference book (R0-20). It carries its kind,
 its name and whether it is connected. A catalogue of a shop or a reference
-book is loaded whole, edition by edition (M11): its items belong to its
+book is loaded whole, edition by edition (M11): its items (M15) belong to its
 editions, and the catalogue offers for pricing the items of the edition
 loaded last. The owner's price list has no editions of the whole list: its
 items (M12) belong to the list itself and are changed one by one, or many
 at once from a file the owner prepared; either way each changed item gets its
-own new revision, and a file that repeats the list as it stands changes
-nothing.
+own new revision, a file that repeats the list as it stands changes
+nothing, and an item the file does not mention stays as it was: only the
+owner archives an item (OR-36).
 Catalogues are connected independently and used together.
 
 ### Identity
@@ -445,7 +451,7 @@ None.
 
 The prices of a catalogue of a shop or of a reference book as they were
 loaded at one time (R0-20). It carries
-its catalogue, when it was loaded and its items (M12). An applied price names
+its catalogue, when it was loaded and its items (M15). An applied price names
 the edition it came from; a new edition allows proposing a replacement and
 does not change an estimate.
 
@@ -476,19 +482,19 @@ Durable.
 
 None.
 
-## Model M12 — Price item
+## Model M12 — Own price item
 
 ### Meaning
 
-One priced thing in a catalogue: a material or a work with its unit, its
-price and whether the price includes tax. An item of the owner's price list
-is added and changed by the owner and the agent, and is archived rather than
-deleted (OR-36). It carries a revision that grows with every change of it; an
-applied price names that revision as its edition (M08), and a newer revision
-allows proposing a replacement as a new catalogue edition does (R0-20). An
-item of a shop or of a reference book is the same thing in every edition
-that holds the supplier's code; each edition holds its unit and price as
-they were loaded.
+One priced thing of the owner's price list: a material or a work with its
+unit, its price and whether the price includes tax (R0-20). The owner and
+the agent add and change it, and it is archived rather than deleted (OR-36).
+It carries the code the owner gave it, by which a row of a loaded file finds
+it, and a revision that grows with every change of its unit, its price or
+its tax inclusion; archiving it and bringing it back do not change the
+revision. An applied price names the item and that revision as its edition
+(M08), and a newer revision allows proposing a replacement as a new
+catalogue edition does (R0-20).
 
 ### Identity
 
@@ -497,20 +503,17 @@ entity
 ### Identity evidence
 
 - Substitution: two items with the same price are different things to buy.
-- Continuity: an item of the owner's price list stays the same thing while
-  its price changes and after it is archived.
-- Identified by: for the owner's price list, an identifier PresuPro mints
-  when the item is added; for a shop or a reference book, the supplier's own
-  code within its catalogue.
+- Continuity: an item stays the same thing while its price changes and after
+  it is archived.
+- Identified by: an identifier PresuPro mints when the item is added.
 
 ### Source of truth
 
-For the owner's price list, PresuPro's own record. For other catalogues, the
-supplier's publication.
+PresuPro's own record.
 
 ### Lifecycle candidate
 
-For the owner's price list: active ⇄ archived.
+active ⇄ archived.
 
 ### Persistence candidate
 
@@ -530,7 +533,9 @@ result of a reconciliation of purchases (R0-26). It carries the estimate and
 the revision it was made on, who made it and when, and its changes: a line
 to add, a line to remove, or new values for a line beside its current ones,
 each with its reason. It proposes nothing about the facts of the estimate
-only the owner writes. A reason is free text, as a comment is: when the owner clears
+only the owner writes. A proposal made before a line was removed stands on an
+earlier revision of the estimate; what becomes of it is the rule for a stale
+proposal, State 2 (R0-22). A reason is free text, as a comment is: when the owner clears
 the free text of the estimate the reasons of its proposals are removed, and
 the proposals otherwise stay as they were (OR-31).
 
@@ -569,8 +574,11 @@ None.
 
 A reason and a comment explaining a change (OR-12). It belongs to one
 estimate and explains one or several lines of that estimate. It carries its
-text, the lines it explains, who wrote it and when. A version copies the text
-of the comments that explained its lines when it is fixed (M04). It is written without names and addresses (R0-02); the owner and
+text, the lines it explains, who wrote it and when. It names a line by its
+identifier and stays when that line is removed: the reason of a removal
+outlives the line. A version keeps beside
+its snapshot the text of the comments that explained its lines when it was
+fixed (M04). It is written without names and addresses (R0-02); the owner and
 the agent both read and edit it (R0-37). When the owner clears the free
 text of an estimate, its comments are deleted, their text is removed from
 its versions, and the reasons of its proposals are removed (M13, OR-31).
@@ -598,6 +606,44 @@ None: written, edited, and deleted when the owner clears the free text.
 ### Persistence candidate
 
 Durable.
+
+### Open questions
+
+None.
+
+## Model M15 — Catalogue item
+
+### Meaning
+
+One priced thing as one edition of a shop's or a reference book's catalogue
+holds it (R0-20): a material or a work with the supplier's code, its unit,
+its price and whether the price includes tax, all as they were loaded with
+that edition. The same supplier's code in a later edition of the catalogue
+is the same thing to buy at its later price; that is how a new edition
+allows proposing a replacement.
+
+### Identity
+
+entity
+
+### Identity evidence
+
+- Substitution: two items with the same price are different things to buy;
+  the same thing in two editions is two records, each with its own price.
+- Continuity: an item does not change after its edition is loaded.
+- Identified by: its edition and the supplier's own code.
+
+### Source of truth
+
+The supplier's publication, brought as the file of its edition (M11).
+
+### Lifecycle candidate
+
+None: loaded with its edition.
+
+### Persistence candidate
+
+Durable, as part of its edition.
 
 ### Open questions
 
