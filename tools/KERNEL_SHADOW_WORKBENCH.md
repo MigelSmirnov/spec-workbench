@@ -10,6 +10,7 @@ name the step it is about to take.
 python tools/design_kernel_shadow.py <project>            # the canonical ref
 python tools/design_kernel_shadow.py <project> --graph notes   # State 7 readiness
 python tools/design_kernel_shadow.py <project> --graph state0  # the product frame
+python tools/design_kernel_shadow.py <project> --graph state1  # research and rounds of State 1 (state2 likewise)
 python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
 ```
 
@@ -28,15 +29,25 @@ field: the first step that is not ready and the action that closes it.
 | `notes_gate` | — | `author_notes` |
 | `notes_propagated` | `notes.propagate` | `resolve_propagation_findings` |
 
-`state0` takes the form gate of the product frame and the state of its question
-rounds, in that order, and names the first open one:
+`state0` takes the form gate of the product frame, its research and the state of
+its question rounds, in that order, and names the first open one:
 
 | Step | Not ready, no findings | Findings |
 |---|---|---|
 | `state0_frame` | — | `author_product_frame` |
+| `state0_research` | `research.run` | `repair_research_sources` |
 | `state0_round` | `questions.ask` | `dispose_topics` |
 
-When both are ready the frame waits for the owner's acceptance, which no graph gives.
+When all are ready the frame waits for the owner's acceptance, which no graph gives.
+
+`state1` and `state2` take the research of the state and the state of its
+question rounds (`stateN_research`, `stateN_round`, with the same actions). A
+research is owed only by a case that declares its sources
+([RESEARCH.md](../skills/spec-authoring/RESEARCH.md)); for any other case the
+node is ready. `advance --rounds` requires the graph of the state to name
+`research.run` before it runs one. These two graphs have no node for the form of
+the state: `authoring.py next` stops at a form that fails before it names the
+research.
 
 `authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
 notes gate skips its data lint while the sources do not project. The graph names

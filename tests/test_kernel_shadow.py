@@ -169,7 +169,8 @@ def test_the_decision_names_the_first_open_step(changes: dict, step: str, action
 
 def test_the_described_commands_answer_as_their_functions() -> None:
     graph = graphs.GRAPHS["notes"]
-    assert set(graph.nodes) | set(graphs.GRAPHS["state0"].nodes) == set(adapter.load_operations())
+    described = {name for key in ("notes", "state0", "state1", "state2") for name in graphs.GRAPHS[key].nodes}
+    assert described == set(adapter.load_operations())
     for name in graph.nodes:
         bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
         served = graph.served(CASE, name, **bound)
@@ -217,4 +218,5 @@ def test_the_state0_commands_answer_as_their_functions(tmp_path: Path) -> None:
         bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
         served = graph.served(tmp_path, name, **bound)
         assert served["outcome"] == "reported" and served == graph.direct(tmp_path, name, **bound)
-        assert served["ready"] is False
+        # a case that declares no sources owes no research
+        assert served["ready"] is (name == "state0_research")
