@@ -108,7 +108,7 @@ discount and the price and total calculated for the client. The internal
 side is the applied price, the waste percentage and the markup percentage.
 
 The current editor of the estimate adds, changes and removes it; only the
-owner sets, corrects and removes the mark "borne by the owner". A proposal (M13), a comment (M14)
+owner sets and removes the mark "borne by the owner". A proposal (M13), a comment (M14)
 and a reconciliation of purchases name it (R0-26).
 
 ### Identity
@@ -247,9 +247,8 @@ version becomes an offer. It carries:
 - its status, one of: waiting, accepted, refused, replaced (R0-08);
 - when it left the status waiting.
 
-The owner orders the publication; the owner and the agent read the offer. Its
-status changes by a client answer (M06) or a manual mark (M17) for the
-version it presents, or by the publication of a newer offer of the same estimate.
+The owner orders the publication; the owner and the agent read the offer. A
+client answer (M06) and a manual mark (M17) name its version, not the offer.
 
 ### Identity
 
@@ -480,7 +479,7 @@ a regional reference book (R0-20). It is loaded whole, edition by edition
 
 - its kind, one of: shop, reference book;
 - its name;
-- who connected it and when;
+- who first connected it and when;
 - its status, one of: connected, disconnected.
 
 The owner and the agent connect it, disconnect it and load its editions; both
@@ -570,8 +569,8 @@ owner's price (R0-20). It carries:
 - its unit, its price and whether the price includes tax;
 - its revision, which grows with every change of its unit, its price or its
   tax inclusion; an applied price names the item and the revision applied
-  (M08). Its code and its name are corrected without a new revision; its
-  kind never changes;
+  (M08). Its code and its name are corrected without a new revision, and
+  the earlier code and name are not kept; its kind never changes;
 - who added it and when;
 - its status, one of: active, archived, and for an archived one who archived
   it and when.
@@ -619,8 +618,7 @@ owner decides (R0-22). It carries:
 - when it was made;
 - its proposed changes (M20);
 - its status, one of: waiting, accepted, rejected. Accepted means the owner
-  accepted it and its changes were made in the working estimate; rejected
-  means the estimate was left as it was;
+  agreed to its changes; rejected means the owner declined them;
 - when the owner decided.
 
 The owner, the agent and Cabinet's reconciliation make one; the owner and the
@@ -937,7 +935,7 @@ value
 
 ### Source of truth
 
-What the author of the proposal sent.
+What the author of the proposal sent, with its reason as it was last edited.
 
 ### Lifecycle candidate
 
