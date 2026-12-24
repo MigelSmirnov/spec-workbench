@@ -7,10 +7,20 @@ the frame whole). A model names what a concept means, the facts it carries and i
 refusals are State 2; field types and the complete field list are State 6.
 
 A record that arrives by the one-time move of existing estimates (R0-25) is
-an ordinary record of its model. PresuPro mints its identifier at the move as
-it would for a new one; a moved version keeps the number it had within its
-estimate. Estimates move with their lines, versions, offers, client decisions
-and document links, and without their comments (owner, 2026-12-24).
+an ordinary record of its model and is identified as its model says. Where
+PresuPro mints the identifier of a model, it mints one at the move as it
+would for a new record; an identifier another service gave, as for a copied
+client decision (M06), is kept; a moved version keeps the number it had
+within its estimate.
+
+An estimate moves with its lines, versions, client decisions and document
+links (OR-40) and with whatever else the running service holds about it that
+is a record of a model here: an offer, a proposal that awaits the owner's
+decision (owner, 2026-12-24: the move is a migration written for the data as
+it stands at that moment). Its comments do not move, and a moved version
+carries no comment text: old comments may hold names and addresses (OR-40).
+Which record of the running service becomes which record here is a rule of
+the move, State 2.
 
 ## Model M01 — Estimate
 
@@ -92,8 +102,9 @@ PresuPro's own record, written by the current editor of the estimate.
 ### Lifecycle candidate
 
 None of its own: a line is added, changed and removed with the working
-estimate. A removed line is no longer part of the working estimate; the
-versions fixed while it was there keep their copies of it (M04).
+estimate. A removed line is deleted and no longer exists as a line; the
+versions fixed while it was there keep their copies of it, each still naming
+the identifier the line had (M04).
 
 ### Persistence candidate
 
@@ -149,8 +160,10 @@ a copy of every line as it stood, each naming the line (M02) it was taken
 from, with its applied price and the text of the comments that explained it;
 the organisation fee; the tax mode; the calculated breakdown (M09); and the
 version of the algorithm and the edition of the calculation rules it was made
-with, so that it is reproducible later (R0-17). The client's consent belongs to one
-version (R0-10).
+with, so that it is reproducible later (R0-17). A copy of a line is a value
+of its version: it has no identifier of its own and is told from the other
+copies of that version by the line it names, whether or not that line still
+exists. The client's consent belongs to one version (R0-10).
 
 ### Identity
 
@@ -311,8 +324,10 @@ None.
 
 The values an estimate keeps when a price is chosen for a line: the price,
 the unit, whether the price includes tax, the source and the edition it came
-from, where its catalogue has editions (R0-20). With them the estimate opens and recalculates after the
-catalogue is disconnected.
+from (R0-20). For a price of a shop or of a reference book the edition is the
+catalogue edition (M11); for a price of the owner's price list it is the
+revision of the item (M12). With them the estimate opens and recalculates
+after the catalogue is disconnected.
 
 ### Identity
 
@@ -384,9 +399,11 @@ None.
 
 One source of prices connected to PresuPro: the owner's own price list, the
 offers of a shop, or a regional reference book (R0-20). It carries its kind,
-its name, whether it is connected, and its items (M12). A catalogue of a
-shop or a reference book is loaded whole, edition by edition (M11); the
-owner's price list has no editions, its items are changed one by one.
+its name and whether it is connected. A catalogue of a shop or a reference
+book is loaded whole, edition by edition (M11): its items belong to its
+editions, and the catalogue offers for pricing the items of the edition
+loaded last. The owner's price list has no editions of the whole list: its
+items (M12) belong to the list itself and are changed one by one.
 Catalogues are connected independently and used together.
 
 ### Identity
@@ -463,7 +480,12 @@ None.
 One priced thing in a catalogue: a material or a work with its unit, its
 price and whether the price includes tax. An item of the owner's price list
 is added and changed by the owner and the agent, and is archived rather than
-deleted (OR-36).
+deleted (OR-36). It carries a revision that grows with every change of it; an
+applied price names that revision as its edition (M08), and a newer revision
+allows proposing a replacement as a new catalogue edition does (R0-20). An
+item of a shop or of a reference book is the same thing in every edition
+that holds the supplier's code; each edition holds its unit and price as
+they were loaded.
 
 ### Identity
 
@@ -505,7 +527,9 @@ result of a reconciliation of purchases (R0-26). It carries the estimate and
 the revision it was made on, who made it and when, and its changes: a line
 to add, a line to remove, or new values for a line beside its current ones,
 each with its reason. It proposes nothing about the facts of the estimate
-only the owner writes.
+only the owner writes. A reason is free text, as a comment is: when the owner clears
+the free text of the estimate the reasons of its proposals are removed, and
+the proposals otherwise stay as they were (OR-31).
 
 ### Identity
 
@@ -545,8 +569,8 @@ estimate and explains one or several lines of that estimate. It carries its
 text, the lines it explains, who wrote it and when. A version copies the text
 of the comments that explained its lines when it is fixed (M04). It is written without names and addresses (R0-02); the owner and
 the agent both read and edit it (R0-37). When the owner clears the free
-text of an estimate, its comments are deleted, and their text is removed from
-its versions (OR-31).
+text of an estimate, its comments are deleted, their text is removed from
+its versions, and the reasons of its proposals are removed (M13, OR-31).
 
 ### Identity
 
