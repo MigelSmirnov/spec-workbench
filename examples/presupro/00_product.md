@@ -148,7 +148,8 @@ identity.
 
 ### R0-08 — Working estimate, version, offer (owner, brief §3; narrowed by R0-26)
 
-A working estimate is one per object and is edited freely. A version is an
+A working estimate covers one part of the work on an object and is edited
+freely; an object may have several (OR-41). A version is an
 immutable numbered snapshot made by an explicit action. An offer is a version
 published to the client. The brief's fourth entity, the journal of purchases,
 is not PresuPro's (R0-26).
