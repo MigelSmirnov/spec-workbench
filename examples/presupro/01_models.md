@@ -14,7 +14,11 @@ would for a new record; an identifier another service gave, as for a client
 answer (M06), is kept; a moved version keeps the number it had within its
 estimate. A moved record that names another moved record names it by the
 identifier that record has here. Which record of the running service becomes
-which record here is a rule of the move, State 2 (OR-35, OR-40).
+which record here is a rule of the move, State 2 (OR-35).
+
+An estimate moves with its zones, lines, versions, client answers, manual
+marks, offers, proposals and document links; its comments do not move, and a
+moved version has no fixed comments (OR-40).
 
 ## Model M01 — Estimate
 
@@ -67,7 +71,8 @@ PresuPro's own record.
 
 Statuses: draft, linked, archived. draft → linked when the owner links it to
 a project; draft or linked → archived, and back from the archive to the
-status it had (OR-13).
+status it had (OR-13). The owner deletes a draft, and a deleted draft no
+longer exists; a linked or archived estimate is never deleted (OR-13).
 
 ### Persistence candidate
 
@@ -95,15 +100,15 @@ made of (OR-09). It carries:
 - when its material was replaced, the material and the applied price it had
   before: the line stays the same line (OR-42);
 - when the client refused a difference of this line, the mark "borne by the
-  owner": the client's earlier price, who set the mark, when, and its reason
-  as text (OR-12).
+  owner": the version whose difference the client refused, the client's
+  earlier price, who set the mark, when, and its reason as text (OR-12).
 
 The client side is the name, the material, the quantity, the unit, the
 discount and the price and total calculated for the client. The internal
 side is the applied price, the waste percentage and the markup percentage.
 
 The current editor of the estimate adds, changes and removes it; only the
-owner sets the mark "borne by the owner". A proposal (M13), a comment (M14)
+owner sets, corrects and removes the mark "borne by the owner". A proposal (M13), a comment (M14)
 and a reconciliation of purchases name it (R0-26).
 
 ### Identity
@@ -146,7 +151,7 @@ None.
 The calculated line "organisation, a percentage of the base" that the client
 sees (OR-16). It carries the percentage and the lines (M02) it is taken from.
 It is a condition agreed with the client, distinct from the markup inside a
-line. The current editor of the estimate sets and changes it.
+line. The current editor of the estimate sets, changes and removes it.
 
 ### Identity
 
@@ -184,7 +189,8 @@ An immutable numbered snapshot of an estimate, made by an explicit action
 
 - its estimate and its number within it;
 - who fixed it, the owner or the agent, and when;
-- the zones of the estimate as they stood, each with its name and areas;
+- the zones of the estimate as they stood, each with the identifier of the
+  zone (M16), its name and its areas;
 - a version line (M18) for every line as it stood;
 - the organisation fee (M03) and the tax mode as they stood;
 - the calculation breakdown (M09) calculated at the fixing;
@@ -242,8 +248,8 @@ version becomes an offer. It carries:
 - when it left the status waiting.
 
 The owner orders the publication; the owner and the agent read the offer. Its
-status changes by a client answer (M06), by a manual mark (M17) or by the
-publication of a newer offer of the same estimate.
+status changes by a client answer (M06) or a manual mark (M17) for the
+version it presents, or by the publication of a newer offer of the same estimate.
 
 ### Identity
 
@@ -251,8 +257,8 @@ entity
 
 ### Identity evidence
 
-- Substitution: two offers are two publications; a client's answer names
-  one.
+- Substitution: two offers are two publications, each with its own document
+  link and time of publication.
 - Continuity: the offer stays the same one while its status changes.
 - Identified by: an identifier PresuPro mints when the publication is
   confirmed.
@@ -477,7 +483,8 @@ a regional reference book (R0-20). It is loaded whole, edition by edition
 - who connected it and when;
 - its status, one of: connected, disconnected.
 
-The owner and the agent connect it and load its editions; both read it. The
+The owner and the agent connect it, disconnect it and load its editions; both
+read it. The
 owner's own price list is not a catalogue of this model: it is the own price
 items (M12) themselves.
 
@@ -563,7 +570,8 @@ owner's price (R0-20). It carries:
 - its unit, its price and whether the price includes tax;
 - its revision, which grows with every change of its unit, its price or its
   tax inclusion; an applied price names the item and the revision applied
-  (M08);
+  (M08). Its code and its name are corrected without a new revision; its
+  kind never changes;
 - who added it and when;
 - its status, one of: active, archived, and for an archived one who archived
   it and when.
@@ -610,7 +618,9 @@ owner decides (R0-22). It carries:
   (R0-26);
 - when it was made;
 - its proposed changes (M20);
-- its status, one of: waiting, accepted, rejected;
+- its status, one of: waiting, accepted, rejected. Accepted means the owner
+  accepted it and its changes were made in the working estimate; rejected
+  means the estimate was left as it was;
 - when the owner decided.
 
 The owner, the agent and Cabinet's reconciliation make one; the owner and the
@@ -826,7 +836,7 @@ None.
 
 The copy of one estimate line inside a version, as the line stood when the
 version was fixed (R0-08). It carries the identifier of the line (M02) it was
-taken from, the name of its zone, and the facts of that line as they stood:
+taken from, the identifier of its zone (M16), and the facts of that line as they stood:
 kind, name, material, quantity, unit, applied price (M08), the waste, markup
 and discount percentages, the earlier material and applied price of a
 replaced material, and the mark "borne by the owner" without its reason. The
@@ -922,7 +932,8 @@ value
 ### Identity evidence
 
 - Substitution: two equal changes in one proposal mean the same.
-- Continuity: it does not change and has no life apart from its proposal.
+- Continuity: it has no life apart from its proposal; an edited reason
+  (R0-37) gives another value in the same proposal.
 
 ### Source of truth
 

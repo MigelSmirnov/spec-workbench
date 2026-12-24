@@ -75,7 +75,7 @@ Boundaries:
 | action | who | output | failure |
 |---|---|---|---|
 | create a draft estimate without an object | owner; agent | the draft with its permanent identity (R0-07) | a failed save is shown and nothing is lost silently (R0-21) |
-| link a draft to a Registry project | owner | the same estimate, now tied to the project number | an unknown project, or one that already has an estimate, is refused (R0-08) |
+| link a draft to a Registry project | owner | the same estimate, now tied to the project number | an unknown project is refused; a project may hold several estimates (R0-08) |
 | edit the working estimate | the current editor (R0-22) | the changed lines and the recalculated total (R0-15) | a change from one who is not the current editor is refused |
 | hand editing to the agent or take it back | owner | one editor per estimate, shown to both (R0-22) | a command of the previous editor that arrives after the handover is refused |
 | propose a change without editing | owner; agent | the proposal beside the current value | it changes nothing until the owner decides |
