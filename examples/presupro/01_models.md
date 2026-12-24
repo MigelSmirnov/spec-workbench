@@ -403,7 +403,10 @@ its name and whether it is connected. A catalogue of a shop or a reference
 book is loaded whole, edition by edition (M11): its items belong to its
 editions, and the catalogue offers for pricing the items of the edition
 loaded last. The owner's price list has no editions of the whole list: its
-items (M12) belong to the list itself and are changed one by one.
+items (M12) belong to the list itself and are changed one by one, or many
+at once from a file the owner prepared; either way each changed item gets its
+own new revision, and a file that repeats the list as it stands changes
+nothing.
 Catalogues are connected independently and used together.
 
 ### Identity
