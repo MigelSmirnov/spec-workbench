@@ -2,10 +2,10 @@
 
 ## Status
 
-Draft for the owner's acceptance. Written as a State 0 frame on 2026-12-22;
+Written as a State 0 frame on 2026-12-22;
 shortened on 2026-12-23 by the owner's decision to what the product is, who
-works with it and what is in and out of it. Not accepted: the question round
-is not closed, and the owner has not accepted the frame as a whole.
+works with it and what is in and out of it. Accepted by the owner on
+2026-12-23, after four question rounds.
 
 Sources, in order of authority:
 

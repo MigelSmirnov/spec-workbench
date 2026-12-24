@@ -6,6 +6,12 @@ cited as R0-nn) and the owner's decisions about rules
 the frame whole). A model names what a concept means, the facts it carries and its identity. Rules, limits and
 refusals are State 2; field types and the complete field list are State 6.
 
+A record that arrives by the one-time move of existing estimates (R0-25) is
+an ordinary record of its model. PresuPro mints its identifier at the move as
+it would for a new one; a moved version keeps the number it had within its
+estimate. Estimates move with their lines, versions, offers, client decisions
+and document links, and without their comments (owner, 2026-12-24).
+
 ## Model M01 — Estimate
 
 ### Meaning
@@ -14,10 +20,10 @@ The working estimate of one object: the plan the owner and the agent edit
 (R0-08). It carries its lines, its conditions of calculation, the tax mode
 the owner chose, the project number once it is linked to a Registry project,
 which of the owner and the agent is its current editor (R0-22), and its
-revision, which grows with every saved change. An estimate moved from the
-running service also carries the number it had there (R0-25); it moves with
-its versions, client decisions and document links, and without its comments
-(owner, 2026-12-24). It holds no
+revision, which grows with every saved change of its lines or of its
+conditions of calculation and names the plan a proposal or a reconciliation
+was made on. An estimate moved from the running service also carries the
+number it had there, as a reference to find it by (R0-25). It holds no
 name, address or fiscal data of a client (R0-02).
 
 ### Identity
@@ -36,7 +42,9 @@ entity
 
 ### Source of truth
 
-PresuPro's own record, written by the actions of the current editor.
+PresuPro's own record. The current editor writes its lines and conditions of
+calculation; the owner writes its link to a project, its tax mode, its editor
+and its archiving (R0-23).
 
 ### Lifecycle candidate
 
@@ -84,7 +92,8 @@ PresuPro's own record, written by the current editor of the estimate.
 ### Lifecycle candidate
 
 None of its own: a line is added, changed and removed with the working
-estimate.
+estimate. A removed line is no longer part of the working estimate; the
+versions fixed while it was there keep their copies of it (M04).
 
 ### Persistence candidate
 
@@ -136,9 +145,11 @@ None.
 
 An immutable numbered snapshot of an estimate, made by an explicit action
 (R0-08). It carries its number within the estimate, who fixed it and when,
-the lines as they stood, the applied prices, the tax mode, the calculated
-breakdown (M09) and the edition of the calculation rules it was made with, so
-that it is reproducible later (R0-17). The client's consent belongs to one
+a copy of every line as it stood, each naming the line (M02) it was taken
+from, with its applied price and the text of the comments that explained it;
+the organisation fee; the tax mode; the calculated breakdown (M09); and the
+version of the algorithm and the edition of the calculation rules it was made
+with, so that it is reproducible later (R0-17). The client's consent belongs to one
 version (R0-10).
 
 ### Identity
@@ -160,8 +171,9 @@ PresuPro's own record, issued once from the working estimate.
 
 ### Lifecycle candidate
 
-None: a version is fixed and stays. Its comments and reasons alone can be
-cleared (OR-31).
+None: a version is fixed and stays. The text of comments it copied is the
+one part that can be removed from it later, when the owner clears the free
+text of the estimate (OR-31).
 
 ### Persistence candidate
 
@@ -175,8 +187,11 @@ None.
 
 ### Meaning
 
-The fact that a version was published to the client (R0-08). It carries the
-version it presents, when it was published and its state: waiting for the
+The fact that a version was published to the client (R0-08). It is recorded
+when the service «Documents» confirms the publication the owner ordered;
+until then only the document link of that request exists (M07). It carries
+the version it presents, the document link of its publication, when it was
+published and its state: waiting for the
 client's decision, accepted, refused, or replaced by a newer offer of the
 same estimate (`sources/owner_rules_20261223.md`, the fuller text of R0-08). Not every version becomes an offer.
 
@@ -228,8 +243,9 @@ entity
 - Substitution: an answer in the decisions service and the owner's mark of
   the same outcome are two records with different sources; both are kept.
 - Continuity: a decision is recorded once and does not change.
-- Identified by: for a copied answer, the identifier the decisions service
-  gave to its record; for a manual mark, an identifier PresuPro mints.
+- Identified by: its channel together with, for a copied answer, the
+  identifier the decisions service gave to its record, and for a manual mark,
+  an identifier PresuPro mints.
 
 ### Source of truth
 
@@ -254,9 +270,10 @@ None.
 
 The trace of a document the service «Documents» made from a version: a PDF,
 an offer or a Holded document (R0-03). It carries the version, the kind of
-document, the link to it, its amount and its checksum. While the answer of
-«Documents» is lost it carries the state "needs reconciliation" instead
-(R0-21). PresuPro keeps no document itself (R0-39).
+document and the state of the request. Once «Documents» has answered it
+also carries the link to the document, its amount and its checksum. While
+the answer is lost it carries the state "needs reconciliation" and none of
+those three (R0-21). PresuPro keeps no document itself (R0-39).
 
 ### Identity
 
@@ -294,7 +311,7 @@ None.
 
 The values an estimate keeps when a price is chosen for a line: the price,
 the unit, whether the price includes tax, the source and the edition it came
-from (R0-20). With them the estimate opens and recalculates after the
+from, where its catalogue has editions (R0-20). With them the estimate opens and recalculates after the
 catalogue is disconnected.
 
 ### Identity
@@ -367,8 +384,10 @@ None.
 
 One source of prices connected to PresuPro: the owner's own price list, the
 offers of a shop, or a regional reference book (R0-20). It carries its kind,
-its name, whether it is connected, and its editions (M11). Catalogues are
-connected independently and used together.
+its name, whether it is connected, and its items (M12). A catalogue of a
+shop or a reference book is loaded whole, edition by edition (M11); the
+owner's price list has no editions, its items are changed one by one.
+Catalogues are connected independently and used together.
 
 ### Identity
 
@@ -404,7 +423,8 @@ None.
 
 ### Meaning
 
-The prices of a catalogue as they were loaded at one time (R0-20). It carries
+The prices of a catalogue of a shop or of a reference book as they were
+loaded at one time (R0-20). It carries
 its catalogue, when it was loaded and its items (M12). An applied price names
 the edition it came from; a new edition allows proposing a replacement and
 does not change an estimate.
@@ -482,8 +502,10 @@ None.
 A proposed change of the working estimate that changes nothing until the
 owner decides (R0-22). It comes from the owner, from the agent, or as the
 result of a reconciliation of purchases (R0-26). It carries the estimate and
-the revision it was made on, the lines it touches, for each the current and
-the proposed value with its reason, who made it and when.
+the revision it was made on, who made it and when, and its changes: a line
+to add, a line to remove, or new values for a line beside its current ones,
+each with its reason. It proposes nothing about the facts of the estimate
+only the owner writes.
 
 ### Identity
 
@@ -518,10 +540,13 @@ None.
 
 ### Meaning
 
-A reason and a comment explaining a change (OR-12). One comment may
-explain several lines. It carries its text, the lines it explains, who wrote
-it and when. It is written without names and addresses (R0-02); the owner and
-the agent both read and edit it (R0-37), and the owner can clear it (OR-31).
+A reason and a comment explaining a change (OR-12). It belongs to one
+estimate and explains one or several lines of that estimate. It carries its
+text, the lines it explains, who wrote it and when. A version copies the text
+of the comments that explained its lines when it is fixed (M04). It is written without names and addresses (R0-02); the owner and
+the agent both read and edit it (R0-37). When the owner clears the free
+text of an estimate, its comments are deleted, and their text is removed from
+its versions (OR-31).
 
 ### Identity
 
@@ -541,7 +566,7 @@ PresuPro's own record of what its writer entered.
 
 ### Lifecycle candidate
 
-written → cleared.
+None: written, edited, and deleted when the owner clears the free text.
 
 ### Persistence candidate
 
