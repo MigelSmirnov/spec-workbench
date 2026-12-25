@@ -76,7 +76,7 @@ def _text(value, label):
     return value.strip()
 
 
-def _model(card: dict, keys: set[str]) -> str:
+def _model(card: dict, prompts: dict[str, str]) -> str:
     if not isinstance(card, dict) or set(card) != {"id", "name", "answers"}:
         raise ValueError("each card needs exactly id, name and answers")
     mid = card["id"]
@@ -86,11 +86,12 @@ def _model(card: dict, keys: set[str]) -> str:
     if len(name.splitlines()) != 1:
         raise ValueError(f"{mid}: name must be one line")
     answers = card["answers"]
-    if not isinstance(answers, dict) or set(answers) != keys:
+    if not isinstance(answers, dict) or set(answers) != set(prompts):
         raise ValueError(f"{mid}: answer every decision-map item S1-01 through S1-18 exactly once")
     a = {int(k[3:]): _text(v, f"{mid} {k}") for k, v in answers.items()}
-    if any(a[int(k[3:])] == v for k, v in questions().items()) or any(a[i].casefold().rstrip(".") == "none"
-                                      for i in (1, 2, 3, 4, 7, 8, 12, 16)):
+    if any(answers[k].strip() == question for k, question in prompts.items()):
+        raise ValueError(f"{mid}: answer the prompts instead of copying them")
+    if any(a[i].casefold().rstrip(".") == "none" for i in (1, 2, 3, 4, 7, 8, 12, 16)):
         raise ValueError(f"{mid}: missing substantive answers")
     if a[9] not in ("entity", "value", "UNRESOLVED"):
         raise ValueError(f"{mid} S1-09: expected entity, value or UNRESOLVED")
@@ -115,8 +116,8 @@ def render(data: dict) -> bytes:
     cards = data["models"]
     if not isinstance(cards, list) or not cards:
         raise ValueError("at least one model card is required")
-    keys = set(questions())
-    bodies = [_model(card, keys) for card in cards]
+    prompts = questions()
+    bodies = [_model(card, prompts) for card in cards]
     if len({card["id"] for card in cards}) != len(cards):
         raise ValueError("duplicate model ID")
     return ("# State 1 — Domain models\n\n" + "\n\n".join(bodies) + "\n").encode()
@@ -225,6 +226,8 @@ def submit(case, form):
         verify(case)
     except Exception:
         for path, before in old.items():
+            if path.exists() and path.read_bytes() == before:
+                continue
             if before is None:
                 path.unlink(missing_ok=True)
             else:
