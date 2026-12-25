@@ -17,7 +17,8 @@
 6. `scripts/evaluate.py`, `scripts/filters.py`: метрики. `scripts/route.py`: маршрут.
 
 Дополнение: [проверка фильтра на 213 вопросах State 1](state1-replay/REPORT.md);
-[сравнение двух промптов судьи](judge-comparison/REPORT.md).
+[сравнение двух промптов судьи](judge-comparison/REPORT.md),
+[краткий ответ](judge-comparison/SUMMARY.md).
 
 ## Файлы
 
