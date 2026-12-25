@@ -21,6 +21,7 @@ import design_decision_witness
 from imports_workbench import service as imports_closure
 from imports_workbench.model import ImportsError
 import design_emitter_binding
+import design_index
 import design_lint
 import design_record_construction
 import design_semantic_handoff
@@ -29,6 +30,8 @@ import design_router_context
 import design_stage3
 import design_state0
 import state_forms
+import state2_delegation
+import state2_gate
 import design_model_cards as cards
 import design_stage4
 import design_stage5
@@ -163,6 +166,8 @@ def _result(
         payload["form"] = None
         payload["model_cards"] = cards.instructions(project, project_text)
         payload["author_guidance"] = [payload["model_cards"]["instruction"], *payload["author_guidance"]]
+    if phase == "state2_rules_decisions" and state2_delegation.required(project):
+        payload["edit_tool"] = "tools/state2_delegation.py"
     payload.update(extra)
     return payload
 
@@ -673,10 +678,36 @@ def _question_gate(sequence: dict[str, Any], project: Path, project_text: str, r
             question_round=shlex.join(command),
         )
         result["action"] = {"tool": command[1], "args": command[2:], "command": shlex.join(command)}
+        if state == 2 and state2_delegation.required(project):
+            if status.get("contradictions") and not status.get("needs_round"):
+                return _state2_write(project, project_text, result)
+            if status.get("awaiting_disposition"):
+                result["repair_action"] = _named_action(
+                    "delegate.repair", "tools/state2_delegation.py", ["issue", project_text, "--repair"])
+                result["author_guidance"].insert(0, "For a fix, delegate the revision with repair_action.")
         if status.get("open_units") and (status.get("needs_round") or "needs_round" not in status):
             result["action"]["operation"] = "questions.ask"
         return result
     return None
+
+
+def _state2_write(project: Path, project_text: str, step: dict[str, Any]) -> dict[str, Any]:
+    """Route both the first draft and a failed draft to a separate worker."""
+    if not state2_delegation.required(project):
+        return step
+    repair = state2_gate.repair(project)
+    try:
+        task = state2_delegation.issue(project, repair=repair)
+    except (ValueError, OSError) as exc:
+        step.update(blocked=True, question_round=None,
+                    action=_named_action("delegate.verify", "tools/state2_delegation.py", ["verify", project_text]),
+                    reason=f"Restore valid State 2 inputs and receipt history before delegation: {exc}")
+        return step
+    action = _named_action(task["operation"], "tools/state2_delegation.py",
+                           ["issue", project_text, *(["--repair"] if repair else [])])
+    step.update(blocked=True, action=action, delegation=task, question_round=None,
+                reason="Delegate State 2 to a separate worker before writing. " + step["reason"])
+    return step
 
 
 def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
@@ -732,15 +763,26 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
     try:
         state2 = design_lint.lint_project(project, state=2)
     except design_lint.DesignLintError as exc:
-        return _result(
+        step = _result(
             sequence=sequence, project=project, project_text=project_text,
             phase="state2_rules_decisions", blocked=True,
             reason=f"State 2 could not be inspected deterministically: {exc}",
         )
+        return _state2_write(project, project_text, step)
     s2 = state2.summary
+    if not s2.errors and s2.open_questions and state2_delegation.required(project):
+        questions = design_index.list_items(project, state=2, kind="open_question")
+        return _result(
+            sequence=sequence, project=project, project_text=project_text,
+            phase="state2_rules_decisions", blocked=True, question_round=None,
+            reason="Ask the owner to resolve the State 2 questions, then delegate the revision.",
+            summary={"state": 2, "open_questions": s2.open_questions}, owner_questions=questions,
+            action=_named_action("owner.answer", "tools/design_index.py",
+                                 [project_text, "--list", "--state", "2", "--kind", "open_question"]),
+        )
     unread = _unread_step(sequence, project, project_text, "state2_rules_decisions", s2.decisions)
     if unread is not None:
-        return unread
+        return _state2_write(project, project_text, unread)
     if s2.decisions == 0 or s2.errors:
         if s2.decisions == 0 and state2_source:
             reason = "State 2 source exists but has no indexed accepted decisions; normalize or migrate its decision structure."
@@ -748,12 +790,13 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
             reason = "Author indexed State 2 accepted decisions."
         else:
             reason = "Repair deterministic State 2/security findings."
-        return _result(
+        step = _result(
             sequence=sequence, project=project, project_text=project_text,
             phase="state2_rules_decisions", blocked=bool(s2.errors), reason=reason,
             summary={"decisions": s2.decisions, "errors": s2.errors, "warnings": s2.warnings},
             findings=_lint_findings(state2),
         )
+        return _state2_write(project, project_text, step)
 
     stop = _transition_stop(sequence, project, project_text, "state2_rules_decisions")
     if stop is not None:

@@ -51,7 +51,7 @@ jobs:
           startsWith(github.ref_name, 'tools/')
         run: python -m pytest -q --junitxml=../ci-artifacts/pytest.xml
 
-      - name: Verify generated State 1 on card-managed project branches
+      - name: Verify generated models and delegated rules on project branches
         env:
           PROJECT_REF: ${{ github.base_ref || github.ref_name }}
         run: |
@@ -61,6 +61,10 @@ jobs:
           for project in json.loads(Path("PROJECT_INDEX.json").read_text())["projects"]:
               if project.get("state1_format") == "cards" and project["canonical_ref"] == os.environ["PROJECT_REF"]:
                   subprocess.run([sys.executable, "tools/design_model_cards.py", "verify", project["path"]], check=True)
+              if project.get("state2_delegated") and project["canonical_ref"] == os.environ["PROJECT_REF"]:
+                  case = Path(project["path"])
+                  if any(case.glob("02_rules*.md")) or any(case.glob("20_*.md")) or (case / "state2_delegation.json").exists() or any(case.glob("30_*.md")):
+                      subprocess.run([sys.executable, "tools/state2_delegation.py", "verify", str(case)], check=True)
           PYTHON
 
       - name: Check patch integrity

@@ -153,7 +153,23 @@ python tools/design_index.py examples/<case> --list --state 2
 python tools/design_lint.py examples/<case> --state 2
 ```
 
-To develop one outcome from an existing accepted decision, open the form in
+For projects with `state2_delegated` in `PROJECT_INDEX.json`, `next` and `advance`
+return a delegation task before the first draft or a repair. Save the exact
+`authoring.delegation` object as `ticket.json` outside the case. Give only that
+object to a fresh worker without conversation history or repository access.
+Save its full reply as `candidate.md` unchanged, then run
+
+```bash
+python tools/state2_delegation.py submit "$CASE" ticket.json candidate.md --worker "$WORKER_ID"
+python tools/state2_delegation.py verify "$CASE"
+```
+
+Run `next` again. For `owner.answer`, obtain the owner's decisions before
+requesting a revision with `python tools/state2_delegation.py issue "$CASE" --repair`.
+Restore any unrecorded edits before retrying. Receipts detect drift and record
+worker IDs. The orchestrator is responsible for worker isolation.
+
+For other projects, to develop one outcome from an existing accepted decision, open the form in
 the author's current case checkout (replace A12 with its actual decision ID):
 
 ```bash
