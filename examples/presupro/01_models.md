@@ -184,7 +184,7 @@ Created by "apply a price to a line" (the current editor: owner or agent) and by
 - F05: edition: the edition of that catalogue; for an item of the owner's price list, the date of the item's change the price stood at (OR-51); a price entered by hand has none (decision: R0-20)
 - F06: price list item: for a price taken from the owner's price list, the item it was taken from (M15) (decision: OR-51)
 
-All its facts are written once, at the application.
+All its facts are written once: at the application, or at the move for a price that comes by it.
 
 Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47). A price that comes by the move keeps every fact it had, its source, its edition and its price list item among them, whether or not what they name is present here (R0-20).
 
@@ -207,7 +207,7 @@ Author checks (not product rules):
 
 ### Source of truth
 
-An immutable observation: what the source said when the price was applied. The catalogue is the authority for what was published, the estimate for what was applied.
+An immutable observation: what the source said when the price was applied; a moved price is that observation as the running service kept it. The catalogue is the authority for what was published, the estimate for what was applied.
 
 ### Lifecycle candidate
 
