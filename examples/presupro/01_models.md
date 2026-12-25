@@ -330,7 +330,7 @@ None.
 
 ### Meaning
 
-An immutable numbered snapshot of an estimate, made by an explicit action. It is what a client is shown and agrees to, what a document is made from and what two states of an estimate are compared by. The product needs it so that what was agreed stays as it was while the working estimate goes on changing, and so that a calculation can be reproduced later.
+A numbered snapshot of an estimate, made by an explicit action; its lines, prices and sums never change. It is what a client is shown and agrees to, what a document is made from and what two states of an estimate are compared by. The product needs it so that what was agreed stays as it was while the working estimate goes on changing, and so that a calculation can be reproduced later.
 
 Created by "fix a version" (owner; agent, for comparison) and by the one-time move, which brings the fixed versions of a moved estimate. Its lines, prices and sums are never changed. Clearing the free text of the estimate removes its comments, its reasons and its note (owner; OR-31, OR-70); one version can be archived. Read by the owner and the agent, by comparison, and by handing its snapshot to «Documents» (owner only).
 
@@ -351,9 +351,9 @@ Created by "fix a version" (owner; agent, for comparison) and by the one-time mo
 
 Written once, at fixing: everything except the note and the free text of its explanations, which clearing removes (OR-31, OR-70), and the archived mark. For a moved version the date of fixing and who fixed it are carried as the running service recorded them, and stay absent where it recorded none; its note does not come (OR-70).
 
-Belongs to one estimate (M01). May be published as one offer (M08). Receives client's decisions (M09, M10). Has documents (M11).
+Belongs to one estimate (M01). May be published by the owner as one offer (M08), also when the agent fixed it (OR-60). Receives client's decisions (M09, M10). Has documents (M11).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It is to hold no personal data (R0-02), but a name may turn up in its note (OR-70). The agent reads it and may fix one for comparison (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data (R0-02). Its note is free text: it is written without names and addresses and the window says so at input, as for comments (an engineering reading of R0-02), and it is cleared at the owner's wish (OR-70). The agent reads it and may fix one for comparison (R0-23).
 
 ### Identity
 
@@ -372,7 +372,7 @@ Author checks (not product rules):
 
 ### Source of truth
 
-The product's own record; an immutable observation of the working estimate at the moment of fixing.
+The product's own record; an observation of the working estimate at the moment of fixing, whose lines, prices and sums never change.
 
 ### Lifecycle candidate
 
@@ -416,7 +416,7 @@ entity
 - Identified by: It is identified by the version it publishes: an offer is that version, published (R0-08). PresuPro creates it at the publication. That a version is published as an offer at most once is an engineering reading: the sources define an offer as a published version and describe no second publication of one version.
 
 Author checks (not product rules):
-- S1-05 Separation: No. It is kept apart from the version because a version exists without being published and never changes, while the offer changes with the client's answer. It is kept apart from the document record (M11) because that one tells whether the publication reached «Documents», and this one what the client did with it.
+- S1-05 Separation: No. It is kept apart from the version because a version exists without being published and its lines, prices and sums never change, while the offer changes with the client's answer. It is kept apart from the document record (M11) because that one tells whether the publication reached «Documents», and this one what the client did with it.
 - S1-06 Structure: No. The status is the offer's own closed vocabulary (R0-08) and stands for nothing else.
 - S1-11 Projection: Not wholly. The publication and its moment are facts nothing else holds. Accepted and refused follow from the decision records (M09, M10) and replaced from a newer offer; whether the status is kept or worked out from them is left to the later states.
 
