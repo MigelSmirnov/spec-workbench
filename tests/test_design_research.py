@@ -215,7 +215,7 @@ def test_decision_authority(kind, action):
 
 
 def test_hold_only_the_affected_question():
-    findings = [{"verified": True, **_finding(**changes)} for changes in
+    findings = [{"verified": True, "removable": False, **_finding(**changes)} for changes in
                 ({"verified": False}, {"removable": True}, {"class": "later_state"})]
     candidates = [{**QUESTION, "finding": i} for i in (1, 2, 3)] + [{**QUESTION, "needed_by_state": 2}, QUESTION]
     result = service.route_candidates(candidates, findings, 1)
