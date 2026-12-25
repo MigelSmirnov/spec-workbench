@@ -136,6 +136,10 @@ def save_json(path, payload):
 
 def author(args):
     case = args.case
+    if args.command == "apply":
+        import state2_delegation
+        if state2_delegation.required(case):
+            raise ValueError("State 2 requires delegation. Use authoring next for the delegated task.")
     form = json.loads(args.form.read_text(encoding="utf-8"))
     current, level, source_text = open_form(case, form["anchor"])
     refresh = current["return_to"]["reopen"]

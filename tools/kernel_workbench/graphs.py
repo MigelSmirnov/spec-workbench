@@ -69,6 +69,13 @@ def _notes_served(case: Path, name: str, *, factory_root: Path | None, snapshot:
 
 
 def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
+    if name == "state2_delegation":
+        import state2_gate
+        try:
+            report = state2_gate.status(case)
+        except (ValueError, OSError):
+            return adapter.failure(name, "no_report", snapshot=snapshot, tools=tools)
+        return adapter.reduce_report(name, adapter.load_operations()[name], report, snapshot=snapshot, tools=tools)
     import design_state0
 
     import design_research
@@ -97,6 +104,10 @@ def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
                 step, codes = name, result["codes"]
                 action = "repair_tool_run" if result["outcome"] == "error" else \
                     operations[name]["action_on_findings" if result["errors"] else "action"]
+                if name == "state2_delegation" and "STATE2-OWNER" in codes:
+                    action = "owner.answer"
+                if name == "state2_delegation" and "STATE2-VERIFY" in codes:
+                    action = "delegate.verify"
                 break
         return {"check": DECISION, "snapshot": snapshot, "tools": tools, "outcome": "reported", "ready": not step,
                 "step": step, "action": action, "codes": codes}
@@ -114,9 +125,11 @@ NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
 # The form of the frame first: a frame the gate refuses is one the rounds cannot see.
 # then the research, where the case declares its sources: a round on an unresearched text asks about inventions.
 STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
-# States 1 and 2 have no node for their form: design_lint answers in another shape, and `authoring next` stops at a
-# form that fails before it names the research.
-LATER_STATE_ORDERS = {state: (f"state{state}_research", f"state{state}_round") for state in (1, 2)}
+# Delegated State 2 text must be current before research or rounds on that text.
+LATER_STATE_ORDERS = {
+    1: ("state1_research", "state1_round"),
+    2: ("state2_delegation", "state2_research", "state2_round"),
+}
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
