@@ -487,11 +487,10 @@ def judge_instruction(state: int, reopened: bool, later_files: list[str] | None 
     files = (STATE_FILES.format(state=state, files=", ".join(state_files),
                                 change=", each with its change since the state was closed" if reopened else "")
              if state_files else "")
-    prefix = ""
     if state == 2:
         from design_prompt import policy
-        prefix = policy("judge") + "\n\n"
-    return prefix + JUDGE.format(state=state, preexisting=preexisting, answered_later=answered_later,
+        scope_rule = "\n\n" + policy("judge") + "\n\n" + scope_rule
+    return JUDGE.format(state=state, preexisting=preexisting, answered_later=answered_later,
                         judged_before=JUDGED_BEFORE if precedents else "", unquoted_gap=unquoted_gap,
                         later_state=(LATER_REQUIREMENT if requirement else LATER_STATE.format(state=state)) if state < LAST_DESIGN_STATE else "",
                         scope_rule=scope_rule, contradiction_extra=bases,
