@@ -11,8 +11,10 @@ The research is the step before the round. It reads the state against two
 things the round does not have:
 
 - the **decision map** ([decision_map.json](decision_map.json)): what States 0,
-  1 and 2 must answer and what they must leave to a later state. It adds no
-  rule; every item names the document it restates;
+  1 and 2 must answer and what they must leave to a later state. Every item
+  names the document it restates. A boundary case says who owns a passage two
+  states could claim; where none does, the later state owns it (`tie_rule`).
+  Both may rest on an owner decision, named in `source`;
 - the **sources of the case**: the documents that hold the owner's decisions,
   declared by the case with their authority.
 

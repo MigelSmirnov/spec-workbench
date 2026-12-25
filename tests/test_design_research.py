@@ -59,6 +59,20 @@ def test_every_item_of_the_map_names_a_document_of_the_method() -> None:
             assert (SKILL / item["source"].split()[0]).is_file(), item
 
 
+@pytest.mark.parametrize("state", service.STATES)
+def test_the_map_given_to_a_researcher_says_who_owns_a_passage_two_states_could_claim(state: int) -> None:
+    decision_map = service.load_map()
+    text = service._map_text(decision_map, state)
+    boundary = text.split("## Boundary cases\n", 1)[1]
+    assert boundary.startswith(decision_map["tie_rule"]["rule"])
+    cases = [item["case"] for item in decision_map["boundary_cases"]]
+    assert len(cases) == len(set(cases))
+    for item in decision_map["boundary_cases"]:
+        assert f"- {item['case']}: {item['owner']}" in boundary
+        first = item["source"].removeprefix("inference from ").split()[0].rstrip(";")
+        assert (SKILL / first).is_file(), item
+
+
 def test_a_case_that_declares_no_sources_owes_no_research(tmp_path: Path) -> None:
     case = _case(tmp_path)
     report = service.status(case, 1)
