@@ -146,7 +146,7 @@ entity
 
 - Substitution: No. It is a line of one estimate that the client sees and agrees to, and it is followed from version to version as that line.
 - Continuity: Yes. A changed percentage or a changed base leaves it the same fee line, shown in a comparison as a change of that line.
-- Identified by: PresuPro mints the identity when the fee line is added to the working estimate, from nothing in its content; a change of percentage or base keeps it. This is an engineering reading: the sources say only that it is a line.
+- Identified by: PresuPro mints the identity when the fee line is added to the working estimate, from nothing in its content; a change of percentage or base keeps it. This is an engineering reading: the sources say only that it is a line. A fee line that comes by the move gets its identity at the move, as a new one does; its copies in the moved versions carry that same identity.
 
 Author checks (not product rules):
 - S1-05 Separation: No. The percentage and the base change together, as one client condition. It is kept apart from the estimate line (M02) because it has neither material, quantity nor an applied price and is calculated from other lines.
@@ -182,6 +182,7 @@ Created by "apply a price to a line" (the current editor: owner or agent). Never
 - F03: tax basis: whether the price includes IVA (included, without IVA, unknown) and the rate when it is known (decision: R0-20)
 - F04: source: the catalogue the price was taken from, or the mark "entered by hand" for a price typed into the line (decision: OR-47)
 - F05: edition: the edition of that catalogue; for an item of the owner's price list, the date of the item's change the price stood at (OR-51); a price entered by hand has none (decision: R0-20)
+- F06: price list item: for a price taken from the owner's price list, the item it was taken from (M15) (decision: OR-51)
 
 All its facts are written once, at the application.
 
@@ -200,7 +201,7 @@ value
 - Identity applicability: It has no identity of its own. It lives inside the estimate line that applied it (M02) and inside the copies of that line in fixed versions (M07).
 
 Author checks (not product rules):
-- S1-05 Separation: No. The five facts are taken together in one action and replaced together.
+- S1-05 Separation: No. The six facts are taken together in one action and replaced together.
 - S1-06 Structure: No. The tax basis is a closed vocabulary with a rate; source and edition are designations of a catalogue and of its edition, or the one mark "entered by hand" (OR-47).
 - S1-11 Projection: No. It is a copy taken at one moment and deliberately not derived from the catalogue: it must stay when the catalogue is updated or disconnected (R0-20).
 
@@ -226,18 +227,18 @@ None.
 
 The reason and the comment given to a change of an estimate: why a quantity, a composition or a price became different. One explanation may cover several lines. The product needs it so that the owner can tell which decisions explain the difference between what was agreed and the plan, and so that the category of a reason stays for analysis after the free text is cleared.
 
-Created and edited by the owner and by the agent on the estimates it works with (R0-37); the agent carries a reason over from its task and leaves an unknown one open. Its free text is removed by clearing the free text of the estimate (owner). Copied into a version at fixing. Read by the owner and the agent.
+Created and edited by the owner and by the agent on the estimates it works with (R0-37); the agent carries a reason over from its task and leaves an unknown one open. Its free text is removed by clearing the free text of the estimate (owner). Copied into a version at fixing. Read by the owner and the agent. No explanation comes by the one-time move: old comments are not moved (OR-40), and the running service has no reason categories.
 
 - F01: explanation identity: what a later edit of the text addresses it by (inference: comments of a line stay through a replacement of its material (OR-42) and are edited later (R0-37), so each has to be addressed on its own)
 - F02: estimate: the estimate the explanation belongs to (decision: OR-12)
 - F03: explained lines: the one or several lines of that estimate it explains (decision: OR-12)
-- F04: reason category: one category from the list the owner keeps, kept for analysis after the free text is gone (decision: OR-49)
+- F04: reason category: one reason category (M16), kept for analysis after the free text is gone (decision: OR-49)
 - F05: reason text: the reason in free words, written without names and addresses (decision: OR-12)
 - F06: comment text: the comment in free words, written without names and addresses (decision: OR-12)
 
 The explanation identity is written once. The sources ask for no author and no date of a comment, so none is carried.
 
-Belongs to one estimate (M01). Explains one or several lines (M02) and fee lines (M03) of it. Copied into versions (M07), from which clearing also removes its free text (OR-31). The reason of a borne-by-owner mark (M02) is such an explanation of that line; this is an engineering reading, so that a reason is written in one place and clearing reaches it (OR-31).
+Belongs to one estimate (M01). Explains one or several lines (M02) and fee lines (M03) of it. Copied into versions (M07), from which clearing also removes its free text (OR-31). The reason of a borne-by-owner mark (M02) is such an explanation of that line; this is an engineering reading, so that a reason is written in one place and clearing reaches it (OR-31). Names one reason category (M16).
 
 One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is the one place where a person may type a name or an address; it is written without them and the window says so at input (R0-02). The agent reads and edits it (R0-37). At the owner's wish it is cleared in the working estimate and in the fixed versions (OR-14, OR-31).
 
@@ -253,7 +254,7 @@ entity
 
 Author checks (not product rules):
 - S1-05 Separation: No. The category, the reason and the comment are given together for one change. The free text and the category have different lives, since clearing removes the first and keeps the second, but they describe one thing.
-- S1-06 Structure: No. The reason category is one of a list the owner adds to and renames; the list starts with: forgotten work or delivery, wrong quantity, material missing or replaced, other (OR-49).
+- S1-06 Structure: No. The reason category is a record of the owner's list (M16), named by its identity, so that renaming a category keeps it on the explanations that carry it (OR-49).
 - S1-11 Projection: No. The actual difference in quantity, composition or price is shown by the product from the lines; the explanation is what a person or the agent adds to it and nothing else holds it.
 
 ### Source of truth
@@ -393,7 +394,7 @@ Created when «Documents» confirms the publication the owner ordered (owner onl
 
 - F01: version: the version the offer publishes (decision: R0-08)
 - F02: status: waiting, accepted, refused or replaced (decision: R0-08)
-- F03: published at: the moment the waiting counts from; the object shows how long an offer has waited (decision: brief §3)
+- F03: published at: the moment the waiting counts from; the object shows how long an offer has waited; for an offer that comes by the move, the moment of publication the running service recorded (decision: brief §3)
 - F04: publication document: the record of the publication made by «Documents» (M11) (decision: R0-03)
 
 Written once, at the publication: the version and the moment of publication.
@@ -489,7 +490,7 @@ None.
 
 The owner's record that the client accepted or refused a version outside the portal, for instance by telephone, with the channel and the date. The product needs it because a client may decide without answering in the decisions service, and the agreed version must still be known.
 
-Created by the owner only, by hand in the window (R0-23), and withdrawn by the owner only (OR-50). The agent cannot create or change one (R0-11). Read by the owner and the agent, and where an accepted version is required (R0-10). Also created by the one-time move, for a moved estimate (OR-40).
+Created by the owner only, by hand in the window (R0-23), and withdrawn by the owner only (OR-50). The agent cannot create or change one (R0-11). Read by the owner and the agent, and where an accepted version is required (R0-10). Also created by the one-time move, for a moved estimate (OR-40). The running service has no withdrawal, so no withdrawn mark comes by the move; this is an engineering reading.
 
 - F01: mark identity: what tells one mark from another (inference: R0-11 keeps the manual mark as a record of its own kind and R0-21 gives a repeated command one result, so a mark is a record that is told apart)
 - F02: version: the version the client decided on (decision: R0-10)
@@ -512,7 +513,7 @@ entity
 
 - Substitution: No. A mark is the owner's statement about one version, with legal weight; another mark with the same words on another version is another statement.
 - Continuity: Yes. It stays the same record when the owner withdraws it (OR-50). Nothing else about it changes; a later action, such as a Holded document for the accepted version, relies on a mark in force.
-- Identified by: PresuPro mints the identity when the owner puts the mark, from nothing personal. A repeated command gives the one mark (R0-21). This is an engineering reading.
+- Identified by: PresuPro mints the identity when the owner puts the mark, from nothing personal. A repeated command gives the one mark (R0-21). This is an engineering reading. A mark that comes by the move gets its identity at the move, as a mark put by hand does.
 
 Author checks (not product rules):
 - S1-05 Separation: No. It is one statement of the owner, made at once.
@@ -565,7 +566,7 @@ entity
 
 - Substitution: No. Each record stands for one particular document of one version; two documents with the same amount are two documents.
 - Continuity: Yes. It is the same action while its answer is awaited, when the answer is lost and when the outcome is confirmed.
-- Identified by: PresuPro mints the identity when the owner gives the command, before anything is sent, so that a repeated command and a late answer meet the same record (R0-21). This is an engineering reading. The link and the checksum are given by «Documents» and are facts, not the identity.
+- Identified by: PresuPro mints the identity when the owner gives the command, before anything is sent, so that a repeated command and a late answer meet the same record (R0-21). This is an engineering reading. The link and the checksum are given by «Documents» and are facts, not the identity. A record that comes by the move gets its action identity at the move. Only confirmed documents move, since OR-40 names the links to issued documents; each comes with the link, the amount and the checksum the running service recorded, absent where it recorded none. This is an engineering reading.
 
 Author checks (not product rules):
 - S1-05 Separation: No. The request and its answer are one outside action. The three kinds are kept in one model because R0-03 gives them the same facts: link, amount, checksum.
@@ -748,7 +749,7 @@ None.
 
 One position of the owner's own price list: the owner's own work or a usual price, with its price, unit and tax basis. The product needs it because the owner prices by own prices too, including positions no outside catalogue has, and changes them as working data.
 
-Created and changed by the owner and the agent (OR-36). Archived and brought back by the owner only (OR-36). Never deleted. Read by the search in the window and by applying a price to a line.
+Created and changed by the owner and the agent (OR-36). Archived and brought back by the owner only (OR-36). Never deleted. Read by the search in the window and by applying a price to a line. The owner's code is changed as the name is; the earlier code is not kept and no longer names the item. This is an engineering reading: no source asks for a history of codes.
 
 - F01: item identity: what a change and an archiving address the item by (decision: OR-36)
 - F02: name of the position (inference: an item is offered for new lines (OR-36), so it has a name to be chosen by)
@@ -757,7 +758,7 @@ Created and changed by the owner and the agent (OR-36). Archived and brought bac
 - F05: tax basis (decision: OR-36)
 - F06: archived mark: an archived item is no longer offered for new lines and stays in the history (decision: OR-36)
 - F07: owner's code: the code the owner gave the item, by which a row of a loaded file names it (decision: OR-45)
-- F08: changed at: the date of the last change of the item's price, unit or tax basis; an applied price names it (decision: OR-51)
+- F08: changed at: the date the item was added, then the date of the last change of its price, unit or tax basis; an applied price names it (decision: OR-51)
 
 The item identity is written once. The date of change is written at every change of price, unit or tax basis (OR-51). The sources ask for no author of an item.
 
@@ -791,6 +792,54 @@ Offered, then archived, and back to offered (OR-36). Never deleted. Estimates th
 ### Persistence candidate
 
 Durable storage. The owner's price list is the one catalogue the backup copies (brief §5).
+
+### Open questions
+
+None.
+
+## Model M16 — Reason category
+
+### Meaning
+
+One kind of reason for a change of an estimate, such as a forgotten work or a wrong quantity. The product needs it so that the kind of a reason stays for analysis after the free text of an explanation is cleared, under a name the owner chooses.
+
+The product starts with four categories: forgotten work or delivery, wrong quantity, material missing or replaced, other (OR-49). The owner adds a category and renames one (OR-49). Read by the owner and the agent when an explanation is written, and by the analysis of estimates.
+
+- F01: category identity: what an explanation names the category by (inference: OR-49 lets the owner rename a category while explanations keep it for analysis, so an explanation has to name the category by something a rename does not change)
+- F02: name: the words the owner sees and chooses (decision: OR-49)
+
+The category identity is written once. The sources ask for no author and no date of a category.
+
+Named by change explanations (M05), and through them by the copies of explanations in versions (M07).
+
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07). The name is the owner's free words and holds no name or address of a client (R0-02). Only the owner changes the list (OR-49); the agent reads it.
+
+### Identity
+
+entity
+
+### Identity evidence
+
+- Substitution: No. Two categories are two kinds of reason even if the owner gives them similar names; each explanation names one of them.
+- Continuity: Yes. A renamed category is the same category, and the explanations that carry it now show the new name (OR-49).
+- Identified by: PresuPro mints the identity when the category is added, and for the four starting ones when the product is first set up, from nothing in the name. Renaming keeps it.
+
+Author checks (not product rules):
+- S1-05 Separation: No. It is a name and nothing else.
+- S1-06 Structure: No.
+- S1-11 Projection: No. The list is the owner's own data and cannot be worked out from the explanations.
+
+### Source of truth
+
+The product's own record; the owner is the authority for the list.
+
+### Lifecycle candidate
+
+No status vocabulary. OR-49 lets the owner add and rename; it names no removal, so none is given here. Whether a category in use may be removed or merged is left to the owner and State 2.
+
+### Persistence candidate
+
+Durable storage.
 
 ### Open questions
 
