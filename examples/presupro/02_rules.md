@@ -247,7 +247,7 @@ Security review: PERFORMED
 
 ## Open question OQ-201 — Line billing and rounding
 
-For frame OQ-01 and OQ-02, bill consumption or full packs? With waste and markup inside the ready price, what discount form, calculation order, rounding and canonical line total apply? What values, units and currency conversions are allowed?
+The first two open questions in the State 0 frame cover partial packs (brief §5, T1) and line calculations (brief §9). Should the client be billed for consumption or full packs? With waste and markup inside the ready price, what discount form, calculation order, rounding and canonical line total apply? What values, units and currency conversions are allowed?
 
 ## Open question OQ-202 — Material valuation and fee basis
 
