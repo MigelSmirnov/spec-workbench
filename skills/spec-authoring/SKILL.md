@@ -16,7 +16,7 @@ normative. The method reaches you one phase at a time, from the pipeline — do 
    after an edit there, `python tools/authoring.py local <project> advance` does the mechanical steps and returns the next one.
 3. Read only what `Read:` names. Those are the sections of the standard and the procedures that bind in
    this phase.
-4. Answer every `Ask:` question in the state document. They are the judgement no gate can make.
+4. Answer every `Ask:` in the document. For State 1 follow `model_cards` where supplied. Submit cards only.
 5. Run the gate. A finding names the rule it enforces and the fix. There are no warnings and no waivers
    (`tools/fence.py`): a finding that is not an error is an undecided fact. Then close the transition
    ([TRANSITION_PROTOCOL.md](TRANSITION_PROTOCOL.md)): what the phase owns, the obligations earlier states

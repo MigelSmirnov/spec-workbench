@@ -29,6 +29,7 @@ import design_router_context
 import design_stage3
 import design_state0
 import state_forms
+import design_model_cards as cards
 import design_stage4
 import design_stage5
 import design_stage6_contracts
@@ -157,6 +158,11 @@ def _result(
         "summary": summary or {},
         "findings": findings or [],
     }
+    if phase == "state1_models" and cards.required(project):
+        payload["edit_tool"] = cards.TOOL
+        payload["form"] = None
+        payload["model_cards"] = cards.instructions(project, project_text)
+        payload["author_guidance"] = [payload["model_cards"]["instruction"], *payload["author_guidance"]]
     payload.update(extra)
     return payload
 
@@ -255,6 +261,10 @@ def _frame_step(sequence: dict[str, Any], project: Path, project_text: str) -> d
                      summary={"manual_review_required": True, "rounds_closed": rounds["closed"], "state": 0})
     if rounds["closed"] or owed:
         result["question_round"] = None
+    if cards.required(project):
+        result["model_cards"] = cards.instructions(project, project_text)
+        result["then"] = "After the owner accepts State 0: " + result["model_cards"]["instruction"]
+        return result
     form = state_forms.example(1)
     result["then"] = (f"when the owner accepts the frame, start State 1: write {form['file']} as {form['example']} "
                       "is written")
@@ -1215,6 +1225,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"purpose: {payload['purpose']}")
         if payload.get("action"):
             print(payload["action"]["command"])
+        if payload.get("then") and payload.get("model_cards"):
+            print(payload["then"])
         for doc in payload.get("read", []):
             where = f"{doc['path']}#{doc['section']}" if doc.get("section") else doc["path"]
             print(f"read: {where}")
