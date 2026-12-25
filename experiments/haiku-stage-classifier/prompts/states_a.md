@@ -1,0 +1,9 @@
+DESIGN STATES
+0 product_frame
+1 models
+2 rules_decisions
+3 module_responsibilities
+4 reviewed_flows
+5 public_module_operations
+6 exact_contracts_internal_functions
+7 notes
