@@ -71,7 +71,7 @@ Created by editing the working estimate (the current editor: owner or agent) and
 - F04: name (client side) (decision: OR-09)
 - F05: material (client side) (decision: OR-09)
 - F06: quantity and its unit (client side) (decision: OR-09)
-- F07: client price: the ready price of one unit the owner sets for the client; waste and markup are inside it and are not kept apart (client side) (decision: OR-46)
+- F07: client price: the ready price of one unit for the client; waste and markup are inside it and are not kept apart (client side) (decision: OR-46)
 - F09: applied price behind the client price: the values taken when that price was chosen (M04); may be absent (decision: R0-20, OR-75)
 - F10: composition of cost: what the line costs the owner, in three parts: material, work and delivery (internal side) (decision: OR-54)
 - F11: discount: a percentage, given apart from the price and seen by the client (client side) (decision: OR-46, OR-57)
@@ -249,7 +249,7 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two explanations with the same words on two changes are two explanations: each belongs to its own lines and is edited and cleared on its own.
+- Substitution: No. Two explanations with the same words on two changes are two explanations: each belongs to its own lines and is edited on its own.
 - Continuity: Yes. Its text is edited, an open reason is given later, and after clearing it stays as the same explanation with its category only.
 - Identified by: PresuPro mints the identity when the explanation is written, from nothing in its text. Editing and clearing keep it. This is an engineering reading: the sources give no identity to a comment.
 
@@ -332,7 +332,7 @@ None.
 
 A numbered snapshot of an estimate, made by an explicit action; its lines, prices and sums never change. It is what a client is shown and agrees to, what a document is made from and what two states of an estimate are compared by. The product needs it so that what was agreed stays as it was while the working estimate goes on changing, and so that a calculation can be reproduced later.
 
-Created by "fix a version" (owner; agent, for comparison) and by the one-time move, which brings the fixed versions of a moved estimate. Its lines, prices and sums are never changed. Clearing the free text of the estimate removes its comments, its reasons and its note (owner; OR-31, OR-70); one version can be archived. Read by the owner and the agent, by comparison, and by handing its snapshot to «Documents» (owner only).
+Created by "fix a version" (owner; agent, for comparison) and by the one-time move, which brings the fixed versions of a moved estimate. Its lines, prices and sums are never changed. Clearing the free text of the estimate removes the text of its comments and reasons and its note (owner; OR-31, OR-70); one version can be archived. Read by the owner and the agent, by comparison, and by handing its snapshot to «Documents» (owner only).
 
 - F01: estimate: the estimate the version is a snapshot of (decision: R0-08)
 - F02: number: issued at the moment of fixing; edits between two fixings spend no numbers (decision: R0-08)
@@ -353,7 +353,7 @@ Written once, at fixing: everything except the note and the free text of its exp
 
 Belongs to one estimate (M01). May be published by the owner as one offer (M08), also when the agent fixed it (OR-60). Receives client's decisions (M09, M10). Has documents (M11).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data (R0-02). Its note is free text: it is written without names and addresses and the window says so at input, as for comments (an engineering reading of R0-02), and it is cleared at the owner's wish (OR-70). The agent reads it and may fix one for comparison (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data (R0-02). Its note is free text: it is written without names and addresses and the window says so at input (R0-02), and it is cleared at the owner's wish (OR-70). The agent reads it and may fix one for comparison (R0-23).
 
 ### Identity
 
@@ -603,12 +603,12 @@ Created by "connect or update a price catalogue" (owner; agent), from an edition
 - F02: kind: the owner's price list, a shop's offers or a regional reference book (decision: R0-20)
 - F03: source name: the shop or the reference book the prices come from (decision: R0-20)
 - F04: connected or disconnected (decision: R0-20)
-- F05: edition in use: the edition prices are taken from now (decision: R0-20)
+- F05: edition in use: the edition prices are taken from now; the owner's price list has none (OR-51) (decision: R0-20)
 - F06: region: the region a regional reference book is published for (decision: brief §6)
 
 The identity and the kind are written once, at the first connection. The sources ask for no record of who connected it.
 
-Has editions (M13), one of them in use. The owner's price list has items (M15). Named as the source by applied prices (M04), which do not need it present.
+Has editions (M13), one of them in use; the owner's price list has items (M15) instead (OR-51). Named as the source by applied prices (M04), which do not need it present.
 
 One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Editions enter as files prepared by the importer or by the owner; PresuPro calls no shop (R0-27). The agent may load a catalogue (R0-23). No personal data.
 
@@ -767,7 +767,7 @@ The item identity is written once. The date of change is written at every change
 
 Belongs to the owner's price list, which is one price catalogue (M12). Its values are copied into an applied price (M04) when it is chosen for a line.
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It is working data that does not leave the workstation (OR-36). The agent adds and changes items; only the owner archives one and brings it back. What goes into the public edition of the price list the owner hands to the public estimator (R0-28) is decided by OR-72. No personal data.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It is working data that does not leave the workstation (OR-36), apart from the public edition below and the encrypted backup copy (OR-71). The agent adds and changes items; only the owner archives one and brings it back. What goes into the public edition of the price list the owner hands to the public estimator (R0-28) is decided by OR-72. No personal data.
 
 ### Identity
 

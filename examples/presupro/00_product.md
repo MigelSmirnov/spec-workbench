@@ -45,7 +45,7 @@ catalogues (R0-33).
 | actor or system | what it sends, and what PresuPro trusts it for |
 |---|---|
 | Owner | Works in the PresuPro window on the workstation. Creates and edits estimates, hands editing to the agent and takes it back, fixes versions, and alone takes every decision that leaves the workstation or has legal weight (R0-23). Trusted for everything PresuPro does. |
-| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of the estimates it is given, never for personal data (R0-05). |
+| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65), never for personal data (R0-05). |
 | Registry | Holds the link between a project number and the real object and client. PresuPro keeps the project number; the window reads the object's display name from Registry for showing and does not store it (R0-02). When Registry does not answer, the window shows the project number alone and the work on the estimate goes on. |
 | Service «Documents» | Receives an immutable snapshot of a version and the project number; reads the client from Registry with its own token; builds and keeps the client's PDF, sends the document to Holded, publishes the offer. Returns a link to the document and a checksum (R0-03). Holded and the client portal are reached only through it. |
 | Decisions service | Holds the first record of a client's answer to a published offer. PresuPro receives a copy bound to an exact version (R0-11). |
@@ -82,10 +82,10 @@ Boundaries:
 | connect or update a price catalogue; keep the owner's price list | owner; agent | prices available for pricing, with their source (R0-20) | a failed load leaves the previous edition in use |
 | apply a price to a line | the current editor (R0-22) | the line keeps the applied price and its source (R0-20) | a change from one who is not the current editor is refused |
 | give the plan to a reconciliation of purchases and take its result | agent; owner | the plan as read; the result as a proposed change of the working estimate (R0-26) | a result made on a plan that has since changed is refused |
-| fix a version | owner; agent, for comparison; only the owner publishes it (OR-60) | an immutable numbered snapshot, reproducible later (R0-08, R0-17) | a repeated command returns the one version (R0-21) |
+| fix a version | owner; agent, for comparison; only the owner publishes it (OR-60) | a numbered snapshot whose lines, prices and sums never change, reproducible later (R0-08, R0-17) | a repeated command returns the one version (R0-21) |
 | compare two versions; see what was agreed and what the plan is | owner; agent | the difference by line and in the total | while no version is accepted, "agreed" is shown as absent |
 | hand a version snapshot to «Documents» for a PDF, an offer or a Holded document | owner only (R0-23) | the link to the document, kept at the version (R0-03) | a lost answer never leads to a second document (R0-21) |
-| record the client's decision on an offer | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
+| record the client's decision on a version, published or not (OR-62) | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
 | move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums | an estimate that cannot be moved is reported and stays where it was |
 
 ## Decisions
@@ -103,9 +103,9 @@ are material for discussion, not scope.
 Its store holds lines, prices, versions, catalogues and the project number
 Registry gives. It holds no name, address or fiscal data of a client. The
 window reads the object's display name from Registry for showing and does not
-store it. Comments and reasons are written without names and addresses, and
-the window says so at input. While Registry holds the project, the project
-number is not anonymous.
+store it. Free text, that is comments, reasons and the note of a version
+(OR-70), is written without names and addresses, and the window says so at
+input. While Registry holds the project, the project number is not anonymous.
 
 ### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7)
 
@@ -149,10 +149,11 @@ identity.
 ### R0-08 — Working estimate, version, offer (owner, brief §3; narrowed by R0-26)
 
 A working estimate covers one part of the work on an object and is edited
-freely; an object may have several (OR-41). A version is an
-immutable numbered snapshot made by an explicit action. An offer is a version
-published to the client. The brief's fourth entity, the journal of purchases,
-is not PresuPro's (R0-26).
+freely; an object may have several (OR-41). A version is a
+numbered snapshot made by an explicit action. Its lines, prices and sums never
+change; only the clearing of its free text (OR-31, OR-70) and its archived mark
+are admitted afterwards. An offer is a version published to the client. The
+brief's fourth entity, the journal of purchases, is not PresuPro's (R0-26).
 
 ### R0-10 — The client's consent belongs to a fixed version (brief §3, INV-01)
 
@@ -310,7 +311,7 @@ no export of its own, and without the platform the owner gets no document.
 
 ## Open questions
 
-- OQ-01 What is presented to the client when a line consumes part of a pack: the consumed quantity or the full pack (brief §5, T1)? Decided in State 2.
+- OQ-01 What is presented to the client when a line consumes part of a pack: the consumed quantity or the full pack (brief §5, T1)? Answered by OR-56: the quantity written in the line.
 - OQ-02 In what order do price, waste, discount, markup and tax apply to a line, and is there one canonical total of a line? The owner gives a control example (brief §9). Decided in State 2.
 - OQ-03 Which conditions of retention and of presenting changes apply by territory and kind of client, business clients included? The consultation with the gestor is postponed; the defaults of brief §9 are not legally checked. Stays open by the owner's decision; it does not hold State 1.
 - OQ-04 What must a version snapshot carry so that «Documents» can make a Holded document in the mode "inversión del sujeto pasivo"? To be checked on a test receiver only. Decided in State 5.
