@@ -71,11 +71,11 @@ Created by editing the working estimate (the current editor: owner or agent) and
 - F04: name (client side) (decision: OR-09)
 - F05: material (client side) (decision: OR-09)
 - F06: quantity and its unit (client side) (decision: OR-09)
-- F07: client price: the price of one unit the client sees (client side) (decision: OR-09)
+- F07: client price: the ready price of one unit the owner sets for the client; waste and markup are inside it and are not kept apart (client side) (decision: OR-46)
 - F08: client total: the total of the line the client sees, calculated by the core (client side) (decision: OR-09)
 - F09: applied price: the values taken when a price was chosen for the line (M04) (decision: R0-20)
 - F10: composition of cost (internal side) (decision: OR-09)
-- F11: waste, discount and markup figures of the line (inference: OR-44 names waste and discount among the steps whose numbers the owner sets, and OR-16 names a markup included in a line's price; the sources do not say on which side each figure stands or whether each is kept for a line)
+- F11: discount: the discount of the line, given apart from the price and seen by the client (client side) (decision: OR-46)
 - F12: borne-by-owner mark, with its reason (decision: OR-12)
 - F13: client's earlier price: the price the client keeps when a difference is borne by the owner (decision: OR-12)
 - F14: internal actual price: the price the owner actually bears for the line (decision: OR-12)
@@ -100,7 +100,7 @@ entity
 
 Author checks (not product rules):
 - S1-05 Separation: The client side and the internal side change for different reasons, client conditions against the owner's cost, but OR-09 defines them as two sides of one line and they are compared together, so they stay in one model. The values of a chosen price are a value of their own (M04). Reasons and comments are separate (M05), because one of them may explain several lines. A zone was weighed as a model and kept as a fact: OR-41 gives it no purpose but grouping lines.
-- S1-06 Structure: Three facts name a structure the sources have not decided. The composition of cost is named by OR-09 without its parts. The waste, discount and markup figures and the material part are named by inference. They are written here as named facts and not as a container; their parts have to be put to the owner before State 6 types them.
+- S1-06 Structure: Two facts name a structure the sources have not decided. The composition of cost is named by OR-09 without its parts. The material part is named by inference. They are written here as named facts and not as a container; their parts have to be put to the owner before State 6 types them.
 - S1-11 Projection: No. Two things about it are derived and are not kept as facts of their own: the client total is calculated from the quantity and the price, and the "was, became" of a replaced material is read from the comparison of versions (OR-42).
 
 ### Source of truth
@@ -181,12 +181,12 @@ Created by "apply a price to a line" (the current editor: owner or agent). Never
 - F01: price and currency (decision: INV-04)
 - F02: unit and base quantity: the unit the price is given for and how many units the price covers (decision: INV-04)
 - F03: tax basis: whether the price includes IVA (included, without IVA, unknown) and the rate when it is known (decision: R0-20)
-- F04: source: the catalogue the price was taken from (decision: R0-20)
-- F05: edition: the edition of that catalogue (decision: R0-20)
+- F04: source: the catalogue the price was taken from, or the mark "entered by hand" for a price typed into the line (decision: OR-47)
+- F05: edition: the edition of that catalogue; a price entered by hand has none (decision: R0-20)
 
 All its facts are written once, at the application.
 
-Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14) or an item of the owner's price list (M15). The sources do not say what the source and the edition of a price typed by hand are, or whether such a price is allowed.
+Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47).
 
 It follows its line. Prices and sources are calculation data the agent reads. No personal data.
 
@@ -202,7 +202,7 @@ value
 
 Author checks (not product rules):
 - S1-05 Separation: No. The five facts are taken together in one action and replaced together.
-- S1-06 Structure: No. The tax basis is a closed vocabulary with a rate; source and edition are designations of a catalogue and of its edition.
+- S1-06 Structure: No. The tax basis is a closed vocabulary with a rate; source and edition are designations of a catalogue and of its edition, or the one mark "entered by hand" (OR-47).
 - S1-11 Projection: No. It is a copy taken at one moment and deliberately not derived from the catalogue: it must stay when the catalogue is updated or disconnected (R0-20).
 
 ### Source of truth
@@ -232,7 +232,7 @@ Created and edited by the owner and by the agent on the estimates it works with 
 - F01: explanation identity: what a later edit of the text addresses it by (inference: comments of a line stay through a replacement of its material (OR-42) and are edited later (R0-37), so each has to be addressed on its own)
 - F02: estimate: the estimate the explanation belongs to (decision: OR-12)
 - F03: explained lines: the one or several lines of that estimate it explains (decision: OR-12)
-- F04: reason category: the kind of reason, kept for analysis after the free text is gone (decision: brief §4)
+- F04: reason category: one category from the list the owner keeps, kept for analysis after the free text is gone (decision: OR-49)
 - F05: reason text: the reason in free words, written without names and addresses (decision: OR-12)
 - F06: comment text: the comment in free words, written without names and addresses (decision: OR-12)
 
@@ -254,7 +254,7 @@ entity
 
 Author checks (not product rules):
 - S1-05 Separation: No. The category, the reason and the comment are given together for one change. The free text and the category have different lives, since clearing removes the first and keeps the second, but they describe one thing.
-- S1-06 Structure: The reason category is a vocabulary the sources name without listing its values; brief §4 gives only the owner's working examples (delivery was forgotten, an area was undercounted, a material was missing and an analogue was taken). The list has to come from the owner and is not invented here.
+- S1-06 Structure: No. The reason category is one of a list the owner adds to and renames; the list starts with: forgotten work or delivery, wrong quantity, material missing or replaced, other (OR-49).
 - S1-11 Projection: No. The actual difference in quantity, composition or price is shown by the product from the lines; the explanation is what a person or the agent adds to it and nothing else holds it.
 
 ### Source of truth
@@ -286,7 +286,7 @@ Created by "propose a change without editing" (owner; agent) and by taking the r
 - F03: proposed changes: the lines addressed and, for each, the proposed values shown beside the current ones; a line proposed to be added carries the facts of a line (decision: R0-22)
 - F04: origin: the owner, the agent or a reconciliation of purchases (decision: R0-26)
 - F05: plan revision: the revision of the working estimate the proposal was calculated on (decision: R0-26)
-- F06: outcome: waiting for the owner or applied (inference: the frame says a proposal changes nothing until the owner decides, so a proposal either still waits or has been applied; the sources name no statuses)
+- F06: outcome: waiting for the owner or applied; a proposal the owner does not take is deleted (decision: OR-48)
 
 Written once, when the proposal is made: the proposed changes, the origin and the plan revision.
 
@@ -301,7 +301,7 @@ entity
 ### Identity evidence
 
 - Substitution: No. Two proposals with equal values are still two: each has its origin, the revision it was calculated on and its own decision of the owner.
-- Continuity: Yes. It stays the same proposal from the moment it is made until the owner decides on it.
+- Continuity: Yes. It stays the same proposal from the moment it is made until the owner applies it or declines it; a declined one is deleted (OR-48).
 - Identified by: PresuPro mints the identity when the proposal is received, from nothing in its content; it is kept until the proposal ends. This is an engineering reading.
 
 Author checks (not product rules):
@@ -315,7 +315,7 @@ The product's own record. For a proposal that comes from a reconciliation, Cabin
 
 ### Lifecycle candidate
 
-Waiting for the owner's decision, then applied. The sources do not say whether a proposal the owner does not take is kept as declined or dropped; that is left to the owner and State 2.
+Waiting for the owner's decision, then applied. A proposal the owner does not take is deleted and leaves no record (OR-48).
 
 ### Persistence candidate
 
