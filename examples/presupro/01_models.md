@@ -175,7 +175,7 @@ None.
 
 The values an estimate line keeps when a price is chosen for it. With them the estimate opens and recalculates after the catalogue is disconnected, and a new edition can be compared with what the line uses without changing it.
 
-Created by "apply a price to a line" (the current editor: owner or agent). Never edited in part: another application replaces it whole. Read by the calculation core, by fixing a version, which copies it, and by the comparison of a line with a new edition of its source.
+Created by "apply a price to a line" (the current editor: owner or agent) and by the one-time move, which brings the applied price of a moved line as it stood. Never edited in part: another application replaces it whole. Read by the calculation core, by fixing a version, which copies it, and by the comparison of a line with a new edition of its source.
 
 - F01: price and currency (decision: INV-04)
 - F02: unit and base quantity: the unit the price is given for and how many units the price covers (decision: INV-04)
@@ -186,7 +186,7 @@ Created by "apply a price to a line" (the current editor: owner or agent). Never
 
 All its facts are written once, at the application.
 
-Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47). A price that comes by the move keeps the catalogue and the edition it named, whether or not they are present here (R0-20). Only a moved price that named no catalogue and no item of the price list at all comes as entered by hand; this is an engineering reading.
+Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47). A price that comes by the move keeps every fact it had, its source, its edition and its price list item among them, whether or not what they name is present here (R0-20).
 
 It follows its line. Prices and sources are calculation data the agent reads. No personal data.
 
