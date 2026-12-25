@@ -39,6 +39,7 @@ class RolePrompts(unittest.TestCase):
             self.assertEqual(actual, builder.preview(self.case, role)["instruction"])
             self.assertIn(builder.policy(role), actual)
         self.assertTrue(judge.startswith("You judge the topics"))
+        self.assertEqual(review.count(scope), 1)
         self.assertNotIn("forces a guess", review)
         self.assertIn("forces a guess", prompts.ask_instruction(1, "scope"))
         self.assertIn(builder.policy("judge"), prompts.judge_instruction(2, True, state_files=["rules.md"]))

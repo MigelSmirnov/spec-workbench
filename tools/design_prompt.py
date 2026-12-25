@@ -36,10 +36,15 @@ ROLES = {
 def policy(role: str) -> str:
     sequence = json.loads(documents.SEQUENCE.read_text(encoding="utf-8"))
     phase = next(p for p in sequence["phases"] if p["id"] == "state2_rules_decisions")
-    lines = [f"State 2 / {role}", phase["purpose"], "Owned here:"]
-    lines.extend("- " + item for item in phase["layer"]["owns"])
+    lines = [f"State 2 / {role}"]
+    # ASK_BODY already includes the phase's question_scope with its obligations.
+    if role != "reviewer":
+        lines.extend([phase["purpose"], "Owned here:"])
+        lines.extend("- " + item for item in phase["layer"]["owns"])
     lines.extend(f"- State {item['state']} owns {item['what']}" for item in phase["later"])
-    lines.extend([phase["question_scope"], ROLES[role]])
+    if role != "reviewer":
+        lines.append(phase["question_scope"])
+    lines.append(ROLES[role])
     return "\n".join(lines)
 
 
