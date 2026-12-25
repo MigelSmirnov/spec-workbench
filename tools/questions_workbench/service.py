@@ -177,6 +177,14 @@ def _choice_note(point: dict[str, Any]) -> str:
     return " | layer choice: " + json.dumps(details, ensure_ascii=False) if details else ""
 
 
+def point_text(point: dict[str, Any], choices: bool = True) -> str:
+    """A reviewer's point as the judge reads it; `choices`, with the options the reviewer saw."""
+    return (f"{point.get('text', '')} -> {point.get('question', '')}" + (_choice_note(point) if choices else "")
+            + (f" | breaks SPEC_STANDARD §{point.get('section', '')}: {point['rule']}" if point.get("rule") else "")
+            + (f" | reviewer's witness: {json.dumps(point['witness'], ensure_ascii=False)}"
+               if _has_witness(point) else ""))
+
+
 def _group(provider: Provider, reviews: list[dict[str, Any]], keep_points: bool = False) -> list[dict[str, Any]]:
     points = {
         f"r{run}.{index:02d}": point
@@ -209,13 +217,7 @@ def _group(provider: Provider, reviews: list[dict[str, Any]], keep_points: bool 
         if witnessed:
             topic["witnessed_by"] = witnessed
         if keep_points:
-            topic["points"] = [f"{points[m].get('text', '')} -> {points[m].get('question', '')}"
-                               + _choice_note(points[m])
-                               + (f" | breaks SPEC_STANDARD §{points[m].get('section', '')}: {points[m]['rule']}"
-                                  if points[m].get("rule") else "")
-                               + (f" | reviewer's witness: {json.dumps(points[m]['witness'], ensure_ascii=False)}"
-                                  if _has_witness(points[m]) else "")
-                               for m in topic["members"]]
+            topic["points"] = [point_text(points[m]) for m in topic["members"]]
             # the passages the points quote, which the judge is given inline (judge_context.py)
             topic["quoted"] = [q for m in topic["members"] for q in judge_context.topic_quotes(points[m])]
     return sorted(topics, key=lambda t: (-len(t["runs"]), t["topic"]))

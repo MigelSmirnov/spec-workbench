@@ -1,0 +1,91 @@
+# Research before a question round
+
+A question round ([QUESTIONS.md](QUESTIONS.md)) finds what a written text leaves
+open. It reads the documents of the states and nothing else. So it cannot tell a
+statement the owner decided from one the author made up, and it finds a decision
+the owner never made only after the text exists, one topic at a time. On
+PresuPro State 1 went through five rounds this way: each repair of a topic
+stated something new, and the next round asked about it.
+
+The research is the step before the round. It reads the state against two
+things the round does not have:
+
+- the **decision map** ([decision_map.json](decision_map.json)): what States 0,
+  1 and 2 must answer and what they must leave to a later state. Every item
+  names the document it restates. A boundary case says who owns a passage two
+  states could claim; where none does, the later state owns it (`tie_rule`).
+  Both may rest on an owner decision, named in `source`;
+- the **sources of the case**: the documents that hold the owner's decisions,
+  declared by the case with their authority.
+
+## What a case declares
+
+`research_sources.json` beside the state documents:
+
+```json
+{
+  "schema_version": "spec_workbench_research_sources.v1",
+  "owner_language": "Russian",
+  "sources": [
+    {"path": "sources/owner_rules.md", "authority": "owner"},
+    {"path": "../../experiments/<case>/PRODUCT_BRIEF.md", "authority": "marked",
+     "note": "A paragraph marked «Решение» binds; «Предложение» and «Вопрос» do not."},
+    {"path": "../../experiments/<case>/RULE_SOURCES.md", "authority": "reference"}
+  ]
+}
+```
+
+| Authority | Meaning |
+|---|---|
+| `owner` | A decision of the owner; everything it states binds. |
+| `marked` | Binds only where its `note` says so. The note is required. |
+| `reference` | Never binds: background the decisions may rest on. |
+
+A path is relative to the case and stays inside the repository. The behaviour of
+an existing implementation is never a source: code is a probe, not a norm
+([LEGACY_MIGRATION_EVIDENCE.md](LEGACY_MIGRATION_EVIDENCE.md)).
+
+A case that declares no sources owes no research, and nothing changes for it.
+
+## What the research reports
+
+`python tools/design_research.py run examples/<case> --state N` asks a model
+once and writes `research/state<N>/research-NN.json` and `.md`. It changes no
+document of a state and closes nothing.
+
+| Class | Meaning | What the author does |
+|---|---|---|
+| `invented` | The text states a fact, status, actor or meaning no binding source decides. | Delete it, or ask the owner. |
+| `contradicts` | The text disagrees with a binding source. | Repair the text. |
+| `later_state` | The sentence is a later state's to decide. | Move it there; do not answer it here. |
+| `missing` | A binding source decides something the state must carry and does not. | Write it in. |
+
+It also lists the **questions for the owner**: in the owner's language, each on
+one situation of the owner's work, with two or three answers and what the owner
+will see for each. The owner's answers are recorded in a source of the case
+before the text is changed.
+
+Every quotation is looked up in the texts the model was given. One that is not
+there verbatim is kept and marked `verified: false`: read it as a guess.
+
+## Where it stands in the sequence
+
+`authoring.py local <case> next` names `research.run` for the earliest reached
+state that declares sources and was never researched, before the round of that
+state. `advance --rounds` runs it, at most once for a state, when the graph of
+the state (`state0`, `state1`, `state2`, see
+[KERNEL_SHADOW_WORKBENCH.md](../../tools/KERNEL_SHADOW_WORKBENCH.md)) names the
+same action. It asks a model, so like a round it is run only when the author
+says so.
+
+The research is owed once. A text or a source that changed since is reported by
+`status` (`text_changed`, `sources_changed`) and owes nothing: a second research
+is the author's choice.
+
+## What it is not
+
+- Not a gate of the state: `status` says whether a declared research was run,
+  not whether its findings were answered.
+- Not a round: it judges no contradiction and takes no disposition.
+- Not a source of decisions: a finding is a model's reading. The owner decides,
+  and the author verifies a quotation before repairing by it.

@@ -359,6 +359,10 @@ def _validate_applied_structure(plan: EditPlan) -> None:
 
 def apply_plan(plan: EditPlan) -> None:
     """Atomically apply, re-index, and roll back a structurally invalid edit."""
+    import design_model_cards as cards
+    if cards.required(plan.project) and (plan.relative_path == cards.OUTPUT
+                                         or plan.path in cards.state_forms.documents(plan.project, 1)):
+        raise DesignEditorError(f"State 1 is generated. Use {cards.TOOL} revise")
     assert_locality(plan)
     try:
         current = plan.path.read_bytes()

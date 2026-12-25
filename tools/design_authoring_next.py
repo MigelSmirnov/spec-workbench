@@ -29,6 +29,7 @@ import design_router_context
 import design_stage3
 import design_state0
 import state_forms
+import design_model_cards as cards
 import design_stage4
 import design_stage5
 import design_stage6_contracts
@@ -37,6 +38,7 @@ import design_trace
 import transition
 from notes_workbench import gate as notes_gate
 from questions_workbench import documents as question_documents
+from research_workbench import service as research
 from questions_workbench import service as question_rounds
 from persistence_workbench import authoring as persistence_authoring
 from router_workbench import authoring as router_authoring
@@ -156,6 +158,11 @@ def _result(
         "summary": summary or {},
         "findings": findings or [],
     }
+    if phase == "state1_models" and cards.required(project):
+        payload["edit_tool"] = cards.TOOL
+        payload["form"] = None
+        payload["model_cards"] = cards.instructions(project, project_text)
+        payload["author_guidance"] = [payload["model_cards"]["instruction"], *payload["author_guidance"]]
     payload.update(extra)
     return payload
 
@@ -254,6 +261,10 @@ def _frame_step(sequence: dict[str, Any], project: Path, project_text: str) -> d
                      summary={"manual_review_required": True, "rounds_closed": rounds["closed"], "state": 0})
     if rounds["closed"] or owed:
         result["question_round"] = None
+    if cards.required(project):
+        result["model_cards"] = cards.instructions(project, project_text)
+        result["then"] = "After the owner accepts State 0: " + result["model_cards"]["instruction"]
+        return result
     form = state_forms.example(1)
     result["then"] = (f"when the owner accepts the frame, start State 1: write {form['file']} as {form['example']} "
                       "is written")
@@ -433,6 +444,37 @@ def _verification_impact(factory: Path, target: str, project: Path) -> dict[str,
                 "changed": {}, "files": []}
 
 
+def _research_step(sequence: dict[str, Any], project: Path, project_text: str,
+                   reached: dict[str, Any]) -> dict[str, Any] | None:
+    """The earliest state whose declared research was never run, when the chain has reached it.
+
+    A case declares its sources to be researched (RESEARCH.md); one that declares none owes nothing. The research
+    comes before the state's question round: a round on a text that states what the owner never decided asks about
+    the author's inventions. A state whose own gate blocks is repaired first, and a state its rounds closed owes none.
+    """
+    order = [phase["id"] for phase in sequence["phases"]]
+    for state in research.STATES:
+        phase = next((item["id"] for item in sequence["phases"]
+                      if item.get("semantic_state") == state and item.get("question_scope")), None)
+        if phase is None or order.index(phase) > order.index(reached["phase"]):
+            continue
+        if phase == reached["phase"] and reached["blocked"]:
+            return None
+        if not research.owed(project, state) or question_rounds.status(project, state)["closed"]:
+            continue
+        result = _result(
+            sequence=sequence, project=project, project_text=project_text, phase=phase, blocked=True,
+            reason=(f"State {state} declares sources ({research.SOURCES_FILE}) and was never researched against them. "
+                    "Research it before its question round: the research tells what the owner decided from what the "
+                    "text adds, and lists the questions that are the owner's. It asks a model: agree on it with the "
+                    "owner."),
+            summary={"state": state, "manual_review_required": True}, question_round=None)
+        result["action"] = _named_action("research.run", "tools/design_research.py",
+                                         ["run", project_text, "--state", str(state)])
+        return result
+    return None
+
+
 def next_step(project: Path, *, display_path: str | None = None, with_diagnosis: bool = False) -> dict[str, Any]:
     """Return the first not-ready phase for one materialized project case.
 
@@ -453,6 +495,7 @@ def next_step(project: Path, *, display_path: str | None = None, with_diagnosis:
         step = question or step
         if question is None and step["phase"] == "state8_assembly":
             step = _late_step(sequence, project, project_text, step)
+    step = _research_step(sequence, project, project_text, step) or step
     owed = _rounds_owed(load_sequence(), project, step["phase"])
     if owed:
         step["rounds_owed"] = owed
@@ -520,7 +563,7 @@ NOTES_SYNC = {
 # what a tool may do by itself: deterministic, repeatable, and refused by the tool when it is not safe
 PERFORMABLE = frozenset({"projection.apply", "notes.propagate"})
 # what a model answers; asked only when the author says so (authoring.py local PROJECT advance --rounds)
-MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge"})
+MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge", "research.run"})
 
 
 def _named_action(operation: str, tool: str, args: list[str]) -> dict[str, Any]:
@@ -1182,6 +1225,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"purpose: {payload['purpose']}")
         if payload.get("action"):
             print(payload["action"]["command"])
+        if payload.get("then") and payload.get("model_cards"):
+            print(payload["then"])
         for doc in payload.get("read", []):
             where = f"{doc['path']}#{doc['section']}" if doc.get("section") else doc["path"]
             print(f"read: {where}")
