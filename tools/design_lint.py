@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Literal, Sequence
 
 import design_index
+import design_model_cards as cards
 
 
 DEFAULT_STATE = 2
@@ -948,6 +949,14 @@ def lint_project(project: Path, *, state: int = DEFAULT_STATE) -> LintReport:
     except Exception as exc:
         raise DesignLintError(f"design index could not be built: {exc}") from exc
 
+    if cards.required(project) and (state == 2 or (project / cards.CARDS).exists()
+                                    or (project / cards.OUTPUT).exists()
+                                    or any(i["state"] == 1 for i in index["items"])
+                                    or cards.state_forms.documents(project, 1)):
+        try:
+            cards.verify(project, index)
+        except (ValueError, OSError) as exc:
+            raise DesignLintError(f"State 1 card gate: {exc}") from exc
     selected_items = [item for item in index["items"] if item["state"] == state]
     decisions = [item for item in selected_items if item["kind"] == "decision"]
     models = [item for item in selected_items if item["kind"] == "model"]

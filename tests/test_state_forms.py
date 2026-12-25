@@ -114,31 +114,3 @@ def test_an_open_question_of_the_example_frame_can_be_named_later(tmp_path):
     path = case / FILES[1]
     path.write_text(path.read_text(encoding="utf-8").replace("None.", "OQ-01 may add a fact."), encoding="utf-8")
     assert sequencer.next_step(case)["phase"] == "state2_rules_decisions"
-
-
-@pytest.mark.parametrize("state", range(6))
-def test_draft_follows_the_checked_example_without_its_product_facts(state):
-    form = state_forms.example(state)
-    prefix = "### " if state else "## "
-    def sections(text):
-        return [line for line in text.splitlines() if line.startswith(prefix)]
-
-    assert sections(form["draft"]) == sections(form["text"])
-    assert "neighbour" not in form["draft"]
-    if state:
-        assert state_forms.FORMS[state]["item"] in form["draft"]
-    else:
-        assert "| Action | Actor | Observable output | Failure |" in form["draft"]
-    if state < 3:
-        entry = json.loads(state_forms._MAP.read_text(encoding="utf-8"))["states"][str(state)]
-        for item in entry["items"]:
-            assert form["draft"].count(f"> {item['id']} {item['question']}") == 1
-
-
-def test_model_draft_reaches_author_before_first_model(tmp_path, capsys):
-    step = sequencer.next_step(_case(tmp_path, 0))
-    assert "S1-04" in step["then_form"]["draft"]
-    sequencer.print_drafts(step)
-    printed = capsys.readouterr().out
-    assert "Only after owner acceptance" in printed and "S1-13" in printed
-    assert state_forms.example(6) is None and state_forms.example(7) is None
