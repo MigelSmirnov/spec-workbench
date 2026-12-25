@@ -16,6 +16,8 @@
    Каждый читал один файл и сам записал ответ; `predictions/*.json` не правились.
 6. `scripts/evaluate.py`, `scripts/filters.py`: метрики. `scripts/route.py`: маршрут.
 
+Дополнение: [проверка фильтра на 213 вопросах State 1](state1-replay/REPORT.md).
+
 ## Файлы
 
 | Файл | Содержание |
