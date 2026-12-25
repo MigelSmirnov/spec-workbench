@@ -20,7 +20,8 @@
 [сравнение двух промптов судьи](judge-comparison/REPORT.md),
 [краткий ответ](judge-comparison/SUMMARY.md);
 [проба своего классификатора](text-baseline/REPORT.md);
-[правило старшинства](tie-rule/REPORT.md).
+[правило старшинства](tie-rule/REPORT.md);
+[пять строк для пограничных случаев](boundary-lines/REPORT.md).
 
 ## Файлы
 
