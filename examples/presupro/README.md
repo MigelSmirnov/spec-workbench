@@ -5,8 +5,9 @@ actual purchases of a renovation estimate.
 
 ## Status
 
-**State 0, a draft under the owner's review.** Start from
-[`HANDOFF_20261222.md`](HANDOFF_20261222.md), then ask
+**State 0 accepted by the owner; State 1 (16 models) closed by round 12 on
+2026-12-25. State 2 waits for the owner's word.** Start from
+[`HANDOFF_20261225.md`](HANDOFF_20261225.md), then ask
 `python tools/authoring.py next presupro`.
 
 | file | what |
