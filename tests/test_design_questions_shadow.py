@@ -114,19 +114,35 @@ def test_the_judge_reads_the_texts_and_not_what_the_round_decided(tmp_path: Path
 
 
 @pytest.mark.parametrize("bad", ["no json", "[]", _owners(9, 1, 1, 1)])
-def test_a_malformed_answer_is_asked_again_once_and_then_nothing_is_kept(tmp_path: Path, bad: object) -> None:
+def test_a_malformed_answer_is_asked_again_and_then_nothing_is_kept_in_the_case(tmp_path: Path, bad: object) -> None:
     case = _case(tmp_path)
-    assert shadow.run(case, Recorded(bad, _owners(2, 2, 1, 1)), Recorded(VERDICTS))["counts"]["judged"] == 3
+    assert shadow.run(case, Recorded(bad, bad, _owners(2, 2, 1, 1)), Recorded(VERDICTS))["counts"]["judged"] == 3
     before = _files(case)
-    with pytest.raises(service.QuestionRoundError, match="no usable answer in 2 attempts"):
-        shadow.run(case, Recorded(bad, bad), Recorded(VERDICTS))
+    with pytest.raises(service.QuestionRoundError, match="no usable answer in 3 attempts"):
+        shadow.run(case, Recorded(bad, bad, bad), Recorded(VERDICTS))
     assert _files(case) == before
+
+
+def test_an_answer_that_could_not_be_read_is_shown_and_kept_outside_the_case(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    case, kept = _case(tmp_path), tmp_path / "kept"
+    kept.mkdir()
+    monkeypatch.setattr(shadow.tempfile, "tempdir", str(kept))
+    prose = "I cannot classify these.\n" + "x" * 400
+    with pytest.raises(service.QuestionRoundError) as failure:
+        shadow.run(case, Recorded(prose, "", prose), Recorded(VERDICTS))
+    said = str(failure.value)
+    assert "the answer began: 'I cannot classify these. xxx" in said and "the answer was empty" in said
+    assert "x" * 200 not in said
+    (file,) = kept.iterdir()
+    assert str(file) in said
+    assert json.loads(file.read_text(encoding="utf-8")) == {"provider": "recorded", "answers": [prose, "", prose]}
 
 
 def test_a_missing_answer_must_say_who_gives_it(tmp_path: Path) -> None:
     unsaid = _judge({"kind": "missing"}, {"kind": "answered"}, {"kind": "answered"})
     with pytest.raises(service.QuestionRoundError, match="neither the author nor the owner"):
-        shadow.run(_case(tmp_path), Recorded(_owners(2, 2, 1, 1)), Recorded(unsaid, unsaid))
+        shadow.run(_case(tmp_path), Recorded(_owners(2, 2, 1, 1)), Recorded(unsaid, unsaid, unsaid))
 
 
 def test_a_round_whose_texts_are_gone_is_not_read_on_others(tmp_path: Path) -> None:

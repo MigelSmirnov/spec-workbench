@@ -957,6 +957,13 @@ def lint_project(project: Path, *, state: int = DEFAULT_STATE) -> LintReport:
             cards.verify(project, index)
         except (ValueError, OSError) as exc:
             raise DesignLintError(f"State 1 card gate: {exc}") from exc
+    if state == 2:
+        import state2_delegation
+        if state2_delegation.required(project):
+            try:
+                state2_delegation.verify(project)
+            except (ValueError, OSError) as exc:
+                raise DesignLintError(f"State 2 delegation gate: {exc}") from exc
     selected_items = [item for item in index["items"] if item["state"] == state]
     decisions = [item for item in selected_items if item["kind"] == "decision"]
     models = [item for item in selected_items if item["kind"] == "model"]

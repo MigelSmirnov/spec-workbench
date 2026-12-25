@@ -102,6 +102,9 @@ def advance(case: Path, *, following: Callable[[], dict[str, Any]], engine: str 
         operation = (step.get("action") or {}).get("operation")
         if (step.get("accepted_line") or {}).get("status") == "behind":
             raise AdvanceError(step["accepted_line_warning"])
+        if operation in ("delegate.author", "delegate.repair"):
+            stopped = "a separate worker must complete the State 2 task in next.delegation"
+            break
         by_model = operation in design_authoring_next.MODEL_STEPS
         if not by_model and operation not in design_authoring_next.PERFORMABLE:
             stopped = "a person decides this step"

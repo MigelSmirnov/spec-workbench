@@ -839,6 +839,10 @@ answer from accepted decisions would be a list of repairs. The file has no effec
 the round, its dispositions and the closure stay as they are, and the author
 answers the round, not the shadow.
 
+An answer the tool cannot read is asked again, three times in all. When none is
+usable nothing is written into the case; the error shows how each answer began and
+names a file in the system's temporary directory that holds them whole.
+
 ## Cost
 
 A round is a few tens of thousands of tokens — far less than one generation run

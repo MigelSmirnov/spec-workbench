@@ -81,6 +81,11 @@ common pipeline what comes next:
 python tools/authoring.py next <project> --json
 ```
 
+For `delegate.author` and `delegate.repair`, spawn a fresh worker without inherited
+context or repository access. Send only `authoring.delegation`. Submit the returned
+Markdown unchanged with the actual worker ID. If delegation is unavailable, stop.
+For `owner.answer`, ask the owner before requesting a delegated revision.
+
 `tools/authoring.py` is a thin CLI over `tools/authoring_pipeline.py`. Future MCP
 transports must call the same pipeline API and must not reproduce project
 resolution or phase-routing logic.

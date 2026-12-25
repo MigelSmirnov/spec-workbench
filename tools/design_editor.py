@@ -360,6 +360,13 @@ def _validate_applied_structure(plan: EditPlan) -> None:
 def apply_plan(plan: EditPlan) -> None:
     """Atomically apply, re-index, and roll back a structurally invalid edit."""
     import design_model_cards as cards
+    import state2_delegation
+    if state2_delegation.required(plan.project) and (
+            plan.relative_path == state2_delegation.OUTPUT
+            or plan.path in cards.state_forms.documents(plan.project, 2)
+            or any(item["source"]["path"] == plan.relative_path
+                   for item in design_index.list_items(plan.project, state=2))):
+        raise DesignEditorError("State 2 requires delegation. Use authoring next for the delegated task.")
     if cards.required(plan.project) and (plan.relative_path == cards.OUTPUT
                                          or plan.path in cards.state_forms.documents(plan.project, 1)):
         raise DesignEditorError(f"State 1 is generated. Use {cards.TOOL} revise")
