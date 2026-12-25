@@ -4,32 +4,27 @@
 
 ### Meaning
 
-The working estimate of one part of the work on an object: the plan the owner and the agent edit freely (R0-08). An object done in parts has one estimate for each part (OR-41). The product needs it because every version, offer and client answer is taken from one working estimate.
+An estimate is the owner's calculation of one part of the work on an object, kept under a permanent identity from the moment its draft is created. It holds the working state that is edited freely: its lines, its tax mode, its editor and its link to a Registry project. The product needs it as the thing that is drafted, linked, edited, fixed into versions, archived and found again; "agreed" and "plan" are told for each estimate.
 
-The owner or the agent creates a draft; the one who created it is its first editor (brief §8). The current editor changes its zones, lines and organisation fee. Only the owner links it to a project, sets its tax mode and the marks of that mode, hands it over, archives it and restores it (R0-23). The owner and the agent read it.
+Created by "create a draft estimate without an object" (owner; agent) and by the one-time move of the existing estimates (owner). Changed by: linking the draft to a Registry project (owner); editing its lines (the current editor), which advances the revision; handing editing to the agent or taking it back (owner); choosing the tax mode and its marks (owner only); archiving and restoring (owner). Deleted only as a draft without an object, by the owner. Read by the owner and the agent, by the calculation core, by fixing a version, by comparison and by giving the plan to a reconciliation of purchases.
 
-It carries:
+- F01: estimate identity: permanent and free of personal data (decision: R0-07)
+- F02: project number: the number Registry gives the object's project; absent while the estimate is a draft (decision: R0-02)
+- F03: part of work: a designation of the part of the object's work this estimate covers, written without names and addresses (inference: R0-08 and OR-41 give one object several estimates, one for each part of the work, so the owner has to tell them apart; the sources name no fact for it)
+- F04: tax mode: 21 %, 10 % or no IVA (inversión del sujeto pasivo) (decision: OR-18)
+- F05: marks behind the tax mode, set by the owner: "private person, dwelling for own use" and "house older than two years" for 10 %; "the client acts as an entrepreneur or professional" and "the works are urbanisation, construction or rehabilitation under a direct contract" for no IVA (decision: brief §5)
+- F06: revision: the technical revision of the working estimate that guards concurrent edits (decision: brief §3)
+- F07: current editor: the owner or the agent (decision: R0-22)
+- F08: editor assignment number: the kept number of the confirmed assignment of the editor, changed at every handover (decision: brief §8)
+- F09: archived mark (decision: OR-13)
+- F10: earlier number: the number the estimate had in the running service, kept as a reference to be found by; only on a moved estimate (decision: OR-35)
+- F11: created by: the owner or the agent; the creator is the first editor (decision: brief §8)
 
-- its label, which tells it from the other estimates of the same object and holds no name, address or fiscal data of a client (R0-02);
-- who created it and when;
-- the project number, once the owner links it to a Registry project;
-- its zones (M16) and its lines (M02);
-- its organisation fee (M03), when it has one;
-- its tax mode, one of: 21 %, 10 %, no IVA (inversión del sujeto pasivo); a new estimate has 21 % (OR-18);
-- for the mode 10 %, the owner's two marks: "a private person, a dwelling for own use" and "the house is older than two years" (brief §5);
-- for the mode no IVA, the owner's two marks: "the customer acts as an entrepreneur or professional" and "the works are urbanisation, construction or rehabilitation under a direct contract" (brief §5);
-- its current editor, the owner or the agent, and the number of that editor's assignment, which changes at every handover (R0-22);
-- its revision, which grows with every saved change of its zones, lines, organisation fee or tax mode; a proposal and a reconciliation name the revision they were made on;
-- its status, and for an archived one who archived it and when;
-- for an estimate moved from the running service, the number it had there, as a reference to find it by (OR-35).
+Written once: the identity and who created the draft, at creation; the earlier number, at the move. The sources name no date of creation and no record of who archived an estimate or why, so none is carried.
 
-Each fact answers a decision in force: the label OR-41, the project number R0-07, the tax mode and its marks OR-18 and brief §5, the editor R0-22, the revision R0-26, the archive OR-13, the earlier number OR-35. None is kept for a later need.
+Has lines (M02) and organisation fee lines (M03), explanations (M05), proposals (M06) and versions (M07). Refers to one Registry project by its number; a project may hold several estimates (R0-08).
 
-Written once: who created it and when; the number it had in the running service. Who archived it and when is written at each archiving.
-
-It holds its zones (M16), lines (M02) and organisation fee (M03). Versions (M04), proposals (M13) and comments (M14) name it. It names a Registry project by the project number.
-
-It belongs to the one owner of the workstation; there is no tenant. Knowing its identifier gives no access: access is checked apart from it (R0-07). The project number is not anonymous while the project's record exists in Registry (R0-02). The identifier reaches the agent through the kernel.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). The identity is addressable by the owner's window and by Kernel acting for the agent. The model holds no personal data; the project number is not anonymous while Registry holds the project (R0-02). The part of work is text typed by a person and must hold no name or address (R0-02). The tax mode and its marks are the owner's alone to set (R0-23).
 
 ### Identity
 
@@ -37,55 +32,61 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two estimates with equal lines are still two estimates, of different objects or of two parts of one object.
-- Continuity: Yes. The estimate stays the same one while its lines change, when it is linked to a project, when its label changes and when it is archived (R0-07).
-- Identified by: An identifier PresuPro mints when the draft is created; neither the client's name nor the address takes part in it, and linking, a new version and archiving keep it (R0-07). An estimate moved from the running service gets a new identifier in the same way (OR-35).
+- Substitution: No. Two estimates with equal lines and sums are still two estimates: each has its own versions, client decisions and documents, and they may belong to different objects.
+- Continuity: Yes. Linking, renaming of the object in Registry, editing, a new version, a handover of editing and archiving leave it the same estimate (R0-07).
+- Identified by: PresuPro mints the identity when the draft is created, from nothing personal: neither the client's name nor the address takes part (R0-07). A moved estimate gets a new identity minted the same way at the move and keeps its earlier number only as a reference (OR-35). Linking, renaming, new versions and archiving keep the identity.
+
+Author checks (not product rules):
+- S1-05 Separation: It holds the identity, the link, the tax mode, the editor switch and the archive mark. They are changed by different actions, but each is one fact of the one estimate with no life or history of its own that the sources ask for, so they stay together. What is addressed and changed on its own is separate: lines (M02), organisation fee lines (M03), explanations (M05), proposals (M06) and versions (M07). The editor assignment was weighed as a model of its own and kept here: the sources ask for the current editor and the current assignment number, not for a history of handovers.
+- S1-06 Structure: No. The tax mode is a closed vocabulary, the marks are four named marks, the editor is one of two. The part of work is one designation, not a container.
+- S1-11 Projection: No, it is a primary record. The total of the working estimate, the sums "agreed" and "plan" and the sum borne by the owner are calculated from lines, versions and decisions and are not facts of this model.
 
 ### Source of truth
 
-PresuPro's own record.
+The product's own record. Registry is the authority for the project number and for the object and client behind it; PresuPro keeps the number only (R0-02).
 
 ### Lifecycle candidate
 
-Statuses: draft, linked, archived. draft → linked when the owner links it to a project; linked → archived, and back from the archive to linked (OR-13). The owner deletes a draft, and a deleted draft no longer exists; a linked or archived estimate is never deleted (OR-13).
+Draft (no project number) to linked (a project number is set). A linked estimate is archived and can be restored (OR-13). A draft without an object can be deleted (OR-13). Tax mode: 21 %, 10 %, no IVA; the default is 21 % (OR-18). Editor: owner, agent (R0-22). The sources do not say whether a draft can be archived or whether a link can be changed afterwards; that is left to State 2.
 
 ### Persistence candidate
 
-Durable.
+Durable storage.
 
 ### Open questions
 
-No question changes its identity. One question of the owner remains about a fact: whether the label is a number PresuPro gives, a name the owner writes, or both. The short names the agent gave to estimates in the running service are not moved (OR-35). The report of the one-time move is a result of that run, not a fact of an estimate; it gets no model here and its form is decided with the rule of the move in State 2 (OR-35).
+None.
 
 ## Model M02 — Estimate line
 
 ### Meaning
 
-One position of an estimate: a material or a work the client pays for. Its client side is what the client sees; its internal side is the composition of its cost (OR-09). The product needs it because the total is calculated, explained and compared line by line (R0-15).
+One position of the working estimate: what is done or supplied, in what quantity and at what price. It has a client side, which is what the client sees, and an internal side, which is the owner's cost. The product needs it to calculate the estimate, to show which line changed the total and to compare versions line by line.
 
-The current editor of the estimate adds, changes and removes it; only the owner sets and removes the mark "borne by the owner". A proposal (M13), a comment (M14) and a reconciliation of purchases name it (R0-26). The owner and the agent read it.
+Created by editing the working estimate (the current editor: owner or agent) and by the one-time move. Changed by editing (the current editor), by applying a price to the line (the current editor), by a proposal the owner decides to apply, and by marking a refused difference as borne by the owner (owner only). Removed by editing. Read by the owner and the agent, by the calculation core at every recalculation, by fixing a version, by comparison and by giving the plan to a reconciliation.
 
-It carries:
+- F01: line identity: what an edit, a comment and a comparison address the line by (decision: OR-42)
+- F02: estimate: the estimate the line belongs to (decision: brief §3)
+- F03: zone: the group the line is shown in inside the estimate (decision: OR-41)
+- F04: name (client side) (decision: OR-09)
+- F05: material (client side) (decision: OR-09)
+- F06: quantity and its unit (client side) (decision: OR-09)
+- F07: client price: the price of one unit the client sees (client side) (decision: OR-09)
+- F08: client total: the total of the line the client sees, calculated by the core (client side) (decision: OR-09)
+- F09: applied price: the values taken when a price was chosen for the line (M04) (decision: R0-20)
+- F10: composition of cost (internal side) (decision: OR-09)
+- F11: waste, discount and markup figures of the line (inference: OR-44 names waste and discount among the steps whose numbers the owner sets, and OR-16 names a markup included in a line's price; the sources do not say on which side each figure stands or whether each is kept for a line)
+- F12: borne-by-owner mark, with its reason (decision: OR-12)
+- F13: client's earlier price: the price the client keeps when a difference is borne by the owner (decision: OR-12)
+- F14: internal actual price: the price the owner actually bears for the line (decision: OR-12)
+- F15: bought-by-client mark: the material is bought by the client and stays out of the base (decision: brief §5)
+- F16: material part: whether, and in what part, the line counts as materials for the share of materials (inference: OR-18 and brief §5 have the core calculate the share of materials in the base, so a line has to tell its materials from its work; the sources do not say how)
 
-- its zone (M16);
-- its kind, one of: material, work;
-- its name and, for a material, the material it uses;
-- its quantity and unit;
-- its applied price (M08);
-- for a material, the mark "bought by the client": such a material does not enter the tax base (brief §5);
-- its waste percentage, its markup percentage and its discount percentage, as the running core has them (the open question of the frame on the order of calculation);
-- when its material was replaced, the material and the applied price it had before: the line stays the same line (OR-42);
-- when the client refused a difference of this line, the mark "borne by the owner": the version whose difference the client refused, the client's earlier price, who set the mark, when, the category of its reason and its reason as text (OR-12).
+The line identity is written once. The sources ask for no author and no date of a line, so none is carried.
 
-The client side is the name, the material, the quantity, the unit, the discount and the price and total calculated for the client. The internal side is the applied price, the waste percentage and the markup percentage.
+Belongs to one estimate (M01). Holds at most one applied price (M04). Explained by any number of explanations (M05). Addressed by proposals (M06). May stand in the base of an organisation fee line (M03). Copied into every version fixed while it exists (M07).
 
-Zone OR-41; kind, name, quantity, unit and price R0-15; applied price R0-20; the mark of a material bought by the client brief §5; the earlier material OR-42 and OR-09; the mark "borne by the owner" OR-12; the category of a reason brief §4, which keeps categories after free text is cleared. The three percentages rest on the running core and on that open question only, and wait for the owner (see the open question).
-
-Written once: who set the mark "borne by the owner" and when, for each setting. The line records no author of its own: the estimate's editor and revision say who changed it.
-
-It belongs to one estimate (M01) and one zone (M16) and holds one applied price (M08). The organisation fee (M03), a proposed change (M20), a comment (M14) and a version line (M18) name it.
-
-Its name and the reason of its mark are free text and hold no name or address of a client (R0-02). The internal side is not shown to the client (OR-09). The agent reads and edits it through the kernel (R0-37).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A line is addressed by its identity inside its estimate. Names of lines and materials are calculation data the agent reads; they hold no personal data (R0-02). The internal side is not presented to the client (OR-09). The borne-by-owner mark is the owner's alone to set (R0-23).
 
 ### Identity
 
@@ -93,43 +94,101 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two lines with the same material and quantity are two positions of the work; a reconciliation of purchases and a proposal name one of them, not either (R0-26).
-- Continuity: Yes. The line stays the same position while its quantity, material and price change (OR-42); the difference between two versions is told line by line.
-- Identified by: An identifier PresuPro mints when the line is added to the estimate; it is kept through every change of the line, and a version line (M18) keeps naming it after the line is removed.
+- Substitution: No. Two lines with equal content, as for two equal rooms, are still two lines: each is addressed by its own identity, has its own comments and is followed on its own from version to version.
+- Continuity: Yes. A changed quantity, a changed price and a replaced material leave it the same line; its comments stay (OR-42).
+- Identified by: PresuPro mints the identity when the line is added to the working estimate, from nothing in its content. Every change keeps it, the replacement of the material included (OR-42). The copy of the line in a fixed version carries the same identity, which is what lets a comparison show "was, became" (OR-09). A moved line gets its identity at the move.
+
+Author checks (not product rules):
+- S1-05 Separation: The client side and the internal side change for different reasons, client conditions against the owner's cost, but OR-09 defines them as two sides of one line and they are compared together, so they stay in one model. The values of a chosen price are a value of their own (M04). Reasons and comments are separate (M05), because one of them may explain several lines. A zone was weighed as a model and kept as a fact: OR-41 gives it no purpose but grouping lines.
+- S1-06 Structure: Three facts name a structure the sources have not decided. The composition of cost is named by OR-09 without its parts. The waste, discount and markup figures and the material part are named by inference. They are written here as named facts and not as a container; their parts have to be put to the owner before State 6 types them.
+- S1-11 Projection: No. Two things about it are derived and are not kept as facts of their own: the client total is calculated from the quantity and the price, and the "was, became" of a replaced material is read from the comparison of versions (OR-42).
 
 ### Source of truth
 
-PresuPro's own record.
+The product's own record. Values copied from a catalogue belong to the line from the moment they are applied (R0-20).
 
 ### Lifecycle candidate
 
-None of its own: a line is added, changed and removed with the working estimate. A removed line no longer exists; versions fixed while it was there keep their version lines (M18).
+No status vocabulary of its own. A line exists from the moment it is added until it is removed from the working estimate; the fixed versions keep their copies. Two marks: borne by the owner, set by the owner (OR-12), and bought by the client (brief §5). The sources do not say whether a removed line is kept or can be restored; that is left to State 2.
 
 ### Persistence candidate
 
-Durable, as part of its estimate.
+Durable storage.
 
 ### Open questions
 
-No question changes its identity. Two questions of the owner remain about facts: whether a line carries separate waste, markup and discount percentages or one ready price with at most a discount; and which categories a reason has.
+None.
 
-## Model M03 — Organisation fee
+## Model M03 — Organisation fee line
 
 ### Meaning
 
-The calculated line "organisation, a percentage of the base" that the client sees (OR-16). It is a condition agreed with the client, distinct from the markup inside a line.
+The line "organisation, a percentage of the base": the owner's fee for organising the work, calculated as a percentage of chosen lines and shown to the client as a line of its own. The product needs it apart from a markup hidden in a line's price, because its percentage and its base are conditions the client agrees to.
 
-The current editor of the estimate sets, changes and removes it. The owner and the agent read it; the client sees it as a line of the offer.
+Created and changed by editing the working estimate (the current editor: owner or agent). Read by the calculation core at every recalculation, by fixing a version, by comparison, by the owner and the agent.
 
-It carries the percentage and the lines (M02) it is taken from.
+- F01: line identity: what an edit, a comment and a comparison address the fee line by (inference: OR-16 makes it a line the client sees; comparison goes line by line and a comment explains lines (OR-12), so it is addressed as lines are)
+- F02: estimate: the estimate the fee line belongs to (decision: OR-16)
+- F03: percentage (decision: OR-16)
+- F04: base lines: the lines of the estimate the percentage is taken from (decision: OR-16)
+- F05: fee amount: calculated by the core from the percentage and the base lines (decision: OR-16)
 
-Both facts are named by OR-16: the percentage and its base are client conditions.
+The line identity is written once. The sources ask for no author and no date.
 
-Nothing of its own: it is written with the estimate and fixed with a version.
+Belongs to one estimate (M01). Names lines of the same estimate (M02) as its base. Explained by explanations (M05). Copied into every version fixed while it exists (M07).
 
-It belongs to one estimate (M01), names lines (M02) of that estimate, and is copied into every version (M04) fixed from it.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Calculation data the agent reads and, as the editor, edits. No personal data.
 
-It holds no sensitive fact of its own and is shown to the client by design (OR-16).
+### Identity
+
+entity
+
+### Identity evidence
+
+- Substitution: No. It is a line of one estimate that the client sees and agrees to, and it is followed from version to version as that line.
+- Continuity: Yes. A changed percentage or a changed base leaves it the same fee line, shown in a comparison as a change of that line.
+- Identified by: PresuPro mints the identity when the fee line is added to the working estimate, from nothing in its content; a change of percentage or base keeps it. This is an engineering reading: the sources say only that it is a line.
+
+Author checks (not product rules):
+- S1-05 Separation: No. The percentage and the base change together, as one client condition. It is kept apart from the estimate line (M02) because it has neither material, quantity nor an applied price and is calculated from other lines.
+- S1-06 Structure: No. The base is a list of named lines, not a rule in text.
+- S1-11 Projection: No. Its amount is calculated, but the percentage and the choice of base lines are decisions of the owner that nothing else holds.
+
+### Source of truth
+
+The product's own record.
+
+### Lifecycle candidate
+
+No status vocabulary. It exists from the moment it is added until it is removed from the working estimate. The sources do not say whether an estimate may hold more than one fee line.
+
+### Persistence candidate
+
+Durable storage.
+
+### Open questions
+
+None.
+
+## Model M04 — Applied price
+
+### Meaning
+
+The values an estimate line keeps when a price is chosen for it. With them the estimate opens and recalculates after the catalogue is disconnected, and a new edition can be compared with what the line uses without changing it.
+
+Created by "apply a price to a line" (the current editor: owner or agent). Never edited in part: another application replaces it whole. Read by the calculation core, by fixing a version, which copies it, and by the comparison of a line with a new edition of its source.
+
+- F01: price and currency (decision: INV-04)
+- F02: unit and base quantity: the unit the price is given for and how many units the price covers (decision: INV-04)
+- F03: tax basis: whether the price includes IVA (included, without IVA, unknown) and the rate when it is known (decision: R0-20)
+- F04: source: the catalogue the price was taken from (decision: R0-20)
+- F05: edition: the edition of that catalogue (decision: R0-20)
+
+All its facts are written once, at the application.
+
+Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14) or an item of the owner's price list (M15). The sources do not say what the source and the edition of a price typed by hand are, or whether such a price is allowed.
+
+It follows its line. Prices and sources are calculation data the agent reads. No personal data.
 
 ### Identity
 
@@ -137,51 +196,51 @@ value
 
 ### Identity evidence
 
-- Substitution: Yes. A fee with the same percentage over the same lines is the same condition; nothing distinguishes two equal ones.
-- Continuity: No. It has no life apart from its estimate; a changed percentage is another condition of the same estimate.
+- Substitution: Yes. Two applied prices with equal values mean the same and oblige the same; nothing in the product tells them apart.
+- Continuity: No. A new application puts another value in its place; nothing follows one applied price across a change.
+- Identity applicability: It has no identity of its own. It lives inside the estimate line that applied it (M02) and inside the copies of that line in fixed versions (M07).
+
+Author checks (not product rules):
+- S1-05 Separation: No. The five facts are taken together in one action and replaced together.
+- S1-06 Structure: No. The tax basis is a closed vocabulary with a rate; source and edition are designations of a catalogue and of its edition.
+- S1-11 Projection: No. It is a copy taken at one moment and deliberately not derived from the catalogue: it must stay when the catalogue is updated or disconnected (R0-20).
 
 ### Source of truth
 
-PresuPro's own record.
+An immutable observation: what the source said when the price was applied. The catalogue is the authority for what was published, the estimate for what was applied.
 
 ### Lifecycle candidate
 
-None.
+No status vocabulary and no lifecycle of its own.
 
 ### Persistence candidate
 
-Durable, as part of its estimate and of every version fixed from it.
+Durable storage, as part of the line and of the version.
 
 ### Open questions
 
 None.
 
-## Model M04 — Version
+## Model M05 — Change explanation
 
 ### Meaning
 
-An immutable numbered snapshot of an estimate, made by an explicit action (R0-08). The client's consent belongs to one version (R0-10), and a document is made from one version.
+The reason and the comment given to a change of an estimate: why a quantity, a composition or a price became different. One explanation may cover several lines. The product needs it so that the owner can tell which decisions explain the difference between what was agreed and the plan, and so that the category of a reason stays for analysis after the free text is cleared.
 
-The owner or the agent fixes it from the working estimate. Nobody changes it afterwards: an error is removed by a new version (R0-08). The owner and the agent read it; the owner publishes it and orders documents from it.
+Created and edited by the owner and by the agent on the estimates it works with (R0-37); the agent carries a reason over from its task and leaves an unknown one open. Its free text is removed by clearing the free text of the estimate (owner). Copied into a version at fixing. Read by the owner and the agent.
 
-It carries:
+- F01: explanation identity: what a later edit of the text addresses it by (inference: comments of a line stay through a replacement of its material (OR-42) and are edited later (R0-37), so each has to be addressed on its own)
+- F02: estimate: the estimate the explanation belongs to (decision: OR-12)
+- F03: explained lines: the one or several lines of that estimate it explains (decision: OR-12)
+- F04: reason category: the kind of reason, kept for analysis after the free text is gone (decision: brief §4)
+- F05: reason text: the reason in free words, written without names and addresses (decision: OR-12)
+- F06: comment text: the comment in free words, written without names and addresses (decision: OR-12)
 
-- its estimate and its number within it;
-- who fixed it, the owner or the agent, and when;
-- the zones of the estimate as they stood, each with the identifier of the zone (M16) and its name;
-- a version line (M18) for every line as it stood;
-- the organisation fee (M03), the tax mode and the marks of that mode as they stood;
-- the calculation breakdown (M09) calculated at the fixing;
-- the version of the algorithm and the edition of the calculation rules it was calculated with (R0-17). Both are numbers the program's release carries; PresuPro keeps no separate record of a set of rules (OR-44);
-- for a version moved from the running service, the mark that its sums were carried over: they are the sums as they were shown to the client or invoiced, and are not recalculated (OR-35).
+The explanation identity is written once. The sources ask for no author and no date of a comment, so none is carried.
 
-The snapshot and its number R0-08; who fixed it R0-08; the kept inputs, calculated values and edition R0-17; the carried-over sums OR-35.
+Belongs to one estimate (M01). Explains one or several lines (M02) and fee lines (M03) of it. Copied into versions (M07), from which clearing also removes its free text (OR-31). The sources do not say whether the reason of a borne-by-owner mark (M02) is such an explanation or a text of the mark itself.
 
-Everything in it is written once, at the fixing: who fixed it and when, and all it carries.
-
-It belongs to one estimate (M01) and holds its version lines (M18). An offer (M05), a client answer (M06), a manual mark (M17), a document link (M07) and a fixed comment (M19) name it.
-
-A snapshot of it crosses to the service «Documents» when the owner orders a document (R0-03); it holds no personal data (R0-02). Its number is shown to the client.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is the one place where a person may type a name or an address; it is written without them and the window says so at input (R0-02). The agent reads and edits it (R0-37). At the owner's wish it is cleared in the working estimate and in the fixed versions (OR-14, OR-31).
 
 ### Identity
 
@@ -189,49 +248,51 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two versions with equal content are two fixings; the client answered one of them, and a document was made for one of them.
-- Continuity: Yes. A version never changes; later facts — an offer, a client answer, a manual mark, a document link, a fixed comment — name this one version.
-- Identified by: Its estimate and its number, which PresuPro gives in order when the version is fixed. A moved version keeps the number it had within its estimate (OR-35).
+- Substitution: No. Two explanations with the same words on two changes are two explanations: each belongs to its own lines and is edited and cleared on its own.
+- Continuity: Yes. Its text is edited, an open reason is given later, and after clearing it stays as the same explanation with its category only.
+- Identified by: PresuPro mints the identity when the explanation is written, from nothing in its text. Editing and clearing keep it. This is an engineering reading: the sources give no identity to a comment.
+
+Author checks (not product rules):
+- S1-05 Separation: No. The category, the reason and the comment are given together for one change. The free text and the category have different lives, since clearing removes the first and keeps the second, but they describe one thing.
+- S1-06 Structure: The reason category is a vocabulary the sources name without listing its values; brief §4 gives only the owner's working examples (delivery was forgotten, an area was undercounted, a material was missing and an analogue was taken). The list has to come from the owner and is not invented here.
+- S1-11 Projection: No. The actual difference in quantity, composition or price is shown by the product from the lines; the explanation is what a person or the agent adds to it and nothing else holds it.
 
 ### Source of truth
 
-PresuPro's own record, issued once from the working estimate.
+The product's own record.
 
 ### Lifecycle candidate
 
-None of its own: a version is fixed and stays. Whether it was published, accepted, refused or replaced is told by its offer (M05).
+A reason may be open, that is not yet known, and is given later (brief §4). Free text is present until it is cleared (OR-31). No other status.
 
 ### Persistence candidate
 
-Durable.
+Durable storage.
 
 ### Open questions
 
 None.
 
-## Model M05 — Offer
+## Model M06 — Change proposal
 
 ### Meaning
 
-The fact that a version was published to the client (R0-08). Not every version becomes an offer. The product needs it to know which version the client is answering.
+A change of the working estimate that somebody has calculated and put beside the current values without making it. It changes nothing until the owner decides. The product needs it so that the one who is not the editor, and a reconciliation of purchases, can offer a change that waits for the owner.
 
-It is recorded when the service «Documents» confirms the publication the owner ordered; until then only the document link of that request exists (M07). Only the owner orders the publication (R0-23). The owner and the agent read it.
+Created by "propose a change without editing" (owner; agent) and by taking the result of a reconciliation of purchases from Cabinet (agent; owner). Ended by the owner's decision. Read by the owner and the agent.
 
-It carries:
+- F01: proposal identity: what the owner's decision addresses the proposal by (inference: the owner decides on one particular proposal and a repeated delivery of the same proposal has one result (R0-21), so proposals are told apart)
+- F02: estimate: the estimate the proposal is made for (decision: R0-22)
+- F03: proposed changes: the lines addressed and, for each, the proposed values shown beside the current ones; a line proposed to be added carries the facts of a line (decision: R0-22)
+- F04: origin: the owner, the agent or a reconciliation of purchases (decision: R0-26)
+- F05: plan revision: the revision of the working estimate the proposal was calculated on (decision: R0-26)
+- F06: outcome: waiting for the owner or applied (inference: the frame says a proposal changes nothing until the owner decides, so a proposal either still waits or has been applied; the sources name no statuses)
 
-- the version it presents;
-- the document link (M07) of its publication;
-- when it was published;
-- its status, one of: waiting, accepted, refused, replaced (R0-08);
-- when it left the status waiting.
+Written once, when the proposal is made: the proposed changes, the origin and the plan revision.
 
-The publication, its version and its statuses are named by R0-08; the document link by R0-03.
+Belongs to one estimate (M01). Addresses lines (M02) and fee lines (M03) of it.
 
-Written once: the version, the document link and when it was published.
-
-It names one version (M04) and one document link (M07).
-
-The published document lives in «Documents», beyond PresuPro's boundary; the offer holds only the link to it and no personal data.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A proposal from a reconciliation crosses the boundary from Cabinet and is trusted for the proposed change only; it brings no purchases into PresuPro (R0-26). No personal data.
 
 ### Identity
 
@@ -239,49 +300,58 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two offers are two publications, each with its own document link and time of publication.
-- Continuity: Yes. The offer stays the same one while its status changes.
-- Identified by: An identifier PresuPro mints when the publication is confirmed; it is kept through every change of status.
+- Substitution: No. Two proposals with equal values are still two: each has its origin, the revision it was calculated on and its own decision of the owner.
+- Continuity: Yes. It stays the same proposal from the moment it is made until the owner decides on it.
+- Identified by: PresuPro mints the identity when the proposal is received, from nothing in its content; it is kept until the proposal ends. This is an engineering reading.
+
+Author checks (not product rules):
+- S1-05 Separation: No. The proposed values, their origin and the revision they were calculated on are given together and do not change afterwards; only the outcome changes.
+- S1-06 Structure: The proposed changes are written as lines and their facts (M02, M03), not as free data. How Cabinet names a line of the plan in the result of a reconciliation is open question 07 of the frame, decided in State 5.
+- S1-11 Projection: A stored proposal is not derived: nothing else holds what was offered. A replacement that a new edition of a catalogue allows to propose (R0-20) is taken here as calculated on demand from the applied price (M04) and the new edition, and not as an instance of this model; that is an engineering reading.
 
 ### Source of truth
 
-PresuPro's own record of a publication the owner ordered; the service «Documents» carries the publication out (R0-03).
+The product's own record. For a proposal that comes from a reconciliation, Cabinet is the authority for the purchases behind it; PresuPro holds only the proposed change (R0-26).
 
 ### Lifecycle candidate
 
-Statuses: waiting, accepted, refused, replaced. waiting → accepted or refused; waiting, accepted or refused → replaced (R0-08). What moves an offer from one status to another is a rule of State 2.
+Waiting for the owner's decision, then applied. The sources do not say whether a proposal the owner does not take is kept as declined or dropped; that is left to the owner and State 2.
 
 ### Persistence candidate
 
-Durable.
+Durable storage: a proposal waits for the owner across restarts.
 
 ### Open questions
 
 None.
 
-## Model M06 — Client answer
+## Model M07 — Estimate version
 
 ### Meaning
 
-PresuPro's copy of the client's answer to one whole version, as the decisions service recorded it (R0-10, R0-11). The product needs it to know which version is agreed.
+An immutable numbered snapshot of an estimate, made by an explicit action. It is what a client is shown and agrees to, what a document is made from and what two states of an estimate are compared by. The product needs it so that what was agreed stays as it was while the working estimate goes on changing, and so that a calculation can be reproduced later.
 
-The agent or the owner carries it over from the decisions service. Nobody in PresuPro writes or changes its content (R0-11). The owner and the agent read it.
+Created by "fix a version" (owner; agent, for comparison only) and by the one-time move, which brings the fixed versions of a moved estimate. Its lines, prices and sums are never changed. Clearing the free text of the estimate removes its comments and reasons (owner); one version can be archived. Read by the owner and the agent, by comparison, and by handing its snapshot to «Documents» (owner only).
 
-It carries:
+- F01: estimate: the estimate the version is a snapshot of (decision: R0-08)
+- F02: number: issued at the moment of fixing; edits between two fixings spend no numbers (decision: R0-08)
+- F03: date of fixing (decision: brief §3)
+- F04: note: the mark the history of versions shows beside the number, the date and the sum (decision: brief §3)
+- F05: fixed by: the owner or the agent (inference: R0-23 lets the agent fix a version for comparison only, so who fixed a version has to stay known)
+- F06: tax mode and its marks as they stood at fixing (decision: OR-18)
+- F07: lines as they stood: for every estimate line its identity, client side, internal side and applied price (decision: R0-17)
+- F08: organisation fee lines as they stood: identity, percentage, base lines (decision: OR-16)
+- F09: calculated values: the total of every line, the fee amount, the base, the tax for each rate and the total (decision: R0-17)
+- F10: edition of rules: which edition of the calculation rules and version of the algorithm the version was calculated with (decision: OR-44)
+- F11: explanations as they stood: the comments and reasons of the estimate at fixing; clearing removes their free text (decision: OR-31)
+- F12: archived mark of the version; archiving one version keeps the numbers of the others (decision: brief §4)
+- F13: moved mark: the version came by the move and its sums are kept as they were shown, not recalculated (decision: OR-35)
 
-- the identifier of the record in the decisions service;
-- the version it answers;
-- the outcome, one of: accepted, refused;
-- when the client answered, as the decisions service says;
-- when PresuPro copied it, and who carried it over, the owner or the agent.
+Written once, at fixing: everything except the free text of its explanations, which clearing removes (OR-31), and the archived mark.
 
-The answer to a whole version R0-10; the copy and who carried it R0-11.
+Belongs to one estimate (M01). May be published as one offer (M08). Receives client's decisions (M09, M10). Has documents (M11).
 
-All of it is written once: the outcome, the times, and who carried it over.
-
-It names one version (M04).
-
-It crosses a trust boundary: it arrives from the decisions service. It carries the outcome and times only, no name of the client (R0-02).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data. The agent reads it and may fix one for comparison only (R0-23).
 
 ### Identity
 
@@ -289,49 +359,49 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two answers with the same outcome are two records of the decisions service; each copy names one.
-- Continuity: Yes, trivially: an answer is copied once and does not change.
-- Identified by: The identifier the decisions service gave to its record; PresuPro mints none, and a moved answer keeps that identifier (OR-35).
+- Substitution: No. Two versions with equal content are still two versions: each has its number, and a client's decision and a document belong to one exact version.
+- Continuity: Yes, in a narrow sense. Its lines, prices and sums never change (R0-08), but it stays the same version while an offer, decisions and documents are attached to it, while it is archived and when its free text is cleared (OR-31).
+- Identified by: PresuPro mints the identity at the explicit fixing: the estimate's identity and the next number of that estimate. A repeated command returns the one version (R0-21). A moved version keeps the number it had; this is an engineering reading of OR-40 and R0-11, since the client's decisions and the issued documents that move with it name an exact version.
+
+Author checks (not product rules):
+- S1-05 Separation: No. Everything in it is fixed in one action and stands together. The copies of lines, fee lines and explanations inside it are not models of their own: they never change apart from the version and mean nothing outside it; their typed shape is the State 6 closure. What happens to a version afterwards is separate: its publication (M08), the client's decision (M09, M10) and the documents made from it (M11).
+- S1-06 Structure: No. The snapshot is made of the named facts of M02, M03, M04 and M05. The statuses of brief §3 (published, accepted, refused, replaced) are not kept here as one shared status: R0-08 gives them to the offer.
+- S1-11 Projection: No. It is an issued snapshot: it keeps its calculated values, its inputs and the edition applied, and a later change of the catalogue, of the algorithm or of the working estimate does not rewrite it (R0-17). The difference between two versions is derived and is not kept.
 
 ### Source of truth
 
-The decisions service, which keeps the first record; PresuPro mirrors it.
+The product's own record; an immutable observation of the working estimate at the moment of fixing.
 
 ### Lifecycle candidate
 
-None: copied once.
+Fixed is its only state. The archived mark is apart (brief §4). An error is repaired by a new version (R0-08). Published, accepted, refused and replaced are states of the offer (M08).
 
 ### Persistence candidate
 
-Durable.
+Durable storage.
 
 ### Open questions
 
 None.
 
-## Model M07 — Document link
+## Model M08 — Offer
 
 ### Meaning
 
-The trace of a document the owner asked the service «Documents» to make from a version (R0-03). PresuPro keeps no document itself (R0-39); it needs the trace to show what was issued and to survive a lost answer (R0-21).
+A version published to the client, with its own status: it waits for the client's decision and ends accepted, refused or replaced. Not every version becomes an offer. The product needs it to tell what is waiting for the client, for how long, and which version is the agreed one.
 
-Only the owner requests a document (R0-23). The answer of «Documents» fills in the outcome. The owner and the agent read the link.
+Created when the owner publishes a version through «Documents» (owner only, R0-23). Its status is changed by recording the client's decision (carried over by the agent, or put by the owner by hand) and by the publication of a newer offer of the same estimate. Read by the owner and the agent.
 
-It carries:
+- F01: version: the version the offer publishes (decision: R0-08)
+- F02: status: waiting, accepted, refused or replaced (decision: R0-08)
+- F03: published at: the moment the waiting counts from; the object shows how long an offer has waited (decision: brief §3)
+- F04: publication document: the record of the publication made by «Documents» (M11) (decision: R0-03)
 
-- the version;
-- the kind of document, one of: PDF, offer, Holded document;
-- when the owner requested it;
-- its status, one of: requested, confirmed, needs reconciliation, refused;
-- once confirmed, the link to the document, its amount and its checksum, and when «Documents» answered (R0-21).
+Written once, at the publication: the version and the moment of publication.
 
-The request and its kinds R0-03; the kept outcome and the state "needs reconciliation" R0-21.
+Publishes one version (M07). Refers to its publication document (M11). Its decision is a client answer copy (M09) or an owner's manual mark (M10) on the same version.
 
-Written once: the version, the kind and when it was requested; then, once, the answer of «Documents».
-
-It names one version (M04); an offer (M05) names it.
-
-It crosses a trust boundary to «Documents»; the link it keeps opens a document that holds the client's data, which PresuPro itself does not hold (R0-02).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Only the owner publishes; the owner gives no standing approval for it (R0-23). The offer holds no personal data: the client is known to Registry and «Documents» (R0-03).
 
 ### Identity
 
@@ -339,51 +409,308 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two documents made from one version are two documents; each link names one.
-- Continuity: Yes. The link stays the same one while the outcome of the request goes from unknown to known.
-- Identified by: An identifier PresuPro mints when the owner hands the snapshot over; the repeated request carries the same identifier.
+- Substitution: No. Each offer is the publication of one exact version and takes its own decision of the client.
+- Continuity: Yes. It is the same offer while it waits and after it ends.
+- Identified by: It is identified by the version it publishes: an offer is that version, published (R0-08). PresuPro creates it at the publication. That a version is published as an offer at most once is an engineering reading: the sources define an offer as a published version and describe no second publication of one version.
+
+Author checks (not product rules):
+- S1-05 Separation: No. It is kept apart from the version because a version exists without being published and never changes, while the offer changes with the client's answer. It is kept apart from the document record (M11) because that one tells whether the publication reached «Documents», and this one what the client did with it.
+- S1-06 Structure: No. The status is the offer's own closed vocabulary (R0-08) and stands for nothing else.
+- S1-11 Projection: Not wholly. The publication and its moment are facts nothing else holds. Accepted and refused follow from the decision records (M09, M10) and replaced from a newer offer; whether the status is kept or worked out from them is left to the later states.
 
 ### Source of truth
 
-The service «Documents» for the document; PresuPro for the fact that it was requested and what was answered.
+The product's own record of a publication. What the client sees in the portal is held by «Documents», and the first record of the client's answer by the decisions service (R0-11).
 
 ### Lifecycle candidate
 
-Statuses: requested, confirmed, needs reconciliation, refused. requested → confirmed or refused; requested → needs reconciliation, when the answer is lost; needs reconciliation → confirmed or refused (R0-21). The names "requested" and "refused" are the author's; R0-21 names "needs reconciliation" and a confirmed outcome. What a repeated request does is a rule of State 2.
+Waiting, then accepted, refused or replaced (R0-08). Waiting has no time limit and is closed by an answer, a manual mark or a replacing offer (R0-11). An offer is replaced when a newer offer of the same estimate is published, whatever its state then (R0-08).
 
 ### Persistence candidate
 
-Durable.
+Durable storage.
 
 ### Open questions
 
 None.
 
-## Model M08 — Applied price
+## Model M09 — Client answer copy
 
 ### Meaning
 
-The values a line keeps when a price is chosen for it (R0-20). With them the estimate opens and recalculates after a catalogue is disconnected.
+PresuPro's copy of the client's answer to a published offer. The client answers in the decisions service, which keeps the first record; the copy names that record and the exact version. The product needs it to know which version is agreed without asking another service.
 
-The current editor of the estimate applies it to a line; applying another price replaces it. The calculation reads it.
+Created by carrying the decision over from the decisions service (the agent may run it; the owner too). Never changed: the agent cannot create or change a decision (R0-11). Read by the owner and the agent, and where an accepted version is required (R0-10).
 
-It carries:
+- F01: decision record identity: the identity of the first record in the decisions service (decision: R0-11)
+- F02: version: the exact version the answer is given to (decision: R0-11)
+- F03: outcome: accepted or refused (decision: brief §3)
+- F04: date of the answer (decision: brief §4)
 
-- the price and its currency;
-- the unit and the base quantity the price is given for;
-- whether the price includes tax, one of: includes, does not include, unknown (brief §5);
-- its source, one of three:
-  - a catalogue item (M15): the applied price names the item and its catalogue edition (M11);
-  - an own price item (M12): the applied price names the item and the revision of it that was applied;
-  - entered by hand: the applied price names who entered it and when, and no catalogue.
+All its facts are written once, when the decision is carried over.
 
-Price, unit, tax basis, source and edition R0-20; currency and base quantity INV-04 of brief §6; the unknown tax inclusion brief §6. A price entered by hand rests on the running service only (see the open question).
+Belongs to one version (M07), which is published as an offer (M08).
 
-All of it is written once, when the price is applied.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It enters across a trust boundary: from the decisions service, carried by the agent through Kernel. PresuPro accepts it only with the identity of the decisions service's record and the exact version (brief §3). It holds no personal data and nothing about the key the client answered with.
 
-It belongs to one line (M02) and is copied into a version line (M18). It names a catalogue item (M15) with its edition (M11), or an own price item (M12) with its revision.
+### Identity
 
-It is on the internal side of a line and is not shown to the client (OR-09).
+entity
+
+### Identity evidence
+
+- Substitution: No. It stands for one particular record of the decisions service; another record with the same outcome is another answer.
+- Continuity: It does not change. It remains the same record however many times it is delivered: a repeated delivery creates no second decision (R0-21).
+- Identified by: The decisions service mints the identity, with the first record of the answer. PresuPro keeps that identity and mints none of its own; a delivery with the same identity is the same record. It is a local representative of a record held outside.
+
+Author checks (not product rules):
+- S1-05 Separation: No. It is kept apart from the owner's manual mark (M10): the two have different authorities and different identities, and R0-11 keeps the manual mark as a separate kind of record.
+- S1-06 Structure: No. The outcome is a closed vocabulary of two.
+- S1-11 Projection: No. It is a copy of an outside record, kept so that the agreed version is known on the workstation.
+
+### Source of truth
+
+An external authority: the decisions service holds the first record (R0-11). The copy does not transfer authority.
+
+### Lifecycle candidate
+
+No status vocabulary. Outcome: accepted, refused. Written once and not changed.
+
+### Persistence candidate
+
+Durable storage.
+
+### Open questions
+
+None.
+
+## Model M10 — Owner's manual mark
+
+### Meaning
+
+The owner's record that the client accepted or refused a version outside the portal, for instance by telephone, with the channel and the date. The product needs it because a client may decide without answering in the decisions service, and the agreed version must still be known.
+
+Created by the owner only, by hand in the window (R0-23). The agent cannot create or change one (R0-11). Read by the owner and the agent, and where an accepted version is required (R0-10).
+
+- F01: mark identity: what tells one mark from another (inference: R0-11 keeps the manual mark as a record of its own kind and R0-21 gives a repeated command one result, so a mark is a record that is told apart)
+- F02: version: the version the client decided on (decision: R0-10)
+- F03: outcome: accepted or refused (decision: OR-30)
+- F04: channel: telephone, WhatsApp or in person (decision: brief §3)
+- F05: date of the client's decision (decision: OR-30)
+
+All its facts are written once, when the owner puts the mark.
+
+Belongs to one version (M07). The sources do not say whether that version has to be published as an offer (M08) first.
+
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Only the owner puts a manual mark; it has legal weight (R0-23). It holds the channel and the date, never the client's name or telephone number (R0-02).
+
+### Identity
+
+entity
+
+### Identity evidence
+
+- Substitution: No. A mark is the owner's statement about one version, with legal weight; another mark with the same words on another version is another statement.
+- Continuity: The sources describe no change of a mark. It remains the same record that a later action, such as a Holded document for the accepted version, relies on.
+- Identified by: PresuPro mints the identity when the owner puts the mark, from nothing personal. A repeated command gives the one mark (R0-21). This is an engineering reading.
+
+Author checks (not product rules):
+- S1-05 Separation: No. It is one statement of the owner, made at once.
+- S1-06 Structure: No. Outcome and channel are closed vocabularies.
+- S1-11 Projection: No. It is the only record of a decision the client gave outside the portal.
+
+### Source of truth
+
+The product's own record of the owner's statement. No outside service holds a first record of it.
+
+### Lifecycle candidate
+
+No status vocabulary. Outcome: accepted, refused. Channel: telephone, WhatsApp, in person. The sources do not say whether a mark put by mistake can be withdrawn or corrected; that is left to the owner and State 2.
+
+### Persistence candidate
+
+Durable storage.
+
+### Open questions
+
+None.
+
+## Model M11 — Version document
+
+### Meaning
+
+The record of one handing of a version's snapshot to «Documents» — for the client's PDF, for the publication of an offer or for a Holded document — and of what came back: the link to the document, its amount and its checksum. PresuPro keeps no PDF. The product needs the record so that the history ties a document to the exact calculation, and so that a lost answer never leads to a second document.
+
+Created when the owner hands a version's snapshot to «Documents» (owner only, R0-23), from the window or at a node of a scenario where Kernel stops for the owner's approval. Changed when the answer arrives or when its outcome is confirmed by reconciliation. Read by the owner and the agent.
+
+- F01: action identity: what a repetition of the same hand-over is recognised by, set before anything is sent (inference: R0-21 requires that a lost answer never leads to a second document and that the action stays "needs reconciliation" until its outcome is confirmed, so the action has to be known before its answer)
+- F02: version: the version whose snapshot was handed over (decision: R0-03)
+- F03: kind: client's PDF, publication of an offer or Holded document (decision: R0-03)
+- F04: link to the document (decision: R0-03)
+- F05: amount of the document (decision: R0-03)
+- F06: checksum of the document (decision: R0-03)
+- F07: outcome: confirmed or needs reconciliation (decision: R0-21)
+
+Written once, at the command: the action identity, the version and the kind. Written once, at the confirmed answer: the link, the amount and the checksum.
+
+Belongs to one version (M07). A record of the kind "publication of an offer" stands behind an offer (M08).
+
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It crosses the boundary to «Documents». The link leads to a document with personal data that «Documents» keeps; the link, the amount and the checksum may pass through Kernel, values of personal data never do (R0-03). The agent reads the record and cannot create one (R0-23).
+
+### Identity
+
+entity
+
+### Identity evidence
+
+- Substitution: No. Each record stands for one particular document of one version; two documents with the same amount are two documents.
+- Continuity: Yes. It is the same action while its answer is awaited, when the answer is lost and when the outcome is confirmed.
+- Identified by: PresuPro mints the identity when the owner gives the command, before anything is sent, so that a repeated command and a late answer meet the same record (R0-21). This is an engineering reading. The link and the checksum are given by «Documents» and are facts, not the identity.
+
+Author checks (not product rules):
+- S1-05 Separation: No. The request and its answer are one outside action. The three kinds are kept in one model because R0-03 gives them the same facts: link, amount, checksum.
+- S1-06 Structure: No. Kind and outcome are closed vocabularies. An outcome "withdrawn" for a deleted or wrong Holded document is open question 10 of the frame, decided in State 4, and is not put here in advance.
+- S1-11 Projection: No. It is the only place where PresuPro knows that a document exists.
+
+### Source of truth
+
+The product's own record of an outside action. «Documents» is the authority for the document and its file; the link names it and does not transfer authority (R0-03).
+
+### Lifecycle candidate
+
+Needs reconciliation, then confirmed (R0-21). The sources give no name to the time between sending and the answer, nor to a refusal by «Documents»; that is left to States 2 and 4, as is "withdrawn" (open question 10 of the frame).
+
+### Persistence candidate
+
+Durable storage.
+
+### Open questions
+
+None.
+
+## Model M12 — Price catalogue
+
+### Meaning
+
+A source of prices the owner has connected: the owner's own price list, a shop's offers or a regional reference book. Catalogues are connected independently and used together. The product needs it to know where a price comes from and to connect, update and disconnect one source without touching the others.
+
+Created by "connect or update a price catalogue" (owner; agent), from an edition prepared by the importer or by the owner. Changed by loading a new edition (owner; agent) and by connecting and disconnecting. Read by the search in the window and by applying a price to a line.
+
+- F01: catalogue identity: what a new edition and a disconnection address the catalogue by (inference: R0-20 has a catalogue updated by a new edition and disconnected on its own, so it is told apart from the others across editions)
+- F02: kind: the owner's price list, a shop's offers or a regional reference book (decision: R0-20)
+- F03: source name: the shop or the reference book the prices come from (decision: R0-20)
+- F04: connected or disconnected (decision: R0-20)
+- F05: edition in use: the edition prices are taken from now (decision: R0-20)
+- F06: region: the region a regional reference book is published for (decision: brief §6)
+
+The identity and the kind are written once, at the first connection. The sources ask for no record of who connected it.
+
+Has editions (M13), one of them in use. The owner's price list has items (M15). Named as the source by applied prices (M04), which do not need it present.
+
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Editions enter as files prepared by the importer or by the owner; PresuPro calls no shop (R0-27). The agent may load a catalogue (R0-23). No personal data.
+
+### Identity
+
+entity
+
+### Identity evidence
+
+- Substitution: No. Two catalogues of two shops are two sources even with the same prices; an applied price records which one it came from.
+- Continuity: Yes. It stays the same catalogue from edition to edition and while it is disconnected and connected again.
+- Identified by: PresuPro mints the identity when the catalogue is first connected; the one who loads a later edition names the catalogue it belongs to. This is an engineering reading. How a prepared edition names its source is the importer's contract, State 5. The owner's price list is one catalogue that exists once.
+
+Author checks (not product rules):
+- S1-05 Separation: No. An edition has its own life and is a model of its own (M13).
+- S1-06 Structure: No. Kind and state are closed vocabularies.
+- S1-11 Projection: No. The search index is derived and can be rebuilt from the connected catalogues (brief §6); the catalogue itself is primary.
+
+### Source of truth
+
+The product's own record of a connection. The shop or the publisher is the authority for the prices; PresuPro holds what the importer prepared (R0-27).
+
+### Lifecycle candidate
+
+Connected and disconnected (R0-20). A failed or interrupted load leaves the previous edition in use (frame, boundary "Files").
+
+### Persistence candidate
+
+Durable storage; brief §5 keeps catalogues in files of their own that are connected and disconnected, within PresuPro's one data directory.
+
+### Open questions
+
+None.
+
+## Model M13 — Catalogue edition
+
+### Meaning
+
+One prepared publication of a catalogue's prices, loaded whole: the prices of a source as of one edition. The product needs it so that an applied price can say which edition it was taken from, and so that a new edition proposes replacements without rewriting estimates.
+
+Created by loading a prepared edition (owner; agent), which the importer or the owner prepared. Not edited. It stops being the edition in use when a later edition of the same catalogue is loaded. Read by the search in the window, by applying a price and by comparing an applied price with a newer edition.
+
+- F01: catalogue: the catalogue the edition belongs to (decision: R0-20)
+- F02: edition designation: the name or date the source gives the edition (decision: R0-20)
+- F03: in use or replaced (decision: R0-20)
+
+Everything is written once, at the load. The sources ask for no record of who loaded it.
+
+Belongs to one catalogue (M12). Holds catalogue price entries (M14). Named by applied prices (M04). The sources name editions for catalogues loaded as files and do not say what the edition of the owner's price list is when its items are changed one by one.
+
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It enters across the file boundary from the importer; its input is a source of prices, never of changes to an estimate (frame, actor "Importer"). No personal data.
+
+### Identity
+
+entity
+
+### Identity evidence
+
+- Substitution: No. Two editions of one catalogue are two publications even when most prices are equal; an applied price names the one it was taken from.
+- Continuity: Yes. It is the same edition while it is in use and after a later one replaced it; its prices do not change.
+- Identified by: It is identified by its catalogue and the edition designation that the prepared file carries; PresuPro mints nothing. This is an engineering reading: R0-20 has the estimate keep "source and edition", so the designation is what an edition is known by.
+
+Author checks (not product rules):
+- S1-05 Separation: No. Its entries are values inside it (M14).
+- S1-06 Structure: No.
+- S1-11 Projection: No. It is the loaded content itself.
+
+### Source of truth
+
+An immutable observation of what the source published, as the importer prepared it. The publisher is the authority for the prices.
+
+### Lifecycle candidate
+
+In use, then replaced by a later edition. An interrupted or malformed load creates no edition and leaves the previous one in use (frame, boundary "Files").
+
+### Persistence candidate
+
+Durable storage, in the catalogue's file.
+
+### Open questions
+
+None.
+
+## Model M14 — Catalogue price entry
+
+### Meaning
+
+One position of a catalogue edition with its price as the source published it: what is sold or priced, in what unit, at what price and with what tax. The product needs it to search loaded catalogues and to apply a price to a line.
+
+Created with its edition, by loading a prepared edition (owner; agent). Never changed. Read by the search in the window and by applying a price to a line (the current editor), which copies its values into an applied price.
+
+- F01: edition: the edition the entry belongs to (decision: R0-20)
+- F02: source code: the code the source gives the position (decision: brief §6)
+- F03: name of the position (inference: R0-27 has the search in the window go over loaded catalogues, so a position has a name to be found by)
+- F04: unit and base quantity: the unit the price is given for and how many units it covers (decision: INV-04)
+- F05: supplier's original price and currency, as published (decision: brief §5)
+- F06: IVA inclusion: included, without IVA or unknown (decision: brief §5)
+- F07: IVA rate, when the source gives it (decision: brief §5)
+- F08: composition: what a position of a regional reference book is made of (decision: brief §6)
+
+All its facts are written once, at the load of its edition.
+
+Part of one edition (M13). Its values are copied into an applied price (M04) when it is chosen for a line.
+
+It follows its edition. Published prices; no personal data.
 
 ### Identity
 
@@ -391,100 +718,51 @@ value
 
 ### Identity evidence
 
-- Substitution: Yes. Two applied prices with equal values mean the same; nothing distinguishes them.
-- Continuity: No. Applying another price replaces the value; it has no history of its own.
+- Substitution: Yes. An entry is fully described by its edition and its content; an equal entry of the same edition means the same.
+- Continuity: No. An entry does not change. The next edition brings new entries; that two entries of two editions are the same position is told by the source code they carry.
+- Identity applicability: It has no identity of its own. It is found inside its edition (M13), by the code the source gave it where there is one.
+
+Author checks (not product rules):
+- S1-05 Separation: No. All its facts come from one publication and are loaded together.
+- S1-06 Structure: No. The IVA inclusion is a closed vocabulary of three; an unknown inclusion is kept as unknown and not guessed (brief §5). The composition is named by brief §6 without its parts; its shape follows the reference book chosen, which the brief leaves open.
+- S1-11 Projection: No. It is the published price itself; the price without IVA worked out from it is a calculation and is not kept here.
 
 ### Source of truth
 
-An immutable observation: a copy taken at the moment of applying.
+An immutable observation of what the source published. The shop or the publisher is the authority.
 
 ### Lifecycle candidate
 
-None.
+No status vocabulary and no lifecycle of its own; it lives and goes with its edition.
 
 ### Persistence candidate
 
-Durable, as part of its line and of a version line.
-
-### Open questions
-
-It stays a value either way. One question of the owner remains about a fact: whether a price may be entered by hand into a line, with no item of the price list or of a catalogue behind it. R0-20 says an applied price keeps its source and edition; a price by hand has neither.
-
-## Model M09 — Calculation breakdown
-
-### Meaning
-
-What the calculation core gives for an estimate, so that the owner sees which line changed the total (R0-15). With the same inputs, the same version of the algorithm and the same edition of the rules it is the same (R0-17).
-
-The core calculates it after any change of the working estimate and at the fixing of a version. The owner and the agent read it; nobody writes it.
-
-It carries:
-
-- for every line, its internal cost, its price for the client and its total for the client;
-- the amount of the organisation fee;
-- the base;
-- the share of materials in the base, shown in the mode 10 % and not shown in the mode no IVA (brief §5);
-- the tax, at the rate of the tax mode;
-- the total;
-- the sum borne by the owner (OR-12).
-
-The breakdown of the working estimate is the sum the frame calls "plan"; the breakdown kept in the last accepted version is the sum it calls "agreed" (R0-26).
-
-Line totals and the total R0-15; the fee OR-16; base, tax and the share of materials brief §5; the sum borne by the owner OR-12.
-
-In a version it is written once, at the fixing. For a moved version it holds the sums as they were, not recalculated (OR-35).
-
-It is calculated from the lines (M02), their applied prices (M08), the organisation fee (M03) and the tax mode of an estimate (M01); a version (M04) keeps one.
-
-It holds internal cost, which is not shown to the client (OR-09).
-
-### Identity
-
-value
-
-### Identity evidence
-
-- Substitution: Yes. Two breakdowns of the same inputs are equal and interchangeable.
-- Continuity: No. A recalculation gives another breakdown; it does not continue the earlier one.
-
-### Source of truth
-
-A calculated projection: PresuPro's core calculates it from the estimate.
-
-### Lifecycle candidate
-
-None.
-
-### Persistence candidate
-
-Calculated on demand for the working estimate; durable as part of a version.
+Durable storage, in the catalogue's file.
 
 ### Open questions
 
 None.
 
-## Model M10 — Supplier catalogue
+## Model M15 — Owner's price list item
 
 ### Meaning
 
-One outside source of prices connected to PresuPro: the offers of a shop or a regional reference book (R0-20). The owner's own price list is not a catalogue of this model: it is the own price items (M12) themselves.
+One position of the owner's own price list: the owner's own work or a usual price, with its price, unit and tax basis. The product needs it because the owner prices by own prices too, including positions no outside catalogue has, and changes them as working data.
 
-The owner and the agent connect it, disconnect it and load its editions; both read it.
+Created and changed by the owner and the agent (OR-36). Archived and brought back by the owner only (OR-36). Never deleted. Read by the search in the window and by applying a price to a line.
 
-It carries:
+- F01: item identity: what a change and an archiving address the item by (decision: OR-36)
+- F02: name of the position (inference: an item is offered for new lines (OR-36), so it has a name to be chosen by)
+- F03: price (decision: OR-36)
+- F04: unit (decision: OR-36)
+- F05: tax basis (decision: OR-36)
+- F06: archived mark: an archived item is no longer offered for new lines and stays in the history (decision: OR-36)
 
-- its kind, one of: shop, reference book;
-- its name;
-- who first connected it and when;
-- its status, one of: connected, disconnected.
+The item identity is written once. The sources ask for no author and no date of an item.
 
-Independent sources of two kinds, connected and disconnected, are named by R0-20.
+Belongs to the owner's price list, which is one price catalogue (M12). Its values are copied into an applied price (M04) when it is chosen for a line.
 
-Written once: who first connected it and when.
-
-It holds its editions (M11).
-
-Its content arrives from outside as a file and crosses a trust boundary at loading (R0-27). It holds no personal data.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It is working data that does not leave the workstation (OR-36). The agent adds and changes items; only the owner archives one and brings it back. What goes into the public edition of the price list the owner hands to the public estimator (R0-28) is not decided by the sources. No personal data.
 
 ### Identity
 
@@ -492,506 +770,27 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Two catalogues with equal prices are still two sources; an applied price names the one it came from.
-- Continuity: Yes. The catalogue stays the same source while its editions change and while it is disconnected and connected again.
-- Identified by: An identifier PresuPro mints when the catalogue is first connected; disconnecting and connecting again keep it.
+- Substitution: No. Two items with the same price are two positions of the list; each is changed and archived on its own.
+- Continuity: Yes. A changed price, an archiving and a bringing back leave it the same item (OR-36).
+- Identified by: PresuPro mints the identity when the item is added, from nothing in its content; a change and an archiving keep it. What makes an item the same item when the price list is loaded from a file again is not decided by the owner: see the open question.
+
+Author checks (not product rules):
+- S1-05 Separation: No. It is kept apart from the catalogue price entry (M14): that one is a published price that never changes, this one is the owner's working data that is edited and archived.
+- S1-06 Structure: No.
+- S1-11 Projection: No. It is the owner's primary data.
 
 ### Source of truth
 
-An external authority: the supplier's publication, brought by the importer or by the owner (R0-27). PresuPro's own record says only that it is connected.
+The product's own record; the owner is the authority for the prices.
 
 ### Lifecycle candidate
 
-Statuses: connected, disconnected. connected ⇄ disconnected (R0-20).
+Offered, then archived, and back to offered (OR-36). Never deleted. Estimates that applied it keep their applied values (R0-20).
 
 ### Persistence candidate
 
-Durable.
+Durable storage. The owner's price list is the one catalogue the backup copies (brief §5).
 
 ### Open questions
 
-None.
-
-## Model M11 — Catalogue edition
-
-### Meaning
-
-The prices of a supplier catalogue as one loaded file gave them (R0-20). An applied price names the edition it came from, so that an old estimate still says where its price came from.
-
-The owner or the agent loads it, whole or not at all: a failed load leaves the previous edition in use (R0-20). Nobody changes it. The owner and the agent read it.
-
-It carries:
-
-- its catalogue (M10);
-- the designation the supplier or the importer gave to the edition;
-- who loaded it, the owner or the agent, and when;
-- its items (M15).
-
-The edition and its source are named by R0-20; who loaded it by R0-27.
-
-All of it is written once, at loading: who loaded it and when, and its items.
-
-It belongs to one catalogue (M10) and holds its items (M15); an applied price (M08) names it.
-
-It arrives from outside as a file and crosses a trust boundary at loading. It holds no personal data.
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two editions with equal prices are two publications; an applied price names one.
-- Continuity: Yes, trivially: an edition does not change after it is loaded.
-- Identified by: Its catalogue and the order in which PresuPro loaded it; nothing changes it afterwards.
-
-### Source of truth
-
-An external authority: the file prepared by the importer or by the owner (R0-20).
-
-### Lifecycle candidate
-
-None: loaded whole, or not at all.
-
-### Persistence candidate
-
-Durable.
-
-### Open questions
-
-None.
-
-## Model M12 — Own price item
-
-### Meaning
-
-One priced thing of the owner's price list: a material or a work at the owner's price (R0-20). The product needs it because the owner prices most lines from this list.
-
-The owner and the agent add and change it, one by one or by a loaded file (OR-43); only the owner archives it and brings it back (OR-36). Both read it when they choose a price.
-
-It carries:
-
-- the code the owner gave it, by which a row of a loaded file names it (the author's reading of OR-43);
-- its kind, one of: material, work;
-- its name;
-- its unit, its price and whether the price includes tax;
-- its revision; an applied price names the item and the revision applied (M08);
-- who added it and when;
-- its status, one of: active, archived, and for an archived one who archived it and when.
-
-The editable price list R0-20; loading it whole OR-43; archiving OR-36; the revision R0-20, since an applied price keeps its edition. The owner's code is the author's reading of OR-43, not the owner's words.
-
-Written once: who added it and when. Who archived it and when is written at each archiving.
-
-An applied price (M08) names it with its revision.
-
-It holds the owner's prices. Whether an item is handed to the public estimator is the owner's choice (R0-28); PresuPro sends nothing there itself.
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two items with the same price are different things to buy.
-- Continuity: Yes. An item stays the same thing while its price changes and after it is archived.
-- Identified by: An identifier PresuPro mints when the item is added; a change of price, name or status keeps it.
-
-### Source of truth
-
-PresuPro's own record.
-
-### Lifecycle candidate
-
-Statuses: active, archived. active ⇄ archived (OR-36); an item is never deleted. Which changes raise the revision is a rule of State 2.
-
-### Persistence candidate
-
-Durable.
-
-### Open questions
-
-Two questions of the owner remain, and the first touches continuity. When a loaded file brings another code or name for a known item: is it the same item with its earlier code and name kept, the same item without them, or a new item? And what goes into the public edition of the price list the owner hands over as a file (R0-28): every item, the items the owner marked, or marked items at separate public prices? The second decides whether an item carries a public mark and a public price.
-
-## Model M13 — Proposal
-
-### Meaning
-
-A proposed change of the working estimate that changes nothing until the owner decides (R0-22). The product needs it so that one who is not the current editor, or a reconciliation of purchases, can suggest a change.
-
-The owner, the agent and Cabinet's reconciliation of purchases make one (R0-26); the owner and the agent read it; only the owner decides it. It proposes nothing about the facts of the estimate that only the owner writes.
-
-It carries:
-
-- its estimate and the revision of it the proposal was made on;
-- its author, one of: the owner, the agent, a reconciliation of purchases (R0-26);
-- when it was made;
-- its proposed changes (M20);
-- its status, one of: waiting, accepted, rejected;
-- when the owner decided.
-
-The proposal and the owner's decision R0-22; the reconciliation as an author and the revision it was made on R0-26. The status rejected rests on the author's reading (see the open question).
-
-Written once: its author, when it was made, the revision it was made on and its changes; then, once, when the owner decided.
-
-It names one estimate (M01) and holds its proposed changes (M20).
-
-One made by a reconciliation arrives from Cabinet and crosses a trust boundary (R0-26). Its reasons are free text without names and addresses (R0-02).
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two proposals of the same change are two proposals; the owner decides on one.
-- Continuity: Yes. The proposal stays the same one from the moment it is made to the owner's decision on it.
-- Identified by: An identifier PresuPro mints when the proposal is recorded; the decision keeps it.
-
-### Source of truth
-
-PresuPro's own record of what its author sent.
-
-### Lifecycle candidate
-
-Statuses: waiting, accepted, rejected. waiting → accepted or rejected. What accepting does to the estimate, and what happens to a proposal made on a revision that has since changed, are rules of State 2.
-
-### Persistence candidate
-
-Durable.
-
-### Open questions
-
-No question changes its identity. One question of the owner remains about a fact: whether a declined proposal is kept as rejected, or is simply removed.
-
-## Model M14 — Comment
-
-### Meaning
-
-A free text that explains a change of one or several lines of one estimate (OR-12). The owner needs it to remember later why a line changed.
-
-The owner and the agent write, read and edit it (R0-37); the owner deletes the comments of an estimate by clearing its free text (OR-31).
-
-It carries:
-
-- its estimate;
-- its text;
-- the lines (M02) it explains, named by their identifiers;
-- who wrote it and when.
-
-A comment that may explain several lines is named by OR-12; its author by R0-37.
-
-Written once: who wrote it and when.
-
-It names one estimate (M01) and one or several of its lines (M02); a fixed comment (M19) copies it.
-
-It is free text: it is written without names and addresses, and the window reminds of that at entry (R0-02). The agent reads and edits it (R0-37, which replaces the earlier ban of brief §1). Comments of the running service are not moved, because they may hold names and addresses (OR-40).
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two comments with the same text on different lines explain different changes.
-- Continuity: Yes. A comment stays the same one while its text is edited and while lines are added to those it explains.
-- Identified by: An identifier PresuPro mints when the comment is written; editing keeps it.
-
-### Source of truth
-
-PresuPro's own record of what its writer entered.
-
-### Lifecycle candidate
-
-None: written, edited and deleted.
-
-### Persistence candidate
-
-Durable.
-
-### Open questions
-
-None.
-
-## Model M15 — Catalogue item
-
-### Meaning
-
-One priced thing as one edition of a supplier catalogue holds it (R0-20). The same supplier's code in a later edition of the catalogue is the same thing to buy at its later price.
-
-Nobody changes it: it arrives with its edition. The owner and the agent read it when they choose a price.
-
-It carries:
-
-- its edition (M11);
-- the supplier's code;
-- its kind, one of: material, work;
-- its name;
-- its unit and base quantity, its price and currency, and whether the price includes tax, one of: includes, does not include, unknown (brief §5).
-
-The facts are those an applied price must be able to copy (R0-20, brief §6).
-
-All of it is written once, with its edition.
-
-It belongs to one edition (M11); an applied price (M08) names it.
-
-It arrives from outside with its edition. It holds no personal data.
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two items with the same price are different things to buy; the same thing in two editions is two records, each with its own price.
-- Continuity: Yes, trivially: an item does not change after its edition is loaded.
-- Identified by: Its edition and the supplier's own code; nothing changes it afterwards.
-
-### Source of truth
-
-An external authority: the supplier's publication, brought as the file of its edition (M11).
-
-### Lifecycle candidate
-
-None: loaded with its edition.
-
-### Persistence candidate
-
-Durable, as part of its edition.
-
-### Open questions
-
-None.
-
-## Model M16 — Zone
-
-### Meaning
-
-A named group of the lines of one estimate, such as a room. Zones only group lines (OR-41).
-
-The current editor of the estimate adds, renames and removes it. The owner and the agent read it. A client does not accept or refuse a zone: consent covers the whole version (R0-10).
-
-It carries its estimate and its name, which holds no name or address of a client (R0-02). Every line belongs to one zone.
-
-Grouping is all OR-41 asks of a zone; it carries nothing else.
-
-Nothing of its own: the estimate's editor and revision say who changed it.
-
-It belongs to one estimate (M01); lines (M02) name it, and a version (M04) keeps its identifier and name as they stood.
-
-Its name is free text and holds no name or address of a client (R0-02).
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two zones with the same name in one estimate are two groups; a line belongs to one of them.
-- Continuity: Yes. The zone stays the same group while it is renamed and while lines are added to it and removed from it.
-- Identified by: An identifier PresuPro mints when the zone is added; renaming keeps it.
-
-### Source of truth
-
-PresuPro's own record.
-
-### Lifecycle candidate
-
-None: added, changed and removed with the working estimate.
-
-### Persistence candidate
-
-Durable, as part of its estimate.
-
-### Open questions
-
-None.
-
-## Model M17 — Manual mark
-
-### Meaning
-
-The owner's own record that the client accepted or refused one whole version outside the portal (OR-30). It is a separate kind of record from a client answer (M06) (R0-11).
-
-Only the owner makes it (R0-23); the owner and the agent read it. Nobody changes it.
-
-It carries:
-
-- the version;
-- the outcome, one of: accepted, refused;
-- the channel by which the client told the owner, one of: telephone, WhatsApp, in person;
-- the date of the client's decision, as the owner states it;
-- when the owner recorded the mark.
-
-The mark and its two outcomes are named by OR-30; that it is kept apart from the client's own answer by R0-11.
-
-All of it is written once, by the owner.
-
-It names one version (M04).
-
-Only the owner may make it (R0-23). It names no client: the channel and the date only.
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two marks with the same outcome are two acts of the owner; a mark and a client answer of the same outcome are two records, and both are kept.
-- Continuity: Yes, trivially: a mark is recorded once and does not change.
-- Identified by: An identifier PresuPro mints when the mark is recorded.
-
-### Source of truth
-
-PresuPro's own record of the owner's action in the window.
-
-### Lifecycle candidate
-
-None: recorded once.
-
-### Persistence candidate
-
-Durable.
-
-### Open questions
-
-None.
-
-## Model M18 — Version line
-
-### Meaning
-
-The copy of one estimate line inside a version, as the line stood when the version was fixed (R0-08). The version needs it because the line itself goes on changing or is removed.
-
-It is made when a version is fixed and never changes. The owner and the agent read it with its version.
-
-It carries the identifier of the line (M02) it was taken from, the identifier of its zone (M16), and the facts of that line as they stood: kind, name, material, quantity, unit, applied price (M08), the mark "bought by the client", the waste, markup and discount percentages, the earlier material and applied price of a replaced material, and the mark "borne by the owner" with the category of its reason and without the reason's text. The text is kept as a fixed comment (M19). The line it names may no longer exist.
-
-A fixed version keeps its inputs (R0-17); the reason's text is kept apart so that it can be cleared without touching the version (OR-31).
-
-All of it is written once, at the fixing.
-
-It belongs to one version (M04), names the line (M02) and the zone (M16) it was taken from, and holds a copy of an applied price (M08).
-
-It holds the internal side of a line, which is not shown to the client (OR-09), and no free text of a reason.
-
-### Identity
-
-value
-
-### Identity evidence
-
-- Substitution: Yes. Within one version a copy is told from the others by the line it names; two copies with all facts equal mean the same.
-- Continuity: No. It never changes and has no life apart from its version.
-
-### Source of truth
-
-An immutable observation: a copy taken when the version is fixed.
-
-### Lifecycle candidate
-
-None.
-
-### Persistence candidate
-
-Durable, as part of its version.
-
-### Open questions
-
-It stays a value either way; the open question on the percentages of a line (M02) decides which of them it copies.
-
-## Model M19 — Fixed comment
-
-### Meaning
-
-The free text that explained lines of a version when it was fixed, kept so that the version can be read with its explanations and so that the text can be removed without touching the version (OR-31).
-
-It is made when a version is fixed. Nobody edits it. The owner deletes the fixed comments of an estimate by clearing its free text (OR-31). The owner and the agent read it (R0-37).
-
-It carries:
-
-- its version (M04);
-- the text as it stood;
-- the lines it explained, named by their identifiers;
-- what it copies: a comment (M14), or the reason of a mark "borne by the owner" of a line (M02).
-
-OR-31 asks that clearing free text reach fixed versions while lines, prices, versions and sums stay; that needs the text to be a record apart from the version.
-
-All of it is written once, at the fixing.
-
-It names one version (M04) and lines (M02) by their identifiers, and copies a comment (M14) or the reason of a line's mark (M02).
-
-It is free text, written without names and addresses (R0-02); the owner can clear it (OR-31). A moved version has no fixed comments (OR-40).
-
-### Identity
-
-entity
-
-### Identity evidence
-
-- Substitution: No. Two fixed comments with the same text in two versions are two records; clearing removes each.
-- Continuity: Yes. It does not change from the fixing to its deletion.
-- Identified by: An identifier PresuPro mints when the version is fixed; nothing changes it afterwards.
-
-### Source of truth
-
-An immutable observation: a copy taken when the version is fixed.
-
-### Lifecycle candidate
-
-None: copied once, and deleted.
-
-### Persistence candidate
-
-Durable.
-
-### Open questions
-
-None.
-
-## Model M20 — Proposed change
-
-### Meaning
-
-One change a proposal (M13) proposes for the working estimate. The owner reads it to decide on the proposal.
-
-The author of the proposal writes it with the proposal. The owner and the agent read it and edit its reason (R0-37).
-
-It carries the category of its reason, its reason as text, and one of three contents:
-
-- add a line: the zone and the facts of the line to add, as a line (M02) carries them;
-- remove a line: the line (M02) to remove;
-- change a line: the line (M02) and the new values of its facts that change.
-
-A change may carry a reason (OR-12); the categories of reasons stay after free text is cleared (brief §4). The three contents are what the current editor can do to lines (R0-22); a proposal reaches no further.
-
-Its content is written once, with the proposal; only the reason is edited afterwards.
-
-It belongs to one proposal (M13) and names a line (M02) or a zone (M16) of the proposal's estimate.
-
-Its reason is free text, written without names and addresses (R0-02), and is removed when the owner clears the free text of the estimate (OR-31); the category stays.
-
-### Identity
-
-value
-
-### Identity evidence
-
-- Substitution: Yes. Two equal changes in one proposal mean the same.
-- Continuity: No. It has no life apart from its proposal; an edited reason (R0-37) gives another value in the same proposal.
-
-### Source of truth
-
-PresuPro's own record of what the author of the proposal sent, with its reason as it was last edited.
-
-### Lifecycle candidate
-
-None.
-
-### Persistence candidate
-
-Durable, as part of its proposal.
-
-### Open questions
-
-It stays a value either way. One question of the owner remains about a fact: which categories a reason has, and whether the owner may add to them.
+BLOCK: continuity — When the owner's price list is loaded from a file a second time, what makes a position of the file the same item as one already in the list: a code the owner gives every item, its name, or nothing, so that every load adds new items? OR-43 records only that a whole catalogue can be added.
