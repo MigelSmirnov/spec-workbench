@@ -81,6 +81,16 @@ common pipeline what comes next:
 python tools/authoring.py next <project> --json
 ```
 
+For States 0–5, write directly into the sections of `form.draft` from the current step.
+Use one item per model, accepted decision, module, flow or public operation. For State 0
+use one frame. Preserve existing IDs and edit only the affected sections on revisions.
+Replace sample identifiers and placeholders. Remove quoted prompts. Answer applicable
+questions as domain prose in the named section. Never copy example facts, invent product
+features to fill a slot, or turn the prompts into a questionnaire for the owner.
+For State 1 justify each fact by a current requirement. Keep only lifecycle facts it
+implies. Leave uncertain policy to State 2 and field types and defaults to State 6.
+Use the native contract and note tools for States 6 and 7.
+
 `tools/authoring.py` is a thin CLI over `tools/authoring_pipeline.py`. Future MCP
 transports must call the same pipeline API and must not reproduce project
 resolution or phase-routing logic.

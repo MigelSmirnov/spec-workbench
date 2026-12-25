@@ -61,6 +61,7 @@ def _print_next(payload: dict[str, object]) -> None:
               "and nothing is assembled before they are")
     if authoring.get("then"):
         print(f"Then:    {authoring['then']}")
+    design_authoring_next.print_drafts(authoring)
     if form:
         print(f"Form:    write {form['file']} as {form['example']} is written: its headings as they are, the text "
               "in any language")

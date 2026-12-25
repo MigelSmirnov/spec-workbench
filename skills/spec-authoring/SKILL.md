@@ -16,7 +16,15 @@ normative. The method reaches you one phase at a time, from the pipeline — do 
    after an edit there, `python tools/authoring.py local <project> advance` does the mechanical steps and returns the next one.
 3. Read only what `Read:` names. Those are the sections of the standard and the procedures that bind in
    this phase.
-4. Answer every `Ask:` question in the state document. They are the judgement no gate can make.
+4. For States 0–5, write directly into the sections of `form.draft` from the current step.
+   Use one item per model, accepted decision, module, flow or public operation. For State 0
+   use one frame. Preserve existing IDs and edit only the affected sections on revisions.
+   Replace sample identifiers and placeholders. Remove quoted prompts. Answer applicable
+   questions as domain prose in the named section. Never copy example facts, invent product
+   features to fill a slot, or turn the prompts into a questionnaire for the owner.
+   For State 1 justify each fact by a current requirement. Keep only lifecycle facts it
+   implies. Leave uncertain policy to State 2 and field types and defaults to State 6.
+   Use the native contract and note tools for States 6 and 7.
 5. Run the gate. A finding names the rule it enforces and the fix. There are no warnings and no waivers
    (`tools/fence.py`): a finding that is not an error is an undecided fact. Then close the transition
    ([TRANSITION_PROTOCOL.md](TRANSITION_PROTOCOL.md)): what the phase owns, the obligations earlier states

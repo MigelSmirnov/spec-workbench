@@ -256,6 +256,7 @@ def _frame_step(sequence: dict[str, Any], project: Path, project_text: str) -> d
     if rounds["closed"] or owed:
         result["question_round"] = None
     form = state_forms.example(1)
+    result["then_form"] = form
     result["then"] = (f"when the owner accepts the frame, start State 1: write {form['file']} as {form['example']} "
                       "is written")
     return result
@@ -1189,6 +1190,15 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
     )
 
 
+def print_drafts(payload: dict[str, Any]) -> None:
+    for key, label in (("form", "Draft"), ("then_form", "Only after owner acceptance")):
+        form = payload.get(key)
+        if form and form.get("draft"):
+            print(f"{label} ({form['file']}): fill these sections. Replace placeholders and sample IDs. "
+                  "Remove prompts. Use only supported facts within this phase.")
+            print(form["draft"].rstrip())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
@@ -1215,6 +1225,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"purpose: {payload['purpose']}")
         if payload.get("action"):
             print(payload["action"]["command"])
+        print_drafts(payload)
         for doc in payload.get("read", []):
             where = f"{doc['path']}#{doc['section']}" if doc.get("section") else doc["path"]
             print(f"read: {where}")

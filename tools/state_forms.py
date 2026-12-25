@@ -10,6 +10,7 @@ tests pass them through the gates one after another, so an example cannot differ
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -86,10 +87,88 @@ def check(case: Path, state: int) -> list[dict[str, Any]]:
     return findings
 
 
+# Place existing decision-map questions beside the sections they inform.
+# These are author prompts, never extra headings or new product requirements.
+_SECTIONS = {
+    0: {
+        "Product statement": [1],
+        "Actors and trust boundaries": [2, 3, 4],
+        "Primary actions": [8, 9, 10, 11, 12],
+        "Decisions": [5, 6, 13],
+        "Open questions": [7],
+    },
+    1: {
+        "Meaning": [1, 11, 2, 3, 4, 5, 6, 14, 15, 17],
+        "Identity": [9],
+        "Identity evidence": [7, 8, 10],
+        "Source of truth": [12],
+        "Lifecycle candidate": [13],
+        "Persistence candidate": [16],
+        "Open questions": [18],
+    },
+    2: {
+        "Normative rules": [17, 18, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15],
+        "Formal invariants": [6],
+        "Required tests": [7, 8],
+        "Consequence": [9],
+        "Security review": [16],
+    },
+}
+_MAP = EXAMPLES.parents[1] / "skills/spec-authoring/decision_map.json"
+
+
+def _draft(state: int, text: str) -> str:
+    """One editable frame or one repeatable item. Keep the example's section order."""
+    lines = [f"# State {state} — <product>"]
+    if state:
+        lines.extend(["", FORMS[state]["item"]])
+    entry = {}
+    if state in _SECTIONS:
+        entry = json.loads(_MAP.read_text(encoding="utf-8"))["states"][str(state)]
+    questions = {item["id"]: item["question"] for item in entry.get("items", [])}
+    prefix = "### " if state else "## "
+    for line in text.splitlines():
+        if not line.startswith(prefix):
+            continue
+        section = line[len(prefix):]
+        lines.extend(["", line, ""])
+        for number in _SECTIONS.get(state, {}).get(section, []):
+            key = f"S{state}-{number:02d}"
+            lines.append(f"> {key} {questions[key]}")
+        if state == 0 and section == "Primary actions":
+            lines.extend([row for row in text.splitlines() if row.startswith("|")][:2])
+            lines.append("| <action> | <actor> | <observable result> | <failure> |")
+        elif state == 0 and section == "Decisions":
+            lines.append("### R0-01 — <decision>")
+        elif state == 0 and section == "Open questions":
+            lines.append("### OQ-01 — <only if unresolved>")
+        elif state == 2 and section == "Security review":
+            lines.append("<record the actual review using the example's category format>")
+            for row in text.splitlines():
+                if row.startswith("- ") and "; references:" in row:
+                    lines.append(row.split(":")[0] + ": <applicability>; references: <refs>; "
+                                 "rationale: <reason>; affected: <scope>")
+        elif state == 3 and section == "Candidate public capabilities":
+            lines.extend(["```text", "<capability_name>", "```"])
+        elif state == 3 and section == "Depth assessment":
+            lines.extend(["- kind: <kind>", "- hidden mechanism: <mechanism>"])
+        elif state == 4 and section == "Steps":
+            lines.append("1. `capability:<module>.<operation>` <step>")
+        elif state == 5 and section == "Owner":
+            lines.append("`module:<module>`")
+        elif state == 1 and section == "Identity evidence":
+            lines.extend(["- Substitution: <evidence>", "- Continuity: <evidence>",
+                          "- Identified by: <for an entity>"])
+        else:
+            lines.append(f"<{section}>")
+    return "\n".join(lines) + "\n"
+
+
 def example(state: int | None) -> dict[str, str] | None:
     """Where the form of a state is shown, and the example itself."""
     path = EXAMPLES / f"state{state}.md"
     if not path.is_file():
         return None
-    return {"file": FORMS[state]["file"] if state in FORMS else "00_product.md",
-            "example": f"tools/{EXAMPLES.name}/{path.name}", "text": path.read_text(encoding="utf-8")}
+    text = path.read_text(encoding="utf-8")
+    return {"draft": _draft(state, text), "file": FORMS[state]["file"] if state in FORMS else "00_product.md",
+            "example": f"tools/{EXAMPLES.name}/{path.name}", "text": text}
