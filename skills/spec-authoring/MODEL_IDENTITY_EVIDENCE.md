@@ -129,10 +129,16 @@ the authoring response carries `model_cards`. Work in the editable checkout.
 For a new model use `python tools/design_model_cards.py create CASE M01 > draft.json`.
 For edits use `revise CASE M01` instead. Use a fresh draft path outside CASE.
 Keep its base, question list and operation intact. Fill the model name and
-all 18 answers. S1-09 takes value, entity or UNRESOLVED. For the latter give a
-BLOCK: question in S1-18. Explain inapplicable checks. S1-05, S1-06 and S1-11
-are design checks kept on the card. Only entities need an identity source
-rendered from S1-10. Do not copy prompts or invent business rules to fill gaps.
+all 18 answers. S1-03 maps F01, F02, ... to individual facts. S1-04 uses the
+same keys. Each basis is {"decision":"R0-01"} or {"inference":"reason from requirements"}.
+Check that a decision still applies. Never turn observations, superseded decisions
+or future policy into requirements. Leave calculation and refusal rules to State 2.
+S1-09 takes value, entity or UNRESOLVED. S1-18 accepts {"status":"resolved"}
+or {"status":"blocked","impact":"source","question":"Who assigns identity?"}.
+Impact is classification, source or continuity. UNRESOLVED requires blocked.
+Other topics do not belong here. The renderer includes the design checks
+S1-05, S1-06 and S1-11 in identity evidence for the round to read.
+Version 1 cards need manual re-authoring in a separate copy. Preserve the originals.
 
 For existing 01_models.md, `migrate CASE` opens a blank batch for all current
 IDs. Review the old text including its preamble, preserve the original in Git,

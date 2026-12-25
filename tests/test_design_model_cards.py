@@ -35,6 +35,9 @@ def filled(form):
             "One tool.", "Durable for history.", "Only the owner has access.", "None.",
         ]
         model["answers"] = {f"S1-{n:02}": value for n, value in enumerate(values, 1)}
+        model["answers"].update({"S1-03": {"F01": "Current holder"},
+                                 "S1-04": {"F01": {"decision": "R0-01"}},
+                                 "S1-18": {"status": "resolved"}})
     return form
 
 
@@ -56,7 +59,7 @@ def test_card_transition_and_revision(case):
 @pytest.mark.parametrize("bad", ["", "  ", None, "TODO", "fact\n## Model M02 — injected"])
 def test_missing_or_structural_answer_cannot_write(case, bad):
     form = filled(cards.draft(case, "create", "M01"))
-    form["models"][0]["answers"]["S1-04"] = bad
+    form["models"][0]["answers"]["S1-04"]["F01"]["decision"] = bad
     with pytest.raises(ValueError):
         cards.submit(case, form)
     assert not (case / cards.CARDS).exists() and not (case / cards.OUTPUT).exists()
@@ -126,7 +129,7 @@ def test_unresolved_identity_never_closes_state_one(case):
     answers["S1-09"] = "UNRESOLVED"
     with pytest.raises(ValueError, match="BLOCK"):
         cards.submit(case, form)
-    answers["S1-18"] = "BLOCK: Are equal loans interchangeable?"
+    answers["S1-18"] = {"status": "blocked", "impact": "classification", "question": "Are equal loans interchangeable?"}
     cards.submit(case, form)
     assert sequencer.next_step(case)["blocked"]
 
@@ -147,3 +150,21 @@ def test_failed_second_write_preserves_previous_pair(case, monkeypatch):
     with pytest.raises(OSError, match="write failed"):
         cards.submit(case, form)
     assert before == cards._version(case)
+
+
+def test_fact_coverage_identity_and_review_context(case):
+    form = filled(cards.draft(case, "create", "M01"))
+    answers = form["models"][0]["answers"]
+    answers["S1-03"]["F02"] = "Lending date"
+    with pytest.raises(ValueError, match="matching"):
+        cards.submit(case, form)
+    answers["S1-04"]["F02"] = {"inference": "Needed to distinguish loans over time"}
+    answers["S1-18"] = {"status": "resolved", "question": "Which format?"}
+    with pytest.raises(ValueError, match="S1-18"):
+        cards.submit(case, form)
+    answers["S1-18"] = {"status": "resolved"}
+    cards.submit(case, form)
+    body = (case / cards.OUTPUT).read_text()
+    for key in ("S1-05", "S1-06", "S1-11"):
+        assert answers[key] in body
+    assert "F02: Lending date (inference:" in body
