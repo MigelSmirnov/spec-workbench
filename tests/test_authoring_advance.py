@@ -238,3 +238,35 @@ def test_only_checks_whose_material_is_here_are_the_judges_step(tmp_path, monkey
         return sequencer._transition_stop(sequencer.load_sequence(), tmp_path, "c", "state7_notes")["action"]
     assert stop(True, True)["operation"] == "questions.judge_checks"
     assert "operation" not in stop(True, False)
+
+
+@pytest.mark.parametrize("repair", [False, True])
+def test_delegation_stops_even_with_rounds(tmp_path, monkeypatch, repair):
+    import state2_delegation as delegation
+
+    case = tmp_path / "examples/presupro"
+    case.mkdir(parents=True)
+    (case / "00_product.md").write_text("# State 0 — Loans\n")
+    (case / "01_models.md").write_text("# State 1 — Models\n\n## Model M01 — Tool\n")
+    if repair:
+        delegation.submit(case, delegation.issue(case), "# State 2 — Rules\n\n## Accepted decision A1 — Return\n",
+                          "first")
+    before = {path: path.read_bytes() for path in case.iterdir()}
+    monkeypatch.setattr(sequencer.cards, "required", lambda case: False)
+    real_lint = sequencer.design_lint.lint_project
+
+    def lint(project, *, state):
+        from types import SimpleNamespace
+        if state == 1:
+            return SimpleNamespace(summary=SimpleNamespace(models=1, errors=0))
+        return real_lint(project, state=state)
+
+    monkeypatch.setattr(sequencer.design_lint, "lint_project", lint)
+    monkeypatch.setattr(sequencer, "_research_step", lambda *args: None)
+    monkeypatch.setattr(sequencer, "_rounds_owed", lambda *args: [])
+    monkeypatch.setattr(sequencer.accepted_line, "compare", lambda case: None)
+    report = authoring_advance.advance(case, following=lambda: sequencer.next_step(case), provider=object())
+    assert report["performed"] == [] and not report["written"]
+    assert report["next"]["action"]["operation"] == ("delegate.repair" if repair else "delegate.author")
+    assert report["next"]["delegation"] == delegation.issue(case, repair=repair)
+    assert before == {path: path.read_bytes() for path in case.iterdir()}
