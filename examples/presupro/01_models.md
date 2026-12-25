@@ -186,7 +186,7 @@ Created by "apply a price to a line" (the current editor: owner or agent). Never
 
 All its facts are written once, at the application.
 
-Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47). A price that comes by the move and names no item or catalogue found here comes as entered by hand; this is an engineering reading.
+Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47). A price that comes by the move keeps the catalogue and the edition it named, whether or not they are present here (R0-20). Only a moved price that named no catalogue and no item of the price list at all comes as entered by hand; this is an engineering reading.
 
 It follows its line. Prices and sources are calculation data the agent reads. No personal data.
 
@@ -749,7 +749,7 @@ None.
 
 One position of the owner's own price list: the owner's own work or a usual price, with its price, unit and tax basis. The product needs it because the owner prices by own prices too, including positions no outside catalogue has, and changes them as working data.
 
-Created and changed by the owner and the agent (OR-36). Archived and brought back by the owner only (OR-36). Never deleted. Read by the search in the window and by applying a price to a line. The owner's code is changed as the name is; the earlier code is not kept and no longer names the item. This is an engineering reading: no source asks for a history of codes. A changed name leaves the code as it is: the code changes only when the owner or the agent changes the code itself.
+Created and changed by the owner and the agent (OR-36). Archived and brought back by the owner only (OR-36). Never deleted. Read by the search in the window and by applying a price to a line. The owner and the agent may also change the owner's code itself; the earlier code is then not kept and no longer names the item. This is an engineering reading: no source asks for a history of codes. A change of the name alone leaves the code as it is.
 
 - F01: item identity: what a change and an archiving address the item by (decision: OR-36)
 - F02: name of the position (inference: an item is offered for new lines (OR-36), so it has a name to be chosen by)
@@ -774,7 +774,7 @@ entity
 
 - Substitution: No. Two items with the same price are two positions of the list; each is changed and archived on its own.
 - Continuity: Yes. A changed price, an archiving and a bringing back leave it the same item (OR-36). A row of a loaded file that carries the item's code is the same item and updates it (OR-45).
-- Identified by: PresuPro mints the identity when the item is added, from nothing in its content; a change and an archiving keep it. When the price list is loaded from a file again, a row with the owner's code of an item is that item; a row with no code, or with a code no item has, adds a new item (OR-45).
+- Identified by: PresuPro mints the identity when the item is added, from nothing in its content; a change and an archiving keep it. When the price list is loaded from a file again, a row with the owner's code of an item is that item; a row with no code, or with a code no item has, adds a new item (OR-45). A code names at most one item of the price list, an archived one included: otherwise a row could not say which item it is. This follows from OR-45 and is an engineering reading.
 
 Author checks (not product rules):
 - S1-05 Separation: No. It is kept apart from the catalogue price entry (M14): that one is a published price that never changes, this one is the owner's working data that is edited and archived.
