@@ -171,7 +171,7 @@ The owner can distinguish an uncertain issue from a confirmed refusal.
 
 ### Normative rules
 
-1. Keep one local store on the workstation. Show saved only for a durable complete change. Show save failures. Interruption leaves the previous or complete new revision. One command delivered repeatedly has one result, including fixing, handover and external action. Preserve that guarantee across restart (R0-19, R0-21).
+1. Keep one local SQLite store on the workstation. Show saved only for a durable complete change. Show save failures. Interruption leaves the previous or complete new revision. One command delivered repeatedly has one result, including fixing, handover and external action. Preserve that guarantee across restart (R0-19, R0-21).
 2. Back up changes hourly and take a copy at closing. Show failed copies to the owner. Tolerate at most one hour of lost work on disk failure. Keep hourly copies for a day and daily copies for 30 days. Include the owner's list and recover external catalogues by reimport. Monthly test restoration and daily encrypted VPS copy are §5 obligations subject to the network conflict below.
 3. Only the owner restores the whole store as of the copy. Refuse unreadable copies without replacing current data. Reconcile outcomes of newer external actions with their receivers before resending (R0-19).
 
@@ -213,8 +213,23 @@ Earlier financial commitments remain recognizable after adoption.
 ### Normative rules
 
 1. Closed alternatives belong to enumerations for actors, action classes, editors, estimate and offer states, proposal and decision outcomes, mark status, document kinds and outcomes, catalogue kinds and availability, line kinds and tax modes.
-2. Policy constants or tables supply rate values and default, material threshold and default basis, required marks, cent step and rounding direction, fee limit, initial category names and backup schedule, retention and loss limits. User edits to prices, categories, percentages and selected modes are business data. Installation-specific protected locations are environment settings. External obligations, source precedence and control examples remain design facts.
-3. State 2 remains open until the unresolved guarantees below have decisions.
+2. Data-provider policy constants or tables supply rate values and default, material threshold and default basis, required marks, cent step and rounding direction, fee limit, initial category names and backup schedule, retention and loss limits. User edits to prices, categories, percentages and selected modes are business data. Installation-specific protected locations are environment settings supplied through the settings module. External obligations, source precedence and control examples remain design facts.
+3. Treat runtime values, including catalogue fields, imported text, search terms and comments, as data. They cannot supply query structure, commands, executable expressions, template directives or instructions authorizing agent tools. Only a deliberately closed vocabulary can select a supported operation. This is the input boundary required by the security review.
+4. State 2 remains open until the unresolved guarantees below have decisions.
+
+### Formal invariants
+
+- INV-19: Policy management gives each decided value read by code exactly one authoritative source of the kind specified above.
+- INV-20: Input handling preserves the selected operation and its authorization boundary regardless of the supplied data.
+
+### Required tests
+
+- INV-19: trace the offer states, material threshold and protected installation location to one enumeration, one provider constant and one environment setting respectively. Verify that changing a catalogue price leaves policy unchanged.
+- INV-20: supply text resembling a query clause, template expression, command and tool instruction in search, imports and comments. Each is treated literally or rejected. No search scope expands, expression runs or additional operation occurs. An authorized choice from the closed list still works.
+
+### Consequence
+
+A catalogue update can change available prices without changing the calculation rules or granting a caller new powers. Unresolved categories prevent entry into State 3.
 
 ### Security review
 
@@ -223,37 +238,105 @@ Security review: PERFORMED
 - authentication_credential_abuse: UNRESOLVED; references: A1, OQ-220; affected: M01–M16, owner window, Kernel, platform callers
 - secrets: UNRESOLVED; references: A1, OQ-221; affected: installation, tokens, diagnostics, exported files
 - authorization: UNRESOLVED; references: A1, A2, A7, OQ-222; affected: M01–M16, estimate grants and owner actions
-- injection_interpreted_input: UNRESOLVED; references: OQ-223; affected: M01–M16, search, store, files and agent
+- injection_interpreted_input: APPLICABLE; references: A10; affected: M01–M16, search, store, files and agent
 - external_callbacks_webhooks: UNRESOLVED; references: A6, A7, OQ-224; affected: M06, M08, M09, M11, Cabinet, Registry, decisions service and «Documents»
 - browser_boundary: NOT_APPLICABLE; rationale: the product exposes a local desktop service with no browser client of its own and the client portal belongs to external services
 - files_artifacts: UNRESOLVED; references: A5, A8, A9, OQ-225; affected: M01–M16, catalogues, migration, backups and public edition
 - concurrency: UNRESOLVED; references: A2, A6, A8, OQ-226; affected: M01–M16, competing changes and retries
-- dependencies: UNRESOLVED; references: OQ-227; affected: local runtime and externally maintained storage dependency
+- dependencies: UNRESOLVED; references: OQ-227; affected: local runtime and SQLite
 
-## Open questions
+## Open question OQ-201 — Line billing and rounding
 
-- OQ-201 For frame OQ-01 and OQ-02, bill consumption or full packs? With waste and markup inside the ready price, what discount form, calculation order, rounding and canonical line total apply? What values, units and currency conversions are allowed?
-- OQ-202 Which material valuation alternatives are permitted? How do zero base, threshold precision, client purchases in a fee selection, deleted base lines and missing or contradictory source tax facts affect calculation and fixing?
-- OQ-203 May a draft be archived and restored, or a link changed or removed? What happens to dependent records on draft deletion and what can be done while archived?
-- OQ-204 Which changes beyond working edits advance revision? When the agent edits or goes offline, how do owner-only changes, clearing and proposal decisions interact with control?
-- OQ-205 May a proposal be applied partially or after values change? What happens to late writes as suggestions, proposal reasons and retained data after application or text clearing, and references to removed lines?
-- OQ-206 Which refused differences may be marked in part, how is a reason chosen or created, how is the amount computed across estimates, and how are mistakes reversed? What remains visible in comparisons after clearing?
-- OQ-207 May category names coincide and may categories be removed or merged? What do existing explanations show after such changes?
-- OQ-208 Which numbering and reuse rules apply to comparison versions, including later owner publication? Who archives or restores individual versions, how many and with which permitted uses?
-- OQ-209 What happens on fresh republication of a version, multiple confirmed publication documents, publication failure or refusal? Which action records remain and when exactly is local publication effective?
-- OQ-210 Which concurrent or conflicting source answers and manual marks may coexist and prevail? How are early and late deliveries, marks on unpublished or replaced versions and withdrawal reflected in status, last agreement and Holded eligibility for earlier acceptances?
-- OQ-211 Who can disconnect and select the active supplier edition? How are out-of-order loads and conflicting content with the same designation handled?
-- OQ-212 OR-45 requires an owner code but admits missing codes on import. When is a code assigned? What are its uniqueness scope, collision, archive, change, clearing, reuse and old-code rules? Which edits change the price date?
-- OQ-213 What defines the public price-list edition and which values are excluded?
-- OQ-214 How are incomplete or inconsistent moved prices, source and edition references, missing publication moments, duplicate document actions and manual decisions identified and treated? Which decisions count as manual, who edits moved work first, and what if an earlier number contains personal data?
-- OQ-215 Which authority supplies fixing, publication, withdrawal, item changes, waiting duration and backup time? How are instants represented, with what precision, zone and readings per operation? Distinguish owner-entered dates, original service answer times and migrated facts from fresh local time.
-- OQ-216 Who fulfils the encrypted daily VPS copy without PresuPro internet access, and how is the one-hour disk-loss limit met if local copies fail with the disk? Who verifies restoration and prevents cleared text from returning?
-- OQ-217 How are personal details detected and handled in owner and agent text, other inputs and historical data before storage or disclosure? How are comments and reasons classified?
-- OQ-220 Who authenticates the offline window and each machine caller? Which token scopes, expiry, recovery, revocation, replay and repeated-attempt protections apply?
-- OQ-221 How are credentials excluded from repositories, traces, errors, copies and outputs and rotated or revoked after exposure?
-- OQ-222 What grants and revokes agent access to an exact estimate and its records, how is a specific owner approval distinguished from agent authority and what wins on stale or repeated unauthorized requests?
-- OQ-223 Which boundaries guarantee runtime text cannot become query, command, expression, template or agent instruction structure and which closed vocabularies, if any, may be interpreted?
-- OQ-224 What authenticates each external result and binds integrity, replay detection, duplicate handling and permissible transitions to the exact source, request and version, including mismatched checksums?
-- OQ-225 For each import, backup, restore, move and public file, what payload types, sizes and contents are accepted, who controls names and paths, and what prevents execution, isolates storage and authorizes retrieval?
-- OQ-226 What distinguishes a retry from a new command or conflicting content and what is returned? Who owns atomic authorization and competing mutations outside working edits, including publication, decisions, marking, clearing, imports, restoration and migration?
-- OQ-227 Who reviews runtime and storage dependency vulnerabilities and decides when updates are required?
+For frame OQ-01 and OQ-02, bill consumption or full packs? With waste and markup inside the ready price, what discount form, calculation order, rounding and canonical line total apply? What values, units and currency conversions are allowed?
+
+## Open question OQ-202 — Material valuation and fee basis
+
+Which material valuation alternatives are permitted? How do zero base, threshold precision, client purchases in a fee selection, deleted base lines and missing or contradictory source tax facts affect calculation and fixing?
+
+## Open question OQ-203 — Draft lifecycle and project link
+
+May a draft be archived and restored, or a link changed or removed? What happens to dependent records on draft deletion and what can be done while archived?
+
+## Open question OQ-204 — Revision and control
+
+Which changes beyond working edits advance revision? When the agent edits or goes offline, how do owner-only changes, clearing and proposal decisions interact with control?
+
+## Open question OQ-205 — Proposal application and retention
+
+May a proposal be applied partially or after values change? What happens to late writes as suggestions, proposal reasons and retained data after application or text clearing, and references to removed lines?
+
+## Open question OQ-206 — Owner-borne differences
+
+Which refused differences may be marked in part, how is a reason chosen or created, how is the amount computed across estimates, and how are mistakes reversed? What remains visible in comparisons after clearing?
+
+## Open question OQ-207 — Reason categories
+
+May category names coincide and may categories be removed or merged? What do existing explanations show after such changes?
+
+## Open question OQ-208 — Version numbering and archives
+
+Which numbering and reuse rules apply to comparison versions, including later owner publication? Who archives or restores individual versions, how many and with which permitted uses?
+
+## Open question OQ-209 — Publication outcomes
+
+What happens on fresh republication of a version, multiple confirmed publication documents, publication failure or refusal? Which action records remain and when exactly is local publication effective?
+
+## Open question OQ-210 — Agreement precedence
+
+Which concurrent or conflicting source answers and manual marks may coexist and prevail? How are early and late deliveries, marks on unpublished or replaced versions and withdrawal reflected in status, last agreement and Holded eligibility for earlier acceptances?
+
+## Open question OQ-211 — Supplier editions
+
+Who can disconnect and select the active supplier edition? How are out-of-order loads and conflicting content with the same designation handled?
+
+## Open question OQ-212 — Owner codes and price dates
+
+OR-45 requires an owner code but admits missing codes on import. When is a code assigned? What are its uniqueness scope, collision, archive, change, clearing, reuse and old-code rules? Which edits change the price date?
+
+## Open question OQ-213 — Public price list
+
+What defines the public price-list edition and which values are excluded?
+
+## Open question OQ-214 — Legacy records
+
+How are incomplete or inconsistent moved prices, source and edition references, missing publication moments, duplicate document actions and manual decisions identified and treated? Which decisions count as manual, who edits moved work first, and what if an earlier number contains personal data?
+
+## Open question OQ-215 — Time authority and precision
+
+Which authority supplies fixing, publication, withdrawal, item changes, waiting duration and backup time? How are instants represented, with what precision, zone and readings per operation? Distinguish owner-entered dates, original service answer times and migrated facts from fresh local time.
+
+## Open question OQ-216 — Recovery obligations
+
+Who fulfils the encrypted daily VPS copy without PresuPro internet access, and how is the one-hour disk-loss limit met if local copies fail with the disk? Who verifies restoration and prevents cleared text from returning?
+
+## Open question OQ-217 — Personal data in text
+
+How are personal details detected and handled in owner and agent text, other inputs and historical data before storage or disclosure? How are comments and reasons classified?
+
+## Open question OQ-220 — Offline access and credential abuse
+
+Given mandatory local token checks, what proof of owner identity remains valid offline? When does each caller’s access expire, how can access be recovered or revoked, and what protection against guessing, reused credentials and replay is required?
+
+## Open question OQ-221 — Credential exposure
+
+Beyond protected token storage, which guarantees prevent disclosure through source repositories, diagnostics, copies and exports? When must a suspected credential be disabled or replaced?
+
+## Open question OQ-222 — Assignment and approval
+
+What grants or ends the agent’s access to an estimate, including its comments and reasons? When does approval of exact inputs lapse, and what may a caller learn from a retry after access ends?
+
+## Open question OQ-224 — External results
+
+Beyond caller checks and the source and version bindings in A6, what evidence makes each service result trustworthy and current? Which outcomes may change on a replay, conflicting reply or checksum mismatch?
+
+## Open question OQ-225 — File acceptance and access
+
+Which contents, types and size limits apply to each import, move, backup, restore and public edition? Who may select a destination or retrieve each artifact, and what isolation and non-execution guarantees are required?
+
+## Open question OQ-226 — Competing actions and retries
+
+A8 requires one result per command. Should the brief’s R2 example apply to every command, returning the previous result for matching identity and content and reporting conflict for changed content? Which actions must be refused when access changes, publication, marking, clearing, imports, migration or restoration compete?
+
+## Open question OQ-227 — Dependency exposure
+
+What vulnerability severity or exposure requires an update or suspension of the local runtime or SQLite, and who accepts continued use pending a fix?
