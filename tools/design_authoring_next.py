@@ -1194,8 +1194,7 @@ def print_drafts(payload: dict[str, Any]) -> None:
     for key, label in (("form", "Draft"), ("then_form", "Only after owner acceptance")):
         form = payload.get(key)
         if form and form.get("draft"):
-            print(f"{label} ({form['file']}): fill these sections. Replace placeholders and sample IDs. "
-                  "Remove prompts. Use only supported facts within this phase.")
+            print(f"{label} ({form['file']}): {form['instructions']}")
             print(form["draft"].rstrip())
 
 

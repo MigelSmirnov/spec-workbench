@@ -170,5 +170,17 @@ def example(state: int | None) -> dict[str, str] | None:
     if not path.is_file():
         return None
     text = path.read_text(encoding="utf-8")
-    return {"draft": _draft(state, text), "file": FORMS[state]["file"] if state in FORMS else "00_product.md",
+    instructions = (
+        "Fill one frame for State 0 or repeat one item per unit. Preserve existing IDs and edit only affected "
+        "sections. Replace placeholders and sample IDs. Remove quoted prompts. Answer applicable questions "
+        "in the named sections. Never copy example facts or invent features to fill a slot. "
+        "The prompts guide the author; do not send them to the owner as a questionnaire."
+    )
+    if state == 1:
+        instructions += (
+            " Justify each fact by a current requirement. Keep only lifecycle facts it implies. "
+            "Leave uncertain policy to State 2 and field types and defaults to State 6."
+        )
+    return {"draft": _draft(state, text), "instructions": instructions,
+            "file": FORMS[state]["file"] if state in FORMS else "00_product.md",
             "example": f"tools/{EXAMPLES.name}/{path.name}", "text": text}
