@@ -770,13 +770,14 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
         )
         return _state2_write(project, project_text, step)
     s2 = state2.summary
-    if not s2.errors and s2.open_questions and state2_delegation.required(project):
+    if state2_delegation.required(project) and state2_gate.needs_owner(state2):
         questions = design_index.list_items(project, state=2, kind="open_question")
         return _result(
             sequence=sequence, project=project, project_text=project_text,
             phase="state2_rules_decisions", blocked=True, question_round=None,
             reason="Ask the owner to resolve the State 2 questions, then delegate the revision.",
-            summary={"state": 2, "open_questions": s2.open_questions}, owner_questions=questions,
+            summary={"state": 2, "open_questions": s2.open_questions, "errors": s2.errors},
+            owner_questions=questions, findings=_lint_findings(state2),
             action=_named_action("owner.answer", "tools/design_index.py",
                                  [project_text, "--list", "--state", "2", "--kind", "open_question"]),
         )

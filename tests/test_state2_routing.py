@@ -50,5 +50,19 @@ class State2Routing(unittest.TestCase):
         self.output.write_text(clean)
         self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-VERIFY")
 
+    @patch.object(design_lint.cards, "required", return_value=False)
+    def test_unresolved_security_needs_owner_only_with_valid_question(self, _cards):
+        draft = (state_forms.EXAMPLES / "state2.md").read_text().replace(
+            "authorization: APPLICABLE; references: A1", "authorization: UNRESOLVED; references: OQ-1")
+        draft += "\n## Open question OQ-1 — Who may lend a tool?\n"
+        delegation.submit(self.case, delegation.issue(self.case), draft, "first")
+        lint = design_lint.lint_project(self.case, state=2)
+        self.assertEqual([f.code for f in lint.findings if f.severity == "error"], ["security_unresolved"])
+        self.assertTrue(state2_gate.needs_owner(lint))
+        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-OWNER")
+        broken = draft.replace("references: OQ-1", "references: A1")
+        delegation.submit(self.case, delegation.issue(self.case, repair=True), broken, "second")
+        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-REPAIR")
+
     def test_ordinary_case(self):
         self.assertTrue(state2_gate.status(self.case.parent)["ready"])

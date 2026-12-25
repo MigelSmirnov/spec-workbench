@@ -14,13 +14,21 @@ def repair(case: Path) -> bool:
     return (case / state2_delegation.RECEIPT).exists()
 
 
+def needs_owner(lint: design_lint.LintReport) -> bool:
+    """Indexed questions can block security review until the owner answers."""
+    return bool(lint.summary.open_questions) and all(
+        item.code == "security_unresolved" for item in lint.findings if item.severity == "error"
+    )
+
+
 def status(case: Path) -> dict:
     report = {"schema_version": "spec_workbench_state2_gate.v1", "ready": True, "findings": []}
     if not state2_delegation.required(case):
         return report
     try:
-        summary = design_lint.lint_project(case, state=2).summary
-        if not summary.errors and summary.open_questions:
+        lint = design_lint.lint_project(case, state=2)
+        summary = lint.summary
+        if needs_owner(lint):
             report["ready"] = False
             report["findings"].append({"code": "STATE2-OWNER", "severity": "block"})
             return report
