@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import tempfile
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -28,7 +29,8 @@ STATE = 1
 SCHEMA = "spec_workbench_round_shadow.v1"
 INSTRUCTIONS = Path(__file__).resolve().parent / "shadow_state1"
 BATCH = 70
-ATTEMPTS = 2
+ATTEMPTS = 3
+SHOWN_CHARACTERS = 160
 CONTEXT_CHARACTERS = 700
 UNDECIDED = ("ambiguous", "insufficient_context")
 OWNERS = (*range(8), "outside_method", *UNDECIDED)
@@ -50,15 +52,23 @@ def without_hints(text: str, keep: bool = False) -> str:
 
 
 def _answer(provider: Provider, instruction: str, text: str, read: Callable[[str], Any]) -> tuple[Any, dict[str, Any]]:
-    """One answer that `read` accepts; a malformed one is asked again once."""
-    reasons = []
+    """One answer that `read` accepts; a malformed one is asked again. When none is
+    usable the error shows how each began and names a file outside the case that
+    holds them whole: an answer that could not be read is the only evidence of why."""
+    reasons, answers = [], []
     for _ in range(ATTEMPTS):
         answer, usage = provider.complete(instruction, text)
         try:
             return read(answer), usage
         except (ValueError, KeyError, TypeError) as exc:
-            reasons.append(str(exc))
-    raise service.QuestionRoundError(f"{provider.name}: no usable answer in {ATTEMPTS} attempts ({'; '.join(reasons)})")
+            answers.append(str(answer))
+            began = re.sub(r"\s+", " ", answers[-1]).strip()[:SHOWN_CHARACTERS]
+            reasons.append(f"{exc}; the answer began: {began!r}" if began else f"{exc}; the answer was empty")
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", prefix="design-questions-shadow-unread-", suffix=".json",
+                                     delete=False) as kept:
+        json.dump({"provider": provider.name, "answers": answers}, kept, ensure_ascii=False, indent=1)
+    raise service.QuestionRoundError(f"{provider.name}: no usable answer in {ATTEMPTS} attempts ({' | '.join(reasons)}); "
+                                     f"the answers are kept whole in {kept.name}")
 
 
 def _rows(rows: Any, key: str, expected: list[str]) -> dict[str, dict[str, Any]]:
