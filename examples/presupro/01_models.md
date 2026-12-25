@@ -6,7 +6,7 @@
 
 An estimate is the owner's calculation of one part of the work on an object, kept under a permanent identity from the moment its draft is created. It holds the working state that is edited freely: its lines, its tax mode, its editor and its link to a Registry project. The product needs it as the thing that is drafted, linked, edited, fixed into versions, archived and found again; "agreed" and "plan" are told for each estimate.
 
-Created by "create a draft estimate without an object" (owner; agent) and by the one-time move of the existing estimates (owner). The move brings an estimate with its lines and fee line, its fixed versions, the client's decisions on them and the links to issued documents; old comments do not move (OR-40). Changed by: linking the draft to a Registry project (owner); editing its lines (the current editor), which advances the revision; handing editing to the agent or taking it back (owner); choosing the tax mode and its marks (owner only); archiving and restoring (owner). Deleted only as a draft without an object, by the owner. Read by the owner and the agent, by the calculation core, by fixing a version, by comparison and by giving the plan to a reconciliation of purchases.
+Created by "create a draft estimate without an object" (owner; agent) and by the one-time move of the existing estimates (owner). The move brings an estimate with its lines and fee line, its fixed versions, the client's decisions on them and the links to issued documents; old comments and the notes of the versions do not move (OR-40, OR-70). Changed by: linking the draft to a Registry project, changing or removing that link (owner; OR-67); editing its lines (the current editor), which advances the revision; handing editing to the agent or taking it back (owner); choosing the tax mode and its marks (owner only); archiving and restoring (owner). Deleted only as a draft without an object, by the owner. Read by the owner and the agent, by the calculation core, by fixing a version, by comparison and by giving the plan to a reconciliation of purchases.
 
 - F01: estimate identity: permanent and free of personal data (decision: R0-07)
 - F02: project number: the number Registry gives the object's project; absent while the estimate is a draft (decision: R0-02)
@@ -33,7 +33,7 @@ entity
 ### Identity evidence
 
 - Substitution: No. Two estimates with equal lines and sums are still two estimates: each has its own versions, client decisions and documents, and they may belong to different objects.
-- Continuity: Yes. Linking, renaming of the object in Registry, editing, a new version, a handover of editing and archiving leave it the same estimate (R0-07).
+- Continuity: Yes. Linking, a changed or removed link (OR-67), renaming of the object in Registry, editing, a new version, a handover of editing and archiving leave it the same estimate (R0-07).
 - Identified by: PresuPro mints the identity when the draft is created, from nothing personal: neither the client's name nor the address takes part (R0-07). A moved estimate gets a new identity minted the same way at the move and keeps its earlier number only as a reference (OR-35). Linking, renaming, new versions and archiving keep the identity.
 
 Author checks (not product rules):
@@ -47,7 +47,7 @@ The product's own record. Registry is the authority for the project number and f
 
 ### Lifecycle candidate
 
-Draft (no project number) to linked (a project number is set). A linked estimate is archived and can be restored (OR-13). A draft without an object can be deleted (OR-13). Tax mode: 21 %, 10 %, no IVA; the default is 21 % (OR-18). Editor: owner, agent (R0-22). The sources do not say whether a draft can be archived or whether a link can be changed afterwards; that is left to State 2.
+Draft (no project number) to linked (a project number is set). A linked estimate is archived and can be restored (OR-13). A draft without an object can be deleted (OR-13). Tax mode: 21 %, 10 %, no IVA; the default is 21 % (OR-18). Editor: owner, agent (R0-22). A draft without an object is not archived (OR-68). The link can be changed or removed (OR-67); an estimate whose link is removed is a draft again, which is an engineering reading.
 
 ### Persistence candidate
 
@@ -63,7 +63,7 @@ None.
 
 One position of the working estimate: what is done or supplied, in what quantity and at what price. It has a client side, which is what the client sees, and an internal side, which is the owner's cost. The product needs it to calculate the estimate, to show which line changed the total and to compare versions line by line.
 
-Created by editing the working estimate (the current editor: owner or agent) and by the one-time move. Changed by editing (the current editor), by applying a price to the line (the current editor), by a proposal the owner decides to apply, and by marking a refused difference as borne by the owner (owner only). Removed by editing. Read by the owner and the agent, by the calculation core at every recalculation, by fixing a version, by comparison and by giving the plan to a reconciliation.
+Created by editing the working estimate (the current editor: owner or agent) and by the one-time move. Changed by editing (the current editor), by applying a price to the line (the current editor), by a proposal the owner decides to apply, by marking a refused difference as borne by the owner, and by correcting or removing that mark (owner only; OR-64). Removed by editing. Read by the owner and the agent, by the calculation core at every recalculation, by fixing a version, by comparison and by giving the plan to a reconciliation.
 
 - F01: line identity: what an edit, a comment and a comparison address the line by (decision: OR-42)
 - F02: estimate: the estimate the line belongs to (decision: brief §3)
@@ -72,18 +72,19 @@ Created by editing the working estimate (the current editor: owner or agent) and
 - F05: material (client side) (decision: OR-09)
 - F06: quantity and its unit (client side) (decision: OR-09)
 - F07: client price: the ready price of one unit the owner sets for the client; waste and markup are inside it and are not kept apart (client side) (decision: OR-46)
-- F09: applied price: the values taken when a price was chosen for the line (M04) (decision: R0-20)
+- F09: applied price behind the client price: the values taken when that price was chosen (M04); may be absent (decision: R0-20, OR-75)
 - F10: composition of cost: what the line costs the owner, in three parts: material, work and delivery (internal side) (decision: OR-54)
-- F11: discount: the discount of the line, given apart from the price and seen by the client (client side) (decision: OR-46)
+- F11: discount: a percentage, given apart from the price and seen by the client (client side) (decision: OR-46, OR-57)
 - F12: borne-by-owner mark; its reason is a change explanation (M05) of this line and is not a text of the mark (decision: OR-12)
 - F13: client's earlier price: the price the client keeps when a difference is borne by the owner (decision: OR-12)
 - F14: internal actual price: the price the owner actually bears for the line (decision: OR-12)
 - F15: bought-by-client mark: the material is bought by the client and stays out of the base (decision: brief §5)
 - F16: kind: material or work; the whole line counts as one of them for the share of materials (decision: OR-55)
+- F17: applied price behind the cost: the values taken when a price was chosen for the cost of the line (M04); may be absent (internal side) (decision: OR-75)
 
 The line identity is written once. The sources ask for no author and no date of a line, so none is carried.
 
-Belongs to one estimate (M01). Holds at most one applied price (M04). Explained by any number of explanations (M05). Addressed by proposals (M06). May stand in the base of an organisation fee line (M03). Copied into every version fixed while it exists (M07).
+Belongs to one estimate (M01). Holds up to two applied prices (M04), one behind the client price and one behind the cost (OR-75). Explained by any number of explanations (M05). Addressed by proposals (M06). May stand in the base of an organisation fee line (M03). Copied into every version fixed while it exists (M07).
 
 One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A line is addressed by its identity inside its estimate. Names of lines and materials are calculation data the agent reads; they hold no personal data (R0-02). The internal side is not presented to the client (OR-09). The borne-by-owner mark is the owner's alone to set (R0-23).
 
@@ -100,7 +101,7 @@ entity
 Author checks (not product rules):
 - S1-05 Separation: The client side and the internal side change for different reasons, client conditions against the owner's cost, but OR-09 defines them as two sides of one line and they are compared together, so they stay in one model. The values of a chosen price are a value of their own (M04). Reasons and comments are separate (M05), because one of them may explain several lines. A zone was weighed as a model and kept as a fact: OR-41 gives it no purpose but grouping lines.
 - S1-06 Structure: No. The composition of cost has three named parts (OR-54) and the kind is a closed choice of two (OR-55).
-- S1-11 Projection: No. Two things about it are derived and are not kept as facts of their own: the client total is calculated from the quantity and the price, and the "was, became" of a replaced material is read from the comparison of versions (OR-42).
+- S1-11 Projection: No. Two things about it are derived and are not kept as facts of their own: the client total is calculated from the quantity, the price and the discount (OR-57), and the "was, became" of a replaced material is read from the comparison of versions (OR-42).
 
 ### Source of truth
 
@@ -108,7 +109,7 @@ The product's own record. Values copied from a catalogue belong to the line from
 
 ### Lifecycle candidate
 
-No status vocabulary of its own. A line exists from the moment it is added until it is removed from the working estimate; the fixed versions keep their copies. Two marks: borne by the owner, set by the owner (OR-12), and bought by the client (brief §5). A removed line is gone and is not restored; it stays only in the versions fixed while it existed (OR-52).
+No status vocabulary of its own. A line exists from the moment it is added until it is removed from the working estimate; the fixed versions keep their copies. Two marks: borne by the owner, set and removed by the owner (OR-12, OR-64), and bought by the client (brief §5). A removed line is gone and is not restored; it stays only in the versions fixed while it existed (OR-52).
 
 ### Persistence candidate
 
@@ -175,7 +176,7 @@ None.
 
 The values an estimate line keeps when a price is chosen for it. With them the estimate opens and recalculates after the catalogue is disconnected, and a new edition can be compared with what the line uses without changing it.
 
-Created by "apply a price to a line" (the current editor: owner or agent) and by the one-time move, which brings the applied price of a moved line as it stood. Never edited in part: another application replaces it whole. Read by the calculation core, by fixing a version, which copies it, and by the comparison of a line with a new edition of its source.
+Created by "apply a price to a line" (the current editor: owner or agent) and by the one-time move, which brings the applied price of a moved line as it stood. Never edited in part: another application for the same side of the line replaces it whole and leaves the applied price of the other side (OR-75). Read by the calculation core, by fixing a version, which copies it, and by the comparison of a line with a new edition of its source.
 
 - F01: price and currency (decision: INV-04)
 - F02: unit and base quantity: the unit the price is given for and how many units the price covers (decision: INV-04)
@@ -186,7 +187,7 @@ Created by "apply a price to a line" (the current editor: owner or agent) and by
 
 All its facts are written once: at the application, or at the move for a price that comes by it.
 
-Part of one estimate line (M02). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47). A price that comes by the move keeps every fact it had, its source, its edition and its price list item among them, whether or not what they name is present here (R0-20).
+Part of one estimate line (M02), behind its client price or behind its cost (OR-75). Names a price catalogue (M12) and an edition (M13) by their designations and does not need them present (R0-20). Its values come from a catalogue price entry (M14), from an item of the owner's price list (M15), or are typed by hand; a price typed by hand names no catalogue and no edition and is marked as entered by hand (OR-47). A price that comes by the move keeps every fact it had, its source, its edition and its price list item among them, whether or not what they name is present here (R0-20).
 
 It follows its line. Prices and sources are calculation data the agent reads. No personal data.
 
@@ -240,7 +241,7 @@ The explanation identity is written once. The sources ask for no author and no d
 
 Belongs to one estimate (M01). Explains one or several lines (M02) and fee lines (M03) of it. Copied into versions (M07), from which clearing also removes its free text (OR-31). The reason of a borne-by-owner mark (M02) is such an explanation of that line; this is an engineering reading, so that a reason is written in one place and clearing reaches it (OR-31). Names one reason category (M16).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is the one place where a person may type a name or an address; it is written without them and the window says so at input (R0-02). The agent reads and edits it (R0-37). At the owner's wish it is cleared in the working estimate and in the fixed versions (OR-14, OR-31).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is a place where a person may type a name or an address; it is written without them and the window says so at input (R0-02). The agent reads and edits it (R0-37). At the owner's wish it is cleared in the working estimate and in the fixed versions (OR-14, OR-31).
 
 ### Identity
 
@@ -331,27 +332,28 @@ None.
 
 An immutable numbered snapshot of an estimate, made by an explicit action. It is what a client is shown and agrees to, what a document is made from and what two states of an estimate are compared by. The product needs it so that what was agreed stays as it was while the working estimate goes on changing, and so that a calculation can be reproduced later.
 
-Created by "fix a version" (owner; agent, for comparison only) and by the one-time move, which brings the fixed versions of a moved estimate. Its lines, prices and sums are never changed. Clearing the free text of the estimate removes its comments and reasons (owner); one version can be archived. Read by the owner and the agent, by comparison, and by handing its snapshot to «Documents» (owner only).
+Created by "fix a version" (owner; agent, for comparison) and by the one-time move, which brings the fixed versions of a moved estimate. Its lines, prices and sums are never changed. Clearing the free text of the estimate removes its comments, its reasons and its note (owner; OR-31, OR-70); one version can be archived. Read by the owner and the agent, by comparison, and by handing its snapshot to «Documents» (owner only).
 
 - F01: estimate: the estimate the version is a snapshot of (decision: R0-08)
 - F02: number: issued at the moment of fixing; edits between two fixings spend no numbers (decision: R0-08)
 - F03: date of fixing (decision: brief §3)
-- F04: note: the mark the history of versions shows beside the number, the date and the sum (decision: brief §3)
-- F05: fixed by: the owner or the agent (inference: R0-23 lets the agent fix a version for comparison only, so who fixed a version has to stay known)
+- F04: note: free text the history of versions shows beside the number, the date and the sum (decision: brief §3, OR-70)
+- F05: fixed by: the owner or the agent (inference: R0-23 lets the agent fix a version for comparison, so who fixed a version has to stay known)
 - F06: tax mode and its marks as they stood at fixing (decision: OR-18)
-- F07: lines as they stood: for every estimate line its identity, client side, internal side and applied price (decision: R0-17)
+- F07: lines as they stood: for every estimate line its identity, client side, internal side and applied prices (decision: R0-17, OR-75)
 - F08: organisation fee line as it stood: identity, percentage, base lines (decision: OR-16)
 - F09: calculated values: the total of every line, the fee amount, the base, the tax for each rate and the total (decision: R0-17)
 - F10: edition of rules: which edition of the calculation rules and version of the algorithm the version was calculated with (decision: OR-44)
 - F11: explanations as they stood: the comments and reasons of the estimate at fixing; clearing removes their free text (decision: OR-31)
 - F12: archived mark of the version; archiving one version keeps the numbers of the others (decision: brief §4)
 - F13: moved mark: the version came by the move and its sums are kept as they were shown, not recalculated (decision: OR-35)
+- F14: measure of the cost of materials: which of the two the share of materials was calculated by, the price for the client or the internal cost (decision: OR-77)
 
-Written once, at fixing: everything except the free text of its explanations, which clearing removes (OR-31), and the archived mark. For a moved version the date of fixing, the note and who fixed it are carried as the running service recorded them, and stay absent where it recorded none.
+Written once, at fixing: everything except the note and the free text of its explanations, which clearing removes (OR-31, OR-70), and the archived mark. For a moved version the date of fixing and who fixed it are carried as the running service recorded them, and stay absent where it recorded none; its note does not come (OR-70).
 
 Belongs to one estimate (M01). May be published as one offer (M08). Receives client's decisions (M09, M10). Has documents (M11).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data. The agent reads it and may fix one for comparison only (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It is to hold no personal data (R0-02), but a name may turn up in its note (OR-70). The agent reads it and may fix one for comparison (R0-23).
 
 ### Identity
 
@@ -360,7 +362,7 @@ entity
 ### Identity evidence
 
 - Substitution: No. Two versions with equal content are still two versions: each has its number, and a client's decision and a document belong to one exact version.
-- Continuity: Yes, in a narrow sense. Its lines, prices and sums never change (R0-08), but it stays the same version while an offer, decisions and documents are attached to it, while it is archived and when its free text is cleared (OR-31).
+- Continuity: Yes, in a narrow sense. Its lines, prices and sums never change (R0-08), but it stays the same version while an offer, decisions and documents are attached to it, while it is archived and when its free text is cleared (OR-31, OR-70).
 - Identified by: PresuPro mints the identity at the explicit fixing: the estimate's identity and the next number of that estimate. A repeated command returns the one version (R0-21). A moved version is identified by the new identity of its moved estimate and the number it had there; it keeps that number: this is an engineering reading of OR-40 and R0-11, since the client's decisions and the issued documents that move with it name an exact version.
 
 Author checks (not product rules):
@@ -388,7 +390,7 @@ None.
 
 ### Meaning
 
-A version published to the client, with its own status: it waits for the client's decision and ends accepted, refused or replaced. Not every version becomes an offer. The product needs it to tell what is waiting for the client, for how long, and which version is the agreed one.
+A version published to the client, with its own status: it waits for the client's decision and ends accepted, refused or replaced. Not every version becomes an offer. The product needs it to tell what is waiting for the client, for how long, and how the offer ended; the agreed version may be one never published (OR-62).
 
 Created when «Documents» confirms the publication the owner ordered (owner only, R0-23); a hand-over not yet confirmed is a version document (M11) and no offer yet (R0-21). Also created by the one-time move, for a moved version whose publication document moves with it (OR-40; an engineering reading). Its status is changed by recording the client's decision (carried over by the agent, or put by the owner by hand) and by the publication of a newer offer of the same estimate. Read by the owner and the agent.
 
@@ -399,7 +401,7 @@ Created when «Documents» confirms the publication the owner ordered (owner onl
 
 Written once, at the publication: the version and the moment of publication.
 
-Publishes one version (M07). Refers to its publication document (M11). Its decision is a client answer copy (M09) or an owner's manual mark (M10) on the same version.
+Publishes one version (M07). Refers to its publication document (M11). Its decision comes from the client answer copies (M09) and the owner's manual marks (M10) on the same version; both kinds may stand on it (OR-61).
 
 One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Only the owner publishes; the owner gives no standing approval for it (R0-23). The offer holds no personal data: the client is known to Registry and «Documents» (R0-03).
 
@@ -501,7 +503,7 @@ Created by the owner only, by hand in the window (R0-23), and withdrawn by the o
 
 All its facts are written once, when the owner puts the mark; the withdrawal is written once, when the owner withdraws it.
 
-Belongs to one version (M07). The sources do not say whether that version has to be published as an offer (M08) first.
+Belongs to one version (M07). That version need not be published as an offer (M08) (OR-62).
 
 One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Only the owner puts a manual mark; it has legal weight (R0-23). It holds the channel and the date, never the client's name or telephone number (R0-02).
 
@@ -749,7 +751,7 @@ None.
 
 One position of the owner's own price list: the owner's own work or a usual price, with its price, unit and tax basis. The product needs it because the owner prices by own prices too, including positions no outside catalogue has, and changes them as working data.
 
-Created and changed by the owner and the agent (OR-36). Archived and brought back by the owner only (OR-36). Never deleted. Read by the search in the window and by applying a price to a line. The owner and the agent may also change the owner's code itself; the earlier code is then not kept and no longer names the item. This is an engineering reading: no source asks for a history of codes. A change of the name alone leaves the code as it is.
+Created and changed by the owner and the agent (OR-36). Archived and brought back by the owner only (OR-36). Its public mark is set and removed by the owner only (OR-72). Never deleted. Read by the search in the window and by applying a price to a line. The owner and the agent may also change the owner's code itself; the earlier code is then not kept and no longer names the item. This is an engineering reading: no source asks for a history of codes. A change of the name alone leaves the code as it is.
 
 - F01: item identity: what a change and an archiving address the item by (decision: OR-36)
 - F02: name of the position (inference: an item is offered for new lines (OR-36), so it has a name to be chosen by)
@@ -759,12 +761,13 @@ Created and changed by the owner and the agent (OR-36). Archived and brought bac
 - F06: archived mark: an archived item is no longer offered for new lines and stays in the history (decision: OR-36)
 - F07: owner's code: the code the owner gave the item, by which a row of a loaded file names it; an item may have none, and then no row of a file names it (decision: OR-45)
 - F08: changed at: the date the item was added, then the date of the last change of its price, unit or tax basis; an applied price names it (decision: OR-51)
+- F09: public mark: that the owner marked the item as public (decision: OR-72)
 
 The item identity is written once. The date of change is written at every change of price, unit or tax basis (OR-51). The sources ask for no author of an item.
 
 Belongs to the owner's price list, which is one price catalogue (M12). Its values are copied into an applied price (M04) when it is chosen for a line.
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It is working data that does not leave the workstation (OR-36). The agent adds and changes items; only the owner archives one and brings it back. What goes into the public edition of the price list the owner hands to the public estimator (R0-28) is not decided by the sources. No personal data.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It is working data that does not leave the workstation (OR-36). The agent adds and changes items; only the owner archives one and brings it back. What goes into the public edition of the price list the owner hands to the public estimator (R0-28) is decided by OR-72. No personal data.
 
 ### Identity
 
