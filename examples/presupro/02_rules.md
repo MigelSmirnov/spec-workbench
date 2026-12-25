@@ -4,7 +4,7 @@ Sources are cited as in States 0 and 1: `R0-nn` (frame), `OR-nn` (owner rules), 
 
 `INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`.
 
-The owner answered OQ-11 to OQ-27 on 2025-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The questions are closed here:
+The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The questions are closed here:
 
 | closed question | owner's decision | recorded in |
 |---|---|---|
@@ -131,7 +131,7 @@ A changed threshold or vocabulary is a visible change of the program. Only run s
    3. base = the sum of rounded line totals plus the fee;
    4. IVA = base × the rate of the tax mode, rounded once;
    5. total = base + IVA.
-4. The rounded line total after the discount is the one canonical total of a line. Every sum, comparison and snapshot uses it. (inference closing OQ-02 from brief §5, OR-46 and OR-57)
+4. The rounded line total after the discount is the one canonical total of a line. Every sum, comparison and snapshot uses it. (inference closing open question 02 of the frame from brief §5, OR-46 and OR-57)
 5. Rounding is half up and occurs only at the points named in rule 3. Unit prices and quantities are never rounded.
 6. A price for a base quantity, or a price including IVA, is brought to one unit without IVA with no intermediate rounding. The line total equals the rounding of the exact value of quantity × price ÷ base quantity ÷ (1 + rate) × (1 − discount). Where the price of one unit without IVA is not a finite decimal, the line is calculated from the applied values and never from a rounded unit price.
 7. A price whose IVA inclusion is unknown, or which includes IVA at an unknown rate, gives no value without IVA. The core shows what is missing and does not guess. IVA is never charged again on a price that includes it (brief §5).
@@ -387,7 +387,7 @@ Consent can always be traced to the client's own record or to the owner's dated 
 1. The action identity is durably recorded before anything is sent to «Documents» (R0-21).
 2. If the answer is lost, or PresuPro restarts while an action is sent, the action becomes "needs reconciliation" and no second document is created (OR-74). A new press then starts reconciliation, not a second sending (brief §8 R5).
 3. A definite refusal is kept as a record with the outcome "refused" (M11). The owner may then give a new command, which has its own record.
-4. For one version and kind there is at most one unresolved hand-over. For publication and for a Holded document there is also at most one confirmed record. A further order creates nothing and returns the existing record. A new client's PDF by a separate command is a separate record. (inference from M08, OQ-10 of the frame and R0-21)
+4. For one version and kind there is at most one unresolved hand-over. For publication and for a Holded document there is also at most one confirmed record. A further order creates nothing and returns the existing record. A new client's PDF by a separate command is a separate record. (inference from M08, open question 10 of the frame and R0-21)
 5. An offer appears only when its publication is confirmed. One version is published as an offer at most once (M08).
 6. When an offer is recorded, the earlier offer of the same estimate becomes replaced in the same change, whatever its status (R0-08). Offers of other estimates of the project are untouched (OR-41).
 7. A new publication is refused while another publication of the same estimate is unresolved. (inference: otherwise it is unknown which offer is newer)
