@@ -14,6 +14,7 @@ import re
 from tempfile import NamedTemporaryFile
 
 import design_index
+import design_prompt
 import design_lint
 import state_forms
 from questions_workbench import documents
@@ -133,12 +134,17 @@ def verify(case: Path) -> dict:
     return rows[-1]
 
 
+def author_preview(case: Path):
+    return {"instruction": design_prompt.policy("author"), "brief": _brief(case)}
+
+
 def issue(case: Path, repair=False) -> dict:
     rows = _history(case)
     if bool(rows) != repair:
         raise ValueError("use --repair for a recorded draft" if rows else "issue an author task first")
     ticket = {"operation": "delegate.repair" if repair else "delegate.author",
               "revision": len(rows) + 1, "base_sha256": rows[-1]["output_sha256"] if rows else None,
+              "instruction": design_prompt.policy("repair" if repair else "author"),
               "brief": _brief(case)}
     if repair:
         ticket["draft"] = (case / OUTPUT).read_text(encoding="utf-8")

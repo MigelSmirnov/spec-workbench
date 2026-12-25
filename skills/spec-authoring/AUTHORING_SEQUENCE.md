@@ -153,6 +153,16 @@ python tools/design_index.py examples/<case> --list --state 2
 python tools/design_lint.py examples/<case> --state 2
 ```
 
+Preview an instruction without running a model or changing a case:
+`python tools/design_prompt.py render CASE --state 2 --role author`.
+Roles: author, repair, reviewer, judge. Use `--json` for the writing inputs
+(which include private sources). The repair preview requires an existing draft.
+Reviewer and judge show the initial inline base instruction. Round-specific
+units, topics, reopened history and provider file selections are bound at runtime.
+The common scope comes from the phase. The ticket's top-level instruction
+specializes the role and is covered by the ticket digest. Reissue outstanding
+tickets on upgrade. Existing submitted receipts retain their input digest.
+
 For projects with `state2_delegated` in `PROJECT_INDEX.json`, `next` and `advance`
 return a delegation task before the first draft or a repair. Save the exact
 `authoring.delegation` object as `ticket.json` outside the case. Give only that
