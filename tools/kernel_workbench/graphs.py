@@ -71,7 +71,14 @@ def _notes_served(case: Path, name: str, *, factory_root: Path | None, snapshot:
 def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
     import design_state0
 
-    call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report}[name]
+    import design_research
+    from research_workbench import service as research
+
+    call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report,
+            **{f"state{state}_research": lambda project, state=state: research.status(project, state)
+               for state in research.STATES},
+            **{f"state{state}_round": lambda project, state=state: design_research.round_report(project, state)
+               for state in research.STATES if state}}[name]
     try:
         report = call(case)
     except (ValueError, OSError):
@@ -105,7 +112,11 @@ def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: s
 
 NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
 # The form of the frame first: a frame the gate refuses is one the rounds cannot see.
-STATE0_ORDER = ("state0_frame", "state0_round")
+# then the research, where the case declares its sources: a round on an unresearched text asks about inventions.
+STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
+# States 1 and 2 have no node for their form: design_lint answers in another shape, and `authoring next` stops at a
+# form that fails before it names the research.
+LATER_STATE_ORDERS = {state: (f"state{state}_research", f"state{state}_round") for state in (1, 2)}
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
@@ -114,4 +125,8 @@ GRAPHS = {
     "state0": Graph("state0_readiness", "Whether the State 0 product frame is ready for the owner's acceptance",
                     STATE0_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools,
                     _decide(STATE0_ORDER)),
+    **{f"state{state}": Graph(f"state{state}_readiness",
+                              f"Whether State {state} is researched and closed by its question rounds", order,
+                              _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(order))
+       for state, order in LATER_STATE_ORDERS.items()},
 }

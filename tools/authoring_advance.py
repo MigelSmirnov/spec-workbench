@@ -2,11 +2,12 @@
 
 ``authoring next`` names the step. A step it marks as an operation of ``PERFORMABLE`` is done here on the
 author's working copy, and the case is asked again. With ``--rounds`` the steps a model answers
-(``MODEL_STEPS``) are done too, each at most once for a state: a question round, the judgement of bound
-checks, the judgement of the notes lint's suspicions. Nothing is disposed, confirmed, committed or exported.
+(``MODEL_STEPS``) are done too, each at most once for a state: the research of a state against the owner's sources,
+a question round, the judgement of bound checks, the judgement of the notes lint's suspicions. Nothing is disposed, confirmed, committed or exported.
 
-When an Execution Kernel checkout is at hand, its notes graph must name the same action before it is done.
-Without one the direct rule decides alone, and the report says so.
+When an Execution Kernel checkout is at hand, its graph must name the same action before it is done: the notes
+graph for a performable step, the graph of the state for its research. Without one the direct rule decides alone,
+and the report says so.
 """
 from __future__ import annotations
 
@@ -48,6 +49,10 @@ def model_provider(name: str) -> Any:
 
 def _ask_model(case: Path, step: dict[str, Any], provider: Any, factory_root: Path | None) -> dict[str, Any]:
     operation, summary = step["action"]["operation"], step["summary"]
+    if operation == "research.run":
+        from research_workbench import service as research
+
+        return research.run(case, summary["state"], provider)
     if operation == "notes.judge":
         import design_notes_judge
 
@@ -66,14 +71,15 @@ def _ask_model(case: Path, step: dict[str, Any], provider: Any, factory_root: Pa
                                        "contradiction_units", "owner_questions")}
 
 
-def _confirmed(case: Path, operation: str, engine: str, factory_root: Path | None) -> dict[str, Any]:
+def _confirmed(case: Path, operation: str, engine: str, factory_root: Path | None,
+               graph: str = "notes") -> dict[str, Any]:
     if engine == "direct":
         return {"engine": "direct", "why": "asked for"}
     from kernel_workbench import service
     from kernel_workbench.model import KernelWorkbenchError
 
     try:
-        report = service.shadow(case, graph="notes", factory_root=factory_root)
+        report = service.shadow(case, graph=graph, factory_root=factory_root)
     except KernelWorkbenchError as error:
         if engine == "kernel":
             raise AdvanceError(f"the kernel did not answer: {error}") from error
@@ -114,7 +120,11 @@ def advance(case: Path, *, following: Callable[[], dict[str, Any]], engine: str 
             print(f"advance: {operation} ({step['phase']})", file=sys.stderr, flush=True)
             if by_model:
                 asked.add(question)
-                confirmed, done = {"provider": provider.name}, _ask_model(case, step, provider, factory_root)
+                confirmed = {"provider": provider.name}
+                if operation == "research.run":
+                    confirmed.update(_confirmed(case, operation, engine, factory_root,
+                                                graph=f"state{step['summary']['state']}"))
+                done = _ask_model(case, step, provider, factory_root)
             else:
                 confirmed = _confirmed(case, operation, engine, factory_root)
                 done = _perform(case, operation)
