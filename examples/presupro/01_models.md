@@ -757,6 +757,7 @@ Created and changed by the owner and the agent (OR-36). Archived and brought bac
 - F04: unit (decision: OR-36)
 - F05: tax basis (decision: OR-36)
 - F06: archived mark: an archived item is no longer offered for new lines and stays in the history (decision: OR-36)
+- F07: owner's code: the code the owner gave the item, by which a row of a loaded file names it (decision: OR-45)
 
 The item identity is written once. The sources ask for no author and no date of an item.
 
@@ -771,8 +772,8 @@ entity
 ### Identity evidence
 
 - Substitution: No. Two items with the same price are two positions of the list; each is changed and archived on its own.
-- Continuity: Yes. A changed price, an archiving and a bringing back leave it the same item (OR-36).
-- Identified by: PresuPro mints the identity when the item is added, from nothing in its content; a change and an archiving keep it. What makes an item the same item when the price list is loaded from a file again is not decided by the owner: see the open question.
+- Continuity: Yes. A changed price, an archiving and a bringing back leave it the same item (OR-36). A row of a loaded file that carries the item's code is the same item and updates it (OR-45).
+- Identified by: PresuPro mints the identity when the item is added, from nothing in its content; a change and an archiving keep it. When the price list is loaded from a file again, a row with the owner's code of an item is that item; a row with no code, or with a code no item has, adds a new item (OR-45).
 
 Author checks (not product rules):
 - S1-05 Separation: No. It is kept apart from the catalogue price entry (M14): that one is a published price that never changes, this one is the owner's working data that is edited and archived.
@@ -793,4 +794,4 @@ Durable storage. The owner's price list is the one catalogue the backup copies (
 
 ### Open questions
 
-BLOCK: continuity — When the owner's price list is loaded from a file a second time, what makes a position of the file the same item as one already in the list: a code the owner gives every item, its name, or nothing, so that every load adds new items? OR-43 records only that a whole catalogue can be added.
+None.
