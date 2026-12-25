@@ -150,7 +150,7 @@ def _map_text(decision_map: dict[str, Any], state: int) -> str:
     lines += [f"- {item['id']} {item['question']}" for item in entry["items"]]
     lines += ["", f"## Not State {state}'s to decide"]
     lines += [f"- {item['what']} -> State {item['state']}" for item in entry["must_not_contain"]]
-    lines += ["", "## Boundary cases"]
+    lines += ["", "## Boundary cases", decision_map["tie_rule"]["rule"], ""]
     lines += [f"- {item['case']}: {item['owner']}" for item in decision_map["boundary_cases"]]
     return "\n".join(lines) + "\n"
 
