@@ -1,0 +1,372 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "fiscal-address release opening the existing store",
+   "kind": "missing_rule",
+   "text": "The rules of State 2 A17 and A18 on the store's version stay as they were before OR-02.",
+   "question": "What State 2 rules require the fiscal-address release to open a first-release store unchanged, treat each missing OR-01 field as not recorded, and preserve the migration closure and audit sequence?",
+   "options": [
+    "Open the store in place without changing its version or records; missing OR-01 fields read as absent.",
+    "Refuse the first-release store as incompatible.",
+    "Transform the store before opening it."
+   ],
+   "default_guess": "Open it in place unchanged and read each missing OR-01 field as absent.",
+   "witness": {
+    "initial": "A first-release store contains an existing Customer and a completed migration closure, but no OR-01 fields.",
+    "events": [
+     "The owner starts the fiscal-address release on that store.",
+     "Registry reads the existing Customer and checks whether another import is allowed."
+    ],
+    "outcomes": [
+     "The store opens unchanged; the five fiscal values are absent and the prior migration remains closed.",
+     "Startup refuses the store or transforms/reinitializes it, changing availability, Customer data, or migration eligibility."
+    ],
+    "observer": "The owner and any trusted service reading billing data"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "project, customer and room create replay",
+   "kind": "missing_outcome",
+   "text": "The mechanism belongs to State 2.",
+   "question": "What content is compared for each create replay, what happens when the same request id carries different content, and what happens when a project-create replay names an id whose project is now archived?",
+   "options": [
+    "Treat the request id as binding the complete normalized create input; equal input returns the original record and different input is refused.",
+    "Compare only selected business fields.",
+    "Return the existing record for every repeated request id regardless of changed input."
+   ],
+   "default_guess": "Bind the request id to the complete normalized create input; return the original result only for an equal replay and refuse a conflicting reuse.",
+   "witness": {
+    "initial": "A create with request id R has succeeded and its record still keeps its original values.",
+    "events": [
+     "The caller repeats R with one supplied value changed."
+    ],
+    "outcomes": [
+     "Registry refuses the conflicting reuse and leaves the original record unchanged.",
+     "Registry treats it as a replay and returns the original record, or creates another record."
+    ],
+    "observer": "The caller"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "project and customer corrections",
+   "kind": "missing_outcome",
+   "text": "correction semantics of projects, customers and objects — partial or whole, clearing a field (L04)",
+   "question": "Are corrections patches or whole replacements, and how does the owner explicitly clear each optional value without accidentally clearing omitted values?",
+   "options": [
+    "Patch semantics: omitted values stay unchanged and an explicit clear removes an optional value.",
+    "Whole-replacement semantics: every omitted optional value is cleared.",
+    "Separate correction actions for setting and clearing optional values."
+   ],
+   "default_guess": "Use patch semantics with an explicit clear operation for optional values.",
+   "witness": {
+    "initial": "A Customer has a phone and fiscal address.",
+    "events": [
+     "The owner submits a correction containing only a new e-mail address."
+    ],
+    "outcomes": [
+     "Only the e-mail changes; the phone and fiscal address remain.",
+     "The omitted phone and fiscal address are cleared."
+    ],
+    "observer": "The owner reading the Customer afterward"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "declared list orders",
+   "kind": "missing_outcome",
+   "text": "the declared orders of every list (L10)",
+   "question": "What deterministic order is required for projects, customers, rooms, artifacts, sessions and audit entries, including tie-breakers?",
+   "options": [
+    "Define a business key and identity tie-breaker for every list.",
+    "Order every list by creation or event time with an identity tie-breaker.",
+    "Leave database iteration order observable."
+   ],
+   "default_guess": "Declare an explicit key and stable identity tie-breaker for every list; audit entries use sequence order.",
+   "witness": {
+    "initial": "Two records in the same list have equal values for the obvious display key.",
+    "events": [
+     "A caller requests the list twice from stores with different physical row layouts."
+    ],
+    "outcomes": [
+     "Both answers place the records in the same declared order.",
+     "The answers place the records in different orders."
+    ],
+    "observer": "The owner or service consuming the list"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "service and Kernel authorization",
+   "kind": "missing_authorization",
+   "text": "what each service token and Kernel's agent authority may do, and which disclosure class each may receive (R0-27, R0-31)",
+   "question": "What complete operation-rights and maximum-disclosure-class policy applies to every service, and what refusal guarantee applies when authentication, operation rights, disclosure class and resource validity fail together?",
+   "options": [
+    "Declare a closed rights table and highest-class table, with authorization refusal taking precedence over resource-dependent results.",
+    "Declare rights per operation without a common precedence guarantee.",
+    "Allow any authenticated service to call every operation whose result is within its class."
+   ],
+   "default_guess": "Use closed per-service rights and highest-class tables, and refuse before revealing any resource-dependent result when authority is insufficient.",
+   "witness": {
+    "initial": "A token lacks permission for an operation and the named project does not exist.",
+    "events": [
+     "The service calls that operation with the unknown project id."
+    ],
+    "outcomes": [
+     "Registry gives the same authorization refusal it gives for an existing project.",
+     "Registry gives a not-found result, revealing that authorization was evaluated after existence."
+    ],
+    "observer": "The unauthorized service"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "agent session lifetime and access version",
+   "kind": "missing_outcome",
+   "text": "What ends a session, and whether its record is kept after, is State 2's (R0-47).",
+   "question": "What ends an agent session, what becomes of its durable record and grants, what initial access version is used, and how are stale access-version changes refused?",
+   "options": [
+    "An explicit Kernel end permanently removes or marks the session ended and invalidates all later calls; access version starts at 1 and every access mutation requires the current version.",
+    "Sessions never end in Registry; their records and grants persist indefinitely.",
+    "Ending disables calls but retains the record and grants for a declared period."
+   ],
+   "default_guess": "Provide an explicit end that invalidates all later session calls and clears access; start the access version at 1 and refuse stale mutations without change.",
+   "witness": {
+    "initial": "Kernel registered session S, and the owner read access version 4.",
+    "events": [
+     "Another owner action changes S to version 5.",
+     "The owner submits a change based on version 4, or Kernel ends S and later calls with S."
+    ],
+    "outcomes": [
+     "The stale change and every post-end call are refused without changing access.",
+     "The stale change overwrites newer access or the ended session continues using its grants."
+    ],
+    "observer": "The owner and Cabinet Kernel"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "owner session, sign-in and confirmation lifetime",
+   "kind": "missing_safety_guarantee",
+   "text": "The owner session's lifetime and sign-in throttling are State 2's (R0-30, carried).",
+   "question": "What are the owner session's idle and absolute lifetimes, sign-out result, sign-in throttling and lockout limits, and the validity and one-use guarantees of pending confirmations?",
+   "options": [
+    "Declare fixed idle, absolute, throttle, lockout and confirmation limits measured on a monotonic source; sign-out and expiry invalidate the session immediately.",
+    "Use only an absolute expiry with no idle limit.",
+    "Keep sessions until sign-out and throttle only individual requests."
+   ],
+   "default_guess": "Use explicit idle and absolute expiry, bounded throttling and lockout, one-use confirmations, and immediate invalidation on sign-out or expiry.",
+   "witness": {
+    "initial": "An owner session has been idle near its limit and holds a pending destructive confirmation.",
+    "events": [
+     "The wall clock moves backward or the session passes its intended idle limit.",
+     "The owner submits the old confirmation."
+    ],
+    "outcomes": [
+     "The expired session and confirmation are refused.",
+     "The old confirmation is accepted because no lifetime or clock rule determines expiry."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "time sources and operation readings",
+   "kind": "missing_time_rule",
+   "text": "Every time Registry records is an instant in UTC with time zone (L16).",
+   "question": "Which source supplies persisted UTC instants, which source measures runtime durations, and how many readings does each operation take so that all records produced by one operation have the required relationship?",
+   "options": [
+    "Use one injected UTC wall-clock reading per operation for persisted instants and a monotonic source for durations.",
+    "Read the wall clock independently for every changed record and for duration checks.",
+    "Use one wall clock for both persisted instants and elapsed-time limits."
+   ],
+   "default_guess": "Take one UTC wall-clock reading per operation for all persisted effects and use a separate monotonic source for session, throttle and confirmation durations.",
+   "witness": {
+    "initial": "One accepted operation changes a record and writes its audit entry while the system wall clock can advance or move backward.",
+    "events": [
+     "Registry performs the operation and obtains timestamps for its state change and audit entry."
+    ],
+    "outcomes": [
+     "Both effects carry the operation's single UTC instant.",
+     "Independent readings give different or reversed instants for the same atomic operation."
+    ],
+    "observer": "The owner reading the record and audit log"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "artifact publication atomicity",
+   "kind": "missing_invariant",
+   "text": "publication as one transaction (L07)",
+   "question": "What atomic outcome is required when publishing a pointer supersedes the prior published pointer and creates the next version?",
+   "options": [
+    "Create the new pointer, supersede the old one and advance versioning atomically, or change nothing.",
+    "Create the new pointer first and repair the old status later.",
+    "Supersede the old pointer first and create the replacement later."
+   ],
+   "default_guess": "Require one transaction that either performs all publication effects or none.",
+   "witness": {
+    "initial": "Project P has published estimate pointer version 3.",
+    "events": [
+     "A publish of version 4 fails between changing the old pointer and storing the new one."
+    ],
+    "outcomes": [
+     "Version 3 remains published and no version 4 exists.",
+     "Version 3 is superseded with no published replacement, or versions 3 and 4 are both published."
+    ],
+    "observer": "A caller reading the latest artifact"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "artifact vocabulary changes",
+   "kind": "missing_outcome",
+   "text": "a later release that removes the type leaves it as it is (State 2 A22)",
+   "question": "After a declared artifact type is removed, which reads remain available for existing pointers and are new publishes or withdrawals of those pointers allowed?",
+   "options": [
+    "Keep existing pointers readable as history but refuse every new publish of the removed type; explicitly decide whether withdrawal remains allowed.",
+    "Keep the removed type fully usable for projects that already contain it.",
+    "Make existing pointers unreadable once their type is removed."
+   ],
+   "default_guess": "Keep all existing pointers readable, refuse new publication of the removed type, and allow withdrawal of an existing published pointer so it can cease being current.",
+   "witness": {
+    "initial": "A project has a published pointer of type T, and a later release removes T from the vocabulary.",
+    "events": [
+     "A caller lists artifacts, reads the latest T, publishes another T and attempts to withdraw the existing pointer."
+    ],
+    "outcomes": [
+     "Existing history remains readable with explicitly decided mutation results.",
+     "The pointer disappears, remains indefinitely current, or accepts new versions depending on an implementer's interpretation."
+    ],
+    "observer": "The owner, trusted services and an authorized agent session"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "import validation and closure",
+   "kind": "missing_outcome",
+   "text": "the import's mapping check (R0-34), and how Registry knows the import has succeeded (R0-79)",
+   "question": "What complete mapping is validated before import, which defects refuse the whole import, and exactly when the migration closure and its audit entry become durable relative to imported records?",
+   "options": [
+    "Validate the entire file and owner mapping first, then atomically write all imported records, the closure, audit entry and audit sequence.",
+    "Validate and write records incrementally, rolling back on a later defect.",
+    "Write imported records first and record closure separately afterward."
+   ],
+   "default_guess": "Validate everything first and commit imported records, closure and audit effects in one transaction.",
+   "witness": {
+    "initial": "No migration closure exists and an import file has one valid project followed by one conflicting id.",
+    "events": [
+     "The owner confirms the import.",
+     "A failure occurs after processing the first project."
+    ],
+    "outcomes": [
+     "Nothing is imported and no closure exists, so the corrected import may be retried.",
+     "Part of the import or its closure remains, causing partial data or incorrectly refusing the retry."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "audit integrity and sequence",
+   "kind": "missing_invariant",
+   "text": "how the audit log is protected (R0-37)",
+   "question": "What invariants make audit entries immutable, append-only and transactionally consistent with accepted changes, and ensure sequence numbers are never reused after erasure?",
+   "options": [
+    "Write each accepted audited change, its entry and the advanced AuditSequence atomically; permit only the dated owner erasure operation to remove entries.",
+    "Write audit entries after committing business changes.",
+    "Derive the next sequence from the currently retained entries."
+   ],
+   "default_guess": "Commit the state change, audit entry and durable sequence advance atomically, with no mutation path for existing entries.",
+   "witness": {
+    "initial": "The highest sequence ever written is 20, but entries 1 through 20 have been erased.",
+    "events": [
+     "Registry performs the next audited change."
+    ],
+    "outcomes": [
+     "The new entry has sequence 21 and is committed with the change.",
+     "The new entry reuses sequence 1 because no retained entry remains."
+    ],
+    "observer": "The owner reading the audit log"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "backup, restore verification, retention and encryption",
+   "kind": "missing_safety_guarantee",
+   "text": "backup and tested restore (vNext §11), how long backups are kept and how an erasure reaches them, and encryption of the store and backups at rest (owner, 2026-10-27).",
+   "question": "What guarantees define backup frequency, successful verification, restore testing, retention and expiry after erasure, and encryption at rest for both the live store and every backup?",
+   "options": [
+    "Declare bounded backup frequency and retention, authenticated encryption, verification of every backup and periodic restore tests, with erased values disappearing when containing backups expire.",
+    "Keep encrypted backups indefinitely.",
+    "Delete or rewrite every backup immediately after each erasure."
+   ],
+   "default_guess": "Use encrypted, verified daily backups with a declared finite retention bound and periodic restore tests; erasures reach backups through expiry within that bound.",
+   "witness": {
+    "initial": "A Customer's personal data exists in the live store and a backup, then the owner erases it.",
+    "events": [
+     "Time passes after the erasure and backups rotate."
+    ],
+    "outcomes": [
+     "The erased value becomes unrecoverable from every backup within a declared bound.",
+     "The value remains recoverable indefinitely or backups needed for recovery disappear immediately."
+    ],
+    "observer": "The owner administering disaster recovery"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "end and resume customer relationship",
+   "kind": "missing_outcome",
+   "text": "What ending an ended relationship again, or resuming one that is not ended, does is settled in State 2.",
+   "question": "What are the required results of ending an already-ended relationship and resuming one that is not ended, including whether revision and last-changed instant move?",
+   "options": [
+    "Return the Customer unchanged for both no-op repetitions.",
+    "Refuse both invalid transitions without change.",
+    "Accept them as changes and advance revision and time."
+   ],
+   "default_guess": "Return the Customer unchanged and do not move revision or time for either no-op repetition.",
+   "witness": {
+    "initial": "Customer C is already ended on date D with revision 7.",
+    "events": [
+     "The owner ends C again with D."
+    ],
+    "outcomes": [
+     "C is returned unchanged at revision 7.",
+     "The call is refused, or C advances to revision 8 with a new last-changed instant."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "formal invariants and Required tests",
+   "kind": "missing_required_tests",
+   "text": "each formal invariant's described test binds to an existing check that asserts that invariant ([witness: ...] on the Required tests line that names it)",
+   "question": "What are the complete formal invariants of State 2, and for each one what must its Required tests item demonstrate?",
+   "options": [
+    "State every invariant explicitly and give a Required tests item describing observable admissible and violating histories.",
+    "Leave invariants implicit in prose and defer their meaning to test implementation.",
+    "List test names without saying what property each must show."
+   ],
+   "default_guess": "Formally state at least revision/time lockstep, active-project membership, at most one published pointer per project/type, atomic import and publish, monotonic audit sequence, authorization non-disclosure and migration closure; give each an outcome-focused Required tests item.",
+   "witness": {
+    "initial": "A generated design must test that an active project belongs to its session's granted set.",
+    "events": [
+     "One implementation clears active on revocation; another leaves the revoked project active.",
+     "Both supply a test named for revocation, but the State 2 text gives no required assertion."
+    ],
+    "outcomes": [
+     "A required invariant test rejects the implementation that leaves an active project outside the set.",
+     "Both implementations can claim the named test passes because nothing says what must be shown."
+    ],
+    "observer": "The factory reviewer"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"fiscal-address release opening the existing store\",\"kind\":\"missing_rule\",\"text\":\"The rules of State 2 A17 and A18 on the store's version stay as they were before OR-02.\",\"question\":\"What State 2 rules require the fiscal-address release to open a first-release store unchanged, treat each missing OR-01 field as not recorded, and preserve the migration closure and audit sequence?\",\"options\":[\"Open the store in place without changing its version or records; missing OR-01 fields read as absent.\",\"Refuse the first-release store as incompatible.\",\"Transform the store before opening it.\"],\"default_guess\":\"Open it in place unchanged and read each missing OR-01 field as absent.\",\"witness\":{\"initial\":\"A first-release store contains an existing Customer and a completed migration closure, but no OR-01 fields.\",\"events\":[\"The owner starts the fiscal-address release on that store.\",\"Registry reads the existing Customer and checks whether another import is allowed.\"],\"outcomes\":[\"The store opens unchanged; the five fiscal values are absent and the prior migration remains closed.\",\"Startup refuses the store or transforms/reinitializes it, changing availability, Customer data, or migration eligibility.\"],\"observer\":\"The owner and any trusted service reading billing data\"}},{\"unit\":\"context\",\"subject\":\"project, customer and room create replay\",\"kind\":\"missing_outcome\",\"text\":\"The mechanism belongs to State 2.\",\"question\":\"What content is compared for each create replay, what happens when the same request id carries different content, and what happens when a project-create replay names an id whose project is now archived?\",\"options\":[\"Treat the request id as binding the complete normalized create input; equal input returns the original record and different input is refused.\",\"Compare only selected business fields.\",\"Return the existing record for every repeated request id regardless of changed input.\"],\"default_guess\":\"Bind the request id to the complete normalized create input; return the original result only for an equal replay and refuse a conflicting reuse.\",\"witness\":{\"initial\":\"A create with request id R has succeeded and its record still keeps its original values.\",\"events\":[\"The caller repeats R with one supplied value changed.\"],\"outcomes\":[\"Registry refuses the conflicting reuse and leaves the original record unchanged.\",\"Registry treats it as a replay and returns the original record, or creates another record.\"],\"observer\":\"The caller\"}},{\"unit\":\"context\",\"subject\":\"project and customer corrections\",\"kind\":\"missing_outcome\",\"text\":\"correction semantics of projects, customers and objects — partial or whole, clearing a field (L04)\",\"question\":\"Are corrections patches or whole replacements, and how does the owner explicitly clear each optional value without accidentally clearing omitted values?\",\"options\":[\"Patch semantics: omitted values stay unchanged and an explicit clear removes an optional value.\",\"Whole-replacement semantics: every omitted optional value is cleared.\",\"Separate correction actions for setting and clearing optional values.\"],\"default_guess\":\"Use patch semantics with an explicit clear operation for optional values.\",\"witness\":{\"initial\":\"A Customer has a phone and fiscal address.\",\"events\":[\"The owner submits a correction containing only a new e-mail address.\"],\"outcomes\":[\"Only the e-mail changes; the phone and fiscal address remain.\",\"The omitted phone and fiscal address are cleared.\"],\"observer\":\"The owner reading the Customer afterward\"}},{\"unit\":\"context\",\"subject\":\"declared list orders\",\"kind\":\"missing_outcome\",\"text\":\"the declared orders of every list (L10)\",\"question\":\"What deterministic order is required for projects, customers, rooms, artifacts, sessions and audit entries, including tie-breakers?\",\"options\":[\"Define a business key and identity tie-breaker for every list.\",\"Order every list by creation or event time with an identity tie-breaker.\",\"Leave database iteration order observable.\"],\"default_guess\":\"Declare an explicit key and stable identity tie-breaker for every list; audit entries use sequence order.\",\"witness\":{\"initial\":\"Two records in the same list have equal values for the obvious display key.\",\"events\":[\"A caller requests the list twice from stores with different physical row layouts.\"],\"outcomes\":[\"Both answers place the records in the same declared order.\",\"The answers place the records in different orders.\"],\"observer\":\"The owner or service consuming the list\"}},{\"unit\":\"context\",\"subject\":\"service and Kernel authorization\",\"kind\":\"missing_authorization\",\"text\":\"what each service token and Kernel's agent authority may do, and which disclosure class each may receive (R0-27, R0-31)\",\"question\":\"What complete operation-rights and maximum-disclosure-class policy applies to every service, and what refusal guarantee applies when authentication, operation rights, disclosure class and resource validity fail together?\",\"options\":[\"Declare a closed rights table and highest-class table, with authorization refusal taking precedence over resource-dependent results.\",\"Declare rights per operation without a common precedence guarantee.\",\"Allow any authenticated service to call every operation whose result is within its class.\"],\"default_guess\":\"Use closed per-service rights and highest-class tables, and refuse before revealing any resource-dependent result when authority is insufficient.\",\"witness\":{\"initial\":\"A token lacks permission for an operation and the named project does not exist.\",\"events\":[\"The service calls that operation with the unknown project id.\"],\"outcomes\":[\"Registry gives the same authorization refusal it gives for an existing project.\",\"Registry gives a not-found result, revealing that authorization was evaluated after existence.\"],\"observer\":\"The unauthorized service\"}},{\"unit\":\"context\",\"subject\":\"agent session lifetime and access version\",\"kind\":\"missing_outcome\",\"text\":\"What ends a session, and whether its record is kept after, is State 2's (R0-47).\",\"question\":\"What ends an agent session, what becomes of its durable record and grants, what initial access version is used, and how are stale access-version changes refused?\",\"options\":[\"An explicit Kernel end permanently removes or marks the session ended and invalidates all later calls; access version starts at 1 and every access mutation requires the current version.\",\"Sessions never end in Registry; their records and grants persist indefinitely.\",\"Ending disables calls but retains the record and grants for a declared period.\"],\"default_guess\":\"Provide an explicit end that invalidates all later session calls and clears access; start the access version at 1 and refuse stale mutations without change.\",\"witness\":{\"initial\":\"Kernel registered session S, and the owner read access version 4.\",\"events\":[\"Another owner action changes S to version 5.\",\"The owner submits a change based on version 4, or Kernel ends S and later calls with S.\"],\"outcomes\":[\"The stale change and every post-end call are refused without changing access.\",\"The stale change overwrites newer access or the ended session continues using its grants.\"],\"observer\":\"The owner and Cabinet Kernel\"}},{\"unit\":\"context\",\"subject\":\"owner session, sign-in and confirmation lifetime\",\"kind\":\"missing_safety_guarantee\",\"text\":\"The owner session's lifetime and sign-in throttling are State 2's (R0-30, carried).\",\"question\":\"What are the owner session's idle and absolute lifetimes, sign-out result, sign-in throttling and lockout limits, and the validity and one-use guarantees of pending confirmations?\",\"options\":[\"Declare fixed idle, absolute, throttle, lockout and confirmation limits measured on a monotonic source; sign-out and expiry invalidate the session immediately.\",\"Use only an absolute expiry with no idle limit.\",\"Keep sessions until sign-out and throttle only individual requests.\"],\"default_guess\":\"Use explicit idle and absolute expiry, bounded throttling and lockout, one-use confirmations, and immediate invalidation on sign-out or expiry.\",\"witness\":{\"initial\":\"An owner session has been idle near its limit and holds a pending destructive confirmation.\",\"events\":[\"The wall clock moves backward or the session passes its intended idle limit.\",\"The owner submits the old confirmation.\"],\"outcomes\":[\"The expired session and confirmation are refused.\",\"The old confirmation is accepted because no lifetime or clock rule determines expiry.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"time sources and operation readings\",\"kind\":\"missing_time_rule\",\"text\":\"Every time Registry records is an instant in UTC with time zone (L16).\",\"question\":\"Which source supplies persisted UTC instants, which source measures runtime durations, and how many readings does each operation take so that all records produced by one operation have the required relationship?\",\"options\":[\"Use one injected UTC wall-clock reading per operation for persisted instants and a monotonic source for durations.\",\"Read the wall clock independently for every changed record and for duration checks.\",\"Use one wall clock for both persisted instants and elapsed-time limits.\"],\"default_guess\":\"Take one UTC wall-clock reading per operation for all persisted effects and use a separate monotonic source for session, throttle and confirmation durations.\",\"witness\":{\"initial\":\"One accepted operation changes a record and writes its audit entry while the system wall clock can advance or move backward.\",\"events\":[\"Registry performs the operation and obtains timestamps for its state change and audit entry.\"],\"outcomes\":[\"Both effects carry the operation's single UTC instant.\",\"Independent readings give different or reversed instants for the same atomic operation.\"],\"observer\":\"The owner reading the record and audit log\"}},{\"unit\":\"context\",\"subject\":\"artifact publication atomicity\",\"kind\":\"missing_invariant\",\"text\":\"publication as one transaction (L07)\",\"question\":\"What atomic outcome is required when publishing a pointer supersedes the prior published pointer and creates the next version?\",\"options\":[\"Create the new pointer, supersede the old one and advance versioning atomically, or change nothing.\",\"Create the new pointer first and repair the old status later.\",\"Supersede the old pointer first and create the replacement later.\"],\"default_guess\":\"Require one transaction that either performs all publication effects or none.\",\"witness\":{\"initial\":\"Project P has published estimate pointer version 3.\",\"events\":[\"A publish of version 4 fails between changing the old pointer and storing the new one.\"],\"outcomes\":[\"Version 3 remains published and no version 4 exists.\",\"Version 3 is superseded with no published replacement, or versions 3 and 4 are both published.\"],\"observer\":\"A caller reading the latest artifact\"}},{\"unit\":\"context\",\"subject\":\"artifact vocabulary changes\",\"kind\":\"missing_outcome\",\"text\":\"a later release that removes the type leaves it as it is (State 2 A22)\",\"question\":\"After a declared artifact type is removed, which reads remain available for existing pointers and are new publishes or withdrawals of those pointers allowed?\",\"options\":[\"Keep existing pointers readable as history but refuse every new publish of the removed type; explicitly decide whether withdrawal remains allowed.\",\"Keep the removed type fully usable for projects that already contain it.\",\"Make existing pointers unreadable once their type is removed.\"],\"default_guess\":\"Keep all existing pointers readable, refuse new publication of the removed type, and allow withdrawal of an existing published pointer so it can cease being current.\",\"witness\":{\"initial\":\"A project has a published pointer of type T, and a later release removes T from the vocabulary.\",\"events\":[\"A caller lists artifacts, reads the latest T, publishes another T and attempts to withdraw the existing pointer.\"],\"outcomes\":[\"Existing history remains readable with explicitly decided mutation results.\",\"The pointer disappears, remains indefinitely current, or accepts new versions depending on an implementer's interpretation.\"],\"observer\":\"The owner, trusted services and an authorized agent session\"}},{\"unit\":\"context\",\"subject\":\"import validation and closure\",\"kind\":\"missing_outcome\",\"text\":\"the import's mapping check (R0-34), and how Registry knows the import has succeeded (R0-79)\",\"question\":\"What complete mapping is validated before import, which defects refuse the whole import, and exactly when the migration closure and its audit entry become durable relative to imported records?\",\"options\":[\"Validate the entire file and owner mapping first, then atomically write all imported records, the closure, audit entry and audit sequence.\",\"Validate and write records incrementally, rolling back on a later defect.\",\"Write imported records first and record closure separately afterward.\"],\"default_guess\":\"Validate everything first and commit imported records, closure and audit effects in one transaction.\",\"witness\":{\"initial\":\"No migration closure exists and an import file has one valid project followed by one conflicting id.\",\"events\":[\"The owner confirms the import.\",\"A failure occurs after processing the first project.\"],\"outcomes\":[\"Nothing is imported and no closure exists, so the corrected import may be retried.\",\"Part of the import or its closure remains, causing partial data or incorrectly refusing the retry.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"audit integrity and sequence\",\"kind\":\"missing_invariant\",\"text\":\"how the audit log is protected (R0-37)\",\"question\":\"What invariants make audit entries immutable, append-only and transactionally consistent with accepted changes, and ensure sequence numbers are never reused after erasure?\",\"options\":[\"Write each accepted audited change, its entry and the advanced AuditSequence atomically; permit only the dated owner erasure operation to remove entries.\",\"Write audit entries after committing business changes.\",\"Derive the next sequence from the currently retained entries.\"],\"default_guess\":\"Commit the state change, audit entry and durable sequence advance atomically, with no mutation path for existing entries.\",\"witness\":{\"initial\":\"The highest sequence ever written is 20, but entries 1 through 20 have been erased.\",\"events\":[\"Registry performs the next audited change.\"],\"outcomes\":[\"The new entry has sequence 21 and is committed with the change.\",\"The new entry reuses sequence 1 because no retained entry remains.\"],\"observer\":\"The owner reading the audit log\"}},{\"unit\":\"context\",\"subject\":\"backup, restore verification, retention and encryption\",\"kind\":\"missing_safety_guarantee\",\"text\":\"backup and tested restore (vNext §11), how long backups are kept and how an erasure reaches them, and encryption of the store and backups at rest (owner, 2026-10-27).\",\"question\":\"What guarantees define backup frequency, successful verification, restore testing, retention and expiry after erasure, and encryption at rest for both the live store and every backup?\",\"options\":[\"Declare bounded backup frequency and retention, authenticated encryption, verification of every backup and periodic restore tests, with erased values disappearing when containing backups expire.\",\"Keep encrypted backups indefinitely.\",\"Delete or rewrite every backup immediately after each erasure.\"],\"default_guess\":\"Use encrypted, verified daily backups with a declared finite retention bound and periodic restore tests; erasures reach backups through expiry within that bound.\",\"witness\":{\"initial\":\"A Customer's personal data exists in the live store and a backup, then the owner erases it.\",\"events\":[\"Time passes after the erasure and backups rotate.\"],\"outcomes\":[\"The erased value becomes unrecoverable from every backup within a declared bound.\",\"The value remains recoverable indefinitely or backups needed for recovery disappear immediately.\"],\"observer\":\"The owner administering disaster recovery\"}},{\"unit\":\"context\",\"subject\":\"end and resume customer relationship\",\"kind\":\"missing_outcome\",\"text\":\"What ending an ended relationship again, or resuming one that is not ended, does is settled in State 2.\",\"question\":\"What are the required results of ending an already-ended relationship and resuming one that is not ended, including whether revision and last-changed instant move?\",\"options\":[\"Return the Customer unchanged for both no-op repetitions.\",\"Refuse both invalid transitions without change.\",\"Accept them as changes and advance revision and time.\"],\"default_guess\":\"Return the Customer unchanged and do not move revision or time for either no-op repetition.\",\"witness\":{\"initial\":\"Customer C is already ended on date D with revision 7.\",\"events\":[\"The owner ends C again with D.\"],\"outcomes\":[\"C is returned unchanged at revision 7.\",\"The call is refused, or C advances to revision 8 with a new last-changed instant.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"formal invariants and Required tests\",\"kind\":\"missing_required_tests\",\"text\":\"each formal invariant's described test binds to an existing check that asserts that invariant ([witness: ...] on the Required tests line that names it)\",\"question\":\"What are the complete formal invariants of State 2, and for each one what must its Required tests item demonstrate?\",\"options\":[\"State every invariant explicitly and give a Required tests item describing observable admissible and violating histories.\",\"Leave invariants implicit in prose and defer their meaning to test implementation.\",\"List test names without saying what property each must show.\"],\"default_guess\":\"Formally state at least revision/time lockstep, active-project membership, at most one published pointer per project/type, atomic import and publish, monotonic audit sequence, authorization non-disclosure and migration closure; give each an outcome-focused Required tests item.\",\"witness\":{\"initial\":\"A generated design must test that an active project belongs to its session's granted set.\",\"events\":[\"One implementation clears active on revocation; another leaves the revoked project active.\",\"Both supply a test named for revocation, but the State 2 text gives no required assertion.\"],\"outcomes\":[\"A required invariant test rejects the implementation that leaves an active project outside the set.\",\"Both implementations can claim the named test passes because nothing says what must be shown.\"],\"observer\":\"The factory reviewer\"}}]}",
+ "set_aside": []
+}
