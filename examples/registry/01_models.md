@@ -449,7 +449,11 @@ Facts a Customer carries:
   document; fiscal address; postal code; city; province; country — the last
   five the same for a person and a company, and facts of the Customer, apart
   from the address of a project's object (M02); all `personal_data`, read by
-  the owner and by a service whose token allows the billing read;
+  the owner and by a service whose token allows the billing read. For a
+  Customer already held in a store the previous release made, those five are
+  absent until the owner records them, and its other facts, its revision and
+  instants included, stay as they were when the store passes to the release
+  that adds the five (OR-02);
 - its revision (R0-35);
 - its marks, each with the instant the owner set it:
   - restricted (R0-51), lifted by the owner;

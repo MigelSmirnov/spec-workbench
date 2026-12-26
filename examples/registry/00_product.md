@@ -1415,7 +1415,8 @@ removed" and R0-12's "cannot be corrected" bind rooms and projects in
 Registry, from the import on, and do not reach the legacy instance. The
 import then copies names the owner has already checked; it writes no name of
 its own and refuses none. In the first
-release the agent learns it from its instructions, which the platform
+release, and in the fiscal-address release that follows it (OR-03), the agent
+learns it from its instructions, which the platform
 installs in the agent's home on the home server (Factory
 `platform/home_server/workspace/AGENTS.md`); adding the rule there is the
 platform's change, made before the first release goes into production. In
@@ -1551,8 +1552,11 @@ ordinary HTTPS, sees only what it sees of its own. The owner accepts that gap
 for the first release; closing it is what the second release's counters are
 for (R0-97).
 
-The **second release** is the next change of this specification. It starts
-when the first release is admitted, and holds, each required:
+Between the first and the second release comes a separate one, the
+fiscal-address release, which holds only what OR-03 names.
+
+The **second release** is the change of this specification that follows the
+fiscal-address release (OR-03). It holds, each required:
 
 - the counters of refused attempts and their display at sign-in (R0-97);
 - the retention review page (R0-94);
@@ -1563,8 +1567,8 @@ Blocking under LOPDGDD art. 32 (R0-91, R0-94) joins the second release when
 the legal review has answered, before that change starts, that a value of
 Registry must be blocked; an answer that comes later puts it in the next
 change that starts after the answer. The operation that gathers a customer's
-data (R0-93) is in neither release: it stays a candidate, adopted only by a
-new owner decision here.
+data (R0-93) is in none of these three releases: it stays a candidate, adopted
+only by a new owner decision here.
 
 The design of what the second release holds — models, rules, routes,
 contracts — is decided by that change's own states and rounds, as any change
@@ -1581,6 +1585,30 @@ when the customer is recorded, and a Customer with empty ones is saved.
 They are personal data, under the same access, erasure and restriction as the
 tax id; the agent never sees them. The read of a customer's billing data, which
 PresuPro uses for a document, returns these five values too.
+
+### OR-02 — The working store passes to the new release with all its data (owner, 2026-12-26; changes State 2 A17 for a store of the previous release)
+
+Registry's working store already holds customers and objects, and they are
+carried over. A store made by the previous release passes to the release with
+the OR-01 fields automatically, at that release's first start. The data it
+held does not change; the five new values are empty for the customers it
+held. The rules of the passage belong to State 2 (A17).
+
+Inference: this is not the import of R0-79 and does not reopen it, because the
+store stays Registry's own and what it held, the migration closure included,
+does not change.
+
+### OR-03 — The fiscal address comes in a release of its own before the second (owner, 2026-12-26; narrows R0-100)
+
+The nearest release of Registry, the fiscal-address release, holds only the
+OR-01 fields and the passage of the store (OR-02). It is a separate release
+between the first and the second. The second release of R0-100 follows it, and
+what the second release holds does not change.
+
+Inference: the refused-attempt counters, the retention review page and the
+manifest descriptions of the room name and the alias are absent from the
+fiscal-address release too, because it holds only the two things above and
+R0-100 places those three in the second release.
 
 ## Explicit exclusions
 
@@ -1625,7 +1653,9 @@ rounds 5–9; R0-90 (2026-11-11) records the owner's answer during the
 pre-contract data closure. R0-91 to R0-99 (2026-11-23) answer Q1 to Q9 of the
 data-protection requirements matrix; R0-100 answers State 0 round-55 T10
 and T17. OR-01 (2026-12-26) adds the fiscal address, postal code, city,
-province and country to the customer's record.
+province and country to the customer's record; OR-02 (2026-12-26) carries the
+working store over to the release that holds them, and OR-03 (2026-12-26)
+places that release between the first and the second.
 
 ## Carried to later states
 
