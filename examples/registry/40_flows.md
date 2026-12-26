@@ -552,8 +552,10 @@ the operation and its highest class (A09); `module:service_api` carries it.
 
 Crossing models: the given name, kind, contact and fiscal data enter
 `module:customers` and leave as the Customer (M04) with its minted
-`customer_ref`; the billing read leaves as kind, tax id and legal name, each
-recorded or absent, never contact data (R0-83).
+`customer_ref`; the fiscal data are the tax id, the legal name and, from the
+fiscal-address release on, the fiscal address, postal code, city, province
+and country (OR-01, OR-03); the billing read leaves as the kind and the
+fiscal data, each recorded or absent, never contact data (R0-83).
 
 ### Steps
 
@@ -601,11 +603,13 @@ recorded or absent, never contact data (R0-83).
    stage (1) is `capability:service_access.identify_service`, comparing the
    token in constant time, and `capability:service_access.service_may_call`
    for the operation (A09 rules 1–3). `capability:customers.read_billing_data`
-   then answers kind, tax id and legal name, a value never recorded marked
-   absent; an unknown Customer refused (3), an erased or restricted one
-   refused (6) (R0-65, R0-83). The answer is `personal_data` when its
-   tax id or legal name holds a value and `business_confidential` when
-   neither does, both within
+   then answers kind, tax id, legal name, fiscal address, postal code, city,
+   province and country (OR-01), a value never recorded marked absent — the
+   last five of a Customer the first release recorded among them (OR-06); an
+   unknown Customer refused (3), an erased or restricted one
+   refused (6) (R0-65, R0-83). The answer is `personal_data` when any of
+   its values but the kind is recorded and `business_confidential` when
+   none is, both within
    `capability:service_access.highest_class_of_service` for PresuPro.
 
 ### Outcomes
