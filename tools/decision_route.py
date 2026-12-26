@@ -18,13 +18,17 @@ def latest(paths):
     return max(numbered)[1] if numbered else None
 
 
-def inputs(case):
+def inputs(case, *, originals=None):
     items = {}
 
     def add(key, question, context=""):
         statement = ownership.without_hints(question, keep=True)
         if not statement or key in items:
             raise ValueError(f"missing or duplicate decision: {key}")
+        if originals is not None:
+            originals[key] = {"title": question}
+            if context:
+                originals[key]["owner_reason"] = context
         items[key] = {"statement": statement, "surrounding_text": ownership.without_hints(context)[:700]}
 
     for q in design_index.list_items(case, state=2, kind="open_question"):
@@ -42,6 +46,24 @@ def inputs(case):
         for n, topic in enumerate(summary.get("topics", []), 1):
             add(f"{folder.name}:{n}", topic["topic"])
     return items
+
+
+def owner_questions(case, routes):
+    """Keep the original scope visible even if review narrowed the question."""
+    indexed = {q["key"]: q for q in design_index.list_items(case, state=2, kind="open_question")}
+    originals = {}
+    inputs(case, originals=originals)
+    if originals.keys() != routes.keys():
+        raise ValueError("decision inputs changed; check routing again")
+    result = []
+    for key, route in routes.items():
+        if route["destination"] != "current":
+            continue
+        row = dict(indexed[key]) if key in indexed else {"key": key, **originals[key]}
+        if "review" in route:
+            row["remaining"] = route["review"]["remaining"]
+        result.append(row)
+    return result
 
 
 def prepare(case):
@@ -84,7 +106,12 @@ def review_packet(case):
     operation, routes = classified(case)
     if operation != "decision.review":
         raise ValueError("no disputed decisions with valid classification")
-    prompt, _, batch, _ = prepare(case)
+    prompt, keys, batch, _ = prepare(case)
+    originals = {}
+    inputs(case, originals=originals)
+    for item in batch:
+        original = originals[keys[item["statement_id"]]]
+        item.update(statement=original["title"], surrounding_text=original.get("owner_reason", ""))
     return decision_review.packet(case, prompt, batch, routes)
 
 
@@ -107,17 +134,19 @@ def run(case, provider):
     if not batch:
         raise ValueError("no State 2 questions to route")
     answers, usage = [], []
-    for start in range(0, len(batch), 70):
-        group = batch[start:start + 70]
-        raw, info = provider.complete(prompt, ownership.batch_text(group))
-        usage.append(info)
-        answers.extend(ownership.parse(raw, [i["statement_id"] for i in group], detailed=True).values())
-    if prepare(case)[3] != digest:
-        raise ValueError("decision inputs changed during classification")
-    with NamedTemporaryFile("w", dir=case, delete=False, encoding="utf-8") as tmp:
-        json.dump(dict(provider=provider.name, digest=digest, usage=usage, keys=keys, answers=answers),
-                  tmp, ensure_ascii=False, indent=2)
-    Path(tmp.name).replace(case / REPORT)
+    with decision_review.preserve_failure("route", digest) as responses:
+        for start in range(0, len(batch), 70):
+            group = batch[start:start + 70]
+            raw, info = provider.complete(prompt, ownership.batch_text(group))
+            responses.append({"raw": raw, "usage": info})
+            usage.append(info)
+            answers.extend(ownership.parse(raw, [i["statement_id"] for i in group], detailed=True).values())
+        if prepare(case)[3] != digest:
+            raise ValueError("decision inputs changed during classification")
+        with NamedTemporaryFile("w", dir=case, delete=False, encoding="utf-8") as tmp:
+            json.dump(dict(provider=provider.name, digest=digest, usage=usage, keys=keys, answers=answers),
+                      tmp, ensure_ascii=False, indent=2)
+        Path(tmp.name).replace(case / REPORT)
     return status(case)
 
 
@@ -137,8 +166,7 @@ if __name__ == "__main__":
             operation, routes = status(args.case)
             if operation != "ready":
                 raise ValueError(operation)
-            result = [q for q in design_index.list_items(args.case, state=2, kind="open_question")
-                      if routes[q["key"]]["destination"] == "current"]
+            result = owner_questions(args.case, routes)
         elif args.status:
             result = status(args.case)
         else:

@@ -177,7 +177,19 @@ topics. A changed input invalidates the report. Do not edit the report.
 Only current questions go to the owner. Carry later decisions to their
 destination. At `decision.review`, inspect `python tools/decision_route.py CASE --review --preview`.
 With authorization run `python tools/decision_route.py CASE --review`. This calls Haiku
-once in a fresh session with the disputed inputs, boundaries and State 0–2 texts.
+once in a fresh session with disputed inputs, boundaries, State 0–2 texts and
+the files declared in research_sources.json, including their authority and notes.
+A change to source contents or authority invalidates review. An answered verdict
+supported only by draft, reference or marked material returns to current.
+Check that the literal owner quotation actually settles every part of the question.
+If validation fails, the CLI prints the private temporary diagnostic path. It holds
+raw responses and usage. Keep it out of Git and remove it after inspection.
+
+Routing ready means classification is complete. Any current question from the
+index, research or review still blocks progression. Use
+`python tools/decision_route.py CASE --owner` to see the same questions as
+`owner.answer`. Read the original alongside any narrower remaining question.
+Record owner decisions at their source and refresh affected inputs before continuing.
 Keep `decision-review-state2.json` with the case. Quotations are checked for literal
 presence, not semantic correctness. At `decision.hold` stop. Independently compare the disputed
 statement with the relevant layer and accepted facts. A reference to an
