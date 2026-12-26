@@ -20,7 +20,8 @@ Rooms, and the ArtifactPointer. Every one follows
 ### Inputs
 
 The transaction; the request id; name, kind, contact data — phone, e-mail,
-language — and fiscal data — tax id, legal name; the action's instant.
+language — and fiscal data — tax id, legal name, fiscal address, postal
+code, city, province, country (OR-01); the action's instant.
 
 ### Outputs
 
@@ -189,9 +190,11 @@ The transaction; the `customer_ref`.
 ### Outputs
 
 `customer_ref`, name, kind, phone, e-mail, language, tax id, legal name,
+fiscal address, postal code, city, province, country (OR-01),
 revision, created and last-changed instants, the restricted mark with its
 instant, the date the relationship was ended; for an erased Customer its
-erased form (Conventions).
+erased form (Conventions). A Customer the first release recorded is answered
+with the five fields of OR-01 empty until the owner fills them (OR-06).
 
 ### Observable effect
 
@@ -263,8 +266,9 @@ The transaction; the `customer_ref`.
 
 ### Outputs
 
-Kind, tax id and legal name, each recorded or marked absent; never contact
-data, the ordinary name included.
+Kind, tax id, legal name, fiscal address, postal code, city, province and
+country (OR-01), each recorded or marked absent; never contact data, the
+ordinary name included.
 
 ### Observable effect
 
@@ -273,7 +277,8 @@ None.
 ### Enforces
 
 (3) an unknown Customer refused; (6) an erased or restricted one refused
-(R0-65); a value never recorded is absent, not a refusal (R0-83).
+(R0-65); a value never recorded is absent, not a refusal (R0-83), the five
+fields of OR-01 of a Customer the first release recorded among them (OR-06).
 
 ### Errors
 
