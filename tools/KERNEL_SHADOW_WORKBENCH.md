@@ -12,6 +12,7 @@ python tools/design_kernel_shadow.py <project> --graph notes   # State 7 readine
 python tools/design_kernel_shadow.py <project> --graph state0  # the product frame
 python tools/design_kernel_shadow.py <project> --graph state1  # research and rounds of State 1 (state2 likewise)
 python tools/design_kernel_shadow.py <project> --graph repair  # States 0 to 2 as one route
+python tools/design_kernel_shadow.py <project> --graph design  # States 0 to 5 as one route
 python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
 ```
 
@@ -73,6 +74,13 @@ open step from the graph itself (`graphs.delegated_step`).
 repair that begins in an earlier state. It adds no step. A later state is
 named only once every state before it is closed. The scenario over it is
 [REPAIR_SCENARIO.md](../skills/spec-authoring/REPAIR_SCENARIO.md).
+
+`design` carries `repair` on through the modules, the flows and the public
+operations: `stateN_form`, then `stateN_round`, for States 3, 4 and 5. The form
+is `tools/state_gate.py`: the lint, the State 2 trace or the explicit plan, and
+the checks that close at the state's transition. A form that does not hold
+answers `author_state`. State 6 and the closures after it have no step here;
+`authoring.py next` names them, and `notes` takes State 7.
 
 `authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
 notes gate skips its data lint while the sources do not project. The graph names

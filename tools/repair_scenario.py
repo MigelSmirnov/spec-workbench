@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Lead a repair of States 0 to 2 from step to step and stop where a person decides.
+"""Lead a repair of States 0 to 2, or a change through States 0 to 5, and stop where a person decides.
 
     python tools/repair_scenario.py status examples/<case>
     python tools/repair_scenario.py run examples/<case> --session DIR [--decision OR-96] [--consent round:0]
     python tools/repair_scenario.py accept examples/<case> --session DIR
 
-The `repair` graph (kernel_workbench/graphs.py) names the first open step;
+The `repair` graph (kernel_workbench/graphs.py), or with ``--through 5`` the
+`design` graph that goes on through States 3 to 5, names the first open step;
 this host performs it when it is an isolated revision or a question round the
 owner agreed to, and otherwise stops and says who acts and with which command.
 One `--consent` pays for one round. A revision is never submitted unread: `run`
@@ -30,10 +31,11 @@ import state2_delegation
 from kernel_workbench import graphs
 
 SCHEMA = "spec_workbench_repair_scenario.v1"
-CONSENT = re.compile(r"round:[012]")
+CONSENT = re.compile(r"round:[0-5]")
+GRAPHS = {2: "repair", 5: "design"}  # by the last state the scenario leads through
 WORKER_MODEL = "claude-opus-5-6"
 STOPS = {
-    "read_revision": "orchestrator", "commit": "orchestrator", "dispose": "orchestrator", "repair_tool_run": "orchestrator",
+    "read_revision": "orchestrator", "unchanged": "orchestrator", "commit": "orchestrator", "dispose": "orchestrator", "repair_tool_run": "orchestrator",
     "write_state": "orchestrator", "repair_research_sources": "orchestrator", "consent": "owner", "owner.answer": "owner",
     "decision.hold": "owner", "decision.route": "owner", "decision.review": "owner", "research.run": "owner",
 }
@@ -47,9 +49,9 @@ def _state(step: str) -> int:
     return int(step[len("state")])
 
 
-def next_action(case: Path) -> dict[str, Any]:
+def next_action(case: Path, through: int = 2) -> dict[str, Any]:
     """The first open step of the graph and what this scenario does about it."""
-    decision = graphs.first_open(case, graphs.REPAIR_ORDER)
+    decision = graphs.first_open(case, graphs.GRAPHS[GRAPHS[through]].nodes)
     step, action = decision["step"], decision["action"]
     if not step:
         return {"step": "", "action": "none", "state": None}
@@ -65,7 +67,7 @@ def next_action(case: Path) -> dict[str, Any]:
             does = "dispose"
         else:
             does = "questions.ask"
-    elif action == "author_product_frame":
+    elif action in ("author_product_frame", "author_state"):
         does = "write_state"
     elif action in ("delegate.author", "delegate.verify"):
         does = "write_state"
@@ -109,7 +111,7 @@ def _revise(case: Path, session: Session, here: dict[str, Any], decisions: list[
         return _stop("commit", here, "Commit what the case holds, so that the revision has a base.")
     state = here["state"]
     whole = state == 2 and state2_delegation.required(case)
-    ticket = state01_revision.issue(case, decisions, topics=topics, state=2 if state == 2 else 0) if not whole else state2_delegation.issue(case, repair=True)
+    ticket = state01_revision.issue(case, decisions, topics=topics, state=state if state >= 2 else 0) if not whole else state2_delegation.issue(case, repair=True)
     identity = str(uuid.uuid4())
     # a run that failed leaves its folder behind; it is kept, never written over
     taken = [int(p.name[9:]) for p in session.directory.glob("revision-*") if p.name[9:].isdigit()]
@@ -119,8 +121,14 @@ def _revise(case: Path, session: Session, here: dict[str, Any], decisions: list[
     text, usage = worker.complete("Carry out the task given in the user's message.",
                                   json.dumps(ticket, ensure_ascii=False))
     (folder / "answer").write_text(text, encoding="utf-8")  # kept as returned, before anything reads it
-    if not whole:
-        shown = state01_revision.preview(ticket, json.loads(text))
+    answered = None if whole else json.loads(text)
+    if state > 2 and isinstance(answered, dict) and not answered.get("edits"):
+        # a later state may already agree with a decision taken below it; that is read too, not taken as done
+        session.log(did="unchanged", step=here["step"], worker=f"{worker.name}/{identity}", usage=usage)
+        return _stop("unchanged", here, "The worker found nothing to change. Read its report; when it holds, go on "
+                     "without --decision, else run again.", report=str(answered.get("report")))
+    if answered is not None:
+        shown = state01_revision.preview(ticket, answered)
     else:
         shown = "".join(difflib.unified_diff(ticket["draft"].splitlines(True), text.splitlines(True),
                                              "current", "revision", n=0))
@@ -163,22 +171,27 @@ def reject(session: Session, why: str) -> dict[str, Any]:
 
 
 def run(case: Path, session: Session, *, decisions: list[str], consents: list[str], worker: Any, asker: Any,
-        engine: str = "auto", factory_root: Path | None = None, revise: bool = False, at: int = 0) -> dict[str, Any]:
+        engine: str = "auto", factory_root: Path | None = None, revise: bool = False, at: int = 0,
+        through: int = 2) -> dict[str, Any]:
     if any(not CONSENT.fullmatch(item) for item in consents):
-        raise ScenarioError("a consent reads round:0, round:1 or round:2 and pays for one round of that state")
+        raise ScenarioError("a consent reads round:N, N from 0 to 5, and pays for one round of State N")
     session.data["consents"] += consents
     session.save()
-    here = next_action(case)
+    here = next_action(case, through)
     action, state = here["action"], here["state"]
     if session.data["pending"]:
         return _pending_stop(session, here)
     if action == "none" and not decisions:
-        return {"stopped": "done", "who": "owner", "next": "States 0 to 2 are closed; show the owner what changed."}
+        return {"stopped": "done", "who": "owner", "next": f"States 0 to {through} are closed; show the owner what changed."}
     if decisions:
         # a decision enters at the earliest state, then at the rules it changes; a delegated State 2 takes it
         # from its own inputs
         if at == 2 and state2_delegation.required(case):
             raise ScenarioError("a delegated State 2 takes the decisions from its own inputs")
+        if at > through:
+            raise ScenarioError(f"State {at} is led with --through 5")
+        if at > 2 and here["step"] and state < at:
+            raise ScenarioError(f"State {state} is open at {here['step']}; close it before State {at} takes the decision in")
         begun: dict[str, Any] = {**here, "step": here["step"] or "state0_frame", "state": at}
         return _revise(case, session, begun, decisions, worker, topics=revise)
     if action == "delegate.repair" or (action == "dispose" and revise):
@@ -196,7 +209,7 @@ def run(case: Path, session: Session, *, decisions: list[str], consents: list[st
     if paid not in session.data["consents"]:
         return _stop("consent", here, f"Ask the owner for one paid question round of State {state}, then run with "
                                       f"--consent {paid}.")
-    bound = authoring_advance._confirmed(case, here["graph_action"], engine, factory_root, graph="repair")
+    bound = authoring_advance._confirmed(case, here["graph_action"], engine, factory_root, graph=GRAPHS[through])
     # spent before the call: a round that fails half way was paid for too
     session.data["consents"].remove(paid)
     session.log(did="consent_spent", consent=paid, confirmed=bound)
@@ -204,7 +217,7 @@ def run(case: Path, session: Session, *, decisions: list[str], consents: list[st
 
     done = service.ask_round(case, state, asker, factory_root=factory_root)
     session.log(did="round", state=state, round=done["round"], closed=done["closed"])
-    after = next_action(case)
+    after = next_action(case, through)
     return _stop("commit", after, f"Commit {done['round']} of State {state} as written, then run again.",
                  round=done["round"], closed=done["closed"], owner_questions=done.get("owner_questions"))
 
@@ -215,14 +228,17 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("status", "run", "accept", "reject"):
         command = commands.add_parser(name)
         command.add_argument("case", type=Path)
+        if name in ("status", "run"):
+            command.add_argument("--through", type=int, choices=sorted(GRAPHS), default=2,
+                                 help="the last state led through: 2, or 5 for the modules, flows and operations too")
         if name != "status":
             command.add_argument("--session", type=Path, required=True)
         if name == "reject":
             command.add_argument("--why", required=True)
         if name == "run":
             command.add_argument("--decision", action="append", default=[], help="an owner decision a state must take in")
-            command.add_argument("--state", type=int, choices=(0, 2), default=0,
-                                 help="where --decision enters: States 0-1, or the rules of State 2")
+            command.add_argument("--state", type=int, choices=(0, 2, 3, 4, 5), default=0,
+                                 help="where --decision enters: States 0-1, the rules of State 2, or State 3, 4 or 5")
             command.add_argument("--consent", action="append", default=[], help="round:N, one paid round the owner agreed to")
             command.add_argument("--revise", action="store_true",
                                  help="give the topics that wait for a disposition to a revision")
@@ -233,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
-            result = next_action(args.case)
+            result = next_action(args.case, args.through)
         else:
             session = Session(args.session, args.case)
             if args.command == "accept":
@@ -246,7 +262,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = run(args.case, session, decisions=args.decision, consents=args.consent,
                              worker=ClaudeCliProvider(args.worker_model),
                              asker=authoring_advance.model_provider(args.provider), engine=args.engine,
-                             factory_root=args.factory_root, revise=args.revise, at=args.state)
+                             factory_root=args.factory_root, revise=args.revise, at=args.state,
+                             through=args.through)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=False, indent=2))

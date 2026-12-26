@@ -7,6 +7,24 @@ later ones that read it, so the states are closed in order: 0, then 1, then 2.
 The `repair` graph of the Execution Kernel names the first open step.
 `tools/repair_scenario.py` performs that step, or stops and says who acts.
 
+## Through States 3 to 5
+
+With `--through 5` the same scenario goes on through the modules, the flows and
+the public operations, by the `design` graph. States 0 to 2 stay its first
+steps, so a rule that opens again is closed before any module is touched.
+
+```bash
+python tools/repair_scenario.py status "$CASE" --through 5
+python tools/repair_scenario.py run "$CASE" --session "$DIR" --through 5 --state 3 --decision OR-96
+python tools/repair_scenario.py run "$CASE" --session "$DIR" --through 5 --consent round:3
+```
+
+Take one state at a time: give it the decision, read, accept, commit, ask its
+round, commit; then the next. A decision enters State N only once every state
+before it is closed. The worker gets the documents of the state, its trace or
+plan files, and the two states below; a text further down that it needs is
+named in its report. A worker that finds nothing to change stops at `unchanged`.
+
 ## Roles
 
 - **Orchestrator**: runs the commands, reads every preview against the owner's
@@ -42,6 +60,7 @@ returned, the consents and the log. It holds product text; do not commit it.
 | `stopped` | Who | What to do |
 |---|---|---|
 | `read_revision` | orchestrator | Read the preview; `accept` or `reject`. |
+| `unchanged` | orchestrator | Read the report; when it holds, run again without `--decision`. |
 | `commit` | orchestrator | Commit; a revision and a round read only committed text. |
 | `dispose` | orchestrator | `design_questions.py dispose` each topic. For topics the text must answer: `run --revise`, commit, then `--fixed COMMIT`. |
 | `write_state`, `repair_tool_run`, `repair_research_sources` | orchestrator | Follow `authoring.py local PROJECT next`. |
@@ -56,11 +75,12 @@ returned, the consents and the log. It holds product text; do not commit it.
 - A contradiction is revised while its quoted passages stand. Once one is gone, only a round can close it.
 - A round is asked for one state at a time, after the states before it are closed.
 - A consent is spent when the round starts, also when the round fails.
-- A worker returns exact replacements for States 0 and 1 and for the State 2 documents of a case without `state2_delegated` (`state01_revision.py`), and the whole document for a delegated State 2 (`state2_delegation.py`). A revision whose gates fail leaves the files as they were.
+- A worker returns exact replacements for States 0 and 1, for the State 2 documents of a case without `state2_delegated`, and for States 3 to 5 with their trace and plan files (`state01_revision.py`), and the whole document for a delegated State 2 (`state2_delegation.py`). A revision whose gates fail leaves the files as they were.
 - What the worker reports as left open goes to the owner; it is never filled in.
 
 ## Limits
 
+- The scenario ends at State 5. State 6, the closures and the notes follow `authoring.py local PROJECT next`.
 - The question steps of State 2 (`decision.*`, `owner.answer`) need a case with `state2_delegated` in `PROJECT_INDEX.json`.
 - The kernel confirms the step before a paid round when its checkout is at hand; it performs nothing and stores no session. The kernel bounds one call by 60 s, a revision lasts minutes.
 - Receipts record what a worker was given and returned. They do not prove that it was isolated.

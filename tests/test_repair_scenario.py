@@ -189,6 +189,83 @@ class Rules(Case):
         self.assertIn("It says something else here.", self.rules.read_text())
 
 
+class Later(Case):
+    """States 3 to 5, on the examples of the written form."""
+
+    def setUp(self):
+        super().setUp()
+        for state, name in ((2, "02_rules.md"), (3, "30_modules.md"), (4, "40_flows.md"), (5, "50_public_apis.md")):
+            (self.case / name).write_text((state_forms.EXAMPLES / f"state{state}.md").read_text())
+        (self.case / "30_trace.json").write_text(json.dumps({"schema_version": "x", "decisions": {}}))
+        self.commit()
+        self.ready = patch.object(revision.state_gate, "check", return_value={"ready": True, "findings": []}).start()
+
+    def edits(self, document, old, new):
+        return {"edits": [{"document": document, "old": old, "new": new}], "cards": None, "report": "r"}
+
+    def test_a_ticket_holds_the_state_with_its_plans_and_the_two_states_below(self):
+        ticket = revision.issue(self.case, ["OR-1"], state=3)
+        self.assertEqual((ticket["operation"], set(ticket["documents"]), set(ticket["context"])),
+                         ("state3.revise", {"30_modules.md", "30_trace.json"}, {"01_models.md", "02_rules.md"}))
+        self.assertIn("State 3 documents", ticket["instruction"])
+        self.assertEqual(set(revision.issue(self.case, ["OR-1"], state=5)["context"]), {"30_modules.md", "40_flows.md"})
+
+    def test_the_trace_is_revised_with_the_modules_and_a_failed_gate_restores_both(self):
+        trace = self.case / "30_trace.json"
+        before = trace.read_text()
+        change = self.edits("30_trace.json", '"schema_version": "x"', '"schema_version": "y"')
+        self.ready.return_value = {"ready": False, "findings": [{"message": "no owner"}]}
+        with self.assertRaisesRegex(ValueError, "State 3: no owner"):
+            revision.submit(self.case, revision.issue(self.case, ["OR-1"], state=3), change, "w1")
+        self.assertEqual(trace.read_text(), before)
+        self.assertFalse((self.case / "state3_revisions.json").exists())
+        self.ready.return_value = {"ready": True, "findings": []}
+        revision.submit(self.case, revision.issue(self.case, ["OR-1"], state=3), change, "w1")
+        self.assertIn('"y"', trace.read_text())
+        self.assertTrue((self.case / "state3_revisions.json").exists())
+
+    def open_at(self, step):
+        patch.object(scenario, "next_action", return_value={
+            "step": step, "action": "questions.ask", "state": int(step[5]) if step else None,
+            "graph_action": "questions.ask", "codes": {}}).start()
+
+    def test_a_decision_waits_until_the_states_below_are_closed(self):
+        session = scenario.Session(self.root / "session", self.case)
+        worker = Worker(json.dumps({"edits": [], "cards": [], "report": "it agrees"}))
+        give = {"decisions": ["OR-1"], "consents": [], "worker": worker, "asker": None}
+        self.open_at("state2_round")
+        with self.assertRaisesRegex(scenario.ScenarioError, "State 2 is open"):
+            scenario.run(self.case, session, at=3, through=5, **give)
+        with self.assertRaisesRegex(scenario.ScenarioError, "--through 5"):
+            scenario.run(self.case, session, at=3, **give)
+        self.assertEqual(worker.asked, [])
+        self.open_at("state3_round")
+        stop = scenario.run(self.case, session, at=3, through=5, **give)
+        self.assertEqual((stop["stopped"], stop["report"]), ("unchanged", "it agrees"))
+        self.assertIsNone(session.data["pending"])
+
+    def test_a_round_of_a_later_state_is_confirmed_by_the_design_graph(self):
+        session = scenario.Session(self.root / "session", self.case)
+        self.open_at("state4_round")
+        with patch.object(scenario.authoring_advance, "_confirmed", return_value={"engine": "kernel"}) as confirmed, \
+                patch("questions_workbench.service.ask_round", return_value={"round": "round-01", "closed": True}) as ask:
+            stop = scenario.run(self.case, session, decisions=[], consents=["round:4"], worker=None, asker=None, through=5)
+        self.assertEqual(stop["stopped"], "commit")
+        self.assertEqual((confirmed.call_args.kwargs["graph"], ask.call_args.args[1]), ("design", 4))
+
+    def test_the_gate_reads_the_form_the_trace_and_the_plan(self):
+        patch.stopall()
+        gate = revision.state_gate
+        self.assertEqual([f["code"] for f in gate.check(self.case, 3)["findings"]], ["STATE-UNREADABLE"])
+        (self.case / "30_trace.json").unlink()
+        self.assertEqual([f["code"] for f in gate.check(self.case, 3)["findings"]], ["STATE-TRACE"])
+        (self.case / "40_flow_plan.json").write_text("{")
+        self.assertEqual([f["code"] for f in gate.check(self.case, 4)["findings"]], ["STATE-UNREADABLE"])
+        (self.case / "50_public_apis.md").unlink()
+        self.assertEqual([(f["code"], f["severity"]) for f in gate.check(self.case, 5)["findings"]],
+                         [("STATE-MISSING", "info")])
+
+
 class Scenario(Case):
     def setUp(self):
         super().setUp()
@@ -283,6 +360,18 @@ class Order(Case):
             results[name] = {**ready, "ready": False}
             decision = graphs.GRAPHS["repair"].decide(results, snapshot="s", tools="t")
             self.assertEqual((decision["step"], decision["action"]), (name, "questions.ask"))
+
+    def test_the_design_route_begins_with_the_repair_route(self):
+        order = graphs.DESIGN_ORDER
+        self.assertEqual(order[:len(graphs.REPAIR_ORDER)], graphs.REPAIR_ORDER)
+        self.assertEqual(sorted(order, key=lambda step: step[:6]), list(order))
+        ready = {"ready": True, "outcome": "reported", "errors": 0, "codes": {}}
+        results = {name: dict(ready) for name in order}
+        for name, action in (("state5_round", "questions.ask"), ("state3_form", "author_state"),
+                             ("state2_round", "questions.ask")):
+            results[name] = {**ready, "ready": False}
+            decision = graphs.GRAPHS["design"].decide(results, snapshot="s", tools="t")
+            self.assertEqual((decision["step"], decision["action"]), (name, action))
 
     def test_a_contradiction_is_revised_while_it_stands_and_asked_once_it_is_gone(self):
         found = {"step": "state0_round", "action": "dispose_topics", "codes": {}}
