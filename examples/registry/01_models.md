@@ -1510,8 +1510,8 @@ None.
 
 A row of the owner action table: how one owner action is addressed in the
 owner interface (owner, 2026-11-24): its method — `GET` for a read, `POST`
-for every other action — and path, whether it is a change, whose form
-carries the CSRF value (State 2 A13 rule 2), whether it touches an
+for every other action — and path, whether it is a change, which must be
+sent with the session's CSRF value in its form (State 2 A13 rule 2), whether it touches an
 uploaded file (A16 rule 2), and whether it is the sign-out, which is so in
 the row of the sign-out action and in no other (OR-07). One row per owner
 action.
@@ -1592,7 +1592,8 @@ shows — as the owner interface names it on the page and reads it back
 (owner, 2026-11-25): its name, whether it belongs to the owner's request
 itself or to the values the request carries, and how its text, when not
 empty, is read: as text, as a whole number, as yes or no, or as one of a
-closed list; an empty text is a field not given (OR-09). One row
+closed list; an empty text is a field not given, and a text of spaces only
+is not empty (OR-09). One row
 per field: no two rows share a name, so a name selects one row. Which
 fields an action's form holds, and whether the owner or the page gives
 each, is M35's (owner, 2026-11-29).

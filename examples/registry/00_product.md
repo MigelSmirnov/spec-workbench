@@ -1662,8 +1662,8 @@ correction. The requirement is unchanged: declining clears the pending request
 form sends `access_answer.make_active` with the value `false`, a field
 `DeclineAnswer` does not have. That field of the decline form becomes empty, as
 `access_answer.project_id` beside it already is; an empty value is read as not
-given. The form that grants a project, the models, the tables, the operations
-and the notes do not change.
+given. The models, the tables, the operations and the notes do not change; the
+form that grants a project changes only as OR-09 says.
 
 Three other places where the pages depart from what is required were found
 with this one. OR-09 answers each:
@@ -1703,15 +1703,22 @@ The pages:
   file or one of them, and no other choice is promised. The same holds after
   the store is restored from a backup made before the import, when the import
   is open again (R0-89). The import operation does not change: it accepts the
-  projects its request names.
+  projects its request names;
+- in the form that grants a project on the page `session_access`, the project's
+  id becomes a required field, so the browser does not send the form with it
+  empty. Until this correction a form sent so is not read, and the owner sees
+  the refusal that the form is out of date, which does not name the real cause.
 
 The texts of States 3, 5 and 6 are corrected where they depart from the rest of
 the specification: which module calls which and why, the constants a module
 knows, the sign-out mark of OR-07, and the explanation of what the data
-provider holds and of what this release contains. Two of these corrections
+provider holds and of what this release contains. Three of these corrections
 state what the owner meets on the pages: an empty text of a form field is read
-as a field not given, and times are shown in the time zone `Europe/Madrid`, to
-the minute, as they are now. The exact wording of each correction belongs to
+as a field not given, while a text of spaces only is not an empty text; when
+the owner's session ends while a request is being carried out, the page is
+shown whole, and a change sent from its forms is refused (State 2 A13); and
+times are shown in the time zone `Europe/Madrid`, to the minute, as they are
+now. The exact wording of each correction belongs to
 the state that holds the text.
 
 ## Explicit exclusions
