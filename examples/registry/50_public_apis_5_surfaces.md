@@ -334,8 +334,9 @@ the request carries no CSRF value, and it touches the uploaded file the
 session keeps.
 The action is the row of the imported `OWNER_ACTIONS` constant whose method
 and path are the request's, and that row says whether the request is a
-change and whether it touches an uploaded file — the confirmation step
-touching one only when the action it confirms is the import; the target is
+change, whether it touches an uploaded file — the confirmation step
+touching one only when the action it confirms is the import — and whether it
+is the sign-out (OR-07); the target is
 the query parameter the imported `OWNER_TARGET_PARAMETER` constant names;
 the CSRF value is the form field the imported `OWNER_CSRF_FIELD` constant
 names; it passes the other ordinary form fields to `owner_form_values` to
