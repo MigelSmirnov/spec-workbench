@@ -135,6 +135,7 @@ BODY = """{% if answer is ProjectListAnswer %}{% include project_list %}\
 {% else %}<main><p class="muted">Нет страницы для этого ответа.</p></main>{% endif %}"""
 
 PROJECT_LIST = """<main><h1>Проекты</h1>
+<p>{% if request.values.list_choice == ProjectListChoice.with_archived %}<a href="/?list_choice=">Только активные</a>{% else %}<a href="/?list_choice=with_archived">Вместе с архивными</a>{% endif %}</p>
 <section class="card scroll" aria-label="Список проектов"><table><thead><tr><th>Название</th><th>Короткое имя</th>\
 <th>Клиент</th><th>Статус</th><th>Изменён</th></tr></thead><tbody>
 {% for p in answer.items %}<tr><td><a href="/read_project?target={{ p.project_id | url }}"><strong>{{ p.display_name }}</strong></a></td>\
@@ -276,6 +277,11 @@ CUSTOMER_FIELDS = """<fieldset><legend>Контакт</legend>
 <fieldset><legend>Для счетов</legend>
 <div class="field"><label for="c-tax">NIF / CIF</label><input id="c-tax" type="text" name="customer.tax_id" value="{{ CUST.tax_id }}"></div>
 <div class="field"><label for="c-legal">Юридическое название</label><input id="c-legal" type="text" name="customer.legal_name" value="{{ CUST.legal_name }}"></div>
+<div class="field wide"><label for="c-fiscal-address">Фискальный адрес</label><input id="c-fiscal-address" type="text" name="customer.fiscal_address" value="{{ CUST.fiscal_address }}"></div>
+<div class="field"><label for="c-fiscal-postal-code">Почтовый индекс</label><input id="c-fiscal-postal-code" type="text" name="customer.fiscal_postal_code" value="{{ CUST.fiscal_postal_code }}"></div>
+<div class="field"><label for="c-fiscal-city">Город</label><input id="c-fiscal-city" type="text" name="customer.fiscal_city" value="{{ CUST.fiscal_city }}"></div>
+<div class="field"><label for="c-fiscal-province">Провинция</label><input id="c-fiscal-province" type="text" name="customer.fiscal_province" value="{{ CUST.fiscal_province }}"></div>
+<div class="field"><label for="c-fiscal-country">Страна</label><input id="c-fiscal-country" type="text" name="customer.fiscal_country" value="{{ CUST.fiscal_country }}"></div>
 </fieldset>"""
 
 CUSTOMER = """<main>{% if answer.changed %}<p class="ok" role="status">Изменения сохранены.</p>{% endif %}
@@ -333,7 +339,7 @@ SESSION_ACCESS = """<main>{% if answer.changed %}<p class="ok" role="status">Г�
 <button type="submit" class="primary">Выдать проект</button></form>
 <form method="post" action="/answer_access_request?target={{ a.session_id | url }}">""" + CSRF + """\
 <input type="hidden" name="stated_version" value="{{ a.access_version }}"><input type="hidden" name="access_answer.answer_kind" value="decline">\
-<input type="hidden" name="access_answer.project_id" value=""><input type="hidden" name="access_answer.make_active" value="false">\
+<input type="hidden" name="access_answer.project_id" value=""><input type="hidden" name="access_answer.make_active" value="">\
 <button type="submit" class="plain">Отклонить</button></form></div></section>{% endif %}
 <section class="card"><h2>Выданные проекты</h2><ul class="plain">{% for g in a.granted_project_ids %}<li><span>{{ g }}{% if g == a.active_project_id %} <span class="badge">активный</span>{% endif %}</span><span class="row">
 <form method="post" action="/set_active_project?target={{ a.session_id | url }}">""" + CSRF + """\
@@ -390,6 +396,13 @@ IMPORT_UPLOAD = """<main><h1>Импорт с VPS</h1><p class="meta">Файл {{
 <input type="hidden" name="import_choices.picks.0.display_name" value=""><input type="hidden" name="import_choices.picks.0.alias" value="">\
 <button type="submit" class="secondary">Только этот</button></form></li>{% endfor %}</ul></section></main>"""
 
+MAPPED_RECORDS = """
+<div class="wide"><p class="meta">Помещения</p><ul class="plain">{% for r in p.rooms %}<li><span>{{ r.name }} · {{ r.room_id }}</span><span class="meta">добавлено {{ r.added_at | datetime }}</span></li>{% else %}<li class="muted">Нет.</li>{% endfor %}</ul></div>
+<div class="wide"><p class="meta">Ссылки на материалы</p><ul class="plain">{% for x in p.pointers %}<li><span>{{ x.artifact_type }} v{{ x.version }} · {{ x.pointer_id }} · {{ x.status | label:pointer_status }} · {{ x.owner_service | label:service_name }}{% if x.uri %} · {{ x.uri }}{% endif %}{% if x.payload_ref %} · {{ x.payload_ref }}{% endif %}{% if x.content_digest %} · {{ x.content_digest }}{% endif %}</span><span class="meta">опубликована {{ x.published_at | datetime }}{% if x.superseded_at %} · заменена {{ x.superseded_at | datetime }}{% endif %}</span></li>{% else %}<li class="muted">Нет.</li>{% endfor %}</ul></div>"""
+
+MAPPED_LINKS = """
+<p class="meta wide">Свяжет проекты: {% for g in c.project_ids %}{{ g }} {% else %}—{% endfor %}</p>"""
+
 IMPORT_MAPPING = """<main><h1>Сопоставление импорта</h1><p class="meta">Файл {{ answer.file_digest }}</p>
 
 {% if not m.clean %}<section class="alert"><strong>В сопоставлении есть ошибки</strong><ul>\
@@ -399,7 +412,8 @@ IMPORT_MAPPING = """<main><h1>Сопоставление импорта</h1><p c
 {% for x in m.form_failures %}<li>{{ x.subject }}, {{ x.field | label:mapping_field }}: {{ x.kind | label:refusal_kind }}</li>{% endfor %}</ul></section>{% endif %}
 <section class="card"><h2>Проекты и клиенты</h2>
 <form method="post" action="/show_import_mapping" class="stack">""" \
-    + PICKS_FIELDS.replace("PICKS", "m.projects") + CUSTOMERS_FIELDS.replace("CUSTOMERS", "m.customers") + """\
+    + PICKS_FIELDS.replace("PICKS", "m.projects").replace("</fieldset>", MAPPED_RECORDS + "</fieldset>") \
+    + CUSTOMERS_FIELDS.replace("CUSTOMERS", "m.customers").replace("</fieldset>", MAPPED_LINKS + "</fieldset>") + """\
 <div><button type="submit" class="secondary">Обновить сопоставление</button></div></form></section>
 {% if m.clean %}<section class="card"><h2>Принять импорт</h2>
 <form method="post" action="/show_confirmation" class="stack">""" + CSRF + """\

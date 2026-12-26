@@ -4,6 +4,11 @@
 `backend_ir`: the templates are written here as Python strings, with the
 option and alias helpers they use, and written into the closure as JSON.
 
+A change made in the closure first, as State 6's revisions are, is carried
+here too: `templates.BACKEND_IR == closure["backend_ir"]` must hold, or the
+next build from here would undo it (2026-12-26: it lacked the five fiscal
+fields).
+
 `stand.py` emits `owner_pages` (and `data_provider`) from the case's
 specification with a Code Factory checkout that has `python_html_pages_v1`
 and `{% for position, name in … %}` (code-factory #290), beside the app of
