@@ -200,8 +200,9 @@ erasure its choice, for the import the upload's number and the file's
 digest with the picks, names, aliases and Customer values, for an erasure
 of old entries the date. The inputs are bound as the owner request's form
 reading gives them, before any value is judged (A02 is the action's, at its
-own stage): the same reading at the step and at the submission, a field
-given empty and a field not given being two inputs.
+own stage): the same reading at the step and at the submission. It reads a
+field given empty as a field not given, so the two are one and the same
+input (OR-09).
 
 ### Outputs
 
@@ -283,8 +284,9 @@ Runtime state only.
 
 ### Owner
 
-`module:owner_sessions`. Give a valid session's CSRF value to the interface
-that renders its forms (A13 rules 5, 7; owner, 2026-11-17).
+`module:owner_sessions`. Give a valid session's CSRF value to
+`owner_interface`, which hands it to `owner_pages` for the forms of changes
+(A13 rules 5, 7; owner, 2026-11-17; OR-09).
 
 ### Callers
 
@@ -307,8 +309,8 @@ changes no session.
 ### Enforces
 
 A13 rule 7: the value is the one made at sign-in and kept by this module;
-`owner_interface` puts it only in the forms of the page it renders for that
-session and keeps nothing. The identity is looked up as the session check
+`owner_interface` hands it to `owner_pages` alone, for the forms of changes on
+the page rendered for that session (OR-09), and keeps nothing. The identity is looked up as the session check
 looks it up, compared in constant time, under the session table's lock that
 a sign-out, the pass and a sign-in take to end or make a session, so it
 answers the value or none as the session stands before or after such an

@@ -261,6 +261,10 @@ imported constants `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND
 rules 1 and 5). A project's status is shown by its label both in its badge's
 content and in the badge's title attribute, the one place a label stands
 in an attribute. Its words are Russian (owner, 2026-11-30).
+A time is shown in the time zone `Europe/Madrid`, to the minute. The form of
+a date, the form of a time and the time zone are the three values of
+`formats` in `70_html_pages_closure.json`, whose owner is `owner_pages`, and
+not constants of `data_provider` (OR-09).
 
 ### Observable effect
 

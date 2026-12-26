@@ -107,7 +107,7 @@ formats").
 
 ### Callers
 
-`module:operations`, `module:customers`, `module:projects`, `module:artifact_pointers`, `module:owner_interface`.
+`module:operations`, `module:customers`, `module:projects`, `module:artifact_pointers`, `module:owner_pages`.
 
 ### Inputs
 
@@ -124,7 +124,7 @@ None.
 ### Enforces
 
 Every `project_id`, `room_id`, pointer id, `customer_ref` and confirmation
-id Registry mints, and every request id the owner interface puts into a
+id Registry mints, and every request id `owner_pages` puts into a
 create form (A01 rule 1), is such a value; whether it collides is the
 writing module's to check (Conventions).
 
@@ -219,7 +219,7 @@ no model (owner, 2026-11-26; State 3, "Reading a model's fields").
 
 ### Callers
 
-`module:operations`, `module:owner_sessions`, `module:service_api`, `module:owner_interface`.
+`module:operations`, `module:owner_sessions`, `module:service_api`, `module:owner_pages`, `module:configuration`.
 
 ### Inputs
 
@@ -245,8 +245,9 @@ None.
 Every generic walk of a model takes its fields here and nowhere else:
 `operations` classing an answer at any depth (A09 rule 4), `owner_sessions`
 binding a confirmation to its inputs in their declared order (A13 rule 6),
-`service_api` writing an answer and `owner_interface` rendering a page (A19
-rule 1). Which field is `personal_data`,
+`service_api` writing an answer, `owner_pages` rendering a page (A19
+rule 1) and `configuration` reading the loaded settings with their names, to
+name the one that failed a check (A17 rule 2; OR-09). Which field is `personal_data`,
 and how a value is written, digested or rendered, stay its callers'.
 
 ### Errors
@@ -277,7 +278,9 @@ The fields a form submits, each a name and its text, in the order they came.
 The owner's request and its values read from every field a row of the
 imported `OWNER_FORM_FIELDS` constant names, a row with a tuple on its path
 naming the field at each position written into it, into the request or the
-values as the row's carrier says; each text read as the row's reads_as says;
+values as the row's carrier says; an empty text, whatever its row's reads_as
+and at every position of a tuple, read as a field not given (OR-09), and
+every other text as the row's reads_as says;
 a field no row names left unread; a field not given, and a tuple none of
 whose positions is given, absent. None when the form cannot be read: two
 fields at one path, a text its row cannot read, a gap in a tuple's
