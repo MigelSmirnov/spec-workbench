@@ -402,7 +402,8 @@ and `DisclosureClass` for `SERVICE_HIGHEST_CLASSES`; `PersonalDataField` (an
 answer model's name and a field's) for `PERSONAL_DATA_FIELDS`;
 `RefusalHttpStatus` (a code and its status) with `RefusalCode` for
 `REFUSAL_HTTP_STATUSES`; `OwnerActionRoute` (an owner action, its method and
-path, whether it is a change and whether it touches an uploaded file) with
+path, whether it is a change, whether it touches an uploaded file and
+whether it is the sign-out) with
 `OwnerAction` for `OWNER_ACTIONS`; `OwnerAuditAction` (an owner action,
 a customer mark's transition or a project erasure's kind where the action
 has one, the audit action it writes and the kind of its entry's subject)
@@ -531,6 +532,7 @@ RUNTIME_SETTINGS_REQUIRED
 RUNTIME_SETTINGS_ALL_OR_NONE
 STORE_COMPANION_STEP_SUFFIXES
 CUSTOMER_VALUE_FAILURE_KINDS
+POINTER_VALUE_FAILURE_KINDS
 POINTER_VERSION_FIRST
 BACKUP_NONCE_BYTES
 BACKUP_KEY_BYTES
@@ -1586,7 +1588,8 @@ the interface is reached only through HTTPS (R0-29); whether a browser on
 Registry's own machine sends it over plain HTTP to a loopback address is
 that browser's, and where it does not, HTTPS there too is the host's
 (Explicit exclusions). Which action a request names, by its
-method and path, and whether it is a change or touches an uploaded file, are
+method and path, and whether it is a change, touches an uploaded file or is
+the sign-out (OR-07), are
 the rows of the data provider's `OWNER_ACTIONS`; its target is the query
 parameter `OWNER_TARGET_PARAMETER` names, its CSRF value the form field
 `OWNER_CSRF_FIELD` names; it passes the other form fields to
