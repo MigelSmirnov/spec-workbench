@@ -163,16 +163,23 @@ A18, правило 8:
 Тексты:
 
 - этап 3: значения моделей на страницу выводит `owner_pages`, а не
-  `owner_interface` (раздел `model_fields`); сказано, зачем `model_fields`
-  нужен `configuration`; перечень констант, которые знает `upload_framing`,
-  совпадает с таблицей импортов этапа 5;
+  `owner_interface` (раздел `model_fields`); `configuration` пользуется
+  `model_fields`, чтобы прочитать поля загруженных настроек вместе с их
+  именами и назвать не прошедшую проверку настройку (A17, правило 2);
+  перечень констант `data_provider`, которые знает `upload_framing`, — ровно
+  строка таблицы импортов этапа 5: `OWNER_CSRF_FIELD`, `TEXT_ENCODING`,
+  `UPLOAD_BOUNDARY_PARAMETER`, `UPLOAD_CLOSE_SUFFIX`,
+  `UPLOAD_DELIMITER_PREFIX`, `UPLOAD_FILENAME_PARAMETER`,
+  `UPLOAD_FORM_HEAD_MAX_BYTES`, `UPLOAD_FORM_MEDIA_TYPE`;
 - этап 5: `random_values.mint_identity` и `model_fields.model_items` вызывает
   `owner_pages`, а не `owner_interface`, второй — ещё и `configuration`;
   значение CSRF `owner_interface` передаёт `owner_pages` для форм изменений;
   то же в `50_api_plan.json`;
 - этап 5, `owner_form_values`: пустой текст поля читается как не данное поле;
 - этап 5, `render_owner_page`: время на страницах показывается по часовому
-  поясу `Europe/Madrid`, с точностью до минуты, как сейчас;
+  поясу `Europe/Madrid`, с точностью до минуты, как сейчас; пояс и вид
+  времени — значения `formats` в `70_html_pages_closure.json`, а не константы
+  `data_provider`;
 - этап 6: `60_contracts.md` говорит о признаке выхода в строке
   `OWNER_ACTIONS` (OR-07); пояснение `70_data_provider_closure.json` называет
   только существующие константы, их верное число, `show_import_mapping` как
