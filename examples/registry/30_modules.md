@@ -1,9 +1,12 @@
 # State 3 — Registry module responsibilities
 
 Draft of 2026-11-01, reopened on 2026-11-11 by the pre-contract data
-closure: every value the generated code reads has one home, the constants of
-`data_provider` (SPEC_STANDARD §6.10, §15.3.1), which replaces the former
-release_declarations module; the environment is read by `runtime_settings` alone
+closure: every value the generated code reads that is neither a setting of the
+environment nor a member of an enumeration or a field's type has one home, the
+constants of `data_provider` (SPEC_STANDARD §6.10, §15.3.1), which replaces the
+former release_declarations module, with one exception: the three values of
+`formats` in `70_html_pages_closure.json` — the form of a date, the form of a
+time and the time zone — whose owner is `owner_pages` (OR-09); the environment is read by `runtime_settings` alone
 (§6.11), and `configuration` checks what it loaded; M12 AuditSequence is
 `audit_log`'s. Derived from the accepted State 2 decisions A01–A22
 (`02_rules_*.md`) over the models of State 1 (`01_models.md`). A module owns
@@ -181,8 +184,9 @@ later line, and modules on one line do not know each other.
 - **What the release declares.** Every value the generated code reads that
   is neither a setting of the environment (`runtime_settings`) nor a member
   of an enumeration or a field's type in `models` — statuses, kinds,
-  languages, a whole number — nor a format of the owner's pages
-  (`owner_pages`, OR-09)
+  languages, a whole number — nor one of the three values of `formats` in
+  `70_html_pages_closure.json` — the form of a date, the form of a time and
+  the time zone — whose owner is `owner_pages` (OR-09)
   is a constant of `data_provider`, its one home (SPEC_STANDARD §6.10, §15.3.1): the artifact vocabulary with each
   type's owner service (A22), the services' rights (A09 rule 2), the store
   version and the store's temporary-name suffix (A17 rule 5), the two backup
@@ -197,7 +201,9 @@ later line, and modules on one line do not know each other.
   session's limits (A13), the lengths of A01 rule 1, A02 rule 4, A13 rule 7
   and A17 rule 3. A module that needs one imports it; nothing reads them from
   the configuration or the store (A22 rule 2, A09 rule 1), and no module
-  restates one.
+  restates one. The exception covers those three values of `formats` and
+  nothing else of the owner's pages: content types, the encoding, headers,
+  field names, labels and separators are constants of `data_provider` (OR-09).
 - **The environment.** Only `runtime_settings` reads the process
   environment, and only the `REGISTRY_` items A17 rule 1 lists (owner,
   2026-11-11); every other module receives the settings it needs from
@@ -356,7 +362,9 @@ equal_in_constant_time
 The typed constants of the data closure, the one home of each value the
 generated code reads that is neither a setting of the environment
 (`runtime_settings`) nor a member of an enumeration or a field's type
-(`models`) nor a format of the owner's pages (`owner_pages`, OR-09) (SPEC_STANDARD
+(`models`) nor one of the three values of `formats` in
+`70_html_pages_closure.json` — the form of a date, the form of a time and the
+time zone — whose owner is `owner_pages` (OR-09) (SPEC_STANDARD
 §6.10, §15.3.1; reopened 2026-11-11, replacing the former
 release_declarations module): the
 artifact types with their owner services, the first release's one row
@@ -556,8 +564,10 @@ DIGEST_ALGORITHM
 ### Depth assessment
 
 - kind: deep
-- hidden mechanism: the one home of every policy value; a value moves here
-  once and every reader imports it
+- hidden mechanism: the one home of every policy value but the three values of
+  `formats` — the form of a date, the form of a time and the time zone — whose
+  owner is `owner_pages` (OR-09); a value moves here once and every reader
+  imports it
 
 ## `given_values`
 
@@ -744,9 +754,11 @@ the form of every change and in no other; no personal value or secret in
 a URL (R0-29). Its templates' words are Russian (owner, 2026-11-30). Of A16
 rule 1 it owns what the mapping's page shows of the answer: with each project
 its rooms and pointers, with each Customer the projects it will link (OR-09).
-It owns how a time is shown on a page: in the time zone `Europe/Madrid`, to
-the minute; the zone and the form of a time are values of `formats` in
-`70_html_pages_closure.json`, not constants of `data_provider` (OR-09).
+It owns how a date and a time are shown on a page, a time in the time zone
+`Europe/Madrid`, to the minute: the form of a date, the form of a time and the
+time zone are the three values of `formats` in `70_html_pages_closure.json`,
+not constants of `data_provider`; it owns no other value of the release
+(OR-09).
 
 ### Knows
 
