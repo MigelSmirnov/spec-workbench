@@ -294,7 +294,8 @@ closure is the one proof of success.
    path comparison cannot see, such as bind mounts, are the owner's to avoid
    (Explicit exclusions). When the store's
    configured file does not exist and its directory does, Registry makes a new,
-   empty store of the running release's version there at the start — no
+   empty store of the running release's store version, the imported
+   `STORE_VERSION` constant (SPEC_STANDARD §15.3.1), there at the start — no
    record but its audit sequence at 0 (M12) — under a
    temporary name — the store's name with a suffix the release declares —
    that it renames to the store's name only once the store is complete; at
@@ -306,7 +307,8 @@ closure is the one proof of success.
    `PRAGMA integrity_check` answers `ok` and `PRAGMA foreign_key_check` finds
    nothing, the same as a backup's check (A18 rule 4) — and carry
    the store
-   version of the running release, and a store of another version, or one
+   version of the running release, the same imported `STORE_VERSION`
+   constant, and a store of another version, or one
    that does not open, fails the start — bringing a store to a new version is
    a step of the release, not of the start.
 6. A presented secret is compared in constant time; no secret enters a record,
@@ -419,7 +421,8 @@ Factory verification.
 
 Restated on 2026-12-26 under the owner's OR-06, which replaces OR-02 and
 OR-05: no start brings a store to another version. Rules 2 and 5, A17-4 and
-test 10 read again as they did before OR-02, and the rule, the two
+test 10 mean again what they meant before OR-02, rule 5 now naming the store
+version by the imported `STORE_VERSION` constant, and the rule, the two
 invariants and the three tests added for OR-02 and OR-05 are withdrawn. The
 store version of the fiscal-address release (OR-03) is that of the first
 release, so by rule 5 it opens a store of the first release as its own; the
@@ -494,8 +497,10 @@ one store version.
 4. A run goes in three steps. First, it removes every file under the
    temporary prefix; if a removal fails, the run stops there. Second, it
    writes the backup under a temporary name and checks it: it decrypts it
-   into a second temporary file, opens that for reading only, checks that it
-   is the store version of its release, that the full integrity check (A17
+   into a second temporary file, opens that for reading only, checks that its
+   store version is that of the release making it, the imported
+   `STORE_VERSION` constant a start also compares with (SPEC_STANDARD
+   §15.3.1; A17 rule 5), that the full integrity check (A17
    rule 5)
    passes and that the last sequence number it keeps (A15) equals the
    recorded one, and
@@ -563,8 +568,10 @@ one store version.
    as it is kept; the owner may reverse it.
 8. Registry has no restore operation (R0-89). A store the owner puts in
    place of a lost one starts as any store (A17 rule 5) — by the release that
-   made its backup, or by a later one after that release's own store
-   migration — and begins its own history from the backup: numbering
+   made its backup, or by a later one: at once when the later release has
+   the same store version (`STORE_VERSION`, rule 4), and only after that
+   release's own store migration when it has another — and begins its own
+   history from the backup: numbering
    continues from its last number (A15), and a store without the migration
    closure accepts the import (A16).
 9. An owner-only start (A17 rule 1) serves the owner interface alone, with no
@@ -1162,8 +1169,11 @@ time and adds no ordering or lock. Each outcome is unchanged and no
 category's references changed. No right, limit, file, path or answer moved, and no outcome changed.
 
 Performed again on 2026-12-26, after OR-01 changed A02 and A09, and OR-06,
-replacing OR-02 and OR-05, returned A17 and A18 to their rules on the
-store's version from before OR-02 (rule 2); A03, which no category names,
+replacing OR-02 and OR-05, returned A17 and A18 to the meaning their rules
+on the store's version had before OR-02 (rule 2), A17 rule 5 and A18 rules 4
+and 8 now naming that version by the imported `STORE_VERSION` constant and
+A18 rule 8 asking a store migration only of a later release with another
+store version; A03, which no category names,
 changed with OR-01. This entry replaces that day's two earlier ones, which
 reviewed the store passage OR-06 withdrew.
 Reviewed under authentication_credential_abuse (A09, A17): no credential,
@@ -1174,8 +1184,9 @@ row already held, and no answer Cabinet Kernel can reach carries them. Under
 injection_interpreted_input (A02): the five are stored values like any other,
 filling value places only and shown as text (A19). Under files_artifacts
 (A17, A18): a start changes no data of an existing store, a store of another
-version fails the start, and a backup is checked against the store version
-of its release. Under concurrency (A17, A18): every check still passes
+version fails the start, a backup is checked against the store version
+of its release, and a restored store passes the same start checks whichever
+release starts on it (A18 rule 8, A17 rule 5). Under concurrency (A17, A18): every check still passes
 before any listener is opened. No outcome changed.
 
 ### Consequence
