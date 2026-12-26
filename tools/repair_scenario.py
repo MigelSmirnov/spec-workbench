@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Lead a repair of States 0 to 2, or a change through States 0 to 5, and stop where a person decides.
+"""Lead a repair of States 0 to 2, or a change through States 0 to 6, and stop where a person decides.
 
     python tools/repair_scenario.py status examples/<case>
     python tools/repair_scenario.py run examples/<case> --session DIR [--decision OR-96] [--consent round:0]
     python tools/repair_scenario.py accept examples/<case> --session DIR
 
-The `repair` graph (kernel_workbench/graphs.py), or with ``--through 5`` the
-`design` graph that goes on through States 3 to 5, names the first open step;
+The `repair` graph (kernel_workbench/graphs.py), or with ``--through 6`` the
+`design` graph that goes on through States 3 to 6, names the first open step;
 this host performs it when it is an isolated revision or a question round the
 owner agreed to, and otherwise stops and says who acts and with which command.
 One `--consent` pays for one round. A revision is never submitted unread: `run`
@@ -32,7 +32,7 @@ from kernel_workbench import graphs
 
 SCHEMA = "spec_workbench_repair_scenario.v1"
 CONSENT = re.compile(r"round:[0-5]")
-GRAPHS = {2: "repair", 5: "design"}  # by the last state the scenario leads through
+GRAPHS = {2: "repair", 6: "design"}  # by the last state the scenario leads through
 WORKER_MODEL = "claude-opus-5-6"
 STOPS = {
     "read_revision": "orchestrator", "unchanged": "orchestrator", "commit": "orchestrator", "dispose": "orchestrator", "repair_tool_run": "orchestrator",
@@ -189,7 +189,7 @@ def run(case: Path, session: Session, *, decisions: list[str], consents: list[st
         if at == 2 and state2_delegation.required(case):
             raise ScenarioError("a delegated State 2 takes the decisions from its own inputs")
         if at > through:
-            raise ScenarioError(f"State {at} is led with --through 5")
+            raise ScenarioError(f"State {at} is led with --through 6")
         if at > 2 and here["step"] and state < at:
             raise ScenarioError(f"State {state} is open at {here['step']}; close it before State {at} takes the decision in")
         begun: dict[str, Any] = {**here, "step": here["step"] or "state0_frame", "state": at}
@@ -230,15 +230,15 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("case", type=Path)
         if name in ("status", "run"):
             command.add_argument("--through", type=int, choices=sorted(GRAPHS), default=2,
-                                 help="the last state led through: 2, or 5 for the modules, flows and operations too")
+                                 help="the last state led through: 2, or 6 for the modules, flows, operations and closures")
         if name != "status":
             command.add_argument("--session", type=Path, required=True)
         if name == "reject":
             command.add_argument("--why", required=True)
         if name == "run":
             command.add_argument("--decision", action="append", default=[], help="an owner decision a state must take in")
-            command.add_argument("--state", type=int, choices=(0, 2, 3, 4, 5), default=0,
-                                 help="where --decision enters: States 0-1, the rules of State 2, or State 3, 4 or 5")
+            command.add_argument("--state", type=int, choices=(0, 2, 3, 4, 5, 6), default=0,
+                                 help="where --decision enters: States 0-1, the rules of State 2, or one of States 3 to 6")
             command.add_argument("--consent", action="append", default=[], help="round:N, one paid round the owner agreed to")
             command.add_argument("--revise", action="store_true",
                                  help="give the topics that wait for a disposition to a revision")

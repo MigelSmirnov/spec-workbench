@@ -88,7 +88,7 @@ def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot
             **{f"state{state}_round": lambda project, state=state: design_research.round_report(project, state)
                for state in design_research.ROUND_STATES if state},
             **{f"state{state}_form": lambda project, state=state: state_gate.check(project, state)
-               for state in state_gate.STAGES}}[name]
+               for state in state_gate.ITEMS}}[name]
     try:
         report = call(case)
     except (ValueError, OSError):
@@ -155,8 +155,10 @@ LATER_STATE_ORDERS = {
 # because an edit of an earlier text reopens the units of the later ones that read it.
 REPAIR_ORDER = (*STATE0_ORDER, *LATER_STATE_ORDERS[1], *LATER_STATE_ORDERS[2])
 # The same route carried on through the modules, the flows and the public operations. The form of a state comes
-# before its round, as in State 0; a rule that opens again is named before any module.
-DESIGN_ORDER = (*REPAIR_ORDER, *(f"state{state}_{step}" for state in (3, 4, 5) for step in ("form", "round")))
+# before its round, as in State 0; a rule that opens again is named before any module. State 6 is exact and asks no
+# round; the notes after it have a graph of their own.
+DESIGN_ORDER = (*REPAIR_ORDER, *(f"state{state}_{step}" for state in (3, 4, 5) for step in ("form", "round")),
+                "state6_form")
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
@@ -171,6 +173,6 @@ GRAPHS = {
        for state, order in LATER_STATE_ORDERS.items()},
     "repair": Graph("states_0_2_repair", "What a repair reaching States 0 to 2 has to do next", REPAIR_ORDER,
                     _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(REPAIR_ORDER)),
-    "design": Graph("states_0_5_design", "What a change reaching States 0 to 5 has to do next", DESIGN_ORDER,
+    "design": Graph("states_0_6_design", "What a change reaching States 0 to 6 has to do next", DESIGN_ORDER,
                     _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(DESIGN_ORDER)),
 }
