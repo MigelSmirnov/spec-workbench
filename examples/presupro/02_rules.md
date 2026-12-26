@@ -4,7 +4,7 @@ Sources are cited as in States 0 and 1: `R0-nn` (frame), `OR-nn` (owner rules), 
 
 `INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`.
 
-The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The questions are closed here:
+The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The questions are closed here:
 
 | closed question | owner's decision | recorded in |
 |---|---|---|
@@ -25,8 +25,9 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | OQ-25 | OR-70 | A13, A15 |
 | OQ-26 | OR-71 | A14 |
 | OQ-27 | OR-72 | A16 |
+| OQ-28 | OR-78 | A3 |
 
-One question is open: OQ-28.
+No question raised in State 2 remains open.
 
 "Responsibility" names the one future responsibility that must hold an invariant. State 3 decides which module carries it.
 
@@ -142,13 +143,18 @@ A changed threshold or vocabulary is a visible change of the program. Only run s
 12. An estimate has at most one fee line (OR-53). Its base is a list of lines of the same estimate. A line removed from the estimate leaves that list. A new line enters it only by an explicit edit. An empty list gives a fee of zero. (last three: inference)
 13. A line without a quantity or without a client price usable under rules 7 and 8 makes the working total incomplete. The total is shown as incomplete and the lines are named. (inference; the refusal to fix such an estimate is A8 rule 3)
 14. After every change of volume, composition or price the estimate is recalculated and the lines that changed the total are shown (R0-15).
-15. The internal cost of a line is the sum of material, work and delivery (OR-54). It does not enter the client total. A part that comes from an applied price counts for the quantity of the line, without IVA. A part without a known value is shown as unknown, not as zero. Whether a part typed by hand is given for one unit or for the whole line is OQ-28. (second and third sentences from the end: inference from OR-58 and brief §5)
+15. The internal cost of a line is the sum of material, work and delivery (OR-54). It does not enter the client total. Its parts count as follows:
+    - material and work typed by hand are given for one unit and are multiplied by the quantity of the line (OR-78);
+    - material or work that comes from an applied price also counts for the quantity of the line, without IVA (inference from OR-58 and brief §5);
+    - delivery is given for the whole line and does not depend on the quantity (OR-78);
+    - a part without a known value is shown as unknown, not as zero (inference from brief §5).
 
 ### Formal invariants
 
 - INV-02: with the same inputs, version of the algorithm and edition of rules, the core gives the same breakdown, rounding and total. Responsibility: calculation core.
 - INV-08: for every calculated estimate, base = sum of included rounded line totals + fee, and total = base + IVA, to the cent. Responsibility: calculation core.
 - INV-09: an estimate never holds two fee lines, and its fee line never names a line outside the estimate. Responsibility: working estimate composition.
+- INV-41: where all three parts are known, the internal cost of a line = quantity × (material for one unit + work for one unit) + delivery for the line. Responsibility: calculation core.
 
 ### Required tests
 
@@ -160,10 +166,11 @@ A changed threshold or vocabulary is a visible change of the program. Only run s
   - Discount: 3 units at 10.05 with 10 % give the exact amount 27.135 and the line total 27.14.
   - A client price of 12.10 including 21 % IVA, for two units in the mode 21 %, gives base 20.00 and total 24.20.
 - INV-09: a second fee line is refused, including when two are added at once. Removing a base line removes it from the fee base and recalculates the fee.
+- INV-41: for a line of 10 m² with material 0, work typed as 5 and delivery typed as 40, work counts 50, delivery counts 40 and the internal cost is 90. After the quantity becomes 20 m², work counts 100, delivery still counts 40 and the internal cost is 140. The client total never includes these amounts. A material typed as 3 for one unit counts 30 for 10 units.
 
 ### Consequence
 
-Every total shown, fixed or handed to «Documents» comes from one calculation, and a difference of one cent can be traced to a named step.
+Every total shown, fixed or handed to «Documents» comes from one calculation, and a difference of one cent can be traced to a named step. A change of quantity moves the cost of material and work and leaves the delivery as typed.
 
 ## Accepted decision A4 — Tax mode and share of materials
 
@@ -622,13 +629,3 @@ The history a client has seen survives the move, and gaps stay visible as gaps.
 ### Consequence
 
 The working price list stays on the workstation. What becomes public is what the owner marked and handed out.
-
-## Open question OQ-28 — A cost part typed by hand: for one unit or for the whole line
-
-OR-54 keeps the internal cost of a line in three parts, and OR-76 has delivery typed by hand. A shop's price is given for a unit and counts for the quantity of the line (A3 rule 15). The sources do not say what a typed figure means when the quantity changes. For a line of 10 m², does a typed 5 € of work mean 5 € or 50 €?
-
-- **Option A:** for one unit, like the client price. The cost follows the quantity, and a delivery paid once has to be divided by the quantity.
-- **Option B:** for the whole line. The figure stays when the quantity changes, and the editor corrects it.
-- **Option C (author's proposal):** material and work for one unit, delivery for the whole line.
-
-In every option the client total is unaffected, an unknown part is not taken as zero, and fixed versions keep their cost as it stood. The answer affects the internal cost shown and the share of materials when the internal cost is its measure (A4). Decided by the owner.
