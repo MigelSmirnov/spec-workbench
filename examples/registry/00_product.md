@@ -1594,15 +1594,16 @@ release's first start, by rules of State 2 (A17).
 
 ### OR-03 — The fiscal address comes in a release of its own before the second (owner, 2026-12-26; narrows R0-100)
 
-The nearest release of Registry, the fiscal-address release, holds only the
-OR-01 fields. It is a separate release
-between the first and the second. The second release of R0-100 follows it, and
+The nearest release of Registry, the fiscal-address release, holds the OR-01
+fields and, corrected together with them, the two values OR-07 moves out of
+note text, which change nothing the program does; it holds nothing else. It
+is a separate release between the first and the second. The second release of R0-100 follows it, and
 what the second release holds does not change.
 
 Inference: the refused-attempt counters, the retention review page and the
 manifest descriptions of the room name and the alias are absent from the
-fiscal-address release too, because it holds only the OR-01 fields and
-R0-100 places those three in the second release.
+fiscal-address release too, because they are neither OR-01 fields nor the two
+values of OR-07, and R0-100 places those three in the second release.
 
 ### OR-04 — The object's address is not copied into the fiscal address (owner, 2026-12-26; states what the release of OR-03 leaves out)
 
@@ -1628,6 +1629,18 @@ OR-05, which this decision also replaces, was never entered in this document.
 Inference: opening the previous store is not the import of R0-79 and does not
 reopen it, because the store stays Registry's own and what it holds, the
 migration closure included, does not change.
+
+### OR-07 — What can lie in a table or a model lies there (owner, 2026-12-26; extends OR-03)
+
+Everything that can lie in a table, or be a table or a model, must be there.
+The two places where a value is written in the text of a note are corrected
+together with the OR-01 fields, so in the fiscal-address release (OR-03).
+
+The agent's appendix, not the owner's words, names the two places: the order
+of the kinds of failure found when a pointer's values are checked at its
+publish, which becomes a constant of the data provider; and the mark that an
+owner action is the sign-out, which becomes a fact of that action's row in the
+owner action table (State 1 M27). What the program does is unchanged by either.
 
 ## Explicit exclusions
 
@@ -1674,9 +1687,10 @@ data-protection requirements matrix; R0-100 answers State 0 round-55 T10
 and T17. OR-01 (2026-12-26) adds the fiscal address, postal code, city,
 province and country to the customer's record; OR-03 (2026-12-26) places the
 release that holds them between the first and the second; OR-04 (2026-12-26)
-leaves copying the object's address into the fiscal address out of it; and
+leaves copying the object's address into the fiscal address out of it;
 OR-06 (2026-12-26), replacing OR-02, has that release open the previous store
-as it is.
+as it is; and OR-07 (2026-12-26) has it also move two values from note text
+into a table and a model.
 
 ## Carried to later states
 

@@ -1511,11 +1511,13 @@ None.
 A row of the owner action table: how one owner action is addressed in the
 owner interface (owner, 2026-11-24): its method — `GET` for a read, `POST`
 for every other action — and path, whether it is a change, whose form
-carries the CSRF value (State 2 A13 rule 2), and whether it touches an
-uploaded file (A16 rule 2). One row per owner action.
+carries the CSRF value (State 2 A13 rule 2), whether it touches an
+uploaded file (A16 rule 2), and whether it is the sign-out, which is so in
+the row of the sign-out action and in no other (OR-07). One row per owner
+action.
 
 Facts: the owner action; its method; its path; whether it is a change;
-whether it touches an uploaded file.
+whether it touches an uploaded file; whether it is the sign-out.
 
 ### Identity
 
