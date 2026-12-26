@@ -307,9 +307,16 @@ closure is the one proof of success.
    `PRAGMA integrity_check` answers `ok` and `PRAGMA foreign_key_check` finds
    nothing, the same as a backup's check (A18 rule 4) — and carry
    the store
-   version of the running release or, when the running release is the
-   fiscal-address release (OR-03), that of the first release (R0-100), which
-   the start then brings over (rule 8). A store of any other version, or one
+   version of the running release, the imported `STORE_VERSION` constant,
+   or, when the running release is the fiscal-address release (OR-03), that
+   of the first release (R0-100), the imported `FIRST_RELEASE_STORE_VERSION`
+   constant, in which case the start then brings the store over (rule 8).
+   Both are values of the release, the data provider's constants, which the
+   code that checks the store imports (SPEC_STANDARD §15.3.1). Inference:
+   they reach the code as imported constants, because the start compares the
+   store's version with them, rule 1's closed list of configuration items
+   holds neither, and each is one fixed value, not a member of a declared
+   vocabulary. A store of any other version, or one
    that does not open, fails the start: outside the one case of rule 8,
    bringing a store to a new version is a step of the release, not of the
    start.
@@ -541,7 +548,8 @@ name that passage.
    temporary prefix; if a removal fails, the run stops there. Second, it
    writes the backup under a temporary name and checks it: it decrypts it
    into a second temporary file, opens that for reading only, checks that it
-   is the store version of its release, that the full integrity check (A17
+   is the store version of its release (the imported `STORE_VERSION`
+   constant, A17 rule 5), that the full integrity check (A17
    rule 5)
    passes and that the last sequence number it keeps (A15) equals the
    recorded one, and
@@ -1222,6 +1230,14 @@ filling value places only and shown as text (A19). Under files_artifacts
 of the first release passes by the same rule. Under concurrency (A17, A18):
 the passage is made before any listener is opened, so no request meets a
 store half brought over. No outcome changed.
+
+Performed again on 2026-12-26, after A17 rule 5 and A18 rule 4 named the
+store versions they compare as imported constants (`STORE_VERSION`,
+`FIRST_RELEASE_STORE_VERSION`) (rule 2). Reviewed under
+authentication_credential_abuse (A17), secrets, files_artifacts and
+concurrency (A17, A18): a store version is no secret and no configuration
+item, the same stores are accepted, brought over or refused, and the same
+backups pass their check. No outcome changed.
 
 ### Consequence
 
