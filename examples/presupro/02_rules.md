@@ -4,7 +4,7 @@ Sources are cited as in States 0 and 1: `R0-nn` (frame), `OR-nn` (owner rules), 
 
 `INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`.
 
-The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90 and confirmed in OR-91 how earlier decisions are read. The questions are closed here:
+The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, and settled four topics of question round 1 in OR-92 to OR-95. The questions are closed here:
 
 | closed question | owner's decision | recorded in |
 |---|---|---|
@@ -38,10 +38,14 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | research-01, 10 | OR-88 | A13 |
 | research-01, 11 | OR-89 | A13 |
 | research-01, 12 | OR-90 | A16 |
+| round-01, T5 | OR-95 | A15 |
+| round-01, T8 | OR-93 | A5 |
+| round-01, T9 | OR-92 | A1, A14 |
+| round-01, T16 | OR-94 | A2, A5 |
 
 The readings of OR-91 are recorded in A2 (numbers and reason categories), A5 (owner's actions through Kernel) and A6 (unsaved input at a handover).
 
-No question raised in State 2 remains open.
+No question raised in State 2 remains open here. What becomes of a deleted or wrong Holded document is open question 10 of the frame, decided in State 4; A10 rule 4 says what holds until then.
 
 "Responsibility" names the one future responsibility that must hold an invariant. State 3 decides which module carries it.
 
@@ -50,13 +54,14 @@ No question raised in State 2 remains open.
 ### Normative rules
 
 1. Every instant PresuPro produces itself comes from one time source: the system clock of the workstation, handed to the operation that needs it. No operation obtains the current time another way. (inference: PresuPro runs on the workstation and must work without the platform, R0-33)
-2. An instant is kept in UTC with its offset stated, to the microsecond. An instant without an offset is refused. It is shown in the workstation's time zone. (inference)
+2. An instant is kept in UTC with its offset stated, to the microsecond. A finer reading is cut to the microsecond before it is written or compared. An instant without an offset is refused. It is shown in the workstation's time zone. (inference; no order of records rests on the cut part, rule 9)
 3. One operation takes at most one reading of the clock and uses it for everything it writes or compares. A repeated command takes no new instant: it returns the result with the instant first written. (inference from R0-21)
 4. These instants come from the PresuPro clock:
    - the fixing of a version (M07 F03);
    - the publication of an offer, read when the confirmation of «Documents» is recorded (M08 F03);
    - the withdrawal of a manual mark (M10 F06);
    - the adding of a price list item and each change of its price, unit or tax basis (M15 F08);
+   - the first change not yet in a backup copy, from which the hour of A14 rule 1 counts (OR-92);
    - the time of a backup copy PresuPro takes.
 5. These times are taken from others and never replaced by the PresuPro clock:
    - the date of a client's answer, as the decisions service recorded it (M09 F04);
@@ -64,9 +69,9 @@ No question raised in State 2 remains open.
    - the designation of a catalogue edition, which is text even when it looks like a date (M13 F02);
    - the time of the daily outside copy, as the separate tool of the installation reports it (A14);
    - every date brought by the move, as the running service recorded it.
-6. A date the running service did not record stays absent. A moved offer without a moment of publication is shown as waiting, with no duration. (inference: M07 and M11 leave unrecorded facts absent)
+6. A date the running service did not record stays absent. A moved offer without a moment of publication is shown with no duration of waiting. The missing moment does not affect its status, which follows A9 rule 9 and A10 rule 6 as for any offer. (inference: M07 and M11 leave unrecorded facts absent, and OR-61 gives the status to the deciding record)
 7. The change date of a price list item is kept as an instant and may be shown as a date. Two changes on one day therefore remain two different designations in applied prices. (inference from OR-51)
-8. The time an offer has waited is the current reading minus the moment of publication. If the clock stands earlier than that moment, the wait is shown as zero. The age of a backup copy is measured the same way, so a copy dated later than the current reading is not treated as expired. (inference)
+8. The time an offer has waited is the current reading minus the moment of publication. If the clock stands earlier than that moment, the wait is shown as zero. The age of a backup copy is measured the same way, so a copy dated later than the current reading is not treated as expired. If the clock stands earlier than the first change not yet in a copy, a copy is due at once. (inference; last sentence from the tolerated loss of R0-19)
 9. Precedence between commands, revisions, versions, editor assignments, offers and client decisions never rests on comparing clock readings. It rests on their numbers and on the order in which they were recorded. (inference: a workstation clock can be set back)
 
 ### Formal invariants
@@ -103,7 +108,7 @@ Any operation that writes a fresh instant must receive the time source in its co
 | document kind and outcome (M11) | enumeration in `models` |
 | catalogue kind; connected or disconnected (M12) | enumeration in `models` |
 | the two measures of the cost of materials: price for the client, internal cost (OR-59, OR-77) | enumeration in `models` |
-| refusal kinds a caller must tell apart (A5) | enumeration in `models` |
+| refusal kinds: the one kind "no access", and a kind for each exact cause after it (OR-94, A5 rule 6) | enumeration in `models` |
 | zero rate of the mode without IVA | constant of the data supplier |
 | calculation currency: euro; money step: 0.01 | constant of the data supplier |
 | edition of rules and version of the algorithm (OR-44) | constant of the data supplier |
@@ -184,7 +189,7 @@ A changed closed vocabulary or order of calculation is a visible change of the p
   - T1: 30 pieces priced at 7.35 per 100 have the exact amount 2.205 and the line total 2.21, never 2.10 and never 7.35. One pack written as the quantity at 7.35 per pack gives 7.35.
   - Discount: 3 units at 10.05 with 10 % give the exact amount 27.135 and the line total 27.14.
   - A client price of 12.10 including 21 % IVA, for two units in the mode 21 %, gives base 20.00 and total 24.20.
-- INV-09: a second fee line is refused, including when two are added at once. Removing a base line removes it from the fee base and recalculates the fee.
+- INV-09: a second fee line is refused, including when two are added at once. Removing a base line removes it from the fee base and recalculates the fee. A fee base that names a line of another estimate is refused, in an edit and in a proposal, and both estimates, their fees and totals are unchanged.
 - INV-41: for a line of 10 m² with material 0, work typed as 5 and delivery typed as 40, work counts 50, delivery counts 40 and the internal cost is 90. After the quantity becomes 20 m², work counts 100, delivery still counts 40 and the internal cost is 140. The client total never includes these amounts. A material typed as 3 for one unit counts 30 for 10 units.
 - INV-42: zero is accepted for a quantity, a price, each part of cost and the fee percentage, and discounts of 0 % and 100 % are accepted. A value just below zero in each of these, and a discount just above 100 %, are refused by an edit and by a proposal, and the estimate is unchanged.
 
@@ -229,7 +234,7 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
 
 1. Every request carries a token, and PresuPro checks it itself (R0-05). Knowing an identity gives no access (R0-07). A request without a valid token is refused and learns nothing about any record.
 2. PresuPro tells two callers apart: the owner's window, and Kernel acting for the agent. The agent has no other way in (R0-34). What the interface displays never grants a right.
-3. The agent reads every estimate, whoever is its editor, only through Kernel and without personal data (OR-65). It may also: calculate; create a draft; propose a change; edit the working estimate and its explanations while it is the editor; load catalogues; add and change price list items; fix a version for comparison, within A4 rule 9; start the carrying over of client decisions; and prepare an owner's action for approval (R0-23, R0-37, OR-36, OR-85).
+3. The agent reads every estimate, whoever is its editor, only through Kernel and without personal data (OR-65; for free text see A13 rule 2). It may also: calculate; create a draft; propose a change; edit the working estimate and its explanations while it is the editor; load catalogues; add and change price list items; fix a version for comparison, within A4 rule 9; start the carrying over of client decisions; and prepare an owner's action for approval (R0-23, R0-37, OR-36, OR-85).
 4. Only the owner may:
    - link an estimate, change or remove its link, archive and restore it, and delete a draft;
    - hand over and take back editing;
@@ -246,15 +251,18 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
    - hand out the public price list;
    - restore from a backup and start the move.
 5. An action of rule 4 is accepted from the window. Any of them is also accepted through Kernel, but only when the owner approved that exact action with its exact data (OR-85, OR-91). One approval serves one action. PresuPro must be able to verify it; a bare statement by the agent is not approval. No standing approval is accepted (R0-23, OR-91). An approved action is the owner's action: every condition set for the owner, the current editor and revision included, is checked when it arrives. (single use, verification and last sentence: inference)
-6. Refusals follow this order, because it changes what the caller learns or whether a repetition succeeds (inference):
+6. Refusals follow this order, because it changes what the caller learns or whether a repetition succeeds (places 1 to 7: inference; place 8: OR-93):
    1. invalid token;
    2. no right to the action;
    3. a command already carried out, answered with its first result;
    4. the record is gone or archived;
    5. the caller is not the current editor or names an earlier assignment;
    6. stale revision;
-   7. invalid content.
-7. Without the platform the window works as the owner and the agent does not reach PresuPro. An action that needs another service is refused with that service named (R0-33). The owner is then one configured account of the operating system, whose keyring holds the window's token. Other accounts are refused (OR-66).
+   7. invalid content;
+   8. another service the action needs is unavailable. It is named only when PresuPro finds no ground of its own to refuse (OR-93).
+
+   Causes 1 and 2 give one and the same answer, "no access", with nothing about the estimate. Every later refusal names its exact cause (OR-94).
+7. Without the platform the window works as the owner and the agent does not reach PresuPro. An action that needs another service is refused with that service named (R0-33), in the place rule 6 gives it. The owner is then one configured account of the operating system, whose keyring holds the window's token. Other accounts are refused (OR-66).
 8. Tokens are random secrets issued by the installation, not words chosen by a person. The owner can replace a token, and the replaced one is refused from that moment. (inference)
 9. A token never appears in source control, logs, errors, results, snapshots or backup copies. Technical records hold the operation identity, revision, stage and result, with no tokens and no free text. (inference from R0-06 and brief §8)
 10. Text received from any caller or file is data. It never becomes part of a query, command, path, formula or markup, and it is displayed as text. (inference)
@@ -263,18 +271,20 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
 ### Formal invariants
 
 - INV-12: no action reserved to the owner takes effect on a command that came through Kernel, unless PresuPro verified the owner's approval of that exact action and data, used once. Responsibility: caller authorisation.
-- INV-13: a request without a valid token or, without the platform, from an account other than the configured one changes nothing and discloses nothing about stored records. Responsibility: caller authentication.
+- INV-13: a request without a valid token, without the right to the action or, without the platform, from an account other than the configured one changes nothing, gets the one answer "no access" and discloses nothing about stored records. Responsibility: caller authentication.
 - INV-14: text supplied by a caller or a file never changes the structure of a query, command, path or displayed page. Responsibility: input boundary.
+- INV-51: a command with several grounds for refusal is answered by the first of them in the order of rule 6, and an unavailable service is named only when no other ground exists. Responsibility: order of refusals.
 
 ### Required tests
 
 - INV-12: each owner-only action sent through Kernel is refused, and the store is unchanged, without approval, with approval of another action or of other data, and with an approval already used. With a verified approval it has the result it would have from the window, and it is refused where the owner's own command would be: a change of tax mode while the agent is the editor, or on a stale revision. The agent reads an estimate edited by the owner, and its edit of that estimate is refused.
-- INV-13: missing, altered and replaced tokens give the same refusal for existing and non-existing identities, and nothing is written. Without the platform, the window works under the configured account and is refused under another account of the same workstation.
+- INV-13: missing, altered and replaced tokens, and a valid agent's token used for an owner-only action without approval, give the same answer "no access" for existing, archived and non-existing identities, and nothing is written. Without the platform, the window works under the configured account and is refused under another account of the same workstation.
 - INV-14: names, comments, codes and search words containing query, path, formula and markup syntax are stored and shown literally, and other records are unaffected.
+- INV-51: a command that is both from one who is not the editor and on a stale revision names the editor; one that is stale and has invalid content names the revision. With «Documents» unavailable, handing over an archived version names the archive, a Holded hand-over of a version not accepted names the missing acceptance, and a hand-over with no fault of its own names «Documents». With Registry unavailable, linking a draft with invalid content names the content. A command carried out before the service became unavailable returns its first result when repeated. Each cause after "no access" is told apart from the others.
 
 ### Consequence
 
-The agent prepares everything up to an action of legal weight; the owner performs it or approves it with its exact data.
+The agent prepares everything up to an action of legal weight; the owner performs it or approves it with its exact data. A caller without access learns only that; a caller with access learns what to correct.
 
 ### Security review
 
@@ -410,7 +420,7 @@ The owner can always show the exact calculation a client accepted.
 
 - INV-19: carrying the same answer twice, simultaneously and after a restart, leaves one record. Altered content under the same identity is refused. An answer arriving before the publication is confirmed is kept, and the offer appears already decided.
 - INV-20: the agent's attempts to put or withdraw a mark without the owner's approval are refused. After the only accepting mark is withdrawn, the version is not accepted, its offer waits again, a Holded hand-over is refused, and the history shows the mark. A mark on an unpublished version is accepted; a mark on a version whose offer is replaced is refused.
-- INV-35: a refusing answer and an accepting mark on one version give a refused version in both orders of arrival, both records remain and the disagreement is shown. Of two marks the one recorded last decides; after it is withdrawn, the earlier one decides.
+- INV-35: a refusing answer and an accepting mark on one version give a refused version in both orders of arrival, both records remain and the disagreement is shown. Of two marks the one recorded last decides; after it is withdrawn, the earlier one decides. A moved offer without a moment of publication and with an accepting decision is shown as accepted; the same offer without any decision is shown as waiting, with no duration.
 
 ### Consequence
 
@@ -423,7 +433,7 @@ Consent can always be traced to the client's own record or to the owner's dated 
 1. The action identity is durably recorded before anything is sent to «Documents» (R0-21).
 2. If the answer is lost, or PresuPro restarts while an action is sent, the action becomes "needs reconciliation" and no second document is created (OR-74). A new press then starts reconciliation, not a second sending (brief §8 R5).
 3. A definite refusal is kept as a record with the outcome "refused" (M11). The owner may then give a new command, which has its own record.
-4. One version has one publication and one Holded document; the client's PDF may be issued any number of times (OR-86). A further order for a confirmed publication or Holded document creates nothing and returns the existing record. Each new PDF by a separate command is a separate record. For one version and kind there is at most one unresolved hand-over. (returning the record, separate records and one unresolved hand-over: inference from R0-21) Whether a deleted or wrong Holded document gets the outcome "withdrawn" and frees its place is open question 10 of the frame, decided in State 4.
+4. One version has one publication and one Holded document; the client's PDF may be issued any number of times (OR-86). A further order for a confirmed publication or Holded document creates nothing and returns the existing record. Each new PDF by a separate command is a separate record. For one version and kind there is at most one unresolved hand-over. (returning the record, separate records and one unresolved hand-over: inference from R0-21) Whether a deleted or wrong Holded document gets the outcome "withdrawn" and frees its place is open question 10 of the frame, decided in State 4. Until it is decided, a confirmed Holded document keeps its place. (last sentence: inference from OR-86)
 5. An offer appears only when its publication is confirmed. One version is published as an offer at most once (M08, OR-86).
 6. When an offer is recorded, the earlier offer of the same estimate becomes replaced in the same change, whatever its status (R0-08). Offers of other estimates of the project are untouched (OR-41).
 7. A new publication is refused while another publication of the same estimate is unresolved. (inference: otherwise it is unknown which offer is newer)
@@ -493,7 +503,7 @@ An uncertain outcome is shown as uncertain. PresuPro waits for the truth and doe
 ### Required tests
 
 - INV-24: deletion is refused for each such estimate, also when linking and deletion are sent at once. Deleting a draft leaves none of its dependent records.
-- INV-25: one estimate taken through every listed action, with a restart and a renaming of the object, has one unchanged identity. Two estimates of one project have different ones.
+- INV-25: one estimate taken through every listed action, with a restart and a renaming of the object, has one unchanged identity. Two estimates of one project have different ones. With a recognisable client name, address and object name in a test Registry, none of them occurs, whole or in part, in the identity of a created, linked or moved estimate.
 - INV-37: the link is changed and removed while no version exists and refused after the first fixing, also when that version is archived. A change of link and a fixing sent at once leave either the old link with the version or the new link with a version fixed after it. Archiving a draft is refused, and so is removing the link of an archived estimate.
 - INV-46: the first estimate of a project is linked without a name. A second one without a name is refused and stays a draft; with a name it is linked. The same holds when the first is archived, and when a link is changed to a project that has an estimate. Of two unnamed drafts linked to one project at once, one is refused.
 - INV-47: an estimate is archived with an offer waiting and a document sent. A client's answer and the outcome of the document arrive and are recorded, and the estimate stays archived. Putting and withdrawing a manual mark, an edit, a fixing and a new hand-over are refused and change nothing. After restoring, the mark can be put and withdrawn.
@@ -537,7 +547,7 @@ Nothing that was part of an object's history disappears by a single action.
 ### Required tests
 
 - INV-04: a shop price of 12.10 a unit including 21 % IVA is applied to a material line of two units and its catalogue is disconnected; the material cost is still 20.00 without IVA, which is 24.20 with it. A new edition at 13.20 shows 26.40 with IVA and a difference of 2.20, and the cost stays as it was until a separate action. A client price of 12.10 including 21 % IVA taken from the owner's price list still totals 24.20 for two units after the item is changed or archived.
-- INV-26: loads that are cut off, malformed, oversized or carry a used designation with other content leave the earlier edition fully searchable. A repeated load adds nothing.
+- INV-26: before the first successful load nothing is offered. After a successful load of a later edition, distinguishable from the earlier one by changed, added and missing entries, search and pricing offer every entry of the later edition and none of the earlier. While that load runs, and after an interruption at each of its steps, they offer one of the two editions whole and never a mixture or a part. Loads that are cut off, malformed, oversized or carry a used designation with other content leave the earlier edition fully searchable. A repeated load adds nothing.
 - INV-27: simultaneous additions with one code give one item and one refusal. A code of an archived item cannot be given to another. A file with a repeated code changes no item.
 - INV-38: a shop price applied to a line of material changes only the part "material", and to a line of work only the part "work". The client price, the client total and the applied price behind the client price stay equal. A price list item applied afterwards changes the client price and leaves the cost and its applied price equal.
 
@@ -549,8 +559,8 @@ Prices may change around an estimate without changing the estimate. A shop's pri
 
 ### Normative rules
 
-1. PresuPro stores no name, address or fiscal data of a client. The object's display name is read for showing and is never stored, logged, copied to a backup or given to Kernel (R0-02, R0-05).
-2. At every input of free text, the version's note included, the window says to write no names or addresses. The operation offered to the agent states the same condition. PresuPro stores the text as written and does not claim to detect personal data. (inference: the sources require the notice and no detection)
+1. PresuPro has no field for a client's name, address or fiscal data, asks for none, and never itself writes such data into its store (R0-02). The object's display name is read for showing and is never stored, logged, copied to a backup or given to Kernel (R0-02, R0-05).
+2. Free text is to be written without names and addresses (R0-02). At every input of free text, the version's note included, the window says so, and the operation offered to the agent states the same condition. PresuPro stores the text as the writer wrote it: it neither refuses nor alters it on account of personal data and does not claim to detect such data. What a writer types against the notice is therefore outside the guarantee of rule 1; it is removed by editing the text or by clearing (rule 10). (last three sentences: inference, since the sources require the notice and no detection)
 3. Explanations written by the agent follow the same rules as the owner's. The agent edits them as it edits lines, while it is the editor (R0-37).
 4. An explanation covers one or several lines of its own estimate. An unknown reason stays open and is not filled in by PresuPro (brief §4). When a line is removed it leaves the explanation; an explanation left with no lines goes with it. (last sentence: inference from OR-52)
 5. The borne-by-owner mark is set by the owner on a line, one line at a time or several in one command (M02, OR-12). It requires an explanation of that line with a category or a reason, either written with the mark or already existing. That explanation may cover other lines. (explanation: inference from OR-12 and M05) The agent may prepare the mark for the owner's approval (OR-85, A5 rule 5).
@@ -575,19 +585,19 @@ Prices may change around an estimate without changing the estimate. A shop's pri
 
 - INV-28: an estimate with explanations in the working state, an accepted version and an archived version, both with notes, is cleared. No text is returned anywhere, categories, numbers and dates remain, and all calculated values are equal. An interruption clears all or nothing. An agent's edit based on the earlier revision is refused and does not bring text back.
 - INV-29: a mark without an explanation or without a higher actual price is refused, also as a correction, and so is any agent's command without the owner's approval. For a tile line of one unit with earlier price 600 and actual price 640, the client total stays 600 and the sum borne is 40. After removal of the mark the client total is still 600, nothing is borne on the line, and a version fixed before keeps the mark. An extra line of 2 units with earlier price 0 and actual price 20 adds 0 to the client total and 40 to the sum borne.
-- INV-30: with a recognisable display name returned by a test Registry, a search of the store, copies, technical records and all results to Kernel finds no occurrence.
+- INV-30: with a recognisable display name returned by a test Registry and typed by nobody, a search of the store, copies, technical records and all results to Kernel finds no occurrence.
 - INV-48: a line of 3 units with a discount of 10 %, earlier price 15 and actual price 20 has the totals 40.50 and 54.00 and bears 13.50. An object with two estimates bearing 40 and 13.50 and an archived one bearing 25 shows 53.50 and, separately, 25 for the archive. Restoring the archived estimate gives 78.50 and no archived sum.
 - INV-49: adding or renaming to a used name, also with other letter case or surrounding spaces, is refused and the list is unchanged. Of two simultaneous additions of one name one is refused. A renamed category stays on its explanations, also in fixed versions and after a restart. No operation removes, merges or archives a category.
 
 ### Consequence
 
-Protection from personal data rests on the design and on the writer's care. PresuPro promises removal on request, not detection.
+Protection from personal data rests on the design and on the writer's care. PresuPro promises that it brings in no personal data itself and that free text can be removed on request; it does not promise detection.
 
 ## Accepted decision A14 — Backup and restore
 
 ### Normative rules
 
-1. A copy of the whole store is taken every hour in which something changed, and at closing (R0-19). It includes the owner's price list. Outside catalogues are loaded again after a loss (brief §5).
+1. A copy of the whole store is due one hour after the first change that is not yet in a copy, and at closing (R0-19, OR-92). Later changes do not move that hour. Closing is the orderly shutdown of PresuPro (OR-92); closing the window while the background service goes on is not closing. (later changes and the window: inference from OR-92 and R0-04) The copy includes the owner's price list. Outside catalogues are loaded again after a loss (brief §5).
 2. PresuPro writes these copies to the second disk or device set at installation (OR-71). A copy on the disk of the store does not replace one there. (last sentence: inference from R0-19)
 3. Hourly copies are kept for 24 hours and daily copies for 30 days (brief §5).
 4. Once a day a separate tool of the installation encrypts a copy and sends it to the VPS. PresuPro itself does not go to the internet (OR-71).
@@ -605,12 +615,14 @@ Protection from personal data rests on the design and on the writer's care. Pres
 - INV-31: a restore yields the complete state of the chosen copy or leaves the current store unchanged. Responsibility: backup and restore.
 - INV-32: after a restore no earlier command takes effect, and no document or version number known to «Documents» is issued again for other content. Responsibility: backup and restore.
 - INV-39: a due copy of either kind that was not successfully taken is never shown as taken and stays visible to the owner until a later copy of that kind succeeds. Responsibility: backup and restore.
+- INV-52: while PresuPro runs, a copy is due no later than one hour after the first change not contained in a successfully taken copy, and at every orderly shutdown. Responsibility: backup and restore.
 
 ### Required tests
 
 - INV-31: a good copy restores estimates, versions, decisions and outside actions as of its date. A damaged copy, and a restore interrupted at each step, leave one whole store.
 - INV-32: a version is fixed and published after a copy, and that copy is restored. A delayed old edit is refused, and a new version with the same number is not handed over before reconciliation finds the published one.
 - INV-39: with the second device absent, full, or returning a damaged copy, the owner sees the failure, also after a restart, until an hourly copy succeeds. A daily copy reported as failed, or not reported at all, is shown the same way, and a successful hourly copy does not hide it.
+- INV-52: with a controlled clock, a first change at 10:20 after a copy at 10:00 and a second change at 11:00 make a copy due at 11:20 that contains both. With no change since the last copy no hourly copy is due. A failed copy does not start a new hour. After a crash and a restart more than an hour after an uncovered change, a copy is due at once, and so it is when the clock is set back before that change. An orderly shutdown takes a copy; closing the window alone does not count as one.
 
 ### Consequence
 
@@ -627,8 +639,12 @@ A restore is a deliberate return in time. It never quietly sends a client a seco
 5. A fact the running service did not record stays absent. It is not guessed, taken from the clock or replaced by another mark. In particular, an applied price without a source is not called "entered by hand", a moved version without a recorded measure of the cost of materials names none, and one without a recorded author names none. (inference from M04, M07, M11)
 6. An applied price moves with the facts it had, also when its item, catalogue and edition disagree. The report names the disagreement. (M04; report: inference)
 7. A decision with the identity of a record in the decisions service becomes a client answer copy. A decision recorded by the owner becomes a manual mark. A decision whose origin cannot be told is not classified by guess; rule 9 applies. (inference from M09 and M10)
-8. One source record gives one record here. Two source records for the same version, kind and document link are one document. Two decision records with the same version, outcome, channel and date are one mark. Any other records are kept apart. (inference)
-9. An estimate whose data cannot be represented without loss or contradiction is not moved. Examples are several different confirmed publications, or several different Holded documents, of one version (OR-86). It stays untouched in the running service and is named in the report with the reason. (frame, primary actions; examples: inference) Texts left behind by rule 2 are not such a loss.
+8. Each source record gives one record here, except where two source records state the same thing:
+   - two records of the owner about the client's decision on one version, with the same outcome, channel and date, are one mark, and the report names both source records (OR-95);
+   - two records with the same version, kind and document link are one document (inference).
+
+   Records that differ in any of these facts are kept apart. (inference)
+9. An estimate whose data cannot be represented without loss or contradiction is not moved. Examples are several different confirmed publications, or several different Holded documents, of one version (OR-86). It stays untouched in the running service and is named in the report with the reason. (frame, primary actions; examples: inference) Texts left behind by rule 2 and records joined by rule 8 are not such a loss.
 10. The report lists every estimate found, either as moved or as not moved with its reason (OR-35).
 11. The conversion is written for the data that exist at introduction (OR-40). Its mapping belongs to later states and must keep these guarantees.
 12. A missing name of the part of work does not prevent a move, also when the object has several estimates. The name stays absent and the report names the estimate, so that the owner can add it. A11 rule 11 applies to linking in PresuPro. (inference from OR-79 and rule 5)
@@ -641,7 +657,12 @@ A restore is a deliberate return in time. It never quietly sends a client a seco
 ### Required tests
 
 - INV-33: a moved version whose sums differ from what the new core would give keeps its sums, also after opening, comparing and restarting.
-- INV-34: a move is interrupted and run again on a copy of the data containing complete, incomplete and contradictory estimates, and two estimates of one object without names of their parts of work. Each estimate is moved once or reported with a reason, the two unnamed ones are moved and named in the report, no comment text or version note is present, and the source is unchanged.
+- INV-34: a move is run on a copy of the data containing complete, incomplete and contradictory estimates, and two estimates of one object without names of their parts of work. It is interrupted at each step and run again.
+  - After every interruption each estimate is either absent from PresuPro or complete there.
+  - At the end each estimate is moved once or reported with a reason, and appears once in the report. The two unnamed ones are moved and named in the report.
+  - Every estimate reported as moved is compared with its source: all lines, the fee line, every version, client decision and document link, and every state in progress are present with the recorded facts, except what rule 2 leaves behind and rule 8 joins.
+  - Two owner's records with the same version, outcome, channel and date give one mark, and the report names both. Two that differ only in the channel, or only in the date, give two marks.
+  - No comment text or version note is present, and the source is unchanged.
 
 ### Consequence
 
