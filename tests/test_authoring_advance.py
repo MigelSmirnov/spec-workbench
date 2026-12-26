@@ -255,11 +255,11 @@ def test_delegation_stops_even_with_rounds(tmp_path, monkeypatch, repair):
     monkeypatch.setattr(sequencer.cards, "required", lambda case: False)
     real_lint = sequencer.design_lint.lint_project
 
-    def lint(project, *, state):
+    def lint(project, *, state, **options):
         from types import SimpleNamespace
         if state == 1:
             return SimpleNamespace(summary=SimpleNamespace(models=1, errors=0))
-        return real_lint(project, state=state)
+        return real_lint(project, state=state, **options)
 
     monkeypatch.setattr(sequencer.design_lint, "lint_project", lint)
     monkeypatch.setattr(sequencer, "_research_step", lambda *args: None)

@@ -24,6 +24,7 @@ from typing import Any, Callable
 
 from . import judge, prompts, service
 from .provider import Provider
+from .ownership import UNDECIDED, OWNERS, without_hints, batch_text, parse as _owners
 
 STATE = 1
 SCHEMA = "spec_workbench_round_shadow.v1"
@@ -32,23 +33,8 @@ BATCH = 70
 ATTEMPTS = 3
 SHOWN_CHARACTERS = 160
 CONTEXT_CHARACTERS = 700
-UNDECIDED = ("ambiguous", "insufficient_context")
-OWNERS = (*range(8), "outside_method", *UNDECIDED)
 KINDS = ("not_ours", "contradiction", "answered", "missing")
 ANSWERS = ("author", "owner")
-
-
-def without_hints(text: str, keep: bool = False) -> str:
-    """The text without what tells its state: decision ids, file names and the
-    sentences that name a state. With `keep`, a text that is all such sentences stays."""
-    text = re.sub(r"\s+", " ", str(text)).strip()
-    text = re.sub(r"\s*\((?:[^()]*\b(?:R0|OR|INV|OQ)-\d+[^()]*)\)", "", text)
-    text = re.sub(r"\b0\d_\w+\.(?:md|json):?", "", text)
-    sentences = re.split(r"(?<=[.?!;])\s+", text)
-    kept = [s for s in sentences if not re.search(r"\bStates? \d|этап", s)]
-    text = " ".join(kept if kept or not keep else sentences)
-    text = re.sub(r"\b(?:R0|OR|OQ)-\d+\b", "an accepted decision", text)
-    return re.sub(r"\bStates? \d( action| actions)?", r"the accepted document\1", text)
 
 
 def _answer(provider: Provider, instruction: str, text: str, read: Callable[[str], Any]) -> tuple[Any, dict[str, Any]]:
@@ -76,17 +62,6 @@ def _rows(rows: Any, key: str, expected: list[str]) -> dict[str, dict[str, Any]]
     if len(found) != len(rows) or set(found) != set(expected):
         raise ValueError(f"answers {sorted(set(expected) ^ set(found))[:5]} are missing, repeated or not asked")
     return found
-
-
-def _owners(answer: str, expected: list[str]) -> dict[str, Any]:
-    owners = {}
-    for key, row in _rows(json.loads(answer[answer.index("["): answer.rindex("]") + 1]), "statement_id", expected).items():
-        owner = row["owning_state"]
-        owner = int(owner) if isinstance(owner, str) and owner.isdigit() else owner
-        if owner not in OWNERS or isinstance(owner, bool):
-            raise ValueError(f"{key}: no such owner: {owner!r}")
-        owners[key] = owner
-    return owners
 
 
 def _verdicts(answer: str, expected: list[str]) -> dict[str, dict[str, Any]]:
@@ -145,7 +120,7 @@ def run(case: Path, asker: Provider, judging: Provider, round_name: str | None =
     judge_text = prompts.judge_input(prompts.ask_input(texts[0]), topics, None)
 
     def ask_filter(batch: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
-        text = "ITEMS\n" + "\n".join(json.dumps(item, ensure_ascii=False) for item in batch) + "\n"
+        text = batch_text(batch)
         return _answer(asker, filter_instruction, text, lambda a: _owners(a, [i["statement_id"] for i in batch]))
 
     with ThreadPoolExecutor(max_workers=4) as pool:

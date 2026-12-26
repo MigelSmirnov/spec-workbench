@@ -204,7 +204,7 @@ def test_the_described_commands_answer_as_their_functions(tmp_path: Path, state:
         served = graph.served(case, name, **bound)
         assert served["outcome"] == "reported" and served == graph.direct(case, name, **bound)
         # This research fixture is outside the opt-in delegation pilot.
-        assert served["ready"] is (name == "state2_delegation")
+        assert served["ready"] is (name in graphs.DELEGATED_STEPS)
 
 
 def test_the_command_reports_by_its_exit_code(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
