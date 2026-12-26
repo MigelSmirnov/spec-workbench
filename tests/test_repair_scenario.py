@@ -301,11 +301,12 @@ class Later(Case):
         self.assertEqual((confirmed.call_args.kwargs["graph"], ask.call_args.args[1]), ("design", 4))
 
     def test_the_closures_are_a_ticket_and_the_notes_are_none(self):
+        (self.case / "60_contracts.md").write_text("# Contracts\n")
         for name in ("60_contracts.json", "60_model_closure.json", "60_data_closure.json", "70_pages_closure.json"):
             (self.case / name).write_text('{"field": 1}')
         ticket = revision.issue(self.case, ["OR-1"], state=6)
         self.assertEqual((set(ticket["documents"]), set(ticket["context"])),
-                         ({"60_contracts.json", "60_model_closure.json", "70_pages_closure.json"}, {"50_public_apis.md"}))
+                         ({"60_contracts.md", "60_contracts.json", "60_model_closure.json", "70_pages_closure.json"}, {"50_public_apis.md"}))
         revision.submit(self.case, ticket, self.edits("60_model_closure.json", "1", "2"), "w1")
         self.assertTrue((self.case / "state6_revisions.json").exists())
         self.assertNotIn(7, revision.LATER)

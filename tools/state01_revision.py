@@ -75,7 +75,7 @@ LATER = {
         "given, checked, kept, shown and classed as its neighbours are. 60_data_closure.json, the plan of the contracts and "
         "the imports are not given: name in the report what they would need"),
 }
-CLOSURE_FILES = ("60_contracts.json", "60_model_closure*.json", "70_*_closure.json")
+CLOSURE_FILES = ("60_contracts.md", "60_contracts.json", "60_model_closure*.json", "70_*_closure.json")
 
 
 def _later_policy(state: int) -> str:
