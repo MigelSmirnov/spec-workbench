@@ -237,7 +237,8 @@ templates (R0-29, A19; owner, 2026-11-30).
 
 The owner's request a page answers, the answer an operation gave it — a
 refusal among them — and the page's CSRF value, which `owner_sessions`
-gives for the page's session, or none for a page made without one.
+gives for the page's session, or none for a page made without one or whose
+session ended while the request was carried out (OR-09).
 
 ### Outputs
 
@@ -278,7 +279,10 @@ carries a request id from `random_values.mint_identity` made when it is
 rendered (A01 rule 1). Every form of an action whose route (M27) is
 a change carries the CSRF value it is given in the CSRF field, and every
 other form, a read's GET form
-and the sign-in form among them, none (A13 rules 4, 5, 7). Every form states
+and the sign-in form among them, none (A13 rules 4, 5, 7). When it is given
+none because the session ended while the request was carried out, the page is
+rendered whole all the same: no form is left out, and the CSRF field of each
+form of a change is empty (OR-09). Every form states
 the version of what it acts on — a project's or a Customer's revision, an
 agent session's access version, a confirmation step's shown version — and
 a confirmation step's form its confirmation value (A04, A12 rule 3, A13

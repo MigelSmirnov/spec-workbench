@@ -317,8 +317,9 @@ answers the value or none as the session stands before or after such an
 end, never in between. It is asked after the request was
 admitted, so a session that reached a limit while the request ran still
 answers its value, and the page of a request that passed completes (A13
-rule 2); a session ended since answers none, and the page is rendered
-without forms that need one.
+rule 2); a session ended since answers none, and the page is still
+shown whole, its forms of changes carrying an empty CSRF value; a change sent
+from such a form is refused at stage (1) (A13 rules 2, 5; OR-09).
 
 ### Errors
 
