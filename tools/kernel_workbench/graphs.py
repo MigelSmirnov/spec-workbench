@@ -69,10 +69,10 @@ def _notes_served(case: Path, name: str, *, factory_root: Path | None, snapshot:
 
 
 def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
-    if name == "state2_delegation":
+    if name in DELEGATED_STEPS:
         import state2_gate
         try:
-            report = state2_gate.status(case)
+            report = state2_gate.status(case, name)
         except (ValueError, OSError):
             return adapter.failure(name, "no_report", snapshot=snapshot, tools=tools)
         return adapter.reduce_report(name, adapter.load_operations()[name], report, snapshot=snapshot, tools=tools)
@@ -104,20 +104,24 @@ def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
                 step, codes = name, result["codes"]
                 action = "repair_tool_run" if result["outcome"] == "error" else \
                     operations[name]["action_on_findings" if result["errors"] else "action"]
-                if name == "state2_delegation" and "STATE2-ROUTE" in codes:
-                    action = "decision.route"
-                if name == "state2_delegation" and "STATE2-REVIEW" in codes:
-                    action = "decision.review"
-                if name == "state2_delegation" and "STATE2-HOLD" in codes:
-                    action = "decision.hold"
-                if name == "state2_delegation" and "STATE2-OWNER" in codes:
-                    action = "owner.answer"
-                if name == "state2_delegation" and "STATE2-VERIFY" in codes:
-                    action = "delegate.verify"
                 break
         return {"check": DECISION, "snapshot": snapshot, "tools": tools, "outcome": "reported", "ready": not step,
                 "step": step, "action": action, "codes": codes}
     return decide
+
+
+def delegated_step(case: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The first open step of delegated State 2, decided by the graph's own rule, and the step's report."""
+    import state2_gate
+
+    bound, results = {"snapshot": "", "tools": ""}, {}
+    for name in DELEGATED_STEPS:
+        results[name] = _state0_direct(case, name, factory_root=None, **bound)
+        if not results[name]["ready"]:
+            break
+    decision = _decide(tuple(results))(results, **bound)
+    return decision, {} if decision["ready"] or decision["action"] == "repair_tool_run" else \
+        state2_gate.status(case, decision["step"])
 
 
 def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
@@ -131,10 +135,13 @@ NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
 # The form of the frame first: a frame the gate refuses is one the rounds cannot see.
 # then the research, where the case declares its sources: a round on an unresearched text asks about inventions.
 STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
-# Delegated State 2 text must be current before research or rounds on that text.
+# Delegated State 2: a sound draft, then its questions one after another, then the revision that takes the answers in.
+# The text is current before research or rounds on it; what they ask starts at the question steps again.
+DELEGATED_STEPS = ("state2_receipt", "state2_draft", "state2_route", "state2_review", "state2_owner",
+                   "state2_delegation")
 LATER_STATE_ORDERS = {
     1: ("state1_research", "state1_round"),
-    2: ("state2_delegation", "state2_research", "state2_round"),
+    2: (*DELEGATED_STEPS, "state2_research", "state2_round"),
 }
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),

@@ -32,7 +32,6 @@ import design_state0
 import state_forms
 import decision_route
 import state2_delegation
-import state2_gate
 import design_model_cards as cards
 import design_stage4
 import design_stage5
@@ -696,7 +695,7 @@ def _state2_write(project: Path, project_text: str, step: dict[str, Any]) -> dic
     """Route both the first draft and a failed draft to a separate worker."""
     if not state2_delegation.required(project):
         return step
-    repair = state2_gate.repair(project)
+    repair = (project / state2_delegation.RECEIPT).exists()
     try:
         task = state2_delegation.issue(project, repair=repair)
     except (ValueError, OSError) as exc:
@@ -708,6 +707,48 @@ def _state2_write(project: Path, project_text: str, step: dict[str, Any]) -> dic
                            ["issue", project_text, *(["--repair"] if repair else [])])
     step.update(blocked=True, action=action, delegation=task, question_round=None,
                 reason="Delegate State 2 to a separate worker before writing. " + step["reason"])
+    return step
+
+
+QUESTION_STEPS = {
+    "decision.route": ([], "Classify the pending State 2 questions by the state that owns them. It asks a model: agree on it "
+                           "with the owner."),
+    "decision.review": (["--review"], "An earlier state or no clear one owns some questions: have them judged on the "
+                                      "case's evidence. It asks a model: agree on it with the owner."),
+    "decision.hold": (["--status"], "The judge could not settle some questions. Resolve the evidence at its source or "
+                                    "bind the owner's decision. No reopening is authorized."),
+    "owner.answer": (["--owner"], "Ask the owner to resolve the State 2 questions, record the decisions in an owner "
+                                  "source and bind each question to its decision with tools/decision_answer.py."),
+}
+
+
+def _delegated_state2_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
+    """What the State 2 graph names before the research, with what is needed to do it.
+
+    The order and the action are the graph's own (kernel_workbench.graphs), so a step added there is named here.
+    """
+    from kernel_workbench.graphs import delegated_step
+
+    decision, report = delegated_step(project)
+    if decision["ready"]:
+        return None
+    action, findings = decision["action"], report.get("findings", [])
+    extra: dict[str, Any] = {}
+    reason = findings[0]["message"] if findings else f"The step {decision['step']} gave no report."
+    if action in QUESTION_STEPS:
+        reason = QUESTION_STEPS[action][1]
+    if action == "owner.answer":
+        extra["owner_questions"] = decision_route.owner_questions(project)
+    step = _result(sequence=sequence, project=project, project_text=project_text, phase="state2_rules_decisions",
+                   blocked=True, question_round=None, reason=reason, findings=findings,
+                   summary={"state": 2, "step": decision["step"], "codes": decision["codes"]}, **extra)
+    if action in QUESTION_STEPS:
+        step["action"] = _named_action(action, "tools/decision_route.py", [project_text, *QUESTION_STEPS[action][0]])
+        step["decision_routes"] = decision_route.reviewed(project)[0]
+        return step
+    if action.startswith("delegate."):
+        return _state2_write(project, project_text, step)
+    step["action"] = _named_action(action, "tools/state2_gate.py", [project_text, "--step", decision["step"]])
     return step
 
 
@@ -760,6 +801,10 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
             findings=_lint_findings(state1),
         )
 
+    if state2_delegation.required(project):
+        step = _delegated_state2_step(sequence, project, project_text)
+        if step is not None:
+            return step
     state2_source = _has_state_source(project, 2)
     try:
         state2 = design_lint.lint_project(project, state=2)
@@ -771,36 +816,6 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
         )
         return _state2_write(project, project_text, step)
     s2 = state2.summary
-    if state2_delegation.required(project):
-        operation, routes = decision_route.status(project)
-        if operation != "ready":
-            step = _result(sequence=sequence, project=project, project_text=project_text,
-                           phase="state2_rules_decisions", blocked=True, question_round=None,
-                           reason="Classify pending decisions before handoff." if operation == "decision.route" else
-                           "Run an independent evidence review." if operation == "decision.review" else
-                           "Resolve the disputed evidence. No reopening is authorized.",
-                           summary={"state": 2}, action=_named_action(operation, "tools/decision_route.py",
-                           [project_text] + {"decision.review": ["--review"], "decision.hold": ["--status"]}.get(operation, [])))
-            step["decision_routes"] = routes
-            return step
-        pending_owner = state2_gate.needs_owner(state2, routes)
-        if state2_gate.needs_owner(state2) and not pending_owner:
-            step = _result(sequence=sequence, project=project, project_text=project_text,
-                           phase="state2_rules_decisions", blocked=True, question_round=None,
-                           reason="Transfer out-of-scope questions before review.")
-            return _state2_write(project, project_text, step)
-        if pending_owner:
-            current = decision_route.owner_questions(project, routes)
-            step = _result(
-                sequence=sequence, project=project, project_text=project_text,
-                phase="state2_rules_decisions", blocked=True, question_round=None,
-                reason="Ask the owner to resolve the State 2 questions, then delegate the revision.",
-                summary={"state": 2, "open_questions": len(current), "errors": s2.errors},
-                owner_questions=current, findings=_lint_findings(state2),
-                action=_named_action("owner.answer", "tools/decision_route.py", [project_text, "--owner"]),
-            )
-            step["decision_routes"] = routes
-            return step
     unread = _unread_step(sequence, project, project_text, "state2_rules_decisions", s2.decisions)
     if unread is not None:
         return _state2_write(project, project_text, unread)

@@ -163,40 +163,42 @@ The common scope comes from the phase. The ticket's top-level instruction
 specializes the role and is covered by the ticket digest. Reissue outstanding
 tickets on upgrade. Existing submitted receipts retain their input digest.
 
-### Independent decision routing for delegated State 2
+### Questions of a delegated State 2
 
-Follow the action from `next`. When it reports `decision.route`, inspect
-`python tools/decision_route.py CASE --preview` offline. With the owner's
-permission to invoke Haiku, run `python tools/decision_route.py CASE` in the
-case checkout. This calls Claude CLI and writes `decision-route-state2.json`.
-Keep it with the case. Inspect `--status` and run next again. Neither next
-nor advance invokes Haiku automatically. The inputs are indexed State 2 open
-questions, the latest State 2 research owner questions and the latest review
-topics. A changed input invalidates the report. Do not edit the report.
+`next` and the `state2` kernel graph name the same steps in the same order
+([KERNEL_SHADOW_WORKBENCH.md](../../tools/KERNEL_SHADOW_WORKBENCH.md)):
 
-Only current questions go to the owner. Carry later decisions to their
-destination. At `decision.review`, inspect `python tools/decision_route.py CASE --review --preview`.
-With authorization run `python tools/decision_route.py CASE --review`. This calls Haiku
-once in a fresh session with disputed inputs, boundaries, State 0–2 texts and
-the files declared in research_sources.json, including their authority and notes.
-A change to source contents or authority invalidates review. An answered verdict
-supported only by draft, reference or marked material returns to current.
-Check that the literal owner quotation actually settles every part of the question.
-If validation fails, the CLI prints the private temporary diagnostic path. It holds
-raw responses and usage. Keep it out of Git and remove it after inspection.
+| Action | What to do |
+|---|---|
+| `decision.route` | `python tools/decision_route.py CASE`: Haiku names the state that owns each pending question. `--preview` shows the input offline. |
+| `decision.review` | `python tools/decision_route.py CASE --review`: Haiku judges, on States 0–2 and the declared sources, the questions routed to an earlier state or to none. `--review --preview` shows them. |
+| `decision.hold` | The judge could not settle a question. Resolve its evidence in States 0–1 or a source, or bind the owner's decision. Nothing is reopened by it. |
+| `owner.answer` | `python tools/decision_route.py CASE --owner` lists the questions. Write the owner's decisions in a source with the authority `owner`, then bind each question: `python tools/decision_answer.py CASE research-01:3 OR-79`. |
 
-Routing ready means classification is complete. Any current question from the
-index, research or review still blocks progression. Use
-`python tools/decision_route.py CASE --owner` to see the same questions as
-`owner.answer`. Read the original alongside any narrower remaining question.
-Record owner decisions at their source and refresh affected inputs before continuing.
-Keep `decision-review-state2.json` with the case. Quotations are checked for literal
-presence, not semantic correctness. At `decision.hold` stop. Independently compare the disputed
-statement with the relevant layer and accepted facts. A reference to an
-earlier layer does not establish a missing fact. Record the evidence and
-resolve ambiguity at its source before rerouting. No route authorizes
-editing a closed state or paying for a new round. Never turn a research
-recommendation into a decision by accepting its routing label.
+The first two ask a model through the Claude CLI: agree on each with the owner.
+Neither `next` nor `advance` runs them. The questions are the indexed State 2
+open questions, the owner questions of the latest research and those the judge
+of the latest round gave to the owner. A round's other topics are the author's
+and are closed by `design_questions.py dispose`.
+
+Every step keeps its result for each question, beside the case:
+
+- a classification holds while the question's own text does;
+- a `current` or `defer` verdict holds as long; an `answered` one also needs
+  its quotation to stand in an owner source; one that holds the chain is judged
+  again when States 0–1 or a source change;
+- an answer holds while neither the question nor the decision's text changed.
+  An answered question is not classified or judged, so binding one before
+  `decision.route` saves the call.
+
+The tools check that a quotation or a decision exists, not that it settles the
+question. `decision_answer.py` prints the passage and its section: read them. A
+research recommendation is not a decision, and neither is a route. When a model's
+answer is refused, the error names a private file with the raw response; remove
+it after reading. Commit the three `decision-*-state2.json` files with the case.
+
+The answers become an input of State 2, so the next step is `delegate.repair`,
+and the ticket names the decisions of each question.
 
 For projects with `state2_delegated` in `PROJECT_INDEX.json`, `next` and `advance`
 return a delegation task before the first draft or a repair. Save the exact
@@ -209,8 +211,8 @@ python tools/state2_delegation.py submit "$CASE" ticket.json candidate.md --work
 python tools/state2_delegation.py verify "$CASE"
 ```
 
-Run `next` again. For `owner.answer`, obtain the owner's decisions before
-requesting a revision with `python tools/state2_delegation.py issue "$CASE" --repair`.
+Run `next` again. A revision is issued with
+`python tools/state2_delegation.py issue "$CASE" --repair` once no question waits.
 Restore any unrecorded edits before retrying. Receipts detect drift and record
 worker IDs. The orchestrator is responsible for worker isolation.
 

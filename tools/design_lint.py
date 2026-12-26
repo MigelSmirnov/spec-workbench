@@ -935,8 +935,11 @@ def _enrich_finding(project: Path, draft: _FindingDraft) -> Finding:
     )
 
 
-def lint_project(project: Path, *, state: int = DEFAULT_STATE) -> LintReport:
-    """Analyze one design state using only the structural design index."""
+def lint_project(project: Path, *, state: int = DEFAULT_STATE, current: bool = True) -> LintReport:
+    """Analyze one design state using only the structural design index.
+
+    ``current=False`` reads a delegated State 2 draft whose inputs changed since it was written.
+    """
     if state not in SUPPORTED_STATES:
         raise DesignLintError(
             f"design_lint supports States 1 and 2, got State {state}"
@@ -961,7 +964,7 @@ def lint_project(project: Path, *, state: int = DEFAULT_STATE) -> LintReport:
         import state2_delegation
         if state2_delegation.required(project):
             try:
-                state2_delegation.verify(project)
+                (state2_delegation.verify if current else state2_delegation.inputs)(project)
             except (ValueError, OSError) as exc:
                 raise DesignLintError(f"State 2 delegation gate: {exc}") from exc
     selected_items = [item for item in index["items"] if item["state"] == state]

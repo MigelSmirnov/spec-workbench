@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 
+import decision_answer
 import decision_route
 import design_index
 import design_prompt
@@ -77,7 +78,7 @@ def _brief(case):
     inputs = documents.design_documents(case, 1)
     if {state for state, _ in inputs} != {0, 1}:
         raise ValueError("State 2 needs named State 0 and State 1 documents")
-    return {
+    brief = {
         "case": case.resolve().name, "output": OUTPUT,
         "instruction": ("Use a fresh worker with no inherited conversation or repository access. "
                         "Use only these inputs as evidence. Return the complete State 2 Markdown only. "
@@ -93,6 +94,11 @@ def _brief(case):
                       "as their note specifies, reference sources are background only."),
         "carried": _carried(case),
     }
+    answers = decision_answer.load(case)
+    if answers:  # absent without answers, so that earlier receipts keep their digest
+        brief["answered"] = {key: {"question": row["question"], "decisions": sorted(row["decisions"])}
+                             for key, row in answers.items()}
+    return brief
 
 
 def _history(case):
@@ -126,6 +132,12 @@ def _history(case):
     return rows
 
 
+def inputs(case: Path) -> None:
+    """Raise unless the recorded revisions are intact and the inputs of a handoff can be read."""
+    _history(case)
+    _brief(case)
+
+
 def verify(case: Path) -> dict:
     rows = _history(case)
     if not rows:
@@ -148,13 +160,16 @@ def issue(case: Path, repair=False) -> dict:
               "instruction": design_prompt.policy("repair" if repair else "author"),
               "brief": _brief(case)}
     if repair:
-        operation, routes = decision_route.status(case)
-        if operation != "ready":
-            raise ValueError(f"{operation} required before repair")
+        import state2_gate
+        waiting = state2_gate.open_question_step(case)
+        if waiting:
+            raise ValueError(f"{waiting} required before repair")
+        routes = decision_route.reviewed(case)[0]
         if routes:
             ticket["decision_routes"] = routes
-            ticket["instruction"] += (" Use review evidence for answered items. Only current decisions may become new rules here. Transfer deferred "
-                                      "questions to their owning state. Remove outside-method questions.")
+            ticket["instruction"] += (" decision_routes holds the questions raised on this state: write an answered one "
+                                      "as its decisions say and remove it from the open questions, leave a current one "
+                                      "open, hand a deferred one to its owning state, remove one outside the method.")
         ticket["draft"] = (case / OUTPUT).read_text(encoding="utf-8")
         rounds = [p for p in case.glob("questions/state2/round-*/summary.json")
                   if p.parent.name.removeprefix("round-").isdigit()]
