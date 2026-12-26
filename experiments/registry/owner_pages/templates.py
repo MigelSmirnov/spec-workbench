@@ -333,7 +333,7 @@ SESSION_ACCESS = """<main>{% if answer.changed %}<p class="ok" role="status">Г�
 {% if a.request_pending %}<section class="card"><h2>Запрос доступа</h2><div class="row">
 <form method="post" action="/answer_access_request?target={{ a.session_id | url }}" class="row">""" + CSRF + """\
 <input type="hidden" name="stated_version" value="{{ a.access_version }}"><input type="hidden" name="access_answer.answer_kind" value="grant">
-<div class="field"><label for="g-project">Номер проекта</label><input id="g-project" type="text" name="access_answer.project_id" value=""></div>
+<div class="field"><label for="g-project">Номер проекта</label><input id="g-project" type="text" name="access_answer.project_id" value="" required></div>
 <div class="field"><label for="g-active">Сделать активным</label><select id="g-active" name="access_answer.make_active">\
 <option value="false">Нет</option><option value="true">Да</option></select></div>
 <button type="submit" class="primary">Выдать проект</button></form>
@@ -352,7 +352,7 @@ SESSION_ACCESS = """<main>{% if answer.changed %}<p class="ok" role="status">Г�
 <section class="card"><h2>Выдать проект</h2>
 <form method="post" action="/grant_project?target={{ a.session_id | url }}" class="row">""" + CSRF + """\
 <input type="hidden" name="stated_version" value="{{ a.access_version }}">
-<div class="field"><label for="gp-project">Номер проекта</label><input id="gp-project" type="text" name="project_id" value=""></div>
+<div class="field"><label for="gp-project">Номер проекта</label><input id="gp-project" type="text" name="project_id" value="" required></div>
 <div class="field"><label for="gp-active">Сделать активным</label><select id="gp-active" name="make_active"><option value="false">Нет</option><option value="true">Да</option></select></div>
 <button type="submit" class="primary">Выдать</button></form></section>
 <section class="card danger"><h3>Завершить сессию</h3>
