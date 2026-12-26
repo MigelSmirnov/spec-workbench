@@ -163,6 +163,12 @@ The common scope comes from the phase. The ticket's top-level instruction
 specializes the role and is covered by the ticket digest. Reissue outstanding
 tickets on upgrade. Existing submitted receipts retain their input digest.
 
+### A repair that reaches an earlier state
+
+When a State 2 finding or an owner decision changes States 0 or 1, follow
+[REPAIR_SCENARIO.md](REPAIR_SCENARIO.md): one kernel graph over States 0 to 2 and a
+host that runs the isolated revisions and stops for the owner.
+
 ### Questions of a delegated State 2
 
 `next` and the `state2` kernel graph name the same steps in the same order
