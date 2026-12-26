@@ -51,6 +51,14 @@ class Routing(unittest.TestCase):
         self.assertEqual(rows["round-01:1"]["destination"], "check_previous")
         self.assertEqual(route.run(self.case, Recorded([2, 2, "ambiguous"]))[0], "decision.review")
 
+    def test_incomplete_receipt_cannot_unlock(self):
+        route.run(self.case, Recorded([2]))
+        path = self.case / route.REPORT
+        record = json.loads(path.read_text())
+        record["answers"].clear()
+        path.write_text(json.dumps(record))
+        self.assertEqual(route.status(self.case)[0], "decision.route")
+
     def test_invalid_result_never_unlocks(self):
         with self.assertRaises(ValueError):
             route.run(self.case, Recorded([99]))

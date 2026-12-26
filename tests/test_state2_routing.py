@@ -46,6 +46,13 @@ class State2Routing(unittest.TestCase):
         self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-ROUTE")
         with patch.object(decision_route, "status", return_value=("ready", {"OQ-1": {"destination": "current"}})):
             self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-OWNER")
+        graph = graphs.GRAPHS["state2"]
+        node = graph.nodes[0]
+        args = dict(snapshot="case", tools="tools")
+        result = graph.direct(self.case, node, factory_root=None, **args)
+        self.assertEqual(graph.decide({node: result}, **args)["action"], "decision.route")
+        with self.assertRaisesRegex(ValueError, "decision.route"):
+            delegation.issue(self.case, repair=True)
         plan = design_editor.plan_edit(self.case, "replace-item", "A1", draft.encode())
         with self.assertRaisesRegex(design_editor.DesignEditorError, "delegation"):
             design_editor.apply_plan(plan)
@@ -65,9 +72,9 @@ class State2Routing(unittest.TestCase):
         self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-ROUTE")
         with patch.object(decision_route, "status", return_value=("ready", {"OQ-1": {"destination": "current"}})):
             self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-OWNER")
-        broken = draft.replace("references: OQ-1", "references: A1")
-        delegation.submit(self.case, delegation.issue(self.case, repair=True), broken, "second")
-        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-ROUTE")
+            broken = draft.replace("references: OQ-1", "references: A1")
+            delegation.submit(self.case, delegation.issue(self.case, repair=True), broken, "second")
+            self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-REPAIR")
 
     def test_ordinary_case(self):
         self.assertTrue(state2_gate.status(self.case.parent)["ready"])
