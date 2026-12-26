@@ -226,9 +226,10 @@ readings, so an action's today is `operations`' (`_today_of`).
   (row model `OwnerActionRoute`, one row per `OwnerAction` member): a read
   by `GET`, every other action by `POST`, at the path `/` and the action's
   value, the project list at `/`; the row also says whether the action is a
-  change, whose form carries the CSRF value (A13 rule 2), and whether it
+  change, whose form carries the CSRF value (A13 rule 2), whether it
   touches an uploaded file (A16 rule 2) — `show_confirmation` touching one
-  only when its `confirm_action` is `confirm_import`. A method and path of
+  only when its `confirm_action` is `confirm_import` — and, by
+  `is_sign_out`, whether it is the sign-out (OR-07). A method and path of
   no row name no action: `OwnerRequest.action` is then none, and
   `operations` refuses the request after stage (1) as `invalid_request`
   (`outside_closed_list`) at stage (4). The target is the query parameter
@@ -248,8 +249,10 @@ readings, so an action's today is `operations`' (`_today_of`).
   are read (owner, 2026-11-29). A row's `reads_as` says how the field's text is read: as the text
   itself, an integer's decimal digits, `true` or `false`, or an enumeration
   member's value. A union's fields are the rows of all its variants, and its
-  discriminator chooses the variant. A field the form leaves out is none,
-  and a tuple none of whose positions are given is empty. A field whose name
+  discriminator chooses the variant. A field the form leaves out, or
+  gives with an empty text whatever its `reads_as`, is none; a text of white
+  space alone is not empty and is read as the row says (OR-09). A tuple none
+  of whose positions are given is empty. A field whose name
   neither a row nor `OWNER_CSRF_FIELD` names is not read and changes nothing
   (Route B run 20261126_091939: notes that said "no row" without the CSRF
   field left the CSRF value unread). A form that repeats a name,
