@@ -117,6 +117,19 @@ class Revision(Case):
             self.assertEqual(self.frame.read_text(), FRAME)
             self.assertFalse((self.case / revision.RECEIPT).exists())
 
+    def test_passages_are_found_in_the_text_the_worker_read(self):
+        ticket = revision.issue(self.case, ["OR-1"])
+        first, second = "A name typed into a comment is kept.", "The history stays."
+        both = {"edits": [{"document": "00_product.md", "old": first, "new": f"{first} {second}"},
+                          {"document": "00_product.md", "old": second, "new": "The history is kept."}],
+                "cards": [], "report": "r"}
+        texts, _ = revision._edited(ticket, both)
+        self.assertIn(f"{first} {second}", texts["00_product.md"])
+        self.assertIn("\nThe history is kept.\n", texts["00_product.md"])
+        both["edits"][1]["old"] = "comment is kept."
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            revision._edited(ticket, both)
+
     def test_a_stale_ticket_a_used_worker_and_an_unknown_decision_are_refused(self):
         ticket = revision.issue(self.case, ["OR-1"])
         self.frame.write_text(FRAME + "\n")

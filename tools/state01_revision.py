@@ -208,13 +208,23 @@ def _edited(ticket: dict[str, Any], answer: dict[str, Any]) -> tuple[dict[str, s
     if not isinstance(answer, dict) or set(answer) != {"edits", "cards", "report"}:
         raise ValueError("the answer holds exactly edits, cards and report")
     texts, models = dict(ticket["documents"]), json.loads(json.dumps(ticket["cards"]))
+    # each passage is found in the document as the worker read it: what one edit writes neither hides nor doubles another
+    places: dict[str, list[tuple[int, int, str]]] = {}
     for edit in answer["edits"]:
         name, old = edit["document"], edit["old"]
         if name not in texts:
             raise ValueError(f"{name} is not a document of the ticket")
         if not old or texts[name].count(old) != 1:
             raise ValueError(f"{name}: a passage to replace occurs {texts[name].count(old)} times: {old[:60]!r}")
-        texts[name] = texts[name].replace(old, edit["new"])
+        start = texts[name].index(old)
+        places.setdefault(name, []).append((start, start + len(old), edit["new"]))
+    for name, found in places.items():
+        found.sort(key=lambda place: place[:2], reverse=True)
+        for (start, _, _), (_, end, _) in zip(found, found[1:]):
+            if end > start:
+                raise ValueError(f"{name}: two passages to replace overlap: {texts[name][start:end][:60]!r}")
+        for start, end, new in found:
+            texts[name] = texts[name][:start] + new + texts[name][end:]
     for edit in answer["cards"] or []:  # a case without cards is given null and may answer null
         card = next((c for c in models or [] if c["id"] == edit["id"]), None)
         path = edit["path"]
