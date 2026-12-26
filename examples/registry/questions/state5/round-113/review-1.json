@@ -1,0 +1,104 @@
+{
+ "open_points": [
+  {
+   "unit": "50_public_apis_0_conventions.md:Constants each module imports",
+   "subject": "POINTER_VALUE_FAILURE_KINDS and publish_pointer failure ordering",
+   "kind": "undefined_constant_semantics",
+   "text": "| `artifact_pointers` | `ARTIFACT_TYPE_OWNERS`, `REFUSAL_STAGE_EXISTENCE`, `REFUSAL_STAGE_VALUES`, `REFUSAL_STAGE_LIFECYCLE`, `POINTER_VALUE_FAILURE_KINDS` |",
+   "question": "Which publish-time failures does `POINTER_VALUE_FAILURE_KINDS` order, and must `artifact_pointers.publish_pointer` use that imported order as the authoritative ordering of simultaneous stage-(4) failure kinds instead of deriving the order from its prose Errors list or an enum order?",
+   "options": [
+    "It orders exactly `missing_value`, `malformed_request_id`, and `unknown_artifact_type`, and publish_pointer must use that order.",
+    "It orders every failure publish_pointer can return, including failures from other stages.",
+    "It is only descriptive metadata; publish_pointer continues to derive ordering from its Errors list.",
+    "It orders a different subset or sequence that the later data declaration chooses."
+   ],
+   "consequences": [
+    "The first option preserves the visible existing stage-(4) order while making the constant authoritative.",
+    "The second duplicates stage precedence already fixed elsewhere and may conflate ordering across stages with ordering within a stage.",
+    "The third leaves the newly imported constant unused or creates two authorities for the same order.",
+    "The fourth lets the generated refusal order change even though OR-07 says program behaviour is unchanged."
+   ],
+   "default_guess": "Treat it as the authoritative ordered stage-(4) sequence `missing_value`, `malformed_request_id`, `unknown_artifact_type`, and state that publish_pointer uses it.",
+   "witness": {
+    "initial": "A publish request names an undeclared type, supplies neither `uri` nor `payload_ref`, and carries a malformed request id, so several stage-(4) failures are present.",
+    "events": [
+     "`artifact_pointers.publish_pointer` checks the request's values.",
+     "It constructs the refusal's ordered failure entries."
+    ],
+    "outcomes": [
+     "The module orders the kinds by `POINTER_VALUE_FAILURE_KINDS`.",
+     "The module orders them by the textual Errors list, enum declaration, or local checking order, which may differ from the constant."
+    ],
+    "observer": "The service or owner receiving the ordered refusal"
+   }
+  },
+  {
+   "unit": "50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`",
+   "subject": "propagation of the OWNER_ACTIONS sign-out fact to owner-session admission",
+   "kind": "missing_caller_callee_obligation",
+   "text": "The action is the row of the imported `OWNER_ACTIONS` constant whose method and path are the request's, and that row says whether the request is a change, whether it touches an uploaded file — the confirmation step touching one only when the action it confirms is the import — and whether it is the sign-out (OR-07);",
+   "question": "How is the row's `is sign-out` fact supplied across the `owner_interface` → `operations.perform_owner_operation` → `owner_sessions.admit_owner_request` boundary: does the interface pass the three admission facts it read, does operations receive and forward an admission value, or must operations independently read the same action row?",
+   "options": [
+    "`owner_interface` passes the row's change, uploaded-file and sign-out facts as admission metadata to `operations.perform_owner_operation`, which forwards them unchanged.",
+    "The owner request passed to operations includes those semantic facts as part of the request value.",
+    "`operations` independently imports and looks up `OWNER_ACTIONS` from the action.",
+    "`operations` derives sign-out from the action by a separate hard-coded comparison."
+   ],
+   "consequences": [
+    "Passing admission metadata keeps route interpretation in `owner_interface` and gives `admit_owner_request` the fact explicitly.",
+    "Embedding the facts in the request makes them part of the inter-module request contract and requires later shapes to preserve them.",
+    "A second lookup requires an additional direct dependency and two modules to agree on route interpretation.",
+    "A hard-coded comparison leaves the new table fact non-authoritative and can diverge from a later table change."
+   ],
+   "default_guess": "Have `owner_interface` pass the row's three admission facts to `operations.perform_owner_operation`, and require operations to forward them unchanged to `admit_owner_request`.",
+   "witness": {
+    "initial": "A valid owner session exists, and no request currently holds its session lock.",
+    "events": [
+     "The browser sends the route whose `OWNER_ACTIONS` row marks it as sign-out.",
+     "Before the sign-out step finishes, the same browser sends another session-authenticated read."
+    ],
+    "outcomes": [
+     "The sign-out flag reaches `admit_owner_request`; admission marks the session signed out immediately, and the later read is refused at its session check.",
+     "The flag is not carried and is treated as false until the sign-out step runs; the later read can pass its session check and be served."
+    ],
+    "observer": "The owner's browser"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context: agreement of the earlier states' texts with this state\",\"subject\":\"derived manifest record for artifact_pointers.withdraw_pointer\",\"kind\":\"missing_boundary_guarantee\",\"text\":\"The transaction; the pointer id; the withdrawing principal; the action's instant.\",\"question\":\"Where does State 5 require the derived manifest record for withdrawal to declare that it has no idempotency-key input, has effect class `state-transition`, and refuses a replay, rather than leaving the manifest generator to infer those facts from the operation contract?\",\"options\":[\"Omit the idempotency-key field and use an explicit replay-behavior value for refusal.\",\"Represent the idempotency-key field as null and describe the refusal in the failure contract.\",\"Represent replay refusal solely as a typed operation failure, with no separate replay field.\",\"Use a shared write schema that forbids the idempotency field for withdrawal and declares an already-withdrawn failure.\"],\"consequences\":[\"An explicit replay value gives Kernel a direct machine-readable guarantee but requires that value in the manifest vocabulary.\",\"A null field preserves a uniform shape but creates a distinct null-versus-omitted contract state.\",\"A failure-only representation requires consumers to derive replay semantics from the failure contract.\",\"A shared schema reduces variation but needs an exact forbidden-field rule.\"],\"default_guess\":\"Omit the idempotency-key field and give the manifest an explicit replay-behavior value meaning that a repeat is refused.\",\"witness\":{\"initial\":\"A published pointer exists and Kernel has a manifest-derived binding for withdrawing it.\",\"events\":[\"Kernel withdraws the pointer; Registry commits the withdrawal, but Kernel loses the response.\",\"Kernel decides from the derived manifest whether and how to retry the same withdrawal.\"],\"outcomes\":[\"A manifest generator records no idempotency key, `state-transition`, and replay refusal; Kernel treats a retry as a new call expected to be refused as already withdrawn.\",\"A manifest generator applies a generic replay-safe write convention, adds or expects an idempotency key, or describes replay as returning the prior success.\"],\"observer\":\"Cabinet Kernel and the agent using its generated binding\"}},{\"unit\":\"50_public_apis_0_conventions.md:Constants each module imports\",\"subject\":\"POINTER_VALUE_FAILURE_KINDS and publish_pointer failure ordering\",\"kind\":\"undefined_constant_semantics\",\"text\":\"| `artifact_pointers` | `ARTIFACT_TYPE_OWNERS`, `REFUSAL_STAGE_EXISTENCE`, `REFUSAL_STAGE_VALUES`, `REFUSAL_STAGE_LIFECYCLE`, `POINTER_VALUE_FAILURE_KINDS` |\",\"question\":\"Which publish-time failures does `POINTER_VALUE_FAILURE_KINDS` order, and must `artifact_pointers.publish_pointer` use that imported order as the authoritative ordering of simultaneous stage-(4) failure kinds instead of deriving the order from its prose Errors list or an enum order?\",\"options\":[\"It orders exactly `missing_value`, `malformed_request_id`, and `unknown_artifact_type`, and publish_pointer must use that order.\",\"It orders every failure publish_pointer can return, including failures from other stages.\",\"It is only descriptive metadata; publish_pointer continues to derive ordering from its Errors list.\",\"It orders a different subset or sequence that the later data declaration chooses.\"],\"consequences\":[\"The first option preserves the visible existing stage-(4) order while making the constant authoritative.\",\"The second duplicates stage precedence already fixed elsewhere and may conflate ordering across stages with ordering within a stage.\",\"The third leaves the newly imported constant unused or creates two authorities for the same order.\",\"The fourth lets the generated refusal order change even though OR-07 says program behaviour is unchanged.\"],\"default_guess\":\"Treat it as the authoritative ordered stage-(4) sequence `missing_value`, `malformed_request_id`, `unknown_artifact_type`, and state that publish_pointer uses it.\",\"witness\":{\"initial\":\"A publish request names an undeclared type, supplies neither `uri` nor `payload_ref`, and carries a malformed request id, so several stage-(4) failures are present.\",\"events\":[\"`artifact_pointers.publish_pointer` checks the request's values.\",\"It constructs the refusal's ordered failure entries.\"],\"outcomes\":[\"The module orders the kinds by `POINTER_VALUE_FAILURE_KINDS`.\",\"The module orders them by the textual Errors list, enum declaration, or local checking order, which may differ from the constant.\"],\"observer\":\"The service or owner receiving the ordered refusal\"}},{\"unit\":\"50_public_apis_5_surfaces.md:`public_op:owner_interface.serve_owner_request`\",\"subject\":\"propagation of the OWNER_ACTIONS sign-out fact to owner-session admission\",\"kind\":\"missing_caller_callee_obligation\",\"text\":\"The action is the row of the imported `OWNER_ACTIONS` constant whose method and path are the request's, and that row says whether the request is a change, whether it touches an uploaded file — the confirmation step touching one only when the action it confirms is the import — and whether it is the sign-out (OR-07);\",\"question\":\"How is the row's `is sign-out` fact supplied across the `owner_interface` → `operations.perform_owner_operation` → `owner_sessions.admit_owner_request` boundary: does the interface pass the three admission facts it read, does operations receive and forward an admission value, or must operations independently read the same action row?\",\"options\":[\"`owner_interface` passes the row's change, uploaded-file and sign-out facts as admission metadata to `operations.perform_owner_operation`, which forwards them unchanged.\",\"The owner request passed to operations includes those semantic facts as part of the request value.\",\"`operations` independently imports and looks up `OWNER_ACTIONS` from the action.\",\"`operations` derives sign-out from the action by a separate hard-coded comparison.\"],\"consequences\":[\"Passing admission metadata keeps route interpretation in `owner_interface` and gives `admit_owner_request` the fact explicitly.\",\"Embedding the facts in the request makes them part of the inter-module request contract and requires later shapes to preserve them.\",\"A second lookup requires an additional direct dependency and two modules to agree on route interpretation.\",\"A hard-coded comparison leaves the new table fact non-authoritative and can diverge from a later table change.\"],\"default_guess\":\"Have `owner_interface` pass the row's three admission facts to `operations.perform_owner_operation`, and require operations to forward them unchanged to `admit_owner_request`.\",\"witness\":{\"initial\":\"A valid owner session exists, and no request currently holds its session lock.\",\"events\":[\"The browser sends the route whose `OWNER_ACTIONS` row marks it as sign-out.\",\"Before the sign-out step finishes, the same browser sends another session-authenticated read.\"],\"outcomes\":[\"The sign-out flag reaches `admit_owner_request`; admission marks the session signed out immediately, and the later read is refused at its session check.\",\"The flag is not carried and is treated as false until the sign-out step runs; the later read can pass its session check and be served.\"],\"observer\":\"The owner's browser\"}}]}",
+ "set_aside": [
+  {
+   "unit": "context: agreement of the earlier states' texts with this state",
+   "subject": "derived manifest record for artifact_pointers.withdraw_pointer",
+   "kind": "missing_boundary_guarantee",
+   "text": "The transaction; the pointer id; the withdrawing principal; the action's instant.",
+   "question": "Where does State 5 require the derived manifest record for withdrawal to declare that it has no idempotency-key input, has effect class `state-transition`, and refuses a replay, rather than leaving the manifest generator to infer those facts from the operation contract?",
+   "options": [
+    "Omit the idempotency-key field and use an explicit replay-behavior value for refusal.",
+    "Represent the idempotency-key field as null and describe the refusal in the failure contract.",
+    "Represent replay refusal solely as a typed operation failure, with no separate replay field.",
+    "Use a shared write schema that forbids the idempotency field for withdrawal and declares an already-withdrawn failure."
+   ],
+   "consequences": [
+    "An explicit replay value gives Kernel a direct machine-readable guarantee but requires that value in the manifest vocabulary.",
+    "A null field preserves a uniform shape but creates a distinct null-versus-omitted contract state.",
+    "A failure-only representation requires consumers to derive replay semantics from the failure contract.",
+    "A shared schema reduces variation but needs an exact forbidden-field rule."
+   ],
+   "default_guess": "Omit the idempotency-key field and give the manifest an explicit replay-behavior value meaning that a repeat is refused.",
+   "witness": {
+    "initial": "A published pointer exists and Kernel has a manifest-derived binding for withdrawing it.",
+    "events": [
+     "Kernel withdraws the pointer; Registry commits the withdrawal, but Kernel loses the response.",
+     "Kernel decides from the derived manifest whether and how to retry the same withdrawal."
+    ],
+    "outcomes": [
+     "A manifest generator records no idempotency key, `state-transition`, and replay refusal; Kernel treats a retry as a new call expected to be refused as already withdrawn.",
+     "A manifest generator applies a generic replay-safe write convention, adds or expects an idempotency key, or describes replay as returning the prior success."
+    ],
+    "observer": "Cabinet Kernel and the agent using its generated binding"
+   }
+  }
+ ]
+}
