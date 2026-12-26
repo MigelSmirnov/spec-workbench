@@ -11,6 +11,7 @@ python tools/design_kernel_shadow.py <project>            # the canonical ref
 python tools/design_kernel_shadow.py <project> --graph notes   # State 7 readiness
 python tools/design_kernel_shadow.py <project> --graph state0  # the product frame
 python tools/design_kernel_shadow.py <project> --graph state1  # research and rounds of State 1 (state2 likewise)
+python tools/design_kernel_shadow.py <project> --graph repair  # States 0 to 2 as one route
 python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
 ```
 
@@ -67,6 +68,11 @@ asked, `state2_delegation` whether it was written on the current inputs, the
 recorded answers included. Here "no findings" means none of severity `error` or
 `block`: the steps list what waits as `info`. `authoring.py next` takes the first
 open step from the graph itself (`graphs.delegated_step`).
+
+`repair` puts the steps of `state0`, `state1` and `state2` in one order, for a
+repair that begins in an earlier state. It adds no step. A later state is
+named only once every state before it is closed. The scenario over it is
+[REPAIR_SCENARIO.md](../skills/spec-authoring/REPAIR_SCENARIO.md).
 
 `authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
 notes gate skips its data lint while the sources do not project. The graph names
