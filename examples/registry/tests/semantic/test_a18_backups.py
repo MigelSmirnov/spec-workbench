@@ -51,7 +51,7 @@ BACKUP_TEMPORARY_PREFIX = "registry-tmp-"
 BACKUP_RETENTION_HOURS = 720
 BACKUP_RECORD_VERSION = 1
 BACKUP_KEY_DIGEST_DOMAIN = "registry-backup-key-digest-v1"
-RELEASE_VERSION = "registry-2.0.0"
+RELEASE_VERSION = "registry-2.1.0"
 
 # State 6, "The store's rows" (70_persistence_closure.json): the eight tables.
 TABLES = (

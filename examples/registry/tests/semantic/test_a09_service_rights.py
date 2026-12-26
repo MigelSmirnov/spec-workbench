@@ -6,8 +6,9 @@ it may receive (A09 rules 1, 2). An operation outside the token's row is
 refused whatever the request holds (rule 3). An answer whose class is above the
 token's highest is refused whole, never answered in part (rule 4); Cabinet
 Kernel's highest class is `business_confidential` (R0-74). Each witness test
-carries the name its Required test declares; Required tests 3, 7 and 8,
-untagged, have tests named by what they show.
+carries the name its Required test declares; Required tests 3, 7, 8
+and 9, untagged, have tests named by what they show, and so has the refusal of
+the billing read of a restricted or erased Customer (R0-65).
 
 The Factory project `registry` supplies the ``semantic_runtime`` fixture
 (``tests/semantic/RUNTIME_SURFACE.md``): a fresh instance per test, driven
@@ -34,7 +35,8 @@ Fixture surface used here:
   -> answer (``validate`` and ``context`` as the bare view, R0-04);
   ``service_raw(body, headers)`` -> (status, body, headers);
 - ``owner(action, target=None, stated_version=None, **values)`` -> answer,
-  for `create_project`, `record_customer`, `read_session`, `grant_project`;
+  for `create_project`, `record_customer`, `read_customer`, `mark_customer`,
+  `erase_customer`, `read_session`, `grant_project`;
 - ``new_request_id()``; ``store_rows(table)`` for `pointer_rows`,
   `project_rows`, `customer_rows`, `agent_session_rows`, `audit_entry_rows`;
 - ``stop()``, ``start()``, ``sign_in()`` and
@@ -53,9 +55,11 @@ import secrets
 import uuid
 
 # Stage numbers of A04 rule 6 (70_data_provider_closure.json):
-# REFUSAL_STAGE_AUTHENTICATION = 1, REFUSAL_STAGE_EXISTENCE = 3.
+# REFUSAL_STAGE_AUTHENTICATION = 1, REFUSAL_STAGE_EXISTENCE = 3,
+# REFUSAL_STAGE_LIFECYCLE = 6.
 STAGE_AUTHENTICATION = 1
 STAGE_EXISTENCE = 3
+STAGE_LIFECYCLE = 6
 
 # State 6 ServiceName values.
 PRESUPRO = "presupro"
@@ -115,6 +119,8 @@ SERVICE_HIGHEST_CLASSES_V1 = [
     {"service": "cabinet", "highest_class": "personal_data"},
     {"service": "cabinet_kernel", "highest_class": "business_confidential"},
 ]
+# PERSONAL_DATA_FIELDS as the fiscal-address release has it (OR-01, OR-03): the
+# five fiscal fields of a Customer are rows of both answers that carry them.
 PERSONAL_DATA_FIELDS_V1 = [
     {"answer_model": "ProjectCard", "field": "display_name"},
     {"answer_model": "ProjectContext", "field": "display_name"},
@@ -134,9 +140,19 @@ PERSONAL_DATA_FIELDS_V1 = [
     {"answer_model": "CustomerDetail", "field": "language"},
     {"answer_model": "CustomerDetail", "field": "tax_id"},
     {"answer_model": "CustomerDetail", "field": "legal_name"},
+    {"answer_model": "CustomerDetail", "field": "fiscal_address"},
+    {"answer_model": "CustomerDetail", "field": "fiscal_postal_code"},
+    {"answer_model": "CustomerDetail", "field": "fiscal_city"},
+    {"answer_model": "CustomerDetail", "field": "fiscal_province"},
+    {"answer_model": "CustomerDetail", "field": "fiscal_country"},
     {"answer_model": "ListedCustomer", "field": "name"},
     {"answer_model": "BillingAnswer", "field": "tax_id"},
     {"answer_model": "BillingAnswer", "field": "legal_name"},
+    {"answer_model": "BillingAnswer", "field": "fiscal_address"},
+    {"answer_model": "BillingAnswer", "field": "fiscal_postal_code"},
+    {"answer_model": "BillingAnswer", "field": "fiscal_city"},
+    {"answer_model": "BillingAnswer", "field": "fiscal_province"},
+    {"answer_model": "BillingAnswer", "field": "fiscal_country"},
     {"answer_model": "ImportCustomerValue", "field": "name"},
     {"answer_model": "ImportCustomerValue", "field": "v1_value"},
     {"answer_model": "MappedCustomer", "field": "name"},
@@ -148,6 +164,18 @@ ADDRESS = "Calle de la Paz 7, Valencia"
 DISPLAY_NAME = "Casa Ferrer"
 TAX_ID = "B98765432"
 LEGAL_NAME = "Reformas Ferrer SL"
+# The five fiscal facts of OR-01, invented and each different, so that no two
+# can be taken for one another.
+FISCAL = {
+    "fiscal_address": "Calle Inventada 12, 3B",
+    "fiscal_postal_code": "03999",
+    "fiscal_city": "Villaprueba",
+    "fiscal_province": "Provincia Ficticia",
+    "fiscal_country": "Pais Imaginario",
+}
+# State 6 BillingAnswer: its fields and no other — no contact data, the
+# ordinary name included (customers.read_billing_data Outputs).
+BILLING_KEYS = {"answer_kind", "customer_kind", "tax_id", "legal_name", *FISCAL}
 
 
 # --- helpers -----------------------------------------------------------------
@@ -491,6 +519,15 @@ def test_answer_above_class_refused_whole(semantic_runtime):
     text = json.dumps(refused)
     assert TAX_ID not in text and LEGAL_NAME not in text and "company" not in text
 
+    # Each of the five fiscal facts of OR-01 is personal data by itself: a
+    # Customer with that one alone recorded is refused whole as well.
+    for field, value in FISCAL.items():
+        one = _record_customer(rt, name="Lola Ferrer", customer_kind="person", **{field: value})
+        refused = rt.service(PRESUPRO, "read_customer_billing", {"customer_ref": one})
+        _refused(refused, "not_permitted", STAGE_AUTHENTICATION, ["answer_above_class"])
+        assert set(refused) == REFUSAL_KEYS, field
+        assert value not in json.dumps(refused), field
+
     # Controls. The class is the answer's, not the operation's: a billing read
     # whose personal fields hold no value is business_confidential
     # (perform_service_operation Enforces: "when one of the fields ... holds a
@@ -501,6 +538,7 @@ def test_answer_above_class_refused_whole(semantic_runtime):
     )
     assert billing["customer_kind"] == "person"
     assert billing["tax_id"] is None and billing["legal_name"] is None
+    assert [field for field in FISCAL if billing[field] is not None] == []
 
     # An answer with no PERSONAL_DATA_FIELDS field is answered to PresuPro.
     validation = _view(
@@ -674,3 +712,133 @@ def test_no_service_token_reaches_an_owner_action(semantic_runtime):
         "project_card",
     )
     assert archived["card"]["status"] == "archived"
+
+
+# --- Required test 9 (untagged) -----------------------------------------------
+
+
+def test_presupro_billing_read_carries_the_fiscal_address(semantic_runtime):
+    """A09 Required test 9: PresuPro's 'read a customer's billing data'
+    receives the Customer's fiscal address, postal code, city, province and
+    country as recorded, each one never recorded marked absent, and is not
+    refused for it (R0-83, OR-01), for a person and a company alike; Client
+    Portal, Cabinet and Cabinet Kernel calling it are refused (A09 rules 2,
+    3)."""
+    rt = semantic_runtime
+    names = {"person": "Lola Ferrer Soler", "company": LEGAL_NAME}
+
+    def billing(kind, fiscal):
+        customer_ref = _record_customer(
+            rt, name="Contacto Ferrer", customer_kind=kind, phone="+34 600 000 009",
+            email="contacto@example.test", tax_id=TAX_ID, legal_name=names[kind], **fiscal
+        )
+        answer = _answered(
+            rt.service(PRESUPRO, "read_customer_billing", {"customer_ref": customer_ref}),
+            "billing",
+        )
+        assert set(answer) == BILLING_KEYS, answer
+        assert answer["customer_kind"] == kind
+        assert answer["tax_id"] == TAX_ID and answer["legal_name"] == names[kind]
+        return customer_ref, {field: answer[field] for field in FISCAL}
+
+    for kind in ("person", "company"):
+        # All five recorded: each answered in its own field, as recorded.
+        customer_ref, answered = billing(kind, FISCAL)
+        assert answered == FISCAL, kind
+        # None recorded: answered, each marked absent, not refused (R0-83).
+        _, answered = billing(kind, {})
+        assert answered == dict.fromkeys(FISCAL), kind
+        # One of the five not recorded, by turns: that one absent, the rest
+        # as recorded.
+        for field in FISCAL:
+            _, answered = billing(kind, {f: v for f, v in FISCAL.items() if f != field})
+            assert answered == {**FISCAL, field: None}, (kind, field)
+
+    # The other three tokens' rows lack the operation: refused at stage (1),
+    # none of the values in the refusal. Kernel calls with a session holding a
+    # project of this very Customer, so its row alone refuses it.
+    project_id = _answered(
+        rt.owner(
+            "create_project",
+            request_id=rt.new_request_id(),
+            project={"display_name": DISPLAY_NAME, "address": ADDRESS,
+                     "customer_ref": customer_ref},
+        ),
+        "project_card",
+    )["card"]["project_id"]
+    session_id = _kernel_session_with(rt, project_id)
+    private = (TAX_ID, LEGAL_NAME, *FISCAL.values())
+    for name in (CLIENT_PORTAL, CABINET, KERNEL):
+        refused = rt.service(
+            name,
+            "read_customer_billing",
+            {"customer_ref": customer_ref},
+            kernel_session=session_id if name == KERNEL else None,
+        )
+        _refused(refused, "not_permitted", STAGE_AUTHENTICATION, ["outside_service_rights"])
+        assert set(refused) == REFUSAL_KEYS, name
+        assert [value for value in private if value in json.dumps(refused)] == [], name
+
+    # Kernel's own read of that Customer's project is answered and carries
+    # none of them: the agent never receives them (OR-01, A09 rule 4).
+    projection = _answered(
+        rt.service(
+            KERNEL, "read_agent_projection", {"project_id": project_id}, kernel_session=session_id
+        ),
+        "agent_projection",
+    )
+    assert projection["view"]["project_id"] == project_id
+    assert [value for value in private if json.dumps(value) in json.dumps(projection)] == []
+
+
+def test_restricted_or_erased_customer_billing_read_refused(semantic_runtime):
+    """A restricted Customer's billing read is refused, and an erased one's
+    (R0-65; customers.read_billing_data Enforces, Errors): stage (6),
+    `customer_restricted` or `customer_erased`, no fiscal value in the
+    refusal; the owner still reads the restricted one's, and lifting the
+    restriction answers PresuPro again."""
+    rt = semantic_runtime
+    customer_ref = _record_customer(
+        rt, name="Ferrer", customer_kind="company", tax_id=TAX_ID, legal_name=LEGAL_NAME, **FISCAL
+    )
+    private = {"tax_id": TAX_ID, "legal_name": LEGAL_NAME, **FISCAL}
+
+    def billing():
+        return rt.service(PRESUPRO, "read_customer_billing", {"customer_ref": customer_ref})
+
+    def card():
+        answer = rt.owner("read_customer", target=customer_ref)
+        return _answered(answer, "customer")["customer"]
+
+    def mark(transition):
+        _answered(
+            rt.owner("mark_customer", target=customer_ref,
+                     stated_version=card()["revision"], transition=transition),
+            "customer",
+        )
+
+    def refused_for(kind):
+        refused = billing()
+        _refused(refused, "refused", STAGE_LIFECYCLE, [kind])
+        assert set(refused) == REFUSAL_KEYS
+        assert [value for value in private.values() if value in json.dumps(refused)] == []
+
+    # Control: answered before the restriction.
+    before = _answered(billing(), "billing")
+    assert {field: before[field] for field in private} == private
+
+    mark("restrict")
+    refused_for("customer_restricted")
+    # Restricted data stays stored and reaches no one but the owner.
+    held = card()
+    assert {field: held[field] for field in private} == private
+
+    # Control: the restriction alone refused it.
+    mark("lift")
+    assert _answered(billing(), "billing") == before
+
+    _answered(
+        rt.owner("erase_customer", target=customer_ref, stated_version=card()["revision"]),
+        "customer",
+    )
+    refused_for("customer_erased")

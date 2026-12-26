@@ -75,6 +75,16 @@ TABLES = (
     "audit_sequence_rows",
 )
 
+# The five fiscal facts of a Customer (OR-01; State 6 GivenCustomerFacts),
+# invented and each different, so that no two can be taken for one another.
+FISCAL = {
+    "fiscal_address": "Calle Inventada 12, 3B",
+    "fiscal_postal_code": "03999",
+    "fiscal_city": "Villaprueba",
+    "fiscal_province": "Provincia Ficticia",
+    "fiscal_country": "Pais Imaginario",
+}
+
 
 # --- helpers -------------------------------------------------------------
 
@@ -105,6 +115,11 @@ def _customer_facts(name="Ana Ruiz", customer_kind="person", **more):
         "language": None,
         "tax_id": None,
         "legal_name": None,
+        "fiscal_address": None,
+        "fiscal_postal_code": None,
+        "fiscal_city": None,
+        "fiscal_province": None,
+        "fiscal_country": None,
     }
     facts.update(more)
     return facts
@@ -634,6 +649,39 @@ def test_blank_optional_equals_absent_on_repeat(semantic_runtime):
     assert repeat["changed"] is False, repeat
     assert repeat["customer"] == blank_first["customer"]
     assert _store(rt) == before
+
+    # The five fiscal facts (OR-01) are facts of the create too. Never
+    # recorded: each given blank is a repeat, each given a value a conflict.
+    for field, value in FISCAL.items():
+        for blank in ("", "   "):
+            repeat = record(request_id, **{field: blank})
+            assert repeat["answer_kind"] == "customer", (field, repeat)
+            assert repeat["changed"] is False, (field, repeat)
+            assert repeat["customer"] == customer
+        _refused(record(request_id, **{field: value}), "refused", STAGE_LIFECYCLE, ["conflict"])
+    assert _store(rt) == before
+
+    # Recorded: the same five are a repeat; one of them different, or not
+    # given, or two of them exchanged, is a conflict and changes nothing (A01
+    # rules 4-6, A01-3, A01-4).
+    fiscal_id = rt.new_request_id()
+    fiscal_first = record(fiscal_id, name="Marta Vidal", **FISCAL)
+    assert fiscal_first["changed"] is True, fiscal_first
+    before = _store(rt)
+    repeat = record(fiscal_id, name="Marta Vidal", **FISCAL)
+    assert repeat["changed"] is False, repeat
+    assert repeat["customer"] == fiscal_first["customer"]
+    fields = list(FISCAL)
+    for field, following in zip(fields, fields[1:] + fields[:1]):
+        for other in (
+            {field: FISCAL[field] + " otra"},
+            {field: None},
+            {field: FISCAL[following], following: FISCAL[field]},
+        ):
+            answer = record(fiscal_id, name="Marta Vidal", **{**FISCAL, **other})
+            _refused(answer, "refused", STAGE_LIFECYCLE, ["conflict"])
+    assert _store(rt) == before
+    assert len(customers()) == 3
 
 
 # --- Required test 10 ----------------------------------------------------

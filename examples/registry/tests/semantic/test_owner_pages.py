@@ -38,6 +38,22 @@ ERASURE_DELETE_WHOLE = "Удалить полностью"
 
 HOSTILE = "<zq zq='1'>&\"</zq>"
 HOSTILE_TAG = "zq"
+# The five fiscal fields a Customer's forms offer (OWNER_FORM_FIELDS, OR-01),
+# as recorded and as corrected, the province emptied: invented values.
+CUSTOMER_FISCAL = {
+    "customer.fiscal_address": "Calle Inventada 12, 3B",
+    "customer.fiscal_postal_code": "03999",
+    "customer.fiscal_city": "Villaprueba",
+    "customer.fiscal_province": "Provincia Ficticia",
+    "customer.fiscal_country": "País Imaginario",
+}
+CUSTOMER_FISCAL_CORRECTED = {
+    "customer.fiscal_address": "Avenida Supuesta 7",
+    "customer.fiscal_postal_code": "04998",
+    "customer.fiscal_city": "Puebloensayo",
+    "customer.fiscal_province": "",
+    "customer.fiscal_country": "País Supuesto",
+}
 TODAY = "2026-01-05"  # the fixture's wall clock (RUNTIME_SURFACE.md, "Time")
 
 
@@ -185,8 +201,14 @@ def _record_customer(browser, name):
     page = _ok(browser.get(browser.get("/?list_choice=").link_to("/list_customers")[0]) and browser, "customers")
     form = _one(page.forms_to("/record_customer"), "record_customer")
     page = _ok(browser.submit(form, {"customer.name": name, "customer.customer_kind": "person",
-                                     "customer.language": "es"}) and browser, "record a Customer")
+                                     "customer.language": "es", **CUSTOMER_FISCAL}) and browser, "record a Customer")
     return _target(_one(page.forms_to("/correct_customer"), "correct_customer"))
+
+
+def _customer_fiscal(page):
+    """The five fiscal fields as the Customer card's correction form holds them."""
+    fields = _one(page.forms_to("/correct_customer"), "correct_customer")["fields"]
+    return {f["name"]: f["value"] for f in fields if f["name"].startswith("customer.fiscal_")}
 
 
 def _create_project(browser, name, customer_ref):
@@ -263,8 +285,11 @@ def test_owner_walks_every_change_through_page_forms(semantic_runtime):
 
     # The Customer's correction, reached from the project's card.
     page = _ok(browser.get(browser.page.link_to("/read_customer")[0]) and browser, "the Customer's card")
+    assert _customer_fiscal(page) == CUSTOMER_FISCAL
     page = _ok(browser.submit(_one(page.forms_to("/correct_customer"), "correct_customer"),
-                              {"customer.phone": "+34 600 000 001"}) and browser, "correct the Customer")
+                              {"customer.phone": "+34 600 000 001", **CUSTOMER_FISCAL_CORRECTED})
+               and browser, "correct the Customer")
+    assert _customer_fiscal(page) == CUSTOMER_FISCAL_CORRECTED
     assert "+34 600 000 001" in {f["value"] for form in page.forms for f in form["fields"]}
 
     # Restrict, lift, end and resume, each from the form the card offers.

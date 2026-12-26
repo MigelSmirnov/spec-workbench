@@ -53,6 +53,23 @@ REVISION_FIRST = 1
 
 ADDRESS = "Calle Mayor 1, Valencia"
 
+# The five fiscal facts of a Customer (OR-01; State 6 GivenCustomerFacts) as
+# recorded and as corrected: invented, all ten values different.
+FISCAL = {
+    "fiscal_address": "Calle Inventada 12, 3B",
+    "fiscal_postal_code": "03999",
+    "fiscal_city": "Villaprueba",
+    "fiscal_province": "Provincia Ficticia",
+    "fiscal_country": "Pais Imaginario",
+}
+FISCAL_CORRECTED = {
+    "fiscal_address": "Avenida Supuesta 7",
+    "fiscal_postal_code": "04998",
+    "fiscal_city": "Puebloensayo",
+    "fiscal_province": "Provincia Supuesta",
+    "fiscal_country": "Pais Supuesto",
+}
+
 
 def _instant(text):
     """An answer's instant: ISO text in UTC ending in `Z` (RUNTIME_SURFACE)."""
@@ -101,6 +118,11 @@ def _customer_facts(
     language=None,
     tax_id=None,
     legal_name=None,
+    fiscal_address=None,
+    fiscal_postal_code=None,
+    fiscal_city=None,
+    fiscal_province=None,
+    fiscal_country=None,
 ):
     # State 6 GivenCustomerFacts.
     return {
@@ -111,6 +133,11 @@ def _customer_facts(
         "language": language,
         "tax_id": tax_id,
         "legal_name": legal_name,
+        "fiscal_address": fiscal_address,
+        "fiscal_postal_code": fiscal_postal_code,
+        "fiscal_city": fiscal_city,
+        "fiscal_province": fiscal_province,
+        "fiscal_country": fiscal_country,
     }
 
 
@@ -387,8 +414,10 @@ def test_customer_correction_replaces_editable_facts(semantic_runtime):
         language="es",
         tax_id="B12345678",
         legal_name="Obras Levante S.L.",
+        **FISCAL,
     )
     ref = recorded["customer_ref"]
+    assert {field: recorded[field] for field in FISCAL} == FISCAL
     assert recorded["revision"] == REVISION_FIRST
 
     # A mark the correction must keep (A03 rule 3: marks).
@@ -409,6 +438,7 @@ def test_customer_correction_replaces_editable_facts(semantic_runtime):
         language="ru",
         tax_id="12345678Z",
         legal_name=None,
+        **FISCAL_CORRECTED,
     )
     corrected = rt.owner(
         "correct_customer",
@@ -430,6 +460,8 @@ def test_customer_correction_replaces_editable_facts(semantic_runtime):
         assert shown["language"] == "ru"
         assert shown["tax_id"] == "12345678Z"
         assert shown["legal_name"] is None
+        # The five fiscal facts of OR-01, each replaced in its own place.
+        assert {field: shown[field] for field in FISCAL} == FISCAL_CORRECTED
         # A03-2: identity, created instant and marks stay.
         assert shown["customer_ref"] == ref
         assert _instant(shown["created_at"]) == START
@@ -487,3 +519,24 @@ def test_customer_correction_replaces_editable_facts(semantic_runtime):
     assert _instant(one_more["customer"]["last_changed_at"]) == START + timedelta(
         hours=3
     )
+
+    # The five fiscal facts (A03 rule 1, OR-01), one after another not given:
+    # each correction differs from the stored facts in that one alone, so it
+    # is a change (A03-3), it clears that one and keeps those still given
+    # (A03 rule 2, A03-1).
+    facts = dict(corrected_facts, email="p@example.test")
+    revision = one_more["customer"]["revision"]
+    for field in FISCAL:
+        facts[field] = None
+        cleared = rt.owner(
+            "correct_customer",
+            target=ref,
+            stated_version=revision,
+            customer=_customer_facts(**facts),
+        )
+        assert cleared["answer_kind"] == "customer", (field, cleared)
+        assert cleared["changed"] is True, field
+        for shown in (cleared["customer"], _customer(rt, ref)):
+            assert {f: shown[f] for f in FISCAL} == {f: facts[f] for f in FISCAL}, field
+            assert shown["revision"] == revision + 1
+        revision += 1

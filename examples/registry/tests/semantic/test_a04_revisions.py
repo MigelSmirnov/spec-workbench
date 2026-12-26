@@ -49,6 +49,7 @@ Fixture surface used here:
   needs more than a surface read.
 """
 
+import json
 from datetime import datetime, timedelta, timezone
 
 # Default start instant of the fixture (RUNTIME_SURFACE.md, "Time").
@@ -101,7 +102,20 @@ def _project_facts(display_name="Casa Lopez", alias=None, address=ADDRESS):
     }
 
 
-def _customer_facts(name="Ana Lopez"):
+# A Customer's fiscal data (R0-80, OR-01; State 6 GivenCustomerFacts),
+# invented, each value different and found nowhere else in the store.
+FISCAL_DATA = {
+    "tax_id": "X0000001R",
+    "legal_name": "Ana Lopez Inventada",
+    "fiscal_address": "Calle Inventada 12, 3B",
+    "fiscal_postal_code": "VP-03999",
+    "fiscal_city": "Villaprueba",
+    "fiscal_province": "Provincia Ficticia",
+    "fiscal_country": "Pais Imaginario",
+}
+
+
+def _customer_facts(name="Ana Lopez", **fiscal):
     # State 6 GivenCustomerFacts.
     return {
         "name": name,
@@ -111,6 +125,12 @@ def _customer_facts(name="Ana Lopez"):
         "language": "es",
         "tax_id": None,
         "legal_name": None,
+        "fiscal_address": None,
+        "fiscal_postal_code": None,
+        "fiscal_city": None,
+        "fiscal_province": None,
+        "fiscal_country": None,
+        **fiscal,
     }
 
 
@@ -169,11 +189,11 @@ def _is_anonymised_form(card, project_id):
     return True
 
 
-def _record_customer(rt, name="Ana Lopez"):
+def _record_customer(rt, name="Ana Lopez", **fiscal):
     answer = rt.owner(
         "record_customer",
         request_id=rt.new_request_id(),
-        customer=_customer_facts(name),
+        customer=_customer_facts(name, **fiscal),
     )
     assert answer["answer_kind"] == "customer", answer
     assert answer["customer"]["revision"] == REVISION_FIRST
@@ -434,7 +454,13 @@ def test_erasure_resubmit_with_revision_stale(semantic_runtime):
     Shows A04-4, A04-5.
     """
     rt = semantic_runtime
-    ref = _record_customer(rt)
+    ref = _record_customer(rt, **FISCAL_DATA)
+    # Control for the erasure: every fiscal value is readable before it, on
+    # the card and in the Customer's row.
+    card = _customer(rt, ref)
+    assert {field: card[field] for field in FISCAL_DATA} == FISCAL_DATA
+    stored = json.dumps(rt.store_rows("customer_rows"), default=str)
+    assert [f for f, value in FISCAL_DATA.items() if value not in stored] == []
 
     rt.clock.advance(hours=1)
     rt.sign_in()  # past the 30 idle minutes: a new owner session (A13 rule 2)
@@ -449,6 +475,10 @@ def test_erasure_resubmit_with_revision_stale(semantic_runtime):
     after_erasure = _customer(rt, ref)
     assert after_erasure == erased["customer"]
     rows = _rows(rt, "customer_rows", "audit_entry_rows")
+    # The one erasure covers the fiscal values, the five of OR-01 among them
+    # (M04): none is left in the Customer's row or in the audit log.
+    left = json.dumps(rows, default=str)
+    assert [f for f, value in FISCAL_DATA.items() if value in left] == []
 
     rt.clock.advance(hours=1)
     rt.sign_in()  # past the 30 idle minutes: a new owner session (A13 rule 2)

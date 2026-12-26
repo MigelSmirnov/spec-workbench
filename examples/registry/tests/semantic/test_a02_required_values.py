@@ -49,6 +49,16 @@ TABLES = (
 
 BLANKS = ("", "   ", " \t ")  # A02 rule 1: empty, or white space only
 
+# The five fiscal facts of a Customer (OR-01; State 6 GivenCustomerFacts),
+# invented and each different, so that no two can be taken for one another.
+FISCAL = {
+    "fiscal_address": "  Calle Inventada 12, 3B ",  # kept as written (A02 rule 2)
+    "fiscal_postal_code": "03999",  # a text: its leading zero stays
+    "fiscal_city": "Villaprueba",
+    "fiscal_province": "Provincia Ficticia",
+    "fiscal_country": "País Imaginario",
+}
+
 
 # --- helpers -------------------------------------------------------------
 
@@ -79,6 +89,11 @@ def _customer_facts(name="Ana Ruiz", customer_kind="person", **more):
         "language": None,
         "tax_id": None,
         "legal_name": None,
+        "fiscal_address": None,
+        "fiscal_postal_code": None,
+        "fiscal_city": None,
+        "fiscal_province": None,
+        "fiscal_country": None,
     }
     facts.update(more)
     return facts
@@ -533,3 +548,58 @@ def test_required_value_not_given_refused(semantic_runtime):
     assert room["answer_kind"] == "room", room
     assert _customer(rt.owner("record_customer", request_id=rt.new_request_id(),
                               customer=_customer_facts()))["customer_kind"] == "person"
+
+
+# --- Required test 9 (untagged) ------------------------------------------
+
+
+def test_customer_fiscal_facts_may_all_be_empty(semantic_runtime):
+    """A02 Required test 9: a Customer, a person or a company, recorded with
+    its fiscal address, postal code, city, province and country all empty is
+    accepted, each of the five stored as absent (A02 rules 3, 4; OR-01).
+    Beside it, all five given are stored each in its own place as written,
+    and one left empty is absent while the other four stay."""
+    rt = semantic_runtime
+
+    def recorded(kind, given):
+        """The five as the create answers them, equal to the card read back."""
+        customer = _customer(rt.owner(
+            "record_customer", request_id=rt.new_request_id(),
+            customer=_customer_facts(customer_kind=kind, **given),
+        ))
+        assert customer["customer_kind"] == kind
+        assert _customer(rt.owner("read_customer", target=customer["customer_ref"])) == customer
+        return customer["customer_ref"], {field: customer[field] for field in FISCAL}
+
+    absent = dict.fromkeys(FISCAL)
+    for kind in ("person", "company"):
+        # All five empty: not given, or given blank as an unfilled form gives
+        # them (A02 rule 3) — accepted, each absent.
+        for empty in (None, *BLANKS):
+            ref, shown = recorded(kind, dict.fromkeys(FISCAL, empty))
+            assert shown == absent, (kind, empty)
+
+        # Control: all five given are stored as written (A02 rule 2).
+        _, shown = recorded(kind, FISCAL)
+        assert shown == FISCAL, kind
+
+        # One of the five empty, by turns: that one absent, the rest stored.
+        for field in FISCAL:
+            _, shown = recorded(kind, {**FISCAL, field: ""})
+            assert shown == {**FISCAL, field: None}, (kind, field)
+
+        # A project naming the Customer copies no object address into it
+        # (OR-04): the five stay absent.
+        _card(_create(rt, customer_ref=ref))
+        read = _customer(rt.owner("read_customer", target=ref))
+        assert {field: read[field] for field in FISCAL} == absent, kind
+
+    # Control: the five given do not stand in for a required value — a
+    # Customer without a kind is refused all the same (A02 rules 1, 4).
+    before = _store(rt)
+    _invalid(
+        rt.owner("record_customer", request_id=rt.new_request_id(),
+                 customer=_customer_facts(customer_kind=None, **FISCAL)),
+        ("missing_value", "customer_kind"),
+    )
+    assert _store(rt) == before

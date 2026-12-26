@@ -51,7 +51,7 @@ Fixture surface used here:
 STAGE_AUTHENTICATION = 1  # REFUSAL_STAGE_AUTHENTICATION
 STAGE_EXISTENCE = 3  # REFUSAL_STAGE_EXISTENCE
 STAGE_VERSION = 5  # REFUSAL_STAGE_VERSION
-RELEASE_VERSION = "registry-2.0.0"
+RELEASE_VERSION = "registry-2.1.0"
 CONTRACT_VERSION = "registry-contract-2"
 ACCESS_VERSION_FIRST = 1
 
@@ -121,6 +121,11 @@ def _customer_facts(name="Ana Lopez", phone="+34 600 000 001"):
         "language": "es",
         "tax_id": None,
         "legal_name": None,
+        "fiscal_address": None,
+        "fiscal_postal_code": None,
+        "fiscal_city": None,
+        "fiscal_province": None,
+        "fiscal_country": None,
     }
 
 
