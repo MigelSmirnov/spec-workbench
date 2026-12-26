@@ -241,7 +241,7 @@ The explanation identity is written once. The sources ask for no author and no d
 
 Belongs to one estimate (M01). Explains one or several lines (M02) and fee lines (M03) of it. Copied into versions (M07), from which clearing also removes its free text (OR-31). The reason of a borne-by-owner mark (M02) is such an explanation of that line; this is an engineering reading, so that a reason is written in one place and clearing reaches it (OR-31). Names one reason category (M16).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is a place where a person may type a name or an address; it is written without them and the window says so at input (R0-02). The agent reads and edits it (R0-37). At the owner's wish it is cleared in the working estimate and in the fixed versions (OR-14, OR-31).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is a place where a person may type a name or an address; it is written without them and the window says so at input (R0-02). The agent reads and edits it (R0-37), and reads it through Kernel as it is; a name typed in by mistake is not caught (OR-96). At the owner's wish it is cleared in the working estimate and in the fixed versions (OR-14, OR-31); a name removed this way may still remain in Kernel (OR-96).
 
 ### Identity
 
@@ -353,7 +353,7 @@ Written once, at fixing: everything except the note and the free text of its exp
 
 Belongs to one estimate (M01). May be published by the owner as one offer (M08), also when the agent fixed it (OR-60). Receives client's decisions (M09, M10). Has documents (M11).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data (R0-02). Its note is free text: it is written without names and addresses and the window says so at input (R0-02), and it is cleared at the owner's wish (OR-70). The agent reads it and may fix one for comparison (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data (R0-02). Its note is free text: it is written without names and addresses and the window says so at input (R0-02), and it is cleared at the owner's wish (OR-70). A name typed by mistake into the note or into the explanations it copies is not caught, and may remain in Kernel after the text is cleared (OR-96). The agent reads it and may fix one for comparison (R0-23).
 
 ### Identity
 
@@ -544,7 +544,7 @@ None.
 
 The record of one handing of a version's snapshot to «Documents» — for the client's PDF, for the publication of an offer or for a Holded document — and of what came back: the link to the document, its amount and its checksum. PresuPro keeps no PDF. The product needs the record so that the history ties a document to the exact calculation, and so that a lost answer never leads to a second document.
 
-Created when the owner hands a version's snapshot to «Documents» (owner only, R0-23), from the window or at a node of a scenario where Kernel stops for the owner's approval. Changed when the answer arrives or when its outcome is confirmed by reconciliation. Read by the owner and the agent. Also created by the one-time move, for a moved estimate (OR-40).
+Created when the owner hands a version's snapshot to «Documents» (owner only, R0-23), from the window or at a node of a scenario where Kernel stops for the owner's approval. Changed when the answer arrives, when its outcome is confirmed by reconciliation, or when the owner marks a confirmed Holded document as withdrawn (OR-98). Read by the owner and the agent. Also created by the one-time move, for a moved estimate (OR-40).
 
 - F01: action identity: what a repetition of the same hand-over is recognised by, set before anything is sent (inference: R0-21 requires that a lost answer never leads to a second document and that the action stays "needs reconciliation" until its outcome is confirmed, so the action has to be known before its answer)
 - F02: version: the version whose snapshot was handed over (decision: R0-03)
@@ -552,13 +552,13 @@ Created when the owner hands a version's snapshot to «Documents» (owner only, 
 - F04: link to the document (decision: R0-03)
 - F05: amount of the document (decision: R0-03)
 - F06: checksum of the document (decision: R0-03)
-- F07: outcome: sent, confirmed, refused or needs reconciliation (inference: R0-21 names "needs reconciliation" and a confirmed outcome; "sent" and "refused" are the author's names for the time before an answer and for a refusal by «Documents», which R0-21 implies and does not name)
+- F07: outcome: sent, confirmed, refused, needs reconciliation or withdrawn; "withdrawn" is the owner's mark on a confirmed Holded document that was deleted or made of the wrong kind (inference: R0-21 names "needs reconciliation" and a confirmed outcome, and OR-98 names "withdrawn"; "sent" and "refused" are the author's names for the time before an answer and for a refusal by «Documents», which R0-21 implies and does not name)
 
 Written once, at the command: the action identity, the version and the kind. Written once, at the confirmed answer: the link, the amount and the checksum.
 
-Belongs to one version (M07). A record of the kind "publication of an offer" stands behind an offer (M08).
+Belongs to one version (M07). A version has one Holded document (OR-86) and, once that one is withdrawn, may have one replacement beside the old record (OR-98). A record of the kind "publication of an offer" stands behind an offer (M08).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It crosses the boundary to «Documents». The link leads to a document with personal data that «Documents» keeps; the link, the amount and the checksum may pass through Kernel, values of personal data never do (R0-03). The agent reads the record and cannot create one (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It crosses the boundary to «Documents». The link leads to a document with personal data that «Documents» keeps; the link, the amount and the checksum may pass through Kernel, but PresuPro passes no values of personal data there (R0-03, OR-96). The agent reads the record and cannot create one (R0-23) or mark one as withdrawn (OR-98).
 
 ### Identity
 
@@ -567,12 +567,12 @@ entity
 ### Identity evidence
 
 - Substitution: No. Each record stands for one particular document of one version; two documents with the same amount are two documents.
-- Continuity: Yes. It is the same action while its answer is awaited, when the answer is lost and when the outcome is confirmed.
+- Continuity: Yes. It is the same action while its answer is awaited, when the answer is lost, when the outcome is confirmed and when the owner marks its document as withdrawn. The replacement of a withdrawn document is another record, and the old one stays in the history (OR-98).
 - Identified by: PresuPro mints the identity when the owner gives the command, before anything is sent, so that a repeated command and a late answer meet the same record (R0-21). This is an engineering reading. The link and the checksum are given by «Documents» and are facts, not the identity. A record that comes by the move gets its action identity at the move. Only confirmed documents move, since OR-40 names the links to issued documents; each comes with the link, the amount and the checksum the running service recorded, absent where it recorded none. This is an engineering reading.
 
 Author checks (not product rules):
 - S1-05 Separation: No. The request and its answer are one outside action. The three kinds are kept in one model because R0-03 gives them the same facts: link, amount, checksum.
-- S1-06 Structure: No. Kind and outcome are closed vocabularies. An outcome "withdrawn" for a deleted or wrong Holded document is open question 10 of the frame, decided in State 4, and is not put here in advance.
+- S1-06 Structure: No. Kind and outcome are closed vocabularies. The outcome "withdrawn" applies to a Holded document only (OR-98).
 - S1-11 Projection: No. It is the only place where PresuPro knows that a document exists.
 
 ### Source of truth
@@ -581,7 +581,7 @@ The product's own record of an outside action. «Documents» is the authority fo
 
 ### Lifecycle candidate
 
-Sent, then confirmed or refused; sent, then needs reconciliation when the answer is lost, then confirmed or refused (R0-21). "Sent" and "refused" are the author's names. "Withdrawn" is left to State 4 (open question 10 of the frame).
+Sent, then confirmed or refused; sent, then needs reconciliation when the answer is lost, then confirmed or refused (R0-21). A confirmed Holded document may then become withdrawn (OR-98). "Sent" and "refused" are the author's names.
 
 ### Persistence candidate
 

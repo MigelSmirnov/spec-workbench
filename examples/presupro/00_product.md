@@ -45,7 +45,7 @@ catalogues (R0-33).
 | actor or system | what it sends, and what PresuPro trusts it for |
 |---|---|
 | Owner | Works in the PresuPro window on the workstation. Creates and edits estimates, hands editing to the agent and takes it back, fixes versions, and alone takes every decision that leaves the workstation or has legal weight (R0-23). Trusted for everything PresuPro does. |
-| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65), never for personal data (R0-05). |
+| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65), never for personal data (R0-05, read as OR-96 says). |
 | Registry | Holds the link between a project number and the real object and client. PresuPro keeps the project number; the window reads the object's display name from Registry for showing and does not store it (R0-02). When Registry does not answer, the window shows the project number alone and the work on the estimate goes on. |
 | Service «Documents» | Receives an immutable snapshot of a version and the project number; reads the client from Registry with its own token; builds and keeps the client's PDF, sends the document to Holded, publishes the offer. Returns a link to the document and a checksum (R0-03). Holded and the client portal are reached only through it. |
 | Decisions service | Holds the first record of a client's answer to a published offer. PresuPro receives a copy bound to an exact version (R0-11). |
@@ -107,14 +107,15 @@ store it. Free text, that is comments, reasons and the note of a version
 (OR-70), is written without names and addresses, and the window says so at
 input. While Registry holds the project, the project number is not anonymous.
 
-### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7)
+### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7; narrowed by OR-96)
 
 «Documents» receives an immutable snapshot of a version and the project
 number, reads the client from Registry with its own token, builds the PDF,
 keeps the issued files, sends the document to Holded and publishes the offer.
 Each of these is a separate action; there is no fixed chain. PresuPro keeps
 the link to the document, its amount and its checksum at the version, and
-keeps no PDF. Values of personal data never pass through Kernel.
+keeps no PDF. Values of personal data never pass through Kernel, except a
+name a person typed into free text by mistake (R0-05, OR-96).
 
 ### R0-04 — A desktop application attached to the platform (owner, 2026-12-09; brief §1)
 
@@ -125,11 +126,15 @@ service independent of the window. Without the platform PresuPro calculates
 and keeps estimates, versions and catalogues (narrowed by R0-26: purchases
 are not among them).
 
-### R0-05 — PresuPro checks its caller itself (brief §1; narrowed by R0-37)
+### R0-05 — PresuPro checks its caller itself (brief §1; narrowed by R0-37 and OR-96)
 
 PresuPro checks the caller's token and tells the owner's window from Kernel
 acting for the agent. It enforces the agent's rights (R0-23). A Kernel token
-never receives personal data, whatever classes a scenario declares.
+never receives personal data, whatever classes a scenario declares. This is
+read as OR-96 says: PresuPro adds no personal data to free text and passes
+none to Kernel, and the agent reads free text through Kernel as it is (R0-37).
+A name a person typed there by mistake is not caught; it can be removed from
+the estimate but may remain in Kernel.
 
 ### R0-06 — Properties of the installation (brief §1)
 
@@ -214,10 +219,10 @@ the editor.
 The agent reads, calculates, proposes, edits the working estimate while it is
 the editor, loads catalogues, fixes a version for comparison and carries
 decisions over. Only the owner publishes an offer, puts a manual mark of the
-client's decision, issues the client's PDF, creates a Holded document, chooses the tax
-mode, marks a difference as borne by the owner and deletes a draft. The
-owner gives no standing approval for publishing an offer or for a Holded
-document.
+client's decision, issues the client's PDF, creates a Holded document, marks
+one as withdrawn (OR-98), chooses the tax mode, marks a difference as borne by
+the owner and deletes a draft. The owner gives no standing approval for
+publishing an offer or for a Holded document.
 
 ### R0-24 — Designed anew; the old code and specification are not sources (owner, 2026-12-22; brief §1)
 
@@ -281,7 +286,9 @@ running service belong to its earlier arrangement and are not carried over
 ### R0-37 — The agent reads and edits comments (owner, 2026-12-23; replaces R0-32 and part of brief §1)
 
 The agent reads and edits the comments and reasons of the estimates it works
-with, as it does their lines. They hold no personal data (R0-02).
+with, as it does their lines. They are written without names and addresses
+(R0-02); the agent reads them through Kernel as they are, a name typed in by
+mistake included (OR-96).
 
 ### R0-38 — A view across services is a scenario, not PresuPro's (owner, 2026-12-23)
 
@@ -318,7 +325,7 @@ no export of its own, and without the platform the owner gets no document.
 - OQ-05 Which properties of the installation are already met: disk encryption, the old Registry on the public server switched off, values kept earlier by Kernel, Kernel's own check of a data class? They need evidence apart from the design. Not a design question: checked apart from the specification.
 - OQ-06 Which scenarios built on the home server use PresuPro? They are not visible from the Factory; the server's agent lists them without client data. Answered by the server's agent, apart from the specification.
 - OQ-07 How does Cabinet name a line of the plan when it reconciles a purchase? Decided in State 5, with the operation that gives the plan (R0-26).
-- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version? Decided in State 4.
+- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version? Answered by OR-98: yes, the owner marks the confirmed document "withdrawn"; one replacement can then be made for the same version, and the old record stays in the history.
 
 ## Carried to later states
 
