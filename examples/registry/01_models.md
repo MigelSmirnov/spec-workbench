@@ -198,7 +198,7 @@ States 5 and 6.
 
 | class | fields |
 |---|---|
-| `personal_data` | Project display name (R0-82); Object address, kind and characteristics (R0-38); Customer name, phone, e-mail, language, tax id, legal name (R0-80); the import file uploaded in an owner session (M11), which holds such values |
+| `personal_data` | Project display name (R0-82); Object address, kind and characteristics (R0-38); Customer name, phone, e-mail, language, tax id, legal name (R0-80), fiscal address, postal code, city, province, country (OR-01); the import file uploaded in an owner session (M11), which holds such values |
 | `business_confidential` | every other fact of every model: `project_id`, alias, status, revision, instants, the archived and anonymised marks; `customer_ref`, the Customer's kind, revision, instants and its erased, restricted and ended marks with their dates; `room_id`, room name and added instant; every artifact pointer fact; every agent session fact and the access request's text; every audit entry; the migration closure; the owner session, but for its uploaded import file |
 | `open` | nothing: a project's id is not anonymous by itself (R0-26) |
 
@@ -444,10 +444,12 @@ Facts a Customer carries:
 - its kind: `person` or `company` (R0-37);
 - its contact data: name, phone, e-mail, language (R0-06) — `personal_data`,
   owner only, erasable as a whole;
-- its fiscal data, each value recorded or absent (R0-80, R0-83): tax id
-  (NIF/NIE/CIF), legal name — for a person the full name as on the identity
-  document; `personal_data`, read by the owner and by a service whose token
-  allows the billing read;
+- its fiscal data, each value recorded or absent (R0-80, R0-83, OR-01): tax id
+  (NIF/NIE/CIF); legal name — for a person the full name as on the identity
+  document; fiscal address; postal code; city; province; country — the last
+  five the same for a person and a company, and facts of the Customer, apart
+  from the address of a project's object (M02); all `personal_data`, read by
+  the owner and by a service whose token allows the billing read;
 - its revision (R0-35);
 - its marks, each with the instant the owner set it:
   - restricted (R0-51), lifted by the owner;
@@ -455,8 +457,9 @@ Facts a Customer carries:
     later than today (R0-49, R0-84), cleared by resuming (R0-57);
   - erased (R0-06): written once and final (R0-67) — the Customer keeps its
     `customer_ref`, this mark and its instant, and nothing else (R0-06):
-    name, phone, e-mail, language, tax id and legal name are gone (the one
-    erasure covers the fiscal values, R0-06 narrowed by R0-80), and so are its
+    name, phone, e-mail, language, tax id, legal name, fiscal address, postal
+    code, city, province and country are gone (the one erasure covers the
+    fiscal values, R0-06 narrowed by R0-80; OR-01), and so are its
     kind, its revision, its recorded instant, the request id of its create
     and its restricted and ended marks;
 - written once: the instant it was recorded; the request id of its create, as
@@ -1978,7 +1981,9 @@ None is a model: none has facts of its own.
   (R0-43, R0-68, R0-82).
 - The session's access: granted ids, active project, whether a request is
   pending, the access version (R0-46, R0-64).
-- The billing read: kind, tax id, legal name, each recorded or absent (R0-83).
+- The billing read: kind, and the fiscal values — tax id, legal name, fiscal
+  address, postal code, city, province, country — each recorded or absent
+  (R0-83, OR-01).
 - The customer read and list, the erased and restricted forms under M04.
 - The audit view: entries in time order (R0-58).
 

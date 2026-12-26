@@ -145,11 +145,11 @@ or the platform's general permission system (vNext §17).
 | archive a project | owner, after confirming | the project, status `archived`; nothing is deleted (V1-7); archiving an archived project returns it unchanged (R0-12) | unknown id refused |
 | validate a project reference | owner; a trusted service; Kernel for the agent on a project its session is granted (R0-41, R0-46) | exists, active, and why not (`not_found`, `archived`) | — (the answer carries the failure) |
 | read a project context | owner; a trusted service whose token allows `personal_data` (R0-43) | the project's context: id, display name, status, address, `customer_ref` (never contact data), created and updated times (R0-04) | unknown id refused; an anonymised project answers that it was erased (R0-62); a caller whose token does not allow `personal_data` refused |
-| record a customer | owner | the Customer with the identity (`customer_ref`) Registry minted for it (R0-16), its kind — person or company — its contact data (R0-06, R0-37) and, when given, its fiscal data: tax id (NIF/NIE/CIF) and legal name (R0-80) | missing name or kind refused; recording the same person again makes a second Customer (R0-16) |
-| correct a customer | owner | the Customer with the new contact data, kind or fiscal data — tax id, legal name (R0-80) — next revision | unknown customer refused; an erased customer cannot be corrected; a stale revision refused (R0-35) |
-| read a customer | owner | name, kind, phone, e-mail, language, tax id and legal name; whether it is restricted, and the date its relationship was marked ended if it is (R0-60) | unknown customer refused; an erased customer answers that it was erased, with no contact data |
+| record a customer | owner | the Customer with the identity (`customer_ref`) Registry minted for it (R0-16), its kind — person or company — its contact data (R0-06, R0-37) and, when given, its fiscal data: tax id (NIF/NIE/CIF) and legal name (R0-80), fiscal address, postal code, city, province and country (OR-01); a Customer is recorded with any of these left empty | missing name or kind refused; recording the same person again makes a second Customer (R0-16) |
+| correct a customer | owner | the Customer with the new contact data, kind or fiscal data — tax id, legal name (R0-80), fiscal address, postal code, city, province, country (OR-01) — next revision | unknown customer refused; an erased customer cannot be corrected; a stale revision refused (R0-35) |
+| read a customer | owner | name, kind, phone, e-mail, language, tax id, legal name, fiscal address, postal code, city, province and country (OR-01); whether it is restricted, and the date its relationship was marked ended if it is (R0-60) | unknown customer refused; an erased customer answers that it was erased, with no contact data |
 | list customers | owner | the customers, each with its `customer_ref`, name, and whether it is restricted or its relationship ended (R0-60); erased ones only as erased, without contact data — this is how a customer is found for a new project | — |
-| erase a customer's contact data | owner | the Customer keeps only its identity and the fact that it was erased; name, phone, e-mail and language are gone; projects still name it (R0-06) | unknown customer refused; erasing an erased customer returns it unchanged |
+| erase a customer's contact data | owner | the Customer keeps only its identity and the fact that it was erased; name, phone, e-mail, language and all its fiscal data — tax id, legal name, fiscal address, postal code, city, province and country — are gone; projects still name it (R0-06, R0-80, OR-01) | unknown customer refused; erasing an erased customer returns it unchanged |
 | restrict or lift a restriction on a customer | owner | the Customer marked restricted, or no longer restricted where a lawful ground allows it; while restricted, its contact and fiscal data stay stored and reach no one but the owner (R0-80), no project may newly name it, and every other use of its contact data is refused — Registry admits no exception; where a lawful ground allows processing, the owner lifts the restriction (R0-65); corrections of its existing projects that do not use that data go on, and `context` keeps its `customer_ref` (R0-37, R0-51, R0-55) | unknown or erased customer refused |
 | read the agent projection | Cabinet Kernel for the agent, on a project its session is granted (R0-46) (R0-41, R0-43) | the minimal projection of that project: its id, its alias when the owner gave one (R0-82), status, rooms and artifact pointers — no display name (R0-68), address, customer or other value Registry holds as `personal_data`; room names, the alias and pointer values are as their writers wrote them (R0-68, R0-82) | a project the session is not granted refused; an anonymised project answers that it was erased (R0-62) |
 | add a room | owner; Cabinet Kernel for the agent, on a project its session is granted (R0-41, R0-46) | the room: an identity Registry mints, the given name, its project (R0-10) | missing name refused; unknown or archived project refused; a second room of the same name is a second room (R0-10); a project the session is not granted refused |
@@ -168,7 +168,7 @@ or the platform's general permission system (vNext §17).
 | register an agent session | Cabinet Kernel | the session Registry knows, with no granted project; the owner sees it in the owner interface (R0-47) | — |
 | end or resume a customer relationship | owner | the Customer marked as ended on the date the owner gives — today when none is given (R0-84) — or the mark cleared; archiving its projects does not end it (R0-49, R0-57, R0-60) | unknown or erased customer refused; an end date later than today refused (R0-84) |
 | erase an archived project | owner, confirming | the project anonymised — its id, status and artifact pointers stay, its name, object and customer link go, `validate` answers `archived` — or deleted whole, `validate` answering `not_found`; the owner chooses (R0-60); either way it leaves every agent session's set and is active in none (R0-61) | unknown or active project refused; anonymising an anonymised project returns it unchanged, and deleting it whole is refused (R0-71) |
-| read a customer's billing data | a trusted service whose token allows it — today PresuPro, when it renders a document, a draft or preview included, or issues one (R0-80); Registry checks the token, not the purpose of the call, which the service's own contract and the governance bind | the customer named by `customer_ref`: kind, tax id and legal name — for a person, the full name as on the identity document, which the owner records as its legal name — never its contact data, the ordinary name included; a fiscal value never recorded is marked absent, and the read is not refused for it (R0-83) | unknown customer refused; an erased or restricted customer refused (R0-65); any other caller refused |
+| read a customer's billing data | a trusted service whose token allows it — today PresuPro, when it renders a document, a draft or preview included, or issues one (R0-80); Registry checks the token, not the purpose of the call, which the service's own contract and the governance bind | the customer named by `customer_ref`: kind, tax id, legal name — for a person, the full name as on the identity document, which the owner records as its legal name — fiscal address, postal code, city, province and country (OR-01); never its contact data, the ordinary name included; a fiscal value never recorded is marked absent, and the read is not refused for it (R0-83) | unknown customer refused; an erased or restricted customer refused (R0-65); any other caller refused |
 | read the audit log | owner | the entries of significant changes of state, in time order (R0-58) | — |
 | erase audit entries before a date | owner, confirming | every entry older than the date the owner gives is gone; the erasure leaves an entry of its own naming the date (R0-66) | — |
 
@@ -1098,6 +1098,12 @@ Narrowed by R0-82: the display name is not kept either; a kept snapshot holds
 id, alias, status and `customer_ref`.
 Narrowed by R0-86: "project, object, room and pointer ids" reads "project,
 room and pointer ids"; the object travels inside its project.
+Extended by OR-01: the customer's living personal data listed here also include
+the fiscal address, postal code, city, province and country, and the billing
+read returns them. Inference: what this decision says of keeping a tax id —
+PresuPro only inside the documents it issued, Client Portal's projection
+never — holds for these five values too, because OR-01 gives them the tax id's
+access.
 
 ### R0-82 — Projects are named by their object; the agent sees an alias (owner, 2026-10-27, after round 24 T7; narrows R0-04, R0-68, R0-80)
 
@@ -1127,6 +1133,10 @@ recorded, and marks each one never recorded as absent; Registry does not refuse
 the read because a tax id or legal name is missing. Whether a document may be
 issued without them is decided by PresuPro under its own contract, not by
 Registry.
+
+Extended by OR-01: the fiscal values also include the fiscal address, postal
+code, city, province and country; one never recorded is marked absent, and the
+read is not refused for it.
 
 ### R0-84 — The owner dates the end of a customer relationship (owner, 2026-10-27, after round 25 T6; narrows R0-49, R0-57)
 
@@ -1560,6 +1570,18 @@ The design of what the second release holds — models, rules, routes,
 contracts — is decided by that change's own states and rounds, as any change
 of this specification; this decision fixes what it must hold, not how.
 
+### OR-01 — A customer's record holds a fiscal address (owner, 2026-12-26; extends R0-80, R0-83)
+
+Five values join the customer's data Registry already holds (kind, legal name,
+tax id): the fiscal address, the postal code, the city, the province and the
+country. They are the same for a person and for a company. The owner fills
+them in and corrects them in the customer's card. Any of them may be left empty
+when the customer is recorded, and a Customer with empty ones is saved.
+
+They are personal data, under the same access, erasure and restriction as the
+tax id; the agent never sees them. The read of a customer's billing data, which
+PresuPro uses for a document, returns these five values too.
+
 ## Explicit exclusions
 
 - The operator script `onboard_object`: retired (R0-63); its role is taken by
@@ -1602,7 +1624,8 @@ State 1 draft; R0-87 (2026-10-31) answers State 1 round 2 T5; R0-88
 rounds 5–9; R0-90 (2026-11-11) records the owner's answer during the
 pre-contract data closure. R0-91 to R0-99 (2026-11-23) answer Q1 to Q9 of the
 data-protection requirements matrix; R0-100 answers State 0 round-55 T10
-and T17.
+and T17. OR-01 (2026-12-26) adds the fiscal address, postal code, city,
+province and country to the customer's record.
 
 ## Carried to later states
 
