@@ -97,3 +97,84 @@ class Routing(unittest.TestCase):
         for rows in ([], [dict(id="S-001", verdict="answered", state=1, remaining="", why="ok", evidence=[])]):
             with self.assertRaises(ValueError):
                 route.decision_review.validate(payload, rows)
+
+    def test_owner_without_indexed_questions(self):
+        self.draft.write_text("# State 2 — Rules\n")
+        folder = self.case / "research/state2"
+        folder.mkdir(parents=True)
+        (folder / "research-01.json").write_text(json.dumps({"owner_questions": [
+            dict(situation=q, owner_reason="Choice") for q in ("Delete or merge?", "When?", "Later?")]}))
+        folder = self.case / "questions/state2/round-01"
+        folder.mkdir(parents=True)
+        (folder / "summary.json").write_text(json.dumps({"topics": [{"topic": "Who?"}]}))
+        _, rows = route.run(self.case, Recorded([2, 2, 4, 2]))
+        rows["research-01:1"]["review"] = {"remaining": "Delete?"}
+        rows["research-01:2"]["destination"] = "answered"
+        self.assertEqual(route.owner_questions(self.case, rows), [
+            {"key": "research-01:1", "title": "Delete or merge?", "owner_reason": "Choice", "remaining": "Delete?"},
+            {"key": "round-01:1", "title": "Who?"},
+        ])
+
+    def test_owner_evidence_and_source_drift(self):
+        (self.case / "00_product.md").write_text("# State 0 — Product")
+        (self.case / "01_models.md").write_text("# State 1 — Models")
+        owner = self.case / "owner.md"
+        owner.write_text("Only the owner may edit.")
+        (self.case / "research_sources.json").write_text(json.dumps({
+            "schema_version": "spec_workbench_research_sources.v1",
+            "sources": [{"path": owner.name, "authority": "owner", "note": "Check cancellations."}]}))
+        route.run(self.case, Recorded([1]))
+        answer = dict(id="S-001", verdict="answered", state=2, why="Policy", remaining="",
+                      evidence=[dict(file=self.draft.name, quote="Who may edit?")])
+
+        class Judge:
+            name = "claude-cli:haiku"
+
+            def complete(self, prompt, text):
+                assert json.loads(text)["sources"]["owner.md"]["note"] == "Check cancellations."
+                return json.dumps([answer]), {}
+
+        op, rows = route.review(self.case, Judge())
+        self.assertEqual(op, "ready")
+        self.assertEqual(rows["OQ-1"]["destination"], "current")
+        owner.write_text("Only the owner may edit. No exceptions.")
+        self.assertEqual(route.status(self.case)[0], "decision.review")
+        answer["evidence"].append(dict(file=owner.name, quote="Only the owner may edit."))
+        op, rows = route.review(self.case, Judge())
+        self.assertEqual(rows["OQ-1"]["destination"], "answered")
+        self.assertEqual(route.owner_questions(self.case, rows), [])
+
+    def test_failed_response_is_diagnostic_only(self):
+        from unittest.mock import patch
+        import tempfile
+
+        class Invalid:
+            name = "claude-cli:haiku"
+
+            def complete(self, prompt, text):
+                return "bad output", {"tokens": 7}
+
+        (self.case / "00_product.md").write_text("# State 0 — Product")
+        (self.case / "01_models.md").write_text("# State 1 — Models")
+        route.run(self.case, Recorded([1]))
+        with patch.object(tempfile, "tempdir", str(self.case)):
+            with self.assertRaisesRegex(ValueError, "Raw response saved"):
+                route.review(self.case, Invalid())
+        diagnostic, = self.case.glob("decision-review-failed-*.json")
+        self.assertEqual(json.loads(diagnostic.read_text())["responses"],
+                         [{"raw": "bad output", "usage": {"tokens": 7}}])
+        self.assertFalse((self.case / route.decision_review.REPORT).exists())
+        self.assertEqual(route.status(self.case)[0], "decision.review")
+
+    def test_bad_classification_preserves_previous_report(self):
+        from unittest.mock import patch
+        import tempfile
+
+        route.run(self.case, Recorded([2]))
+        before = (self.case / route.REPORT).read_bytes()
+        with patch.object(tempfile, "tempdir", str(self.case)):
+            with self.assertRaisesRegex(ValueError, "Raw response saved"):
+                route.run(self.case, Recorded([99]))
+        diagnostic, = self.case.glob("decision-route-failed-*.json")
+        self.assertIn("S-001", json.loads(diagnostic.read_text())["responses"][0]["raw"])
+        self.assertEqual((self.case / route.REPORT).read_bytes(), before)

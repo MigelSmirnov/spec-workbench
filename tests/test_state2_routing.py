@@ -78,3 +78,47 @@ class State2Routing(unittest.TestCase):
 
     def test_ordinary_case(self):
         self.assertTrue(state2_gate.status(self.case.parent)["ready"])
+
+    @patch.object(design_lint.cards, "required", return_value=False)
+    def test_current_research_blocks_clean_draft(self, _cards):
+        draft = (state_forms.EXAMPLES / "state2.md").read_text()
+        delegation.submit(self.case, delegation.issue(self.case), draft, "first")
+        routes = {"research-01:1": {"destination": "current"}}
+        with patch.object(decision_route, "status", return_value=("ready", routes)):
+            result = state2_gate.status(self.case)
+            self.assertFalse(result["ready"])
+            self.assertEqual(result["findings"][0]["code"], "STATE2-OWNER")
+            routes["research-01:1"]["destination"] = "answered"
+            self.assertFalse(state2_gate.needs_owner(design_lint.lint_project(self.case, state=2), routes))
+
+    @patch.object(design_lint.cards, "required", return_value=False)
+    def test_research_only_next_and_kernel(self, _cards):
+        import json
+        import design_authoring_next
+
+        class Classifier:
+            name = "claude-cli:haiku"
+
+            def complete(self, prompt, text):
+                return json.dumps([dict(statement_id="S-001", owning_state=2, kind="rule",
+                                        confidence="high", normative_reference="rules")]), {}
+
+        (self.case / "01_models.md").write_text((state_forms.EXAMPLES / "state1.md").read_text())
+        draft = (state_forms.EXAMPLES / "state2.md").read_text()
+        delegation.submit(self.case, delegation.issue(self.case), draft, "first")
+        folder = self.case / "research/state2"
+        folder.mkdir(parents=True)
+        (folder / "research-01.json").write_text(json.dumps({"owner_questions": [
+            dict(situation="Who may lend a tool?", owner_reason="Choice")]}))
+        operation, routes = decision_route.run(self.case, Classifier())
+        self.assertEqual(operation, "ready")
+        step = design_authoring_next.next_step(self.case)
+        self.assertTrue(step["blocked"])
+        self.assertEqual(step["action"]["operation"], "owner.answer")
+        self.assertEqual(step["owner_questions"], decision_route.owner_questions(self.case, routes))
+        self.assertEqual(step["summary"]["open_questions"], 1)
+        graph = graphs.GRAPHS["state2"]
+        node = graph.nodes[0]
+        args = dict(snapshot="case", tools="tools")
+        result = graph.direct(self.case, node, factory_root=None, **args)
+        self.assertEqual(graph.decide({node: result}, **args)["action"], "owner.answer")

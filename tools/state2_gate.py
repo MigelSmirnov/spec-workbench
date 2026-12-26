@@ -15,9 +15,12 @@ def repair(case: Path) -> bool:
     return (case / state2_delegation.RECEIPT).exists()
 
 
-def needs_owner(lint: design_lint.LintReport) -> bool:
-    """Indexed questions can block security review until the owner answers."""
-    return bool(lint.summary.open_questions) and all(
+def needs_owner(lint: design_lint.LintReport, routes=None) -> bool:
+    """Without routes preserve the indexed lint check, including transfer work."""
+    pending = lint.summary.open_questions if routes is None else any(
+        row["destination"] == "current" for row in routes.values()
+    )
+    return bool(pending) and all(
         item.code == "security_unresolved" for item in lint.findings if item.severity == "error"
     )
 
@@ -34,8 +37,7 @@ def status(case: Path) -> dict:
             code = "STATE2-" + operation.split(".")[1].upper()
             report.update(ready=False, findings=[{"code": code, "severity": "block"}])
             return report
-        if needs_owner(lint) and any(k.startswith("OQ-") and r["destination"] == "current"
-                                     for k, r in routes.items()):
+        if needs_owner(lint, routes):
             report["ready"] = False
             report["findings"].append({"code": "STATE2-OWNER", "severity": "block"})
             return report

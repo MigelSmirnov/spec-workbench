@@ -783,24 +783,24 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
                            [project_text] + {"decision.review": ["--review"], "decision.hold": ["--status"]}.get(operation, [])))
             step["decision_routes"] = routes
             return step
-    if state2_delegation.required(project) and state2_gate.needs_owner(state2):
-        questions = design_index.list_items(project, state=2, kind="open_question")
-        current = [q for q in questions if routes[q["key"]]["destination"] == "current"]
-        if not current:
+        pending_owner = state2_gate.needs_owner(state2, routes)
+        if state2_gate.needs_owner(state2) and not pending_owner:
             step = _result(sequence=sequence, project=project, project_text=project_text,
                            phase="state2_rules_decisions", blocked=True, question_round=None,
                            reason="Transfer out-of-scope questions before review.")
             return _state2_write(project, project_text, step)
-        step = _result(
-            sequence=sequence, project=project, project_text=project_text,
-            phase="state2_rules_decisions", blocked=True, question_round=None,
-            reason="Ask the owner to resolve the State 2 questions, then delegate the revision.",
-            summary={"state": 2, "open_questions": s2.open_questions, "errors": s2.errors},
-            owner_questions=current, findings=_lint_findings(state2),
-            action=_named_action("owner.answer", "tools/decision_route.py", [project_text, "--owner"]),
-        )
-        step["decision_routes"] = routes
-        return step
+        if pending_owner:
+            current = decision_route.owner_questions(project, routes)
+            step = _result(
+                sequence=sequence, project=project, project_text=project_text,
+                phase="state2_rules_decisions", blocked=True, question_round=None,
+                reason="Ask the owner to resolve the State 2 questions, then delegate the revision.",
+                summary={"state": 2, "open_questions": len(current), "errors": s2.errors},
+                owner_questions=current, findings=_lint_findings(state2),
+                action=_named_action("owner.answer", "tools/decision_route.py", [project_text, "--owner"]),
+            )
+            step["decision_routes"] = routes
+            return step
     unread = _unread_step(sequence, project, project_text, "state2_rules_decisions", s2.decisions)
     if unread is not None:
         return _state2_write(project, project_text, unread)
