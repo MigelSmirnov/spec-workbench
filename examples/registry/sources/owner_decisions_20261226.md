@@ -51,6 +51,39 @@ OR-02. Прежние данные не меняются. У клиента, з�
 читается как не записанное. Проверено 26 декабря 2026 на тестовой базе
 первого выпуска.
 
+Приложение агента, не слова владельца: дословный текст правил до OR-02
+(коммит `62580bbd`), к которому возвращаются A17 и A18. Правила 8 A17,
+инвариантов A17-5 и A17-6, тестов 11–13 A17 и константы
+`FIRST_RELEASE_STORE_VERSION` до OR-02 не было.
+
+A17, правило 2:
+
+> prefix (A18 rule 5); the store opening, or made new (rule 5); last, the
+
+A17, правило 5:
+
+> version of the running release, and a store of another version, or one
+>    that does not open, fails the start — bringing a store to a new version is
+>    a step of the release, not of the start.
+
+A17, инвариант A17-4:
+
+> start — for a store that start made new, no store, or, when its removal
+> fails, an empty one holding no record but its audit sequence at 0   -- A17-4
+
+A17, тест 10:
+
+> store failing its integrity check or of another version, a new store that
+
+A18, правило 4:
+
+> is the store version of its release, that the full integrity check (A17
+
+A18, правило 8:
+
+> made its backup, or by a later one after that release's own store
+>    migration — and begins its own history from the backup: numbering
+
 ## Отменено
 
 Решения этого раздела не действуют (OR-06).
