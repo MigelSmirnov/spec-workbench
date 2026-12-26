@@ -1,0 +1,186 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "flow:create_and_correct_project — owner project-list navigation",
+   "kind": "unnamed call and input",
+   "text": "the owner finds projects with `capability:projects.list_projects` (A06 rule 1)",
+   "question": "Which operation calls `list_projects` for the owner, and which `ProjectListChoice` is passed when the owner follows the new links to include or exclude archived projects?",
+   "options": [
+    "`operations.perform_owner_operation` calls `projects.list_projects` with active-only or include-archived from the page link",
+    "`owner_interface` calls `projects.list_projects` directly",
+    "The page filters one unparameterised project list itself"
+   ],
+   "default_guess": "Have `operations.perform_owner_operation` call `projects.list_projects` with the `ProjectListChoice` written by the selected template link.",
+   "witness": {
+    "initial": "The store contains one active and one archived project, and the owner has a valid session.",
+    "events": [
+     "The owner opens the project list.",
+     "The owner follows the page control intended to include archived projects."
+    ],
+    "outcomes": [
+     "Registry invokes `list_projects` with include-archived and shows both projects.",
+     "Registry invokes an unqualified or active-only list and still shows only the active project."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "owner_pages — ProjectListChoice template branch",
+   "kind": "unspecified comparison",
+   "text": "`PointerStatus` and `ProjectListChoice` (OR-09)",
+   "question": "What exact template condition compares `ProjectListChoice`, and which controls, fields or destination page does each member produce?",
+   "options": [
+    "The choice selects active-only versus active-and-archived project-list controls and results",
+    "The choice only changes navigation labels or links",
+    "The choice is displayed but does not select a different operation input"
+   ],
+   "default_guess": "Use it to select active-only versus active-and-archived list links and pass the same value to the owner list operation.",
+   "witness": {
+    "initial": "An archived project exists and the owner is viewing the active-only project list.",
+    "events": [
+     "The page renderer receives the active-only list answer and a `ProjectListChoice`.",
+     "The owner uses the control produced from that choice."
+    ],
+    "outcomes": [
+     "The control requests the list including archived projects.",
+     "The control returns another active-only list or changes only presentation."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "owner_pages — PointerStatus template branch",
+   "kind": "unspecified comparison",
+   "text": "`PointerStatus` and `ProjectListChoice` (OR-09)",
+   "question": "What exact template condition compares `PointerStatus`, and what owner action or control changes for `published`, `superseded` and `withdrawn` pointers?",
+   "options": [
+    "Offer withdrawal only for `published` pointers",
+    "Offer withdrawal for every pointer and let the operation refuse invalid statuses",
+    "Use the status only to choose presentation, with withdrawal availability decided elsewhere"
+   ],
+   "default_guess": "Show a withdrawal control only for a `published` pointer while retaining the operation's lifecycle refusal for stale submissions.",
+   "witness": {
+    "initial": "A project has one superseded pointer and one published pointer.",
+    "events": [
+     "The owner opens the pointer page.",
+     "`owner_pages` renders the two pointer statuses."
+    ],
+    "outcomes": [
+     "Only the published pointer has a withdrawal control.",
+     "Both pointers have withdrawal controls, and submitting the superseded one is refused."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:create_and_correct_project — correction and add-room forms",
+   "kind": "missing rendering step",
+   "text": "The card the interface renders carries the revision into the correction form.",
+   "question": "Does `owner_interface` call `capability:owner_pages.render_owner_page` to write the correction and add-room forms, and when and how is the add-room form's request id minted?",
+   "options": [
+    "One `render_owner_page` call writes both forms and calls `random_values.mint_identity` once for the add-room form",
+    "Separate page-rendering calls write the correction and add-room forms",
+    "The interface writes one or both forms or request ids outside `owner_pages`"
+   ],
+   "default_guess": "Use one `owner_pages.render_owner_page` call for the card; its template writes both forms and mints a fresh request id for the add-room form on every render.",
+   "witness": {
+    "initial": "The owner has a valid session and opens an existing project's card.",
+    "events": [
+     "`projects.read_project_card` returns the project and revision.",
+     "The page containing correction and add-room controls is rendered.",
+     "The owner submits the add-room form twice after reloading the card."
+    ],
+    "outcomes": [
+     "Each render gives the add-room form a fresh request id, so the two submissions may create two rooms.",
+     "The form reuses or lacks a specified request id, so the second submission is treated as a repeat or refused."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:publish_and_withdraw_pointer — owner forms",
+   "kind": "missing rendering step",
+   "text": "`capability:operations.perform_owner_operation` (the owner, the request id made when the form was rendered) opens the transaction with the write lock.",
+   "question": "Which named capability renders the owner's publish and withdrawal forms, who calls it, and which render mints the publish request id?",
+   "options": [
+    "`owner_interface` calls `owner_pages.render_owner_page`, whose publish-form template calls `random_values.mint_identity`",
+    "`owner_interface` writes the forms and request id itself",
+    "Another owner flow renders the forms before this flow begins"
+   ],
+   "default_guess": "Add an owner-page rendering step: `owner_interface` calls `owner_pages.render_owner_page`, and the publish-form template mints one request id per render; withdrawal mints none.",
+   "witness": {
+    "initial": "The owner has a valid session and is viewing an active project's pointers.",
+    "events": [
+     "The owner requests a page offering publication.",
+     "The page is rendered.",
+     "The owner submits the publish form and later resubmits it after a lost answer."
+    ],
+    "outcomes": [
+     "The form carries one request id minted during `owner_pages` rendering, so the resubmission returns the existing pointer.",
+     "No specified renderer mints or preserves the id, so the submission is refused or creates another pointer."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:archive_and_erase_project — confirmation page",
+   "kind": "missing capability call",
+   "text": "`module:owner_interface` shows the confirmation step and posts the submission with the confirmation value and the revision the step showed.",
+   "question": "After `owner_sessions.show_confirmation_step` produces the step, which named operation calls `owner_pages.render_owner_page` so its template writes the action, target, revision, inputs, CSRF value and confirmation value into the form?",
+   "options": [
+    "`owner_interface.serve_owner_request` calls `owner_pages.render_owner_page` with the confirmation-step answer",
+    "`operations.perform_owner_operation` calls the page renderer",
+    "`owner_interface` constructs the confirmation form itself"
+   ],
+   "default_guess": "Have `owner_interface.serve_owner_request` pass the confirmation-step answer to `owner_pages.render_owner_page`.",
+   "witness": {
+    "initial": "The owner has a valid session and an archived project at revision 4.",
+    "events": [
+     "The owner asks to erase the project by anonymisation.",
+     "`owner_sessions.show_confirmation_step` binds the action, project, revision and choice.",
+     "Registry renders the confirmation page."
+    ],
+    "outcomes": [
+     "The template posts the bound revision, choice and confirmation value, so submission can pass the binding check.",
+     "One of those fields is omitted or supplied by another component, so the unchanged submission is refused or binds differently."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:read_and_erase_audit — confirmation page",
+   "kind": "missing capability call",
+   "text": "`capability:owner_sessions.show_confirmation_step` binds a value to the erasure and the digest of the date, the inputs' fields given by `capability:model_fields.model_items`; the step shows no revision (A13 rule 6).",
+   "question": "Which named operation calls `owner_pages.render_owner_page` to write the audit-erasure confirmation form, including the date, CSRF value and confirmation value but no revision?",
+   "options": [
+    "`owner_interface.serve_owner_request` renders the confirmation-step answer through `owner_pages.render_owner_page`",
+    "`operations.perform_owner_operation` invokes the renderer",
+    "`owner_interface` writes this form independently of `owner_pages`"
+   ],
+   "default_guess": "Have `owner_interface.serve_owner_request` call `owner_pages.render_owner_page` with the confirmation-step answer, whose audit-erasure template writes the date and confirmation fields and no revision.",
+   "witness": {
+    "initial": "The owner has a valid session and asks to erase audit entries before a valid date.",
+    "events": [
+     "`owner_sessions.show_confirmation_step` binds that date.",
+     "Registry renders the step.",
+     "The owner submits the unchanged form."
+    ],
+    "outcomes": [
+     "The template carries the bound date and confirmation value and the erasure proceeds.",
+     "The renderer or field source is guessed differently, so the submission lacks or changes a bound field and is refused."
+    ],
+    "observer": "The owner"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"flow:create_and_correct_project — owner project-list navigation\",\"kind\":\"unnamed call and input\",\"text\":\"the owner finds projects with `capability:projects.list_projects` (A06 rule 1)\",\"question\":\"Which operation calls `list_projects` for the owner, and which `ProjectListChoice` is passed when the owner follows the new links to include or exclude archived projects?\",\"options\":[\"`operations.perform_owner_operation` calls `projects.list_projects` with active-only or include-archived from the page link\",\"`owner_interface` calls `projects.list_projects` directly\",\"The page filters one unparameterised project list itself\"],\"default_guess\":\"Have `operations.perform_owner_operation` call `projects.list_projects` with the `ProjectListChoice` written by the selected template link.\",\"witness\":{\"initial\":\"The store contains one active and one archived project, and the owner has a valid session.\",\"events\":[\"The owner opens the project list.\",\"The owner follows the page control intended to include archived projects.\"],\"outcomes\":[\"Registry invokes `list_projects` with include-archived and shows both projects.\",\"Registry invokes an unqualified or active-only list and still shows only the active project.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"owner_pages — ProjectListChoice template branch\",\"kind\":\"unspecified comparison\",\"text\":\"`PointerStatus` and `ProjectListChoice` (OR-09)\",\"question\":\"What exact template condition compares `ProjectListChoice`, and which controls, fields or destination page does each member produce?\",\"options\":[\"The choice selects active-only versus active-and-archived project-list controls and results\",\"The choice only changes navigation labels or links\",\"The choice is displayed but does not select a different operation input\"],\"default_guess\":\"Use it to select active-only versus active-and-archived list links and pass the same value to the owner list operation.\",\"witness\":{\"initial\":\"An archived project exists and the owner is viewing the active-only project list.\",\"events\":[\"The page renderer receives the active-only list answer and a `ProjectListChoice`.\",\"The owner uses the control produced from that choice.\"],\"outcomes\":[\"The control requests the list including archived projects.\",\"The control returns another active-only list or changes only presentation.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"owner_pages — PointerStatus template branch\",\"kind\":\"unspecified comparison\",\"text\":\"`PointerStatus` and `ProjectListChoice` (OR-09)\",\"question\":\"What exact template condition compares `PointerStatus`, and what owner action or control changes for `published`, `superseded` and `withdrawn` pointers?\",\"options\":[\"Offer withdrawal only for `published` pointers\",\"Offer withdrawal for every pointer and let the operation refuse invalid statuses\",\"Use the status only to choose presentation, with withdrawal availability decided elsewhere\"],\"default_guess\":\"Show a withdrawal control only for a `published` pointer while retaining the operation's lifecycle refusal for stale submissions.\",\"witness\":{\"initial\":\"A project has one superseded pointer and one published pointer.\",\"events\":[\"The owner opens the pointer page.\",\"`owner_pages` renders the two pointer statuses.\"],\"outcomes\":[\"Only the published pointer has a withdrawal control.\",\"Both pointers have withdrawal controls, and submitting the superseded one is refused.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"flow:create_and_correct_project — correction and add-room forms\",\"kind\":\"missing rendering step\",\"text\":\"The card the interface renders carries the revision into the correction form.\",\"question\":\"Does `owner_interface` call `capability:owner_pages.render_owner_page` to write the correction and add-room forms, and when and how is the add-room form's request id minted?\",\"options\":[\"One `render_owner_page` call writes both forms and calls `random_values.mint_identity` once for the add-room form\",\"Separate page-rendering calls write the correction and add-room forms\",\"The interface writes one or both forms or request ids outside `owner_pages`\"],\"default_guess\":\"Use one `owner_pages.render_owner_page` call for the card; its template writes both forms and mints a fresh request id for the add-room form on every render.\",\"witness\":{\"initial\":\"The owner has a valid session and opens an existing project's card.\",\"events\":[\"`projects.read_project_card` returns the project and revision.\",\"The page containing correction and add-room controls is rendered.\",\"The owner submits the add-room form twice after reloading the card.\"],\"outcomes\":[\"Each render gives the add-room form a fresh request id, so the two submissions may create two rooms.\",\"The form reuses or lacks a specified request id, so the second submission is treated as a repeat or refused.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"flow:publish_and_withdraw_pointer — owner forms\",\"kind\":\"missing rendering step\",\"text\":\"`capability:operations.perform_owner_operation` (the owner, the request id made when the form was rendered) opens the transaction with the write lock.\",\"question\":\"Which named capability renders the owner's publish and withdrawal forms, who calls it, and which render mints the publish request id?\",\"options\":[\"`owner_interface` calls `owner_pages.render_owner_page`, whose publish-form template calls `random_values.mint_identity`\",\"`owner_interface` writes the forms and request id itself\",\"Another owner flow renders the forms before this flow begins\"],\"default_guess\":\"Add an owner-page rendering step: `owner_interface` calls `owner_pages.render_owner_page`, and the publish-form template mints one request id per render; withdrawal mints none.\",\"witness\":{\"initial\":\"The owner has a valid session and is viewing an active project's pointers.\",\"events\":[\"The owner requests a page offering publication.\",\"The page is rendered.\",\"The owner submits the publish form and later resubmits it after a lost answer.\"],\"outcomes\":[\"The form carries one request id minted during `owner_pages` rendering, so the resubmission returns the existing pointer.\",\"No specified renderer mints or preserves the id, so the submission is refused or creates another pointer.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"flow:archive_and_erase_project — confirmation page\",\"kind\":\"missing capability call\",\"text\":\"`module:owner_interface` shows the confirmation step and posts the submission with the confirmation value and the revision the step showed.\",\"question\":\"After `owner_sessions.show_confirmation_step` produces the step, which named operation calls `owner_pages.render_owner_page` so its template writes the action, target, revision, inputs, CSRF value and confirmation value into the form?\",\"options\":[\"`owner_interface.serve_owner_request` calls `owner_pages.render_owner_page` with the confirmation-step answer\",\"`operations.perform_owner_operation` calls the page renderer\",\"`owner_interface` constructs the confirmation form itself\"],\"default_guess\":\"Have `owner_interface.serve_owner_request` pass the confirmation-step answer to `owner_pages.render_owner_page`.\",\"witness\":{\"initial\":\"The owner has a valid session and an archived project at revision 4.\",\"events\":[\"The owner asks to erase the project by anonymisation.\",\"`owner_sessions.show_confirmation_step` binds the action, project, revision and choice.\",\"Registry renders the confirmation page.\"],\"outcomes\":[\"The template posts the bound revision, choice and confirmation value, so submission can pass the binding check.\",\"One of those fields is omitted or supplied by another component, so the unchanged submission is refused or binds differently.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"flow:read_and_erase_audit — confirmation page\",\"kind\":\"missing capability call\",\"text\":\"`capability:owner_sessions.show_confirmation_step` binds a value to the erasure and the digest of the date, the inputs' fields given by `capability:model_fields.model_items`; the step shows no revision (A13 rule 6).\",\"question\":\"Which named operation calls `owner_pages.render_owner_page` to write the audit-erasure confirmation form, including the date, CSRF value and confirmation value but no revision?\",\"options\":[\"`owner_interface.serve_owner_request` renders the confirmation-step answer through `owner_pages.render_owner_page`\",\"`operations.perform_owner_operation` invokes the renderer\",\"`owner_interface` writes this form independently of `owner_pages`\"],\"default_guess\":\"Have `owner_interface.serve_owner_request` call `owner_pages.render_owner_page` with the confirmation-step answer, whose audit-erasure template writes the date and confirmation fields and no revision.\",\"witness\":{\"initial\":\"The owner has a valid session and asks to erase audit entries before a valid date.\",\"events\":[\"`owner_sessions.show_confirmation_step` binds that date.\",\"Registry renders the step.\",\"The owner submits the unchanged form.\"],\"outcomes\":[\"The template carries the bound date and confirmation value and the erasure proceeds.\",\"The renderer or field source is guessed differently, so the submission lacks or changes a bound field and is refused.\"],\"observer\":\"The owner\"}}]}",
+ "set_aside": []
+}
