@@ -34,6 +34,15 @@ COLUMN_FIELDS = frozenset({
     "column", "field", "storage", "nullable", "check", "element_model",
 })
 AGGREGATE_FIELDS = frozenset({"aggregate", "root", "relations"})
+# persistence_backend/v4: how a store kept before a compatible addition is read.
+# Three closed lists; the model-typed checks (a field is a compatible addition, a
+# path ends in the form's type) need the models and stay in the Factory gate
+# (tools/persistence_ir.py). This validator owns what the IR alone resolves.
+EARLIER_FORMS_FIELDS = frozenset({"omitted_when_empty", "value_forms", "added_columns"})
+EARLIER_OMITTED_FIELDS = frozenset({"model", "field"})
+EARLIER_VALUE_FORM_FIELDS = frozenset({"model", "path", "form"})
+EARLIER_ADDED_COLUMN_FIELDS = frozenset({"table", "column"})
+EARLIER_VALUE_FORMS = frozenset({"tuple_from_null_or_text"})
 ROOT_AGGREGATE_FIELDS = frozenset({"field", "model", "table", "key"})
 RELATION_FIELDS = frozenset({
     "field", "model", "table", "cardinality",
@@ -412,8 +421,106 @@ def _validate_method(
     return findings, method
 
 
+def _validate_earlier_forms(value: Any, tables: list[Any], aggregates: list[Any]) -> list[Finding]:
+    location = "rules.persistence_backend.earlier_forms"
+    findings = _shape(value, EARLIER_FORMS_FIELDS, location=location, code_prefix="earlier_forms")
+    if not isinstance(value, dict):
+        return findings
+    rows = {row["table"]: row for row in tables if isinstance(row, dict) and _text(row.get("table"))}
+    aggregate_tables: set[str] = set()
+    for aggregate in aggregates:
+        if not isinstance(aggregate, dict):
+            continue
+        root = aggregate.get("root")
+        if isinstance(root, dict) and _text(root.get("table")):
+            aggregate_tables.add(root["table"])
+        for relation in aggregate.get("relations") or []:
+            if isinstance(relation, dict) and _text(relation.get("table")):
+                aggregate_tables.add(relation["table"])
+
+    def columns(row: dict[str, Any]) -> list[dict[str, Any]]:
+        return [column for column in row.get("columns") or [] if isinstance(column, dict)]
+
+    def stored_in(model: str) -> list[str]:
+        return sorted(
+            name for name, row in rows.items()
+            if any(column.get("storage") == "json_model" and column.get("element_model") == model for column in columns(row))
+        )
+
+    def check_model(model: Any, where: str) -> bool:
+        if not _text(model):
+            findings.append(Finding("error", "invalid_earlier_model", "model must be a non-empty model name", location=where))
+            return False
+        reached = stored_in(model)
+        if not reached:
+            findings.append(Finding("error", "earlier_model_not_stored", f"{model} is the element model of no json_model column", location=where))
+            return False
+        for name in reached:
+            if name in aggregate_tables:
+                findings.append(Finding("error", "earlier_form_on_aggregate", f"{model} is stored in {name}, a table of an aggregate; earlier forms are not lowered for aggregates", location=where))
+                return False
+        return True
+
+    def items(cell: str, fields: frozenset[str]) -> list[tuple[str, dict[str, Any]]]:
+        listed = value.get(cell)
+        if cell not in value:
+            return []
+        if not isinstance(listed, list):
+            findings.append(Finding("error", "invalid_earlier_forms_list", f"{cell} must be a list", location=f"{location}.{cell}"))
+            return []
+        result = []
+        for index, item in enumerate(listed):
+            where = f"{location}.{cell}[{index}]"
+            item_findings = _shape(item, fields, location=where, code_prefix=f"earlier_{cell}")
+            findings.extend(item_findings)
+            if isinstance(item, dict) and not item_findings:
+                result.append((where, item))
+        return result
+
+    seen: Counter[tuple[str, ...]] = Counter()
+    for where, item in items("omitted_when_empty", EARLIER_OMITTED_FIELDS):
+        check_model(item["model"], where + ".model")
+        if not _text(item["field"]):
+            findings.append(Finding("error", "invalid_earlier_field", "field must be a non-empty field name", location=where + ".field"))
+        seen[("omitted_when_empty", str(item["model"]), str(item["field"]))] += 1
+
+    for where, item in items("value_forms", EARLIER_VALUE_FORM_FIELDS):
+        if item["form"] not in EARLIER_VALUE_FORMS:
+            findings.append(Finding("error", "unknown_earlier_value_form", f"form must be one of {sorted(EARLIER_VALUE_FORMS)}", location=where + ".form"))
+        check_model(item["model"], where + ".model")
+        steps, errors = _string_list(item["path"], location=where + ".path")
+        findings.extend(errors)
+        seen[("value_forms", str(item["model"]), *steps)] += 1
+
+    for where, item in items("added_columns", EARLIER_ADDED_COLUMN_FIELDS):
+        table, name = item["table"], item["column"]
+        row = rows.get(table) if _text(table) else None
+        if row is None:
+            findings.append(Finding("error", "unknown_earlier_table", f"unknown table {table!r}", location=where + ".table"))
+            continue
+        column = next((column for column in columns(row) if column.get("column") == name), None)
+        if column is None:
+            findings.append(Finding("error", "unknown_earlier_column", f"{table} has no column {name!r}", location=where + ".column"))
+            continue
+        keyed = set(row.get("primary_key") or [])
+        for group in row.get("unique") or []:
+            members = group.get("columns") if isinstance(group, dict) else group
+            for member in members if isinstance(members, list) else []:
+                keyed.add(member.get("column") if isinstance(member, dict) else member)
+        if name in keyed:
+            findings.append(Finding("error", "earlier_key_column", f"{table}.{name} is part of a key; a key column is never added", location=where + ".column"))
+        elif not (column.get("nullable") is True or column.get("storage") == "json_value"):
+            findings.append(Finding("error", "earlier_column_without_empty_value", f"{table}.{name} has no empty value an old row can read: a nullable column, or a json_value column of a tuple field", location=where + ".column"))
+        seen[("added_columns", str(table), str(name))] += 1
+
+    for key, count in sorted(seen.items()):
+        if count > 1:
+            findings.append(Finding("error", "duplicate_earlier_form", f"{key[0]} lists {'.'.join(key[1:])} {count} times", location=f"{location}.{key[0]}"))
+    return findings
+
+
 def validate(payload: Any) -> list[Finding]:
-    """Validate the closed structural surface of SPEC_STANDARD persistence_backend/v2.
+    """Validate the closed structural surface of SPEC_STANDARD persistence_backend/v2–v4 (§6.2, §6.3).
 
     Version-specific nested forms such as filter/order_by/check are deliberately
     not interpreted here until their closed registries are explicit in the
@@ -423,9 +530,7 @@ def validate(payload: Any) -> list[Finding]:
     if not isinstance(payload, dict):
         return [Finding("error", "invalid_persistence_backend", "rules.persistence_backend must be an object", location="rules.persistence_backend")]
 
-    findings = _shape(payload, ROOT_FIELDS, location="rules.persistence_backend", code_prefix="persistence_backend")
-    if payload.get("kind") != "persistence_backend":
-        findings.append(Finding("error", "invalid_backend_kind", "kind must be 'persistence_backend'", location="rules.persistence_backend.kind"))
+    findings: list[Finding] = []
     version = payload.get("schema_version")
     if version not in SUPPORTED_SCHEMA_VERSIONS:
         findings.append(Finding(
@@ -434,6 +539,10 @@ def validate(payload: Any) -> list[Finding]:
             location="rules.persistence_backend.schema_version",
         ))
         version = 2
+    root_fields = ROOT_FIELDS | {"earlier_forms"} if version >= 4 else ROOT_FIELDS
+    findings[:0] = _shape(payload, root_fields, location="rules.persistence_backend", code_prefix="persistence_backend")
+    if payload.get("kind") != "persistence_backend":
+        findings.append(Finding("error", "invalid_backend_kind", "kind must be 'persistence_backend'", location="rules.persistence_backend.kind"))
 
     backend = payload.get("backend")
     findings.extend(_shape(backend, BACKEND_FIELDS, location="rules.persistence_backend.backend", code_prefix="backend"))
@@ -486,6 +595,8 @@ def validate(payload: Any) -> list[Finding]:
         if count > 1:
             findings.append(Finding("error", "duplicate_aggregate", f"aggregate {aggregate!r} occurs {count} times", location="rules.persistence_backend.aggregates"))
     aggregate_name_set = set(aggregate_names)
+    if version >= 4 and "earlier_forms" in payload:
+        findings.extend(_validate_earlier_forms(payload["earlier_forms"], tables, aggregates))
 
     repositories = payload.get("repositories")
     repository_names: list[str] = []

@@ -83,8 +83,10 @@ The behaviour checks closure (`tools/design_behavior_checks.py`) decides,
 for every function the Factory can call from its contract alone, what the
 Factory's required properties and determinism gate checks: `determinism` true
 or false in `60_data_closure.json` (SPEC_STANDARD §14), or an exclusion in
-`72_behavior_checks.json` with a closed reason naming the state its answer
-depends on. It runs after State 7 because a function's notes say what it
+`72_behavior_checks.json` with a closed reason: the state its answer depends
+on, inputs the Factory cannot build, or a result that compares by identity
+(an exception, a framework response or application object), which the
+Factory's double run cannot compare. It runs after State 7 because a function's notes say what it
 reads. Stage 8 assembly (`behavior`) and Stage 9 admission (`FA024`) recompute
 it. It exists because Registry reached OTK with that gate checking nothing
 (OTK 20261128_223258): the standard allows an empty section, and no link of
@@ -94,12 +96,41 @@ Likewise, `70_record_construction_closure.json`, `70_persistence_closure.json`, 
 `70_router_context.json` are workbench artifact names, not statements that any
 of these closures are semantic State 7. State 7 remains Notes.
 
+### The form of States 0 to 5
+
+The tools read a state's items by their headings; a text without them is not
+seen by any gate or question round. `authoring.py next` shows the form of the
+phase, what is not decided in it (`Not here`), and the command of its round.
+`tools/state_forms_examples/stateN.md` holds the forms: one small product that
+passes every gate. The headings are written as they stand there, the text in
+any language. A document of a state that holds no item, or a heading meant as
+an item and not read as one, blocks the phase.
+
 ### State 0 — Product frame
 
-State 0 is currently a manual semantic gate. `design_index.py` can inspect
-explicit design structure from the beginning, but there is not yet a separate
-State 0 deterministic linter. The sequencer must therefore report State 0 as an
-explicit manual authoring step rather than silently treating it as validated.
+```bash
+python tools/design_state0.py examples/<case> --json
+python tools/design_kernel_shadow.py <project> --graph state0
+```
+
+State 0 has a form gate and a manual acceptance. `design_state0.py` checks that
+the frame is written as one: `00_product.md` under the heading
+`# State 0 — <title>`; the sections `Product statement`, `Actors and trust
+boundaries`, `Primary actions`, `Decisions` and `Open questions`; a table of
+actions whose every row states an action, its observable output and its
+failure; each decision under `### <ID> — …`; each open question under an
+`OQ-nn` id, or `None`; and no code structure (Python, signatures, module
+paths). A finding blocks the phase: a frame the gate refuses is one the
+question rounds cannot see.
+
+The gate does not judge what the frame says. That is the question round of
+State 0 and then the owner: starting a State 1 source remains the explicit
+transition out of State 0. The `state0` graph names the first open step:
+`author_product_frame`, `questions.ask`, `dispose_topics`, or none.
+
+It exists because PresuPro's frame stayed prose under another heading from
+2026-12-09 to 2026-12-22: the index held no item, the round answered "no
+State 0 document", and the boundary was argued operation by operation.
 
 ### State 1 — Models
 
@@ -122,7 +153,70 @@ python tools/design_index.py examples/<case> --list --state 2
 python tools/design_lint.py examples/<case> --state 2
 ```
 
-To develop one outcome from an existing accepted decision, open the form in
+Preview an instruction without running a model or changing a case:
+`python tools/design_prompt.py render CASE --state 2 --role author`.
+Roles: author, repair, reviewer, judge. Use `--json` for the writing inputs
+(which include private sources). The repair preview requires an existing draft.
+Reviewer and judge show the initial inline base instruction. Round-specific
+units, topics, reopened history and provider file selections are bound at runtime.
+The common scope comes from the phase. The ticket's top-level instruction
+specializes the role and is covered by the ticket digest. Reissue outstanding
+tickets on upgrade. Existing submitted receipts retain their input digest.
+
+### Questions of a delegated State 2
+
+`next` and the `state2` kernel graph name the same steps in the same order
+([KERNEL_SHADOW_WORKBENCH.md](../../tools/KERNEL_SHADOW_WORKBENCH.md)):
+
+| Action | What to do |
+|---|---|
+| `decision.route` | `python tools/decision_route.py CASE`: Haiku names the state that owns each pending question. `--preview` shows the input offline. |
+| `decision.review` | `python tools/decision_route.py CASE --review`: Haiku judges, on States 0–2 and the declared sources, the questions routed to an earlier state or to none. `--review --preview` shows them. |
+| `decision.hold` | The judge could not settle a question. Resolve its evidence in States 0–1 or a source, or bind the owner's decision. Nothing is reopened by it. |
+| `owner.answer` | `python tools/decision_route.py CASE --owner` lists the questions. Write the owner's decisions in a source with the authority `owner`, then bind each question: `python tools/decision_answer.py CASE research-01:3 OR-79`. |
+
+The first two ask a model through the Claude CLI: agree on each with the owner.
+Neither `next` nor `advance` runs them. The questions are the indexed State 2
+open questions, the owner questions of the latest research and those the judge
+of the latest round gave to the owner. A round's other topics are the author's
+and are closed by `design_questions.py dispose`.
+
+Every step keeps its result for each question, beside the case:
+
+- a classification holds while the question's own text does;
+- a `current` or `defer` verdict holds as long; an `answered` one also needs
+  its quotation to stand in an owner source; one that holds the chain is judged
+  again when States 0–1 or a source change;
+- an answer holds while neither the question nor the decision's text changed.
+  An answered question is not classified or judged, so binding one before
+  `decision.route` saves the call.
+
+The tools check that a quotation or a decision exists, not that it settles the
+question. `decision_answer.py` prints the passage and its section: read them. A
+research recommendation is not a decision, and neither is a route. When a model's
+answer is refused, the error names a private file with the raw response; remove
+it after reading. Commit the three `decision-*-state2.json` files with the case.
+
+The answers become an input of State 2, so the next step is `delegate.repair`,
+and the ticket names the decisions of each question.
+
+For projects with `state2_delegated` in `PROJECT_INDEX.json`, `next` and `advance`
+return a delegation task before the first draft or a repair. Save the exact
+`authoring.delegation` object as `ticket.json` outside the case. Give only that
+object to a fresh worker without conversation history or repository access.
+Save its full reply as `candidate.md` unchanged, then run
+
+```bash
+python tools/state2_delegation.py submit "$CASE" ticket.json candidate.md --worker "$WORKER_ID"
+python tools/state2_delegation.py verify "$CASE"
+```
+
+Run `next` again. A revision is issued with
+`python tools/state2_delegation.py issue "$CASE" --repair` once no question waits.
+Restore any unrecorded edits before retrying. Receipts detect drift and record
+worker IDs. The orchestrator is responsible for worker isolation.
+
+For other projects, to develop one outcome from an existing accepted decision, open the form in
 the author's current case checkout (replace A12 with its actual decision ID):
 
 ```bash

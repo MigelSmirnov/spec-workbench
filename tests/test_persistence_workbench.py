@@ -615,3 +615,99 @@ def test_partial_unique_group_refuses_bad_predicates() -> None:
     payload = _partial_unique_backend()
     payload["tables"][0]["unique"][0]["name"] = "custom"
     assert any("unique_partial" in item.code for item in validate(payload))
+
+
+# --- persistence_backend/v4: earlier_forms (SPEC_STANDARD §6.3) -------------
+
+
+def _v4_backend() -> dict:
+    payload = _table_backend()
+    payload["schema_version"] = 4
+    payload["repositories"][0]["transaction"] = "external"
+    columns = payload["tables"][0]["columns"]
+    columns.append({
+        "column": "element", "field": "element", "storage": "json_model",
+        "nullable": False, "check": None, "element_model": "ElementKey",
+    })
+    columns.append({
+        "column": "flow", "field": "flow", "storage": "json_model",
+        "nullable": False, "check": None, "element_model": "FlowVersion",
+    })
+    columns.append({
+        "column": "enclosing_nodes", "field": "enclosing_nodes", "storage": "json_value",
+        "nullable": False, "check": None, "element_model": None,
+    })
+    columns.append({
+        "column": "note", "field": "note", "storage": "text",
+        "nullable": True, "check": None, "element_model": None,
+    })
+    payload["earlier_forms"] = {
+        "omitted_when_empty": [{"model": "ElementKey", "field": "enclosing"}],
+        "value_forms": [{"model": "FlowVersion", "path": ["nodes", "map_over"], "form": "tuple_from_null_or_text"}],
+        "added_columns": [
+            {"table": "invoices", "column": "enclosing_nodes"},
+            {"table": "invoices", "column": "note"},
+        ],
+    }
+    return payload
+
+
+def test_v4_earlier_forms_are_valid() -> None:
+    assert validate(_v4_backend()) == []
+
+
+def test_v4_with_empty_earlier_forms_is_valid() -> None:
+    payload = _v4_backend()
+    payload["earlier_forms"] = {"omitted_when_empty": [], "value_forms": [], "added_columns": []}
+    assert validate(payload) == []
+
+
+def test_v4_requires_earlier_forms_and_v3_refuses_them() -> None:
+    payload = _v4_backend()
+    del payload["earlier_forms"]
+    assert any(item.code == "missing_persistence_backend_field" for item in validate(payload))
+
+    payload = _v4_backend()
+    payload["schema_version"] = 3
+    assert any(item.code == "unknown_persistence_backend_field" for item in validate(payload))
+
+
+def test_v4_declares_no_postgres_pair() -> None:
+    payload = _v4_backend()
+    payload["backend"] = {"engine": "postgres", "emitter": "postgres_sync_v1"}
+    assert any(item.code == "unsupported_persistence_engine" for item in validate(payload))
+
+
+def _codes(mutate) -> set[str]:
+    payload = _v4_backend()
+    mutate(payload)
+    return {item.code for item in validate(payload)}
+
+
+def test_v4_earlier_forms_refuse_what_would_be_a_migration() -> None:
+    forms = lambda payload: payload["earlier_forms"]  # noqa: E731
+    cases = {
+        "unknown_earlier_forms_field": lambda p: forms(p).update(rename_columns=[]),
+        "missing_earlier_forms_field": lambda p: forms(p).pop("value_forms"),
+        "earlier_model_not_stored": lambda p: forms(p)["omitted_when_empty"][0].update(model="Invoice"),
+        "unknown_earlier_value_form": lambda p: forms(p)["value_forms"][0].update(form="split_text"),
+        "invalid_name_list": lambda p: forms(p)["value_forms"][0].update(path=[]),
+        "unknown_earlier_table": lambda p: forms(p)["added_columns"][0].update(table="nope"),
+        "unknown_earlier_column": lambda p: forms(p)["added_columns"][0].update(column="nope"),
+        "earlier_key_column": lambda p: forms(p)["added_columns"][0].update(column="invoice_id"),
+        "earlier_column_without_empty_value": lambda p: forms(p)["added_columns"][0].update(column="element"),
+        "duplicate_earlier_form": lambda p: forms(p)["added_columns"].append({"table": "invoices", "column": "note"}),
+        "unknown_earlier_omitted_when_empty_field": lambda p: forms(p)["omitted_when_empty"][0].update(default="[]"),
+    }
+    for code, mutate in cases.items():
+        assert code in _codes(mutate), code
+
+
+def test_v4_earlier_forms_are_not_lowered_for_aggregates() -> None:
+    def into_aggregate(payload: dict) -> None:
+        payload["aggregates"] = [{
+            "aggregate": "invoice",
+            "root": {"field": "invoice", "model": "Invoice", "table": "invoices", "key": ["invoice_id"]},
+            "relations": [],
+        }]
+    assert "earlier_form_on_aggregate" in _codes(into_aggregate)

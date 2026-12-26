@@ -500,6 +500,12 @@ blocked too ("no question round yet"): that is the rule, not a migration gap. A 
 dispositions gets the `dispose` command instead of `ask`: its text did not
 change, so no round is asked.
 
+State 7 is asked on prompts built from `global_spec.json`, so before its round
+`authoring.py next` names what brings that file up to the design:
+`design_spec_projection.py --apply`, then `design_notes.py --propagate
+--base-ref last-sync`. `authoring.py local <project> advance` does both, and
+with `--rounds` asks the round; dispositions and fixes stay the author's.
+
 ### Where a quoted earlier passage came from
 
 Every passage of an earlier state that a judgement quotes is kept in the round
@@ -814,6 +820,28 @@ Ask first who uses what the question is about.
 - **Recurrence is the test of a closure.** A question closed by the owner must
   not come back in the next round; when it does, the closure did not reach the
   text.
+
+## The shadow of a State 1 round
+
+On PresuPro State 1 went through five rounds, and the later ones were held mostly
+by questions of other states. A separate filter and a judge asked first whose
+question a topic is are tried beside the round before anything is replaced:
+
+```bash
+python tools/design_questions.py shadow examples/<case>            # the latest State 1 round
+```
+
+It asks Haiku for the owner of each question and Sonnet for the verdicts, through
+`claude -p` under the operator's Claude login (never a metered API key), and keeps
+`shadow-<n>.json` beside the round. `would` says what each topic would ask: an
+owner's decision or a contradiction would hold the state; what the author can
+answer from accepted decisions would be a list of repairs. The file has no effect:
+the round, its dispositions and the closure stay as they are, and the author
+answers the round, not the shadow.
+
+An answer the tool cannot read is asked again, three times in all. When none is
+usable nothing is written into the case; the error shows how each answer began and
+names a file in the system's temporary directory that holds them whole.
 
 ## Cost
 

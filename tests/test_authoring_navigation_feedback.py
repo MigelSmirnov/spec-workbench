@@ -89,6 +89,13 @@ def test_late_step_uses_current_review_and_admission(tmp_path, monkeypatch):
         return nxt._late_step(sequence, case, str(case), {"phase": "state8_assembly"})
     step = route()
     assert step["phase"] == "stage8_1_module_review"
+    # A closed ledger whose hashes only moved is refreshed, not re-sliced by hand.
+    assert step["action"]["tool"] == "tools/design_module_review.py"
+    assert step["action"]["args"] == ["refresh", str(case)]
+    assert "owner" in step["reason"]
+    monkeypatch.setattr(service, "_review_check", lambda p: AdmissionCheck(
+        "FA002", "BLOCK", "Not passed", {"not_passed": ["owner"], "changed_modules": []}))
+    step = route()
     assert step["action"]["args"] == [str(case), "--module", "owner", "--slice"]
     monkeypatch.setattr(service, "_review_check", lambda p: AdmissionCheck("FA002", "PASS", "Ready", {}))
     (case / "90_factory_target.json").write_text(json.dumps({
@@ -104,3 +111,23 @@ def test_late_step_uses_current_review_and_admission(tmp_path, monkeypatch):
     assert step["action"]["tool"] == "tools/export_to_factory.py"
     assert "--workbench-root" in step["action"]["args"]
     assert step["blocked"] is False
+    # the export goes to a fresh worktree of origin/main; a first export replaces nothing
+    assert "--fresh-worktree" in step["action"]["args"] and "--update-existing" not in step["action"]["args"]
+    assert step["verification_impact"]["status"] in {"checked", "not_applicable", "unavailable"}
+    assert step["edit_tool"] is None   # admission has no edit tool of its own
+
+    # only a dirty Factory checkout blocks: check admission in a fresh worktree instead of a dead end
+    monkeypatch.setattr(factory_admission_workbench, "check", lambda **kw: {
+        "ready": False, "summary": {}, "checks": [
+            {"id": "FA007", "status": "PASS", "evidence": {"action": "update"}},
+            {"id": "FA008", "status": "BLOCK", "evidence": {}}]})
+    step = route()
+    assert step["blocked"] is True and step["action"]["tool"] == "tools/export_to_factory.py"
+    assert step["action"]["args"][-3:] == ["--update-existing", "--fresh-worktree", "--check"]
+    # with other blocks the admission report stays the action, and FA008 is said to need no cleaning
+    monkeypatch.setattr(factory_admission_workbench, "check", lambda **kw: {
+        "ready": False, "summary": {}, "checks": [
+            {"id": "FA008", "status": "BLOCK", "evidence": {}}, {"id": "FA022", "status": "BLOCK", "evidence": {}}]})
+    step = route()
+    assert step["action"]["tool"] == "tools/design_factory_admission.py"
+    assert "--fresh-worktree" in step["reason"]

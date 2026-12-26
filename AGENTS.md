@@ -81,6 +81,11 @@ common pipeline what comes next:
 python tools/authoring.py next <project> --json
 ```
 
+For `delegate.author` and `delegate.repair`, spawn a fresh worker without inherited
+context or repository access. Send only `authoring.delegation`. Submit the returned
+Markdown unchanged with the actual worker ID. If delegation is unavailable, stop.
+For `owner.answer`, ask the owner before requesting a delegated revision.
+
 `tools/authoring.py` is a thin CLI over `tools/authoring_pipeline.py`. Future MCP
 transports must call the same pipeline API and must not reproduce project
 resolution or phase-routing logic.
@@ -141,7 +146,11 @@ When working on State 1:
 
 1. read `skills/spec-authoring/MODEL_IDENTITY_EVIDENCE.md`;
 2. list models with `python tools/design_index.py examples/<case> --list --state 1 --kind model`;
-3. patch a model section through `tools/design_editor.py`;
+3. for a card-managed case follow `model_cards` in the pipeline response. Use
+   `tools/design_model_cards.py` to create or revise a card, fill every S1 answer,
+   and submit. For existing Markdown use the complete migration draft once. See
+   `skills/spec-authoring/MODEL_IDENTITY_EVIDENCE.md`. Only legacy cases use
+   `tools/design_editor.py` for model sections;
 4. run `python tools/design_lint.py examples/<case> --state 1`;
 5. when an assembled specification exists, run
    `python tools/design_identity_closure.py examples/<case>`;

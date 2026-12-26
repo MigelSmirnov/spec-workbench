@@ -1,0 +1,115 @@
+# Kernel Shadow Workbench
+
+Runs Workbench checks twice on one snapshot, directly and as a graph of
+[Execution Kernel](https://github.com/MigelSmirnov/execution-kernel),
+and compares the results. The direct result decides, and nothing is written into
+the case. `authoring.py local <project> advance` requires the `notes` graph to
+name the step it is about to take.
+
+```bash
+python tools/design_kernel_shadow.py <project>            # the canonical ref
+python tools/design_kernel_shadow.py <project> --graph notes   # State 7 readiness
+python tools/design_kernel_shadow.py <project> --graph state0  # the product frame
+python tools/design_kernel_shadow.py <project> --graph state1  # research and rounds of State 1 (state2 likewise)
+python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
+```
+
+Exit code 0 means both sides agree, 1 that they differ, 2 that the comparison
+did not run. Readiness of the case is the `ready` field, not the exit code.
+
+## Graphs
+
+`assembly` takes the registered assembly checks, which need an assembled case. `notes` takes the three steps
+before a State 7 question round and a decision node, whose answer is the `next`
+field: the first step that is not ready and the action that closes it.
+
+| Step | Not ready, no findings | Findings |
+|---|---|---|
+| `projection_verify` | `projection.apply` | `close_blocking_phases` |
+| `notes_gate` | — | `author_notes` |
+| `notes_propagated` | `notes.propagate` | `resolve_propagation_findings` |
+
+`state0` takes the form gate of the product frame, its research and the state of
+its question rounds, in that order, and names the first open one:
+
+| Step | Not ready, no findings | Findings |
+|---|---|---|
+| `state0_frame` | — | `author_product_frame` |
+| `state0_research` | `research.run` | `repair_research_sources` |
+| `state0_round` | `questions.ask` | `dispose_topics` |
+
+When all are ready the frame waits for the owner's acceptance, which no graph gives.
+
+`state1` and `state2` take the research of the state and the state of its
+question rounds (`stateN_research`, `stateN_round`, with the same actions). A
+research is owed only by a case that declares its sources
+([RESEARCH.md](../skills/spec-authoring/RESEARCH.md)); for any other case the
+node is ready. `advance --rounds` requires the graph of the state to name
+`research.run` before it runs one. These two graphs have no node for the form of
+the state: `authoring.py next` stops at a form that fails before it names the
+research.
+
+For a case in the State 2 delegation pilot (`state2_delegated` in
+`PROJECT_INDEX.json`) the `state2` graph begins with six more steps
+(`DELEGATED_STEPS`); for any other case they are ready:
+
+| Step | Not ready, no findings | Findings |
+|---|---|---|
+| `state2_receipt` | — | `delegate.verify` |
+| `state2_draft` | `delegate.author` | `delegate.repair` |
+| `state2_route` | `decision.route` | — |
+| `state2_review` | `decision.review` | `decision.hold` |
+| `state2_owner` | `owner.answer` | — |
+| `state2_delegation` | `delegate.author` | `delegate.repair` |
+
+`state2_draft` asks whether the draft is sound enough for its questions to be
+asked, `state2_delegation` whether it was written on the current inputs, the
+recorded answers included. Here "no findings" means none of severity `error` or
+`block`: the steps list what waits as `info`. `authoring.py next` takes the first
+open step from the graph itself (`graphs.delegated_step`).
+
+`authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
+notes gate skips its data lint while the sources do not project. The graph names
+the action and performs none.
+
+`notes_propagated` compares with `80_notes.md` at the last commit that changed
+the assembled notes, so it sees an edit, or a removed note, that was committed
+without its propagation. Close it with `--propagate --base-ref last-sync`.
+
+## Read operations as data
+
+`kernel_workbench/operations.json` describes a command: its arguments, the
+schema of its report, which exit codes mean ready and not ready, and the report
+fields that say the same. `kernel_workbench/adapter.py` runs it. "Not ready" is a
+delivered result; a crash, a timeout, a report of another shape or a code that
+contradicts the report is `outcome: error`, never a verdict.
+
+To add a step: describe it there, add it to its graph in
+`kernel_workbench/graphs.py`, and give the direct function it is compared with.
+
+## Requirements
+
+Linux, Python 3.12, `pydantic` 2.12.5, git, loopback, and a checkout of the
+private `execution-kernel` repository: `--kernel-root`,
+`SPEC_WORKBENCH_KERNEL_ROOT`, or beside this repository. None of its code is
+copied here. Without it the kernel tests are skipped, CI included.
+
+## Boundaries
+
+- `assembly_workbench` owns the checks and `CHECK_ORDER`. A check added there
+  becomes a graph node with no change here.
+- `kernel_workbench/worker.py` is the only place that imports `cabinet_kernel`,
+  in a process of its own, on a disposable data directory, manifest and key.
+- `kernel_workbench/model.py` owns the comparison. A finished run is not a
+  result: it must have succeeded on the composed flow version, with every
+  output produced and bound to the digests of the case and of `tools/**/*.py`. The
+  `notes` graph also binds `HEAD`, the authoring sequence and the descriptions.
+- The graph carries the verdict, the counts and the SHA-256 of the report, not
+  the findings. Read those with `design_assembly.py --check <name>`.
+
+## Limits
+
+The kernel bounds one service call by 60 s; a slower check fails the run and
+shows as a difference. Checks run one after another inside the graph. Both
+sides read one Factory checkout (`--factory-root`, `SPEC_WORKBENCH_FACTORY_ROOT`
+or the sibling); its commit is reported, but it is not part of the snapshot.

@@ -58,16 +58,16 @@ def _write_json(path: Path, payload: object) -> None:
 
 
 def _factory(
-    tmp_path: Path, *, valid: bool = True, inspector_valid: bool = True
+    tmp_path: Path, *, valid: bool = True, inspector_valid: bool = True, warnings: int = 0
 ) -> Path:
     root = tmp_path / "code_factory"
     _write(root / "SPEC_STANDARD.md", STANDARD)
     _write(root / "SPEC_STANDARD_INDEX.md", STANDARD_INDEX)
     _write(root / "tools/bootstrap_project.py", "# test fixture\n")
     _write_json(root / "project_index/structure.json", {})
-    status = "PASS" if valid else "FINDINGS_PRESENT"
+    status = ("WARNINGS_ONLY" if warnings else "PASS") if valid else "FINDINGS_PRESENT"
     errors = 0 if valid else 1
-    returncode = 0 if valid else 1
+    returncode = (2 if warnings else 0) if valid else 1
     _write(
         root / "tools/validate_spec.py",
         f"""import argparse, hashlib, json
@@ -80,7 +80,7 @@ s = json.load(open(a.spec, encoding='utf-8'))
 payload = json.dumps(s, sort_keys=True, ensure_ascii=False).encode()
 report = {{
     'status': '{status}',
-    'summary': {{'error': {errors}, 'warning': 0}},
+    'summary': {{'error': {errors}, 'warning': {warnings}}},
     'spec_sha': 'sha256:' + hashlib.sha256(payload).hexdigest(),
     'findings': [] if {str(valid)} else [{{'id': 'SV-TEST', 'severity': 'error'}}],
 }}
@@ -124,13 +124,14 @@ def _run(
     valid: bool = True,
     inspector_valid: bool = True,
     update_existing: bool = False,
+    warnings: int = 0,
 ) -> dict:
     workbench = tmp_path / "spec-workbench"
     _write(workbench / "skills/spec-authoring/SPEC_STANDARD.md", STANDARD)
     _write(workbench / "skills/spec-authoring/SPEC_STANDARD_INDEX.md", STANDARD_INDEX)
     source = workbench / "accepted/global_spec.json"
     _write_json(source, {"standard_version": 2, "contracts": {}})
-    factory = _factory(tmp_path, valid=valid, inspector_valid=inspector_valid)
+    factory = _factory(tmp_path, valid=valid, inspector_valid=inspector_valid, warnings=warnings)
     return check(
         workbench_root=workbench,
         source=source,
@@ -316,6 +317,15 @@ def test_factory_validator_findings_block_admission(tmp_path: Path) -> None:
     guidance = " ".join(report["author_guidance"])
     assert "exact diagnostic" in guidance and "establish the defect's owner" in guidance
     assert "State 6" in guidance and "dict.items" in guidance
+
+
+def test_factory_validator_warnings_do_not_block_admission(tmp_path: Path) -> None:
+    # validate_spec: status WARNINGS_ONLY, exit 2, no error
+    report = _run(tmp_path, warnings=1)
+    validation = next(item for item in report["checks"] if item["id"] == "FA005")
+    assert validation["status"] == "PASS"
+    assert validation["evidence"]["status"] == "WARNINGS_ONLY"
+    assert validation["evidence"]["returncode"] == 2
 
 
 def test_factory_inspector_findings_block_admission(tmp_path: Path) -> None:

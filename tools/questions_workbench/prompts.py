@@ -5,11 +5,12 @@ from __future__ import annotations
 # decision 2026-11-08, #147 comment 6721261089): what the layer decides, what
 # changed, and what it receives. Lists of what not to ask were removed where
 # the layer's scope already excludes it; they signalled an unclear boundary.
-ASK = """You review State {state} of a design before the later states and the code are
+ASK_INTRO = """You review State {state} of a design before the later states and the code are
 written from it. Whatever it leaves open, later agents decide silently, each
 differently. List every point where continuing from it forces a guess.
 
-The points of State {state}:
+"""
+ASK_BODY = """The points of State {state}:
 {scope}
 A contradiction requires incompatible obligations in the same admissible
 history: obeying one breaks the other. Different levels of detail alone are
@@ -59,6 +60,8 @@ def unit_scope(state: int, scope: list[tuple[str, str]], changed: dict[str, str]
     return UNIT_SCOPE.format(state=state, listing=listing)
 
 
+
+ASK = ASK_INTRO + ASK_BODY
 
 MODULE_ASK = """You are the model that will generate the module below. You receive exactly
 the prompt the Factory will give you to generate it: its imports, its contracts,
@@ -188,7 +191,12 @@ def ask_instruction(state: int, scope: str, sections: list[dict[str, str]] | Non
     from . import documents
 
     boundary = REVIEW_BOUNDARY if documents.gap_needs_requirement(state) else ""
-    return ASK.format(state=state, scope=scope) + boundary + standard_ask(sections, "the texts of State {state}".format(state=state))
+    intro = ASK_INTRO.format(state=state)
+    if state == 2:
+        from design_prompt import policy
+        intro = "You review State 2 within these boundaries.\n" + policy("reviewer") + "\n\n"
+    return (intro + ASK_BODY.format(state=state, scope=scope) + boundary
+            + standard_ask(sections, f"the texts of State {state}"))
 
 
 REVIEW_BOUNDARY = """
@@ -479,6 +487,9 @@ def judge_instruction(state: int, reopened: bool, later_files: list[str] | None 
     files = (STATE_FILES.format(state=state, files=", ".join(state_files),
                                 change=", each with its change since the state was closed" if reopened else "")
              if state_files else "")
+    if state == 2:
+        from design_prompt import policy
+        scope_rule = "\n\n" + policy("judge") + "\n\n" + scope_rule
     return JUDGE.format(state=state, preexisting=preexisting, answered_later=answered_later,
                         judged_before=JUDGED_BEFORE if precedents else "", unquoted_gap=unquoted_gap,
                         later_state=(LATER_REQUIREMENT if requirement else LATER_STATE.format(state=state)) if state < LAST_DESIGN_STATE else "",

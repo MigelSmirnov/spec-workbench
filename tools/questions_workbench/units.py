@@ -311,6 +311,9 @@ def unit_state(summaries: list[dict[str, Any]], key: str, digest: str,
         state.update(closed=True, rule="two_clear_rounds")
         return state
     if last["units"][key] != digest:
+        restored = _restored(summaries, reviewed, key, digest, evidence)
+        if restored is not None:
+            return restored
         state["needs_round"] = CHANGED
         return state
     if evidence is not None and evidence_changed(last, key, evidence):
@@ -320,6 +323,26 @@ def unit_state(summaries: list[dict[str, Any]], key: str, digest: str,
     _close_on_topics(state, last, key, lambda topic: _topic_concerns(topic, last, key),
                      resolved=(lambda topic: _quote_gone(topic, stands)) if later and stands else None)
     return state
+
+
+def _restored(summaries: list[dict[str, Any]], reviewed: list[dict[str, Any]], key: str, digest: str,
+              evidence: dict[str, str] | None) -> dict[str, Any] | None:
+    """The closed state of a unit whose text was edited after a review and is
+    now restored word for word to a text a review closed; None otherwise.
+
+    A unit is identified by its text (for State 7, the prompt the Factory
+    builds), so a text equal to one a review closed is judged by the latest
+    review of that same text, as if the edit had never been made. A text no
+    review saw stays open. Seen on client-portal State 7, 2026-12-02: an
+    imports edit changed the `staff_identity` prompt, round-48 reviewed it,
+    the edit was reverted, and round-49 had to review again the prompt
+    round-44 had closed. PR #129 proposed the same for the two-clear-rounds
+    rule, which the single-round rule has since replaced."""
+    same = [s for s in reviewed if s["units"][key] == digest]
+    if not same:
+        return None
+    state = unit_state(summaries[:summaries.index(same[-1]) + 1], key, digest, evidence)
+    return {**state, "restored": True} if state["closed"] else None
 
 
 def _quote_gone(topic: dict[str, Any], stands: Callable[[str], bool]) -> bool:

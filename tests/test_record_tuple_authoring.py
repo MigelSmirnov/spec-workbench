@@ -292,3 +292,151 @@ def test_same_basis_is_not_appended_again(case):
     extra["basis"] = form["basis"]
     assert perform(case, extra)["status"] == "applied"
     assert tables.read(path)["rationale"] == rationale
+
+
+# add_column: a new row-model field and its cell in every row, one patch.
+
+def column_form(case, column="weight", column_type="int", fill=None):
+    form = author.template(case, author.ADD_COLUMN, "ROUTES", column=column, column_type=column_type)
+    values = fill if fill is not None else list(range(len(form["rows"])))
+    form["rows"] = [{**r, column: v} for r, v in zip(form["rows"], values)]
+    form.update(source_refs=["decision:A01"], basis="Accepted decision A01 weighs each route.")
+    return form
+
+
+def model_fields(case):
+    return tables.read(case / "60_model_closure_values.json")["models"]["Route"]["fields"]
+
+
+def test_add_column_preview_apply_and_retry(case):
+    perform(case, create_form(case))
+    template = author.template(case, author.ADD_COLUMN, "ROUTES", column="weight", column_type="int")
+    # The existing rows, in order, without the new cell: nothing is prefilled.
+    assert template["rows"] == [row(), row("write")]
+    assert template["fields_after"] == {**model_fields(case), "weight": "int"}
+    assert template["column_domain"] is None
+    before = contents(case)
+    form = column_form(case)
+    preview = author.preview(case, form)
+    assert preview["status"] == "preview" and preview["row_order"] == "unchanged"
+    assert preview["column"] == "weight" and preview["row_model_file"] == "60_model_closure_values.json"
+    assert "60_model_closure_values.json" in preview["patch"]
+    assert tables.DATA_PROVIDER_CLOSURE in preview["patch"]
+    assert contents(case) == before
+    assert author.apply(case, form, preview["approval_digest"])["status"] == "applied"
+    current = contents(case)
+    assert {k for k in current if current[k] != before[k]} == {
+        tables.DATA_PROVIDER_CLOSURE, "60_model_closure_values.json"}
+    assert list(model_fields(case))[-1] == "weight"
+    assert cli.open_table(case, "ROUTES")["table"]["value"] == [
+        {**row(), "weight": 0}, {**row("write"), "weight": 1}]
+    # Retrying the completed column form writes nothing.
+    assert author.preview(case, form)["status"] == "no_op"
+    assert contents(case) == current
+    # The new field's rows still append through add_rows; the old form is then stale.
+    assert perform(case, add_form(case, [{**row("read", "x"), "weight": 5}]))["status"] == "applied"
+    with pytest.raises(ValueError, match="changed since the template"):
+        author.preview(case, form)
+
+
+def test_add_column_optional_enum_needs_every_cell(case):
+    perform(case, create_form(case))
+    form = author.template(case, author.ADD_COLUMN, "ROUTES", column="fallback", column_type="Origin | None")
+    assert form["column_domain"] == ["page", "user", None]
+    form.update(source_refs=["decision:A01"], basis="Fallback origins.")
+    # An unfilled row is refused even where null is a legal value.
+    with pytest.raises(ValueError, match="fields must exactly match"):
+        author.preview(case, form)
+    form["rows"] = [{**form["rows"][0], "fallback": None}, {**form["rows"][1], "fallback": "user"}]
+    assert perform(case, form)["status"] == "applied"
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda rows: [{**rows[0], "priority": 9}, rows[1]], "only weight is filled in"),
+    (lambda rows: list(reversed(rows)), "only weight is filled in"),
+    (lambda rows: rows[:1], "only weight is filled in"),
+    (lambda rows: [{**rows[0], "weight": "heavy"}, rows[1]], "does not match int"),
+])
+def test_add_column_keeps_rows_and_order(case, change, message):
+    perform(case, create_form(case))
+    form = column_form(case)
+    before = contents(case)
+    with pytest.raises(ValueError, match=message):
+        author.preview(case, {**form, "rows": change(form["rows"])})
+    assert contents(case) == before
+
+
+@pytest.mark.parametrize("column, column_type, message", [
+    ("priority", "int", "already has a field priority"),
+    ("Weight", "int", "lower_snake"),
+    ("class", "int", "lower_snake"),
+    ("weight", "float", "unsupported record_tuple field type"),
+    ("weight", "Unknown", "unsupported record_tuple field type"),
+])
+def test_add_column_refuses_bad_columns(case, column, column_type, message):
+    perform(case, create_form(case))
+    with pytest.raises(ValueError, match=message):
+        author.template(case, author.ADD_COLUMN, "ROUTES", column=column, column_type=column_type)
+
+
+def test_add_column_refuses_a_shared_row_model(case):
+    perform(case, create_form(case))
+    perform(case, {**author.template(case, author.CREATE, "OTHER_ROUTES", row_model="Route",
+                                     key=["operation", "field"]),
+                   "rows": [row()], "source_refs": ["decision:A01"], "basis": "A second routing table."})
+    with pytest.raises(ValueError, match="table OTHER_ROUTES"):
+        author.template(case, author.ADD_COLUMN, "ROUTES", column="weight", column_type="int")
+
+
+def test_add_column_refuses_a_row_model_used_as_a_field_type(case):
+    perform(case, create_form(case))
+    path = case / "60_model_closure_values.json"
+    doc = tables.read(path)
+    doc["models"]["Plan"] = {"identity": "value", "fields": {"route": "Route"}}
+    write(path, doc)
+    with pytest.raises(ValueError, match="field type of model Plan"):
+        author.template(case, author.ADD_COLUMN, "ROUTES", column="weight", column_type="int")
+
+
+def test_add_column_refuses_a_stale_model_or_table(case):
+    perform(case, create_form(case))
+    form = column_form(case)
+    perform(case, add_form(case, [row("read", "x")]))
+    with pytest.raises(ValueError, match="existing table changed|stale form"):
+        author.preview(case, form)
+    form = column_form(case)
+    path = case / "60_model_closure_values.json"
+    doc = tables.read(path)
+    doc["models"]["Route"]["fields"]["note"] = "str"
+    write(path, doc)
+    with pytest.raises(ValueError, match="changed since the template"):
+        author.preview(case, form)
+
+
+def test_add_column_cli(case, tmp_path, capsys):
+    perform(case, create_form(case))
+    with pytest.raises(SystemExit):
+        cli.main([str(case), "add_column", "ROUTES", "--column", "weight"])
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        cli.main([str(case), "add_rows", "ROUTES", "--column", "weight", "--type", "int"])
+    capsys.readouterr()
+    assert cli.main([str(case), "add_column", "ROUTES", "--column", "weight", "--type", "int"]) == 0
+    form = json.loads(capsys.readouterr().out)
+    form["rows"] = [{**r, "weight": 1} for r in form["rows"]]
+    form.update(source_refs=["decision:A01"], basis="Weighted.")
+    path = tmp_path / "column.json"
+    write(path, form)
+    assert cli.main([str(case), "preview", str(path)]) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert cli.main([str(case), "apply", str(path), "--preview-digest", preview["approval_digest"]]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "applied"
+    assert model_fields(case)["weight"] == "int"
+
+
+def test_add_column_refuses_a_row_model_with_a_state1_record(case):
+    perform(case, create_form(case))
+    (case / "01_models.md").write_text("# State 1\n\n## Model M01 — Route\n\n### Identity\n\nvalue\n",
+                                       encoding="utf-8")
+    with pytest.raises(ValueError, match="State 1 model record 01_models.md:3"):
+        author.template(case, author.ADD_COLUMN, "ROUTES", column="weight", column_type="int")

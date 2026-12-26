@@ -100,6 +100,7 @@ def detect(
     enums: dict[str, tuple[str, ...]] | None = None,
     names: frozenset[str] = frozenset(),
     field_names: frozenset[str] = frozenset(),
+    member_names: dict[str, dict[str, str]] | None = None,
 ) -> list[Signal]:
     """Every data signal of ``text``.
 
@@ -109,7 +110,10 @@ def detect(
     identifiers (snake_case, CamelCase, a digit, or a declared name), so an
     English series ("no file, no clock and no store") is prose.
     ``field_names`` are model fields: a member that is also a field name does
-    not count towards M-E1 (research Q9 §2.4-2)."""
+    not count towards M-E1 (research Q9 §2.4-2). ``member_names`` maps an
+    enumeration to {value: NAME}: a member counts whether the note writes its
+    value (``type_name``) or the name SPEC_STANDARD §15.3.1 tells it to use
+    (``TYPE_NAME``); the signal's items are the values either way."""
     spans = address_spans(text)
     quoted_spans: list[tuple[int, int]] = []
     found: list[Signal] = []
@@ -152,7 +156,7 @@ def detect(
                 add(Signal("list", m.group(0), m.start(), items=items))
     found.extend(_mapping_signals(text, spans))
     if enums:
-        found.extend(_enum_signals(text, enums, spans, field_names))
+        found.extend(_enum_signals(text, enums, spans, field_names, member_names or {}))
     return sorted(found, key=lambda s: (s.start, s.kind))
 
 
@@ -180,7 +184,8 @@ def _mapping(text: str, chain: list[re.Match]) -> Signal:
 
 
 def _enum_signals(
-    text: str, enums: dict[str, tuple[str, ...]], spans: list[tuple[int, int]], field_names: frozenset[str]
+    text: str, enums: dict[str, tuple[str, ...]], spans: list[tuple[int, int]], field_names: frozenset[str],
+    member_names: dict[str, dict[str, str]] | None = None,
 ) -> list[Signal]:
     """M-E1: three or more members of one enumeration, a member that is also
     a field name not counted. M-E5: a member shared by several enumerations
@@ -196,22 +201,39 @@ def _enum_signals(
             owners.setdefault(member, set()).add(name)
     signals = []
     for name, members in enums.items():
-        present = [
-            member for member in members
-            if member in words and member not in field_names
-            and (len(owners[member]) == 1 or name in named)
-        ]
+        spelled = (member_names or {}).get(name, {})
+        at: dict[str, int] = {}
+        for member in members:
+            if not (len(owners[member]) == 1 or name in named):
+                continue
+            starts = [words[member]] if member in words and member not in field_names else []
+            upper = spelled.get(member)
+            if upper and upper != member and upper in words:
+                starts.append(words[upper])
+            if starts:
+                at[member] = min(starts)
+        present = [member for member in members if member in at]
         if len(present) >= 3:
-            first = min(words[member] for member in present)
+            first = min(at.values())
             signals.append(Signal("enum_members", ", ".join(present), first, items=tuple(present), enum=name))
     return signals
 
 
-def member_order(text: str, members: tuple[str, ...]) -> list[str]:
-    """The members of one enumeration in the order the text first names them."""
+def member_order(text: str, members: tuple[str, ...], names: dict[str, str] | None = None) -> list[str]:
+    """The members of one enumeration in the order the text first names them,
+    by value or by the member name in ``names`` ({value: NAME})."""
     spans = address_spans(text)
+    by_word = {member: member for member in members}
+    by_word.update({upper: member for member, upper in (names or {}).items() if member in by_word})
     seen: dict[str, int] = {}
     for m in WORD_RE.finditer(text):
-        if m.group(0) in members and not _inside(m.start(), spans):
-            seen.setdefault(m.group(0), m.start())
+        member = by_word.get(m.group(0))
+        if member is not None and not _inside(m.start(), spans):
+            seen.setdefault(member, m.start())
     return sorted(seen, key=seen.__getitem__)
+
+
+def member_spellings(member: str, names: dict[str, str] | None = None) -> tuple[str, ...]:
+    """How a note may write one member: its value and its member name."""
+    upper = (names or {}).get(member)
+    return (member,) if not upper or upper == member else (member, upper)

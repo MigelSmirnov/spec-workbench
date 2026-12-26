@@ -1,6 +1,7 @@
 """The one place a round reaches a model. Tests pass their own provider."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
@@ -12,6 +13,7 @@ DEFAULT_REASONING = "medium"
 MAX_OUTPUT_TOKENS = 24000
 DEFAULT_CODEX_MODEL = "gpt-5.6-sol"
 CODEX_TIMEOUT_SECONDS = 1800
+CLAUDE_TIMEOUT_SECONDS = 1800
 
 
 class Provider(Protocol):
@@ -155,3 +157,43 @@ class CodexCliProvider:
                 tail = (completed.stderr or completed.stdout or "").strip().splitlines()[-3:]
                 raise RuntimeError(f"codex exec failed ({completed.returncode}): {' | '.join(tail)}")
             return answer_file.read_text(encoding="utf-8"), {}
+
+
+class ClaudeCliProvider:
+    """A model asked through the Claude Code CLI under the operator's Claude login.
+
+    Only the login pays: the variables that would send the call to a metered API
+    are taken out of its environment, so without a login it fails instead of
+    billing. Each call runs `claude -p` once in an empty temporary directory with
+    no tool, no MCP server, no project file and no saved session. `usage` names
+    the models that answered, as the CLI reports them.
+    """
+
+    METERED = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK",
+               "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
+
+    def __init__(self, model: str):
+        self.model = model
+        self.name = f"claude-cli:{model}"
+
+    def complete(self, instruction: str, text: str) -> tuple[str, dict[str, Any]]:
+        command = [os.environ.get("DESIGN_QUESTIONS_CLAUDE_BIN", "claude"), "-p", "--model", self.model,
+                   "--system-prompt", instruction, "--tools", "", "--safe-mode", "--strict-mcp-config",
+                   "--no-session-persistence", "--output-format", "json"]
+        environment = {key: value for key, value in os.environ.items() if key not in self.METERED}
+        with tempfile.TemporaryDirectory(prefix="design-questions-claude-") as work:
+            try:
+                completed = subprocess.run(command, input=text, cwd=work, env=environment, capture_output=True,
+                                           text=True, timeout=CLAUDE_TIMEOUT_SECONDS)
+            except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+                raise RuntimeError(f"claude -p did not answer: {exc}") from exc
+        try:
+            answer = json.loads(completed.stdout)
+        except ValueError:
+            answer = {}
+        if completed.returncode != 0 or not isinstance(answer, dict) or answer.get("is_error") \
+                or not isinstance(answer.get("result"), str):
+            said = str(answer.get("result") if isinstance(answer, dict) and answer.get("result")
+                       else completed.stderr or completed.stdout).strip().splitlines()[-3:]
+            raise RuntimeError(f"claude -p failed ({completed.returncode}): {' | '.join(said)}")
+        return answer["result"], {"models": sorted(answer.get("modelUsage") or {}), **(answer.get("usage") or {})}

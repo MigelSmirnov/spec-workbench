@@ -68,7 +68,8 @@ def main(argv: list[str] | None = None) -> int:
         default="HEAD",
         help=(
             "Git revision containing the pre-edit 80_notes.md used by "
-            "--propagate (default: HEAD)"
+            "--propagate (default: HEAD); last-sync names the last commit that "
+            "changed the assembled notes, for edits that are already committed"
         ),
     )
     parser.add_argument(

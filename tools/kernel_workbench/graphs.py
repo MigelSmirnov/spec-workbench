@@ -1,0 +1,158 @@
+"""The graphs a shadow run can compose, and how each side obtains a node's result."""
+from __future__ import annotations
+
+import hashlib
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from assembly_workbench.model import CHECK_ORDER
+from kernel_workbench import adapter
+from kernel_workbench.model import check_result, encode, tree_digest
+
+TOOLS_ROOT = adapter.TOOLS_ROOT
+DECISION = "next"
+
+
+@dataclass(frozen=True)
+class Graph:
+    flow: str
+    purpose: str
+    nodes: tuple[str, ...]
+    direct: Callable[..., dict[str, Any]]
+    """The result as the Workbench's own functions give it, in the CLI process."""
+    served: Callable[..., dict[str, Any]]
+    """The result behind the operation the graph invokes."""
+    snapshot: Callable[[Path], str]
+    tools: Callable[[], str]
+    decide: Callable[..., dict[str, Any]] | None = None
+
+
+def _python_tools() -> str:
+    return tree_digest(TOOLS_ROOT, "*.py")
+
+
+def _notes_tools() -> str:
+    return hashlib.sha256(encode([_python_tools(), adapter.DESCRIPTIONS.read_text(encoding="utf-8")])).hexdigest()
+
+
+def _notes_snapshot(case: Path) -> str:
+    """The case, and what the notes tools read around it: the base revision and the authoring sequence."""
+    def git(*args: str) -> str:
+        proc = subprocess.run(["git", "-C", str(case), *args], capture_output=True, text=True)
+        return proc.stdout.strip() if proc.returncode == 0 else ""
+
+    sequence = next((path for parent in case.resolve().parents
+                     if (path := parent / "skills/spec-authoring/authoring_sequence.json").is_file()), None)
+    return hashlib.sha256(encode([tree_digest(case), git("rev-parse", "HEAD"),
+                                  sequence.read_text(encoding="utf-8") if sequence else ""])).hexdigest()
+
+
+def _notes_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
+    from notes_workbench import gate, propagation
+    from spec_projection_workbench import verify
+
+    call = {"projection_verify": verify, "notes_gate": gate.coverage,
+            "notes_propagated": lambda project: propagation.propagate(
+                project, base_ref=propagation.LAST_SYNC, write=False)}[name]
+    try:
+        report = call(case)
+    except (ValueError, OSError):  # what the commands answer with exit 2 and no report
+        return adapter.failure(name, "no_report", snapshot=snapshot, tools=tools)
+    return adapter.reduce_report(name, adapter.load_operations()[name], report, snapshot=snapshot, tools=tools)
+
+
+def _notes_served(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
+    return adapter.run_operation(case, name, adapter.load_operations()[name], factory_root=factory_root,
+                                 snapshot=snapshot, tools=tools)
+
+
+def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
+    if name in DELEGATED_STEPS:
+        import state2_gate
+        try:
+            report = state2_gate.status(case, name)
+        except (ValueError, OSError):
+            return adapter.failure(name, "no_report", snapshot=snapshot, tools=tools)
+        return adapter.reduce_report(name, adapter.load_operations()[name], report, snapshot=snapshot, tools=tools)
+    import design_state0
+
+    import design_research
+    from research_workbench import service as research
+
+    call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report,
+            **{f"state{state}_research": lambda project, state=state: research.status(project, state)
+               for state in research.STATES},
+            **{f"state{state}_round": lambda project, state=state: design_research.round_report(project, state)
+               for state in research.STATES if state}}[name]
+    try:
+        report = call(case)
+    except (ValueError, OSError):
+        return adapter.failure(name, "no_report", snapshot=snapshot, tools=tools)
+    return adapter.reduce_report(name, adapter.load_operations()[name], report, snapshot=snapshot, tools=tools)
+
+
+def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
+    """The first step of ``order`` that is not ready and what closes it."""
+    def decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
+        operations = adapter.load_operations()
+        step, action, codes = "", "none", {}
+        for name in order:
+            result = results[name]
+            if not result["ready"]:
+                step, codes = name, result["codes"]
+                action = "repair_tool_run" if result["outcome"] == "error" else \
+                    operations[name]["action_on_findings" if result["errors"] else "action"]
+                break
+        return {"check": DECISION, "snapshot": snapshot, "tools": tools, "outcome": "reported", "ready": not step,
+                "step": step, "action": action, "codes": codes}
+    return decide
+
+
+def delegated_step(case: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The first open step of delegated State 2, decided by the graph's own rule, and the step's report."""
+    import state2_gate
+
+    bound, results = {"snapshot": "", "tools": ""}, {}
+    for name in DELEGATED_STEPS:
+        results[name] = _state0_direct(case, name, factory_root=None, **bound)
+        if not results[name]["ready"]:
+            break
+    decision = _decide(tuple(results))(results, **bound)
+    return decision, {} if decision["ready"] or decision["action"] == "repair_tool_run" else \
+        state2_gate.status(case, decision["step"])
+
+
+def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
+    """The order matters: the notes gate skips its data lint while the sources do
+    not project, so its green counts only after ``projection_verify``.
+    """
+    return _decide(NOTES_ORDER)(results, snapshot=snapshot, tools=tools)
+
+
+NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
+# The form of the frame first: a frame the gate refuses is one the rounds cannot see.
+# then the research, where the case declares its sources: a round on an unresearched text asks about inventions.
+STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
+# Delegated State 2: a sound draft, then its questions one after another, then the revision that takes the answers in.
+# The text is current before research or rounds on it; what they ask starts at the question steps again.
+DELEGATED_STEPS = ("state2_receipt", "state2_draft", "state2_route", "state2_review", "state2_owner",
+                   "state2_delegation")
+LATER_STATE_ORDERS = {
+    1: ("state1_research", "state1_round"),
+    2: (*DELEGATED_STEPS, "state2_research", "state2_round"),
+}
+GRAPHS = {
+    "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
+                      check_result, check_result, tree_digest, _python_tools),
+    "notes": Graph("notes_readiness", "Whether the State 7 notes are ready for a question round", NOTES_ORDER,
+                   _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _notes_decide),
+    "state0": Graph("state0_readiness", "Whether the State 0 product frame is ready for the owner's acceptance",
+                    STATE0_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools,
+                    _decide(STATE0_ORDER)),
+    **{f"state{state}": Graph(f"state{state}_readiness",
+                              f"Whether State {state} is researched and closed by its question rounds", order,
+                              _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(order))
+       for state, order in LATER_STATE_ORDERS.items()},
+}

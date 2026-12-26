@@ -14,10 +14,14 @@ SUPPORTED_ENGINE = "sqlite"
 SUPPORTED_EMITTER = "sqlite_sync_v2"
 # SPEC_STANDARD §6.3: v3 is a superset of v2 keyed on schema_version. The
 # (engine, emitter) pairs are closed per version; v2 never receives the v3 pair.
-SUPPORTED_SCHEMA_VERSIONS = frozenset({2, 3})
+# v4 is v3 plus the required earlier_forms section (decision 67 of cabinet-kernel:
+# a store kept before a compatible addition is read as it is, by the emitter, not
+# migrated). Only the SQLite emitter lowers it, so v4 declares no postgres pair.
+SUPPORTED_SCHEMA_VERSIONS = frozenset({2, 3, 4})
 SUPPORTED_BACKENDS: dict[int, tuple[tuple[str, str], ...]] = {
     2: ((SUPPORTED_ENGINE, SUPPORTED_EMITTER),),
     3: ((SUPPORTED_ENGINE, SUPPORTED_EMITTER), ("postgres", "postgres_sync_v1")),
+    4: ((SUPPORTED_ENGINE, SUPPORTED_EMITTER),),
 }
 TRANSACTION_MODES = frozenset({"external", "owned"})
 OWNED_TRANSACTION_METHODS = frozenset({"begin", "commit", "rollback"})
