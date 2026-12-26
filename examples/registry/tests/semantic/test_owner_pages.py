@@ -5,7 +5,10 @@ sending a form the page holds, and the owner writes nothing into a form but
 values in the fields it offers. These tests do exactly that and nothing
 else — no request is built here, every one is a page's form or link — so a
 page whose form lacks a field, holds a wrong value or posts to the wrong
-place fails here, as it fails the owner. (On 2026-11-30 two generated pages
+place fails here, as it fails the owner. The one exception is the last two
+tests: they send a page's form with one empty field left out, or changed,
+because every form writes every field of its action and so no page leaves
+one out by itself (OR-09). (On 2026-11-30 two generated pages
 passed every test that built its own requests: one sent every correction
 with no stated version, the next sent three create forms with no request
 id.)
@@ -18,7 +21,9 @@ The Factory project ``registry`` supplies the ``semantic_runtime`` fixture
 query=None, form=None, cookie=..., raw_body=None, content_type=None)`` ->
 ``(status, html, headers)``; ``sign_in()``; ``stop()``, ``start()``,
 ``configure_release(**constants)``; ``export_file(projects=..., rooms=...,
-pointers=...)``.
+pointers=...)``; ``service("cabinet_kernel", ...)`` with
+``register_agent_session``, ``request_project_access`` and
+``read_session_access``, for the agent's side of an access request.
 """
 
 import uuid
@@ -35,6 +40,14 @@ REFUSAL_UNKNOWN_PROJECT = "проект не найден"
 AUDIT_PROJECT_CREATED = "Проект создан"
 ERASURE_ANONYMISE = "Обезличить"
 ERASURE_DELETE_WHOLE = "Удалить полностью"
+STATUS_ARCHIVED = "В архиве"
+POINTER_PUBLISHED = "Опубликована"
+POINTER_SUPERSEDED = "Заменена"
+SERVICE_PRESUPRO = "PresuPro"
+REFUSAL_BOUND_ELSEWHERE = "подтверждение относится к другому действию"
+
+KERNEL = "cabinet_kernel"  # State 6 ServiceName
+ALIAS_FIELD = "import_choices.picks.0.alias"  # OWNER_FORM_FIELDS, at position 0
 
 HOSTILE = "<zq zq='1'>&\"</zq>"
 HOSTILE_TAG = "zq"
@@ -63,13 +76,27 @@ class _Page(HTMLParser):
     def __init__(self, html):
         super().__init__(convert_charrefs=True)
         self.forms, self.links, self.texts, self.elements = [], [], [], []
-        self._form = self._select = self._option = None
+        self.own_links = []  # the links outside the navigation every page offers
+        self.fieldsets = []  # each with its fields' values, its text and its list items' texts
+        self._form = self._select = self._option = self._fieldset = None
+        self._in_nav = False
         self.feed(html)
         self.close()
 
     def handle_starttag(self, tag, attrs):
         a = {key: value if value is not None else "" for key, value in attrs}
         self.elements.append((tag, a))
+        if tag == "nav":
+            self._in_nav = True
+        elif tag == "fieldset":
+            self._fieldset = {"values": {}, "text": "", "items": []}
+            self.fieldsets.append(self._fieldset)
+        elif tag == "li" and self._fieldset is not None:
+            self._fieldset["items"].append("")
+        elif tag == "input" and self._fieldset is not None and a.get("name"):
+            self._fieldset["values"][a["name"]] = a.get("value", "")
+        elif tag == "a" and a.get("href") and not self._in_nav:
+            self.own_links.append(a["href"])
         if tag == "form":
             self._form = {"method": (a.get("method") or "get").upper(), "action": a.get("action", ""),
                           "enctype": a.get("enctype", ""), "fields": []}
@@ -88,6 +115,10 @@ class _Page(HTMLParser):
     def handle_data(self, data):
         if self._option is not None:
             self._option["text"] += data
+        if self._fieldset is not None:
+            self._fieldset["text"] += data
+            if self._fieldset["items"]:
+                self._fieldset["items"][-1] += data
         if data.strip():
             self.texts.append(data.strip())
 
@@ -102,6 +133,10 @@ class _Page(HTMLParser):
             self._select = None
         elif tag == "form":
             self._form = None
+        elif tag == "nav":
+            self._in_nav = False
+        elif tag == "fieldset":
+            self._fieldset = None
 
     def text(self):
         return " ".join(self.texts)
@@ -120,6 +155,16 @@ class _Page(HTMLParser):
     def link_to(self, path):
         return [href for href in self.links if urlsplit(href).path == path]
 
+    def holds(self, value):
+        """Whether the value stands anywhere on the page, in text or in an attribute."""
+        return value in "".join(self.texts) or any(
+            value in held for _, attrs in self.elements for held in attrs.values())
+
+
+def _query(href):
+    """The parameters of a link or a form's address, an empty one included, as a browser sends them."""
+    return dict(parse_qsl(urlsplit(href).query, keep_blank_values=True))
+
 
 class _Browser:
     def __init__(self, rt):
@@ -134,7 +179,7 @@ class _Browser:
 
     def get(self, href):
         parts = urlsplit(href)
-        status, html, headers = self.rt.owner_http("GET", parts.path, query=dict(parse_qsl(parts.query)) or None)
+        status, html, headers = self.rt.owner_http("GET", parts.path, query=_query(href) or None)
         return self._load(status, html, headers)
 
     def submit(self, form, values=None, file=None):
@@ -160,7 +205,7 @@ class _Browser:
                 continue
             pairs[name] = values.get(name, field["value"])
         parts = urlsplit(form["action"])
-        query = dict(parse_qsl(parts.query))
+        query = _query(form["action"])
         if form["enctype"] == "multipart/form-data":
             boundary = "page-" + uuid.uuid4().hex
             body = b"".join(
@@ -379,3 +424,264 @@ def test_labels_shown_escaped(semantic_runtime):
     assert HOSTILE_TAG not in [tag for tag, _ in page.elements]
     assert all(HOSTILE_TAG not in attrs for _, attrs in page.elements)
     assert any(tag == "span" and attrs.get("title") == HOSTILE for tag, attrs in page.elements)
+
+
+def _shown_projects(page):
+    """The projects a list page links to, by id."""
+    return {_query(href)["target"] for href in page.link_to("/read_project")}
+
+
+def test_project_list_leads_to_archived_and_back(semantic_runtime):
+    """R0-03, OR-09: the list of projects leaves archived ones out; the page's own link, beside the
+    navigation every page offers, leads to the list with them, and that page's own link back."""
+    rt = semantic_runtime
+    rt.sign_in()
+    browser = _Browser(rt)
+    _, kept = _create_project(browser, "Piso Activo", "")
+    page, archived = _create_project(browser, "Piso Archivado", "")
+    _confirm(browser, _one(page.forms_to("/show_confirmation", confirm_action="archive_project"), "archive"),
+             None, "/archive_project", "archive a project")
+
+    def follow_own_link(page, list_choice):
+        href = _one([href for href in page.own_links if urlsplit(href).path == "/"], "the list's own link")
+        assert _query(href).get("list_choice", "") == list_choice
+        return _ok(browser.get(href) and browser, f"the list by {href}")
+
+    active = _ok(browser.get(browser.page.link_to("/")[0]) and browser, "the project list")
+    assert _shown_projects(active) == {kept}
+    assert not active.holds("Piso Archivado") and STATUS_ARCHIVED not in active.text()
+
+    with_archived = follow_own_link(active, "with_archived")
+    assert _shown_projects(with_archived) == {kept, archived}
+    assert "Piso Archivado" in with_archived.text() and STATUS_ARCHIVED in with_archived.text()
+
+    back = follow_own_link(with_archived, "")
+    assert _shown_projects(back) == {kept}
+    assert not back.holds("Piso Archivado")
+
+
+def _kernel(rt, session, operation, inputs=None):
+    answer = rt.service(KERNEL, operation, inputs, kernel_session=session)
+    assert answer["answer_kind"] != "refused", (operation, answer)
+    return answer
+
+
+def _access(rt, session):
+    """The session's access as Kernel reads it."""
+    return _kernel(rt, session, "read_session_access")["access"]
+
+
+def test_access_request_declined_and_granted_from_session_page(semantic_runtime):
+    """R0-64, OR-08: declining from the session's page clears the pending request and changes neither
+    the projects granted nor the active one; granting from the same page still works."""
+    rt = semantic_runtime
+    rt.sign_in()
+    browser = _Browser(rt)
+    _, north = _create_project(browser, "Piso Norte", "")
+    _, south = _create_project(browser, "Piso Sur", "")
+
+    def answer_form(session, kind):
+        """The form of the session's page that answers its pending request, reached by links."""
+        page = _ok(browser.get(browser.page.link_to("/list_sessions")[0]) and browser, "the sessions")
+        assert f"Solicitud de {session}" in page.text()
+        href = _one([h for h in page.link_to("/read_session") if _query(h).get("target") == session],
+                    "the session's link")
+        page = _ok(browser.get(href) and browser, "the session's page")
+        return _one(page.forms_to("/answer_access_request", **{"access_answer.answer_kind": kind}), kind)
+
+    def ask(session):
+        _kernel(rt, session, "request_project_access", {"request_text": f"Solicitud de {session}"})
+        access = _access(rt, session)
+        assert access["request_pending"] is True
+        return access
+
+    def decline(session):
+        """Send the decline form as the page holds it: only the request goes, and the version moves by one."""
+        before = ask(session)
+        form = answer_form(session, "decline")
+        # A decline has no other value (DeclineAnswer): the form writes none for the grant's fields.
+        values = {f["name"]: f["value"] for f in form["fields"]}
+        assert values.get("access_answer.make_active", "") == ""
+        assert values.get("access_answer.project_id", "") == ""
+        page = _ok(browser.submit(form) and browser, "decline")
+        assert page.forms_to("/answer_access_request") == []
+        assert _access(rt, session) == {**before, "request_pending": False,
+                                        "access_version": before["access_version"] + 1}
+        listed = _ok(browser.get(page.link_to("/list_sessions")[0]) and browser, "the sessions")
+        assert f"Solicitud de {session}" not in listed.text()
+
+    # A session holding nothing: declined, it still holds nothing.
+    _kernel(rt, "sesion-vacia", "register_agent_session")
+    decline("sesion-vacia")
+    access = _access(rt, "sesion-vacia")
+    assert access["granted_project_ids"] == [] and access["active_project_id"] is None
+
+    # Control: granting from the same page, made active.
+    _kernel(rt, "sesion-obra", "register_agent_session")
+    ask("sesion-obra")
+    form = answer_form("sesion-obra", "grant")
+    _ok(browser.submit(form, {"access_answer.project_id": north, "access_answer.make_active": "true"})
+        and browser, "grant")
+    access = _access(rt, "sesion-obra")
+    assert access["granted_project_ids"] == [north] and access["active_project_id"] == north
+    assert access["request_pending"] is False
+
+    # A session holding an active project: declined, it keeps both.
+    decline("sesion-obra")
+    access = _access(rt, "sesion-obra")
+    assert access["granted_project_ids"] == [north] and access["active_project_id"] == north
+
+    # Control: a grant by the form's default choice joins the project and leaves the active one.
+    ask("sesion-obra")
+    form = answer_form("sesion-obra", "grant")
+    _ok(browser.submit(form, {"access_answer.project_id": south}) and browser, "grant by the default choice")
+    access = _access(rt, "sesion-obra")
+    assert set(access["granted_project_ids"]) == {north, south} and access["active_project_id"] == north
+
+
+def _v1_project(project_id, name, customer_ref=None):
+    """An active project of the import file (State 6 "The import file")."""
+    return dict(project_id=project_id, name=name, address="Calle Inventada 5", status="active",
+                customer_ref=customer_ref, created_at="2024-03-01T10:00:00+00:00",
+                updated_at="2024-03-01T10:00:00+00:00", archived_at=None)
+
+
+def _upload(browser, content):
+    page = _ok(browser.get("/?list_choice=") and browser, "projects")
+    return _ok(browser.submit(_one(page.forms_to("/upload_import"), "upload"), file=content) and browser, "upload")
+
+
+def _picks(form):
+    """The projects a form asks the mapping for."""
+    return [f["value"] for f in form["fields"] if f["name"].startswith("import_choices.picks.")
+            and f["name"].endswith(".project_id")]
+
+
+def test_import_mapping_shows_records_and_links_of_the_picks(semantic_runtime):
+    """A16 rule 1, OR-09: the mapping's page shows with each picked project its rooms and pointers and
+    with each Customer the projects it will link, nothing of a project not picked, and text of the
+    file as text (A19 rule 1)."""
+    rt = semantic_runtime
+    rt.sign_in()
+    browser = _Browser(rt)
+
+    def pointer(pointer_id, project_id, version, status, created_at, superseded_at=None, payload_ref=None):
+        return dict(pointer_id=pointer_id, project_id=project_id, artifact_type="estimate",
+                    owner_service="presupro", version=version, status=status,
+                    uri=f"https://presupro.example/{pointer_id}", payload_ref=payload_ref,
+                    content_digest=None, created_at=created_at, superseded_at=superseded_at)
+
+    def room(room_id, project_id, name, created_at):
+        return dict(room_id=room_id, project_id=project_id, name=name, created_at=created_at)
+
+    # Two projects of one v1 customer, whose value is markup, and one of another.
+    names = {"v1-norte": HOSTILE, "v1-sur": "Casa Sur", "v1-oeste": "Casa Oeste"}
+    linked = {HOSTILE: ["v1-norte", "v1-sur"], "cliente-oeste": ["v1-oeste"]}
+    content = rt.export_file(
+        projects=[_v1_project(pid, name, next(c for c, pids in linked.items() if pid in pids))
+                  for pid, name in names.items()],
+        rooms=[room("v1-hab-cocina", "v1-norte", "Cocina", "2024-03-01T11:00:00+00:00"),
+               room("v1-hab-hostil", "v1-norte", HOSTILE, "2024-07-01T11:00:00+00:00"),
+               room("v1-hab-terraza", "v1-sur", "Terraza", "2024-03-01T11:00:00+00:00"),
+               room("v1-hab-garaje", "v1-oeste", "Garaje", "2024-03-01T11:00:00+00:00")],
+        pointers=[pointer("v1-ref-uno", "v1-norte", "1", "superseded", "2024-03-02T10:00:00+00:00",
+                          superseded_at="2024-07-04T10:30:00+00:00", payload_ref=HOSTILE),
+                  pointer("v1-ref-dos", "v1-norte", "2", "published", "2024-07-04T10:30:00+00:00"),
+                  pointer("v1-ref-tres", "v1-oeste", "1", "published", "2024-03-02T10:00:00+00:00")])
+    # What the page shows of each record, times in Europe/Madrid to the minute (OR-09).
+    records = {
+        "v1-norte": [("v1-hab-cocina", "Cocina", "01.03.2024 12:00"),
+                     ("v1-hab-hostil", HOSTILE, "01.07.2024 13:00"),
+                     ("v1-ref-uno", "estimate", "v1 ", POINTER_SUPERSEDED, SERVICE_PRESUPRO, HOSTILE,
+                      "https://presupro.example/v1-ref-uno", "02.03.2024 11:00", "04.07.2024 12:30"),
+                     ("v1-ref-dos", "estimate", "v2 ", POINTER_PUBLISHED, SERVICE_PRESUPRO,
+                      "https://presupro.example/v1-ref-dos", "04.07.2024 12:30")],
+        "v1-sur": [("v1-hab-terraza", "Terraza", "01.03.2024 12:00")],
+        "v1-oeste": [("v1-hab-garaje", "Garaje", "01.03.2024 12:00"),
+                     ("v1-ref-tres", "estimate", "v1 ", POINTER_PUBLISHED, SERVICE_PRESUPRO,
+                      "https://presupro.example/v1-ref-tres", "02.03.2024 11:00")],
+    }
+    upload = _upload(browser, content)
+    # The choice the upload page offers: all projects of the file, or one of them (R0-79, OR-09).
+    forms = {tuple(_picks(form)): form for form in upload.forms_to("/show_import_mapping")}
+    assert sorted(forms) == sorted([tuple(names), *((pid,) for pid in names)])
+
+    for picks, form in forms.items():
+        page = _ok(browser.submit(form) and browser, f"the mapping of {picks}")
+        assert HOSTILE_TAG not in [tag for tag, _ in page.elements]
+        assert all(HOSTILE_TAG not in attrs for _, attrs in page.elements)
+
+        def group(suffix, value):
+            return _one([g for g in page.fieldsets
+                         if value in [v for n, v in g["values"].items() if n.endswith(suffix)]], value)
+
+        for pid in picks:
+            shown = group(".project_id", pid)
+            assert names[pid] in shown["values"].values()
+            for record_id, *facts in records[pid]:
+                item = _one([i for i in shown["items"] if record_id in i], record_id)
+                assert [fact for fact in facts if fact not in item] == [], (record_id, item)
+            # The project's own records only, though others are picked beside it.
+            for other in set(names) - {pid}:
+                assert [r[0] for r in records[other] if r[0] in shown["text"]] == [], (pid, other)
+        for v1_value, pids in linked.items():
+            brought = [pid for pid in pids if pid in picks]
+            if brought:
+                shown = group(".v1_value", v1_value)
+                assert v1_value in shown["text"]
+                assert [pid for pid in names if pid in shown["text"]] == brought, v1_value
+            else:
+                assert not page.holds(v1_value), v1_value
+        for pid in set(names) - set(picks):
+            for value in (pid, *(record[0] for record in records[pid])):
+                assert not page.holds(value), (picks, value)
+
+
+def _with_field(form, name, value):
+    """The page's form with one of its fields left out (`None`) or holding another value."""
+    assert [f["value"] for f in form["fields"] if f["name"] == name] == [""], f"{name} is not an empty field"
+    fields = [f if f["name"] != name else {**f, "value": value} for f in form["fields"]]
+    return {**form, "fields": [f for f in fields if f["value"] is not None]}
+
+
+def _clean_mapping_form(browser, rt):
+    """Upload one project, whose alias nobody gives, and answer its mapping's form that asks for the step."""
+    upload = _upload(browser, rt.export_file(projects=[_v1_project("v1-sola", "Casa Sola")], rooms=[], pointers=[]))
+    form = [f for f in upload.forms_to("/show_import_mapping") if _picks(f) == ["v1-sola"]][0]
+    page = _ok(browser.submit(form) and browser, "the mapping")
+    return _one(page.forms_to("/show_confirmation", confirm_action="confirm_import"), "accept the import")
+
+
+def _step_form(browser, form):
+    page = _ok(browser.submit(form) and browser, "the import's confirmation step")
+    return _one(page.forms_to("/confirm_import"), "confirm the import")
+
+
+def _imported(browser):
+    return "v1-sola" in _shown_projects(_ok(browser.get("/?list_choice=") and browser, "projects"))
+
+
+def test_field_left_out_at_the_step_and_empty_at_submission_confirms(semantic_runtime):
+    """A13 rule 6, OR-09: a field left out when the step is asked for and given empty by the step's own
+    form is one and the same input. Control: a value really different is bound elsewhere."""
+    rt = semantic_runtime
+    rt.sign_in()
+    browser = _Browser(rt)
+    ask = _with_field(_clean_mapping_form(browser, rt), ALIAS_FIELD, None)
+
+    page = browser.submit(_with_field(_step_form(browser, ask), ALIAS_FIELD, "otro"))
+    assert browser.status == 422 and REFUSAL_BOUND_ELSEWHERE in page.text()
+    assert not _imported(browser)
+
+    _ok(browser.submit(_step_form(browser, ask)) and browser, "confirm the import")
+    assert _imported(browser)
+
+
+def test_field_empty_at_the_step_and_left_out_at_submission_confirms(semantic_runtime):
+    """A13 rule 6, OR-09, the reverse: given empty by the mapping's own form, left out at the submission."""
+    rt = semantic_runtime
+    rt.sign_in()
+    browser = _Browser(rt)
+    confirm = _step_form(browser, _clean_mapping_form(browser, rt))
+    _ok(browser.submit(_with_field(confirm, ALIAS_FIELD, None)) and browser, "confirm the import")
+    assert _imported(browser)
