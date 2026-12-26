@@ -1,0 +1,120 @@
+"""Independent State 2 ownership gate. Reading status never invokes a model."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import design_index
+from questions_workbench import ownership
+from questions_workbench.provider import ClaudeCliProvider
+
+REPORT = "decision-route-state2.json"
+
+
+def latest(paths):
+    numbered = [(int(p.stem.split("-")[-1]), p) for p in paths if p.stem.split("-")[-1].isdigit()]
+    return max(numbered)[1] if numbered else None
+
+
+def inputs(case):
+    items = {}
+
+    def add(key, question, context=""):
+        statement = ownership.without_hints(question, keep=True)
+        if not statement or key in items:
+            raise ValueError(f"missing or duplicate decision: {key}")
+        items[key] = {"statement": statement, "surrounding_text": ownership.without_hints(context)[:700]}
+
+    for q in design_index.list_items(case, state=2, kind="open_question"):
+        src = q["source"]
+        lines = (case / src["path"]).read_text(encoding="utf-8").splitlines()
+        add(q["key"], "\n".join(lines[src["start_line"] - 1:src["end_line"]]))
+    report = latest(case.glob("research/state2/research-*.json"))
+    if report:
+        data = json.loads(report.read_text(encoding="utf-8"))
+        for n, q in enumerate(data["owner_questions"], 1):
+            add(f"{report.stem}:{n}", q["situation"], q["owner_reason"])
+    folder = latest(case.glob("questions/state2/round-*"))
+    if folder and (folder / "summary.json").exists():
+        summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+        for n, topic in enumerate(summary["topics"], 1):
+            add(f"{folder.name}:{n}", topic["topic"])
+    return items
+
+
+def prepare(case):
+    items = inputs(case)
+    prompt = ownership.FILTER.read_text(encoding="utf-8").strip().replace(
+        " (an estimate service called PresuPro)", "")
+    keys = {f"S-{n:03}": key for n, key in enumerate(items, 1)}
+    batch = [dict(statement_id=i, **items[key]) for i, key in keys.items()]
+    digest = hashlib.sha256(json.dumps([prompt, keys, batch], sort_keys=True).encode()).hexdigest()
+    return prompt, keys, batch, digest
+
+
+def destination(row):
+    owner = row["owning_state"]
+    if row["confidence"] == "low" or owner in ownership.UNDECIDED:
+        return "clarify"
+    if owner == "outside_method":
+        return "outside"
+    return "check_previous" if owner < 2 else "defer" if owner > 2 else "current"
+
+
+def status(case):
+    _, keys, _, digest = prepare(case)
+    if not keys:
+        return "ready", {}
+    try:
+        record = json.loads((case / REPORT).read_text(encoding="utf-8"))
+        if record["digest"] != digest or record["provider"] != "claude-cli:haiku":
+            return "decision.route", {}
+        rows = ownership.parse(json.dumps(record["answers"]), keys, detailed=True)
+        routed = {key: dict(rows[i], destination=destination(rows[i])) for i, key in keys.items()}
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        return "decision.route", {}
+    if any(v["destination"] in ("check_previous", "clarify") for v in routed.values()):
+        return "decision.review", routed
+    return "ready", routed
+
+
+def run(case, provider):
+    prompt, keys, batch, digest = prepare(case)
+    if not batch:
+        raise ValueError("no State 2 questions to route")
+    answers = []
+    for start in range(0, len(batch), 70):
+        group = batch[start:start + 70]
+        raw, _ = provider.complete(prompt, ownership.batch_text(group))
+        answers.extend(ownership.parse(raw, [i["statement_id"] for i in group], detailed=True).values())
+    if prepare(case)[3] != digest:
+        raise ValueError("decision inputs changed during classification")
+    with NamedTemporaryFile("w", dir=case, delete=False, encoding="utf-8") as tmp:
+        json.dump(dict(provider=provider.name, digest=digest, keys=keys, answers=answers),
+                  tmp, ensure_ascii=False, indent=2)
+    Path(tmp.name).replace(case / REPORT)
+    return status(case)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("case", type=Path)
+    parser.add_argument("--status", action="store_true")
+    parser.add_argument("--owner", action="store_true")
+    parser.add_argument("--preview", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.owner:
+            operation, routes = status(args.case)
+            if operation != "ready":
+                raise ValueError(operation)
+            result = [q for q in design_index.list_items(args.case, state=2, kind="open_question")
+                      if routes[q["key"]]["destination"] == "current"]
+        elif args.status:
+            result = status(args.case)
+        else:
+            result = prepare(args.case)[2] if args.preview else run(args.case, ClaudeCliProvider("haiku"))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    except (OSError, KeyError, ValueError, TypeError, RuntimeError) as error:
+        parser.error(str(error))

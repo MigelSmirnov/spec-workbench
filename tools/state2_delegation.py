@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
 
+import decision_route
 import design_index
 import design_prompt
 import design_lint
@@ -147,6 +148,13 @@ def issue(case: Path, repair=False) -> dict:
               "instruction": design_prompt.policy("repair" if repair else "author"),
               "brief": _brief(case)}
     if repair:
+        operation, routes = decision_route.status(case)
+        if operation != "ready":
+            raise ValueError(f"{operation} required before repair")
+        if routes:
+            ticket["decision_routes"] = routes
+            ticket["instruction"] += (" Only current decisions may become rules here. Transfer deferred "
+                                      "questions to their owning state. Remove outside-method questions.")
         ticket["draft"] = (case / OUTPUT).read_text(encoding="utf-8")
         rounds = [p for p in case.glob("questions/state2/round-*/summary.json")
                   if p.parent.name.removeprefix("round-").isdigit()]
