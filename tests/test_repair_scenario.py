@@ -91,6 +91,40 @@ class Case(unittest.TestCase):
         self.git("commit", "-q", "-m", "state", "--allow-empty")
 
 
+class OwedLater(Case):
+    """A round that waits only for a later state's text lets the decision reach that text."""
+
+    def round(self, *judgements, **status):
+        folder = self.case / "questions/state2/round-01"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "summary.json").write_text(json.dumps({"topics": [{"judgement": j} for j in judgements]}))
+        shown = {"round": "round-01", "changed_units": [], "awaiting_disposition": {}, **status}
+        with patch("questions_workbench.service.status", return_value=shown):
+            return scenario.owed_later(self.case, 2)
+
+    def test_only_violations_owned_later_open_the_way(self):
+        later = {"kind": "standard_violation", "blocking": True, "decision_owner": "6"}
+        self.assertEqual(self.round(later, {"kind": "answered"}), 6)
+        self.assertEqual(self.round(later, {"kind": "contradiction", "blocking": True, "decision_owner": "6"}), 0)
+        self.assertEqual(self.round({**later, "decision_owner": "2"}), 0)
+        self.assertEqual(self.round({**later, "decision_owner": ""}), 0)
+        self.assertEqual(self.round({"kind": "answered"}), 0)
+        self.assertEqual(self.round(later, changed_units=["A01"]), 0)
+        self.assertEqual(self.round(later, awaiting_disposition={"T2": {}}), 0)
+
+    def test_the_decision_goes_as_far_as_the_owner_of_the_text(self):
+        here = {"step": "state2_round", "action": "questions.ask", "state": 2, "graph_action": "", "codes": {}}
+        session = scenario.Session(self.root / "session", self.case)
+        with patch.object(scenario, "next_action", return_value=here), \
+                patch.object(scenario, "_revise", side_effect=lambda *a, **k: a[2]["state"]), \
+                patch.object(scenario, "owed_later", return_value=5):
+            go = lambda at: scenario.run(self.case, session, decisions=["OR-1"], consents=[], worker=None, asker=None,
+                                         at=at, through=6)
+            self.assertEqual(go(5), 5)
+            with self.assertRaisesRegex(scenario.ScenarioError, "State 2 is open"):
+                go(6)
+
+
 class Revision(Case):
     def test_exact_edits_are_applied_with_a_receipt(self):
         ticket = revision.issue(self.case, ["OR-1"])
