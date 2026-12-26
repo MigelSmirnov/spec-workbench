@@ -153,7 +153,7 @@ def issue(case: Path, repair=False) -> dict:
             raise ValueError(f"{operation} required before repair")
         if routes:
             ticket["decision_routes"] = routes
-            ticket["instruction"] += (" Only current decisions may become rules here. Transfer deferred "
+            ticket["instruction"] += (" Use review evidence for answered items. Only current decisions may become new rules here. Transfer deferred "
                                       "questions to their owning state. Remove outside-method questions.")
         ticket["draft"] = (case / OUTPUT).read_text(encoding="utf-8")
         rounds = [p for p in case.glob("questions/state2/round-*/summary.json")

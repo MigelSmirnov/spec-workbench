@@ -175,7 +175,11 @@ questions, the latest State 2 research owner questions and the latest review
 topics. A changed input invalidates the report. Do not edit the report.
 
 Only current questions go to the owner. Carry later decisions to their
-destination. At `decision.review` stop. Independently compare the disputed
+destination. At `decision.review`, inspect `python tools/decision_route.py CASE --review --preview`.
+With authorization run `python tools/decision_route.py CASE --review`. This calls Haiku
+once in a fresh session with the disputed inputs, boundaries and State 0–2 texts.
+Keep `decision-review-state2.json` with the case. Quotations are checked for literal
+presence, not semantic correctness. At `decision.hold` stop. Independently compare the disputed
 statement with the relevant layer and accepted facts. A reference to an
 earlier layer does not establish a missing fact. Record the evidence and
 resolve ambiguity at its source before rerouting. No route authorizes
