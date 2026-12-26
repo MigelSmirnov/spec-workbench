@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Issue a self-contained revision of States 0 and 1, or of one of States 2 to 5, and apply a worker's exact edits.
+"""Issue a self-contained revision of States 0 and 1, or of one of States 2 to 6, and apply a worker's exact edits.
 
     python tools/state01_revision.py issue examples/<case> --decision OR-96 > ticket.json
     python tools/state01_revision.py submit examples/<case> ticket.json answer.json --worker ID
@@ -8,7 +8,9 @@ With ``--state 2`` the ticket revises the rules of a case that does not delegate
 State 2 as one document (``state2_delegation.py`` does that), and carries States
 0 and 1 as context that is not edited. ``--state 3``, ``4`` or ``5`` revises the
 modules, the flows or the public operations with the trace or plan files beside
-them, and carries the two states below as context.
+them, and carries the two states below as context. ``--state 6`` revises the
+contracts, models, tables and pages against the public operations. The notes are
+written module by module (``notes_authoring``), not here.
 
 The ticket carries the states, the named owner decisions and the open
 contradictions of their latest rounds. The worker returns replacements, never
@@ -67,7 +69,13 @@ LATER = {
     5: ("what each public operation is given, answers, refuses and changes, and who calls it",
         "Exact signatures and types, and how an operation does its work, belong to later states",
         "50_api_plan.json names the capability, flows and callers of each operation, 50_exposure_plan.json its exposure"),
+    6: ("the exact models and signatures, and the closed tables and pages the generated code reads",
+        "What a signature does not say, and how an operation does its work, belong to the notes",
+        "A field added to one model is added to every model, table row and page that carries the same facts, so that it is "
+        "given, checked, kept, shown and classed as its neighbours are. 60_data_closure.json, the plan of the contracts and "
+        "the imports are not given: name in the report what they would need"),
 }
+CLOSURE_FILES = ("60_contracts.json", "60_model_closure*.json", "70_*_closure.json")
 
 
 def _later_policy(state: int) -> str:
@@ -106,11 +114,15 @@ def _rules(case: Path) -> list[Path]:
 
 def _later(case: Path, state: int) -> tuple[list[Path], list[Path]]:
     """The documents and plan files of the state, and the documents of the two states below it."""
-    paths = state_forms.documents(case, state)
+    if state == state_gate.CLOSURES:
+        paths = sorted({path for pattern in CLOSURE_FILES for path in case.glob(pattern)})
+        below = state_forms.documents(case, 5)
+    else:
+        paths = state_forms.documents(case, state)
+        below = [path for lower in (state - 2, state - 1) for path in state_forms.documents(case, lower)]
     if not paths:
         raise ValueError(f"State {state} has no document; write it before it is revised")
-    paths += [case / name for name in state_gate.PLANS[state] if (case / name).is_file()]
-    below = [path for lower in (state - 2, state - 1) for path in state_forms.documents(case, lower)]
+    paths += [case / name for name in state_gate.PLANS.get(state, ()) if (case / name).is_file()]
     if any(path.is_symlink() for path in [*paths, *below]):
         raise ValueError(f"a revision needs the regular documents of State {state} and of the states below it")
     return paths, below
@@ -169,8 +181,9 @@ def issue(case: Path, decisions: list[str], *, topics: bool = False, state: int 
         raise ValueError(f"no heading of the owner's sources opens with {', '.join(missing)}; write the decision first")
     revised = (state,) if state >= 2 else (0, 1)
     rules = _rules(case) if state == 2 else []
-    clashes = [item for number in revised for item in contradictions(case, number)]
-    waiting = [item for number in revised for item in raised(case, number, units.DISPOSITION)] if topics else None
+    asked = () if state == state_gate.CLOSURES else revised  # State 6 has no question round
+    clashes = [item for number in asked for item in contradictions(case, number)]
+    waiting = [item for number in asked for item in raised(case, number, units.DISPOSITION)] if topics else None
     if not decisions and not clashes and not waiting:
         raise ValueError("nothing to revise: name a decision, or have a contradiction the text still holds")
     if cards.required(case):
@@ -292,7 +305,7 @@ def main(argv: list[str] | None = None) -> int:
     command.add_argument("--decision", action="append", default=[])
     command.add_argument("--topics", action="store_true", help="add the topics that wait for a disposition")
     command.add_argument("--state", type=int, choices=(0, 2, *LATER), default=0,
-                         help="0 revises States 0 and 1, 2 the rules, 3 to 5 that state")
+                         help="0 revises States 0 and 1, 2 the rules, 3 to 6 that state")
     command = commands.add_parser("submit")
     command.add_argument("case", type=Path)
     command.add_argument("ticket", type=Path)

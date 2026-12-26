@@ -1,8 +1,8 @@
-"""Whether State 3, 4 or 5 stands in its written form, as one read-only report (kernel_workbench/operations.json).
+"""Whether one of States 3 to 6 stands in its written form, as one read-only report (kernel_workbench/operations.json).
 
 It puts together what ``authoring.py next`` asks of the state before its question round: the text is read, its
 lint has no error, the State 2 trace (State 3) or the explicit plan (States 4 and 5) covers it, and what closes at
-its transition holds. A finding of severity ``info`` says the state was not written, ``error`` that it does not hold.
+its transition holds. State 6 is every closure between the public operations and the notes. A finding of severity ``info`` says the state was not written, ``error`` that it does not hold.
 """
 from __future__ import annotations
 
@@ -23,7 +23,8 @@ SCHEMA = "spec_workbench_state_gate.v1"
 PHASES = {3: ("state3_module_responsibilities", "state2_to_state3_trace"), 4: ("state4_reviewed_flows",),
           5: ("state5_public_module_operations",)}
 STAGES: dict[int, Any] = {3: design_stage3, 4: design_stage4, 5: design_stage5}
-ITEMS = {3: "modules", 4: "flows", 5: "operations"}
+CLOSURES = 6
+ITEMS = {3: "modules", 4: "flows", 5: "operations", CLOSURES: "closed"}
 UNREADABLE = (ValueError, KeyError, TypeError, design_trace.DesignTraceError, design_stage4.DesignStage4Error,
               design_stage5.DesignStage5Error)
 # the files a state keeps beside its documents; its gate reads them with the text
@@ -67,9 +68,22 @@ def _held(case: Path, state: int) -> tuple[int, list[dict[str, str]]]:
                             if transition.blocking(item)]
 
 
+def _closures(case: Path) -> tuple[int, list[dict[str, str]]]:
+    """The first closure before the notes that does not hold, by the pipeline's own rule."""
+    import design_authoring_next as pipeline
+
+    step = pipeline.closures_step(pipeline.load_sequence(), case, case.as_posix())
+    if step is None:
+        return 1, []
+    if not step["blocked"] and not step["findings"]:
+        return 0, [_finding("STATE-MISSING", f"{step['phase']}: {step['reason']}", "info")]
+    return 0, [_finding("STATE-CLOSURE", f"{step['phase']}: {item.get('code')}: {item.get('message')}")
+               for item in step["findings"]] or [_finding("STATE-CLOSURE", f"{step['phase']}: {step['reason']}")]
+
+
 def check(case: Path, state: int) -> dict[str, Any]:
     try:
-        items, found = _held(case, state)
+        items, found = _closures(case) if state == CLOSURES else _held(case, state)
     except UNREADABLE as error:  # a trace or a plan that cannot be read
         items, found = 0, [_finding("STATE-UNREADABLE", str(error))]
     return {"schema_version": SCHEMA, "project_root": case.resolve().name, "state": state, "ready": not found,
@@ -80,7 +94,7 @@ def check(case: Path, state: int) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("case", type=Path)
-    parser.add_argument("--state", type=int, required=True, choices=sorted(STAGES))
+    parser.add_argument("--state", type=int, required=True, choices=sorted(ITEMS))
     args = parser.parse_args(argv)
     try:
         report = check(args.case, args.state)
