@@ -169,7 +169,7 @@ def test_the_decision_names_the_first_open_step(changes: dict, step: str, action
 
 def test_the_described_commands_answer_as_their_functions() -> None:
     graph = graphs.GRAPHS["notes"]
-    described = {name for key in ("notes", "state0", "state1", "state2") for name in graphs.GRAPHS[key].nodes}
+    described = {name for key in ("notes", "design") for name in graphs.GRAPHS[key].nodes}
     assert described == set(adapter.load_operations())
     for name in graph.nodes:
         bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
