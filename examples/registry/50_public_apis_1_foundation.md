@@ -289,8 +289,14 @@ positions, or values their models refuse.
 
 Only a text of no characters is empty; a text of white space alone is not
 (OR-09). Every field the owner types is read by its row as text, so its white
-space reaches the operation as written, and there A02 rules 1 and 3 take it
-as a value not given. Read as a whole number or as a yes or no are only the
+space reaches the operation as written. There A02 rules 1 and 3 take it as a
+value not given in a field A02 names: a fact of a project, a Customer, a room
+or a pointer. The project id of an access grant is not among them: white
+space in its place is the id of no project, which
+`agent_sessions.grant_project` and `agent_sessions.answer_access_request`
+refuse as `not_found` (`unknown_project`). A date the owner does not type but
+picks in a date field, where no white space occurs (OR-09). Read as a whole
+number or as a yes or no are only the
 fields whose value the page writes, in a hidden field or a choice from a
 list: `stated_version`, `upload_number`, `make_active` and `is_tax_id`. The
 page writes no white space there, so such a text is no value the owner gave
