@@ -118,7 +118,7 @@ def _edited(ticket: dict[str, Any], answer: dict[str, Any]) -> tuple[dict[str, s
         if not old or texts[name].count(old) != 1:
             raise ValueError(f"{name}: a passage to replace occurs {texts[name].count(old)} times: {old[:60]!r}")
         texts[name] = texts[name].replace(old, edit["new"])
-    for edit in answer["cards"]:
+    for edit in answer["cards"] or []:  # a case without cards is given null and may answer null
         card = next((c for c in models or [] if c["id"] == edit["id"]), None)
         path = edit["path"]
         if card is None or not path or path[0] not in card["answers"] or len(path) > 2:
@@ -180,7 +180,7 @@ def preview(ticket: dict[str, Any], answer: dict[str, Any]) -> str:
     _edited(ticket, answer)
     lines = [f"--- {e['document']}\n- {e['old']}\n+ {e['new']}" for e in answer["edits"]]
     known = {card["id"]: card["answers"] for card in ticket["cards"] or []}
-    for edit in answer["cards"]:
+    for edit in answer["cards"] or []:  # a case without cards is given null and may answer null
         old: Any = known[edit["id"]]
         for key in edit["path"]:
             old = old.get(key) if isinstance(old, dict) else None

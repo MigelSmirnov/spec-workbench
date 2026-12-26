@@ -101,6 +101,12 @@ class Revision(Case):
         row = json.loads((self.case / revision.RECEIPT).read_text())[0]
         self.assertEqual((row["worker"], row["contradictions"]), ("w1", ["state0/round-01:T1"]))
 
+    def test_a_case_without_cards_may_answer_null(self):
+        ticket = revision.issue(self.case, ["OR-1"])
+        self.assertIsNone(ticket["cards"])
+        self.assertEqual(revision.preview(ticket, answer(cards=None)), revision.preview(ticket, answer()))
+        self.assertEqual(revision.submit(self.case, ticket, answer(cards=None), "w1")["revision"], 1)
+
     def test_an_answer_that_does_not_fit_changes_nothing(self):
         ticket = revision.issue(self.case, [])
         for wrong in (answer(old="no such passage"), answer(old="a"), answer(new="It holds no name of a borrower."),
