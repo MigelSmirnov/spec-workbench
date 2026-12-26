@@ -1586,28 +1586,22 @@ They are personal data, under the same access, erasure and restriction as the
 tax id; the agent never sees them. The read of a customer's billing data, which
 PresuPro uses for a document, returns these five values too.
 
-### OR-02 — The working store passes to the new release with all its data (owner, 2026-12-26; changes State 2 A17 for a store of the previous release)
+### OR-02 — A passage of the working store to the new release (owner, 2026-12-26; replaced by OR-06)
 
-Registry's working store already holds customers and objects, and they are
-carried over. A store made by the previous release passes to the release with
-the OR-01 fields automatically, at that release's first start. The data it
-held does not change; the five new values are empty for the customers it
-held. The rules of the passage belong to State 2 (A17).
-
-Inference: this is not the import of R0-79 and does not reopen it, because the
-store stays Registry's own and what it held, the migration closure included,
-does not change.
+Replaced by OR-06: the store has no passage. This decision had the store of
+the previous release pass to the release with the OR-01 fields at that
+release's first start, by rules of State 2 (A17).
 
 ### OR-03 — The fiscal address comes in a release of its own before the second (owner, 2026-12-26; narrows R0-100)
 
 The nearest release of Registry, the fiscal-address release, holds only the
-OR-01 fields and the passage of the store (OR-02). It is a separate release
+OR-01 fields. It is a separate release
 between the first and the second. The second release of R0-100 follows it, and
 what the second release holds does not change.
 
 Inference: the refused-attempt counters, the retention review page and the
 manifest descriptions of the room name and the alias are absent from the
-fiscal-address release too, because it holds only the two things above and
+fiscal-address release too, because it holds only the OR-01 fields and
 R0-100 places those three in the second release.
 
 ### OR-04 — The object's address is not copied into the fiscal address (owner, 2026-12-26; states what the release of OR-03 leaves out)
@@ -1615,6 +1609,25 @@ R0-100 places those three in the second release.
 Copying an object's address into a customer's fiscal address is not part of
 the fiscal-address release (OR-03). In that release the owner fills in and
 corrects the fiscal address in the customer's card, as OR-01 says.
+
+### OR-06 — The store has no passage; the previous store is opened as it is (owner, 2026-12-26; replaces OR-02 and OR-05)
+
+The store's version in the fiscal-address release (OR-03) is the one it has in
+the first release, so that release opens the previous store as its own. The
+rules of State 2 A17 and A18 on the store's version stay as they were before
+OR-02. The data the store holds does not change. A Customer the previous
+release recorded has none of the five OR-01 values recorded and is read with
+them empty.
+
+The ground: a record is kept in the store whole, and a field it does not hold
+is read as not recorded. This was checked on 2026-12-26 on a test store of the
+first release.
+
+OR-05, which this decision also replaces, was never entered in this document.
+
+Inference: opening the previous store is not the import of R0-79 and does not
+reopen it, because the store stays Registry's own and what it holds, the
+migration closure included, does not change.
 
 ## Explicit exclusions
 
@@ -1659,10 +1672,11 @@ rounds 5–9; R0-90 (2026-11-11) records the owner's answer during the
 pre-contract data closure. R0-91 to R0-99 (2026-11-23) answer Q1 to Q9 of the
 data-protection requirements matrix; R0-100 answers State 0 round-55 T10
 and T17. OR-01 (2026-12-26) adds the fiscal address, postal code, city,
-province and country to the customer's record; OR-02 (2026-12-26) carries the
-working store over to the release that holds them, OR-03 (2026-12-26)
-places that release between the first and the second, and OR-04 (2026-12-26)
-leaves copying the object's address into the fiscal address out of it.
+province and country to the customer's record; OR-03 (2026-12-26) places the
+release that holds them between the first and the second; OR-04 (2026-12-26)
+leaves copying the object's address into the fiscal address out of it; and
+OR-06 (2026-12-26), replacing OR-02, has that release open the previous store
+as it is.
 
 ## Carried to later states
 
