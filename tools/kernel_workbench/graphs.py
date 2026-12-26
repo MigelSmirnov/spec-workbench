@@ -110,16 +110,21 @@ def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
     return decide
 
 
+def first_open(case: Path, order: tuple[str, ...]) -> dict[str, Any]:
+    """What the graph over ``order`` decides, asking no step after the first open one."""
+    bound, results = {"snapshot": "", "tools": ""}, {}
+    for name in order:
+        results[name] = _state0_direct(case, name, factory_root=None, **bound)
+        if not results[name]["ready"]:
+            break
+    return _decide(tuple(results))(results, **bound)
+
+
 def delegated_step(case: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     """The first open step of delegated State 2, decided by the graph's own rule, and the step's report."""
     import state2_gate
 
-    bound, results = {"snapshot": "", "tools": ""}, {}
-    for name in DELEGATED_STEPS:
-        results[name] = _state0_direct(case, name, factory_root=None, **bound)
-        if not results[name]["ready"]:
-            break
-    decision = _decide(tuple(results))(results, **bound)
+    decision = first_open(case, DELEGATED_STEPS)
     return decision, {} if decision["ready"] or decision["action"] == "repair_tool_run" else \
         state2_gate.status(case, decision["step"])
 
@@ -143,6 +148,9 @@ LATER_STATE_ORDERS = {
     1: ("state1_research", "state1_round"),
     2: (*DELEGATED_STEPS, "state2_research", "state2_round"),
 }
+# A repair that begins in an earlier state: a later state is asked only once every state before it is closed,
+# because an edit of an earlier text reopens the units of the later ones that read it.
+REPAIR_ORDER = (*STATE0_ORDER, *LATER_STATE_ORDERS[1], *LATER_STATE_ORDERS[2])
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
@@ -155,4 +163,6 @@ GRAPHS = {
                               f"Whether State {state} is researched and closed by its question rounds", order,
                               _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(order))
        for state, order in LATER_STATE_ORDERS.items()},
+    "repair": Graph("states_0_2_repair", "What a repair reaching States 0 to 2 has to do next", REPAIR_ORDER,
+                    _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(REPAIR_ORDER)),
 }
