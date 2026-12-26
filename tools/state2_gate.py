@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+import decision_route
 import design_lint
 import state2_delegation
 import state_forms
@@ -28,11 +29,17 @@ def status(case: Path) -> dict:
     try:
         lint = design_lint.lint_project(case, state=2)
         summary = lint.summary
-        if needs_owner(lint):
+        operation, routes = decision_route.status(case)
+        if operation != "ready":
+            code = "STATE2-ROUTE" if operation == "decision.route" else "STATE2-REVIEW"
+            report.update(ready=False, findings=[{"code": code, "severity": "block"}])
+            return report
+        if needs_owner(lint) and any(k.startswith("OQ-") and r["destination"] == "current"
+                                     for k, r in routes.items()):
             report["ready"] = False
             report["findings"].append({"code": "STATE2-OWNER", "severity": "block"})
             return report
-        if summary.errors or not summary.decisions or (
+        if summary.open_questions or summary.errors or not summary.decisions or (
                 not (case / "global_spec.json").is_file() and state_forms.check(case, 2)):
             report["ready"] = False
     except design_lint.DesignLintError:

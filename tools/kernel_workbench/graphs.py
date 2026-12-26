@@ -104,6 +104,10 @@ def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
                 step, codes = name, result["codes"]
                 action = "repair_tool_run" if result["outcome"] == "error" else \
                     operations[name]["action_on_findings" if result["errors"] else "action"]
+                if name == "state2_delegation" and "STATE2-ROUTE" in codes:
+                    action = "decision.route"
+                if name == "state2_delegation" and "STATE2-REVIEW" in codes:
+                    action = "decision.review"
                 if name == "state2_delegation" and "STATE2-OWNER" in codes:
                     action = "owner.answer"
                 if name == "state2_delegation" and "STATE2-VERIFY" in codes:

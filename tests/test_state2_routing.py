@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import decision_route
 import design_editor
 import design_lint
 import state2_delegation as delegation
@@ -42,7 +43,9 @@ class State2Routing(unittest.TestCase):
         clean = (state_forms.EXAMPLES / "state2.md").read_text()
         question = "\n## Open question OQ-1 — When must a tool be returned?\n"
         delegation.submit(self.case, delegation.issue(self.case, repair=True), clean + question, "second")
-        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-OWNER")
+        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-ROUTE")
+        with patch.object(decision_route, "status", return_value=("ready", {"OQ-1": {"destination": "current"}})):
+            self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-OWNER")
         plan = design_editor.plan_edit(self.case, "replace-item", "A1", draft.encode())
         with self.assertRaisesRegex(design_editor.DesignEditorError, "delegation"):
             design_editor.apply_plan(plan)
@@ -59,10 +62,12 @@ class State2Routing(unittest.TestCase):
         lint = design_lint.lint_project(self.case, state=2)
         self.assertEqual([f.code for f in lint.findings if f.severity == "error"], ["security_unresolved"])
         self.assertTrue(state2_gate.needs_owner(lint))
-        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-OWNER")
+        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-ROUTE")
+        with patch.object(decision_route, "status", return_value=("ready", {"OQ-1": {"destination": "current"}})):
+            self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-OWNER")
         broken = draft.replace("references: OQ-1", "references: A1")
         delegation.submit(self.case, delegation.issue(self.case, repair=True), broken, "second")
-        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-REPAIR")
+        self.assertEqual(state2_gate.status(self.case)["findings"][0]["code"], "STATE2-ROUTE")
 
     def test_ordinary_case(self):
         self.assertTrue(state2_gate.status(self.case.parent)["ready"])
