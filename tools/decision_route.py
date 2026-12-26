@@ -38,7 +38,7 @@ def inputs(case):
     folder = latest(case.glob("questions/state2/round-*"))
     if folder and (folder / "summary.json").exists():
         summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
-        for n, topic in enumerate(summary["topics"], 1):
+        for n, topic in enumerate(summary.get("topics", []), 1):
             add(f"{folder.name}:{n}", topic["topic"])
     return items
 
@@ -68,7 +68,7 @@ def status(case):
         return "ready", {}
     try:
         record = json.loads((case / REPORT).read_text(encoding="utf-8"))
-        if record["digest"] != digest or record["provider"] != "claude-cli:haiku":
+        if not isinstance(record, dict) or record.get("keys") != keys or record["digest"] != digest or record["provider"] != "claude-cli:haiku":
             return "decision.route", {}
         rows = ownership.parse(json.dumps(record["answers"]), keys, detailed=True)
         routed = {key: dict(rows[i], destination=destination(rows[i])) for i, key in keys.items()}
@@ -83,15 +83,16 @@ def run(case, provider):
     prompt, keys, batch, digest = prepare(case)
     if not batch:
         raise ValueError("no State 2 questions to route")
-    answers = []
+    answers, usage = [], []
     for start in range(0, len(batch), 70):
         group = batch[start:start + 70]
-        raw, _ = provider.complete(prompt, ownership.batch_text(group))
+        raw, info = provider.complete(prompt, ownership.batch_text(group))
+        usage.append(info)
         answers.extend(ownership.parse(raw, [i["statement_id"] for i in group], detailed=True).values())
     if prepare(case)[3] != digest:
         raise ValueError("decision inputs changed during classification")
     with NamedTemporaryFile("w", dir=case, delete=False, encoding="utf-8") as tmp:
-        json.dump(dict(provider=provider.name, digest=digest, keys=keys, answers=answers),
+        json.dump(dict(provider=provider.name, digest=digest, usage=usage, keys=keys, answers=answers),
                   tmp, ensure_ascii=False, indent=2)
     Path(tmp.name).replace(case / REPORT)
     return status(case)
@@ -114,6 +115,8 @@ if __name__ == "__main__":
         elif args.status:
             result = status(args.case)
         else:
+            if not args.preview and status(args.case)[0] != "decision.route":
+                raise ValueError("no pending classification. Inspect --status instead of rerolling")
             result = prepare(args.case)[2] if args.preview else run(args.case, ClaudeCliProvider("haiku"))
         print(json.dumps(result, ensure_ascii=False, indent=2))
     except (OSError, KeyError, ValueError, TypeError, RuntimeError) as error:

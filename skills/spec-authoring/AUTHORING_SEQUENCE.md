@@ -163,6 +163,25 @@ The common scope comes from the phase. The ticket's top-level instruction
 specializes the role and is covered by the ticket digest. Reissue outstanding
 tickets on upgrade. Existing submitted receipts retain their input digest.
 
+### Independent decision routing for delegated State 2
+
+Follow the action from `next`. When it reports `decision.route`, inspect
+`python tools/decision_route.py CASE --preview` offline. With the owner's
+permission to invoke Haiku, run `python tools/decision_route.py CASE` in the
+case checkout. This calls Claude CLI and writes `decision-route-state2.json`.
+Keep it with the case. Inspect `--status` and run next again. Neither next
+nor advance invokes Haiku automatically. The inputs are indexed State 2 open
+questions, the latest State 2 research owner questions and the latest review
+topics. A changed input invalidates the report. Do not edit the report.
+
+Only current questions go to the owner. Carry later decisions to their
+destination. At `decision.review` stop. Independently compare the disputed
+statement with the relevant layer and accepted facts. A reference to an
+earlier layer does not establish a missing fact. Record the evidence and
+resolve ambiguity at its source before rerouting. No route authorizes
+editing a closed state or paying for a new round. Never turn a research
+recommendation into a decision by accepting its routing label.
+
 For projects with `state2_delegated` in `PROJECT_INDEX.json`, `next` and `advance`
 return a delegation task before the first draft or a repair. Save the exact
 `authoring.delegation` object as `ticket.json` outside the case. Give only that
