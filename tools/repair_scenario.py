@@ -108,22 +108,24 @@ def _revise(case: Path, session: Session, here: dict[str, Any], decisions: list[
     if _dirty(case):
         return _stop("commit", here, "Commit what the case holds, so that the revision has a base.")
     state = here["state"]
-    earlier = state != 2
-    ticket = state01_revision.issue(case, decisions, topics=topics) if earlier else state2_delegation.issue(case, repair=True)
+    whole = state == 2 and state2_delegation.required(case)
+    ticket = state01_revision.issue(case, decisions, topics=topics, state=2 if state == 2 else 0) if not whole else state2_delegation.issue(case, repair=True)
     identity = str(uuid.uuid4())
-    folder = session.directory / f"revision-{len(session.data['log']) + 1:02}"
+    # a run that failed leaves its folder behind; it is kept, never written over
+    taken = [int(p.name[9:]) for p in session.directory.glob("revision-*") if p.name[9:].isdigit()]
+    folder = session.directory / f"revision-{max(taken, default=0) + 1:02}"
     folder.mkdir()
     (folder / "ticket.json").write_text(json.dumps(ticket, ensure_ascii=False, indent=1), encoding="utf-8")
     text, usage = worker.complete("Carry out the task given in the user's message.",
                                   json.dumps(ticket, ensure_ascii=False))
     (folder / "answer").write_text(text, encoding="utf-8")  # kept as returned, before anything reads it
-    if earlier:
+    if not whole:
         shown = state01_revision.preview(ticket, json.loads(text))
     else:
         shown = "".join(difflib.unified_diff(ticket["draft"].splitlines(True), text.splitlines(True),
                                              "current", "revision", n=0))
     (folder / "preview.txt").write_text(shown, encoding="utf-8")
-    session.data["pending"] = {"folder": folder.name, "state": state, "worker": f"{worker.name}/{identity}"}
+    session.data["pending"] = {"folder": folder.name, "state": state, "whole": whole, "worker": f"{worker.name}/{identity}"}
     session.log(did="revision", step=here["step"], worker=session.data["pending"]["worker"], usage=usage)
     return _pending_stop(session, here)
 
@@ -141,7 +143,7 @@ def accept(case: Path, session: Session) -> dict[str, Any]:
     folder = session.directory / pending["folder"]
     ticket = json.loads((folder / "ticket.json").read_text(encoding="utf-8"))
     text = (folder / "answer").read_text(encoding="utf-8")
-    if pending["state"] == 2:
+    if pending.get("whole", pending["state"] == 2):
         row = state2_delegation.submit(case, ticket, text, pending["worker"])
         state2_delegation.verify(case)
     else:
@@ -161,7 +163,7 @@ def reject(session: Session, why: str) -> dict[str, Any]:
 
 
 def run(case: Path, session: Session, *, decisions: list[str], consents: list[str], worker: Any, asker: Any,
-        engine: str = "auto", factory_root: Path | None = None, revise: bool = False) -> dict[str, Any]:
+        engine: str = "auto", factory_root: Path | None = None, revise: bool = False, at: int = 0) -> dict[str, Any]:
     if any(not CONSENT.fullmatch(item) for item in consents):
         raise ScenarioError("a consent reads round:0, round:1 or round:2 and pays for one round of that state")
     session.data["consents"] += consents
@@ -173,8 +175,11 @@ def run(case: Path, session: Session, *, decisions: list[str], consents: list[st
     if action == "none" and not decisions:
         return {"stopped": "done", "who": "owner", "next": "States 0 to 2 are closed; show the owner what changed."}
     if decisions:
-        # a decision enters at the earliest state; State 2 takes it from its own inputs
-        begun: dict[str, Any] = {**here, "step": here["step"] or "state0_frame", "state": 0}
+        # a decision enters at the earliest state, then at the rules it changes; a delegated State 2 takes it
+        # from its own inputs
+        if at == 2 and state2_delegation.required(case):
+            raise ScenarioError("a delegated State 2 takes the decisions from its own inputs")
+        begun: dict[str, Any] = {**here, "step": here["step"] or "state0_frame", "state": at}
         return _revise(case, session, begun, decisions, worker, topics=revise)
     if action == "delegate.repair" or (action == "dispose" and revise):
         return _revise(case, session, here, [], worker, topics=revise)
@@ -215,7 +220,9 @@ def main(argv: list[str] | None = None) -> int:
         if name == "reject":
             command.add_argument("--why", required=True)
         if name == "run":
-            command.add_argument("--decision", action="append", default=[], help="an owner decision States 0-1 must take in")
+            command.add_argument("--decision", action="append", default=[], help="an owner decision a state must take in")
+            command.add_argument("--state", type=int, choices=(0, 2), default=0,
+                                 help="where --decision enters: States 0-1, or the rules of State 2")
             command.add_argument("--consent", action="append", default=[], help="round:N, one paid round the owner agreed to")
             command.add_argument("--revise", action="store_true",
                                  help="give the topics that wait for a disposition to a revision")
@@ -239,7 +246,7 @@ def main(argv: list[str] | None = None) -> int:
                 result = run(args.case, session, decisions=args.decision, consents=args.consent,
                              worker=ClaudeCliProvider(args.worker_model),
                              asker=authoring_advance.model_provider(args.provider), engine=args.engine,
-                             factory_root=args.factory_root, revise=args.revise)
+                             factory_root=args.factory_root, revise=args.revise, at=args.state)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=False, indent=2))

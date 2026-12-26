@@ -136,6 +136,59 @@ class Revision(Case):
             revision.issue(self.case, [])
 
 
+class Rules(Case):
+    """State 2 of a case that keeps its rules in documents of its own."""
+
+    def setUp(self):
+        super().setUp()
+        self.rules = self.case / "02_rules_loans.md"
+        self.rules.write_text((state_forms.EXAMPLES / "state2.md").read_text())
+        self.commit()
+        self.old = next(line for line in self.rules.read_text().splitlines()
+                        if len(line) > 40 and line[0].isalpha() and self.rules.read_text().count(line) == 1)
+
+    def edits(self, document="02_rules_loans.md", old=None, new="It says something else here."):
+        return {"edits": [{"document": document, "old": old or self.old, "new": new}], "cards": None, "report": "r"}
+
+    def test_exact_edits_reach_the_rules_only(self):
+        ticket = revision.issue(self.case, ["OR-1"], state=2)
+        self.assertEqual((set(ticket["documents"]), set(ticket["context"])),
+                         ({"02_rules_loans.md"}, {"00_product.md", "01_models.md"}))
+        with self.assertRaisesRegex(ValueError, "not a document of the ticket"):
+            revision.submit(self.case, ticket, self.edits("00_product.md", "It holds no name of a borrower."), "w1")
+        revision.submit(self.case, ticket, self.edits(), "w1")
+        self.assertIn("It says something else here.", self.rules.read_text())
+        self.assertEqual(self.frame.read_text(), FRAME)
+        self.assertTrue((self.case / revision.RECEIPT2).exists())
+        self.assertFalse((self.case / revision.RECEIPT).exists())
+
+    def test_a_revision_that_breaks_the_form_restores_the_rules(self):
+        before = self.rules.read_text()
+        failed = type("Report", (), {"findings": [type("F", (), {"severity": "error", "code": "x", "message": "y"})]})
+        with patch.object(revision.design_lint, "lint_project", return_value=failed), \
+                self.assertRaisesRegex(ValueError, "State 2: x: y"):
+            revision.submit(self.case, revision.issue(self.case, ["OR-1"], state=2), self.edits(), "w1")
+        self.assertEqual(self.rules.read_text(), before)
+
+    def test_a_delegated_state_2_is_refused(self):
+        with patch.object(revision.state2_delegation, "required", return_value=True), \
+                self.assertRaisesRegex(ValueError, "state2_delegation.py"):
+            revision.issue(self.case, ["OR-1"], state=2)
+
+    def test_the_host_gives_the_rules_a_decision_and_accepts_what_was_read(self):
+        session = scenario.Session(self.root / "session", self.case)
+        (self.root / "session" / "revision-01").mkdir()  # left by a run that failed
+        with patch.object(scenario, "next_action", return_value={
+                "step": "state2_round", "action": "questions.ask", "state": 2, "graph_action": "questions.ask",
+                "codes": {}}):
+            stop = scenario.run(self.case, session, decisions=["OR-1"], consents=[],
+                                worker=Worker(json.dumps(self.edits())), asker=None, at=2)
+        self.assertEqual((stop["stopped"], stop["state"]), ("read_revision", 2))
+        self.assertEqual(session.data["pending"]["folder"], "revision-02")
+        scenario.accept(self.case, session)
+        self.assertIn("It says something else here.", self.rules.read_text())
+
+
 class Scenario(Case):
     def setUp(self):
         super().setUp()
