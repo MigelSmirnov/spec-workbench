@@ -564,10 +564,8 @@ DIGEST_ALGORITHM
 ### Depth assessment
 
 - kind: deep
-- hidden mechanism: the one home of every policy value but the three values of
-  `formats` — the form of a date, the form of a time and the time zone — whose
-  owner is `owner_pages` (OR-09); a value moves here once and every reader
-  imports it
+- hidden mechanism: the one home of every policy value but the three values of `formats` in `70_html_pages_closure.json` — the form of a date, the form of a time and the time zone — whose owner is `owner_pages` (OR-09);
+  a value moves here once and every reader imports it
 
 ## `given_values`
 
@@ -701,10 +699,9 @@ declared order, which `owner_sessions` binds; for A19 rule 1, the fields of
 each model whose values `owner_pages` renders; for A17 rule 2, the fields of
 the loaded settings with their names, by which `configuration` names the
 setting that failed a check (OR-09). It serves in the same way
-the walks of two State 3 decisions that no State 2 decision states:
-`service_api`'s wire format (owner, 2026-11-17) and the walk that writes
-a form's fields from the values a control carries, by the paths of the
-owner form table (owner, 2026-11-29); it owns no rule of either.
+the walk of one State 3 decision that no State 2 decision states:
+`service_api`'s wire format (owner, 2026-11-17); it owns no rule of it. A
+form's fields are written by the templates of `owner_pages` (OR-09).
 
 ### Knows
 
@@ -776,8 +773,9 @@ takes; the answer variants its templates tell apart — `ProjectListAnswer`,
 `ErasureInputs`, `ImportInputs`, `AuditErasureInputs`, `PrincipalPublisher`
 and `ImportPublisher`; and of the enumerations the members its templates
 compare: `RefusalCode`, `ProjectStatus`, `ConfirmedAction`,
-`CustomerTransition`, `ProjectErasure`, `ObjectKind`, `CustomerKind` and
-`CustomerLanguage`; `data_provider`, for the sixteen label tables
+`CustomerTransition`, `ProjectErasure`, `ObjectKind`, `CustomerKind`,
+`CustomerLanguage`, `PointerStatus` and `ProjectListChoice` (OR-09);
+`data_provider`, for the sixteen label tables
 `PROJECT_STATUS_LABELS`, `OBJECT_KIND_LABELS`, `CUSTOMER_KIND_LABELS`, `CUSTOMER_LANGUAGE_LABELS`, `PROJECT_ERASURE_LABELS`, `CUSTOMER_TRANSITION_LABELS`, `CONFIRMED_ACTION_LABELS`, `POINTER_STATUS_LABELS`, `SERVICE_NAME_LABELS`, `PRINCIPAL_KIND_LABELS`, `RECORD_KIND_LABELS`, `MAPPING_FIELD_LABELS`, `REFUSAL_CODE_LABELS`, `AUDIT_ACTION_LABELS`, `IMPORT_DEFECT_LABELS` and `REFUSAL_KIND_LABELS`; `model_fields`, for `model_items`, by which its
 templates read a model's fields; `random_values`, for `mint_identity`, a
 create form's request id.
