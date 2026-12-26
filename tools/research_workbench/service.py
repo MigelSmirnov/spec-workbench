@@ -176,13 +176,16 @@ Go through the state's documents unit by unit (a model, a decision, an action ro
 report only statements of these classes; pass over what a binding source plainly decides:
 {classes}
 
-Then list every question that needs the owner's decision: an invented statement that matters and cannot simply be
-deleted, and anything map.md requires that no binding source decides. The owner is not a programmer. Write each
-question in {owner_language}, on one concrete situation of the owner's daily work, with two or three answers and for
-each answer one sentence on what the owner will see. No terms of the method: no "entity", "model", "identity",
-"status vocabulary". Ask only what the owner would see or decide in the work itself; how the program tells two
-records apart, numbers them or keeps them is never a question for the owner. Give the smallest set that unblocks the state; if deleting an invented statement removes the
-question, mark the finding removable and do not ask.
+For each unresolved choice give one candidate. Check binding sources first. Skip answered choices unless a new
+conflict exists. Combine compatible options (automatic number plus editable name). Split mixed topics: matching
+Excel rows is engineering, the meaning of existing prices belongs to the owner. Never infer authority from a guess.
+Use engineering for internal design, reversible for a reversible internal default to disclose, research for an
+external fact (e.g. Holded behaviour or tax rules; name the primary source to consult), business for an owner's
+practice, approval for consequential permissions or commitments. Only business and approval need options and
+owner_reason explaining why the sources cannot settle it. Give 2-3 distinct alternatives with visible consequences.
+Write situation, recommendation, why, owner_reason and options in {owner_language}, in everyday terms. State what
+depends on this choice. Link to a one-based finding number or null for a map-only gap. Never ask about a removable
+statement or a later state. Recommendations are proposals, never decisions.
 
 Quotations are verbatim, copied from the files: "statement" from a document under states/, "source" from a file under
 sources/. A finding of class missing has an empty statement; one of class invented or later_state may have an empty
@@ -192,8 +195,9 @@ Reply with one JSON object and nothing else:
 {{"findings": [{{"class": "invented|contradicts|later_state|missing", "unit": "the heading of the unit",
   "item": "the id of the map item", "statement": "", "source": "", "source_file": "", "later_state": null,
   "removable": false, "note": "one or two sentences: what is wrong and what the nearest source says"}}],
- "owner_questions": [{{"needed_by_state": {state}, "situation": "", "options": [{{"answer": "", "sees": ""}}],
-  "why": "which finding or map item it settles"}}]}}"""
+ "candidates": [{{"kind": "engineering|reversible|research|business|approval", "finding": null,
+  "needed_by_state": {state}, "situation": "", "recommendation": "", "why": "", "owner_reason": "",
+  "options": [{{"answer": "", "sees": ""}}]}}]}}"""
 
 
 def _squeeze(text: str) -> str:
@@ -208,12 +212,13 @@ def _parse(answer: str) -> dict[str, Any]:
     except ValueError as error:
         raise ResearchError(f"the model's answer is not JSON: {error}") from error
     if not isinstance(parsed, dict) or not isinstance(parsed.get("findings"), list) \
-            or not isinstance(parsed.get("owner_questions"), list):
-        raise ResearchError("the model's answer has no findings and owner_questions lists")
+            or not isinstance(parsed.get("candidates"), list):
+        raise ResearchError("the model's answer has no findings and candidates lists")
     return parsed
 
 
-def _checked(parsed: dict[str, Any], texts: dict[str, str], sources: list[dict[str, Any]]) -> dict[str, Any]:
+def _checked(parsed: dict[str, Any], texts: dict[str, str], sources: list[dict[str, Any]],
+             state: int) -> dict[str, Any]:
     """The answer in its recorded shape, each quotation looked up in the texts the model was given."""
     stated = _squeeze(" ".join(texts.values()))
     decided = {source["name"]: _squeeze(source["text"]) for source in sources}
@@ -235,16 +240,56 @@ def _checked(parsed: dict[str, Any], texts: dict[str, str], sources: list[dict[s
             if not item["source"] or not any(_squeeze(item["source"]) in text for text in where):
                 failures.append("the source passage is not found verbatim in the sources")
         findings.append({**item, "verified": not failures, "failure": "; ".join(failures)})
-    questions = []
-    for raw in parsed["owner_questions"]:
-        options = [{"answer": str(option.get("answer") or ""), "sees": str(option.get("sees") or "")}
-                   for option in (raw.get("options") or []) if isinstance(option, dict)] if isinstance(raw, dict) else []
-        if not isinstance(raw, dict) or not str(raw.get("situation") or "").strip() or len(options) < 2:
-            raise ResearchError("an owner question has a situation and at least two answers")
-        questions.append({"needed_by_state": raw.get("needed_by_state") if isinstance(raw.get("needed_by_state"), int)
-                          else None, "situation": str(raw["situation"]), "options": options,
-                          "why": str(raw.get("why") or "")})
-    return {"findings": findings, "owner_questions": questions}
+    return {"findings": findings, **route_candidates(parsed["candidates"], findings, state)}
+
+
+def route_candidates(candidates: list, findings: list, state: int) -> dict:
+    """Partition proposals without granting authority or closing any finding."""
+    levels = {"engineering": "L1", "reversible": "L2", "research": "research",
+              "business": "L3", "approval": "L4"}
+    questions, work = [], []
+    for raw in candidates:
+        if not isinstance(raw, dict):
+            raise ResearchError("expected a decision candidate")
+
+        def field(name: str) -> str:
+            value = raw.get(name)
+            if not isinstance(value, str) or not value.strip():
+                raise ResearchError(f"candidate needs {name}")
+            return value.strip()
+
+        kind = field("kind")
+        due = raw.get("needed_by_state")
+        if kind not in levels or type(due) is not int or due < 0:
+            raise ResearchError("invalid candidate kind or state")
+        ref = raw.get("finding")
+        if ref is not None and (type(ref) is not int or not 1 <= ref <= len(findings)):
+            raise ResearchError("unknown finding number")
+        finding = findings[ref - 1] if ref else None
+        item = {"kind": kind, "level": levels[kind], "finding": ref, "needed_by_state": due,
+                "situation": field("situation"), "recommendation": field("recommendation"), "why": field("why")}
+        if kind in ("business", "approval"):
+            item["owner_reason"] = field("owner_reason")
+            options = raw.get("options")
+            if not isinstance(options, list) or not 2 <= len(options) <= 3 or not all(
+                isinstance(opt, dict) and all(isinstance(opt.get(k), str) and opt[k].strip()
+                                              for k in ("answer", "sees")) for opt in options
+            ) or len({opt["answer"].strip().casefold() for opt in options}) != len(options):
+                raise ResearchError("give two or three distinct answers with consequences")
+            item["options"] = options
+        if finding and not finding["verified"]:
+            action = "verify_quote"
+        elif finding and finding["removable"]:
+            action = "review_removal"
+        elif due > state or (finding and finding["class"] == "later_state"):
+            action = "defer"
+        elif kind in ("business", "approval"):
+            questions.append(item)
+            continue
+        else:
+            action = {"engineering": "design", "reversible": "propose_and_notify", "research": "research"}[kind]
+        work.append({**item, "action": action})
+    return {"owner_questions": questions, "agent_work": work}
 
 
 def render(record: dict[str, Any]) -> str:
@@ -265,11 +310,18 @@ def render(record: dict[str, Any]) -> str:
             if item["source"]:
                 lines.append(f"  - source ({item['source_file'] or 'unnamed'}): “{_squeeze(item['source'])}”")
         lines.append("")
+    if record.get("agent_work"):
+        lines += ["## Agent work", ""]
+        for task in record["agent_work"]:
+            lines += [f"- [{task['action']}] {task['situation']}", f"  - {task['recommendation']} — {task['why']}"]
+        lines.append("")
     if record["owner_questions"]:
         lines += ["## Questions for the owner", ""]
         for number, question in enumerate(record["owner_questions"], 1):
             state = question["needed_by_state"]
             lines.append(f"{number}. {question['situation']}" + (f" (State {state})" if state is not None else ""))
+            if "owner_reason" in question:
+                lines += [f"   - {question['owner_reason']}", f"   - {question['recommendation']} — {question['why']}"]
             lines += [f"   - {option['answer']} — {option['sees']}" for option in question["options"]]
         lines.append("")
     return "\n".join(lines)
@@ -300,7 +352,7 @@ def run(case: Path, state: int, provider: Any) -> dict[str, Any]:
     else:
         whole = text + "".join(f"\n=== FILE {name} ===\n{body}" for name, body in files.items())
         answer, usage = provider.complete(prompt, whole)
-    checked = _checked(_parse(answer), texts, sources)
+    checked = _checked(_parse(answer), texts, sources, state)
     directory = case / "research" / f"state{state}"
     directory.mkdir(parents=True, exist_ok=True)
     name = f"research-{len(_records(case, state)) + 1:02d}"

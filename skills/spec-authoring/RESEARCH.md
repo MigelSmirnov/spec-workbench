@@ -89,3 +89,22 @@ is the author's choice.
 - Not a round: it judges no contradiction and takes no disposition.
 - Not a source of decisions: a finding is a model's reading. The owner decides,
   and the author verifies a quotation before repairing by it.
+
+## Decision authority inside research.run
+
+The model proposes candidates. The tool splits them into agent_work and
+owner_questions in the existing JSON and Markdown report. Read both before
+the question round. Keep working on independent topics.
+
+- L1 design covers internal engineering, including numbering and matching rows.
+- L2 propose_and_notify covers reversible internal defaults. Explain the impact.
+- research means check a primary source and record the evidence before proposing a rule.
+- L3 asks for business practice. L4 requires explicit approval before a consequential
+  action. Neither a recommendation nor silence grants permission.
+
+Check the model's classification. A linked unverified quotation needs verification,
+a removable claim needs review for deletion, and later choices wait. A map gap
+may lack a finding. For owner questions give the reason only the owner can settle
+it, a recommendation and the consequences of each option. Reuse earlier decisions
+unless new evidence changes them. This step neither executes tasks nor changes
+the separate question round. Older reports remain readable.
