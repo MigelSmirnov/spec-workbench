@@ -1594,16 +1594,18 @@ release's first start, by rules of State 2 (A17).
 
 ### OR-03 — The fiscal address comes in a release of its own before the second (owner, 2026-12-26; narrows R0-100)
 
-The nearest release of Registry, the fiscal-address release, holds the OR-01
-fields and, corrected together with them, the two values OR-07 moves out of
-note text, which change nothing the program does; it holds nothing else. It
-is a separate release between the first and the second. The second release of R0-100 follows it, and
+The nearest release of Registry, the fiscal-address release, holds three
+things and nothing else: the OR-01 fields; corrected together with them, the
+two values OR-07 moves out of note text, which change nothing the program
+does; and the correction of the form that declines an access request (OR-08).
+It is a separate release between the first and the second. The second release of R0-100 follows it, and
 what the second release holds does not change.
 
 Inference: the refused-attempt counters, the retention review page and the
 manifest descriptions of the room name and the alias are absent from the
-fiscal-address release too, because they are neither OR-01 fields nor the two
-values of OR-07, and R0-100 places those three in the second release.
+fiscal-address release too, because they are neither OR-01 fields, nor the two
+values of OR-07, nor the correction of OR-08, and R0-100 places those three in
+the second release.
 
 ### OR-04 — The object's address is not copied into the fiscal address (owner, 2026-12-26; states what the release of OR-03 leaves out)
 
@@ -1641,6 +1643,29 @@ of the kinds of failure found when a pointer's values are checked at its
 publish, which becomes a constant of the data provider; and the mark that an
 owner action is the sign-out, which becomes a fact of that action's row in the
 owner action table (State 1 M27). What the program does is unchanged by either.
+
+### OR-08 — The "Decline" button is corrected in the fiscal-address release (owner, 2026-12-26; extends OR-03)
+
+The owner cannot decline an agent's access request: the form that declines it
+is not read. The error is corrected in the release with the OR-01 fields, the
+fiscal-address release (OR-03).
+
+The agent's appendix, not the owner's words, names the cause and the
+correction. The requirement is unchanged: declining clears the pending request
+(R0-64). Only the template of the page `session_access` is wrong: its decline
+form sends `access_answer.make_active` with the value `false`, a field
+`DeclineAnswer` does not have. That field of the decline form becomes empty, as
+`access_answer.project_id` beside it already is; an empty value is read as not
+given. The form that grants a project, the models, the tables, the operations
+and the notes do not change.
+
+The appendix also names three other places where the pages depart from what is
+required. They are not part of the fiscal-address release and stay open:
+
+- the import page does not show the rooms, the pointers and the links of
+  customers to projects (State 2 A16 rule 1);
+- several projects of the import file, but not all, cannot be picked (R0-79);
+- no page leads to the archived projects (R0-03).
 
 ## Explicit exclusions
 
@@ -1689,8 +1714,11 @@ province and country to the customer's record; OR-03 (2026-12-26) places the
 release that holds them between the first and the second; OR-04 (2026-12-26)
 leaves copying the object's address into the fiscal address out of it;
 OR-06 (2026-12-26), replacing OR-02, has that release open the previous store
-as it is; and OR-07 (2026-12-26) has it also move two values from note text
-into a table and a model.
+as it is; OR-07 (2026-12-26) has it also move two values from note text
+into a table and a model; and OR-08 (2026-12-26) has it also correct the form
+that declines an access request. The three departures of the pages that OR-08
+leaves open are uncorrected errors against settled requirements, not questions
+about what the product is.
 
 ## Carried to later states
 
