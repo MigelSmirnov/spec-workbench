@@ -34,18 +34,18 @@ the client and what the current plan is, and can tell which lines and
 decisions explain the difference between the two.
 
 PresuPro is a desktop application attached to the Cabinet platform (R0-04).
-It holds no personal data (R0-02): the person behind an estimate is known to
-Registry, the documents issued to that person to the service «Documents»
-(R0-03), and the purchases made for the object to Cabinet (R0-26). Without the
-platform PresuPro still calculates and keeps estimates, versions and
-catalogues (R0-33).
+It has no field for personal data and asks for none (R0-02): the person behind
+an estimate is known to Registry, the documents issued to that person to the
+service «Documents» (R0-03), and the purchases made for the object to Cabinet
+(R0-26). Without the platform PresuPro still calculates and keeps estimates,
+versions and catalogues (R0-33).
 
 ## Actors and trust boundaries
 
 | actor or system | what it sends, and what PresuPro trusts it for |
 |---|---|
 | Owner | Works in the PresuPro window on the workstation. Creates and edits estimates, hands editing to the agent and takes it back, fixes versions, and alone takes every decision that leaves the workstation or has legal weight (R0-23). Trusted for everything PresuPro does. |
-| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65), never for personal data (R0-05, read as OR-96 says). |
+| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65). PresuPro gives it no field of personal data and adds none to the free text it reads (R0-05, OR-96). |
 | Registry | Holds the link between a project number and the real object and client. PresuPro keeps the project number; the window reads the object's display name from Registry for showing and does not store it (R0-02). When Registry does not answer, the window shows the project number alone and the work on the estimate goes on. |
 | Service «Documents» | Receives an immutable snapshot of a version and the project number; reads the client from Registry with its own token; builds and keeps the client's PDF, sends the document to Holded, publishes the offer. Returns a link to the document and a checksum (R0-03). Holded and the client portal are reached only through it. |
 | Decisions service | Holds the first record of a client's answer to a published offer. PresuPro receives a copy bound to an exact version (R0-11). |
@@ -98,14 +98,17 @@ object; Cabinet runs graphs over the operations PresuPro publishes. Screens
 and integrations described earlier for photos, the portal and installation
 are material for discussion, not scope.
 
-### R0-02 — PresuPro holds no personal data (owner, 2026-12-09; brief §1)
+### R0-02 — PresuPro has no field for personal data and asks for none (owner, 2026-12-09; brief §1; read as OR-96 says)
 
 Its store holds lines, prices, versions, catalogues and the project number
-Registry gives. It holds no name, address or fiscal data of a client. The
+Registry gives. It has no field for a name, address, fiscal data or any other
+personal data of a client; PresuPro asks for none and adds none itself. The
 window reads the object's display name from Registry for showing and does not
 store it. Free text, that is comments, reasons and the note of a version
 (OR-70), is written without names and addresses, and the window says so at
-input. While Registry holds the project, the project number is not anonymous.
+input. What a person types there against this notice, a name or any other
+personal data, is kept as typed until it is removed (OR-96). While Registry
+holds the project, the project number is not anonymous.
 
 ### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7; narrowed by OR-96)
 
@@ -114,8 +117,9 @@ number, reads the client from Registry with its own token, builds the PDF,
 keeps the issued files, sends the document to Holded and publishes the offer.
 Each of these is a separate action; there is no fixed chain. PresuPro keeps
 the link to the document, its amount and its checksum at the version, and
-keeps no PDF. Values of personal data never pass through Kernel, except a
-name a person typed into free text by mistake (R0-05, OR-96).
+keeps no PDF. The client's data that «Documents» reads from Registry does not
+pass through Kernel, and PresuPro gives Kernel no field of personal data
+(R0-05, OR-96).
 
 ### R0-04 — A desktop application attached to the platform (owner, 2026-12-09; brief §1)
 
@@ -129,12 +133,12 @@ are not among them).
 ### R0-05 — PresuPro checks its caller itself (brief §1; narrowed by R0-37 and OR-96)
 
 PresuPro checks the caller's token and tells the owner's window from Kernel
-acting for the agent. It enforces the agent's rights (R0-23). A Kernel token
-never receives personal data, whatever classes a scenario declares. This is
-read as OR-96 says: PresuPro adds no personal data to free text and passes
-none to Kernel, and the agent reads free text through Kernel as it is (R0-37).
-A name a person typed there by mistake is not caught; it can be removed from
-the estimate but may remain in Kernel.
+acting for the agent. It enforces the agent's rights (R0-23). Whatever classes
+a scenario declares, PresuPro gives a Kernel token no field of personal data
+and adds none to free text, which the agent reads through Kernel as it was
+typed (R0-37, OR-96). What a person typed there against the notice of R0-02, a
+name or any other personal data, is not caught or redacted; it can be removed
+from the estimate but may remain in Kernel.
 
 ### R0-06 — Properties of the installation (brief §1)
 
@@ -287,8 +291,8 @@ running service belong to its earlier arrangement and are not carried over
 
 The agent reads and edits the comments and reasons of the estimates it works
 with, as it does their lines. They are written without names and addresses
-(R0-02); the agent reads them through Kernel as they are, a name typed in by
-mistake included (OR-96).
+(R0-02); the agent reads them through Kernel as they are, a name or any other
+personal data typed in against the notice included (OR-96).
 
 ### R0-38 — A view across services is a scenario, not PresuPro's (owner, 2026-12-23)
 
@@ -309,7 +313,7 @@ no export of its own, and without the platform the owner gets no document.
 - Building or keeping a client's PDF, sending to Holded, publishing an offer (R0-03).
 - Calls to shops and to anything else on the internet (R0-27).
 - The public estimator and its calculation by packages (R0-28).
-- Any name, address or fiscal data of a client (R0-02).
+- Any field or request for a name, address, fiscal data or other personal data of a client (R0-02).
 - The mode "costs by receipts plus a percentage" (brief §5).
 - Retention terms of PresuPro's own (brief §4).
 - A direct tool surface for the agent and a chat in the window (R0-34).

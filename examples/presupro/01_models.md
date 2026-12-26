@@ -24,7 +24,7 @@ Written once: the identity and who created the draft, at creation; the earlier n
 
 Has lines (M02) and at most one organisation fee line (M03), explanations (M05), proposals (M06) and versions (M07). Refers to one Registry project by its number; a project may hold several estimates (R0-08).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). The identity is addressable by the owner's window and by Kernel acting for the agent. The model holds no personal data; the project number is not anonymous while Registry holds the project (R0-02). The part of work is text typed by a person and must hold no name or address (R0-02). The tax mode and its marks are the owner's alone to set (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). The identity is addressable by the owner's window and by Kernel acting for the agent. The model has no field for personal data; the project number is not anonymous while Registry holds the project (R0-02). The part of work is text typed by a person and is written without names and addresses (R0-02); a name or any other personal data typed there against this is not caught, which is an engineering reading of OR-96. The tax mode and its marks are the owner's alone to set (R0-23).
 
 ### Identity
 
@@ -86,7 +86,7 @@ The line identity is written once. The sources ask for no author and no date of 
 
 Belongs to one estimate (M01). Holds up to two applied prices (M04), one behind the client price and one behind the cost (OR-75). Explained by any number of explanations (M05). Addressed by proposals (M06). May stand in the base of an organisation fee line (M03). Copied into every version fixed while it exists (M07).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A line is addressed by its identity inside its estimate. Names of lines and materials are calculation data the agent reads; they hold no personal data (R0-02). The internal side is not presented to the client (OR-09). The borne-by-owner mark is the owner's alone to set (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A line is addressed by its identity inside its estimate. The model has no field for personal data (R0-02). Names of lines and materials are calculation data the agent reads as they are; a name of a person or any other personal data typed into the text of a line is not caught, which is an engineering reading of OR-96. The internal side is not presented to the client (OR-09). The borne-by-owner mark is the owner's alone to set (R0-23).
 
 ### Identity
 
@@ -241,7 +241,7 @@ The explanation identity is written once. The sources ask for no author and no d
 
 Belongs to one estimate (M01). Explains one or several lines (M02) and fee lines (M03) of it. Copied into versions (M07), from which clearing also removes its free text (OR-31). The reason of a borne-by-owner mark (M02) is such an explanation of that line; this is an engineering reading, so that a reason is written in one place and clearing reaches it (OR-31). Names one reason category (M16).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is a place where a person may type a name or an address; it is written without them and the window says so at input (R0-02). The agent reads and edits it (R0-37), and reads it through Kernel as it is; a name typed in by mistake is not caught (OR-96). At the owner's wish it is cleared in the working estimate and in the fixed versions (OR-14, OR-31); a name removed this way may still remain in Kernel (OR-96).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Free text is a place where a person may type personal data; it is written without names and addresses and the window says so at input (R0-02). PresuPro itself adds no personal data to it (OR-96). The agent reads and edits it (R0-37), and reads it through Kernel as it is; a name or any other personal data typed in against the notice is not caught (OR-96). At the owner's wish the free text is cleared in the working estimate and in the fixed versions (OR-14, OR-31); personal data removed this way may still remain in Kernel (OR-96).
 
 ### Identity
 
@@ -293,7 +293,7 @@ Written once, when the proposal is made: the proposed changes, the origin and th
 
 Belongs to one estimate (M01). Addresses lines (M02) and fee lines (M03) of it.
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A proposal from a reconciliation crosses the boundary from Cabinet and is trusted for the proposed change only; it brings no purchases into PresuPro (R0-26). No personal data.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A proposal from a reconciliation crosses the boundary from Cabinet and is trusted for the proposed change only; it brings no purchases into PresuPro (R0-26). The model has no field for personal data (R0-02); the text of a proposed line is read as the text of a line is (M02).
 
 ### Identity
 
@@ -353,7 +353,7 @@ Written once, at fixing: everything except the note and the free text of its exp
 
 Belongs to one estimate (M01). May be published by the owner as one offer (M08), also when the agent fixed it (OR-60). Receives client's decisions (M09, M10). Has documents (M11).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). It holds no personal data (R0-02). Its note is free text: it is written without names and addresses and the window says so at input (R0-02), and it is cleared at the owner's wish (OR-70). A name typed by mistake into the note or into the explanations it copies is not caught, and may remain in Kernel after the text is cleared (OR-96). The agent reads it and may fix one for comparison (R0-23).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). Its snapshot crosses the boundary to «Documents» together with the project number (R0-03); what the snapshot carries there is decided with the operation (open question 04 of the frame, State 5). The model has no field for personal data (R0-02), and PresuPro adds none to the text it copies (OR-96). Its note is free text: it is written without names and addresses and the window says so at input (R0-02), and it is cleared at the owner's wish (OR-70). A name or any other personal data typed against the notice into the note or into the explanations it copies is not caught, and may remain in Kernel after the text is cleared (OR-96). The text of the lines it copies is read as in M02. The agent reads it and may fix one for comparison (R0-23).
 
 ### Identity
 
@@ -558,7 +558,7 @@ Written once, at the command: the action identity, the version and the kind. Wri
 
 Belongs to one version (M07). A version has one Holded document (OR-86) and, once that one is withdrawn, may have one replacement beside the old record (OR-98). A record of the kind "publication of an offer" stands behind an offer (M08).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It crosses the boundary to «Documents». The link leads to a document with personal data that «Documents» keeps; the link, the amount and the checksum may pass through Kernel, but PresuPro passes no values of personal data there (R0-03, OR-96). The agent reads the record and cannot create one (R0-23) or mark one as withdrawn (OR-98).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It crosses the boundary to «Documents». The link leads to a document with personal data that «Documents» keeps; the link, the amount and the checksum may pass through Kernel, and the record has no field for personal data (R0-03, R0-05). The agent reads the record and cannot create one (R0-23) or mark one as withdrawn (OR-98).
 
 ### Identity
 
@@ -767,7 +767,7 @@ The item identity is written once. The date of change is written at every change
 
 Belongs to the owner's price list, which is one price catalogue (M12). Its values are copied into an applied price (M04) when it is chosen for a line.
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It is working data that does not leave the workstation (OR-36), apart from the public edition below and the encrypted backup copy (OR-71). The agent adds and changes items; only the owner archives one and brings it back. What goes into the public edition of the price list the owner hands to the public estimator (R0-28) is decided by OR-72. No personal data.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It is working data that does not leave the workstation (OR-36), apart from the public edition below and the encrypted backup copy (OR-71). The agent adds and changes items; only the owner archives one and brings it back. What goes into the public edition of the price list the owner hands to the public estimator (R0-28) is decided by OR-72. The model has no field for personal data (R0-02); a name of a person or any other personal data typed into the name or the code of an item is not caught, which is an engineering reading of OR-96.
 
 ### Identity
 
@@ -815,7 +815,7 @@ The category identity is written once. The sources ask for no author and no date
 
 Named by change explanations (M05), and through them by the copies of explanations in versions (M07).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07). The name is the owner's free words and holds no name or address of a client (R0-02). Only the owner changes the list (OR-49); the agent reads it.
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07). The name is the owner's free words and is written without a name or address of a client (R0-02); a name of a person or any other personal data typed there against this is not caught, which is an engineering reading of OR-96. Only the owner changes the list (OR-49); the agent reads it.
 
 ### Identity
 
