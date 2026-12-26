@@ -1590,8 +1590,9 @@ A row of the owner form table: one field of the owner's pages — what the
 owner types or picks in a form, or what the page writes into it of what it
 shows — as the owner interface names it on the page and reads it back
 (owner, 2026-11-25): its name, whether it belongs to the owner's request
-itself or to the values the request carries, and how its text is read: as
-text, as a whole number, as yes or no, or as one of a closed list. One row
+itself or to the values the request carries, and how its text, when not
+empty, is read: as text, as a whole number, as yes or no, or as one of a
+closed list; an empty text is a field not given (OR-09). One row
 per field: no two rows share a name, so a name selects one row. Which
 fields an action's form holds, and whether the owner or the page gives
 each, is M35's (owner, 2026-11-29).
@@ -1958,8 +1959,9 @@ These are closed sets the specification declares; in State 6 they become
 - Owner form carrier: `request`, `values` — what an owner form field fills,
   the owner request itself or the values it carries (M29).
 - Owner form value kind: `text`, `integer`, `boolean`, `member` — how an
-  owner form field's text is read: as itself, as an integer's decimal
-  digits, as `true` or `false`, or as an enumeration member's value (M29).
+  owner form field's text, when not empty, is read: as itself, as an integer's
+  decimal digits, as `true` or `false`, or as an enumeration member's value;
+  an empty text of any kind is a field not given (M29, OR-09).
 - Owner control kind: `link`, `form` — how an owner page offers an owner
   action: a link the owner follows, or a form the owner fills in and sends,
   each by the method and path of the action's route (M27; owner,

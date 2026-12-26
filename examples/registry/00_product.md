@@ -164,7 +164,7 @@ or the platform's general permission system (vNext §17).
 | request access to a project | Cabinet Kernel for one agent session | a pending request of that session, in free text, the owner sees in the owner interface, replacing the session's earlier pending one; the session's access does not change, and the answer says nothing about which projects exist (R0-46, R0-47) | a session that is not registered refused like a call outside the set (R0-53) |
 | answer an access request | owner | either answer clears the pending request; granting adds the project the owner picks from the catalogue to the session's set (and, if asked, makes it active); declining leaves the set unchanged and keeps no reason; the session reads the outcome in its access (R0-46, R0-47, R0-64) | a request no longer pending refused |
 | change the active project or revoke a project | owner | the session's active project changes, or is cleared, which revokes nothing (R0-70); or the project leaves the session's set, and every later operation on it in that session — a running flow's next step included — is refused (R0-46) | unknown session refused, as for granting; a project not in the set answers that it is not granted; an archived project cannot be made active (R0-70) |
-| import projects with their identity | owner, confirming, from the VPS instance: the projects the owner picks (R0-79), each with a new display name and alias when the owner gives them (R0-85) | those projects under the identities they carry, with their customers, objects, rooms and pointers (ids kept), links intact (R0-34, R0-44, R0-50); a v1 `customer_ref` that is not a Registry-minted id becomes a new Customer with a minted `customer_ref`, the old value moving to its tax id when it is one, and its projects are linked to that Customer (R0-80) | any conflict with an id production holds refuses the whole import, nothing applied, and the owner may retry after correcting it; after the first successful import the operation is closed and refused (R0-79) |
+| import projects with their identity | owner, confirming, from the VPS instance: the projects the owner picks (R0-79; the upload page offers all projects of the file or one, OR-09), each with a new display name and alias when the owner gives them (R0-85) | those projects under the identities they carry, with their customers, objects, rooms and pointers (ids kept), links intact (R0-34, R0-44, R0-50); a v1 `customer_ref` that is not a Registry-minted id becomes a new Customer with a minted `customer_ref`, the old value moving to its tax id when it is one, and its projects are linked to that Customer (R0-80) | any conflict with an id production holds refuses the whole import, nothing applied, and the owner may retry after correcting it; after the first successful import the operation is closed and refused (R0-79) |
 | register an agent session | Cabinet Kernel | the session Registry knows, with no granted project; the owner sees it in the owner interface (R0-47) | — |
 | end or resume a customer relationship | owner | the Customer marked as ended on the date the owner gives — today when none is given (R0-84) — or the mark cleared; archiving its projects does not end it (R0-49, R0-57, R0-60) | unknown or erased customer refused; an end date later than today refused (R0-84) |
 | erase an archived project | owner, confirming | the project anonymised — its id, status and artifact pointers stay, its name, object and customer link go, `validate` answers `archived` — or deleted whole, `validate` answering `not_found`; the owner chooses (R0-60); either way it leaves every agent session's set and is active in none (R0-61) | unknown or active project refused; anonymising an anonymised project returns it unchanged, and deleting it whole is refused (R0-71) |
@@ -1054,9 +1054,9 @@ Narrowed by R0-99: adding a room, publishing and withdrawing a pointer are
 
 ### R0-79 — The migration: two projects from the VPS (owner, 2026-10-27; replaces the sources of R0-54 and R0-59; narrows R0-50)
 
-The only source is the Registry on the VPS, imported once. At the import the
-owner picks any subset of its projects; the import accepts whatever the owner
-picks then, and the choice recorded here binds nothing. The owner's choice of
+The only source is the Registry on the VPS, imported once. The
+import operation accepts any subset of its projects the owner picks; the page
+that uploads the file offers all of its projects or one (OR-09). The choice recorded here binds nothing. The owner's choice of
 2026-10-27 is "Comunidad de Propietarios C/ del Progreso 140"
 (`37241411-f235-4a32-bb31-9629d1079dd2`) and the project of Uliana Kolpacheva
 (`c276a851-9b8a-44c7-bbf7-20e363b0ad5f`), under the ids Client Portal already
@@ -1069,6 +1069,8 @@ those services, not by Registry (R0-34).
 Narrowed by R0-89: the import is closed on the store that holds its closure;
 a store restored after a loss, from a backup made before the import, does
 not hold it.
+Narrowed by OR-09: the import is done, and picking several projects of its
+file, but not all, is no longer needed; no page is added for it.
 
 ### R0-80 — Registry is the one home of customer personal data (owner, 2026-10-27; replaces R0-06's fiscal-data clause; narrows R0-37, R0-43)
 
@@ -1594,18 +1596,19 @@ release's first start, by rules of State 2 (A17).
 
 ### OR-03 — The fiscal address comes in a release of its own before the second (owner, 2026-12-26; narrows R0-100)
 
-The nearest release of Registry, the fiscal-address release, holds three
+The nearest release of Registry, the fiscal-address release, holds four
 things and nothing else: the OR-01 fields; corrected together with them, the
 two values OR-07 moves out of note text, which change nothing the program
-does; and the correction of the form that declines an access request (OR-08).
+does; the correction of the form that declines an access request (OR-08); and
+the corrections of the pages and texts of this specification that OR-09 names.
 It is a separate release between the first and the second. The second release of R0-100 follows it, and
 what the second release holds does not change.
 
 Inference: the refused-attempt counters, the retention review page and the
 manifest descriptions of the room name and the alias are absent from the
 fiscal-address release too, because they are neither OR-01 fields, nor the two
-values of OR-07, nor the correction of OR-08, and R0-100 places those three in
-the second release.
+values of OR-07, nor the corrections of OR-08 and OR-09, and R0-100 places
+those three in the second release.
 
 ### OR-04 — The object's address is not copied into the fiscal address (owner, 2026-12-26; states what the release of OR-03 leaves out)
 
@@ -1659,13 +1662,49 @@ form sends `access_answer.make_active` with the value `false`, a field
 given. The form that grants a project, the models, the tables, the operations
 and the notes do not change.
 
-The appendix also names three other places where the pages depart from what is
-required. They are not part of the fiscal-address release and stay open:
+Three other places where the pages depart from what is required were found
+with this one. OR-09 answers each:
 
 - the import page does not show the rooms, the pointers and the links of
-  customers to projects (State 2 A16 rule 1);
-- several projects of the import file, but not all, cannot be picked (R0-79);
-- no page leads to the archived projects (R0-03).
+  customers to projects (State 2 A16 rule 1): corrected in the fiscal-address
+  release;
+- several projects of the import file, but not all, cannot be picked (R0-79):
+  the page stays as it is, since the import is done and the choice is no
+  longer needed;
+- no page leads to the archived projects (R0-03): corrected in the
+  fiscal-address release.
+
+### OR-09 — The departures found are corrected in the fiscal-address release (owner, 2026-12-26; extends OR-03 and OR-08, narrows R0-79)
+
+The departures of the specification found while preparing the release with the
+OR-01 fields are corrected in that same release, the fiscal-address release
+(OR-03), so that the generator does not stumble on them. The import of projects
+from the VPS (R0-79) is done; picking several projects of its file is no longer
+needed.
+
+The agent's appendix, not the owner's words, names the corrections. The
+requirements are unchanged; what does not meet them is corrected. The
+operations, the models, the tables and the notes do not change.
+
+The pages:
+
+- the project list page leads to the list with the archived projects included,
+  and back to the list without them (R0-03);
+- the import mapping page shows for each project its rooms and pointers, and
+  for each customer the projects it will link (State 2 A16 rule 1); the answer
+  the page is made from already holds these data;
+- the import upload page stays as it is: all projects of the file or one.
+  R0-79's requirement that any subset may be picked was met by the completed
+  import and asks for no new page.
+
+The texts of States 3, 5 and 6 are corrected where they depart from the rest of
+the specification: which module calls which and why, the constants a module
+knows, the sign-out mark of OR-07, and the explanation of what the data
+provider holds and of what this release contains. Two of these corrections
+state what the owner meets on the pages: an empty text of a form field is read
+as a field not given, and times are shown in the time zone `Europe/Madrid`, to
+the minute, as they are now. The exact wording of each correction belongs to
+the state that holds the text.
 
 ## Explicit exclusions
 
@@ -1715,10 +1754,12 @@ release that holds them between the first and the second; OR-04 (2026-12-26)
 leaves copying the object's address into the fiscal address out of it;
 OR-06 (2026-12-26), replacing OR-02, has that release open the previous store
 as it is; OR-07 (2026-12-26) has it also move two values from note text
-into a table and a model; and OR-08 (2026-12-26) has it also correct the form
-that declines an access request. The three departures of the pages that OR-08
-leaves open are uncorrected errors against settled requirements, not questions
-about what the product is.
+into a table and a model; OR-08 (2026-12-26) has it also correct the form
+that declines an access request; and OR-09 (2026-12-26) has it also correct the
+other departures found in the pages and texts. The three departures of the
+pages listed under OR-08 are answered by OR-09: two are corrected in that
+release, and the third, picking several projects of the import file, needs no
+correction because the import is done.
 
 ## Carried to later states
 
