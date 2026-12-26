@@ -344,7 +344,7 @@ The companion has no State 5 operation: only `store` calls it, and its whole
 surface is State 6's (State 5 round-34 T1, T8).
 
 - **Surface.** `create_store_schema(connection: object) -> None` and the
-  class `SqliteStoreRepository(connection: object)` with exactly the 37
+  class `SqliteStoreRepository(connection: object)` with exactly the 35
   methods of `70_persistence_closure.json`, each typed in `60_contracts.json`
   under `StoreRepository.*`: insert, load by key, find by request id, update,
   list in A06's order, delete — per table, with the selector and order fixed
