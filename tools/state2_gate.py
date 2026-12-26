@@ -31,7 +31,7 @@ def status(case: Path) -> dict:
         summary = lint.summary
         operation, routes = decision_route.status(case)
         if operation != "ready":
-            code = "STATE2-ROUTE" if operation == "decision.route" else "STATE2-REVIEW"
+            code = "STATE2-" + operation.split(".")[1].upper()
             report.update(ready=False, findings=[{"code": code, "severity": "block"}])
             return report
         if needs_owner(lint) and any(k.startswith("OQ-") and r["destination"] == "current"

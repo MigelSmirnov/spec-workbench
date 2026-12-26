@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import design_index
+import decision_review
 from questions_workbench import ownership
 from questions_workbench.provider import ClaudeCliProvider
 
@@ -62,7 +63,7 @@ def destination(row):
     return "check_previous" if owner < 2 else "defer" if owner > 2 else "current"
 
 
-def status(case):
+def classified(case):
     _, keys, _, digest = prepare(case)
     if not keys:
         return "ready", {}
@@ -77,6 +78,28 @@ def status(case):
     if any(v["destination"] in ("check_previous", "clarify") for v in routed.values()):
         return "decision.review", routed
     return "ready", routed
+
+
+def review_packet(case):
+    operation, routes = classified(case)
+    if operation != "decision.review":
+        raise ValueError("no disputed decisions with valid classification")
+    prompt, _, batch, _ = prepare(case)
+    return decision_review.packet(case, prompt, batch, routes)
+
+
+def status(case):
+    operation, routes = classified(case)
+    if operation == "decision.review":
+        return decision_review.apply(case, review_packet(case), routes)
+    return operation, routes
+
+
+def review(case, provider):
+    if status(case)[0] != "decision.review":
+        raise ValueError("no pending review")
+    decision_review.run(case, provider, lambda: review_packet(case))
+    return status(case)
 
 
 def run(case, provider):
@@ -104,9 +127,13 @@ if __name__ == "__main__":
     parser.add_argument("--status", action="store_true")
     parser.add_argument("--owner", action="store_true")
     parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--review", action="store_true")
     args = parser.parse_args()
     try:
-        if args.owner:
+        if args.review:
+            result = review_packet(args.case)[1]["questions"] if args.preview else review(
+                args.case, ClaudeCliProvider("haiku"))
+        elif args.owner:
             operation, routes = status(args.case)
             if operation != "ready":
                 raise ValueError(operation)

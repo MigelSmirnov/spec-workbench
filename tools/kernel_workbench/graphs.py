@@ -108,6 +108,8 @@ def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
                     action = "decision.route"
                 if name == "state2_delegation" and "STATE2-REVIEW" in codes:
                     action = "decision.review"
+                if name == "state2_delegation" and "STATE2-HOLD" in codes:
+                    action = "decision.hold"
                 if name == "state2_delegation" and "STATE2-OWNER" in codes:
                     action = "owner.answer"
                 if name == "state2_delegation" and "STATE2-VERIFY" in codes:

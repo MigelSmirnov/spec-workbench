@@ -777,9 +777,10 @@ def _promoted_states_step(sequence: dict[str, Any], project: Path, project_text:
             step = _result(sequence=sequence, project=project, project_text=project_text,
                            phase="state2_rules_decisions", blocked=True, question_round=None,
                            reason="Classify pending decisions before handoff." if operation == "decision.route" else
-                           "Verify earlier facts or clarify uncertain ownership. No reopening is authorized.",
+                           "Run an independent evidence review." if operation == "decision.review" else
+                           "Resolve the disputed evidence. No reopening is authorized.",
                            summary={"state": 2}, action=_named_action(operation, "tools/decision_route.py",
-                           [project_text] + (["--status"] if operation == "decision.review" else [])))
+                           [project_text] + {"decision.review": ["--review"], "decision.hold": ["--status"]}.get(operation, [])))
             step["decision_routes"] = routes
             return step
     if state2_delegation.required(project) and state2_gate.needs_owner(state2):
