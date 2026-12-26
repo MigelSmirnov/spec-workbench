@@ -21,7 +21,10 @@ python tools/repair_scenario.py run "$CASE" --session "$DIR" --through 6 --conse
 
 Take one state at a time: give it the decision, read, accept, commit, ask its
 round, commit; then the next. A decision enters State N only once every state
-before it is closed. The worker gets the documents of the state, its trace or
+before it is closed. One exception: when all a round leaves open are standard
+violations in the text of a later state, no disposition closes them and the
+state cannot close first. The decision then goes into the states up to the one
+that owns the text, and the open round is asked again after the repair. The worker gets the documents of the state, its trace or
 plan files, and the two states below; a text further down that it needs is
 named in its report. A worker that finds nothing to change stops at `unchanged`.
 

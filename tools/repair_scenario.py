@@ -94,6 +94,25 @@ class Session:
         self.save()
 
 
+def owed_later(case: Path, state: int) -> int:
+    """The latest state whose text the open round of ``state`` waits for; 0 when it waits for anything of its own.
+
+    A standard violation takes no disposition: it closes once the offending text is repaired in the state that
+    owns it. When that state comes later, waiting for this one to close first would never end.
+    """
+    from questions_workbench import service
+
+    status = service.status(case, state)
+    if not status.get("round") or status.get("changed_units") or status.get("awaiting_disposition"):
+        return 0
+    summary = json.loads((case / "questions" / f"state{state}" / status["round"] / "summary.json").read_text(encoding="utf-8"))
+    blocking = [t["judgement"] for t in summary.get("topics", []) if (t.get("judgement") or {}).get("blocking")]
+    owners = [str(item.get("decision_owner") or "") for item in blocking if item.get("kind") == "standard_violation"]
+    if not owners or len(owners) != len(blocking) or any(not o.isdigit() or int(o) <= state for o in owners):
+        return 0
+    return max(map(int, owners))
+
+
 def _dirty(case: Path) -> bool:
     proc = subprocess.run(["git", "-C", str(case), "status", "--porcelain", "--", "."], capture_output=True, text=True)
     if proc.returncode:
@@ -190,7 +209,7 @@ def run(case: Path, session: Session, *, decisions: list[str], consents: list[st
             raise ScenarioError("a delegated State 2 takes the decisions from its own inputs")
         if at > through:
             raise ScenarioError(f"State {at} is led with --through 6")
-        if at > 2 and here["step"] and state < at:
+        if at > 2 and here["step"] and state < at and not (here["step"].endswith("_round") and at <= owed_later(case, state)):
             raise ScenarioError(f"State {state} is open at {here['step']}; close it before State {at} takes the decision in")
         begun: dict[str, Any] = {**here, "step": here["step"] or "state0_frame", "state": at}
         return _revise(case, session, begun, decisions, worker, topics=revise)
