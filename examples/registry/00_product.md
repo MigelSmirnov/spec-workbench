@@ -1610,6 +1610,12 @@ manifest descriptions of the room name and the alias are absent from the
 fiscal-address release too, because it holds only the two things above and
 R0-100 places those three in the second release.
 
+### OR-04 — The object's address is not copied into the fiscal address (owner, 2026-12-26; states what the release of OR-03 leaves out)
+
+Copying an object's address into a customer's fiscal address is not part of
+the fiscal-address release (OR-03). In that release the owner fills in and
+corrects the fiscal address in the customer's card, as OR-01 says.
+
 ## Explicit exclusions
 
 - The operator script `onboard_object`: retired (R0-63); its role is taken by
@@ -1654,8 +1660,9 @@ pre-contract data closure. R0-91 to R0-99 (2026-11-23) answer Q1 to Q9 of the
 data-protection requirements matrix; R0-100 answers State 0 round-55 T10
 and T17. OR-01 (2026-12-26) adds the fiscal address, postal code, city,
 province and country to the customer's record; OR-02 (2026-12-26) carries the
-working store over to the release that holds them, and OR-03 (2026-12-26)
-places that release between the first and the second.
+working store over to the release that holds them, OR-03 (2026-12-26)
+places that release between the first and the second, and OR-04 (2026-12-26)
+leaves copying the object's address into the fiscal address out of it.
 
 ## Carried to later states
 
