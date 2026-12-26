@@ -164,7 +164,7 @@ or the platform's general permission system (vNext §17).
 | request access to a project | Cabinet Kernel for one agent session | a pending request of that session, in free text, the owner sees in the owner interface, replacing the session's earlier pending one; the session's access does not change, and the answer says nothing about which projects exist (R0-46, R0-47) | a session that is not registered refused like a call outside the set (R0-53) |
 | answer an access request | owner | either answer clears the pending request; granting adds the project the owner picks from the catalogue to the session's set (and, if asked, makes it active); declining leaves the set unchanged and keeps no reason; the session reads the outcome in its access (R0-46, R0-47, R0-64) | a request no longer pending refused |
 | change the active project or revoke a project | owner | the session's active project changes, or is cleared, which revokes nothing (R0-70); or the project leaves the session's set, and every later operation on it in that session — a running flow's next step included — is refused (R0-46) | unknown session refused, as for granting; a project not in the set answers that it is not granted; an archived project cannot be made active (R0-70) |
-| import projects with their identity | owner, confirming, from the VPS instance: the projects the owner picks (R0-79; the upload page offers all projects of the file or one, OR-09), each with a new display name and alias when the owner gives them (R0-85) | those projects under the identities they carry, with their customers, objects, rooms and pointers (ids kept), links intact (R0-34, R0-44, R0-50); a v1 `customer_ref` that is not a Registry-minted id becomes a new Customer with a minted `customer_ref`, the old value moving to its tax id when it is one, and its projects are linked to that Customer (R0-80) | any conflict with an id production holds refuses the whole import, nothing applied, and the owner may retry after correcting it; after the first successful import the operation is closed and refused (R0-79) |
+| import projects with their identity | owner, confirming, from the VPS instance: all projects of the uploaded file or one of them, as the owner picks (R0-79, OR-09), each with a new display name and alias when the owner gives them (R0-85) | those projects under the identities they carry, with their customers, objects, rooms and pointers (ids kept), links intact (R0-34, R0-44, R0-50); a v1 `customer_ref` that is not a Registry-minted id becomes a new Customer with a minted `customer_ref`, the old value moving to its tax id when it is one, and its projects are linked to that Customer (R0-80) | any conflict with an id production holds refuses the whole import, nothing applied, and the owner may retry after correcting it; after the first successful import the operation is closed and refused on the store that holds its closure (R0-79, R0-89) |
 | register an agent session | Cabinet Kernel | the session Registry knows, with no granted project; the owner sees it in the owner interface (R0-47) | — |
 | end or resume a customer relationship | owner | the Customer marked as ended on the date the owner gives — today when none is given (R0-84) — or the mark cleared; archiving its projects does not end it (R0-49, R0-57, R0-60) | unknown or erased customer refused; an end date later than today refused (R0-84) |
 | erase an archived project | owner, confirming | the project anonymised — its id, status and artifact pointers stay, its name, object and customer link go, `validate` answers `archived` — or deleted whole, `validate` answering `not_found`; the owner chooses (R0-60); either way it leaves every agent session's set and is active in none (R0-61) | unknown or active project refused; anonymising an anonymised project returns it unchanged, and deleting it whole is refused (R0-71) |
@@ -1054,9 +1054,10 @@ Narrowed by R0-99: adding a room, publishing and withdrawing a pointer are
 
 ### R0-79 — The migration: two projects from the VPS (owner, 2026-10-27; replaces the sources of R0-54 and R0-59; narrows R0-50)
 
-The only source is the Registry on the VPS, imported once. The
-import operation accepts any subset of its projects the owner picks; the page
-that uploads the file offers all of its projects or one (OR-09). The choice recorded here binds nothing. The owner's choice of
+The only source is the Registry on the VPS, imported once. On the
+page that uploads the file the owner takes all of its projects or one of them;
+no other choice is promised (OR-09). The import operation accepts the projects
+its request names. The choice recorded here binds nothing. The owner's choice of
 2026-10-27 is "Comunidad de Propietarios C/ del Progreso 140"
 (`37241411-f235-4a32-bb31-9629d1079dd2`) and the project of Uliana Kolpacheva
 (`c276a851-9b8a-44c7-bbf7-20e363b0ad5f`), under the ids Client Portal already
@@ -1069,8 +1070,9 @@ those services, not by Registry (R0-34).
 Narrowed by R0-89: the import is closed on the store that holds its closure;
 a store restored after a loss, from a backup made before the import, does
 not hold it.
-Narrowed by OR-09: the import is done, and picking several projects of its
-file, but not all, is no longer needed; no page is added for it.
+Narrowed by OR-09: the owner takes all projects of the file or one of them, and
+picking several but not all is not promised, also on a store restored from a
+backup made before the import, where the import is open again (R0-89).
 
 ### R0-80 — Registry is the one home of customer personal data (owner, 2026-10-27; replaces R0-06's fiscal-data clause; narrows R0-37, R0-43)
 
@@ -1210,7 +1212,8 @@ starts on it as on any store. That store begins its own history from the
 backup: every change after it is lost, the audit entries with it, and
 Registry's guarantees — the log's numbering, the closed import — hold within
 each store's history; a store without the migration closure accepts the
-import (R0-79). What the owner does around a restore is the owner's and is not
+import (R0-79), with the same choice on the page: all projects of the file or
+one (OR-09). What the owner does around a restore is the owner's and is not
 part of this specification, which describes what Registry does.
 
 ### R0-90 — The alias's length is checked; its content stays the writer's (owner, 2026-11-11, during the pre-contract data closure; narrows R0-82)
@@ -1669,8 +1672,9 @@ with this one. OR-09 answers each:
   customers to projects (State 2 A16 rule 1): corrected in the fiscal-address
   release;
 - several projects of the import file, but not all, cannot be picked (R0-79):
-  the page stays as it is, since the import is done and the choice is no
-  longer needed;
+  the page stays as it is, and R0-79 is narrowed to the choice it offers, all
+  projects of the file or one, since the import is done and the wider choice is
+  no longer needed;
 - no page leads to the archived projects (R0-03): corrected in the
   fiscal-address release.
 
@@ -1683,7 +1687,8 @@ from the VPS (R0-79) is done; picking several projects of its file is no longer
 needed.
 
 The agent's appendix, not the owner's words, names the corrections. The
-requirements are unchanged; what does not meet them is corrected. The
+requirements are unchanged but for R0-79, narrowed as the import upload page
+below says; what does not meet them is corrected. The
 operations, the models, the tables and the notes do not change.
 
 The pages:
@@ -1694,8 +1699,11 @@ The pages:
   for each customer the projects it will link (State 2 A16 rule 1); the answer
   the page is made from already holds these data;
 - the import upload page stays as it is: all projects of the file or one.
-  R0-79's requirement that any subset may be picked was met by the completed
-  import and asks for no new page.
+  R0-79 is narrowed to this: on the page the owner takes all projects of the
+  file or one of them, and no other choice is promised. The same holds after
+  the store is restored from a backup made before the import, when the import
+  is open again (R0-89). The import operation does not change: it accepts the
+  projects its request names.
 
 The texts of States 3, 5 and 6 are corrected where they depart from the rest of
 the specification: which module calls which and why, the constants a module
@@ -1758,8 +1766,10 @@ into a table and a model; OR-08 (2026-12-26) has it also correct the form
 that declines an access request; and OR-09 (2026-12-26) has it also correct the
 other departures found in the pages and texts. The three departures of the
 pages listed under OR-08 are answered by OR-09: two are corrected in that
-release, and the third, picking several projects of the import file, needs no
-correction because the import is done.
+release, and the third, picking several projects of the import file but not
+all, needs no correction because OR-09 narrows R0-79 to what the page offers:
+all projects of the file or one, also when a restored store accepts the import
+again (R0-89).
 
 ## Carried to later states
 
