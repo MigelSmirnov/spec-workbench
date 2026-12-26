@@ -34,7 +34,7 @@ which no module owns. The table is the one mapping; `30_trace.json` records the 
 | A14 | `audit_log` | `operations` |
 | A15 | `audit_log` | `store`, `backups` |
 | A16 | `migration_import` | `owner_sessions`, `owner_interface`, `projects`, `customers`, `artifact_pointers`, `owner_pages` |
-| A17 | `configuration` | `runtime_settings`, `data_provider`, `store`, `backups`, `service_access`, `owner_sessions`, `instance_lifecycle` |
+| A17 | `configuration` | `runtime_settings`, `data_provider`, `store`, `backups`, `service_access`, `owner_sessions`, `instance_lifecycle`, `model_fields` |
 | A18 | `backups` | `data_provider`, `store`, `clock`, `instance_lifecycle`, `owner_pages` |
 | A19 | `owner_pages` | `data_provider`, `store`, `migration_import`, `model_fields`, `owner_interface` |
 | A22 | `artifact_pointers` | `data_provider`, `migration_import` |
@@ -181,7 +181,8 @@ later line, and modules on one line do not know each other.
 - **What the release declares.** Every value the generated code reads that
   is neither a setting of the environment (`runtime_settings`) nor a member
   of an enumeration or a field's type in `models` — statuses, kinds,
-  languages, a whole number —
+  languages, a whole number — nor a format of the owner's pages
+  (`owner_pages`, OR-09)
   is a constant of `data_provider`, its one home (SPEC_STANDARD §6.10, §15.3.1): the artifact vocabulary with each
   type's owner service (A22), the services' rights (A09 rule 2), the store
   version and the store's temporary-name suffix (A17 rule 5), the two backup
@@ -224,7 +225,9 @@ later line, and modules on one line do not know each other.
   generically — `operations` classing an answer at any depth (A09 rule 4),
   `owner_sessions` binding a confirmation to every field of its inputs in
   their declared order (A13 rule 6), `service_api` writing an answer in its
-  wire format, `owner_pages` rendering a page's values (A19 rule 1) — takes a model's
+  wire format, `owner_pages` rendering a page's values (A19 rule 1),
+  `configuration` reading the loaded settings with their names (A17 rule 2;
+  OR-09) — takes a model's
   fields only from `model_fields`, and tells a model from any other value
   by `model_fields`' answer alone (owner, 2026-11-26). Each caller keeps its
   own traversal: what it does with a field's value, how deep it goes, a
@@ -353,7 +356,7 @@ equal_in_constant_time
 The typed constants of the data closure, the one home of each value the
 generated code reads that is neither a setting of the environment
 (`runtime_settings`) nor a member of an enumeration or a field's type
-(`models`) (SPEC_STANDARD
+(`models`) nor a format of the owner's pages (`owner_pages`, OR-09) (SPEC_STANDARD
 §6.10, §15.3.1; reopened 2026-11-11, replacing the former
 release_declarations module): the
 artifact types with their owner services, the first release's one row
@@ -645,14 +648,16 @@ cannot be read (`file_unreadable`), replacing nothing kept (A16 rule 2).
 
 `models`, for `ByteStream`, the body it reads, `UploadHead`, which
 `read_upload_head` answers, and `UploadBody`, the port `MultipartFileBody`
-implements; `data_provider`, for `OWNER_CSRF_FIELD` and
-`UPLOAD_FORM_HEAD_MAX_BYTES`.
+implements; `data_provider`, for `OWNER_CSRF_FIELD`, `TEXT_ENCODING`,
+`UPLOAD_BOUNDARY_PARAMETER`, `UPLOAD_CLOSE_SUFFIX`,
+`UPLOAD_DELIMITER_PREFIX`, `UPLOAD_FILENAME_PARAMETER`,
+`UPLOAD_FORM_HEAD_MAX_BYTES` and `UPLOAD_FORM_MEDIA_TYPE`.
 
 ### Must not own
 
 Any check of the CSRF value (`owner_sessions`), the size limit of the file
 and its reading (`migration_import`, A19 rule 4), the HTTP server and its
-connection (`instance_lifecycle`), the forms and pages (`owner_interface`).
+connection (`instance_lifecycle`), the forms and pages (`owner_pages`).
 
 ### Hides
 
@@ -683,7 +688,9 @@ rules need a walk it owns that reading alone, as a consumer: for A09 rule 4,
 the fields of an answer and of every model nested in it, which `operations`
 classes; for A13 rule 6, the fields of a confirmation's inputs in their
 declared order, which `owner_sessions` binds; for A19 rule 1, the fields of
-each model whose values `owner_interface` renders. It serves in the same way
+each model whose values `owner_pages` renders; for A17 rule 2, the fields of
+the loaded settings with their names, by which `configuration` names the
+setting that failed a check (OR-09). It serves in the same way
 the walks of two State 3 decisions that no State 2 decision states:
 `service_api`'s wire format (owner, 2026-11-17) and the walk that writes
 a form's fields from the values a control carries, by the paths of the
@@ -734,7 +741,12 @@ that is the page's, no script in it; A01 rule 1's request id, made by
 stated version, the revision or access version of what a form acts on,
 and a confirmation step's value (A13 rule 6); A13 rule 5's CSRF value in
 the form of every change and in no other; no personal value or secret in
-a URL (R0-29). Its templates' words are Russian (owner, 2026-11-30).
+a URL (R0-29). Its templates' words are Russian (owner, 2026-11-30). Of A16
+rule 1 it owns what the mapping's page shows of the answer: with each project
+its rooms and pointers, with each Customer the projects it will link (OR-09).
+It owns how a time is shown on a page: in the time zone `Europe/Madrid`, to
+the minute; the zone and the form of a time are values of `formats` in
+`70_html_pages_closure.json`, not constants of `data_provider` (OR-09).
 
 ### Knows
 
@@ -883,7 +895,9 @@ checks after them — the backup probe (`backups`), opening or making the store
 
 ### Knows
 
-`models`, `given_values`, `data_provider`, `runtime_settings`, `model_fields`.
+`models`, `given_values`, `data_provider`, `runtime_settings`; `model_fields`,
+to read the fields of the loaded settings with their names and name the
+setting that failed a check (A17 rule 2; OR-09).
 
 ### Must not own
 
@@ -1127,8 +1141,8 @@ validity at a request's arrival, read when `operations` hands the request to
 the session check — for an upload after its head, at most
 `UPLOAD_FORM_HEAD_MAX_BYTES`, has been read (rule 2; owner, 2026-11-17);
 the CSRF value (rule 5),
-given for a valid session to the interface that renders its forms (owner,
-2026-11-17);
+given for a valid session to `owner_interface`, which hands it to
+`owner_pages` for the forms of changes (owner, 2026-11-17; OR-09);
 the pending confirmation — made when a step is shown, bound to the action, its
 target, the revision or access version the step showed or that it showed none,
 and the digest of its inputs; valid 10 minutes, used up by the first
@@ -1146,7 +1160,7 @@ session's lock.
 ### Must not own
 
 What a confirmed action does, the mapping of an uploaded file (`migration_import`),
-rendering the forms that carry the values (`owner_interface`).
+rendering the forms that carry the values (`owner_pages`).
 
 ### Hides
 
