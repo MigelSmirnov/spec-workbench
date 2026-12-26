@@ -261,7 +261,8 @@ closure is the one proof of success.
    ports different; each secret's length (rule 3);
    their distinctness (rule 4); the store and backup location apart (rule
    5); the backup location writable, by a probe file under the temporary
-   prefix (A18 rule 5); the store opening, or made new (rule 5); last, the
+   prefix (A18 rule 5); the store opening, brought over from the first release
+   where rule 8 says so, or made new (rule 5); last, the
    listener of each surface opened at its configured address (rule 1) — the
    owner interface's first, then the
    service API's unless the start is owner-only, one that cannot be opened
@@ -306,9 +307,12 @@ closure is the one proof of success.
    `PRAGMA integrity_check` answers `ok` and `PRAGMA foreign_key_check` finds
    nothing, the same as a backup's check (A18 rule 4) — and carry
    the store
-   version of the running release, and a store of another version, or one
-   that does not open, fails the start — bringing a store to a new version is
-   a step of the release, not of the start.
+   version of the running release or, when the running release is the
+   fiscal-address release (OR-03), that of the first release (R0-100), which
+   the start then brings over (rule 8). A store of any other version, or one
+   that does not open, fails the start: outside the one case of rule 8,
+   bringing a store to a new version is a step of the release, not of the
+   start.
 6. A presented secret is compared in constant time; no secret enters a record,
    a log line, an audit entry, a diagnostic or an answer (R0-23, R0-37).
 7. A change of the configuration takes effect at the next start (R0-20). A
@@ -317,6 +321,27 @@ closure is the one proof of success.
    reach Registry only from VM Platform or the WireGuard tunnel (R0-28,
    R0-39); wrong tokens are refused each time without a limit, guessing 32
    random bytes being out of reach.
+8. The fiscal-address release (OR-03), starting on a store of the first
+   release that passed the integrity check of rule 5, brings that store to
+   its own version by itself, asking nothing of the owner (OR-02). Every
+   record the store held stays as it was — its facts, revisions, instants
+   and request ids, the agent sessions, the audit entries and their
+   sequence, the migration closure — and the fiscal address, postal code,
+   city, province and country (OR-01) of every Customer it held are absent;
+   none is filled from an object's address (OR-04). The passage is no action
+   M09 lists, so it writes no audit entry (A14).
+   The store passes whole or stays untouched (OR-05). When the passage fails
+   or is interrupted, the store is as it was before that start, Registry
+   does not start and serves nothing, and the diagnostic names the cause and
+   no value the store holds (rule 2, R0-37); the next start tries again.
+   Inference: the passage is made in the store's check, before any listener
+   is opened, because rule 2 opens the listeners last and serves nothing
+   until every check passes. Inference: a start whose listener then cannot
+   be opened leaves the store in the new version, because the passage was
+   complete and OR-05 keeps the store untouched only when the passage itself
+   did not complete; the next start opens it as any store of its version.
+   Inference: a store of the first release restored from a backup passes in
+   the same way, because Registry starts on it as on any store (R0-89).
 
 ### Formal invariants
 
@@ -326,8 +351,15 @@ for secrets s1 != s2 in config: value(s1) != value(s2)   -- A17-2
 for every secret s in config: utf8_bytes(value(s)) >= SECRET_MIN_BYTES   -- A17-3
 a start whose listener cannot be opened => it serves nothing, leaves no
 listener of it open, and the store holds the records it held before that
-start — for a store that start made new, no store, or, when its removal
+start — for a store that start brought over (rule 8), the same records in
+the running release's version; for a store that start made new, no store,
+or, when its removal
 fails, an empty one holding no record but its audit sequence at 0   -- A17-4
+a start brings a store over from the first release => every record it held
+keeps every fact it had, no record is added or removed, and the five OR-01
+values of every Customer it held are absent   -- A17-5
+a passage that fails or is interrupted => the store is as it was before that
+start, and that start serves nothing   -- A17-6
 ```
 
 ### Required tests
@@ -385,12 +417,32 @@ fails, an empty one holding no record but its audit sequence at 0   -- A17-4
 
 10. Each check made before the listeners are opened that fails — a
     configuration item, a backup location that cannot be written, an existing
-    store failing its integrity check or of another version, a new store that
+    store failing its integrity check or of a version the start neither runs
+    with nor brings over, a passage that fails (rule 8), a new store that
     cannot be made — stops the start before any listener is opened, and no
     request is served. When the service API's listener cannot be opened
     after the owner interface's was, the owner interface's is closed and no
     request is served on it.
    Shows A17-1. [witness: verification:registry_a17_failed_check_stops_before_any_listener]
+
+11. The fiscal-address release started on a store of the first release
+    holding projects with their objects, rooms and pointers, Customers — an
+    erased, a restricted and an ended one among them — agent sessions, audit
+    entries and the migration closure serves with every one of those records
+    as it was, revisions and instants included; the five OR-01 values of
+    every Customer are absent, also where its project's object has an
+    address; the log has no new entry; and a second start changes nothing.
+   Shows A17-5. [witness: verification:registry_a17_first_release_store_passes_with_all_records]
+12. A passage made to fail before it completes, and one whose process is
+    stopped before it completes, each leave the store as it was, in the
+    first release's version, and no request is served; the failed one's
+    diagnostic names the cause and no value the store holds. The next start,
+    the cause gone, brings the store over whole.
+   Shows A17-6. [witness: verification:registry_a17_failed_passage_leaves_store_untouched]
+13. A start that brings a store over and whose listener then cannot be
+    opened serves nothing and leaves the same records in the new version;
+    the next start opens that store and serves.
+   Shows A17-4. [witness: verification:registry_a17_listener_failure_after_passage_keeps_records]
 
 ### Consequence
 
@@ -416,6 +468,12 @@ start interrupted before the store's rename is shown only by its outcome,
 a file of the temporary name removed by the next start: the interruption
 itself needs a capability the surfaces do not have, and is carried to
 Factory verification.
+
+Changed on 2026-12-26 under the owner's OR-02 and OR-05: rule 5 failed the
+start on every store of another version; the fiscal-address release now
+brings a store of the first release over at its start, whole or not at all
+(rule 8, A17-5, A17-6, tests 11 to 13). Rules 2 and 5, A17-4 and test 10
+name that passage.
 
 ## Accepted decision A18 — daily encrypted backups, checked when made, kept 30 days
 
@@ -551,8 +609,9 @@ Factory verification.
    as it is kept; the owner may reverse it.
 8. Registry has no restore operation (R0-89). A store the owner puts in
    place of a lost one starts as any store (A17 rule 5) — by the release that
-   made its backup, or by a later one after that release's own store
-   migration — and begins its own history from the backup: numbering
+   made its backup, or by a later one to whose version the store is brought:
+   by the start itself where A17 rule 8 says so, otherwise by that later
+   release's own store migration before the start — and begins its own history from the backup: numbering
    continues from its last number (A15), and a store without the migration
    closure accepts the import (A16).
 9. An owner-only start (A17 rule 1) serves the owner interface alone, with no
@@ -1148,6 +1207,21 @@ nothing; the CSRF protection and the session cookie are as before. Under
 concurrency (A13 among its references) the test submits one request at a
 time and adds no ordering or lock. Each outcome is unchanged and no
 category's references changed. No right, limit, file, path or answer moved, and no outcome changed.
+
+Performed again on 2026-12-26, after OR-01, OR-02 and OR-05 changed A02, A09,
+A17 and A18 (rule 2); A03, which no category names, changed with them.
+Reviewed under authentication_credential_abuse (A09, A17): no credential,
+token or right changed. Under secrets (A17, A18): a failed passage's
+diagnostic names its cause and no value, and no secret enters the store.
+Under authorization (A09): the five fiscal values are `personal_data`, read
+by the owner and through the billing read PresuPro's row already held, and
+no answer Cabinet Kernel can reach carries them. Under
+injection_interpreted_input (A02): the five are stored values like any other,
+filling value places only and shown as text (A19). Under files_artifacts
+(A17, A18): the store passes whole or stays untouched, and a restored store
+of the first release passes by the same rule. Under concurrency (A17, A18):
+the passage is made before any listener is opened, so no request meets a
+store half brought over. No outcome changed.
 
 ### Consequence
 

@@ -30,14 +30,17 @@ here: what each service token and Kernel's agent authority may do and receive
 4. The classes are ordered `open` < `business_confidential` <
    `personal_data` (R0-26). An answer that would carry a class above the
    token's highest is refused whole; Registry never answers part of it.
-   The first release cannot give such an answer: no answer Cabinet Kernel
+   Neither the first release nor the fiscal-address release (OR-03) can
+   give such an answer: no answer Cabinet Kernel
    can reach carries a field the imported `PERSONAL_DATA_FIELDS` constant
-   lists, and every other service's highest class is `personal_data`, the
+   lists — the fiscal address, postal code, city, province and country of a
+   Customer (OR-01) among them from the fiscal-address release on — and
+   every other service's highest class is `personal_data`, the
    highest. The check is made on every answer all the same, and it is shown
    on a test release whose class tables — the imported
    `SERVICE_HIGHEST_CLASSES` constant and the imported
-   `PERSONAL_DATA_FIELDS` constant (SPEC_STANDARD §15.3.1) — differ from the
-   first release's in the one row a test gives (Required tests 5 and 6). Restated on 2026-11-24, under the
+   `PERSONAL_DATA_FIELDS` constant (SPEC_STANDARD §15.3.1) — differ from those
+   of the release it is made from in the one row a test gives (Required tests 5 and 6). Restated on 2026-11-24, under the
    owner's direction of that day (data-protection matrix P3 and D3: the
    measure that keeps `personal_data` from the agent and its AI provider is
    confirmed by a test, `sources/privacy_requirements_20261123.md`).
@@ -81,6 +84,12 @@ highest_class(Cabinet Kernel) = business_confidential   -- A09-3
    for creating a project, recording a customer, archiving a project,
    granting a project to a session or erasing audit entries is refused as
    outside its rights, and nothing changes (rule 5).
+
+9. PresuPro calling 'read a customer's billing data' receives the Customer's
+   fiscal address, postal code, city, province and country as recorded, each
+   one never recorded marked absent, and the read is not refused for it
+   (R0-83, OR-01); Client Portal, Cabinet and Cabinet Kernel calling it are
+   refused (rules 2, 3).
 
 ### Consequence
 

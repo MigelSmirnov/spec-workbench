@@ -189,7 +189,8 @@ to Factory verification.
    outside `apartment`, `house`, `commercial`, `other` (M02); a floor area not
    greater than zero, a number of rooms that is not a whole number of at
    least 1, or a floor that is not a whole number (M02); a customer language outside `es`, `ru`, `en` (M04). An
-   absent object kind, characteristic or customer language is never refused
+   absent object kind, characteristic, customer language, fiscal address,
+   postal code, city, province or country (OR-01) is never refused
    (rule 3); a Customer's kind stays required (rule 1). The bounds are
    values of the release, each the data provider's constant the checking
    code imports (SPEC_STANDARD §15.3.1): the floor area's exclusive lower
@@ -254,6 +255,10 @@ for every stored alias a: a absent or code_points(a) <= ALIAS_MAX_CHARACTERS   -
    are each refused as a missing value, and nothing changes.
    Shows A02-6. [witness: verification:registry_a02_required_value_not_given_refused]
 
+9. A Customer, a person or a company, recorded with its fiscal address,
+   postal code, city, province and country all empty is accepted, each of
+   the five stored as absent (rules 3, 4; OR-01).
+
 ### Consequence
 
 L17's empty strings are closed: a blank required value never reaches the
@@ -278,7 +283,8 @@ whole, its identifier on its last line. No normative rule changed.
 1. 'Correct a project' gives every editable fact of the project: display name,
    alias, customer link and the object — address, kind, characteristics
    (R0-45). 'Correct a customer' gives every editable fact of the Customer:
-   kind, contact data, fiscal data (R0-80).
+   kind, contact data, fiscal data — tax id, legal name (R0-80), fiscal
+   address, postal code, city, province, country (OR-01).
 2. An optional fact the correction does not give is cleared; there is no
    partial correction.
 3. The facts a correction does not edit — identity, status, marks, the
