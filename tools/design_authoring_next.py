@@ -1102,8 +1102,8 @@ def _imports_step(sequence: dict[str, Any], project: Path, project_text: str) ->
     return None
 
 
-def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any]:
-    """Post-State-5 chain: data closure -> contracts -> backend closures -> notes -> assembly."""
+def closures_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
+    """The first open closure between State 5 and the notes; None when all of them hold."""
     data_path = project / design_stage6_data.DEFAULT_FILE
     if not data_path.is_file():
         return _result(
@@ -1218,6 +1218,15 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
             summary=binding["summary"], findings=binding["findings"],
             router_allowed=True, persistence_allowed=True,
         )
+
+    return None
+
+
+def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any]:
+    """Post-State-5 chain: data closure -> contracts -> backend closures -> notes -> assembly."""
+    open_closure = closures_step(sequence, project, project_text)
+    if open_closure is not None:
+        return open_closure
 
     notes = notes_gate.coverage(project)
     if not notes["summary"]["handoff_ready"]:

@@ -117,6 +117,19 @@ class Revision(Case):
             self.assertEqual(self.frame.read_text(), FRAME)
             self.assertFalse((self.case / revision.RECEIPT).exists())
 
+    def test_passages_are_found_in_the_text_the_worker_read(self):
+        ticket = revision.issue(self.case, ["OR-1"])
+        first, second = "A name typed into a comment is kept.", "The history stays."
+        both = {"edits": [{"document": "00_product.md", "old": first, "new": f"{first} {second}"},
+                          {"document": "00_product.md", "old": second, "new": "The history is kept."}],
+                "cards": [], "report": "r"}
+        texts, _ = revision._edited(ticket, both)
+        self.assertIn(f"{first} {second}", texts["00_product.md"])
+        self.assertIn("\nThe history is kept.\n", texts["00_product.md"])
+        both["edits"][1]["old"] = "comment is kept."
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            revision._edited(ticket, both)
+
     def test_a_stale_ticket_a_used_worker_and_an_unknown_decision_are_refused(self):
         ticket = revision.issue(self.case, ["OR-1"])
         self.frame.write_text(FRAME + "\n")
@@ -235,12 +248,12 @@ class Later(Case):
         give = {"decisions": ["OR-1"], "consents": [], "worker": worker, "asker": None}
         self.open_at("state2_round")
         with self.assertRaisesRegex(scenario.ScenarioError, "State 2 is open"):
-            scenario.run(self.case, session, at=3, through=5, **give)
-        with self.assertRaisesRegex(scenario.ScenarioError, "--through 5"):
+            scenario.run(self.case, session, at=3, through=6, **give)
+        with self.assertRaisesRegex(scenario.ScenarioError, "--through 6"):
             scenario.run(self.case, session, at=3, **give)
         self.assertEqual(worker.asked, [])
         self.open_at("state3_round")
-        stop = scenario.run(self.case, session, at=3, through=5, **give)
+        stop = scenario.run(self.case, session, at=3, through=6, **give)
         self.assertEqual((stop["stopped"], stop["report"]), ("unchanged", "it agrees"))
         self.assertIsNone(session.data["pending"])
 
@@ -249,9 +262,20 @@ class Later(Case):
         self.open_at("state4_round")
         with patch.object(scenario.authoring_advance, "_confirmed", return_value={"engine": "kernel"}) as confirmed, \
                 patch("questions_workbench.service.ask_round", return_value={"round": "round-01", "closed": True}) as ask:
-            stop = scenario.run(self.case, session, decisions=[], consents=["round:4"], worker=None, asker=None, through=5)
+            stop = scenario.run(self.case, session, decisions=[], consents=["round:4"], worker=None, asker=None, through=6)
         self.assertEqual(stop["stopped"], "commit")
         self.assertEqual((confirmed.call_args.kwargs["graph"], ask.call_args.args[1]), ("design", 4))
+
+    def test_the_closures_are_a_ticket_and_the_notes_are_none(self):
+        for name in ("60_contracts.json", "60_model_closure.json", "60_data_closure.json", "70_pages_closure.json"):
+            (self.case / name).write_text('{"field": 1}')
+        ticket = revision.issue(self.case, ["OR-1"], state=6)
+        self.assertEqual((set(ticket["documents"]), set(ticket["context"])),
+                         ({"60_contracts.json", "60_model_closure.json", "70_pages_closure.json"}, {"50_public_apis.md"}))
+        revision.submit(self.case, ticket, self.edits("60_model_closure.json", "1", "2"), "w1")
+        self.assertTrue((self.case / "state6_revisions.json").exists())
+        self.assertNotIn(7, revision.LATER)
+        self.assertFalse(set(graphs.NOTES_ORDER) & set(graphs.DESIGN_ORDER))
 
     def test_the_gate_reads_the_form_the_trace_and_the_plan(self):
         patch.stopall()
@@ -261,6 +285,7 @@ class Later(Case):
         self.assertEqual([f["code"] for f in gate.check(self.case, 3)["findings"]], ["STATE-TRACE"])
         (self.case / "40_flow_plan.json").write_text("{")
         self.assertEqual([f["code"] for f in gate.check(self.case, 4)["findings"]], ["STATE-UNREADABLE"])
+        self.assertEqual([f["severity"] for f in gate.check(self.case, 6)["findings"]], ["info"])  # nothing closed yet
         (self.case / "50_public_apis.md").unlink()
         self.assertEqual([(f["code"], f["severity"]) for f in gate.check(self.case, 5)["findings"]],
                          [("STATE-MISSING", "info")])
