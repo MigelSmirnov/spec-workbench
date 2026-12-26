@@ -1,0 +1,132 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "flow:create_and_correct_project steps 1 and 3",
+   "kind": "owner-page admission not assigned",
+   "text": "`capability:owner_interface.serve_owner_request` answers with the page `capability:owner_pages.render_owner_page` renders; `capability:projects.read_project_card` answers the project",
+   "question": "Which module operation admits these owner-page reads through `owner_sessions`, updates the session's last-request time, and lets an already admitted render finish as a whole when the session ends during it?",
+   "options": [
+    "`owner_interface.serve_owner_request` admits the request before delegating every owner-page read",
+    "`operations.perform_owner_operation` admits owner-page reads",
+    "Each page-reading operation calls `owner_sessions.admit_owner_request` directly"
+   ],
+   "default_guess": "Have `owner_interface.serve_owner_request` admit every owner-page request before delegating it.",
+   "witness": {
+    "initial": "The owner has a valid session and requests the create page or a project card just before the session ends.",
+    "events": [
+     "The owner request begins.",
+     "The session ends while the project data or page is being rendered."
+    ],
+    "outcomes": [
+     "The request was admitted at arrival, so the complete page is returned; a later form submission is refused.",
+     "No named admission occurred, so the page request is refused, truncated, or handled as an unauthenticated request when the session ends."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:create_and_correct_project steps 4 and 5",
+   "kind": "owner-change wrapper not named",
+   "text": "`capability:projects.correct_project` takes every editable fact and the stated revision; `capability:projects.add_room` takes the project, a name and a request id",
+   "question": "For the owner forms that correct a project or add a room, which operation admits the owner session and CSRF value before calling these project capabilities, and what caller owns the transaction and audit work?",
+   "options": [
+    "`operations.perform_owner_operation` wraps both owner actions as it explicitly does for create",
+    "`owner_interface.serve_owner_request` performs admission and calls the project operations directly",
+    "The project capabilities perform the owner-session checks themselves"
+   ],
+   "default_guess": "Route both owner actions through `operations.perform_owner_operation`, which admits the request before opening the transaction and calling `module:projects`.",
+   "witness": {
+    "initial": "A correction or add-room page was rendered in a valid owner session, but that session has ended before the form is submitted.",
+    "events": [
+     "The owner submits the form with its old session and CSRF values.",
+     "The route delegates to the action described in step 4 or the owner branch of step 5."
+    ],
+    "outcomes": [
+     "A named owner-operation wrapper refuses the submission at stage (1), and no project or room changes.",
+     "The route calls the named project capability without a specified session check, so a careful implementation may perform the change."
+    ],
+    "observer": "The owner, and readers of the project or room list"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:customer_lifecycle steps 2 through 4",
+   "kind": "owner-change caller not named",
+   "text": "`capability:customers.correct_customer` takes every editable fact and the stated revision; `capability:customers.mark_customer` restricts or lifts, ends or resumes, with the stated revision; `capability:customers.erase_customer_contact` with the stated revision",
+   "question": "Which operation calls each of these owner-only customer changes and performs the owner-session and CSRF admission before the customer capability runs?",
+   "options": [
+    "Every action is wrapped by `operations.perform_owner_operation`, as step 1 explicitly is",
+    "The owner-interface route performs admission and calls the customer capability",
+    "Each customer capability admits the owner request itself"
+   ],
+   "default_guess": "Use `operations.perform_owner_operation` for every owner customer change.",
+   "witness": {
+    "initial": "The owner has a customer form from a session that has since ended.",
+    "events": [
+     "The owner submits a correction, mark, or erasure form.",
+     "The route reaches the capability named in steps 2, 3, or 4."
+    ],
+    "outcomes": [
+     "The submission is refused at stage (1), with no customer change or audit entry.",
+     "Because no caller or admission capability is named for the step, the customer operation is executed despite the ended session."
+    ],
+    "observer": "The owner, and later readers of the Customer"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:customer_lifecycle step 5",
+   "kind": "owner-read admission not assigned",
+   "text": "`capability:customers.read_customer` answers the Customer; `capability:customers.list_customers` answers them in A06 rule 4's order. Both run in `capability:store.read_in_transaction`.",
+   "question": "Which capability admits and serves the owner's read/list requests before these store reads, so a request admitted before session end returns its whole page and a later request is refused?",
+   "options": [
+    "`owner_interface.serve_owner_request` admits and delegates the reads",
+    "`operations.perform_owner_operation` admits the reads",
+    "The customer read/list capabilities perform session admission"
+   ],
+   "default_guess": "Have `owner_interface.serve_owner_request` admit the request and delegate the transactional read and page render.",
+   "witness": {
+    "initial": "The owner requests the customer list while the session is valid.",
+    "events": [
+     "The list request begins.",
+     "The owner session ends during the transactional read or rendering."
+    ],
+    "outcomes": [
+     "The admitted request returns the complete customer-list page.",
+     "With no admission and serving operation named, the implementation may refuse the request when the session ends or return only part of the response."
+    ],
+    "observer": "The owner"
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "flow:import_from_vps steps 2 through 4",
+   "kind": "session and CSRF admission missing",
+   "text": "For each request with picks, names, aliases and Customer values, `capability:owner_sessions.read_uploaded_file` gives the kept file; `capability:owner_sessions.show_confirmation_step` binds a confirmation value; under the import lock and the session's lock, `capability:owner_sessions.take_confirmation` uses the value up",
+   "question": "Which named operation first admits the mapping, confirmation-step and confirmation submissions by checking the owner session and CSRF value, and at what point is the request considered admitted for the rule that it completes after the session ends?",
+   "options": [
+    "`operations.perform_owner_operation` admits each request before the import and session locks are taken",
+    "`owner_interface.serve_owner_request` admits each request before delegating",
+    "`read_uploaded_file`, `show_confirmation_step`, and `take_confirmation` each perform admission themselves"
+   ],
+   "default_guess": "Use one owner-operation wrapper to admit the session and CSRF value at arrival, then take the import lock and session lock and execute the named import step.",
+   "witness": {
+    "initial": "An import file is kept and a confirmation step is available; the owner session is near expiry.",
+    "events": [
+     "The owner submits the mapping, asks for the step, or submits confirmation.",
+     "The session ends while the request waits for or holds the import and session locks."
+    ],
+    "outcomes": [
+     "Admission occurred at arrival, so the request completes under the locks; only a later form submission is refused.",
+     "Admission is performed only after the locks are obtained, so the same request is refused because the session ended while it waited."
+    ],
+    "observer": "The owner; for confirmation, readers of the store also see whether the import was committed"
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"flow:create_and_correct_project steps 1 and 3\",\"kind\":\"owner-page admission not assigned\",\"text\":\"`capability:owner_interface.serve_owner_request` answers with the page `capability:owner_pages.render_owner_page` renders; `capability:projects.read_project_card` answers the project\",\"question\":\"Which module operation admits these owner-page reads through `owner_sessions`, updates the session's last-request time, and lets an already admitted render finish as a whole when the session ends during it?\",\"options\":[\"`owner_interface.serve_owner_request` admits the request before delegating every owner-page read\",\"`operations.perform_owner_operation` admits owner-page reads\",\"Each page-reading operation calls `owner_sessions.admit_owner_request` directly\"],\"default_guess\":\"Have `owner_interface.serve_owner_request` admit every owner-page request before delegating it.\",\"witness\":{\"initial\":\"The owner has a valid session and requests the create page or a project card just before the session ends.\",\"events\":[\"The owner request begins.\",\"The session ends while the project data or page is being rendered.\"],\"outcomes\":[\"The request was admitted at arrival, so the complete page is returned; a later form submission is refused.\",\"No named admission occurred, so the page request is refused, truncated, or handled as an unauthenticated request when the session ends.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"flow:create_and_correct_project steps 4 and 5\",\"kind\":\"owner-change wrapper not named\",\"text\":\"`capability:projects.correct_project` takes every editable fact and the stated revision; `capability:projects.add_room` takes the project, a name and a request id\",\"question\":\"For the owner forms that correct a project or add a room, which operation admits the owner session and CSRF value before calling these project capabilities, and what caller owns the transaction and audit work?\",\"options\":[\"`operations.perform_owner_operation` wraps both owner actions as it explicitly does for create\",\"`owner_interface.serve_owner_request` performs admission and calls the project operations directly\",\"The project capabilities perform the owner-session checks themselves\"],\"default_guess\":\"Route both owner actions through `operations.perform_owner_operation`, which admits the request before opening the transaction and calling `module:projects`.\",\"witness\":{\"initial\":\"A correction or add-room page was rendered in a valid owner session, but that session has ended before the form is submitted.\",\"events\":[\"The owner submits the form with its old session and CSRF values.\",\"The route delegates to the action described in step 4 or the owner branch of step 5.\"],\"outcomes\":[\"A named owner-operation wrapper refuses the submission at stage (1), and no project or room changes.\",\"The route calls the named project capability without a specified session check, so a careful implementation may perform the change.\"],\"observer\":\"The owner, and readers of the project or room list\"}},{\"unit\":\"context\",\"subject\":\"flow:customer_lifecycle steps 2 through 4\",\"kind\":\"owner-change caller not named\",\"text\":\"`capability:customers.correct_customer` takes every editable fact and the stated revision; `capability:customers.mark_customer` restricts or lifts, ends or resumes, with the stated revision; `capability:customers.erase_customer_contact` with the stated revision\",\"question\":\"Which operation calls each of these owner-only customer changes and performs the owner-session and CSRF admission before the customer capability runs?\",\"options\":[\"Every action is wrapped by `operations.perform_owner_operation`, as step 1 explicitly is\",\"The owner-interface route performs admission and calls the customer capability\",\"Each customer capability admits the owner request itself\"],\"default_guess\":\"Use `operations.perform_owner_operation` for every owner customer change.\",\"witness\":{\"initial\":\"The owner has a customer form from a session that has since ended.\",\"events\":[\"The owner submits a correction, mark, or erasure form.\",\"The route reaches the capability named in steps 2, 3, or 4.\"],\"outcomes\":[\"The submission is refused at stage (1), with no customer change or audit entry.\",\"Because no caller or admission capability is named for the step, the customer operation is executed despite the ended session.\"],\"observer\":\"The owner, and later readers of the Customer\"}},{\"unit\":\"context\",\"subject\":\"flow:customer_lifecycle step 5\",\"kind\":\"owner-read admission not assigned\",\"text\":\"`capability:customers.read_customer` answers the Customer; `capability:customers.list_customers` answers them in A06 rule 4's order. Both run in `capability:store.read_in_transaction`.\",\"question\":\"Which capability admits and serves the owner's read/list requests before these store reads, so a request admitted before session end returns its whole page and a later request is refused?\",\"options\":[\"`owner_interface.serve_owner_request` admits and delegates the reads\",\"`operations.perform_owner_operation` admits the reads\",\"The customer read/list capabilities perform session admission\"],\"default_guess\":\"Have `owner_interface.serve_owner_request` admit the request and delegate the transactional read and page render.\",\"witness\":{\"initial\":\"The owner requests the customer list while the session is valid.\",\"events\":[\"The list request begins.\",\"The owner session ends during the transactional read or rendering.\"],\"outcomes\":[\"The admitted request returns the complete customer-list page.\",\"With no admission and serving operation named, the implementation may refuse the request when the session ends or return only part of the response.\"],\"observer\":\"The owner\"}},{\"unit\":\"context\",\"subject\":\"flow:import_from_vps steps 2 through 4\",\"kind\":\"session and CSRF admission missing\",\"text\":\"For each request with picks, names, aliases and Customer values, `capability:owner_sessions.read_uploaded_file` gives the kept file; `capability:owner_sessions.show_confirmation_step` binds a confirmation value; under the import lock and the session's lock, `capability:owner_sessions.take_confirmation` uses the value up\",\"question\":\"Which named operation first admits the mapping, confirmation-step and confirmation submissions by checking the owner session and CSRF value, and at what point is the request considered admitted for the rule that it completes after the session ends?\",\"options\":[\"`operations.perform_owner_operation` admits each request before the import and session locks are taken\",\"`owner_interface.serve_owner_request` admits each request before delegating\",\"`read_uploaded_file`, `show_confirmation_step`, and `take_confirmation` each perform admission themselves\"],\"default_guess\":\"Use one owner-operation wrapper to admit the session and CSRF value at arrival, then take the import lock and session lock and execute the named import step.\",\"witness\":{\"initial\":\"An import file is kept and a confirmation step is available; the owner session is near expiry.\",\"events\":[\"The owner submits the mapping, asks for the step, or submits confirmation.\",\"The session ends while the request waits for or holds the import and session locks.\"],\"outcomes\":[\"Admission occurred at arrival, so the request completes under the locks; only a later form submission is refused.\",\"Admission is performed only after the locks are obtained, so the same request is refused because the session ended while it waited.\"],\"observer\":\"The owner; for confirmation, readers of the store also see whether the import was committed\"}}]}",
+ "set_aside": []
+}
