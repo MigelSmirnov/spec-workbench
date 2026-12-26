@@ -569,8 +569,9 @@ one store version.
 8. Registry has no restore operation (R0-89). A store the owner puts in
    place of a lost one starts as any store (A17 rule 5) — by the release that
    made its backup, or by a later one: at once when the later release has
-   the same store version (`STORE_VERSION`, rule 4), and only after that
-   release's own store migration when it has another — and begins its own
+   the same store version, the imported `STORE_VERSION` constant (rule 4),
+   and only after that release's own store migration when it has another —
+   and begins its own
    history from the backup: numbering
    continues from its last number (A15), and a store without the migration
    closure accepts the import (A16).
