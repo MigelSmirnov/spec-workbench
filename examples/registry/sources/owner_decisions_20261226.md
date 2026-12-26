@@ -101,6 +101,24 @@ A18, правило 8:
 > made its backup, or by a later one after that release's own store
 >    migration — and begins its own history from the backup: numbering
 
+### OR-07 — Что может лежать в таблице или модели, лежит там (владелец, 26 декабря 2026)
+
+Всё, что может лежать в таблице, быть таблицей или моделью, должно быть там.
+Два места, где значение записано в тексте заметки, исправляются вместе с
+полями OR-01.
+
+Приложение агента, не слова владельца. Эти два места:
+
+- `publish_pointer`: порядок видов ошибок стадии значений — константа
+  `POINTER_VALUE_FAILURE_KINDS` в `data_provider`, того же вида, что
+  `CUSTOMER_VALUE_FAILURE_KINDS`: `missing_value`, `malformed_request_id`,
+  `unknown_artifact_type`; читает её `artifact_pointers`;
+- `serve_owner_request`: признак выхода — поле `is_sign_out` типа `bool`
+  модели `OwnerActionRoute` (M27) рядом с `touches_upload`; в `OWNER_ACTIONS`
+  оно истинно только в строке `sign_out`.
+
+Поведение программы от этого не меняется.
+
 ## Отменено
 
 Решения этого раздела не действуют (OR-06).
