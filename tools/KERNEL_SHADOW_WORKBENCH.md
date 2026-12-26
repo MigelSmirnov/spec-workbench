@@ -49,6 +49,25 @@ node is ready. `advance --rounds` requires the graph of the state to name
 the state: `authoring.py next` stops at a form that fails before it names the
 research.
 
+For a case in the State 2 delegation pilot (`state2_delegated` in
+`PROJECT_INDEX.json`) the `state2` graph begins with six more steps
+(`DELEGATED_STEPS`); for any other case they are ready:
+
+| Step | Not ready, no findings | Findings |
+|---|---|---|
+| `state2_receipt` | — | `delegate.verify` |
+| `state2_draft` | `delegate.author` | `delegate.repair` |
+| `state2_route` | `decision.route` | — |
+| `state2_review` | `decision.review` | `decision.hold` |
+| `state2_owner` | `owner.answer` | — |
+| `state2_delegation` | `delegate.author` | `delegate.repair` |
+
+`state2_draft` asks whether the draft is sound enough for its questions to be
+asked, `state2_delegation` whether it was written on the current inputs, the
+recorded answers included. Here "no findings" means none of severity `error` or
+`block`: the steps list what waits as `info`. `authoring.py next` takes the first
+open step from the graph itself (`graphs.delegated_step`).
+
 `authoring.py next` applies the same rule. A step whose command failed answers `repair_tool_run`. The order matters: the
 notes gate skips its data lint while the sources do not project. The graph names
 the action and performs none.
