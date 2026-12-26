@@ -1,0 +1,162 @@
+{
+ "open_points": [
+  {
+   "subject": "00_product.md:Primary actions",
+   "kind": "undefined field contract",
+   "text": "fiscal address, postal code, city, province and country",
+   "question": "What are the input types, meanings, length limits, accepted characters, normalization rules and validation failures for each new field, including whether fiscal address is one street line or multiline, whether postal code is always text, and whether country and province are free text or coded values?",
+   "options": [
+    "Store bounded free-text strings exactly as entered, with postal code kept as text",
+    "Normalize and validate some fields, such as an ISO country code and country-specific postal code",
+    "Use a structured multi-line address rather than one fiscal-address string"
+   ],
+   "default_guess": "Use bounded Unicode strings, preserve postal-code leading zeros, trim surrounding whitespace, and otherwise apply no geographic validation.",
+   "witness": {
+    "initial": "A customer is being recorded with country \"Spain\", postal code \"08001\" and a two-line street address.",
+    "events": [
+     "The owner submits the customer card.",
+     "Registry validates and stores the five fiscal-address values.",
+     "PresuPro later reads the billing data."
+    ],
+    "outcomes": [
+     "Registry accepts and returns the values as free text.",
+     "Registry refuses or normalizes one or more values because it implements coded countries, postal-code validation or a single-line address."
+    ],
+    "observer": "The owner and PresuPro"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions",
+   "kind": "empty-state ambiguity",
+   "text": "Any of them may be left empty when the customer is recorded, and a Customer with empty ones is saved.",
+   "question": "Does “empty” mean an absent value, null, an empty string, or a separately recorded blank, and are a submitted blank and a value never supplied observably the same?",
+   "options": [
+    "Normalize omitted, null and blank input to one absent state",
+    "Preserve an explicit empty string separately from a never-recorded value",
+    "Allow null but refuse empty strings"
+   ],
+   "default_guess": "Normalize omitted, null and blank input to one absent value and report it as absent on every read.",
+   "witness": {
+    "initial": "A customer from the previous release has all five new values empty, while a newly recorded customer was submitted with an empty country field.",
+    "events": [
+     "PresuPro reads billing data for each customer.",
+     "The owner reads each customer card."
+    ],
+    "outcomes": [
+     "Both customers expose country as the same absent value.",
+     "The migrated customer exposes an absent value while the newly submitted blank is returned as an empty string."
+    ],
+    "observer": "The owner and PresuPro"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Primary actions",
+   "kind": "undefined correction semantics",
+   "text": "the Customer with the new contact data, kind or fiscal data — tax id, legal name (R0-80), fiscal address, postal code, city, province, country (OR-01) — next revision",
+   "question": "For each new fiscal field, does omission leave the current value unchanged, and what explicit input clears an existing value?",
+   "options": [
+    "Omitted means unchanged and explicit null or blank clears the value",
+    "Every correction replaces all five values, so omitted values become empty",
+    "Empty input means unchanged, leaving no way to clear a value",
+    "Empty input is refused"
+   ],
+   "default_guess": "Treat correction as a patch: omission leaves a value unchanged and explicit null or a submitted blank clears it to absent.",
+   "witness": {
+    "initial": "A customer has country \"ES\" and city \"Madrid\".",
+    "events": [
+     "The owner corrects the customer and submits an empty country while changing the city.",
+     "Registry applies the correction at the current revision.",
+     "PresuPro reads the billing data."
+    ],
+    "outcomes": [
+     "Country is cleared and city changes.",
+     "Country remains \"ES\" and only the city changes."
+    ],
+    "observer": "The owner and PresuPro"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions",
+   "kind": "deferred migration rules",
+   "text": "The rules of the passage belong to State 2 (A17).",
+   "question": "What observable result and failure behavior must the automatic store passage have, including atomicity, interruption handling, retry behavior, availability during passage and preservation of the original store?",
+   "options": [
+    "Migrate transactionally before serving; on failure leave the old store unchanged, refuse startup and retry on the next start",
+    "Resume an interrupted in-place migration from a recorded checkpoint",
+    "Start in a restricted or read-only mode when passage cannot complete",
+    "Permit repair or restoration only by the owner before another start"
+   ],
+   "default_guess": "Run one transactional, idempotent migration before serving requests; on any failure roll back, preserve the old store, refuse startup and retry safely on the next start.",
+   "witness": {
+    "initial": "A valid previous-release working store exists and the first fiscal-address-release start loses storage access midway through passage.",
+    "events": [
+     "Registry starts and begins the automatic passage.",
+     "The passage is interrupted after some records have been visited.",
+     "The owner starts Registry again."
+    ],
+    "outcomes": [
+     "The first start fails with the original store intact, and the next start safely retries the whole passage.",
+     "The passage resumes from partial state or Registry starts with a partly upgraded store."
+    ],
+    "observer": "The owner and every caller waiting for Registry"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions",
+   "kind": "migration revision ambiguity",
+   "text": "The data it held does not change; the five new values are empty for the customers it held.",
+   "question": "Does passage to the new release preserve each existing customer's revision, or does adding the five empty fields advance that revision?",
+   "options": [
+    "Preserve every customer revision because no stored business value changed",
+    "Advance every customer revision because its persisted record shape changed",
+    "Advance only records physically rewritten by the migration"
+   ],
+   "default_guess": "Preserve customer revisions.",
+   "witness": {
+    "initial": "Before the upgrade, the owner reads customer C at revision 7 and prepares a correction against revision 7.",
+    "events": [
+     "Registry performs the automatic passage on first start.",
+     "The owner submits the prepared correction against revision 7."
+    ],
+    "outcomes": [
+     "The correction is accepted because C remains at revision 7.",
+     "The correction is refused as stale because passage advanced C's revision."
+    ],
+    "observer": "The owner"
+   },
+   "unit": "?"
+  },
+  {
+   "subject": "00_product.md:Decisions",
+   "kind": "migration audit ambiguity",
+   "text": "A store made by the previous release passes to the release with the OR-01 fields automatically, at that release's first start.",
+   "question": "Does the automatic passage create an audit entry, and if so what acting principal, change, outcome and confirmation identifier does that entry carry?",
+   "options": [
+    "Create no audit entry because no business value changes",
+    "Create one release-migration audit entry for the whole store under a system principal",
+    "Create one customer-change audit entry for every migrated customer"
+   ],
+   "default_guess": "Create no customer-change entries; if release migrations must be observable, record one non-personal store-migration entry under an explicitly defined Registry system principal.",
+   "witness": {
+    "initial": "The working store contains 200 customers and an audit log ending at entry 900.",
+    "events": [
+     "Registry performs its first fiscal-address-release start.",
+     "The owner reads the audit log."
+    ],
+    "outcomes": [
+     "The audit log still ends at entry 900.",
+     "The log contains one migration entry or 200 customer-change entries attributed to a principal later design had to invent."
+    ],
+    "observer": "The owner"
+   },
+   "unit": "?"
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"subject\":\"00_product.md:Primary actions\",\"kind\":\"undefined field contract\",\"text\":\"fiscal address, postal code, city, province and country\",\"question\":\"What are the input types, meanings, length limits, accepted characters, normalization rules and validation failures for each new field, including whether fiscal address is one street line or multiline, whether postal code is always text, and whether country and province are free text or coded values?\",\"options\":[\"Store bounded free-text strings exactly as entered, with postal code kept as text\",\"Normalize and validate some fields, such as an ISO country code and country-specific postal code\",\"Use a structured multi-line address rather than one fiscal-address string\"],\"default_guess\":\"Use bounded Unicode strings, preserve postal-code leading zeros, trim surrounding whitespace, and otherwise apply no geographic validation.\",\"witness\":{\"initial\":\"A customer is being recorded with country \\\"Spain\\\", postal code \\\"08001\\\" and a two-line street address.\",\"events\":[\"The owner submits the customer card.\",\"Registry validates and stores the five fiscal-address values.\",\"PresuPro later reads the billing data.\"],\"outcomes\":[\"Registry accepts and returns the values as free text.\",\"Registry refuses or normalizes one or more values because it implements coded countries, postal-code validation or a single-line address.\"],\"observer\":\"The owner and PresuPro\"}},{\"subject\":\"00_product.md:Decisions\",\"kind\":\"empty-state ambiguity\",\"text\":\"Any of them may be left empty when the customer is recorded, and a Customer with empty ones is saved.\",\"question\":\"Does “empty” mean an absent value, null, an empty string, or a separately recorded blank, and are a submitted blank and a value never supplied observably the same?\",\"options\":[\"Normalize omitted, null and blank input to one absent state\",\"Preserve an explicit empty string separately from a never-recorded value\",\"Allow null but refuse empty strings\"],\"default_guess\":\"Normalize omitted, null and blank input to one absent value and report it as absent on every read.\",\"witness\":{\"initial\":\"A customer from the previous release has all five new values empty, while a newly recorded customer was submitted with an empty country field.\",\"events\":[\"PresuPro reads billing data for each customer.\",\"The owner reads each customer card.\"],\"outcomes\":[\"Both customers expose country as the same absent value.\",\"The migrated customer exposes an absent value while the newly submitted blank is returned as an empty string.\"],\"observer\":\"The owner and PresuPro\"}},{\"subject\":\"00_product.md:Primary actions\",\"kind\":\"undefined correction semantics\",\"text\":\"the Customer with the new contact data, kind or fiscal data — tax id, legal name (R0-80), fiscal address, postal code, city, province, country (OR-01) — next revision\",\"question\":\"For each new fiscal field, does omission leave the current value unchanged, and what explicit input clears an existing value?\",\"options\":[\"Omitted means unchanged and explicit null or blank clears the value\",\"Every correction replaces all five values, so omitted values become empty\",\"Empty input means unchanged, leaving no way to clear a value\",\"Empty input is refused\"],\"default_guess\":\"Treat correction as a patch: omission leaves a value unchanged and explicit null or a submitted blank clears it to absent.\",\"witness\":{\"initial\":\"A customer has country \\\"ES\\\" and city \\\"Madrid\\\".\",\"events\":[\"The owner corrects the customer and submits an empty country while changing the city.\",\"Registry applies the correction at the current revision.\",\"PresuPro reads the billing data.\"],\"outcomes\":[\"Country is cleared and city changes.\",\"Country remains \\\"ES\\\" and only the city changes.\"],\"observer\":\"The owner and PresuPro\"}},{\"subject\":\"00_product.md:Decisions\",\"kind\":\"deferred migration rules\",\"text\":\"The rules of the passage belong to State 2 (A17).\",\"question\":\"What observable result and failure behavior must the automatic store passage have, including atomicity, interruption handling, retry behavior, availability during passage and preservation of the original store?\",\"options\":[\"Migrate transactionally before serving; on failure leave the old store unchanged, refuse startup and retry on the next start\",\"Resume an interrupted in-place migration from a recorded checkpoint\",\"Start in a restricted or read-only mode when passage cannot complete\",\"Permit repair or restoration only by the owner before another start\"],\"default_guess\":\"Run one transactional, idempotent migration before serving requests; on any failure roll back, preserve the old store, refuse startup and retry safely on the next start.\",\"witness\":{\"initial\":\"A valid previous-release working store exists and the first fiscal-address-release start loses storage access midway through passage.\",\"events\":[\"Registry starts and begins the automatic passage.\",\"The passage is interrupted after some records have been visited.\",\"The owner starts Registry again.\"],\"outcomes\":[\"The first start fails with the original store intact, and the next start safely retries the whole passage.\",\"The passage resumes from partial state or Registry starts with a partly upgraded store.\"],\"observer\":\"The owner and every caller waiting for Registry\"}},{\"subject\":\"00_product.md:Decisions\",\"kind\":\"migration revision ambiguity\",\"text\":\"The data it held does not change; the five new values are empty for the customers it held.\",\"question\":\"Does passage to the new release preserve each existing customer's revision, or does adding the five empty fields advance that revision?\",\"options\":[\"Preserve every customer revision because no stored business value changed\",\"Advance every customer revision because its persisted record shape changed\",\"Advance only records physically rewritten by the migration\"],\"default_guess\":\"Preserve customer revisions.\",\"witness\":{\"initial\":\"Before the upgrade, the owner reads customer C at revision 7 and prepares a correction against revision 7.\",\"events\":[\"Registry performs the automatic passage on first start.\",\"The owner submits the prepared correction against revision 7.\"],\"outcomes\":[\"The correction is accepted because C remains at revision 7.\",\"The correction is refused as stale because passage advanced C's revision.\"],\"observer\":\"The owner\"}},{\"subject\":\"00_product.md:Decisions\",\"kind\":\"migration audit ambiguity\",\"text\":\"A store made by the previous release passes to the release with the OR-01 fields automatically, at that release's first start.\",\"question\":\"Does the automatic passage create an audit entry, and if so what acting principal, change, outcome and confirmation identifier does that entry carry?\",\"options\":[\"Create no audit entry because no business value changes\",\"Create one release-migration audit entry for the whole store under a system principal\",\"Create one customer-change audit entry for every migrated customer\"],\"default_guess\":\"Create no customer-change entries; if release migrations must be observable, record one non-personal store-migration entry under an explicitly defined Registry system principal.\",\"witness\":{\"initial\":\"The working store contains 200 customers and an audit log ending at entry 900.\",\"events\":[\"Registry performs its first fiscal-address-release start.\",\"The owner reads the audit log.\"],\"outcomes\":[\"The audit log still ends at entry 900.\",\"The log contains one migration entry or 200 customer-change entries attributed to a principal later design had to invent.\"],\"observer\":\"The owner\"}}]}",
+ "set_aside": []
+}
