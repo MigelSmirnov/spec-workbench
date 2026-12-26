@@ -280,11 +280,21 @@ imported `OWNER_FORM_FIELDS` constant names, a row with a tuple on its path
 naming the field at each position written into it, into the request or the
 values as the row's carrier says; an empty text, whatever its row's reads_as
 and at every position of a tuple, read as a field not given (OR-09), and
-every other text as the row's reads_as says;
+every other text, one of white space alone included, as the row's reads_as
+says;
 a field no row names left unread; a field not given, and a tuple none of
 whose positions is given, absent. None when the form cannot be read: two
 fields at one path, a text its row cannot read, a gap in a tuple's
 positions, or values their models refuse.
+
+Only a text of no characters is empty; a text of white space alone is not
+(OR-09). Every field the owner types is read by its row as text, so its white
+space reaches the operation as written, and there A02 rules 1 and 3 take it
+as a value not given. Read as a whole number or as a yes or no are only the
+fields whose value the page writes, in a hidden field or a choice from a
+list: `stated_version`, `upload_number`, `make_active` and `is_tax_id`. The
+page writes no white space there, so such a text is no value the owner gave
+in A02's sense, and a form that carries it cannot be read (OR-09).
 
 ### Observable effect
 
