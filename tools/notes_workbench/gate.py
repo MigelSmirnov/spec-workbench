@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from interface_workbench import construction_boundary_findings
-from notes_workbench import factory_addresses, language, port_closure
+from notes_workbench import factory_addresses, language, port_closure, scenarios
 from notes_workbench.note_standard import (
     NOTE_CLASSES,
     REFERENCE_CLASS_PREFIX,
@@ -564,6 +564,7 @@ def coverage(project: Path) -> dict[str, Any]:
             "reviews": reviews,
             "handoff_ready": blocks == 0 and reviews == 0,
         },
+        "scenario": scenarios.choose(findings),
         "notes": notes,
         "deterministic_callables": sorted(deterministic_scopes & contract_scopes),
         "noted_deterministic_callables": noted_deterministic,

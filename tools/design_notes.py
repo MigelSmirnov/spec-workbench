@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from notes_workbench import gate, language, propagation, service
+from notes_workbench import gate, language, propagation, scenarios, service
 
 
 def _author(args: argparse.Namespace) -> tuple[dict[str, object] | str, int]:
@@ -55,6 +55,8 @@ def main(argv: list[str] | None = None) -> int:
     action.add_argument("--review", action="store_true")
     action.add_argument("--gate", action="store_true")
     action.add_argument("--handoff", action="store_true")
+    action.add_argument("--input-form", choices=(scenarios.REQUESTED, scenarios.MADE),
+                        help="one step of the scenario of a callable whose input needs a form")
     action.add_argument("--language", action="store_true")
     action.add_argument("--propagate", action="store_true")
     action.add_argument("--author-prompt", action="store_true",
@@ -136,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
             payload = language.report(args.project)
         elif args.handoff:
             payload = gate.handoff(args.project)
+        elif args.input_form:
+            payload = scenarios.input_form(args.project)[args.input_form]
         elif args.propagate:
             payload = propagation.propagate(
                 args.project,
@@ -157,6 +161,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Notes language: {summary['findings']} findings; {summary['blocking']} blocking")
             for code, count in sorted(summary["by_code"].items()):
                 print(f"  {code}: {count}")
+        elif args.input_form:
+            print(f"{payload['step']}: ready={str(payload['ready']).lower()}")
+            for item in payload["findings"]:
+                print(f"  {item['code']} - {item['message']}")
         elif args.propagate:
             print(_propagation_human(payload))
         elif args.slice:
@@ -178,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if payload["status"] == "pass" else 1
     if args.gate:
         return 0 if payload["summary"]["handoff_ready"] else 1
-    if args.handoff:
+    if args.handoff or args.input_form:
         return 0 if payload["ready"] else 1
     return 0
 

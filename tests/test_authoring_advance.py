@@ -10,11 +10,12 @@ import authoring_advance
 import design_authoring_next as sequencer
 from kernel_workbench import graphs, service
 from kernel_workbench.model import KernelWorkbenchError
+from notes_workbench import scenarios
 from test_notes_propagation import SIBLING, V1, V2, _assembled_notes, _commit, _committed_case
 
 
 def _named(*operations: str | None):
-    answers = [{"phase": "state7_notes", "blocked": True, "action": {"operation": name} if name else None}
+    answers = [{"phase": "state7_notes", "graph": "notes", "blocked": True, "action": {"operation": name} if name else None}
                for name in operations]
     return lambda: answers.pop(0)
 
@@ -140,7 +141,8 @@ class Model:
 
 
 def _step(operation: str, state: int | None = None) -> dict:
-    return {"phase": "state7_notes", "blocked": True, "summary": {} if state is None else {"state": state},
+    return {"phase": "state7_notes", "graph": "notes" if state is None else f"state{state}", "blocked": True,
+            "summary": {} if state is None else {"state": state},
             "action": {"operation": operation}}
 
 
@@ -192,10 +194,11 @@ NOT_DATA = {"verdict": "not_data", "confirmed_at": None}
     (["missing", {"verdict": "data", "confirmed_at": None}], None),
     ([], None),
 ])
-def test_whose_step_a_blocked_notes_gate_is(judgements, operation):
-    findings = [{"severity": "block", **({} if j is None else {"judgement": j})} for j in judgements]
-    named = sequencer._notes_judgement(findings, "examples/demo")
-    assert (named[0]["operation"] if named else None) == operation
+def test_whose_step_a_blocked_notes_gate_is(judgements, operation, tmp_path):
+    findings = [{"severity": "block", "code": "x", **({} if j is None else {"judgement": j})} for j in judgements]
+    notes = {"scenario": scenarios.choose(findings), "findings": findings, "summary": {"blocks": len(findings)}}
+    named = sequencer._notes_scenario_step(sequencer.load_sequence(), tmp_path, "examples/demo", notes)
+    assert (named["action"]["operation"] if named else None) == operation
 
 
 def _reopened(tmp_path, monkeypatch):
