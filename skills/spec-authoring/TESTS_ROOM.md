@@ -8,8 +8,8 @@ go on. Its graph is `tests`:
 python tools/design_kernel_shadow.py <project> --graph tests
 ```
 
-Built so far: the plan, the first step, and the diagnosis of the first run. The steps between
-them are listed below as the intended order; no tool runs them yet.
+Built so far: the plan, the check of the surface, and the diagnosis of the first run. No tool
+runs the authors of the tests and their judge yet.
 
 ## Who acts
 
@@ -18,6 +18,7 @@ them are listed below as the intended order; no tool runs them yet.
 | Orchestrator | Runs the graph, hands out the tasks, brings questions to the owner | Writes no test and no text of a state |
 | Researcher | Answers the three questions about one decision | Sees no code |
 | Author of State 2 | Changes a decision the plan stops on | |
+| Owner of the surface | Keeps the one list of what a test may call, with States 5 and 6 | Leaves a point of entry unnamed |
 | Diagnostician | Names the cause of what the first run left | Wrote neither the tests nor the code; corrects nothing |
 | Owner | Decides the product's questions, agrees to every paid check | |
 
@@ -65,13 +66,49 @@ writing and reviewing its tests, the three questions name eight. The two they mi
 no history reaches (the model invented a history for it), and a test that says "refused" where the
 request is answered. So the plan does not replace the review of the written tests.
 
-## After the plan
+## The surface
 
-1. **The surface**, with States 5 and 6: one owner of the calls, the helpers and the points where a
-   test may replace a clock or fail a store. It is fixed before the authors start: on Registry 26 tests
-   were realigned when it changed under them.
-2. **Authors**, one file a decision, in parallel; then a judge who wrote none of them.
-3. **The first run**, when there is code: a diagnosis, below.
+One file lists what a test may call, before the authors start: `tests/semantic/RUNTIME_SURFACE.md`.
+Its tables begin with `call` (through the application's public surfaces) or `capability` (beside or
+below them):
+
+```text
+| call | reaches |
+| `lend(book, days=…)` → answer | `api.serve_request` |
+
+| capability | enters | reaches |
+| `clock.set`, `clock.advance` | `clock` | `clock.recorded_now` |
+| `restart()` | `outside` | `lifecycle.start` |
+```
+
+`enters` is `outside` (the environment, files, a start and a stop), or the seams the capability takes,
+by the names State 6 gives them in bold under "Test seams". A property a rule demands is no point of
+entry: that a transaction rolls back does not say where a test may fail it.
+A parameter every call takes is written once, in the conventions above the tables: `actor=…`.
+
+```bash
+python tools/tests_surface.py status "$CASE"    # asks nobody: names against names, calls against parameters
+python tools/tests_surface.py uses "$CASE"      # the calls and the seams each test takes
+python tools/tests_surface.py align "$CASE" --only test_a07_publication    # its author read the list as it stands
+```
+
+| Stops when | Who settles it |
+|---|---|
+| A capability does not say where it enters | The owner of the surface |
+| It enters by a seam State 6 does not name | State 6 names the point, or the capability goes |
+| It reaches a name States 4 to 7 do not have | The owner of the surface |
+| A test calls what is not listed, or with other parameters | The owner of the surface or the test's author |
+| A test was never read against the list, or a row it leans on changed since | The test's author, then `align` |
+
+On Registry before its first run, with `enters` filled in afterwards from the case's own record of its
+capabilities, the check names every one of the 14 witnesses that failed there for want of a seam. It also
+stops on the clock and the failing store, which States 5 and 6 supported in other places: a seam has one
+home. The tool does not judge whether a capability called `outside` really is.
+
+## After the surface
+
+1. **Authors**, one file a decision, in parallel; then a judge who wrote none of them.
+2. **The first run**, when there is code: a diagnosis, below.
 
 ## The first run is a diagnosis
 
