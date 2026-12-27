@@ -18,6 +18,7 @@ import decision_route
 import design_index
 import design_prompt
 import design_lint
+import source_ledger
 import state_forms
 from questions_workbench import documents
 
@@ -159,6 +160,10 @@ def issue(case: Path, repair=False) -> dict:
               "revision": len(rows) + 1, "base_sha256": rows[-1]["output_sha256"] if rows else None,
               "instruction": design_prompt.policy("repair" if repair else "author"),
               "brief": _brief(case)}
+    if due := source_ledger.owed(case, 2):  # beside the brief: a fate written later makes no draft stale
+        ticket["owner_decisions_due"] = due
+        ticket["instruction"] += (" owner_decisions_due holds what the owner gave and no state answers yet: write each "
+                                  "that is State 2's into a decision and cite its key there.")
     if repair:
         import state2_gate
         waiting = state2_gate.open_question_step(case)

@@ -15,6 +15,8 @@ from kernel_workbench import graphs
 
 FRAME = """# State 0 — Loans
 
+### R0-03 — one computer
+
 ## Product statement
 
 It holds no name of a borrower.

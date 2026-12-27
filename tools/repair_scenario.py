@@ -67,7 +67,7 @@ def next_action(case: Path, through: int = 2) -> dict[str, Any]:
             does = "dispose"
         else:
             does = "questions.ask"
-    elif action in ("author_product_frame", "author_state"):
+    elif action in ("author_product_frame", "author_state", "settle_sources"):
         does = "write_state"
     elif action in ("delegate.author", "delegate.verify"):
         does = "write_state"

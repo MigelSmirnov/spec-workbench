@@ -99,10 +99,13 @@ def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot
     import design_state0
 
     import design_research
+    import source_ledger
     import state_gate
     from research_workbench import service as research
 
     call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report,
+            **{f"state{state}_sources": lambda project, state=state: source_ledger.status(project, state)
+               for state in source_ledger.STATES},
             **{f"state{state}_research": lambda project, state=state: research.status(project, state)
                for state in research.STATES},
             **{f"state{state}_round": lambda project, state=state: design_research.round_report(project, state)
@@ -175,14 +178,14 @@ def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: s
 NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
 # The form of the frame first: a frame the gate refuses is one the rounds cannot see.
 # then the research, where the case declares its sources: a round on an unresearched text asks about inventions.
-STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
+STATE0_ORDER = ("state0_frame", "state0_sources", "state0_research", "state0_round")
 # Delegated State 2: a sound draft, then its questions one after another, then the revision that takes the answers in.
 # The text is current before research or rounds on it; what they ask starts at the question steps again.
 DELEGATED_STEPS = ("state2_receipt", "state2_draft", "state2_route", "state2_review", "state2_owner",
                    "state2_delegation")
 LATER_STATE_ORDERS = {
-    1: ("state1_form", "state1_research", "state1_round"),
-    2: (*DELEGATED_STEPS, "state2_form", "state2_research", "state2_round"),
+    1: ("state1_form", "state1_sources", "state1_research", "state1_round"),
+    2: (*DELEGATED_STEPS, "state2_form", "state2_sources", "state2_research", "state2_round"),
 }
 # A repair that begins in an earlier state: a later state is asked only once every state before it is closed,
 # because an edit of an earlier text reopens the units of the later ones that read it.

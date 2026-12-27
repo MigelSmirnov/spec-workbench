@@ -28,8 +28,9 @@ things the round does not have:
   "owner_language": "Russian",
   "sources": [
     {"path": "sources/owner_rules.md", "authority": "owner"},
-    {"path": "../../experiments/<case>/PRODUCT_BRIEF.md", "authority": "marked",
+    {"path": "../../experiments/<case>/PRODUCT_BRIEF.md", "authority": "marked", "mark": "Решение",
      "note": "A paragraph marked «Решение» binds; «Предложение» and «Вопрос» do not."},
+    {"path": "sources/gdpr_matrix.md", "authority": "requirements", "answered_in": "Где"},
     {"path": "../../experiments/<case>/RULE_SOURCES.md", "authority": "reference"}
   ]
 }
@@ -38,14 +39,50 @@ things the round does not have:
 | Authority | Meaning |
 |---|---|
 | `owner` | A decision of the owner; everything it states binds. |
-| `marked` | Binds only where its `note` says so. The note is required. |
+| `marked` | Binds only where its `note` says so. The note is required; `mark` is the bold word that opens a decision. |
+| `requirements` | A list of what is asked of the product: a law, a standard, a draft. Each item needs an answer and binds only through it. `answered_in` names the column in which the table itself says which decision answers. |
 | `reference` | Never binds: background the decisions may rest on. |
 
 A path is relative to the case and stays inside the repository. The behaviour of
 an existing implementation is never a source: code is a probe, not a norm
 ([LEGACY_MIGRATION_EVIDENCE.md](LEGACY_MIGRATION_EVIDENCE.md)).
 
-A case that declares no sources owes no research, and nothing changes for it.
+Every file kept in the case's `sources/` is declared, `reference` if it binds
+nothing. A case the owner gave nothing says so: `"sources": [], "none": "<why>"`.
+It owes no research. An assembled case (`global_spec.json`) owes no declaration
+until its next change begins a ledger.
+
+## What became of each decision
+
+A brief belongs to the case, not to one state: States 0, 1 and 2 each answer
+their part of it, and the tests show it. On PresuPro the owner's brief held most
+decisions, and the author used it when reminded; three of them were missing in
+two researches running.
+
+`tools/source_ledger.py` reads the items of the declared sources and the
+numbered decisions of State 0, and says which have no place. `next` hands them
+to the author of a state before it is written (`owner_sources`), the State 2
+ticket carries their text (`owner_decisions_due`), and the step `settle_sources`
+stops the chain before the research while one is open.
+
+| Fate | Meaning |
+|---|---|
+| `recorded` | It stands in the named decisions, rules or models; `--test` names what shows it. |
+| `later` | State 1 or 2 answers it, and is handed it. |
+| `replaced` | A later decision stands instead. |
+| `deferred` | A named release takes it, by a named decision. `begin --release` opens all that waited for it. |
+| `outside` | Not this product's; the reason says who keeps it. |
+| `question` | The owner is asked. State 2 does not close on it. |
+
+An item the texts name by its id needs no entry. An entry goes stale with the
+text of its item. An item is asked of the last state written, so a decision the
+owner takes at State 2 reopens no State 0.
+
+The tool checks that an address exists. Whether the place says what the source
+decided is the research's question (`missing`, `contradicts`), and an id merely
+mentioned counts as a place: write an entry where that is not the answer, above
+all for what is deferred. `source_ledger.py tests` lists the items that became
+rules with the tests that show them: the input of the tests' own work.
 
 ## What the research reports
 

@@ -1,5 +1,6 @@
 """Delegation is a provenance gate independent of ordinary quality checks."""
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -48,9 +49,12 @@ class State2Delegation(unittest.TestCase):
         manifest = self.case / "research_sources.json"
         source = self.case.parent.parent / "brief.md"
         source.write_text("owner fact")
+        subprocess.run(["git", "init", "-q", str(source.parent)], check=True)  # a source is a file of the repository
         (self.case / "01_model_cards.json").write_text("{}")
         def declare(path):
-            manifest.write_text(json.dumps({"sources": [{"authority": "owner", "path": path}]}))
+            manifest.write_text(json.dumps({
+                "schema_version": "spec_workbench_research_sources.v1",
+                "sources": [{"authority": "owner", "path": path}]}))
         declare("../../brief.md")
         inputs = d.issue(self.case)["brief"]["inputs"]
         self.assertIn("01_model_cards.json", inputs)

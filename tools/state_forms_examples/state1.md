@@ -20,7 +20,7 @@ entity
 
 ### Source of truth
 
-The owner's action in the window.
+The owner's action in the window, on the one computer the product runs on (R0-03).
 
 ### Lifecycle candidate
 

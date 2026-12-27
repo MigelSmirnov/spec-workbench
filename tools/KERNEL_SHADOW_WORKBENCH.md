@@ -72,20 +72,23 @@ prove the change was this table: the author who finds it was not asks again.
 The phases name their graph in `authoring_sequence.json` (`graph`), and State 7 its `scenarios`: that is the
 index, and `authoring next` and `advance` take the graph from it.
 
-`state0` takes the form gate of the product frame, its research and the state of
+`state0` takes the form gate of the product frame, the place of what the owner gave, its research and the state of
 its question rounds, in that order, and names the first open one:
 
 | Step | Not ready, no findings | Findings |
 |---|---|---|
 | `state0_frame` | — | `author_product_frame` |
+| `state0_sources` | — | `settle_sources` |
 | `state0_research` | `research.run` | `repair_research_sources` |
 | `state0_round` | `questions.ask` | `dispose_topics` |
 
 When all are ready the frame waits for the owner's acceptance, which no graph gives.
 
 `state1` and `state2` take the form of the state (`stateN_form`, action
-`author_state`), its research and the state of its question rounds
-(`stateN_research`, `stateN_round`, with the same actions). The form is
+`author_state`), the place of what the owner gave, its research and the state
+of its question rounds (`stateN_sources`, `stateN_research`, `stateN_round`,
+with the same actions). `stateN_sources` is `tools/source_ledger.py`: every
+decision and requirement of the declared sources has a fate. The form is
 `tools/state_gate.py`: the text is read, `design_lint` has no error, and what
 closes at the transition holds; for State 2 that every formal invariant has a
 Required tests item. A
