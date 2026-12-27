@@ -39,7 +39,7 @@ things the round does not have:
 | Authority | Meaning |
 |---|---|
 | `owner` | A decision of the owner; everything it states binds. |
-| `marked` | Binds only where its `note` says so. The note is required; `mark` is the bold word that opens a decision. |
+| `marked` | Binds only where its `note` says so. The note is required; `mark` is the bold word that opens a decision, or several with commas. A bold word that opens passages and is neither a mark nor in the note stops the chain. |
 | `requirements` | A list of what is asked of the product: a law, a standard, a draft. Each item needs an answer and binds only through it. `answered_in` names the column in which the table itself says which decision answers. |
 | `reference` | Never binds: background the decisions may rest on. |
 
@@ -56,8 +56,7 @@ until its next change begins a ledger.
 
 A brief belongs to the case, not to one state: States 0, 1 and 2 each answer
 their part of it, and the tests show it. On PresuPro the owner's brief held most
-decisions, and the author used it when reminded; three of them were missing in
-two researches running.
+decisions, and the author used it when reminded.
 
 `tools/source_ledger.py` reads the items of the declared sources and the
 numbered decisions of State 0, and says which have no place. `next` hands them
@@ -74,14 +73,15 @@ stops the chain before the research while one is open.
 | `outside` | Not this product's; the reason says who keeps it. |
 | `question` | The owner is asked. State 2 does not close on it. |
 
-An item the texts name by its id needs no entry. An entry goes stale with the
+An item the texts name by its id needs no entry and is reported as `cited`. An entry goes stale with the
 text of its item. An item is asked of the last state written, so a decision the
 owner takes at State 2 reopens no State 0.
 
 The tool checks that an address exists. Whether the place says what the source
-decided is the research's question (`missing`, `contradicts`), and an id merely
-mentioned counts as a place: write an entry where that is not the answer, above
-all for what is deferred. `source_ledger.py tests` lists the items that became
+decided is the research's question (`missing`, `contradicts`), and a cited
+item may stand there in part: of the omissions the researches of PresuPro found
+in decisions with an id, all 18 were in decisions the texts named. Write an entry
+where the mention is not the answer, above all for what is deferred. `source_ledger.py tests` lists the items that became
 rules with the tests that show them: the input of the tests' own work.
 
 ## What the research reports

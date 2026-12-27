@@ -14,7 +14,7 @@
 
 A brief belongs to the case, not to one state: States 0, 1 and 2 each answer their part of it, and the tests show it.
 On PresuPro (2026-12) the owner's brief held most decisions and the author used it when reminded: State 1 was written
-before the brief was declared a source, and decisions of it were missing in three researches running.
+before the brief was declared a source, and the researches that read it later found decisions of it missing.
 
 The items are read from the sources ``research_sources.json`` declares, by authority: ``owner``, every heading that
 opens with an id; ``requirements``, every such heading and every row of a table whose first column is the id;
@@ -47,6 +47,7 @@ FILE = "source_ledger.json"
 SCHEMA = "spec_workbench_source_ledger.v1"
 STATUS_SCHEMA = "spec_workbench_source_ledger_status.v1"
 STATES = research.STATES
+CITED = "cited"  # the texts name its id: a place, and no word that all it decides stands there
 FATES = ("recorded", "later", "replaced", "deferred", "outside", "question")
 ID = r"(?=[A-Z0-9-]*\d)[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*"  # A17, R0-91, OR-03, PP-R01
 HEADING = re.compile(rf"(#+)\s+({ID})(?![\w-])\s*(.*)")
@@ -99,13 +100,28 @@ def _table_rows(text: str, column: str) -> list[tuple[str, str, str, str]]:
     return found
 
 
-def _marked(text: str, mark: str) -> list[str]:
+OPENING = re.compile(r"\*\*(\w+)")
+
+
+def _marks(source: dict[str, Any]) -> list[str]:
+    return [mark.strip() for mark in source["mark"].split(",") if mark.strip()]
+
+
+def _unsaid(source: dict[str, Any]) -> list[str]:
+    """The bold words that open two passages or more, of which the declaration does not say whether they bind."""
+    words = [match[1] for line in source["text"].splitlines() if (match := OPENING.match(line))]
+    said = " ".join(_marks(source)) + " " + source["note"]
+    return sorted({word for word in words if words.count(word) > 1 and not re.search(rf"\b{re.escape(word)}\b", said)})
+
+
+def _marked(text: str, marks: list[str]) -> list[str]:
     """Every passage a line opens with the bold mark, to the next heading or the next bold opening."""
+    opens = re.compile(rf"(?:[-*]\s+)?\*\*(?:{'|'.join(map(re.escape, marks))})(?!\w)")
     found: list[list[str]] = []
     inside = False
     for line in text.splitlines():
         if re.match(r"#+\s|(?:[-*]\s+)?\*\*\w", line.strip()):
-            inside = bool(re.match(rf"(?:[-*]\s+)?\*\*{re.escape(mark)}(?!\w)", line.strip()))
+            inside = bool(marks and opens.match(line.strip()))
             if inside:
                 found.append([])
         if inside:
@@ -125,7 +141,7 @@ def _source_items(source: dict[str, Any]) -> list[dict[str, Any]]:
         answers = {name: answer for name, _, _, answer in table}
     if authority == "marked":
         rows = [(digest(part)[:8], " ".join(part.replace("**", "").split())[:90], part)
-                for part in _marked(text, source["mark"])]
+                for part in _marked(text, _marks(source))]
     twice = {name for name, _, _ in rows if sum(name == other for other, _, _ in rows) > 1}
     if twice:
         raise LedgerError(f"{source['name']}: {', '.join(sorted(twice))} opens two items; one item has one id")
@@ -205,7 +221,7 @@ def _named(item: dict[str, Any], texts: dict[int, str], places: set[str]) -> dic
         return {"fate": "recorded", "at": at} if at else None
     states = STATES[1:] if item["authority"] == "state0" else STATES
     named = [state for state in states if item["id"] and re.search(rf"(?<![\w-]){re.escape(item['id'])}(?![\w-])", texts[state])]
-    return {"fate": "recorded", "at": [], "states": named} if named else None
+    return {"fate": CITED, "at": [], "states": named} if named else None
 
 
 def fates(case: Path) -> list[dict[str, Any]]:
@@ -260,8 +276,11 @@ def undeclared(case: Path) -> list[str]:
     found = [f"{path.relative_to(case).as_posix()} is kept beside the case and {research.SOURCES_FILE} does not name it: "
              "declare its authority, reference if it binds nothing." for path in kept if path.resolve() not in named]
     for source in declared["sources"]:
-        if source["authority"] == "marked" and not source["mark"]:
+        if source["authority"] == "marked" and not _marks(source):
             found.append(f"{source['path']}: name the bold word that marks a decision in it (\"mark\").")
+        elif source["authority"] == "marked" and (words := _unsaid(source)):
+            found.append(f"{source['path']}: passages open with {', '.join(words)}, and the declaration does not say whether "
+                         "they bind: add the word to \"mark\", or say in the note that it does not.")
         elif source["authority"] != "reference" and not _source_items(source) \
                 and any(line.strip() and not line.startswith("#") for line in source["text"].splitlines()):
             found.append(f"{source['path']}: it is declared {source['authority']} and no item is read from it. Number its "
