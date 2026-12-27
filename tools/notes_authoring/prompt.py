@@ -68,6 +68,11 @@ search for the missing typed home with find_absence. In the case checkout the
 author can run design_enum_map.py template, preview and apply (see --help).
 Keep the blocked note until the source change can be projected.
 
+The same holds for the form of an input (§15.2, check 0). When a note would have to say
+which member of an enumeration parameter needs which optional input, the signature lacks
+a form: request it with value_kind "input_form" and route "state6", and give as
+candidate_values each kind of input with the fields it needs.
+
 If a requirement of this module needs a value the specification does not hold, you
 write no notes for the module. You answer with structure requests instead (form
 below), with the `absence` that `find_absence` gave you.
