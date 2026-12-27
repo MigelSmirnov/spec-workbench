@@ -329,6 +329,9 @@ def _data_lint(project: Path) -> list[dict[str, Any]]:
         finding["path"] = item.get("path")
         if "judgement" in item:  # a suspicion of the lint: "missing", or what its judge answered
             finding["judgement"] = item["judgement"]
+        for key in ("home_kind", "enum"):  # what notes_workbench.scenarios reads
+            if item.get(key):
+                finding[key] = item[key]
         if item.get("edit"):
             finding["hint"] = item["edit"]
         out.append(finding)

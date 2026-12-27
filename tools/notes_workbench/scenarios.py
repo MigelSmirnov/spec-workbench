@@ -5,14 +5,14 @@ The choice reads recorded facts only: the finding's code and the judgement kept 
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 STEP_SCHEMA = "spec_workbench_notes_scenario_step.v1"
 INPUT_FORM_CODE = "data_lint_L8_input_depends_on_member"
-CLEAN, JUDGE, CONFIRM, INPUT_FORM, AUTHOR = "clean", "judge", "confirm", "input_form", "author"
-SCENARIOS = (CLEAN, JUDGE, CONFIRM, INPUT_FORM, AUTHOR)
-REQUESTED, MADE = "input_form_requested", "input_form_made"
+CLEAN, JUDGE, CONFIRM, INPUT_FORM, TABLE, AUTHOR = "clean", "judge", "confirm", "input_form", "table", "author"
+SCENARIOS = (CLEAN, JUDGE, CONFIRM, INPUT_FORM, TABLE, AUTHOR)
 
 
 def _verdict(finding: dict[str, Any]) -> Any:
@@ -25,18 +25,30 @@ def lacks_input_form(finding: dict[str, Any]) -> bool:
     return finding["severity"] == "block" and finding["code"] == INPUT_FORM_CODE and _verdict(finding) == "data"
 
 
+def lacks_table(finding: dict[str, Any]) -> bool:
+    """The note writes out a correspondence or a category of members: its home is a table of the data room.
+
+    The form of the text says so for certain, or the judge named the home; the judge's prose is not read."""
+    judged = finding.get("judgement")
+    kind = judged.get("home_kind") if isinstance(judged, dict) and judged.get("verdict") == "data" else \
+        finding.get("home_kind") if judged is None else None
+    return finding["severity"] == "block" and kind == "table"
+
+
 def choose(findings: list[dict[str, Any]]) -> str:
     """The scenario of the blocking findings.
 
-    A missing form goes first: it is made in State 6, and the notes are written again on the new signature. Then
-    whatever is certain, or judged to be data, is the author's: the text will change, so nothing is judged before
-    it has. Suspicions alone are the judge's, and what the judge found to be no data waits for the owner.
+    What State 6 lacks goes first: the notes are written again once it is there, a form of input before a table,
+    since a form changes the signature. Then whatever is certain, or judged to be data, is the author's: the text
+    will change, so nothing is judged before it has. Suspicions alone are the judge's, and what the judge found to
+    be no data waits for the owner.
     """
     blocks = [item for item in findings if item["severity"] == "block"]
     if not blocks:
         return CLEAN
-    if any(lacks_input_form(item) for item in blocks):
-        return INPUT_FORM
+    for name, scenario in WITH_STEPS.items():
+        if any(scenario.lacks(item) for item in blocks):
+            return name
     missing = [_verdict(item) == "missing" for item in blocks]
     waits = [_verdict(item) == "not_data" and not item["judgement"].get("confirmed_at") for item in blocks]
     if not all(m or w for m, w in zip(missing, waits)):
@@ -44,36 +56,95 @@ def choose(findings: list[dict[str, Any]]) -> str:
     return JUDGE if any(missing) else CONFIRM
 
 
-def input_form(project: Path) -> dict[str, dict[str, Any]]:
-    """The two steps of the input form scenario, each a report: the form is requested, then made in State 6.
+@dataclass(frozen=True)
+class Scenario:
+    """A thing State 6 has to hold before the note can be written, and the way to it."""
 
-    A request is open until models, rules or config change (notes_authoring.request.stale). If the finding
-    outlives the change, the form did not close it and the author asks again.
+    lacks: Callable[[dict[str, Any]], bool]
+    value_kinds: frozenset[str]  # of the structure request that asks for it
+    needs: str
+    requested: str
+    made: str
+    named: str | None = None
+    """The step that takes the made thing into the note. A form needs none: it changes the signature, and the
+    finding goes with it. A table leaves the note as it was."""
+
+    @property
+    def steps(self) -> tuple[str, ...]:
+        return tuple(step for step in (self.requested, self.made, self.named) if step)
+
+
+WITH_STEPS = {
+    INPUT_FORM: Scenario(lacks_input_form, frozenset({"input_form"}), "a form of its input",
+                         "input_form_requested", "input_form_made"),
+    TABLE: Scenario(lacks_table, frozenset({"mapping", "allow_list"}), "a table",
+                    "table_requested", "table_made", "table_named"),
+}
+
+
+def _tables_by(enum: str | None, spec: dict[str, Any]) -> list[str]:
+    """The tables whose rows a member of ``enum`` selects: the correspondence may have its home already."""
+    provider = (spec.get("rules") or {}).get("data_provider_backend") or {}
+    models, found = spec.get("models") or {}, []
+    for symbol, table in (provider.get("constants") or {}).items():
+        if not enum or not isinstance(table, dict) or table.get("value_type") != "record_tuple":
+            continue
+        fields = (models.get(table.get("row_model")) or {}).get("fields") or {}
+        if any(fields.get(key) == enum for key in table.get("key") or []):
+            found.append(symbol)
+    return sorted(found)
+
+
+def reports(project: Path, name: str) -> dict[str, dict[str, Any]]:
+    """The steps of one scenario, each a report: the thing is requested, made in State 6 and named by the note.
+
+    A request is open until models, rules or config change (notes_authoring.request.stale). After the change the
+    author looks again: names what is there, or asks anew if the change was another one.
     """
     from notes_authoring import binding, request
     from notes_authoring.index import SpecIndex
     from notes_workbench import gate
     from spec_projection_workbench import projected_spec
 
-    spec = projected_spec(project)
+    scenario, spec = WITH_STEPS[name], projected_spec(project)
     index, owners = SpecIndex.build(spec), binding.owners(spec)
-    requested: dict[str, dict[str, Any]] = {}
+    asked: dict[str, tuple[dict[str, Any], bool]] = {}
     for module in spec.get("module_functions") or {}:
         for item in request.load(project, module):
-            if item.get("value_kind") == "input_form" and not request.stale(item, index):
-                requested.update({str(note).rsplit(":", 1)[0].strip(): item for note in item["blocked_notes"]})
-    steps: dict[str, list[dict[str, Any]]] = {REQUESTED: [], MADE: []}
-    for finding in filter(lacks_input_form, gate._data_lint(project)):
+            if item.get("value_kind") in scenario.value_kinds:
+                stale = request.stale(item, index)
+                for note in item["blocked_notes"]:
+                    scope = str(note).rsplit(":", 1)[0].strip()
+                    if scope not in asked or not stale:  # an open request speaks for its note over an answered one
+                        asked[scope] = (item, stale)
+    steps: dict[str, list[dict[str, Any]]] = {step: [] for step in scenario.steps}
+    for finding in filter(scenario.lacks, gate._data_lint(project)):
         scope = finding["scope"]
-        module, item = owners.get(scope) or owners.get(scope.split(".", 1)[0]), requested.get(scope)
-        if item is None:
-            steps[REQUESTED].append({
-                "severity": "block", "code": "input_form_not_requested", "scope": scope, "module": module,
-                "message": f"{scope} needs a form of its input and {module} holds no open request for it. "
+        module = owners.get(scope) or owners.get(scope.split(".", 1)[0])
+        item, stale = asked.get(scope, (None, False))
+        known = {"severity": "block", "scope": scope, "module": module}
+        tables = _tables_by(finding.get("enum"), spec) if name == TABLE else []
+        if tables:
+            known["tables"] = tables
+        there = f" Tables already keyed by = models.{finding.get('enum')}: {', '.join(tables)}." if tables else ""
+        if item is None or stale and not scenario.named:
+            steps[scenario.requested].append({
+                **known, "code": f"{name}_not_requested",
+                "message": f"{scope} needs {scenario.needs} and {module} holds no open request for it.{there} "
                            + finding["message"]})
+        elif not stale:
+            steps[scenario.made].append({
+                **known, "code": f"{name}_not_made", "route": item["route"],
+                "message": f"{scope}: {item['need']} ({'; '.join(item['candidate_values'])}){there}"})
         else:
-            steps[MADE].append({
-                "severity": "block", "code": "input_form_not_made", "scope": scope, "module": module,
-                "route": item["route"], "message": f"{scope}: {item['need']} ({'; '.join(item['candidate_values'])})"})
+            steps[scenario.named].append({
+                **known, "code": f"{name}_not_named",
+                "message": f"State 6 changed since {scope} asked for {scenario.needs}, and its note still writes the "
+                           f"data out.{there} {finding['message']}"})
     return {step: {"schema_version": STEP_SCHEMA, "step": step, "ready": not found, "findings": found}
             for step, found in steps.items()}
+
+
+def report(project: Path, step: str) -> dict[str, Any]:
+    """The report of one step, by its name alone."""
+    return reports(project, next(name for name, item in WITH_STEPS.items() if step in item.steps))[step]

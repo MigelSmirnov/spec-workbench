@@ -37,17 +37,29 @@ recorded facts, the finding's code and the judgement kept for it, never by a mod
 | Scenario | When | Action |
 |---|---|---|
 | `input_form` | The judge found that a callable's inputs are a form (lint L8, `data`) | the scenario's own graph |
-| `author` | Something is certain, or judged to be data | `author_notes` |
+| `table` | A note writes out a correspondence: certain by its form, or the judge named `home_kind` `table` | the scenario's own graph |
+| `author` | Something else is certain, or judged to be data | `author_notes` |
 | `judge` | Only suspicions, some not judged | `notes.judge` |
 | `confirm` | All judged to be no data, not confirmed | `notes.confirm`, the owner's |
 
-A scenario with steps of its own is a graph of its own, entered on that branch and skipped on any other.
-`notes_input_form` is the first:
+A scenario with steps of its own is a graph of its own, entered on that branch and skipped on any other. Both so
+far bring what State 6 lacks for a note. `notes_input_form`:
 
 | Step | Open when | Action |
 |---|---|---|
 | `input_form_requested` | No open structure request `input_form` names the callable | `request_input_form` |
 | `input_form_made` | The request is open: models, rules and config are as they were | `make_input_form`, in State 6 |
+
+`notes_table`:
+
+| Step | Open when | Action |
+|---|---|---|
+| `table_requested` | No request `mapping` or `allow_list` names the callable | `request_table`; the finding lists the tables already keyed by the enumeration |
+| `table_made` | The request is open | `make_table`, in the data room |
+| `table_named` | Models, rules or config changed since, and the note still writes the data out | `name_table` |
+
+A form needs no third step: it changes the signature, and the finding goes with it. That State 6 changed does not
+prove the change was this table: the author who finds it was not asks again.
 
 The phases name their graph in `authoring_sequence.json` (`graph`), and State 7 its `scenarios`: that is the
 index, and `authoring next` and `advance` take the graph from it.
@@ -124,8 +136,9 @@ contradicts the report is `outcome: error`, never a verdict.
 `branch` is optional: the report field that names a scenario, and the action of each. A scenario that is not
 listed is a report of another shape.
 
-To add a scenario: a value in `scenarios.py`, its action here, and, if it has steps, its graph in `graphs.py`,
-`scenarios` of the graph that enters it, and the index.
+To add a scenario: a value in `scenarios.py` and its action here; if it has steps, a row of `WITH_STEPS` there
+(its graph follows from it), its steps here, their actions in `SCENARIO_ACTIONS` of `design_authoring_next.py`,
+and the index.
 
 To add a step: describe it there, add it to its graph in
 `kernel_workbench/graphs.py`, and give the direct function it is compared with.

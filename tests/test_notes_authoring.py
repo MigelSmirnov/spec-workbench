@@ -415,8 +415,11 @@ def test_a_judgement_settles_its_suspect_until_the_note_changes():
 
 def test_the_judge_answer_parses_strictly():
     from notes_authoring import judge
-    assert judge.parse('noise {"verdict": "data", "reason": "a bound", "home": "x"} tail')["verdict"] == "data"
-    for bad in ("no json", '{"verdict": "maybe", "reason": "r"}', '{"verdict": "data", "reason": ""}'):
+    assert judge.parse('noise {"verdict": "data", "reason": "a bound", "home_kind": "constant"} tail')["home_kind"] == "constant"
+    # a finding that is no data has no home, whatever the answer says
+    assert judge.parse('{"verdict": "not_data", "reason": "wording", "home_kind": "table"}')["home_kind"] == ""
+    for bad in ("no json", '{"verdict": "maybe", "reason": "r"}', '{"verdict": "data", "reason": ""}',
+                '{"verdict": "data", "reason": "r"}', '{"verdict": "data", "reason": "r", "home_kind": "F6"}'):
         with pytest.raises(ValueError):
             judge.parse(bad)
 

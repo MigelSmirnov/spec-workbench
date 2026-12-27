@@ -10,6 +10,7 @@ from typing import Any, Callable
 from assembly_workbench.model import CHECK_ORDER
 from kernel_workbench import adapter
 from kernel_workbench.model import check_result, encode, tree_digest
+from notes_workbench import scenarios
 
 TOOLS_ROOT = adapter.TOOLS_ROOT
 DECISION = "next"
@@ -67,13 +68,14 @@ def _notes_snapshot(case: Path) -> str:
 
 
 def _notes_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
-    from notes_workbench import gate, propagation, scenarios
+    from notes_workbench import gate, propagation
     from spec_projection_workbench import verify
 
     call = {"projection_verify": verify, "notes_gate": gate.coverage,
             "notes_propagated": lambda project: propagation.propagate(
                 project, base_ref=propagation.LAST_SYNC, write=False),
-            **{step: lambda project, step=step: scenarios.input_form(project)[step] for step in INPUT_FORM_ORDER}}[name]
+            **{step: lambda project, step=step: scenarios.report(project, step)
+               for item in scenarios.WITH_STEPS.values() for step in item.steps}}[name]
     try:
         report = call(case)
     except (ValueError, OSError):  # what the commands answer with exit 2 and no report
@@ -154,14 +156,12 @@ def delegated_step(case: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         state2_gate.status(case, decision["step"])
 
 
-def input_form_step(case: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    """What the input form scenario decides, by the graph's own rule, and the findings of that step."""
-    from notes_workbench import scenarios
-
-    bound, reports = {"snapshot": "", "tools": ""}, scenarios.input_form(case)
-    decision = _decide(INPUT_FORM_ORDER)(
-        {name: adapter.reduce_report(name, adapter.load_operations()[name], reports[name], **bound)
-         for name in INPUT_FORM_ORDER}, **bound)
+def scenario_step(case: Path, branch: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """What a scenario of the notes decides, by its graph's own rule, and the findings of that step."""
+    bound, reports = {"snapshot": "", "tools": ""}, scenarios.reports(case, branch)
+    graph = GRAPHS[GRAPHS["notes"].scenarios["notes_gate", branch]]
+    decision = graph.decide({name: adapter.reduce_report(name, adapter.load_operations()[name], reports[name], **bound)
+                             for name in graph.nodes}, **bound)
     return decision, reports[decision["step"]]["findings"] if decision["step"] else []
 
 
@@ -173,8 +173,6 @@ def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: s
 
 
 NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
-# The scenario of a callable whose input needs a form: the author asks for it, State 6 makes it.
-INPUT_FORM_ORDER = ("input_form_requested", "input_form_made")
 # The form of the frame first: a frame the gate refuses is one the rounds cannot see.
 # then the research, where the case declares its sources: a round on an unresearched text asks about inventions.
 STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
@@ -199,10 +197,11 @@ GRAPHS = {
                       check_result, check_result, tree_digest, _python_tools),
     "notes": Graph("notes_readiness", "Whether the State 7 notes are ready for a question round", NOTES_ORDER,
                    _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _notes_decide,
-                   {("notes_gate", "input_form"): "notes_input_form"}),
-    "notes_input_form": Graph("notes_input_form", "What gives a callable the form of input its notes describe",
-                              INPUT_FORM_ORDER, _notes_direct, _notes_served, _notes_snapshot, _notes_tools,
-                              _decide(INPUT_FORM_ORDER)),
+                   {("notes_gate", branch): f"notes_{branch}" for branch in scenarios.WITH_STEPS}),
+    # what State 6 lacks for a note: the author asks for it, State 6 makes it, the note is written on it
+    **{f"notes_{branch}": Graph(f"notes_{branch}", f"What gives a callable {item.needs} its notes ask for", item.steps,
+                                _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(item.steps))
+       for branch, item in scenarios.WITH_STEPS.items()},
     "state0": Graph("state0_readiness", "Whether the State 0 product frame is ready for the owner's acceptance",
                     STATE0_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools,
                     _decide(STATE0_ORDER)),
