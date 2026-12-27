@@ -200,6 +200,8 @@ the signal is DATA under the rules, or NOT_DATA.
   are then a closed list of variants, whose home is one model per kind of input under a
   discriminated_union in State 6 (SPEC_STANDARD 15.2, check 0). It is NOT_DATA when the
   input means the same for every member and the clause only names both.
+  Ask this of that signal alone: under any other signal, a note that says which declared
+  model the code builds or returns for each member is F4.
 
 The burden of proof is on NOT_DATA. A missed value reaches the generated code as a
 guess; a false alarm costs one look. Answer NOT_DATA only when you can say what in the
