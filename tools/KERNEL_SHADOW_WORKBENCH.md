@@ -80,6 +80,7 @@ main route:
 |---|---|---|
 | `state2_form` | as in `state2` | as in `state2` |
 | `tests_plan` | `tests.check` | `settle_tests` |
+| `tests_surface` | `author_tests_surface`: no list yet | `settle_tests_surface` |
 | `run_diagnosis` | `tests.run`: nothing was run yet | `diagnose_run` |
 
 `state0` takes the form gate of the product frame, the place of what the owner gave, its research and the state of
