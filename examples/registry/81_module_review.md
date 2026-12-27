@@ -1,6 +1,6 @@
 # Stage 8.1 — module review of Registry (2026-11-25)
 
-The record behind `81_module_review_status.json`. Each of the 23 modules was
+The record behind `81_module_review_status.json`. Each of the then 23 modules was
 reviewed from its packet
 (`python tools/design_module_review.py examples/registry --module <name> --slice --json`)
 by the Stage 7.1 adversarial method
@@ -1463,27 +1463,6 @@ slices of 6238b9ff:
 
 ## 2026-11-30: security headers and the listener's own responses
 
-Packets compared with the slices of 706d5fdf:
-
-- data_provider: RESPONSE_SECURITY_HEADERS (four HeaderField rows) added;
-  OWNER_CONTENT_SECURITY_POLICY is . The Factory cut (normalize_spec, build_call_graph,
-  build_local_spec) and generate_data_provider_draft emit both; the draft
-  compiles. PASS.
-- service_api: a SECURITY_BOUNDARY note of _write_service_answer gives
-  every answer and refusal the four header fields in order; the
-  surface answers only what that function gives. Re-read, PASS.
-- owner_interface: _render_owner_page, the one writer of every owner
-  response, adds the four header fields in order beside the policy. Re-read,
-  PASS.
-- instance_lifecycle: the listener writes no response of its own; a raise
-  of a surface (a wiring fault) closes the connection staged, with one
-  line naming the surface and the exception's class. The line's words may
-  vary; nothing reads them. Re-read, PASS.
-- every other module: only the decision texts it is shown (A16, A19) or
-  line and note indices changed; re-hashed.
-
-## 2026-11-30: security headers and the listener's own responses
-
 Packets (`design_module_review.py --slice`) compared with the slices of
 706d5fdf:
 
@@ -1518,3 +1497,41 @@ Packets (`design_module_review.py --slice`) compared with the slices of
 - `migration_import`: The revised A19 text changes HTTP output only. Imported values have no route to response field names.
 - `service_api`: The response note covers both answers and refusals and guarantees one occurrence per case-insensitive field name. The witness rejects a conflicting second occurrence on the wire.
 - `owner_interface`: The owner-page response uses exactly one of each security field and declares the UTF-8 HTML media type. Its wire-level witness rejects an identical repeated field.
+
+## 2026-12-27: the fiscal-address release, all 26 modules
+
+The ledger held 23 modules; `owner_form_values`, `model_fields` and
+`owner_pages` are recorded for the first time. An independent reader, who
+wrote none of the texts, read these three whole and every other module's
+changes since 30619675, then re-read what the corrections changed
+(aee071a7 to 20baddc8). No module is AMBIGUITY. State 7 round-61 covered the
+17 modules whose notes changed or whose packets did; it closed with no
+blocking topic.
+
+- `owner_pages`, `owner_form_values`: emitted. The reader rendered 300 random
+  answers of each of the 21 owner answer kinds and read every form back
+  through the emitted reading; the one form that did not read back, a grant
+  with no project id, is no longer sent by a browser (`required`). In these
+  runs `model_items`, `read_digits_text` and `mint_identity` were stand-ins.
+- `model_fields`: only the way the fields are found varies; recorded as PASS.
+- The reader's findings on the texts and pages were taken into OR-09 and
+  corrected in States 0, 1, 3, 5 and 6 before this record.
+
+Left as they are, known:
+
+- The import's accept step binds the file kept now, not the one the mapping in
+  that browser tab showed; a mapping of no pick shows an empty list of errors;
+  the upload page shows a project's status as the file writes it. The import
+  is done (OR-09).
+- `flow:import_from_vps` lists a missing tax-id answer, which the page cannot
+  leave missing.
+- State 0's OR-09 speaks of one grant form with a required project id; both
+  forms of the page have it, and only the answer to a pending request was
+  unreadable when empty.
+- `60_contracts.md` explains a page without a CSRF value by the sign-in page
+  alone; a session ended during its request is the other case (State 5).
+- The packets of `owner_pages` and `owner_form_values` do not hold the models
+  and tables their emitters read from the whole specification.
+
+A duplicate, damaged copy of the section of 2026-11-30 on security headers was
+removed; its whole text stands above.
