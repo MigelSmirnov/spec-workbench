@@ -181,8 +181,8 @@ STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
 DELEGATED_STEPS = ("state2_receipt", "state2_draft", "state2_route", "state2_review", "state2_owner",
                    "state2_delegation")
 LATER_STATE_ORDERS = {
-    1: ("state1_research", "state1_round"),
-    2: (*DELEGATED_STEPS, "state2_research", "state2_round"),
+    1: ("state1_form", "state1_research", "state1_round"),
+    2: (*DELEGATED_STEPS, "state2_form", "state2_research", "state2_round"),
 }
 # A repair that begins in an earlier state: a later state is asked only once every state before it is closed,
 # because an edit of an earlier text reopens the units of the later ones that read it.
@@ -206,7 +206,7 @@ GRAPHS = {
                     STATE0_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools,
                     _decide(STATE0_ORDER)),
     **{f"state{state}": Graph(f"state{state}_readiness",
-                              f"Whether State {state} is researched and closed by its question rounds", order,
+                              f"Whether State {state} is written in its form, researched and closed by its question rounds", order,
                               _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(order))
        for state, order in LATER_STATE_ORDERS.items()},
     "repair": Graph("states_0_2_repair", "What a repair reaching States 0 to 2 has to do next", REPAIR_ORDER,

@@ -83,14 +83,16 @@ its question rounds, in that order, and names the first open one:
 
 When all are ready the frame waits for the owner's acceptance, which no graph gives.
 
-`state1` and `state2` take the research of the state and the state of its
-question rounds (`stateN_research`, `stateN_round`, with the same actions). A
+`state1` and `state2` take the form of the state (`stateN_form`, action
+`author_state`), its research and the state of its question rounds
+(`stateN_research`, `stateN_round`, with the same actions). The form is
+`tools/state_gate.py`: the text is read, `design_lint` has no error, and what
+closes at the transition holds; for State 2 that every formal invariant has a
+Required tests item. A
 research is owed only by a case that declares its sources
 ([RESEARCH.md](../skills/spec-authoring/RESEARCH.md)); for any other case the
 node is ready. `advance --rounds` requires the graph of the state to name
-`research.run` before it runs one. These two graphs have no node for the form of
-the state: `authoring.py next` stops at a form that fails before it names the
-research.
+`research.run` before it runs one.
 
 For a case in the State 2 delegation pilot (`state2_delegated` in
 `PROJECT_INDEX.json`) the `state2` graph begins with six more steps
@@ -112,7 +114,7 @@ recorded answers included. Here "no findings" means none of severity `error` or
 open step from the graph itself (`graphs.delegated_step`).
 
 `repair` puts the steps of `state0`, `state1` and `state2` in one order, for a
-repair that begins in an earlier state. It adds no step. A later state is
+repair that begins in an earlier state. A later state is
 named only once every state before it is closed. The scenario over it is
 [REPAIR_SCENARIO.md](../skills/spec-authoring/REPAIR_SCENARIO.md).
 
