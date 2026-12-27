@@ -12,7 +12,7 @@ from notes_workbench import gate, language, propagation, scenarios, service
 
 def _author(args: argparse.Namespace) -> tuple[dict[str, object] | str, int]:
     """The State 7 writing environment (tools/DATA_CLOSURE_WORKBENCH.md)."""
-    from notes_authoring import accept, prompt, request
+    from notes_authoring import accept, binding, prompt, request
     from notes_authoring.index import SpecIndex
     from spec_projection_workbench import projected_spec
 
@@ -22,7 +22,8 @@ def _author(args: argparse.Namespace) -> tuple[dict[str, object] | str, int]:
     if args.author_prompt:
         if args.module not in (spec.get("module_functions") or {}):
             raise ValueError(f"unknown module: {args.module}; modules: {sorted(spec.get('module_functions') or {})}")
-        return prompt.build(args.project, args.module, spec), 0
+        findings = prompt.held_against(gate._data_lint(args.project), args.module, binding.owners(spec))
+        return prompt.build(args.project, args.module, spec, findings), 0
     result = json.loads(Path(args.author_accept).read_text(encoding="utf-8"))
     payload = accept.accept(args.project, args.module, result, spec=spec, write=not args.check)
     return payload, 0 if payload["status"] != "refused" else 1
