@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+import tests_author
 import tests_plan as plan
 from kernel_workbench import graphs
 
@@ -163,7 +164,7 @@ def test_the_room_has_a_graph_of_its_own(case):
 
     def step() -> tuple[str, str]:
         done = {"check": "state2_form", "outcome": "reported", "ready": True, "codes": {}, "errors": 0}
-        results = {"state2_form": done, **{name: graph.direct(case, name, factory_root=None, **bound) for name in ("tests_plan", "tests_surface", "run_diagnosis")}}
+        results = {"state2_form": done, **{name: graph.direct(case, name, factory_root=None, **bound) for name in ("tests_plan", "tests_surface", "tests_author", "run_diagnosis")}}
         decided = graph.decide(results, **bound)
         return decided["step"], decided["action"]
 
@@ -174,6 +175,9 @@ def test_the_room_has_a_graph_of_its_own(case):
     assert step() == ("tests_surface", "author_tests_surface")
     (case / "tests/semantic").mkdir(parents=True)
     (case / "tests/semantic/RUNTIME_SURFACE.md").write_text("| call | reaches |\n|---|---|\n| `lend(book)` | |\n", encoding="utf-8")
+    assert step() == ("tests_author", "tests.write")
+    for key in plan.decisions(case):
+        tests_author.without(case, key, "a review")
     assert step() == ("run_diagnosis", "tests.run")  # the room waits for the first assembly
     assert not any("tests_plan" in other.nodes for name, other in graphs.GRAPHS.items() if name != "tests")
     assert graph.served(case, "tests_plan", factory_root=None, **bound)["ready"]

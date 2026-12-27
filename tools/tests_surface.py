@@ -134,33 +134,37 @@ def _known(tree: ast.Module) -> dict[str, str]:
             return known
 
 
-def tests(case: Path) -> dict[str, dict[str, Any]]:
-    """Every test with the calls it makes, its helpers' included, as [name, line, the call itself or None]."""
-    found = {}
-    for path in sorted((case / "tests/semantic").glob("test_*.py")):
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
-        except SyntaxError as error:
-            raise SurfaceError(f"{path.name}: {error}") from error
-        known = _known(tree)
-        bodies = {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
-        used: dict[str, list[tuple[str, int, ast.Call | None]]] = {}
-        names: dict[str, set[str]] = {}
-        for name, body in bodies.items():
-            calls = {id(node.func): node for node in ast.walk(body) if isinstance(node, ast.Call)}
-            inner = {id(node.value) for node in ast.walk(body) if isinstance(node, ast.Attribute)}
-            used[name] = [(chain, node.lineno, calls.get(id(node))) for node in ast.walk(body)
-                          if isinstance(node, ast.Attribute) and id(node) not in inner and (chain := _chain(node, known))]
-            names[name] = {node.id for node in ast.walk(body) if isinstance(node, ast.Name)} & bodies.keys()
-        for name, body in bodies.items():
-            if name.startswith("test_"):
-                reached, queue = set(), [name]
-                while queue:
-                    if (one := queue.pop()) not in reached:
-                        reached.add(one)
-                        queue += names[one]
-                found[f"{path.stem}::{name}"] = {"file": path.name, "calls": [call for one in sorted(reached) for call in used[one]]}
+def of_file(name: str, text: str) -> dict[str, dict[str, Any]]:
+    """Every test of a file with the calls it makes, its helpers' included, as [name, line, the call itself or None]."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError) as error:
+        raise SurfaceError(f"{name}: {error}") from error
+    found, known = {}, _known(tree)
+    bodies = {node.name: node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    used: dict[str, list[tuple[str, int, ast.Call | None]]] = {}
+    names: dict[str, set[str]] = {}
+    for one, body in bodies.items():
+        calls = {id(node.func): node for node in ast.walk(body) if isinstance(node, ast.Call)}
+        inner = {id(node.value) for node in ast.walk(body) if isinstance(node, ast.Attribute)}
+        used[one] = [(chain, node.lineno, calls.get(id(node))) for node in ast.walk(body)
+                     if isinstance(node, ast.Attribute) and id(node) not in inner and (chain := _chain(node, known))]
+        names[one] = {node.id for node in ast.walk(body) if isinstance(node, ast.Name)} & bodies.keys()
+    for test in bodies:
+        if test.startswith("test_"):
+            reached, queue = set(), [test]
+            while queue:
+                if (one := queue.pop()) not in reached:
+                    reached.add(one)
+                    queue += names[one]
+            found[f"{Path(name).stem}::{test}"] = {"file": name, "calls": [call for one in sorted(reached) for call in used[one]]}
     return found
+
+
+def tests(case: Path) -> dict[str, dict[str, Any]]:
+    """Every test of the case, as ``of_file`` reads it."""
+    return {test: body for path in sorted((case / "tests/semantic").glob("test_*.py"))
+            for test, body in of_file(path.name, path.read_text(encoding="utf-8")).items()}
 
 
 def _listed(chain: str, listed: dict[str, dict[str, Any]]) -> str | None:
@@ -235,6 +239,33 @@ def _list_findings(case: Path, listed: list[dict[str, Any]], stop: Any) -> None:
         stop("SURFACE-SEAM-UNUSED", f"no capability enters by the seam `{point}`", point, "warning")
 
 
+def _call_findings(known: dict[str, dict[str, Any]], text: str, by_name: dict[str, list[str | None]], stop: Any) -> None:
+    """What the tests call beside the list, or with other parameters than it gives."""
+    common = set(re.findall(r"`(\w+)=", _conventions(text)))
+    unlisted: dict[str, set[str]] = {}
+    wrong: dict[str, set[str]] = {}
+    for test, body in known.items():
+        for chain, line, call in _made(body, by_name):
+            if (name := _listed(chain, by_name)) is None:
+                unlisted.setdefault(chain, set()).add(test)
+            elif call is not None and name == chain and not any(_accepts(one, call, common) for one in by_name[name]):
+                wrong.setdefault(name, set()).add(f"{body['file']}:{line}")
+    for chain, users in sorted(unlisted.items()):
+        stop("TESTS-UNLISTED-CALL", f"{chain} is in no table of the surface; {len(users)} tests call it", chain, tests=sorted(users))
+    for name, places in sorted(wrong.items()):
+        stop("TESTS-WRONG-CALL", f"{name} is called with other parameters than the surface gives it: "
+                                 f"{', '.join(sorted(places))}", name)
+
+
+def held(case: Path, name: str, text: str) -> list[str]:
+    """What stops a file that is not in the case yet: its syntax and its calls."""
+    said: list[str] = []
+    listed = (case / SURFACE).read_text(encoding="utf-8")
+    by_name = {call: signatures for row in rows(listed) for call, signatures in row["calls"].items()}
+    _call_findings(of_file(name, text), listed, by_name, lambda code, message, key, **more: said.append(message))
+    return said
+
+
 def status(case: Path) -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
     known: dict[str, dict[str, Any]] = {}
@@ -253,20 +284,7 @@ def status(case: Path) -> dict[str, Any]:
             _list_findings(case, listed, stop)
             known = tests(case) if listed else {}
             by_name = {name: signatures for row in listed for name, signatures in row["calls"].items()}
-            common = set(re.findall(r"`(\w+)=", _conventions(text)))
-            unlisted: dict[str, set[str]] = {}
-            wrong: dict[str, set[str]] = {}
-            for test, body in known.items():
-                for chain, line, call in _made(body, by_name):
-                    if (name := _listed(chain, by_name)) is None:
-                        unlisted.setdefault(chain, set()).add(test)
-                    elif call is not None and name == chain and not any(_accepts(one, call, common) for one in by_name[name]):
-                        wrong.setdefault(name, set()).add(f"{body['file']}:{line}")
-            for chain, users in sorted(unlisted.items()):
-                stop("TESTS-UNLISTED-CALL", f"{chain} is in no table of the surface; {len(users)} tests call it", chain, tests=sorted(users))
-            for name, places in sorted(wrong.items()):
-                stop("TESTS-WRONG-CALL", f"{name} is called with other parameters than the surface gives it: "
-                                         f"{', '.join(sorted(places))}", name)
+            _call_findings(known, text, by_name, stop)
             used = {_listed(chain, by_name) for body in known.values() for chain, _, _ in body["calls"]}
             for name in sorted(by_name.keys() - used) if known else ():
                 stop("SURFACE-UNUSED", f"no test calls {name}", name, "warning")
