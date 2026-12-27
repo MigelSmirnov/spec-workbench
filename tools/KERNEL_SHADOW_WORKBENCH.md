@@ -13,6 +13,7 @@ python tools/design_kernel_shadow.py <project> --graph state0  # the product fra
 python tools/design_kernel_shadow.py <project> --graph state1  # research and rounds of State 1 (state2 likewise)
 python tools/design_kernel_shadow.py <project> --graph repair  # States 0 to 2 as one route
 python tools/design_kernel_shadow.py <project> --graph design  # States 0 to 6 as one route
+python tools/design_kernel_shadow.py <project> --graph tests   # what the tests of State 2 have to show
 python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
 ```
 
@@ -71,6 +72,14 @@ prove the change was this table: the author who finds it was not asks again.
 
 The phases name their graph in `authoring_sequence.json` (`graph`), and State 7 its `scenarios`: that is the
 index, and `authoring next` and `advance` take the graph from it.
+
+`tests` is the tests' own room ([TESTS_ROOM.md](../skills/spec-authoring/TESTS_ROOM.md)). It stops nothing on the
+main route:
+
+| Step | Not ready, no findings | Findings |
+|---|---|---|
+| `state2_form` | as in `state2` | as in `state2` |
+| `tests_plan` | `tests.check` | `settle_tests` |
 
 `state0` takes the form gate of the product frame, the place of what the owner gave, its research and the state of
 its question rounds, in that order, and names the first open one:
