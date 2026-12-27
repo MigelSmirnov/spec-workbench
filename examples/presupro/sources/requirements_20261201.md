@@ -48,7 +48,8 @@ badly is a defect of the service, not a gap the agent fills by guessing.
 | PP-R12 | `estimate.update` gets a single-route capability with ports (PP-R02, PP-R03). | hand change: `estimate.update.patch`; PUT is the same handler and has no projection |
 | PP-R14 | The MCP `create_estimate` can link a Registry project as HTTP does. | open — known defect `mcp-create-estimate-drops-registry-link` |
 | PP-R15 | Every operation Kernel can call has ports, all at once (owner, 2026-12-01: "all operations, now"); a bindable capability without ports stops the gate. | hand change: section D; completeness test in `tools/test_platform_surface_gate.py` |
-| PP-R16 | A Holded contact for a private customer is created as a person with the customer kind Registry gives. | hand change: the kind from Registry's `customer_kind`, or the tax id's form for a standalone estimate; the contact still gets no address (known defect `holded-contact-created-without-address`) |
+| PP-R16 | A Holded contact for a private customer is created as a person with the customer kind Registry gives. | hand change: the kind from Registry's `customer_kind`, or the tax id's form for a standalone estimate; its address is PP-R24 |
+| PP-R24 | A new Holded contact carries the client's fiscal address: address, postcode, city, province and country, each when it is recorded (owner, 2026-12-26). For an estimate linked to a Registry project they are read from Registry for each document, like the tax id and legal name (PP-R10), and are personal data like them. A client without an address gets a contact without one, as before. A contact Holded already has is neither compared nor updated, and the address of the object is never copied. | hand change (`02304a17`, PR #453): needs a Registry that serves the address (2.1.0); not yet checked against Holded itself |
 
 ## D. Every operation Kernel can call (2026-12-01)
 
@@ -169,6 +170,7 @@ by the design states.
 | 2026-12-19 | `898483b1` | `main` | none yet | estimates created from 2026-12-21 UTC: exact decimals, each line amount rounded half up, IVA rounded once per rate; earlier estimates keep the old arithmetic (brief, section 5) |
 | 2026-12-19 | `e8c21ea6` | `main` | none yet | waste and margin of a line reach the Holded document in its unit price; how Holded rounds a price of more than two decimals is not verified |
 | 2026-12-20 | `4eea435f` | `main` | none yet | the client's PDF shows no margin, its line prices include waste and margin, a discount is a row of the totals; the XLSX stays internal and has a margin column |
+| 2026-12-26 | `02304a17` | `agent/presupro-holded-contact-address` (PR #453) | PP-R24 | a new Holded contact carries the client's fiscal address |
 
 The rows from 2026-12-06 on were added on 2026-12-22 from the Factory history of
-`projects/PresuPro_sandbox`; no PP-R row was written for them.
+`projects/PresuPro_sandbox`; no PP-R row was written for them, except PP-R24.
