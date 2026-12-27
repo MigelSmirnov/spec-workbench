@@ -163,7 +163,7 @@ def test_the_room_has_a_graph_of_its_own(case):
 
     def step() -> tuple[str, str]:
         done = {"check": "state2_form", "outcome": "reported", "ready": True, "codes": {}, "errors": 0}
-        results = {"state2_form": done, "tests_plan": graph.direct(case, "tests_plan", factory_root=None, **bound)}
+        results = {"state2_form": done, **{name: graph.direct(case, name, factory_root=None, **bound) for name in ("tests_plan", "run_diagnosis")}}
         decided = graph.decide(results, **bound)
         return decided["step"], decided["action"]
 
@@ -171,6 +171,6 @@ def test_the_room_has_a_graph_of_its_own(case):
     plan.check(case, Provider())
     assert step() == ("tests_plan", "settle_tests")
     plan.settle(case, sorted(STOPPED), "wrong", "settled")
-    assert step() == ("", "none")
+    assert step() == ("run_diagnosis", "tests.run")  # the room waits for the first assembly
     assert not any("tests_plan" in other.nodes for name, other in graphs.GRAPHS.items() if name != "tests")
     assert graph.served(case, "tests_plan", factory_root=None, **bound)["ready"]

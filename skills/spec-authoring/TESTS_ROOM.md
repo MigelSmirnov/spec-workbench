@@ -8,8 +8,8 @@ go on. Its graph is `tests`:
 python tools/design_kernel_shadow.py <project> --graph tests
 ```
 
-Built so far: the plan, the first step. The later steps are listed below as the intended
-order; no tool runs them yet.
+Built so far: the plan, the first step, and the diagnosis of the first run. The steps between
+them are listed below as the intended order; no tool runs them yet.
 
 ## Who acts
 
@@ -18,6 +18,7 @@ order; no tool runs them yet.
 | Orchestrator | Runs the graph, hands out the tasks, brings questions to the owner | Writes no test and no text of a state |
 | Researcher | Answers the three questions about one decision | Sees no code |
 | Author of State 2 | Changes a decision the plan stops on | |
+| Diagnostician | Names the cause of what the first run left | Wrote neither the tests nor the code; corrects nothing |
 | Owner | Decides the product's questions, agrees to every paid check | |
 
 The room never edits a decision. What it finds goes to the author of State 2.
@@ -70,7 +71,46 @@ request is answered. So the plan does not replace the review of the written test
    test may replace a clock or fail a store. It is fixed before the authors start: on Registry 26 tests
    were realigned when it changed under them.
 2. **Authors**, one file a decision, in parallel; then a judge who wrote none of them.
-3. **The run**, when there is code. Coverage by branches and CRAP then ask the opposite question: which
-   code does no test reach? Each uncovered branch of a risky function gets one answer: a rule without
-   a test, behaviour no rule owns, or a branch nothing can enter. A percentage is no goal: a function of
-   Cabinet Kernel had all its lines covered and still failed.
+3. **The first run**, when there is code: a diagnosis, below.
+
+## The first run is a diagnosis
+
+The first run of an assembled application proves neither the code nor the tests. It is data. Until what
+it left has a cause, nothing is corrected: not the code, not a test, not a note. That the code does so
+is no cause. Only a later assembly goes to acceptance, and its rules are not softened for the first one.
+
+```bash
+python tools/coverage_risk.py run projects/X --out DIR --json DIR/risk.json          # in the Factory
+python tools/run_diagnosis.py take "$CASE" --build ID --app APP --risk DIR/risk.json --junit J.xml --survived S.json
+python tools/run_diagnosis.py check "$CASE" --app APP       # one question a function, of the model's quota
+python tools/run_diagnosis.py set "$CASE" "failed tests.test_a07::test_x" no_seam --quote "..." --note "..."
+python tools/run_diagnosis.py status "$CASE"                # what has no cause, and who corrects the rest
+python tools/run_diagnosis.py keep "$CASE" KEY --reason "..."   # a correction nobody is going to make
+```
+
+It explains three things: places of risky functions no test reached, tests that failed, and deliberate
+faults no test noticed. The last are made on a copy of the application, one plausible fault a copy, on
+lines the tests do run: a line that ran is not a line that was checked. No tool makes them yet;
+`--survived` takes the names of those that lived.
+
+A model answers for the unreached places. The causes of the other two are entered with `set`.
+
+| Cause | Who corrects |
+|---|---|
+| `rule_without_test`, `decision_unclear` | The state the quoted demand stands in |
+| `test_too_narrow`, `test_against_spec` | The author of the tests |
+| `no_seam` | State 6, where the points a test may enter are named |
+| `code_against_spec` | The Factory: the code or its generator |
+| `code_invented` | State 2: no document says what should happen, so it is decided first |
+| `not_reachable` | Nobody |
+
+The owner is not asked of the model: it is the earliest state that carries the quoted passage. So a note
+is corrected only when the demand stands in State 7 and nowhere before it. That a note is the only home
+of a refusal is itself worth a look: State 2 may owe the rule.
+
+A new assembly is taken again. A function whose text did not change keeps its causes for the lines still
+unreached; a changed one is asked again. The case keeps places and causes, never the application's code.
+
+The answers are a model's reading, held to the documents by their quotations only. Before a correction
+is made at the Factory, reproduce the fault. A percentage is no goal: a function of Cabinet Kernel had
+all its lines covered and still failed.
