@@ -37,7 +37,7 @@ WORKER_MODEL = "claude-opus-5-6"
 STOPS = {
     "read_revision": "orchestrator", "unchanged": "orchestrator", "commit": "orchestrator", "dispose": "orchestrator", "repair_tool_run": "orchestrator",
     "write_state": "orchestrator", "repair_research_sources": "orchestrator", "consent": "owner", "owner.answer": "owner",
-    "decision.hold": "owner", "decision.route": "owner", "decision.review": "owner", "research.run": "owner",
+    "decision.hold": "owner", "decision.route": "owner", "decision.review": "owner", "research.run": "owner", "sources.check": "owner",
 }
 
 

@@ -3,6 +3,7 @@
 
     python tools/source_ledger.py status examples/<case> --state 0 --json
     python tools/source_ledger.py open examples/<case> --state 2          # with the text of each, for the author
+    python tools/source_ledger.py check examples/<case> --state 2         # asks a model once per unknown item; quota
     python tools/source_ledger.py set examples/<case> KEY recorded --at A17 [--test "A17 test 3"|"A17 INV-02"]
     python tools/source_ledger.py set examples/<case> KEY later --state 1
     python tools/source_ledger.py set examples/<case> KEY replaced --at R0-60
@@ -21,11 +22,11 @@ opens with an id; ``requirements``, every such heading and every row of a table 
 ``marked``, every passage a line opens with the bold ``mark`` of its declaration; ``reference``, none. The numbered
 decisions of State 0 are items of States 1-2.
 
-An item has a place without a word in the ledger when a document of the states names its id, when the column a table
-of requirements declares (``answered_in``) names a decision that exists, or when its own text says ``Replaced by
-<decision>``. Any other needs an entry in ``source_ledger.json``. The entry keeps the digest of the item, so an edited
-decision is open again. The tool checks that every address exists; whether the place says what the source decided is
-asked by the research.
+A decision that is cited is not yet carried: on PresuPro all 18 omissions the researches found in decisions with an id
+were in decisions the texts named. So ``check`` asks a model about each item of a source, statement by statement
+(source_check.py), and a statement the texts do not say keeps the item open. An entry in ``source_ledger.json`` speaks
+before the check: what is replaced, deferred, outside or asked is the author's to say. A numbered decision of State 0
+has a place where a later state names it, or in the decision its text says it was ``Replaced by``.
 
 An assembled case without a ledger owes nothing until its next change begins one. Guide:
 skills/spec-authoring/RESEARCH.md.
@@ -40,6 +41,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import source_check
 from questions_workbench import documents as question_documents
 from research_workbench import service as research
 
@@ -212,44 +214,90 @@ def invalid(entry: dict[str, Any], places: set[str], tests: set[str]) -> str | N
     return None
 
 
-def _named(item: dict[str, Any], texts: dict[int, str], places: set[str]) -> dict[str, Any] | None:
-    """The fate the documents give an item themselves."""
-    if item["authority"] == "state0" and (found := REPLACED.search(item["text"])) and found[1] in places:
-        return {"fate": "replaced", "at": [found[1]]}
+def _named(item: dict[str, Any], texts: dict[int, str], places: set[str]) -> bool:
+    """Whether the texts, or the column of a table of requirements, name a place of the item."""
     if item["authority"] == "requirements":
-        at = sorted(set(ADDRESS.findall(item["answered_in"])) & places)
-        return {"fate": "recorded", "at": at} if at else None
+        return bool(set(ADDRESS.findall(item["answered_in"])) & places)
     states = STATES[1:] if item["authority"] == "state0" else STATES
-    named = [state for state in states if item["id"] and re.search(rf"(?<![\w-]){re.escape(item['id'])}(?![\w-])", texts[state])]
-    return {"fate": CITED, "at": [], "states": named} if named else None
+    return bool(item["id"]) and any(re.search(rf"(?<![\w-]){re.escape(item['id'])}(?![\w-])", texts[state])
+                                    for state in states)
 
 
-def fates(case: Path) -> list[dict[str, Any]]:
-    """Every item with its fate: ``by`` the ledger or the text; ``open`` says why it has none."""
+def _sections(case: Path) -> list[tuple[str, str]]:
+    """(decision, rule or model, its text) of States 0-2."""
+    text = _texts(case, STATES)
+    found = list(PLACE.finditer(text))
+    return [(next(name for name in match.groups() if name),
+             source_check.plain(text[match.start():after.start() if after else len(text)]))
+            for match, after in zip(found, [*found[1:], None])]
+
+
+def _set_aside(entry: dict[str, Any], item: dict[str, Any], release: str | None, state: int) -> str | None:
+    """Why an entry no longer speaks for its item."""
+    if entry.get("sha256") != item["sha256"]:
+        return "its text changed since its fate was written"
+    if entry.get("fate") == "deferred" and release == entry.get("release"):
+        return f"it waited for the release {entry['release']}, which has begun"
+    if entry.get("fate") == "later" and entry.get("state") in STATES and entry["state"] <= state:
+        return f"it was left to State {entry['state']}"
+    return None
+
+
+def last_written(case: Path) -> int:
+    return max((found for found, _ in question_documents.design_documents(case, STATES[-1])), default=0)
+
+
+def _check_texts(case: Path, state: int) -> dict[str, str]:
+    return {path.name: path.read_text(encoding="utf-8")
+            for _, path in question_documents.design_documents(case, state)}
+
+
+def fates(case: Path, state: int | None = None) -> list[dict[str, Any]]:
+    """Every item with its fate, ``by`` the ledger, the check or the text; ``open`` says why it has none.
+
+    The author's entry speaks first. Without one a decision of a source is ``unchecked`` until the check judged its
+    statements; a numbered decision of State 0 has a place where a later state names it.
+    """
+    state = last_written(case) if state is None else state
     ledger, places, tests = load(case), _places(case), _tests(case)
-    texts = {state: _texts(case, (state,)) for state in STATES}
+    texts = {number: _texts(case, (number,)) for number in STATES}
+    checks, documents, sections = source_check.load(case), source_check.plain(
+        " ".join(_check_texts(case, state).values())), _sections(case)
     out = []
     for item in items(case):
-        entry = ledger["entries"].get(item["key"])
-        row = {**item, "by": None, "fate": None, "open": None}
-        if entry is None:
-            named = _named(item, texts, places)
-            row.update({**named, "by": "text"} if named else {"open": "nothing says what became of it"})
+        entry, record = ledger["entries"].get(item["key"]), checks.get(item["key"])
+        row = {**item, "by": None, "fate": None, "open": None, "at": [], "unchecked": False,
+               "cited": _named(item, texts, places)}
+        aside = _set_aside(entry, item, ledger.get("release"), state) if entry else None
+        if entry and not aside:
+            row.update({name: value for name, value in entry.items() if name != "sha256"}, by="ledger",
+                       open=invalid(entry, places, tests))
+        elif item["authority"] == "state0":
+            if (found := REPLACED.search(item["text"])) and found[1] in places:
+                row.update(by="text", fate="replaced", at=[found[1]])
+            elif row["cited"] and not aside:
+                row.update(by="text", fate=CITED)
+            else:
+                row["open"] = aside or "nothing says what became of it"
+        elif not source_check.holds(record, item, documents, state):
+            row.update(unchecked=True, open=aside or ("it was not checked against the texts" if row["cited"]
+                                                      else "nothing says what became of it"))
+        elif missing := source_check.gaps(record):
+            row.update(by="check", open="the texts do not say " + "; ".join(
+                f"«{gap['statement']}» ({gap['verdict']}: {gap['note'].rstrip('.')})" for gap in missing))
         else:
-            row.update({k: v for k, v in entry.items() if k != "sha256"}, by="ledger")
-            why = invalid(entry, places, tests)
-            if entry.get("sha256") != item["sha256"]:
-                why = "its text changed since its fate was written"
-            elif entry["fate"] == "deferred" and ledger.get("release") == entry.get("release"):
-                why = f"it waited for the release {entry['release']}, which has begun"
-            row["open"] = why
+            quotes = [kept["quote"] for kept in record["rows"] if kept["verdict"] == "carried"]
+            later = [kept["state"] for kept in record["rows"] if kept["verdict"] == "later"]
+            row.update(by="check", fate="later" if later else "recorded" if quotes else "outside",
+                       at=sorted({name for name, text in sections if any(quote in text for quote in quotes)}),
+                       **({"state": min(later)} if later else {}))
         out.append(row)
     return out
 
 
 def _asked(case: Path, state: int) -> bool:
     """An item without a place is asked of the last state written: a decision taken at State 2 reopens no State 0."""
-    return state >= max((found for found, _ in question_documents.design_documents(case, STATES[-1])), default=0)
+    return state >= last_written(case)
 
 
 def due(row: dict[str, Any], state: int) -> str | None:
@@ -258,8 +306,6 @@ def due(row: dict[str, Any], state: int) -> str | None:
         return None  # States 1 and 2 together carry it
     if row["open"]:
         return row["open"]
-    if row["fate"] == "later" and row["state"] <= state:
-        return f"it was left to State {row['state']}"
     if row["fate"] == "question" and state == STATES[-1]:
         return f"the owner has not answered: {row['reason']}"
     return None
@@ -291,20 +337,24 @@ def undeclared(case: Path) -> list[str]:
 def status(case: Path, state: int) -> dict[str, Any]:
     dormant = (case / "global_spec.json").is_file() and not (case / FILE).is_file()
     counts: dict[str, int] = {}
+    waits = 0
     findings: list[dict[str, Any]] = []
     try:
         findings = [{"code": "SOURCE-UNDECLARED", "severity": "block", "message": message} for message in undeclared(case)]
         if not findings:
-            for row in fates(case):
-                name = "open" if row["open"] else row["fate"]
+            rows = fates(case, state)
+            for row in rows:
+                name = "unchecked" if row["unchecked"] else "open" if row["open"] else row["fate"]
                 counts[name] = counts.get(name, 0) + 1
-                if _asked(case, state) and (why := due(row, state)):
-                    findings.append({"code": "SOURCE-OPEN", "severity": "info", "key": row["key"], "source": row["source"],
+            waits = _asked(case, state) and counts.get("unchecked", 0)
+            for row in rows if _asked(case, state) and not waits else ():
+                if why := due(row, state):
+                    findings.append({"code": "SOURCE-OPEN", "severity": "block", "key": row["key"], "source": row["source"],
                                      "message": f"{row['key']} — {row['title']}: {why}."})
-    except (research.ResearchError, LedgerError) as error:
+    except (research.ResearchError, LedgerError, source_check.CheckError) as error:
         findings = [{"code": "SOURCE-INVALID", "severity": "block", "message": str(error)}]
     return {"schema_version": STATUS_SCHEMA, "project_root": case.resolve().name, "state": state,
-            "ready": dormant or not findings, "dormant": dormant,
+            "ready": dormant or not (findings or waits), "dormant": dormant,
             "summary": {**counts, "due": sum(item["code"] == "SOURCE-OPEN" for item in findings)}, "findings": findings}
 
 
@@ -313,7 +363,18 @@ def owed(case: Path, state: int) -> list[dict[str, str]]:
     if status(case, state)["dormant"] or undeclared(case) or not _asked(case, state):
         return []
     return [{"key": row["key"], "source": row["source"], "why": why, "text": row["text"]}
-            for row in fates(case) if (why := due(row, state))]
+            for row in fates(case, state) if (why := due(row, state)) and not (row["unchecked"] and row["cited"])]
+
+
+def check(case: Path, state: int, provider: Any, only: list[str] | None = None) -> dict[str, Any]:
+    """Ask a model about every decision whose standing in the texts is not known."""
+    if problems := undeclared(case):
+        raise LedgerError(problems[0])
+    if state != last_written(case):
+        raise LedgerError(f"State {last_written(case)} is the last one written: the check reads the texts up to it")
+    pending = [row for row in fates(case, state) if row["unchecked"] and (not only or row["key"] in only)]
+    notes = {source["path"]: source["note"] for source in (research.declaration(case) or {}).get("sources", [])}
+    return source_check.ask(case, state, pending, _check_texts(case, state), notes, provider)
 
 
 def settle(case: Path, key: str, entry: dict[str, Any]) -> dict[str, Any]:
@@ -341,7 +402,7 @@ def to_show(case: Path) -> list[dict[str, Any]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "open", "set", "begin", "tests"):
+    for name in ("status", "open", "check", "set", "begin", "tests"):
         command = commands.add_parser(name)
         command.add_argument("case", type=Path)
         if name == "set":
@@ -352,7 +413,10 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--reason")
         if name in ("set", "begin"):
             command.add_argument("--release", required=name == "begin")
-        if name in ("status", "open", "set"):
+        if name == "check":
+            command.add_argument("--only", nargs="+", metavar="KEY")
+            command.add_argument("--provider", choices=("codex", "openai"), default="codex")
+        if name in ("status", "open", "check", "set"):
             command.add_argument("--state", type=int, choices=STATES, required=name != "set")
         command.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -365,13 +429,20 @@ def main(argv: list[str] | None = None) -> int:
                   f"Sources, State {args.state}: {'ready' if report['ready'] else 'open'} {report['summary']}"
                   + "".join(f"\n  {item['message']}" for item in report["findings"]))
             return 0 if report["ready"] else 1
+        if args.command == "check":
+            from questions_workbench.provider import CodexCliProvider, OpenAIProvider
+
+            provider = {"codex": CodexCliProvider, "openai": OpenAIProvider}[args.provider]()
+            done = check(args.case, args.state, provider, args.only)
+            print(json.dumps(done, ensure_ascii=False, indent=2))
+            return 1 if done["failed"] else 0
         if args.command == "set":
             payload: Any = settle(args.case, args.key, {name: getattr(args, name) for name in (
                 "fate", "at", "tests", "reason", "release", "state")})
         elif args.command == "begin":
             payload = {**load(args.case), "release": args.release}
             _write(args.case, payload)
-            payload = [row["key"] for row in fates(args.case) if row["open"] and row["fate"] == "deferred"]
+            payload = [key for key, entry in payload["entries"].items() if entry.get("release") == args.release]
         else:
             payload = to_show(args.case) if args.command == "tests" else owed(args.case, args.state)
         if args.command == "open" and not args.json:
@@ -379,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
-    except (research.ResearchError, LedgerError, OSError) as error:
+    except (research.ResearchError, LedgerError, source_check.CheckError, RuntimeError, OSError) as error:
         print(f"source_ledger: {error}", file=sys.stderr)
         return 2
 

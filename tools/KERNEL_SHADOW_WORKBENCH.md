@@ -78,7 +78,7 @@ its question rounds, in that order, and names the first open one:
 | Step | Not ready, no findings | Findings |
 |---|---|---|
 | `state0_frame` | — | `author_product_frame` |
-| `state0_sources` | — | `settle_sources` |
+| `state0_sources` | `sources.check` | `settle_sources` |
 | `state0_research` | `research.run` | `repair_research_sources` |
 | `state0_round` | `questions.ask` | `dispose_topics` |
 

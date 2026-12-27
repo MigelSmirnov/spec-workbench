@@ -73,15 +73,25 @@ stops the chain before the research while one is open.
 | `outside` | Not this product's; the reason says who keeps it. |
 | `question` | The owner is asked. State 2 does not close on it. |
 
-An item the texts name by its id needs no entry and is reported as `cited`. An entry goes stale with the
+A decision the texts cite is not yet carried: of the omissions the researches of
+PresuPro found in decisions with an id, all 18 were in decisions the texts named.
+So `sources.check` asks a model about each decision of a source, statement by
+statement, with the texts of the states: it is said here (with the passage), it is
+missing, the texts say otherwise, it is a later state's, it decides nothing. The
+tool looks up every quotation and names a sentence nobody judged. What is missing
+stops the state; what is a later state's is handed to that state. An answer stays
+good while its passages stand, so an edit asks again only about what it touched.
+The check costs a model call for each unknown decision: like a research it runs
+when the author says so (`advance --rounds`), with the owner's agreement. Its
+answers are kept in `source_checks.json`. An entry of the author speaks before it. An entry goes stale with the
 text of its item. An item is asked of the last state written, so a decision the
 owner takes at State 2 reopens no State 0.
 
-The tool checks that an address exists. Whether the place says what the source
-decided is the research's question (`missing`, `contradicts`), and a cited
-item may stand there in part: of the omissions the researches of PresuPro found
-in decisions with an id, all 18 were in decisions the texts named. Write an entry
-where the mention is not the answer, above all for what is deferred. `source_ledger.py tests` lists the items that became
+The check is a model's reading: near the border of two states it calls the same
+kind of fact missing in one decision and a later state's in another. Either way
+the fact is asked again. The numbered decisions of State 0 are not checked by a
+model: a later state that names one is taken at its word. Write an entry for what
+is deferred. `source_ledger.py tests` lists the items that became
 rules with the tests that show them: the input of the tests' own work.
 
 ## What the research reports
