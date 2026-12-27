@@ -51,6 +51,8 @@ def finding_key(finding: dict[str, Any]) -> str:
     """One finding of one note text: the note's digest and what was found."""
     what = [finding.get("rule"), finding.get("code"), finding.get("signal"),
             str(finding.get("value") or ""), finding.get("enum") or ""]
+    if finding.get("evidence_sha"):  # a question over several notes: an edit of any of them asks again
+        what.append(finding["evidence_sha"])
     return f"{finding.get('note_sha')}:{hashlib.sha256(json.dumps(what).encode()).hexdigest()[:16]}"
 
 
@@ -188,6 +190,13 @@ the signal is DATA under the rules, or NOT_DATA.
 - A number or name that stands for a member of a declared set (phase 3 of a declared
   sequence of phases, the members of an enumeration written as words or numerals) is
   DATA: the note must name the member by its address.
+
+- The signal input_by_member asks about a FORM, not a value: a callable takes an
+  enumeration and optional inputs, and its notes tie an input to a member. It is DATA when
+  a member needs, or alone reads, an input the other members do not: the accepted inputs
+  are then a closed list of variants, whose home is one model per kind of input under a
+  discriminated_union in State 6 (SPEC_STANDARD 15.2, check 0). It is NOT_DATA when the
+  input means the same for every member and the clause only names both.
 
 The burden of proof is on NOT_DATA. A missed value reaches the generated code as a
 guess; a false alarm costs one look. Answer NOT_DATA only when you can say what in the

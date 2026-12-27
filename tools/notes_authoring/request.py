@@ -19,7 +19,8 @@ from notes_authoring.index import SpecIndex
 
 SCHEMA = "spec_workbench_structure_request.v1"
 FILE_SCHEMA = "spec_workbench_structure_requests.v1"
-VALUE_KINDS = frozenset({"threshold", "path", "rate", "coefficient", "allow_list", "mapping", "enumeration", "other"})
+VALUE_KINDS = frozenset({"threshold", "path", "rate", "coefficient", "allow_list", "mapping", "enumeration", "input_form",
+                         "other"})
 ROUTES = frozenset({"state6", "author", "owner"})
 REQUIRED_NAMESPACES = frozenset({"models", "rules", "config"})
 DIRECTORY = "notes_authoring"
