@@ -8,8 +8,7 @@ go on. Its graph is `tests`:
 python tools/design_kernel_shadow.py <project> --graph tests
 ```
 
-Built so far: the plan, the check of the surface, and the diagnosis of the first run. No tool
-runs the authors of the tests and their judge yet.
+Its steps: the plan, the check of the surface, the authors and their judge, the diagnosis of the first run.
 
 ## Who acts
 
@@ -19,6 +18,8 @@ runs the authors of the tests and their judge yet.
 | Researcher | Answers the three questions about one decision | Sees no code |
 | Author of State 2 | Changes a decision the plan stops on | |
 | Owner of the surface | Keeps the one list of what a test may call, with States 5 and 6 | Leaves a point of entry unnamed |
+| Author of the tests | Writes one decision's file from the documents and the list; corrects it once | Sees no code, no run and no test written before |
+| Judge | Names the faults the file would let pass | Has not written it; writes no test |
 | Diagnostician | Names the cause of what the first run left | Wrote neither the tests nor the code; corrects nothing |
 | Owner | Decides the product's questions, agrees to every paid check | |
 
@@ -105,10 +106,43 @@ capabilities, the check names every one of the 14 witnesses that failed there fo
 stops on the clock and the failing store, which States 5 and 6 supported in other places: a seam has one
 home. The tool does not judge whether a capability called `outside` really is.
 
-## After the surface
+## The authors and the judge
 
-1. **Authors**, one file a decision, in parallel; then a judge who wrote none of them.
-2. **The first run**, when there is code: a diagnosis, below.
+Three steps a decision, each one question to a model: `write`, `judge`, `correct`.
+
+```bash
+python tools/tests_author.py status "$CASE"                    # what each decision waits for; asks nobody
+python tools/tests_author.py run "$CASE" --only A07 --steps 3  # of the model's quota: agree on it with the owner
+python tools/tests_author.py close "$CASE" A07 F3 --reason "..."          # or --tests test_x "test_y[case]"
+python tools/tests_author.py adopt "$CASE" A07 --reason "..."             # a file from before, or changed by hand
+python tools/tests_author.py without "$CASE" A21 --reason "a review: nothing runs"
+```
+
+The author gets States 2, 5 and 6 and the surface, not State 7: a value that stands only in a note is then
+missed here, and not first by the one who writes the code. What the documents leave open the author leaves out
+and says so at the end of the file, `# UNSETTLED: ...`; `status` shows those lines beside what the judge found
+no call for. They are work for the author of State 2 or the owner of the surface.
+
+An answer that breaks one of these is asked for once more and then stays outside the case, in
+`tests/semantic/rejected/`:
+
+| Held to | Why |
+|---|---|
+| It calls what is listed, with the parameters given | As the surface does |
+| Every tagged witness has its test; every case a literal name of at most 60 characters | A case without a name cannot be followed from one version to the next; a value of 50 MB became a name once |
+| A correction closes each finding with a test that is there, or declines it with a reason | The judge's list is no advice |
+| A correction loses no case and changes no test or value unsaid | Two faults the first version noticed passed the corrected one |
+
+The last check reads the tests and their values, not their helpers. It sees that something changed, not whether
+that weakened it.
+
+Once the application has run, a failure `run_diagnosis` traced to the tests comes back here as a finding, and so
+does a decision whose text changed. A failure is no reason to touch the file before it has a cause.
+
+On three decisions of Registry, with 26 faults written down beforehand, the corrected files noticed 21, the first
+versions 14, and the tests of the same decisions before them 6. That was one answer of each kind, before the checks
+above existed. The judge named all five faults the author of A01 had missed. Of 259 cases 27 still failed on the
+unbroken application: the surface left a use open, a test was wrong, or the application was.
 
 ## The first run is a diagnosis
 

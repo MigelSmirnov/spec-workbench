@@ -1,0 +1,200 @@
+"""One file of tests a decision, its judge and its one correction (tools/tests_author.py)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+import tests_author as author
+
+RULES = """# State 2 — Rules
+
+## Accepted decision A01 — a book is lent for a week
+
+Accepted.
+
+### Normative rules
+
+1. A book is lent for one to seven days.
+
+### Formal invariants
+
+```text
+lent => 1 <= days <= 7   -- A01-1
+```
+
+### Required tests
+
+- Witness: a book lent for eight days is refused. [witness: verification:shop_a01_eight_days_refused]
+
+### Consequence
+
+None.
+"""
+LIST = """| call | reaches |
+|---|---|
+| `lend(book, days=…)` | `serve` |
+"""
+FIRST = '''import pytest
+
+
+@pytest.mark.parametrize("days", [1, 7], ids=["one", "seven"])
+def test_lent(semantic_runtime, days):
+    assert semantic_runtime.lend("b", days=days) == "lent"
+
+
+def test_eight_days_refused(semantic_runtime):
+    assert semantic_runtime.lend("b", days=8) == "refused"
+
+
+# UNSETTLED: nothing shows the clock.
+'''
+ZERO = '''
+
+def test_zero_refused(semantic_runtime):
+    assert semantic_runtime.lend("b", days=0) == "refused"
+'''
+JUDGED = {"expectations": [], "faults": [{"item": "rule 1", "fault": "zero days are lent", "why": "never asked"}],
+          "misuse": [], "not_showable": ["the shelf"]}
+
+
+class Model:
+    name = "stand-in"
+
+    def __init__(self, **answers):
+        self.answers = {"write": [FIRST], "judge": [json.dumps(JUDGED)], "correct": [], **answers}
+        self.asked: list[tuple[str, str]] = []
+
+    def complete(self, instructions, text):
+        kind = {author.WRITE: "write", author.JUDGE: "judge", author.CORRECT: "correct"}[instructions]
+        self.asked.append((kind, text))
+        return self.answers[kind].pop(0), {}
+
+
+def _answer(text, findings, **changed):
+    return f"{text}\n{author.MARK}\n" + json.dumps({"findings": findings, "changed": changed})
+
+
+@pytest.fixture
+def case(tmp_path: Path) -> Path:
+    (tmp_path / "tests/semantic").mkdir(parents=True)
+    (tmp_path / author.tests_surface.SURFACE).write_text(LIST, encoding="utf-8")
+    (tmp_path / "02_rules.md").write_text(RULES, encoding="utf-8")
+    (tmp_path / "70_notes.md").write_text("A note nobody shows the author.\n", encoding="utf-8")
+    return tmp_path
+
+
+def _codes(case):
+    return sorted(item["code"] for item in author.status(case)["findings"])
+
+
+def _text(case):
+    return (case / "tests/semantic/test_a01.py").read_text(encoding="utf-8")
+
+
+def test_a_decision_is_written_judged_and_corrected_once(case):
+    model = Model(correct=[_answer(FIRST + ZERO, {"F1": {"tests": ["test_zero_refused"]}})])
+    assert author.status(case)["summary"] == {"decisions": 1, "waiting": {"A01": "write"}, "questions_to_ask": 3}
+    assert author.run(case, model, steps=2) == {"done": {"A01": ["write", "judge"]}, "failed": []}
+    assert _codes(case) == ["AUTHOR-FINDING", "AUTHOR-UNSETTLED", "AUTHOR-UNSETTLED"]
+    assert author.run(case, model, steps=3)["done"] == {"A01": ["correct"]}
+    report = author.status(case)
+    assert report["ready"] and "test_zero_refused" in _text(case)
+    assert not author.tests_surface.status(case)["findings"]  # written against the list as it stands
+    assert not any("A note nobody shows" in text for _, text in model.asked)
+    assert "zero days are lent" in model.asked[-1][1]
+
+
+@pytest.mark.parametrize(("answer", "why"), [
+    (_answer(FIRST.replace("[1, 7], ids=[\"one\", \"seven\"]", "[1], ids=[\"one\"]") + ZERO, {"F1": {"tests": ["test_zero_refused"]}}), "test_lent[seven] is gone"),
+    (_answer(FIRST.replace("[1, 7]", "[1, 6]") + ZERO, {"F1": {"tests": ["test_zero_refused"]}}), "test_lent changed"),
+    (_answer(FIRST.replace('days=8) == "refused"', 'days=8)') + ZERO, {"F1": {"tests": ["test_zero_refused"]}}), "test_eight_days_refused changed"),
+    (_answer(FIRST, {"F1": {"tests": ["test_zero_refused"]}}), "not in the file"),
+    (_answer(FIRST, {}), "neither shown by a test nor declined"),
+    (FIRST, "JSON object are needed"),
+], ids=["lost-case", "changed-value", "changed-test", "no-such-test", "unanswered", "no-list"])
+def test_a_correction_that_loses_or_skips_something_stays_outside(case, answer, why):
+    model = Model(correct=[answer, answer])
+    author.run(case, model, steps=2)
+    failed = author.run(case, model)["failed"]
+    assert len(failed) == 1 and why in failed[0]
+    assert _text(case) == FIRST and "AUTHOR-REJECTED" in _codes(case)
+    assert why in model.asked[-1][1]  # the second time it was told
+
+
+def test_a_loss_that_is_said_is_taken(case):
+    less = FIRST.replace("[1, 7], ids=[\"one\", \"seven\"]", "[1], ids=[\"one\"]")
+    model = Model(correct=[_answer(less, {"F1": {"declined": "no call"}}, **{"test_lent[seven]": "the same as one"})])
+    author.run(case, model, steps=2)
+    assert author.run(case, model)["failed"] == [] and author.status(case)["ready"]
+
+
+@pytest.mark.parametrize(("old", "new", "why"), [
+    ('.lend("b", days=8)', '.take("b")', "in no table"),
+    ("test_eight_days_refused", "test_other", "no test is named test_eight_days_refused"),
+    (', ids=["one", "seven"]', "", "literal name"),
+    ('"seven"]', '"' + "x" * 61 + '"]', "literal name"),
+    ("import pytest", "import pytest, time\ntime.sleep(1)", "not allowed"),
+], ids=["unlisted", "witness", "no-ids", "long-id", "sleep"])
+def test_a_file_that_breaks_a_rule_never_reaches_the_case(case, old, new, why):
+    bad = FIRST.replace(old, new)
+    failed = author.run(case, Model(write=[bad, bad]))["failed"]
+    assert why in failed[0] and not (case / "tests/semantic/test_a01.py").exists()
+    assert author.run(case, Model(write=[bad, FIRST])) == {"done": {"A01": ["write"]}, "failed": []}
+
+
+def test_names_are_those_pytest_gives():
+    found, said = author.cases('''import pytest
+ROWS = [pytest.param(1, id="a"), pytest.param(2, id="b")]
+
+
+@pytest.mark.parametrize("y", ["p"])
+@pytest.mark.parametrize("x", ROWS)
+def test_x(x, y):
+    pass
+''')
+    assert list(found) == ["test_x[a-p]", "test_x[b-p]"] and not said
+
+
+def test_a_file_from_before_and_one_changed_by_hand_are_adopted(case):
+    path = case / "tests/semantic/test_a01_books.py"
+    path.write_text(FIRST, encoding="utf-8")
+    assert _codes(case) == ["AUTHOR-NOT-ADOPTED"]
+    author.adopt(case, "A01", "written before the room")
+    assert author.status(case)["summary"]["waiting"] == {"A01": "judge"}
+    path.write_text(FIRST.replace("[1, 7], ids=[\"one\", \"seven\"]", "[1], ids=[\"one\"]"), encoding="utf-8")
+    assert "AUTHOR-CHANGED" in _codes(case)
+    assert "changed by hand" in author.run(case, Model())["failed"][0]
+    assert author.adopt(case, "A01", "seven is A02's")["changed"] == {"test_lent[seven]": "seven is A02's"}
+
+
+def test_a_finding_is_closed_by_hand_and_a_changed_decision_opens_one(case):
+    author.run(case, Model(), steps=2)
+    with pytest.raises(author.AuthorError, match="no such test"):
+        author.close(case, "A01", ["F1"], ["test_none"], "")
+    author.close(case, "A01", ["F1"], ["test_lent[one]"], "")
+    assert author.status(case)["ready"]
+    (case / "02_rules.md").write_text(RULES.replace("one to seven", "two to seven"), encoding="utf-8")
+    assert author.status(case)["summary"]["waiting"] == {"A01": "correct"}
+    name = next(item["key"] for item in author.status(case)["findings"] if item["code"] == "AUTHOR-FINDING").split()[1]
+    author.close(case, "A01", [name], [], "the witnesses hold")
+    assert author.status(case)["ready"]
+
+
+def test_only_a_cause_that_is_the_tests_comes_back_to_the_author(case, monkeypatch):
+    author.run(case, Model(), steps=2)
+    author.close(case, "A01", ["F1"], [], "no call")
+    rows = [{"key": f"failed tests.semantic.{name}::test_lent", "owner": owner, "note": "the order is not given", "quotes": []}
+            for name, owner in (("test_a01", "factory"), ("test_a02", "tests"))]
+    monkeypatch.setattr(author.run_diagnosis, "corrections", lambda case: rows)
+    assert author.status(case)["ready"]
+    rows[0]["owner"] = "tests"
+    assert author.status(case)["summary"]["waiting"] == {"A01": "correct"}
+
+
+def test_a_decision_without_tests_holds_while_its_text_does(case):
+    author.without(case, "A01", "a review")
+    assert author.status(case)["ready"]
+    (case / "02_rules.md").write_text(RULES.replace("one to seven", "two to seven"), encoding="utf-8")
+    assert author.status(case)["summary"]["waiting"] == {"A01": "write"}
