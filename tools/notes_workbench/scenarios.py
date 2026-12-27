@@ -138,7 +138,7 @@ def _tables_by(enum: str | None, spec: dict[str, Any]) -> list[str]:
 def reports(project: Path, name: str) -> dict[str, dict[str, Any]]:
     """The steps of one scenario, each a report: the thing is requested, made in State 6 and named by the note.
 
-    A request is open until models, rules or config change (notes_authoring.request.stale). After the change the
+    A request is open until what it is about changes (notes_authoring.request.stale). After the change the
     author looks again: names what is there, or asks anew if the change was another one.
     """
     from notes_authoring import binding
@@ -156,6 +156,8 @@ def reports(project: Path, name: str) -> dict[str, dict[str, Any]]:
         tables = _tables_by(finding.get("enum"), spec) if name == TABLE else []
         if tables:
             known["tables"] = tables
+        if finding.get("ports"):
+            known["ports"] = finding["ports"]
         there = f" Tables already keyed by = models.{finding.get('enum')}: {', '.join(tables)}." if tables else ""
         if item is None or stale and not scenario.named:
             steps[scenario.requested].append({

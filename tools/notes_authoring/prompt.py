@@ -41,6 +41,8 @@ def _held(findings: list[dict[str, Any]]) -> str:
              "Your answer settles each of these: by the note, or by a structure request when the thing it needs has no home.\n"]
     for item in findings:
         lines.append(f"- `{item['scope']}` ({item['code']}): {item['message']}")
+        if item.get("ports"):
+            lines.append(f"  {', '.join(item['ports'])}: a port, which no form can hold; ask to split the callable.")
         if isinstance(item.get("judgement"), dict):
             lines.append(f"  The judge: {item['judgement'].get('reason')}")
     return "\n".join(lines) + "\n"
@@ -99,7 +101,10 @@ Keep the blocked note until the source change can be projected.
 The same holds for the form of an input (§15.2, check 0). When a note would have to say
 which member of an enumeration parameter needs which optional input, the signature lacks
 a form: request it with value_kind "input_form" and route "state6", and give as
-candidate_values each kind of input with the fields it needs.
+candidate_values each kind of input with the fields it needs. An input that is a port
+(a model of kind interface) cannot be a field of a model, so no form can hold it: then
+ask, with the same value_kind, to split the callable into one operation for each kind
+of input, and give the inputs of each.
 
 If a requirement of this module needs a value the specification does not hold, you
 write no notes for the module. You answer with structure requests instead (form

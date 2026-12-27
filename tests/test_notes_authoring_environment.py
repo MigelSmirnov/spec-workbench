@@ -191,6 +191,32 @@ def test_an_open_request_holds_the_notes_back_until_its_source_changes(case, fac
     assert written["status"] == "written" and request.load(case, "store") == []
 
 
+def _changed(**parts) -> SpecIndex:
+    return SpecIndex.build({**SPEC, **parts})
+
+
+@pytest.mark.parametrize("kind, answered_by, not_by", [
+    ("input_form", {"contracts": {**SPEC["contracts"], "load_rows": "(page: Page) -> list[Row]"}},
+     {"config": {"x": 1}, "models": {}, "contracts": {**SPEC["contracts"], "parse": "() -> str"}}),
+    ("threshold", {"config": {"page": 25}},
+     {"models": {**SPEC["models"], "Page": {"fields": {"n": "int"}}, "Port": {"kind": "interface"}}, "contracts": {}}),
+    ("enumeration", {"models": {**SPEC["models"], "Kind": {"kind": "enum", "values": ["a"]}}}, {"contracts": {}}),
+    ("other", {"models": {**SPEC["models"], "Page": {"fields": {"n": "int"}}}}, {}),  # any namespace may answer it
+])
+def test_a_request_is_stale_once_what_it_is_about_has_changed(case, factory, kind, answered_by, not_by):
+    asked = a_request(value_kind=kind, blocked_notes=["load_rows: BEHAVIOR"], basis={"sha256": "the writer's"})
+    assert run(case, factory, result(requests=[asked]))["status"] == "requested"
+    [kept] = request.load(case, "store")
+    assert not request.stale(kept, SpecIndex.build(SPEC))
+    assert request.stale(kept, _changed(**answered_by))
+    assert not request.stale(kept, _changed(**not_by))
+
+
+def test_a_request_kept_without_a_basis_goes_stale_as_before():
+    kept = a_request(value_kind="input_form", blocked_notes=["load_rows: BEHAVIOR"])
+    assert not request.stale(kept, SpecIndex.build(SPEC)) and request.stale(kept, _changed(config={"x": 1}))
+
+
 def test_notes_and_requests_together_are_refused(case, factory):
     payload = result(["load_rows: [BEHAVIOR] MUST return rows."], [a_request()])
     assert run(case, factory, payload)["status"] == "refused"
