@@ -54,7 +54,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
     else:
         print(f"Kernel shadow: agree={str(report['agree']).lower()} ready={str(report['ready']).lower()} (direct) "
-              f"checks={len(report['checks'])}/{len(GRAPHS[args.graph].nodes)} run={report['run']['status']}")
+              f"checks={len(report['checks'])} complete={str(report['complete']).lower()} "
+              f"scenario={','.join(report['scenarios']) or 'none'} run={report['run']['status']}")
         for item in report["checks"]:
             print(f"{item['check']}: {item['outcome']} ready={str(item['ready']).lower()} errors={item['errors']} "
                   f"{item['seconds']}s")

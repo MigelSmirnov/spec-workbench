@@ -72,7 +72,7 @@ def _ask_model(case: Path, step: dict[str, Any], provider: Any, factory_root: Pa
 
 
 def _confirmed(case: Path, operation: str, engine: str, factory_root: Path | None,
-               graph: str = "notes") -> dict[str, Any]:
+               graph: str) -> dict[str, Any]:
     if engine == "direct":
         return {"engine": "direct", "why": "asked for"}
     from kernel_workbench import service
@@ -126,10 +126,10 @@ def advance(case: Path, *, following: Callable[[], dict[str, Any]], engine: str 
                 confirmed = {"provider": provider.name}
                 if operation == "research.run":
                     confirmed.update(_confirmed(case, operation, engine, factory_root,
-                                                graph=f"state{step['summary']['state']}"))
+                                                graph=step["graph"]))
                 done = _ask_model(case, step, provider, factory_root)
             else:
-                confirmed = _confirmed(case, operation, engine, factory_root)
+                confirmed = _confirmed(case, operation, engine, factory_root, graph=step["graph"])
                 done = _perform(case, operation)
         except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
             before = ", ".join(item["operation"] for item in performed) or "nothing"

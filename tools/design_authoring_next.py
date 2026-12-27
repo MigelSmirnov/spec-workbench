@@ -39,7 +39,7 @@ import design_stage6_contracts
 import design_stage6_data
 import design_trace
 import transition
-from notes_workbench import gate as notes_gate
+from notes_workbench import gate as notes_gate, scenarios
 from questions_workbench import documents as question_documents
 from research_workbench import service as research
 from questions_workbench import service as question_rounds
@@ -144,6 +144,8 @@ def _result(
         "project_root": project.resolve().name,
         "phase": phase,
         "blocked": blocked,
+        # the kernel graph that leads through this phase (authoring_sequence.json), if one does
+        "graph": _phase(sequence, phase).get("graph"),
         "reason": reason,
         "action": _action(sequence, phase, project_text, use_next=use_next),
         "purpose": str(_phase(sequence, phase).get("purpose") or ""),
@@ -575,21 +577,46 @@ def _named_action(operation: str, tool: str, args: list[str]) -> dict[str, Any]:
     return {"tool": tool, "args": args, "operation": operation, "command": shlex.join(["python", tool, *args])}
 
 
-def _notes_judgement(findings: list[dict[str, Any]], project_text: str) -> tuple[dict[str, Any], str] | None:
-    """When only the lint's suspicions block the notes, whose step it is: the judge's, or the owner's.
+def _notes_scenario_step(sequence: dict[str, Any], project: Path, project_text: str,
+                         notes: dict[str, Any]) -> dict[str, Any] | None:
+    """The step of the scenario the notes gate calls for (notes_workbench.scenarios); None: the author's own work.
 
-    A finding that is certain, or judged to be data, is the author's: the text will change, so nothing is
-    judged before it has.
+    The choice and the step are the notes graph's own rule, so this answer and the kernel's are one.
     """
-    judged = [item.get("judgement") for item in findings if item["severity"] == "block"]
-    awaits = [isinstance(j, dict) and j.get("verdict") == "not_data" and not j.get("confirmed_at") for j in judged]
-    if not judged or not all(j == "missing" or waits for j, waits in zip(judged, awaits)):
+    scenario = notes["scenario"]
+    common = {"sequence": sequence, "project": project, "project_text": project_text, "blocked": True,
+              "router_allowed": True, "persistence_allowed": True, "graph": "notes"}
+    if scenario == scenarios.JUDGE:
+        missing = sum(item.get("judgement") == "missing" for item in notes["findings"])
+        return _result(**common, phase="state7_notes", summary=notes["summary"], findings=notes["findings"],
+                       reason=f"Only suspicions of the notes lint block the notes; {missing} are not judged yet.",
+                       action=_named_action("notes.judge", "tools/design_notes_judge.py", ["judge", project_text]))
+    if scenario == scenarios.CONFIRM:
+        return _result(**common, phase="state7_notes", summary=notes["summary"], findings=notes["findings"],
+                       reason=f"The judge found {notes['summary']['blocks']} suspicion(s) of the notes lint to be no "
+                              "data; the owner confirms them.",
+                       action=_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]))
+    if scenario != scenarios.INPUT_FORM:
         return None
-    if "missing" in judged:
-        return (_named_action("notes.judge", "tools/design_notes_judge.py", ["judge", project_text]),
-                f"Only suspicions of the notes lint block the notes; {judged.count('missing')} are not judged yet.")
-    return (_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]),
-            f"The judge found {len(judged)} suspicion(s) of the notes lint to be no data; the owner confirms them.")
+    from kernel_workbench.graphs import input_form_step
+
+    decision, findings = input_form_step(project)
+    summary = {"state": 7, "scenario": scenario, "step": decision["step"], "scopes": [f["scope"] for f in findings]}
+    named = ", ".join(summary["scopes"])
+    if decision["action"] == "request_input_form":
+        return _result(**common, phase="state7_notes", summary=summary, findings=findings,
+                       reason=f"The inputs of {named} are a form the specification does not hold: the module's author "
+                              "returns a structure request with value_kind input_form.",
+                       action=_named_action("request_input_form", "tools/design_notes.py",
+                                            [project_text, "--module", str(findings[0]["module"]), "--author-prompt"]))
+    if decision["action"] == "make_input_form":
+        return _result(**common, phase="pre_contract_structured_data_closure", summary=summary, findings=findings,
+                       reason=f"The form of the input of {named} is requested: make it in State 6, one model per kind of "
+                              "input under a discriminated_union, and give it to the contract; then the notes are written "
+                              "on the new signature.",
+                       action=_named_action("make_input_form", "tools/design_notes.py",
+                                            [project_text, "--author-requests"]))
+    return None
 
 
 def _notes_sync_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
@@ -1231,14 +1258,9 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
     notes = notes_gate.coverage(project)
     if not notes["summary"]["handoff_ready"]:
         only_missing = notes["findings"] and all(item["code"] == "missing_notes_file" for item in notes["findings"])
-        judgement = _notes_judgement(notes["findings"], project_text)
-        if judgement is not None:
-            return _result(
-                sequence=sequence, project=project, project_text=project_text,
-                phase="state7_notes", blocked=True, reason=judgement[1],
-                summary=notes["summary"], findings=notes["findings"],
-                router_allowed=True, persistence_allowed=True, action=judgement[0],
-            )
+        scenario = _notes_scenario_step(sequence, project, project_text, notes)
+        if scenario is not None:
+            return scenario
         return _result(
             sequence=sequence, project=project, project_text=project_text,
             phase="state7_notes",

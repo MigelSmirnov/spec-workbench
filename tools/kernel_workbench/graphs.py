@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -27,6 +27,23 @@ class Graph:
     snapshot: Callable[[Path], str]
     tools: Callable[[], str]
     decide: Callable[..., dict[str, Any]] | None = None
+    scenarios: dict[tuple[str, str], str] = field(default_factory=dict)
+    """(node, branch it names) -> the graph entered then and skipped otherwise. A scenario has none of its own."""
+
+    def entered(self, results: dict[str, dict[str, Any]]) -> dict[str, "Graph"]:
+        """Branch -> its graph, for the scenarios these results enter."""
+        return {branch: GRAPHS[name] for (node, branch), name in self.scenarios.items()
+                if results.get(node, {}).get(adapter.BRANCH) == branch}
+
+
+def scenario_decision(branch: str) -> str:
+    """The name a scenario's own decision has among the results of the graph that enters it."""
+    return f"{branch}_{DECISION}"
+
+
+def answered(decision: dict[str, Any], scenarios: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """The step to take: the decision's own, or that of the scenario it enters."""
+    return scenarios.get(decision["action"], decision)
 
 
 def _python_tools() -> str:
@@ -50,12 +67,13 @@ def _notes_snapshot(case: Path) -> str:
 
 
 def _notes_direct(case: Path, name: str, *, factory_root: Path | None, snapshot: str, tools: str) -> dict[str, Any]:
-    from notes_workbench import gate, propagation
+    from notes_workbench import gate, propagation, scenarios
     from spec_projection_workbench import verify
 
     call = {"projection_verify": verify, "notes_gate": gate.coverage,
             "notes_propagated": lambda project: propagation.propagate(
-                project, base_ref=propagation.LAST_SYNC, write=False)}[name]
+                project, base_ref=propagation.LAST_SYNC, write=False),
+            **{step: lambda project, step=step: scenarios.input_form(project)[step] for step in INPUT_FORM_ORDER}}[name]
     try:
         report = call(case)
     except (ValueError, OSError):  # what the commands answer with exit 2 and no report
@@ -105,8 +123,12 @@ def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
             result = results[name]
             if not result["ready"]:
                 step, codes = name, result["codes"]
-                action = "repair_tool_run" if result["outcome"] == "error" else \
-                    operations[name]["action_on_findings" if result["errors"] else "action"]
+                if result["outcome"] == "error":
+                    action = "repair_tool_run"
+                elif adapter.BRANCH in result:
+                    action = operations[name][adapter.BRANCH]["actions"][result[adapter.BRANCH]]
+                else:
+                    action = operations[name]["action_on_findings" if result["errors"] else "action"]
                 break
         return {"check": DECISION, "snapshot": snapshot, "tools": tools, "outcome": "reported", "ready": not step,
                 "step": step, "action": action, "codes": codes}
@@ -132,6 +154,17 @@ def delegated_step(case: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         state2_gate.status(case, decision["step"])
 
 
+def input_form_step(case: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """What the input form scenario decides, by the graph's own rule, and the findings of that step."""
+    from notes_workbench import scenarios
+
+    bound, reports = {"snapshot": "", "tools": ""}, scenarios.input_form(case)
+    decision = _decide(INPUT_FORM_ORDER)(
+        {name: adapter.reduce_report(name, adapter.load_operations()[name], reports[name], **bound)
+         for name in INPUT_FORM_ORDER}, **bound)
+    return decision, reports[decision["step"]]["findings"] if decision["step"] else []
+
+
 def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
     """The order matters: the notes gate skips its data lint while the sources do
     not project, so its green counts only after ``projection_verify``.
@@ -140,6 +173,8 @@ def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: s
 
 
 NOTES_ORDER = ("projection_verify", "notes_gate", "notes_propagated")
+# The scenario of a callable whose input needs a form: the author asks for it, State 6 makes it.
+INPUT_FORM_ORDER = ("input_form_requested", "input_form_made")
 # The form of the frame first: a frame the gate refuses is one the rounds cannot see.
 # then the research, where the case declares its sources: a round on an unresearched text asks about inventions.
 STATE0_ORDER = ("state0_frame", "state0_research", "state0_round")
@@ -163,7 +198,11 @@ GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
     "notes": Graph("notes_readiness", "Whether the State 7 notes are ready for a question round", NOTES_ORDER,
-                   _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _notes_decide),
+                   _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _notes_decide,
+                   {("notes_gate", "input_form"): "notes_input_form"}),
+    "notes_input_form": Graph("notes_input_form", "What gives a callable the form of input its notes describe",
+                              INPUT_FORM_ORDER, _notes_direct, _notes_served, _notes_snapshot, _notes_tools,
+                              _decide(INPUT_FORM_ORDER)),
     "state0": Graph("state0_readiness", "Whether the State 0 product frame is ready for the owner's acceptance",
                     STATE0_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools,
                     _decide(STATE0_ORDER)),
