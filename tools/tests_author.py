@@ -54,6 +54,9 @@ Rules:
   `test_<slug>`. Name the others by what they show.
 - Every parametrized test names its cases: `ids=[...]` with literal strings, or `pytest.param(..., id="...")`, each of at most
   60 characters. Large values are built inside the test, never in a parameter.
+- Data that break one rule often break another: a changed status or instant may break the order of the versions too. Then
+  choose data that break the one alone, or expect everything the rules say of them.
+- The plan of the tests, when it is given, names the cases each rule needs and what is not for a test to show.
 - Beside each refusal show the accepted case next to it. That nothing changed is read back.
 - An instant is compared as an instant, unless a document gives its text.
 - No skip, no xfail, no sleep. Helpers live in the file. Only the standard library and pytest.
@@ -188,6 +191,10 @@ def _write(case: Path, record: dict[str, Any]) -> None:
     (case / FILE).write_text(json.dumps(record, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
+def _asked(record: dict[str, Any]) -> int:
+    return sum(count for steps in record.get("asked", {}).values() for count in steps.values())
+
+
 def _open(case: Path, key: str, entry: dict[str, Any], decision: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """The findings on a file nobody has closed: the judge's, a changed decision, and the run's causes that are the tests'."""
     found = dict(entry["judge"]["findings"]) if entry.get("judge") else {}
@@ -282,12 +289,14 @@ def status(case: Path) -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
     waits: dict[str, str] = {}
     known: dict[str, Any] = {}
+    asked = 0
 
     def say(code: str, key: str, message: str, severity: str = "block") -> None:
         findings.append({"code": code, "severity": severity, "key": key, "message": f"{key}: {message}"})
 
     try:
         record, known = load(case), tests_plan.decisions(case)
+        asked = _asked(record)
         for key, decision in known.items():
             entry, now = record["decisions"].get(key), step(case, key, record, decision)
             if now == "adopt":
@@ -316,7 +325,7 @@ def status(case: Path) -> dict[str, Any]:
         findings = [{"code": "AUTHOR-INVALID", "severity": "block", "key": FILE, "message": str(error)}]
     stops = any(item["severity"] == "block" for item in findings)
     return {"schema_version": STATUS_SCHEMA, "project_root": case.resolve().name, "ready": bool(known) and not (waits or stops),
-            "summary": {"decisions": len(known), "waiting": waits, "questions_to_ask": sum(REQUESTS[name] for name in waits.values())},
+            "summary": {"decisions": len(known), "waiting": waits, "questions_to_ask": sum(REQUESTS[name] for name in waits.values()), "asked": asked},
             "findings": findings}
 
 
@@ -388,12 +397,24 @@ def advance(case: Path, key: str, provider: Any, material: str, lock: threading.
         record, decision = load(case), tests_plan.decisions(case)[key]
         now, entry = step(case, key, record, decision), record["decisions"].get(key)
         waiting = _open(case, key, entry, decision) if now == "correct" else {}
+        cases_wanted = tests_plan.part(case, key)
     base = f"{material}\n\n=== THE DECISION: {key} ===\n{decision['text']}\n"
+    if cases_wanted and now != "judge":  # the judge reads the rules with eyes of their own
+        base += "\n=== THE PLAN OF ITS TESTS ===\n" + json.dumps(cases_wanted, ensure_ascii=False, indent=1) + "\n"
+
+    def ask(instructions: str, words: str) -> str:
+        with lock:  # counted as it is sent: a lost answer has cost the same
+            record = load(case)
+            count = record.setdefault("asked", {}).setdefault(key, {})
+            count[now] = count.get(now, 0) + 1
+            _write(case, record)
+        return provider.complete(instructions, words)[0]
+
     if now == "write":
         problems: list[str] = []
         for _ in range(2):
             more = f"\n=== YOUR FILE ===\n{text}\n=== WHAT IS WRONG WITH IT ===\n" + "\n".join(problems) if problems else ""
-            text = _code(provider.complete(WRITE, base + more)[0])
+            text = _code(ask(WRITE, base + more))
             if not (problems := _file_problems(case, key, decision, text)):
                 with lock:
                     _keep(case, key, text, sha256=decision["sha256"], author=provider.name)
@@ -408,7 +429,7 @@ def advance(case: Path, key: str, provider: Any, material: str, lock: threading.
         raise AuthorError(f"{path.name} changed by hand: `adopt` it first")
     base += f"\n=== THE FILE OF TESTS ===\n{text}\n"
     if now == "judge":
-        judged = _judged(provider.complete(JUDGE, base)[0])
+        judged = _judged(ask(JUDGE, base))
         with lock:
             record = load(case)
             record["decisions"][key]["judge"] = {"provider": provider.name, "text_sha256": _digest(text), **judged}
@@ -417,7 +438,7 @@ def advance(case: Path, key: str, provider: Any, material: str, lock: threading.
     base += "\n=== THE FINDINGS ===\n" + json.dumps(waiting, ensure_ascii=False, indent=1)
     problems, more = [], ""
     for _ in range(2):
-        answer = provider.complete(CORRECT, base + more)[0]
+        answer = ask(CORRECT, base + more)
         new, closed, changed, problems = _corrected(case, key, entry, decision, waiting, answer)
         if not problems:
             break
@@ -449,7 +470,7 @@ def run(case: Path, provider: Any, only: list[str] | None = None, steps: int = 1
         raise AuthorError(f"nothing is waiting for a model: {', '.join(missing)}")
     if not (case / tests_surface.SURFACE).is_file():
         raise AuthorError(f"{tests_surface.SURFACE} is written before the tests")
-    material, lock = _material(case), threading.Lock()
+    material, lock, before = _material(case), threading.Lock(), _asked(load(case))
     done: dict[str, list[str]] = {}
     failed: list[str] = []
 
@@ -468,7 +489,7 @@ def run(case: Path, provider: Any, only: list[str] | None = None, steps: int = 1
                 job.result()
             except (RuntimeError, OSError, ValueError) as error:
                 failed.append(f"{jobs[job]}: {error}")
-    return {"done": dict(sorted(done.items())), "failed": sorted(failed)}
+    return {"done": dict(sorted(done.items())), "failed": sorted(failed), "asked": _asked(load(case)) - before}
 
 
 def main(argv: list[str] | None = None) -> int:

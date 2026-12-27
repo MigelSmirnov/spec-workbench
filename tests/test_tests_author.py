@@ -95,8 +95,8 @@ def _text(case):
 
 def test_a_decision_is_written_judged_and_corrected_once(case):
     model = Model(correct=[_answer(FIRST + ZERO, {"F1": {"tests": ["test_zero_refused"]}})])
-    assert author.status(case)["summary"] == {"decisions": 1, "waiting": {"A01": "write"}, "questions_to_ask": 3}
-    assert author.run(case, model, steps=2) == {"done": {"A01": ["write", "judge"]}, "failed": []}
+    assert author.status(case)["summary"] == {"decisions": 1, "waiting": {"A01": "write"}, "questions_to_ask": 3, "asked": 0}
+    assert author.run(case, model, steps=2) == {"done": {"A01": ["write", "judge"]}, "failed": [], "asked": 2}
     assert _codes(case) == ["AUTHOR-FINDING", "AUTHOR-UNSETTLED", "AUTHOR-UNSETTLED"]
     assert author.run(case, model, steps=3)["done"] == {"A01": ["correct"]}
     report = author.status(case)
@@ -118,7 +118,7 @@ def test_a_correction_that_loses_or_skips_something_stays_outside(case, answer, 
     model = Model(correct=[answer, answer])
     author.run(case, model, steps=2)
     failed = author.run(case, model)["failed"]
-    assert len(failed) == 1 and why in failed[0]
+    assert len(failed) == 1 and why in failed[0] and author.status(case)["summary"]["asked"] == 4
     assert _text(case) == FIRST and "AUTHOR-REJECTED" in _codes(case)
     assert why in model.asked[-1][1]  # the second time it was told
 
@@ -141,7 +141,7 @@ def test_a_file_that_breaks_a_rule_never_reaches_the_case(case, old, new, why):
     bad = FIRST.replace(old, new)
     failed = author.run(case, Model(write=[bad, bad]))["failed"]
     assert why in failed[0] and not (case / "tests/semantic/test_a01.py").exists()
-    assert author.run(case, Model(write=[bad, FIRST])) == {"done": {"A01": ["write"]}, "failed": []}
+    assert author.run(case, Model(write=[bad, FIRST])) == {"done": {"A01": ["write"]}, "failed": [], "asked": 2}
 
 
 def test_names_are_those_pytest_gives():
@@ -198,3 +198,10 @@ def test_a_decision_without_tests_holds_while_its_text_does(case):
     assert author.status(case)["ready"]
     (case / "02_rules.md").write_text(RULES.replace("one to seven", "two to seven"), encoding="utf-8")
     assert author.status(case)["summary"]["waiting"] == {"A01": "write"}
+
+
+def test_the_plan_goes_to_the_author_and_not_to_the_judge(case, monkeypatch):
+    monkeypatch.setattr(author.tests_plan, "part", lambda case, key: [{"item": "rule 1", "cases": ["eight days"]}])
+    model = Model(correct=[_answer(FIRST + ZERO, {"F1": {"tests": ["test_zero_refused"]}})])
+    author.run(case, model, steps=3)
+    assert ["THE PLAN OF ITS TESTS" in text for _, text in model.asked] == [True, False, True]
