@@ -521,6 +521,12 @@ def test_l8_inputs_tied_to_members_ask_one_question_per_callable():
     assert found["line"] == 1 and len(found["clauses"]) == 2 and "kept alone" in found["message"]
 
 
+def test_l8_names_an_input_that_is_a_port():
+    spec = {**L8_SPEC, "models": {**L8_SPEC["models"], "Body": {"kind": "interface"}}}
+    [plain], [port] = _l8(_note("read_import", NEEDS)), _l8(_note("read_import", NEEDS), spec=spec)
+    assert "ports" not in plain and port["ports"] == ["body"]
+
+
 @pytest.mark.parametrize("scope, text", [
     # the enumeration addressed as a whole, no member named (Registry _report_run_failure)
     ("report", "MUST name the failed step by its member of = models.Step and, when file_name is given, that name."),

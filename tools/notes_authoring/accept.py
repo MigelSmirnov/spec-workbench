@@ -195,11 +195,11 @@ def accept(project: Path, module: str, result: Any, *, spec: dict[str, Any] | No
         errors = [f"request {i}: {e}" for i, r in enumerate(requests, start=1) for e in request.validate(r, module)]
         if errors:
             return _refused(module, "invalid structure request", errors=errors)
-        stale = [i for i, r in enumerate(requests, start=1) if request.stale(r, index)]
+        stale = [i for i, r in enumerate(requests, start=1) if request.proven_elsewhere(r, index)]
         if stale:
             return _refused(module, f"requests {stale} carry absence digests of other namespaces than the current ones")
         if write:
-            request.write(project, module, requests)
+            request.write(project, module, [request.based(r, index) for r in requests])
         return {"schema_version": REPORT_SCHEMA, "module": module, "status": "requested",
                 "requests": len(requests), "written": write}
     if not isinstance(notes, list) or not notes:

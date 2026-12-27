@@ -365,16 +365,16 @@ def _l7(notes: list[dict[str, Any]], module: str, spec: dict[str, Any]) -> list[
 # enumeration do not depend on it. The sign is a clause that names a member of
 # the parameter's own enumeration beside the optional parameter, and it only
 # raises the question: the judge answers it.
-def _enum_and_optional(signature: Any, enums: dict[str, tuple[str, ...]]) -> tuple[dict[str, str], list[str]]:
-    """(parameter -> its enumeration, the optional parameters) of a contract."""
+def _enum_and_optional(signature: Any, enums: dict[str, tuple[str, ...]]) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """(parameter -> its enumeration, optional parameter -> its types) of a contract."""
     if not isinstance(signature, str):
-        return {}, []
+        return {}, {}
     try:
         arguments = ast.parse(f"def _contract{signature.strip()}: ...").body[0].args
     except SyntaxError:
-        return {}, []
+        return {}, {}
     selectors: dict[str, str] = {}
-    optional: list[str] = []
+    optional: dict[str, list[str]] = {}
     for argument in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs):
         if argument.annotation is None:
             continue
@@ -383,7 +383,7 @@ def _enum_and_optional(signature: Any, enums: dict[str, tuple[str, ...]]) -> tup
         if len(kinds) == 1 and kinds[0] in enums:
             selectors[argument.arg] = kinds[0]
         elif "None" in parts:
-            optional.append(argument.arg)
+            optional[argument.arg] = kinds
     return selectors, optional
 
 
@@ -392,7 +392,9 @@ def _l8(notes: list[dict[str, Any]], module: str, spec: dict[str, Any], index: S
     parameter. One question per callable and enumeration, on the first note that
     ties one, with every clause that does: the notes of a callable are read together."""
     contracts = spec.get("contracts", {})
-    surfaces: dict[Any, tuple[dict[str, str], list[str]]] = {}
+    surfaces: dict[Any, tuple[dict[str, str], dict[str, list[str]]]] = {}
+    interfaces = {name for name, model in (spec.get("models") or {}).items()
+                  if isinstance(model, dict) and model.get("kind") == "interface"}
     tied: dict[tuple[str, str], dict[str, Any]] = {}
     for note in notes:
         scope = note.get("scope")
@@ -417,6 +419,7 @@ def _l8(notes: list[dict[str, Any]], module: str, spec: dict[str, Any], index: S
         inputs = [name for name in surfaces[scope][1] if name in row["names"]]
         members = [name for name in index.member_names[enum].values() if name in row["members"]]
         clauses = list(dict.fromkeys(row["clauses"]))
+        ports = [name for name in inputs if interfaces & set(surfaces[scope][1][name])]
         out.append(_finding(
             "L8", "input_depends_on_member", "block", row["note"], module,
             f"the notes of {scope} tie the optional {', '.join(inputs)} to the {', '.join(members)} member of "
@@ -424,7 +427,7 @@ def _l8(notes: list[dict[str, Any]], module: str, spec: dict[str, Any], index: S
             "do not, the accepted inputs are a form (SPEC_STANDARD §15.2, check 0): one model per kind of input under "
             "a discriminated_union (§5), made in State 6. Clauses: " + " | ".join(clauses),
             signal="input_by_member", value=", ".join(inputs), items=inputs, enum=enum, members=members,
-            clauses=clauses,
+            clauses=clauses, **({"ports": ports} if ports else {}),
             evidence_sha=hashlib.sha256("\n".join(clauses).encode("utf-8")).hexdigest(),
             edit="structure request, value_kind input_form, route state6  # if a member needs an input of its own",
         ))

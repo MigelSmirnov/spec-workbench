@@ -62,10 +62,11 @@ def case(tmp_path: Path, monkeypatch) -> Path:
 
 
 def _ask(case: Path, spec: dict = SPEC, **changes: object) -> None:
-    request.write(case, "imports_", [{
+    index = SpecIndex.build(spec)
+    request.write(case, "imports_", [request.based({
         "need": "each mode takes its own inputs", "value_kind": "input_form", "route": "state6",
         "candidate_values": ["upload: body", "mapping: none"], "blocked_notes": ["read_import: BEHAVIOR"],
-        "absence": {"terms": ["mode"], "namespaces": SpecIndex.build(spec).absence([])["namespaces"]}, **changes}])
+        "absence": {"terms": ["mode"], "namespaces": index.absence([])["namespaces"]}, **changes}, index)])
 
 
 def _next(case: Path) -> dict:
@@ -85,11 +86,26 @@ def test_a_missing_form_is_asked_for_and_then_made_in_state_6(case):
 
 @pytest.mark.parametrize("change", [
     {"value_kind": "threshold"}, {"blocked_notes": ["another: BEHAVIOR"]},
-    {"spec": {**SPEC, "models": {}}},  # the models changed since, and the finding is still there
+    # the signature changed since, and the finding is still there
+    {"spec": {**SPEC, "contracts": {"read_import": "(mode: Mode) -> int"}}},
 ])
 def test_only_an_open_request_for_this_input_counts(case, change):
     _ask(case, **change)
     assert _next(case)["action"]["operation"] == "request_input_form"
+
+
+def test_a_form_made_for_another_callable_leaves_this_request_open(case):
+    _ask(case, {**SPEC, "models": {}, "contracts": {**SPEC["contracts"], "other": "() -> int"}})
+    assert _next(case)["action"]["operation"] == "make_input_form"
+
+
+def test_an_input_that_is_a_port_is_split_and_not_formed(case, monkeypatch):
+    finding = {**_finding(DATA), "ports": ["body"]}
+    monkeypatch.setattr(gate, "_data_lint", lambda project: [finding])
+    for ask in (False, True):
+        if ask:
+            _ask(case)
+        assert "read_import takes body, a port" in _next(case)["reason"]
 
 
 TABLES = {

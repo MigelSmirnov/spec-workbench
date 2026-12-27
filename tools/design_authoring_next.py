@@ -641,7 +641,12 @@ def _notes_scenario_step(sequence: dict[str, Any], project: Path, project_text: 
     scopes = sorted({item["scope"] for item in findings})
     fill = {"project": project_text, "module": str(findings[0]["module"]), "scopes": ", ".join(scopes)}
     tool, *args = [part.format(**fill) for part in command]
-    return _result(**common, phase=phase, findings=findings, reason=reason.format(**fill),
+    reason = reason.format(**fill)
+    for item in findings:
+        if item.get("ports"):
+            reason += (f" {item['scope']} takes {', '.join(item['ports'])}, a port, which cannot be a field of a model: "
+                       "split it into one operation for each kind of input, from the state that declares the operation.")
+    return _result(**common, phase=phase, findings=findings, reason=reason,
                    summary={"state": 7, "scenario": scenario, "step": decision["step"], "scopes": scopes},
                    action=_named_action(decision["action"], tool, args))
 
