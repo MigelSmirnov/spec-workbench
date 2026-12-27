@@ -38,11 +38,12 @@ recorded facts, the finding's code and the judgement kept for it, never by a mod
 |---|---|---|
 | `input_form` | The judge found that a callable's inputs are a form (lint L8, `data`) | the scenario's own graph |
 | `table` | A note writes out a correspondence: certain by its form, or the judge named `home_kind` `table` | the scenario's own graph |
+| `constant` | The judge named `home_kind` `constant`: a value or a list the code reads | the scenario's own graph |
 | `author` | Something else is certain, or judged to be data | `author_notes` |
 | `judge` | Only suspicions, some not judged | `notes.judge` |
 | `confirm` | All judged to be no data, not confirmed | `notes.confirm`, the owner's |
 
-A scenario with steps of its own is a graph of its own, entered on that branch and skipped on any other. Both so
+A scenario with steps of its own is a graph of its own, entered on that branch and skipped on any other. All so
 far bring what State 6 lacks for a note. `notes_input_form`:
 
 | Step | Open when | Action |
@@ -57,6 +58,13 @@ far bring what State 6 lacks for a note. `notes_input_form`:
 | `table_requested` | No request `mapping` or `allow_list` names the callable | `request_table`; the finding lists the tables already keyed by the enumeration |
 | `table_made` | The request is open | `make_table`, in the data room |
 | `table_named` | Models, rules or config changed since, and the note still writes the data out | `name_table` |
+
+`notes_constant` has the same three steps for a constant (`request_constant`, `make_constant` by `set_constant`
+in the data room, `name_constant`); its requests are `threshold`, `path`, `rate`, `coefficient`, `allow_list` and
+`other`.
+
+When notes lack several of these, the order is form, table, constant, but a scenario whose request is open goes
+first: State 6 can answer it at once, and a module with an open request may not hand its notes in.
 
 A form needs no third step: it changes the signature, and the finding goes with it. That State 6 changed does not
 prove the change was this table: the author who finds it was not asks again.
