@@ -166,6 +166,13 @@ def test_an_invalid_request_is_refused(case, factory, overrides, error):
     assert report["status"] == "refused" and any(error in e for e in report["errors"])
 
 
+def test_the_form_of_an_input_can_be_requested(case):
+    asked = a_request(value_kind="input_form", route="state6",
+                      candidate_values=["upload: body, declared_length", "mapping: choices, kept_content"])
+    assert request.validate(asked, "store") == []
+    assert "input_form" in prompt.build(case, "store", SPEC)
+
+
 def test_a_request_proven_over_other_namespaces_is_refused(case, factory):
     stale = a_request(absence={"terms": ["page"], "namespaces": {"models": "0" * 64, "rules": "0" * 64, "config": "0" * 64}})
     assert "digests" in run(case, factory, result(requests=[stale]))["reason"]

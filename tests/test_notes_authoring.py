@@ -415,8 +415,11 @@ def test_a_judgement_settles_its_suspect_until_the_note_changes():
 
 def test_the_judge_answer_parses_strictly():
     from notes_authoring import judge
-    assert judge.parse('noise {"verdict": "data", "reason": "a bound", "home": "x"} tail')["verdict"] == "data"
-    for bad in ("no json", '{"verdict": "maybe", "reason": "r"}', '{"verdict": "data", "reason": ""}'):
+    assert judge.parse('noise {"verdict": "data", "reason": "a bound", "home_kind": "constant"} tail')["home_kind"] == "constant"
+    # a finding that is no data has no home, whatever the answer says
+    assert judge.parse('{"verdict": "not_data", "reason": "wording", "home_kind": "table"}')["home_kind"] == ""
+    for bad in ("no json", '{"verdict": "maybe", "reason": "r"}', '{"verdict": "data", "reason": ""}',
+                '{"verdict": "data", "reason": "r"}', '{"verdict": "data", "reason": "r", "home_kind": "F6"}'):
         with pytest.raises(ValueError):
             judge.parse(bad)
 
@@ -490,3 +493,61 @@ def test_l7_an_exception_never_types_a_kind():
 def test_l7_reads_only_object_parameters():
     notes = [_note("load_rows", "MUST return a model for each row, any mapping read as an object.")]
     assert [f for f in lint(notes, L7_SPEC)["findings"] if f["rule"] == "L7"] == []
+
+
+# ── L8: an optional input a member of an enumeration needs is a form (owner 2026-12-27) ──
+
+L8_SPEC = {
+    "models": {"Mode": {"kind": "enum", "values": ["upload", "mapping"]},
+               "Step": {"kind": "enum", "values": ["copy", "delete"]}},
+    "contracts": {"read_import": "(mode: Mode, body: Body | None, kept: bytes | None, choices: dict[str, int] | None) -> Answer",
+                  "report": "(step: Step, file_name: str | None) -> None",
+                  "plain": "(mode: Mode, body: Body) -> None"},
+    "module_functions": {"imports_": ["read_import", "report", "plain"]},
+}
+NEEDS = ("MUST raise ValueError when the inputs its mode needs are not given: body in the UPLOAD member of "
+         "= models.Mode, or choices in the MAPPING member of = models.Mode.")
+
+
+def _l8(*notes: dict, spec: dict = L8_SPEC) -> list[dict]:
+    return [f for f in lint(list(notes), spec)["findings"] if f["rule"] == "L8"]
+
+
+def test_l8_inputs_tied_to_members_ask_one_question_per_callable():
+    [found] = _l8(_note("read_import", NEEDS, 1),
+                  _note("read_import", "In the MAPPING member of = models.Mode it MUST work on kept alone.", 2))
+    assert (found["code"], found["severity"], found["certainty"]) == ("input_depends_on_member", "block", "suspect")
+    assert found["items"] == ["body", "kept", "choices"] and found["members"] == ["UPLOAD", "MAPPING"]
+    assert found["line"] == 1 and len(found["clauses"]) == 2 and "kept alone" in found["message"]
+
+
+@pytest.mark.parametrize("scope, text", [
+    # the enumeration addressed as a whole, no member named (Registry _report_run_failure)
+    ("report", "MUST name the failed step by its member of = models.Step and, when file_name is given, that name."),
+    # the member and the input in different clauses
+    ("report", "MUST write one line for the COPY member of = models.Step; MUST add file_name when it is given."),
+    # a member of an enumeration that is no parameter of the callable
+    ("report", "MUST write file_name for the UPLOAD member of = models.Mode."),
+    # an input the signature requires
+    ("plain", "In the UPLOAD member of = models.Mode it MUST read body."),
+])
+def test_l8_an_input_no_member_decides_is_not_asked_about(scope, text):
+    assert _l8(_note(scope, text)) == []
+
+
+def test_l8_a_judgement_lives_until_any_of_the_tied_notes_changes():
+    from notes_authoring import judge
+    first, second = _note("read_import", NEEDS, 1), _note(
+        "read_import", "In the MAPPING member of = models.Mode it MUST read choices.", 2)
+    [before] = _l8(first, second)
+    [same] = _l8(first, second)
+    [after] = _l8(first, {**second, "text": "In the MAPPING member of = models.Mode it MUST refuse without choices."})
+    assert judge.finding_key(before) == judge.finding_key(same) != judge.finding_key(after)
+    assert before["note_sha"] == after["note_sha"]
+
+
+def test_the_judge_is_told_what_the_input_signal_asks():
+    from notes_authoring import judge
+    [found] = _l8(_note("read_import", NEEDS))
+    assert "input_by_member" in judge.INSTRUCTION and "discriminated_union" in judge.INSTRUCTION
+    assert "body in the UPLOAD member" in judge.prompt(found, NEEDS, "")

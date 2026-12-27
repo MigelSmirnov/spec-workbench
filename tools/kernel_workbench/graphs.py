@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
 from assembly_workbench.model import CHECK_ORDER
 from kernel_workbench import adapter
 from kernel_workbench.model import check_result, encode, tree_digest
+from notes_workbench import scenarios
 
 TOOLS_ROOT = adapter.TOOLS_ROOT
 DECISION = "next"
@@ -27,6 +28,23 @@ class Graph:
     snapshot: Callable[[Path], str]
     tools: Callable[[], str]
     decide: Callable[..., dict[str, Any]] | None = None
+    scenarios: dict[tuple[str, str], str] = field(default_factory=dict)
+    """(node, branch it names) -> the graph entered then and skipped otherwise. A scenario has none of its own."""
+
+    def entered(self, results: dict[str, dict[str, Any]]) -> dict[str, "Graph"]:
+        """Branch -> its graph, for the scenarios these results enter."""
+        return {branch: GRAPHS[name] for (node, branch), name in self.scenarios.items()
+                if results.get(node, {}).get(adapter.BRANCH) == branch}
+
+
+def scenario_decision(branch: str) -> str:
+    """The name a scenario's own decision has among the results of the graph that enters it."""
+    return f"{branch}_{DECISION}"
+
+
+def answered(decision: dict[str, Any], scenarios: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """The step to take: the decision's own, or that of the scenario it enters."""
+    return scenarios.get(decision["action"], decision)
 
 
 def _python_tools() -> str:
@@ -55,7 +73,9 @@ def _notes_direct(case: Path, name: str, *, factory_root: Path | None, snapshot:
 
     call = {"projection_verify": verify, "notes_gate": gate.coverage,
             "notes_propagated": lambda project: propagation.propagate(
-                project, base_ref=propagation.LAST_SYNC, write=False)}[name]
+                project, base_ref=propagation.LAST_SYNC, write=False),
+            **{step: lambda project, step=step: scenarios.report(project, step)
+               for item in scenarios.WITH_STEPS.values() for step in item.steps}}[name]
     try:
         report = call(case)
     except (ValueError, OSError):  # what the commands answer with exit 2 and no report
@@ -105,8 +125,12 @@ def _decide(order: tuple[str, ...]) -> Callable[..., dict[str, Any]]:
             result = results[name]
             if not result["ready"]:
                 step, codes = name, result["codes"]
-                action = "repair_tool_run" if result["outcome"] == "error" else \
-                    operations[name]["action_on_findings" if result["errors"] else "action"]
+                if result["outcome"] == "error":
+                    action = "repair_tool_run"
+                elif adapter.BRANCH in result:
+                    action = operations[name][adapter.BRANCH]["actions"][result[adapter.BRANCH]]
+                else:
+                    action = operations[name]["action_on_findings" if result["errors"] else "action"]
                 break
         return {"check": DECISION, "snapshot": snapshot, "tools": tools, "outcome": "reported", "ready": not step,
                 "step": step, "action": action, "codes": codes}
@@ -130,6 +154,15 @@ def delegated_step(case: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     decision = first_open(case, DELEGATED_STEPS)
     return decision, {} if decision["ready"] or decision["action"] == "repair_tool_run" else \
         state2_gate.status(case, decision["step"])
+
+
+def scenario_step(case: Path, branch: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """What a scenario of the notes decides, by its graph's own rule, and the findings of that step."""
+    bound, reports = {"snapshot": "", "tools": ""}, scenarios.reports(case, branch)
+    graph = GRAPHS[GRAPHS["notes"].scenarios["notes_gate", branch]]
+    decision = graph.decide({name: adapter.reduce_report(name, adapter.load_operations()[name], reports[name], **bound)
+                             for name in graph.nodes}, **bound)
+    return decision, reports[decision["step"]]["findings"] if decision["step"] else []
 
 
 def _notes_decide(results: dict[str, dict[str, Any]], *, snapshot: str, tools: str) -> dict[str, Any]:
@@ -163,7 +196,12 @@ GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
     "notes": Graph("notes_readiness", "Whether the State 7 notes are ready for a question round", NOTES_ORDER,
-                   _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _notes_decide),
+                   _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _notes_decide,
+                   {("notes_gate", branch): f"notes_{branch}" for branch in scenarios.WITH_STEPS}),
+    # what State 6 lacks for a note: the author asks for it, State 6 makes it, the note is written on it
+    **{f"notes_{branch}": Graph(f"notes_{branch}", f"What gives a callable {item.needs} its notes ask for", item.steps,
+                                _notes_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(item.steps))
+       for branch, item in scenarios.WITH_STEPS.items()},
     "state0": Graph("state0_readiness", "Whether the State 0 product frame is ready for the owner's acceptance",
                     STATE0_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools,
                     _decide(STATE0_ORDER)),

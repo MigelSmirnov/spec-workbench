@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Iterator, Sequence
 
 from assembly_workbench.checks import _factory_root
-from kernel_workbench.graphs import DECISION, GRAPHS
+from kernel_workbench.graphs import DECISION, GRAPHS, answered, scenario_decision
 from kernel_workbench.model import SHADOW_SCHEMA, KernelWorkbenchError, compare
 
 TOOLS_ROOT = Path(__file__).resolve().parents[1]
@@ -105,6 +105,16 @@ def shadow(case: Path, *, graph: str = "assembly", checks: Sequence[str] = (), k
                 direct[name] = chosen.direct(case, name, factory_root=factory_root, snapshot=snapshot, tools=tools)
             seconds[name] = round(time.monotonic() - started, 1)
         decision = chosen.decide(direct, snapshot=snapshot, tools=tools) if chosen.decide else None
+        inner, entered = {}, {}
+        for branch, scenario in chosen.entered(direct).items():
+            taken = {}
+            for name in scenario.nodes:
+                started = time.monotonic()
+                with _factory_named(factory_root):
+                    taken[name] = scenario.direct(case, name, factory_root=factory_root, snapshot=snapshot, tools=tools)
+                seconds[name] = round(time.monotonic() - started, 1)
+            entered[branch] = scenario.decide(taken, snapshot=snapshot, tools=tools)
+            inner.update({**taken, scenario_decision(branch): entered[branch]})
         out, err = worker.communicate(timeout=WORKER_TIMEOUT_S)
     except subprocess.TimeoutExpired as error:
         raise KernelWorkbenchError(f"The kernel run exceeded {WORKER_TIMEOUT_S} s.") from error
@@ -119,7 +129,8 @@ def shadow(case: Path, *, graph: str = "assembly", checks: Sequence[str] = (), k
     if chosen.snapshot(case) != snapshot or chosen.tools() != tools:
         raise KernelWorkbenchError("The case or the tools changed during the run; nothing was compared.")
     answer = json.loads(out)
-    expected = {**direct, DECISION: decision} if decision else direct
+    expected = {**direct, **({DECISION: decision} if decision else {}), **inner}
+    following = answered(decision, entered) if decision else None
     differences = compare(expected, answer, snapshot=snapshot, tools=tools)
     return {
         "schema_version": SHADOW_SCHEMA, "graph": graph, "authority": "direct", "agree": not differences,
@@ -128,7 +139,8 @@ def shadow(case: Path, *, graph: str = "assembly", checks: Sequence[str] = (), k
         "factory": _revision(factory_root) if factory_root else None,
         "run": {key: answer[key] for key in ("status", "run_id", "flow_version_id")},
         "differences": differences,
-        "next": {key: decision[key] for key in ("step", "action", "codes")} if decision else None,
-        "checks": [{**{key: direct[name][key] for key in ("check", "outcome", "ready", "errors", "warnings")},
-                    "seconds": seconds[name]} for name in names],
+        "next": {key: following[key] for key in ("step", "action", "codes")} if following else None,
+        "scenarios": sorted(entered),
+        "checks": [{**{key: item[key] for key in ("check", "outcome", "ready", "errors", "warnings")},
+                    "seconds": seconds[name]} for name, item in {**direct, **inner}.items() if name in seconds],
     }
