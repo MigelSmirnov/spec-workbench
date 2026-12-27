@@ -24,6 +24,10 @@ A paragraph marked **Решение** binds.
 - a day.
 
 **Вопрос.** Who counts?
+
+**Инвариант INV-1.** One loan.
+
+**Инвариант INV-2.** One day.
 **Решение. Late return.** It is shown.
 """
 MATRIX = """# Matrix
@@ -89,6 +93,12 @@ def test_a_source_nothing_is_read_from_is_said_not_passed(tmp_path: Path, entry:
 
 def test_every_marked_passage_of_a_brief_is_an_item_with_all_its_text(tmp_path: Path) -> None:
     case = _case(tmp_path, {"brief.md": (BRIEF, {"authority": "marked", "mark": "Решение"})}, frame=FRAME)
+    assert "Инвариант" in ledger.status(case, 0)["findings"][0]["message"]
+    said = {"path": "sources/brief.md", "authority": "marked", "note": "n"}
+    _declare(case, [{**said, "mark": "Решение, Инвариант"}])
+    assert len([item for item in ledger.items(case) if item["authority"] == "marked"]) == 4
+    _declare(case, [{**said, "mark": "Решение", "note": "an «Инвариант» does not bind"}])
+    assert ledger.status(case, 0)["findings"][0]["code"] == "SOURCE-OPEN"
     found = [item for item in ledger.items(case) if item["authority"] == "marked"]
     assert [item["title"][:18] for item in found] == ["Решение владельца.", "Решение. Late retu"]
     assert "a day" in found[0]["text"] and "Who counts" not in found[0]["text"]
@@ -176,3 +186,8 @@ def test_the_chain_the_graph_and_the_author_are_told(tmp_path: Path) -> None:
     ticket = state2_delegation.issue(case)
     assert [item["key"] for item in ticket["owner_decisions_due"]] == ["owner:OR-02"]
     assert "owner_decisions_due" not in ticket["brief"]
+
+
+def test_a_mention_is_reported_as_a_mention(tmp_path: Path) -> None:
+    case = _case(tmp_path, OWNED, frame=FRAME, models=MODELS)
+    assert ledger.status(case, 1)["summary"] == {"cited": 2, "open": 1, "due": 1}
