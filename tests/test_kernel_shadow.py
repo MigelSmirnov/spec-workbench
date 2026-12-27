@@ -237,10 +237,12 @@ def test_a_state_not_in_its_form_is_named_before_its_research_and_rounds(tmp_pat
 
 def test_the_state0_commands_answer_as_their_functions(tmp_path: Path) -> None:
     (tmp_path / "00_product.md").write_text("# Product\n", encoding="utf-8")
+    (tmp_path / "research_sources.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_research_sources.v1", "sources": [], "none": "a test"}), encoding="utf-8")
     graph = graphs.GRAPHS["state0"]
     for name in graph.nodes:
         bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
         served = graph.served(tmp_path, name, **bound)
         assert served["outcome"] == "reported" and served == graph.direct(tmp_path, name, **bound)
-        # a case that declares no sources owes no research
-        assert served["ready"] is (name == "state0_research")
+        # a case that says it has no sources owes neither their place nor a research
+        assert served["ready"] is (name in ("state0_sources", "state0_research"))

@@ -25,6 +25,7 @@ import design_index
 import design_lint
 import design_record_construction
 import design_semantic_handoff
+import source_ledger
 import design_behavior_checks
 import design_router_context
 import design_stage3
@@ -160,6 +161,7 @@ def _result(
         "author_guidance": question_rounds.author_guidance(_phase(sequence, phase).get("semantic_state")) if _phase(sequence, phase).get("question_scope") else [],
         "layer": transition.layer(sequence, phase),
         "carried_dispositions": _carried_dispositions(project, _phase(sequence, phase)),
+        "owner_sources": _owner_sources(project, _phase(sequence, phase), project_text),
         "summary": summary or {},
         "findings": findings or [],
     }
@@ -172,6 +174,16 @@ def _result(
         payload["edit_tool"] = "tools/state2_delegation.py"
     payload.update(extra)
     return payload
+
+
+def _owner_sources(project: Path, phase: dict[str, Any], project_text: str) -> dict[str, Any] | None:
+    """What the owner gave the case and this state still has to answer: named before the state is written."""
+    state = phase.get("semantic_state")
+    if state not in source_ledger.STATES or not phase.get("question_scope"):
+        return None
+    report = source_ledger.status(project, state)
+    due = [] if report["dormant"] else [item["message"] for item in report["findings"]]
+    return {"due": due, "read": f"python tools/source_ledger.py open {project_text} --state {state}" if due else None}
 
 
 def _carried_dispositions(project: Path, phase: dict[str, Any]) -> dict[str, Any]:
@@ -451,6 +463,23 @@ def _verification_impact(factory: Path, target: str, project: Path) -> dict[str,
                 "changed": {}, "files": []}
 
 
+def _sources_step(sequence: dict[str, Any], project: Path, project_text: str, phase: str,
+                  report: dict[str, Any]) -> dict[str, Any]:
+    """Something the owner gave the case has no place in it: said before the state is researched or asked."""
+    state = report["state"]
+    if any(item["code"] != "SOURCE-OPEN" for item in report["findings"]):
+        reason = report["findings"][0]["message"]
+    else:
+        reason = (f"{report['summary']['due']} decision(s) or requirement(s) of the owner have no place yet. Write each "
+                  "into the state, or say what became of it (source_ledger.py set).")
+    result = _result(sequence=sequence, project=project, project_text=project_text, phase=phase, blocked=True,
+                     reason=reason, summary={"state": state, **report["summary"]}, findings=report["findings"],
+                     question_round=None)
+    result["action"] = _named_action("settle_sources", "tools/source_ledger.py",
+                                     ["open", project_text, "--state", str(state)])
+    return result
+
+
 def _research_step(sequence: dict[str, Any], project: Path, project_text: str,
                    reached: dict[str, Any]) -> dict[str, Any] | None:
     """The earliest state whose declared research was never run, when the chain has reached it.
@@ -467,6 +496,10 @@ def _research_step(sequence: dict[str, Any], project: Path, project_text: str,
             continue
         if phase == reached["phase"] and reached["blocked"]:
             return None
+        if source_ledger.documents(project, state):
+            sources = source_ledger.status(project, state)
+            if not sources["ready"]:
+                return _sources_step(sequence, project, project_text, phase, sources)
         if not research.owed(project, state) or question_rounds.status(project, state)["closed"]:
             continue
         result = _result(
