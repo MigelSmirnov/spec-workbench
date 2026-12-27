@@ -3,8 +3,9 @@
 Recorded by the owner's decision of 2026-12-01 as technical debt, beside
 `TECH_DEBT_DISCLOSURE_20261201.md`. Defects 1 and 2 were met on the first real
 runs of the home server's agent through Kernel, defect 3 by the Workbench's own
-graphs (added by the owner's decision of 2026-12-27). Each is worked around
-outside the kernel; this file records no fix. No design state of this case is changed by this
+graphs, defect 4 by the Factory's generation cross-check (both added by the
+owner's decision of 2026-12-27). Defects 1 to 3 are worked around outside the
+kernel, defect 4 is not; this file records no fix. No design state of this case is changed by this
 note; the debt enters State 0 as a question round when the owner opens it.
 Code references are to `projects/cabinet_kernel` at Factory release
 `cabinet-20261201-184727-d31e1363`.
@@ -93,3 +94,60 @@ To close: `closed_by_guards` of a wiring origin closes the port, as its
 `upstream_failed` fails it, and a witness test runs both directions: a closed
 edge into a flow node, and a flow output closed inside one. No existing A26
 witness runs either.
+
+## Defect 4 — a mapped flow node may skip an output nobody takes, and still succeeds
+
+A flow node is mapped, and its version has a flow output that a guard can leave
+unproduced. The parent takes the version's other outputs, not that one. The
+kernel admits the parent, and a run in which the guard closes that output for
+an element ends `succeeded`. Two rules say otherwise:
+
+- A26 rule 4: the proof refuses such a node in phase 5. The note of
+  `prove_version` says the same of every flow output of the named version.
+  The accepted `flows.py` asks only about the outputs that some edge of the
+  parent takes.
+- A26 rule 8: an element succeeded when, among the rest, "every flow output of
+  the version was produced". The accepted `run_conclusions.py` looks only at
+  `taken_outputs`.
+
+The first is a defect of the generated code: rule and note agree. The second is
+also a weak note. `conclude_run_node` says "a successful position with a named
+output that has no source among its `outputs`" (decision 87), and "named" can
+be read as taken; the generations do read it both ways.
+
+Reproduced on 2026-12-27 with the semantic test runtime of the Factory's
+`projects/cabinet_kernel` (promotion `ebc1df5`). The inner version has nodes
+`a` and `b`; `a` feeds output `y`, and by a guarded edge `b`, which feeds
+output `z`. The parent maps it and takes only `y`. Both versions were proven;
+then, by the `run_conclusions` in use:
+
+| Input | Accepted code | Another generation from the same specification |
+|---|---|---|
+| guard open for both elements | `succeeded` | `succeeded` |
+| guard closed for the second element | `succeeded` | `failed`, output `not_produced` |
+
+So a regeneration of `run_conclusions` can turn a run that succeeds today into
+a failed one with no change of the specification. The other generation passed
+the static gates and the 58 tests of groups A11 to A15, A26 and regression.
+
+The witness of A26 required test 3 (`kernel_a26_mapped_flow_node_one_value_per_output`)
+does not see it: the parent there takes the guarded output. Whether any flow on
+the home server has this shape was not checked. No value is lost: the output is
+one no edge takes.
+
+To close:
+
+1. `prove_version` asks about every flow output of the named version, and a
+   witness maps a version whose guarded output the parent does not take.
+2. The note of `conclude_run_node` says "every flow output of the version", as
+   A26 rule 8 does. With point 1 done no newly proven flow reaches this case;
+   a version proven before it still can.
+3. Before release, look for active flows of this shape: under point 2 their
+   runs begin to fail when the guard closes.
+
+The other way is the owner's: to allow such a flow, A26 rules 4 and 8 would
+speak of taken outputs only. That changes State 2, not a note.
+
+Evidence: Factory `docs/measurements/generation_decision_journal_20261227`,
+tool `tools/generation_crosscheck.py`, both on the Factory branch
+`claude/lucid-cori-j9u0jh`.
