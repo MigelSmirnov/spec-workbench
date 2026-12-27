@@ -183,6 +183,8 @@ def _owner_sources(project: Path, phase: dict[str, Any], project_text: str) -> d
         return None
     report = source_ledger.status(project, state)
     due = [] if report["dormant"] else [item["message"] for item in report["findings"]]
+    if not due and not report["dormant"] and not report["ready"]:
+        due = [f"{item['key']}: {item['why']}." for item in source_ledger.owed(project, state)]
     return {"due": due, "read": f"python tools/source_ledger.py open {project_text} --state {state}" if due else None}
 
 
@@ -466,8 +468,11 @@ def _verification_impact(factory: Path, target: str, project: Path) -> dict[str,
 def _sources_step(sequence: dict[str, Any], project: Path, project_text: str, phase: str,
                   report: dict[str, Any]) -> dict[str, Any]:
     """Something the owner gave the case has no place in it: said before the state is researched or asked."""
-    state = report["state"]
-    if any(item["code"] != "SOURCE-OPEN" for item in report["findings"]):
+    state, waits = report["state"], not report["findings"]
+    if waits:
+        reason = (f"{report['summary']['unchecked']} decision(s) or requirement(s) of the owner were not checked against "
+                  "the texts. The check asks a model once for each: agree on it with the owner.")
+    elif any(item["code"] != "SOURCE-OPEN" for item in report["findings"]):
         reason = report["findings"][0]["message"]
     else:
         reason = (f"{report['summary']['due']} decision(s) or requirement(s) of the owner have no place yet. Write each "
@@ -475,8 +480,8 @@ def _sources_step(sequence: dict[str, Any], project: Path, project_text: str, ph
     result = _result(sequence=sequence, project=project, project_text=project_text, phase=phase, blocked=True,
                      reason=reason, summary={"state": state, **report["summary"]}, findings=report["findings"],
                      question_round=None)
-    result["action"] = _named_action("settle_sources", "tools/source_ledger.py",
-                                     ["open", project_text, "--state", str(state)])
+    result["action"] = _named_action("sources.check" if waits else "settle_sources", "tools/source_ledger.py",
+                                     ["check" if waits else "open", project_text, "--state", str(state)])
     return result
 
 
@@ -603,7 +608,7 @@ NOTES_SYNC = {
 # what a tool may do by itself: deterministic, repeatable, and refused by the tool when it is not safe
 PERFORMABLE = frozenset({"projection.apply", "notes.propagate"})
 # what a model answers; asked only when the author says so (authoring.py local PROJECT advance --rounds)
-MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge", "research.run"})
+MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge", "research.run", "sources.check"})
 
 
 def _named_action(operation: str, tool: str, args: list[str]) -> dict[str, Any]:

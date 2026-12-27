@@ -6,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
+import authoring_advance
 import design_authoring_next as sequencer
+import source_check
 import source_ledger as ledger
 import state2_delegation
 from kernel_workbench import graphs
@@ -63,7 +65,28 @@ def _declare(case: Path, sources: list[dict], **more: str) -> None:
 
 
 def _due(case: Path, state: int) -> list[str]:
-    return [item.get("key") or item["code"] for item in ledger.status(case, state)["findings"]]
+    report = ledger.status(case, state)
+    return [item.get("key") or item["code"] for item in report["findings"]] or \
+        [f"unchecked {report['summary'].get('unchecked')}"] * (not report["ready"])
+
+
+class Model:
+    """Answers with the rows of the first decision whose words are in the question."""
+    name = "fake"
+
+    def __init__(self, **answers: list) -> None:
+        self.answers, self.asked = answers, []
+
+    def complete(self, instruction: str, text: str) -> tuple[str, dict]:
+        decision = text.split("=== THE DECISION")[1]
+        key = next(key for key in self.answers if key.replace("_", "-") in decision)
+        self.asked.append(key)
+        return json.dumps({"statements": [dict(zip(("statement", "verdict", "quote", "state"), row))
+                                          for row in self.answers[key]]}), {}
+
+
+WEEK = [("A tool is lent for a week", "carried", "lent for a week"), ("Seven days.", "background")]
+FINES = [("No fines", "absent"), ("Never.", "background")]
 
 
 OWNED = {"owner.md": (OWNER, {"authority": "owner"})}
@@ -98,23 +121,24 @@ def test_every_marked_passage_of_a_brief_is_an_item_with_all_its_text(tmp_path: 
     _declare(case, [{**said, "mark": "Решение, Инвариант"}])
     assert len([item for item in ledger.items(case) if item["authority"] == "marked"]) == 4
     _declare(case, [{**said, "mark": "Решение", "note": "an «Инвариант» does not bind"}])
-    assert ledger.status(case, 0)["findings"][0]["code"] == "SOURCE-OPEN"
+    assert _due(case, 0) == ["unchecked 2"]
     found = [item for item in ledger.items(case) if item["authority"] == "marked"]
     assert [item["title"][:18] for item in found] == ["Решение владельца.", "Решение. Late retu"]
     assert "a day" in found[0]["text"] and "Who counts" not in found[0]["text"]
 
 
-def test_a_requirement_is_answered_only_in_the_column_that_says_so(tmp_path: Path) -> None:
+def test_a_requirement_is_cited_only_in_the_column_that_says_so(tmp_path: Path) -> None:
     source = {"matrix.md": (MATRIX, {"authority": "requirements", "answered_in": "Where"})}
     case = _case(tmp_path, source, frame=FRAME, models=MODELS, rules=RULES)
-    assert _due(case, 2) == ["matrix:PP-R02"]
+    cited = lambda: [row["key"] for row in ledger.fates(case) if row["cited"] and row["authority"] == "requirements"]
+    assert cited() == ["matrix:P1"] and [item["key"] for item in ledger.owed(case, 2)] == ["matrix:PP-R02"]
     _declare(case, [{"path": "sources/matrix.md", "authority": "requirements"}])
-    assert _due(case, 2) == ["matrix:P1", "matrix:PP-R02"]
+    assert not cited()
 
 
 def test_the_last_state_written_answers(tmp_path: Path) -> None:
     case = _case(tmp_path, OWNED, frame=FRAME)
-    assert _due(case, 0) == ["owner:OR-01", "owner:OR-02"]  # the frame's own R0-1 waits for States 1-2
+    assert _due(case, 0) == ["unchecked 2"]  # the frame's own R0-1 waits for States 1-2
     ledger.settle(case, "owner:OR-01", {"fate": "later", "state": 1})
     ledger.settle(case, "owner:OR-02", {"fate": "later", "state": 2})
     assert not _due(case, 0) and [item["key"] for item in ledger.owed(case, 1)] == ["owner:OR-01"]
@@ -122,7 +146,7 @@ def test_the_last_state_written_answers(tmp_path: Path) -> None:
     (case / "models.md").write_text(MODELS)
     (case / "rules.md").write_text(RULES)
     assert not _due(case, 0) and not _due(case, 1)
-    assert _due(case, 2) == ["owner:OR-01", "owner:OR-02"]
+    assert _due(case, 2) == ["unchecked 2"]
     ledger.settle(case, "owner:OR-01", {"fate": "recorded", "at": ["M01"]})
     ledger.settle(case, "owner:OR-02", {"fate": "recorded", "at": ["A1"], "tests": ["A1 test 1", "A1 INV-01"]})
     assert ledger.status(case, 2)["ready"]
@@ -145,10 +169,11 @@ def test_a_fate_rests_on_something_that_exists(tmp_path: Path, entry: dict, why:
 
 def test_a_changed_decision_a_begun_release_and_an_unanswered_question_are_open(tmp_path: Path) -> None:
     case = _case(tmp_path, OWNED, frame=FRAME, models=MODELS, rules=RULES)
+    ledger.settle(case, "owner:OR-01", {"fate": "recorded", "at": ["M01"]})
     ledger.settle(case, "owner:OR-02", {"fate": "deferred", "release": "second", "at": ["R0-1"]})
     assert ledger.status(case, 2)["ready"]
     assert ledger.main(["begin", str(case), "--release", "second"]) == 0
-    assert _due(case, 2) == ["owner:OR-02"]
+    assert _due(case, 2) == ["unchecked 1"]
     with pytest.raises(ledger.LedgerError, match="wait for itself"):
         ledger.settle(case, "owner:OR-02", {"fate": "deferred", "release": "second", "at": ["R0-1"]})
     ledger.settle(case, "owner:OR-02", {"fate": "question", "reason": "never at all?"})
@@ -157,7 +182,7 @@ def test_a_changed_decision_a_begun_release_and_an_unanswered_question_are_open(
     assert ledger.status(case, 2)["ready"]
     path = case / "sources" / "owner.md"
     path.write_text(path.read_text().replace("Never.", "Never,\nunless lost."))
-    assert _due(case, 2) == ["owner:OR-02"]
+    assert _due(case, 2) == ["unchecked 1"]
 
 
 def test_an_assembled_case_owes_nothing_until_a_change_begins_its_ledger(tmp_path: Path) -> None:
@@ -165,7 +190,7 @@ def test_an_assembled_case_owes_nothing_until_a_change_begins_its_ledger(tmp_pat
     (case / "global_spec.json").write_text("{}")
     assert ledger.status(case, 2)["ready"] and not ledger.owed(case, 2)
     ledger.main(["begin", str(case), "--release", "second"])
-    assert _due(case, 2) == ["owner:OR-02"]
+    assert _due(case, 2) == ["unchecked 2"]
 
 
 def test_the_chain_the_graph_and_the_author_are_told(tmp_path: Path) -> None:
@@ -175,19 +200,71 @@ def test_the_chain_the_graph_and_the_author_are_told(tmp_path: Path) -> None:
     (folder / "research-01.json").write_text(json.dumps(
         {"findings": [], "owner_questions": [], "digests": {"texts": "", "sources": ""}}))
     step = sequencer._research_step(sequence, case, "case", {"phase": "state2_rules_decisions", "blocked": True})
-    assert (step["phase"], step["action"]["operation"], step["blocked"]) == ("state1_models", "settle_sources", True)
+    assert (step["phase"], step["action"]["operation"], step["blocked"]) == ("state1_models", "sources.check", True)
     assert len(step["owner_sources"]["due"]) == 1 and "OR-02" in step["owner_sources"]["due"][0]
     results = {name: {"ready": name != "state1_sources", "errors": 0, "outcome": "reported", "codes": {}}
                for name in graphs.GRAPHS["state1"].nodes}
-    assert graphs.GRAPHS["state1"].decide(results, snapshot="s", tools="t")["action"] == "settle_sources"
+    assert graphs.GRAPHS["state1"].decide(results, snapshot="s", tools="t")["action"] == "sources.check"
     bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
     assert graphs.GRAPHS["state1"].served(case, "state1_sources", **bound) == \
         graphs.GRAPHS["state1"].direct(case, "state1_sources", **bound)
+    advanced = authoring_advance.advance(case, following=lambda: sequencer._research_step(
+        sequence, case, "case", {"phase": "state2_rules_decisions", "blocked": True}),
+        engine="direct", provider=Model(OR_01=WEEK, OR_02=FINES))
+    assert [item["operation"] for item in advanced["performed"]] == ["sources.check"]
+    assert advanced["next"]["action"]["operation"] == "settle_sources"
     ticket = state2_delegation.issue(case)
     assert [item["key"] for item in ticket["owner_decisions_due"]] == ["owner:OR-02"]
     assert "owner_decisions_due" not in ticket["brief"]
 
 
-def test_a_mention_is_reported_as_a_mention(tmp_path: Path) -> None:
+def test_a_decision_is_carried_by_what_the_texts_say_not_by_its_number(tmp_path: Path) -> None:
+    case = _case(tmp_path, OWNED, frame=FRAME, models=MODELS + "\nOR-02 stands.\n")
+    model = Model(OR_01=WEEK, OR_02=FINES)
+    assert ledger.check(case, 1, model) == {"state": 1, "asked": 2, "failed": []}
+    row = {row["key"]: row for row in ledger.fates(case)}
+    assert (row["owner:OR-01"]["fate"], row["owner:OR-01"]["at"]) == ("recorded", ["M01"])
+    assert _due(case, 1) == ["owner:OR-02"] and "No fines" in row["owner:OR-02"]["open"]
+    # the author writes it: only the decision with the gap is asked again
+    (case / "models.md").write_text(MODELS + "\nNobody pays a fine.\n")
+    assert _due(case, 1) == ["unchecked 1"]
+    model.answers["OR_02"], model.asked = [("No fines", "carried", "Nobody pays a fine."), FINES[1]], []
+    ledger.check(case, 1, model)
+    assert model.asked == ["OR_02"] and ledger.status(case, 1)["ready"]
+    # a later state leaves both standing; a quotation that goes takes its decision with it
+    (case / "rules.md").write_text(RULES)
+    assert ledger.status(case, 2)["summary"].get("unchecked") is None
+    (case / "models.md").write_text(MODELS)
+    assert ledger.status(case, 2)["summary"]["unchecked"] == 1
+
+
+def test_what_the_check_leaves_to_a_later_state_is_asked_there(tmp_path: Path) -> None:
     case = _case(tmp_path, OWNED, frame=FRAME, models=MODELS)
-    assert ledger.status(case, 1)["summary"] == {"cited": 2, "open": 1, "due": 1}
+    ledger.check(case, 1, Model(OR_01=WEEK, OR_02=[("No fines", "later", "", "State 2"), FINES[1]]))
+    assert ledger.status(case, 1)["ready"]
+    assert [item["key"] for item in ledger.owed(case, 2)] == ["owner:OR-02"]  # told to the author before State 2 is written
+    (case / "rules.md").write_text(RULES)
+    assert _due(case, 2) == ["unchecked 1"]
+
+
+@pytest.mark.parametrize("rows, verdict", [
+    ([("A tool is lent for a week", "carried", "a week or so"), WEEK[1]], "unproven"),
+    ([("Tools are lent.", "carried", "lent for a week"), WEEK[1]], "unjudged"),
+    ([("A tool is lent for a week", "later", "", 1), WEEK[1]], "absent"),
+])
+def test_an_answer_is_held_to_the_texts_and_asked_once_more(tmp_path: Path, rows: list, verdict: str) -> None:
+    text = "# Decisions\n\n### OR-01 — Lending\n\nA tool is lent for a week. Seven days.\n"
+    case = _case(tmp_path, {"owner.md": (text, {"authority": "owner"})}, frame=FRAME, models=MODELS)
+    model = Model(OR_01=rows)
+    ledger.check(case, 1, model)
+    assert len(model.asked) == (1 if verdict == "absent" else 2)
+    assert source_check.gaps(source_check.load(case)["owner:OR-01"])[0]["verdict"] == verdict
+    assert _due(case, 1) == ["owner:OR-01"]
+
+
+def test_an_answer_that_fails_leaves_the_others_kept(tmp_path: Path) -> None:
+    case = _case(tmp_path, OWNED, frame=FRAME, models=MODELS)
+    done = ledger.check(case, 1, Model(OR_01=WEEK, OR_02=[("No fines", "perhaps")]))
+    assert len(done["failed"]) == 1 and list(source_check.load(case)) == ["owner:OR-01"]
+    with pytest.raises(ledger.LedgerError, match="State 1 is the last"):
+        ledger.check(case, 0, Model())

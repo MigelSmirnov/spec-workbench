@@ -53,6 +53,13 @@ def _ask_model(case: Path, step: dict[str, Any], provider: Any, factory_root: Pa
         from research_workbench import service as research
 
         return research.run(case, summary["state"], provider)
+    if operation == "sources.check":
+        import source_ledger
+
+        done = source_ledger.check(case, summary["state"], provider)
+        if done["failed"]:
+            raise AdvanceError(f"{len(done['failed'])} of {done['asked']} decisions have no answer: {done['failed'][0]}")
+        return done
     if operation == "notes.judge":
         import design_notes_judge
 
@@ -124,7 +131,7 @@ def advance(case: Path, *, following: Callable[[], dict[str, Any]], engine: str 
             if by_model:
                 asked.add(question)
                 confirmed = {"provider": provider.name}
-                if operation == "research.run":
+                if operation in ("research.run", "sources.check"):
                     confirmed.update(_confirmed(case, operation, engine, factory_root,
                                                 graph=step["graph"]))
                 done = _ask_model(case, step, provider, factory_root)

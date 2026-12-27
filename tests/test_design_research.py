@@ -9,6 +9,7 @@ import pytest
 import authoring_advance
 import design_authoring_next as sequencer
 import design_research
+import source_ledger
 from kernel_workbench import adapter, graphs
 from research_workbench import service
 
@@ -36,6 +37,8 @@ def _case(tmp_path: Path, sources: list[dict] | None = None) -> Path:
     if sources is not None:
         (case / service.SOURCES_FILE).write_text(json.dumps({
             "schema_version": service.SOURCES_SCHEMA, "owner_language": "Russian", "sources": sources}))
+        if sources == OWNER:  # its place is settled: these tests are about the research that follows
+            source_ledger.settle(case, "owner_rules:OR-01", {"fate": "recorded", "at": ["M01"]})
     return case
 
 
