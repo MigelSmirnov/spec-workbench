@@ -101,9 +101,11 @@ def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot
     import design_research
     import source_ledger
     import state_gate
+    import tests_plan
     from research_workbench import service as research
 
     call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report,
+            "tests_plan": tests_plan.status,
             **{f"state{state}_sources": lambda project, state=state: source_ledger.status(project, state)
                for state in source_ledger.STATES},
             **{f"state{state}_research": lambda project, state=state: research.status(project, state)
@@ -195,6 +197,8 @@ REPAIR_ORDER = (*STATE0_ORDER, *LATER_STATE_ORDERS[1], *LATER_STATE_ORDERS[2])
 # round; the notes after it have a graph of their own.
 DESIGN_ORDER = (*REPAIR_ORDER, *(f"state{state}_{step}" for state in (3, 4, 5) for step in ("form", "round")),
                 "state6_form")
+# The tests' own room. It begins once State 2 is written in its form and goes on beside the main route, never in it.
+TESTS_ORDER = ("state2_form", "tests_plan")
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
@@ -216,4 +220,6 @@ GRAPHS = {
                     _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(REPAIR_ORDER)),
     "design": Graph("states_0_6_design", "What a change reaching States 0 to 6 has to do next", DESIGN_ORDER,
                     _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(DESIGN_ORDER)),
+    "tests": Graph("tests_room", "Whether every accepted decision says what its tests have to show", TESTS_ORDER,
+                   _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(TESTS_ORDER)),
 }

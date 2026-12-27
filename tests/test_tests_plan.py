@@ -1,0 +1,176 @@
+"""What the tests of a decision have to show, before they are written (tools/tests_plan.py)."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+import tests_plan as plan
+from kernel_workbench import graphs
+
+RULES = """# State 2 — Rules
+
+## Accepted decision A01 — A loan ends
+
+### Normative rules
+
+1. A loan ends after seven days.
+   - counted from the day it began.
+2. A borrower is told.
+
+### Formal invariants
+
+```text
+loan open => age(loan) < 7 days and not returned(loan)   -- A01-1
+```
+
+### Required tests
+
+1. A loan of eight days is refused.
+   Shows A01-1.
+
+## Accepted decision A02 — The shop is open
+
+### Normative rules
+
+1. The town keeps the hours.
+
+### Formal invariants
+
+None: the town keeps the hours, no check of the case shows them.
+"""
+
+
+@pytest.fixture
+def case(tmp_path: Path) -> Path:
+    root = tmp_path / "case"
+    root.mkdir()
+    (root / "00_product.md").write_text("# State 0 — Loans\n\nThe shop sends no letters.\n", encoding="utf-8")
+    (root / "01_models.md").write_text("# State 1 — Models\n\n## Model M01 — Loan\n\nA loan.\n", encoding="utf-8")
+    (root / "02_rules.md").write_text(RULES, encoding="utf-8")
+    return root
+
+
+SHOWN = {"coverage": [
+    {"item": "rule 1", "covered": "partial", "tests": [1], "cases": ["six days", "seven days"], "gap": "the boundary"},
+    {"item": "rule 2", "covered": "none", "tests": [], "gap": "nobody is told in a test"},
+    {"item": "A01-1", "covered": "partial", "tests": [1], "gap": ""}]}
+CONDITIONS = {"conditions": [{"item": "A01-1", "condition": "age under 7 days", "tests": [1], "alone": True},
+                             {"item": "A01-1", "condition": "not returned", "tests": [], "alone": False}],
+              "tests": [{"item": "test 1", "verdict": "agrees", "quotes": []}]}
+REACH = {"items": [{"item": "rules 1-2 | A01-1", "situation": "a week passes", "verdict": "happens"},
+                   {"item": "rule 2 | the letter", "situation": "a letter", "verdict": "cannot_happen",
+                    "quotes": ["The shop sends no letters."]},
+                   {"item": "test 1", "situation": "eight days", "verdict": "unknown", "note": "who asks?"}]}
+
+
+class Provider:
+    name = "test"
+
+    def __init__(self, **answers) -> None:
+        self.answers = {"shown": [SHOWN], "conditions": [CONDITIONS], "reach": [REACH], **answers}
+        self.asked: list[str] = []
+
+    def complete(self, instructions: str, text: str):
+        question = next(name for name, body in plan.INSTRUCTIONS.items() if body == instructions)
+        self.asked.append(question)
+        given = self.answers[question]
+        return json.dumps(given.pop(0) if len(given) > 1 else given[0]), {}
+
+
+def _open(case: Path) -> set[str]:
+    return {item["key"] for item in plan.status(case)["findings"]}
+
+
+STOPPED = {"A01 rule 2 unshown", "A01 A01-1 condition", "A01 rule 2 cannot_happen"}
+
+
+def test_a_decision_is_read_by_its_own_numbers_and_one_kept_outside_is_not_planned(case):
+    known = plan.decisions(case)
+    assert list(known) == ["A01"]
+    assert list(known["A01"]["units"]) == ["rule 1", "rule 2", "A01-1", "test 1"]
+    assert "counted from" in known["A01"]["units"]["rule 1"]
+
+
+def test_the_plan_asks_then_stops_on_what_no_test_can_answer_for(case):
+    report = plan.status(case)
+    assert not report["ready"] and not report["findings"] and report["summary"]["questions_to_ask"] == 3
+    provider = Provider()
+    assert plan.check(case, provider) == {"asked": 3, "failed": []}
+    assert _open(case) == STOPPED
+    assert plan.check(case, provider)["asked"] == 0 and len(provider.asked) == 3
+
+
+def test_an_entry_closes_a_stop_until_its_text_changes(case):
+    plan.check(case, Provider())
+    plan.settle(case, sorted(STOPPED - {"A01 A01-1 condition"}), "outside", "the town sends the letters")
+    assert _open(case) == {"A01 A01-1 condition"}
+    plan.settle(case, ["A01 A01-1 condition"], "code", "seen in the code only")
+    assert plan.status(case)["ready"]
+    rules = case / "02_rules.md"
+    rules.write_text(rules.read_text(encoding="utf-8").replace("is told.", "is told by letter."), encoding="utf-8")
+    assert plan.status(case)["summary"]["questions_to_ask"] == 3
+    plan.check(case, Provider())
+    assert _open(case) == {"A01 rule 2 unshown", "A01 rule 2 cannot_happen"}
+
+
+def test_an_entry_needs_a_stop_and_a_reason(case):
+    plan.check(case, Provider())
+    with pytest.raises(plan.PlanError, match="nothing the answers stop on"):
+        plan.settle(case, ["A01 rule 1 unshown"], "wrong", "x")
+    with pytest.raises(plan.PlanError, match="reason"):
+        plan.settle(case, ["A01 rule 2 unshown"], "wrong", " ")
+
+
+def test_what_is_passed_over_or_misquoted_is_asked_once_more_and_then_stops(case):
+    short = {"coverage": SHOWN["coverage"][:2]}
+    provider = Provider(shown=[short, SHOWN])
+    plan.check(case, provider)
+    assert provider.asked.count("shown") == 2 and _open(case) == STOPPED
+
+    (case / plan.FILE).unlink()
+    lied = {"items": [REACH["items"][0], {**REACH["items"][1], "quotes": ["Letters are forbidden."]}, REACH["items"][2]]}
+    plan.check(case, Provider(shown=[short], reach=[lied]))
+    assert _open(case) == {"A01 rule 2 unshown", "A01 A01-1 condition", "A01 A01-1 unanswered", "A01 rule 2 unproven"}
+
+
+def test_a_passage_gone_elsewhere_asks_only_the_question_that_rested_on_it(case):
+    plan.check(case, Provider())
+    (case / "00_product.md").write_text("# State 0 — Loans\n\nThe shop sends letters.\n", encoding="utf-8")
+    assert plan.pending(case) == [("A01", "reach")]
+
+
+def test_a_broken_answer_is_reported_and_the_others_are_kept(case):
+    done = plan.check(case, Provider(shown=[{"coverage": [{"item": "rule 1", "covered": "maybe"}]}]))
+    assert done["asked"] == 3 and len(done["failed"]) == 1 and plan.pending(case) == [("A01", "shown")]
+
+
+def test_the_authors_get_the_cases_and_what_is_not_theirs_to_show(case):
+    with pytest.raises(plan.PlanError, match="not known"):
+        plan.brief(case)
+    plan.check(case, Provider())
+    plan.settle(case, ["A01 rule 2 unshown"], "outside", "the town tells them")
+    rows = plan.brief(case)["A01"]
+    assert rows[0]["cases"] == ["six days", "seven days"] and rows[0]["gap"] == "the boundary"
+    assert {"item": "rule 2", "not_to_show": "the town tells them", "kept_by": "outside"} in rows
+    assert any(row.get("unsettled") == "eight days" for row in rows)
+
+
+def test_the_room_has_a_graph_of_its_own(case):
+    graph = graphs.GRAPHS["tests"]
+    bound = {"snapshot": "s", "tools": "t"}
+
+    def step() -> tuple[str, str]:
+        done = {"check": "state2_form", "outcome": "reported", "ready": True, "codes": {}, "errors": 0}
+        results = {"state2_form": done, "tests_plan": graph.direct(case, "tests_plan", factory_root=None, **bound)}
+        decided = graph.decide(results, **bound)
+        return decided["step"], decided["action"]
+
+    assert step() == ("tests_plan", "tests.check")
+    plan.check(case, Provider())
+    assert step() == ("tests_plan", "settle_tests")
+    plan.settle(case, sorted(STOPPED), "wrong", "settled")
+    assert step() == ("", "none")
+    assert not any("tests_plan" in other.nodes for name, other in graphs.GRAPHS.items() if name != "tests")
+    assert graph.served(case, "tests_plan", factory_root=None, **bound)["ready"]
