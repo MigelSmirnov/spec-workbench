@@ -598,6 +598,16 @@ SCENARIO_ACTIONS = {
     "name_table": ("state7_notes", _AUTHOR_TASK,
                    "State 6 changed since {scopes} asked for a table: the module's author names the table in the notes in "
                    "place of the data, or asks again if the change was another one."),
+    "request_constant": ("state7_notes", _AUTHOR_TASK,
+                         "The notes of {scopes} write a value the code reads, whose home is a constant: the module's "
+                         "author returns a structure request for it (threshold, path, rate, coefficient, allow_list or "
+                         "other), together with whatever else the module lacks."),
+    "make_constant": ("pre_contract_structured_data_closure", ("tools/design_data_room.py", "{project}", "list"),
+                      "The constant {scopes} needs is requested: make it in the data room (set_constant, preview, "
+                      "apply), and declare its import for the module."),
+    "name_constant": ("state7_notes", _AUTHOR_TASK,
+                      "State 6 changed since {scopes} asked for a constant: the module's author names the constant in the "
+                      "notes in place of the value, or asks again if the change was another one."),
 }
 
 

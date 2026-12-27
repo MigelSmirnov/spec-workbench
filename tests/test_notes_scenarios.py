@@ -39,7 +39,9 @@ def _finding(judgement: object = None, code: str = scenarios.INPUT_FORM_CODE, se
     # not judged yet: the author's certain work first
     ([_finding("missing"), _finding(code="invalid_note_shape")], "author"),
     ([_finding(DATA, code="data_lint_L3_uncovered_data_signal")], "author"),
-    ([_finding({**DATA, "home_kind": "constant"}, code=L3)], "author"),
+    ([_finding({**DATA, "home_kind": "config"}, code=L3)], "author"),
+    ([_finding({**DATA, "home_kind": "constant"}, code=L3)], "constant"),
+    ([_finding({**DATA, "home_kind": "constant"}, code=L3), _finding({**DATA, "home_kind": "table"}, code=L3)], "table"),
     ([_finding({**DATA, "home_kind": "table"}, code=L3)], "table"),
     ([{**_finding(code=L3), "home_kind": "table"}], "table"),  # certain by its form
     ([_finding({**DATA, "home_kind": "table"}, code=L3), _finding(DATA)], "input_form"),
@@ -132,6 +134,38 @@ def test_a_table_that_is_there_already_is_shown_before_one_is_asked_for(case, mo
     assert found["tables"] == ["MODE_RULES"]
 
 
+def test_a_module_that_lacks_a_table_and_a_constant_gets_both_and_ends(case, monkeypatch):
+    """The author may not hand the module in while anything of it is lacking, and one answer replaces another."""
+    import spec_projection_workbench
+
+    def lack(home: str, scope: str) -> dict:
+        return {**_finding({**DATA, "home_kind": home}, code=L3), "scope": scope}
+
+    spec = {**SPEC, "contracts": {"a": "() -> int", "b": "() -> int"}, "module_functions": {"imports_": ["a", "b"]}}
+    current = {"spec": spec}
+    monkeypatch.setattr(spec_projection_workbench, "projected_spec", lambda project: current["spec"])
+    findings = [lack("table", "a"), lack("constant", "b")]
+    monkeypatch.setattr(gate, "_data_lint", lambda project: findings)
+
+    def step() -> str:
+        notes = {"scenario": scenarios.choose(findings, case), "findings": findings, "summary": {"blocks": 2}}
+        return sequencer._notes_scenario_step(sequencer.load_sequence(), case, "c", notes)["action"]["operation"]
+
+    def change(value: int) -> None:
+        current["spec"] = {**spec, "config": {"value": value}}
+
+    assert step() == "request_table"
+    _ask(case, spec, value_kind="mapping", blocked_notes=["a: BEHAVIOR"])
+    assert step() == "make_table"
+    change(1)  # the table is made
+    assert step() == "name_table"
+    # the note of b still has no home for its value: the author asks for it, and the answer replaces the first one
+    _ask(case, current["spec"], value_kind="threshold", blocked_notes=["b: BEHAVIOR"])
+    assert step() == "make_constant"  # and not request_table, which the author could not answer
+    change(2)
+    assert step() == "request_table"  # nothing is open: the author names both and hands the module in
+
+
 def _gate_result(branch: str) -> dict:
     return {"check": "notes_gate", "outcome": "reported", "ready": branch == "clean", "errors": 1, "codes": {},
             "branch": branch}
@@ -139,7 +173,7 @@ def _gate_result(branch: str) -> dict:
 
 @pytest.mark.parametrize("branch, action", [
     ("judge", "notes.judge"), ("confirm", "notes.confirm"), ("author", "author_notes"),
-    ("input_form", "input_form"), ("table", "table")])
+    ("input_form", "input_form"), ("table", "table"), ("constant", "constant")])
 def test_the_graph_answers_by_the_branch(branch, action):
     graph = graphs.GRAPHS["notes"]
     ready = {"ready": True, "outcome": "reported", "errors": 0, "codes": {}}
@@ -168,7 +202,7 @@ def _kernel() -> bool:
 
 
 @pytest.mark.skipif(not _kernel(), reason="no Execution Kernel checkout (private repository)")
-@pytest.mark.parametrize("branch", ["input_form", "table", "judge", None])
+@pytest.mark.parametrize("branch", ["input_form", "table", "constant", "judge", None])
 def test_the_kernel_runs_the_scenario_on_its_branch_alone(tmp_path, branch):
     """The real kernel over canned results: which nodes ran is what is asked. None: the gate's command failed."""
     import subprocess

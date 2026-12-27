@@ -567,7 +567,7 @@ def coverage(project: Path) -> dict[str, Any]:
             "reviews": reviews,
             "handoff_ready": blocks == 0 and reviews == 0,
         },
-        "scenario": scenarios.choose(findings),
+        "scenario": scenarios.choose(findings, project),
         "notes": notes,
         "deterministic_callables": sorted(deterministic_scopes & contract_scopes),
         "noted_deterministic_callables": noted_deterministic,

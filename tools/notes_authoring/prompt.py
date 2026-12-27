@@ -75,7 +75,8 @@ candidate_values each kind of input with the fields it needs.
 
 If a requirement of this module needs a value the specification does not hold, you
 write no notes for the module. You answer with structure requests instead (form
-below), with the `absence` that `find_absence` gave you.
+below), with the `absence` that `find_absence` gave you: one for each thing the module
+lacks, all in one answer, since the answer replaces the module's earlier requests.
 
 # Answer
 
