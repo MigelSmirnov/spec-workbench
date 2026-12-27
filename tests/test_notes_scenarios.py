@@ -18,6 +18,7 @@ SPEC = {
     "contracts": {"read_import": "(mode: Mode, body: bytes | None) -> int"},
     "module_functions": {"imports_": ["read_import"]},
 }
+L3 = "data_lint_L3_addressed_enum_correspondence"
 DATA, NOT_DATA = {"verdict": "data"}, {"verdict": "not_data", "confirmed_at": None}
 
 
@@ -38,6 +39,11 @@ def _finding(judgement: object = None, code: str = scenarios.INPUT_FORM_CODE, se
     # not judged yet: the author's certain work first
     ([_finding("missing"), _finding(code="invalid_note_shape")], "author"),
     ([_finding(DATA, code="data_lint_L3_uncovered_data_signal")], "author"),
+    ([_finding({**DATA, "home_kind": "constant"}, code=L3)], "author"),
+    ([_finding({**DATA, "home_kind": "table"}, code=L3)], "table"),
+    ([{**_finding(code=L3), "home_kind": "table"}], "table"),  # certain by its form
+    ([_finding({**DATA, "home_kind": "table"}, code=L3), _finding(DATA)], "input_form"),
+    ([_finding({**NOT_DATA, "home_kind": "table"}, code=L3)], "confirm"),
 ])
 def test_the_scenario_follows_the_recorded_facts(findings, scenario):
     assert scenarios.choose(findings) == scenario
@@ -84,22 +90,66 @@ def test_only_an_open_request_for_this_input_counts(case, change):
     assert _next(case)["action"]["operation"] == "request_input_form"
 
 
+TABLES = {
+    **SPEC,
+    "models": {**SPEC["models"], "ModeRule": {"kind": "dto", "fields": {"mode": "Mode", "kept": "bool"}}},
+    "rules": {"data_provider_backend": {"constants": {"MODE_RULES": {
+        "value_type": "record_tuple", "row_model": "ModeRule", "key": ["mode"], "value": []}}}},
+}
+
+
+def test_a_correspondence_becomes_a_table_and_then_its_name_in_the_note(case, monkeypatch):
+    import spec_projection_workbench
+
+    finding = {**_finding({**DATA, "home_kind": "table"}, code=L3), "enum": "Mode"}
+    monkeypatch.setattr(gate, "_data_lint", lambda project: [finding, finding])
+    notes = {"scenario": "table", "findings": [finding], "summary": {"blocks": 1}}
+
+    def step() -> dict:
+        return sequencer._notes_scenario_step(sequencer.load_sequence(), case, "examples/demo", notes)
+
+    asked = step()
+    assert (asked["action"]["operation"], asked["phase"]) == ("request_table", "state7_notes")
+    assert asked["summary"]["scopes"] == ["read_import"] and "tables" not in asked["findings"][0]
+    _ask(case, value_kind="mapping")
+    made = step()
+    assert (made["action"]["operation"], made["phase"]) == ("make_table", "pre_contract_structured_data_closure")
+    assert made["action"]["args"] == ["examples/demo", "list"]
+    # the table is there, the note still writes the pairs out: not asked for again, named
+    monkeypatch.setattr(spec_projection_workbench, "projected_spec", lambda project: TABLES)
+    named = step()
+    assert (named["action"]["operation"], named["phase"]) == ("name_table", "state7_notes")
+    assert named["findings"][0]["tables"] == ["MODE_RULES"] and "MODE_RULES" in named["findings"][0]["message"]
+
+
+def test_a_table_that_is_there_already_is_shown_before_one_is_asked_for(case, monkeypatch):
+    import spec_projection_workbench
+
+    monkeypatch.setattr(spec_projection_workbench, "projected_spec", lambda project: TABLES)
+    monkeypatch.setattr(gate, "_data_lint", lambda project: [
+        {**_finding({**DATA, "home_kind": "table"}, code=L3), "enum": "Mode"}])
+    [found] = scenarios.report(case, "table_requested")["findings"]
+    assert found["tables"] == ["MODE_RULES"]
+
+
 def _gate_result(branch: str) -> dict:
     return {"check": "notes_gate", "outcome": "reported", "ready": branch == "clean", "errors": 1, "codes": {},
             "branch": branch}
 
 
 @pytest.mark.parametrize("branch, action", [
-    ("judge", "notes.judge"), ("confirm", "notes.confirm"), ("author", "author_notes"), ("input_form", "input_form")])
+    ("judge", "notes.judge"), ("confirm", "notes.confirm"), ("author", "author_notes"),
+    ("input_form", "input_form"), ("table", "table")])
 def test_the_graph_answers_by_the_branch(branch, action):
     graph = graphs.GRAPHS["notes"]
     ready = {"ready": True, "outcome": "reported", "errors": 0, "codes": {}}
     results = {"projection_verify": ready, "notes_gate": _gate_result(branch), "notes_propagated": ready}
     decision = graph.decide(results, snapshot="s", tools="t")
     assert decision["action"] == action
-    assert set(graph.entered(results)) == ({"input_form"} if branch == "input_form" else set())
-    inner = {"step": "input_form_made", "action": "make_input_form"}
-    assert graphs.answered(decision, {"input_form": inner}) is (inner if branch == "input_form" else decision)
+    assert set(graph.entered(results)) == ({branch} & set(scenarios.WITH_STEPS))
+    inner = {"step": "s", "action": "a"}
+    entered = dict.fromkeys(graph.entered(results), inner)
+    assert graphs.answered(decision, entered) is (inner if entered else decision)
 
 
 def test_a_scenario_the_graph_has_no_edge_for_is_no_verdict():
@@ -118,7 +168,7 @@ def _kernel() -> bool:
 
 
 @pytest.mark.skipif(not _kernel(), reason="no Execution Kernel checkout (private repository)")
-@pytest.mark.parametrize("branch", ["input_form", "judge", None])
+@pytest.mark.parametrize("branch", ["input_form", "table", "judge", None])
 def test_the_kernel_runs_the_scenario_on_its_branch_alone(tmp_path, branch):
     """The real kernel over canned results: which nodes ran is what is asked. None: the gate's command failed."""
     import subprocess
@@ -134,7 +184,7 @@ def served(case, name, **bound):
     if name == "notes_gate":
         found.update({{"branch": branch}} if branch else {{"outcome": "error"}})
     return found
-for name in ("notes", "notes_input_form"):
+for name in ("notes", *graphs.GRAPHS["notes"].scenarios.values()):
     graph = graphs.GRAPHS[name]
     graphs.GRAPHS[name] = graphs.Graph(graph.flow, graph.purpose, graph.nodes, served, served,
                                        lambda case: "s", lambda: "t", graph.decide, graph.scenarios)
@@ -147,7 +197,6 @@ sys.exit(worker.main())
     assert proc.returncode == 0, proc.stderr
     answer = json.loads(proc.stdout)
     outside = {*graphs.NOTES_ORDER, "next"}
-    inside = {*graphs.INPUT_FORM_ORDER, "input_form_next"} if branch == "input_form" else set()
+    inside = {*scenarios.WITH_STEPS[branch].steps, f"{branch}_next"} if branch in scenarios.WITH_STEPS else set()
     assert answer["status"] == "succeeded" and set(answer["results"]) == outside | inside
-    assert answer["results"]["next"]["action"] == {"input_form": "input_form", "judge": "notes.judge",
-                                                    None: "repair_tool_run"}[branch]
+    assert answer["results"]["next"]["action"] == {"judge": "notes.judge", None: "repair_tool_run"}.get(branch, branch)

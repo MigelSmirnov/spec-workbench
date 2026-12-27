@@ -125,6 +125,8 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
                 extra["edit"] = ("python tools/design_data_room.py <case> set_constant <UPPER_SNAKE_NAME>  "
                                  "# if the value is the same in every deployment; then name it in the note: "
                                  "the imported <UPPER_SNAKE_NAME> constant")
+            elif signal.kind == "mapping":
+                extra["home_kind"] = "table"  # pairs `key for value`: a correspondence by its form (§15.2)
             out.append(_finding(
                 "L3", "uncovered_data_signal", "block", note, module,
                 f"{signal.kind} {signal.text!r} is not covered by an address, a declared name or an "

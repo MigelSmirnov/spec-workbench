@@ -577,6 +577,30 @@ def _named_action(operation: str, tool: str, args: list[str]) -> dict[str, Any]:
     return {"tool": tool, "args": args, "operation": operation, "command": shlex.join(["python", tool, *args])}
 
 
+_AUTHOR_TASK = ("tools/design_notes.py", "{project}", "--module", "{module}", "--author-prompt")
+# action of a State 7 scenario -> the phase whose work it is, the command that opens it, why
+SCENARIO_ACTIONS = {
+    "request_input_form": ("state7_notes", _AUTHOR_TASK,
+                           "The inputs of {scopes} are a form the specification does not hold: the module's author "
+                           "returns a structure request with value_kind input_form."),
+    "make_input_form": ("pre_contract_structured_data_closure",
+                        ("tools/design_notes.py", "{project}", "--author-requests"),
+                        "The form of the input of {scopes} is requested: make it in State 6, one model per kind of input "
+                        "under a discriminated_union, and give it to the contract; then the notes are written on the new "
+                        "signature."),
+    "request_table": ("state7_notes", _AUTHOR_TASK,
+                      "The notes of {scopes} write out a correspondence or a category of members, whose home is a table: "
+                      "the module's author names the table that holds it, or returns a structure request with value_kind "
+                      "mapping or allow_list."),
+    "make_table": ("pre_contract_structured_data_closure", ("tools/design_data_room.py", "{project}", "list"),
+                   "The table {scopes} needs is requested: make it in the data room (create, preview, apply; "
+                   "design_enum_map.py for member to member), and declare its import for the module."),
+    "name_table": ("state7_notes", _AUTHOR_TASK,
+                   "State 6 changed since {scopes} asked for a table: the module's author names the table in the notes in "
+                   "place of the data, or asks again if the change was another one."),
+}
+
+
 def _notes_scenario_step(sequence: dict[str, Any], project: Path, project_text: str,
                          notes: dict[str, Any]) -> dict[str, Any] | None:
     """The step of the scenario the notes gate calls for (notes_workbench.scenarios); None: the author's own work.
@@ -596,27 +620,20 @@ def _notes_scenario_step(sequence: dict[str, Any], project: Path, project_text: 
                        reason=f"The judge found {notes['summary']['blocks']} suspicion(s) of the notes lint to be no "
                               "data; the owner confirms them.",
                        action=_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]))
-    if scenario != scenarios.INPUT_FORM:
+    if scenario not in scenarios.WITH_STEPS:
         return None
-    from kernel_workbench.graphs import input_form_step
+    from kernel_workbench.graphs import scenario_step
 
-    decision, findings = input_form_step(project)
-    summary = {"state": 7, "scenario": scenario, "step": decision["step"], "scopes": [f["scope"] for f in findings]}
-    named = ", ".join(summary["scopes"])
-    if decision["action"] == "request_input_form":
-        return _result(**common, phase="state7_notes", summary=summary, findings=findings,
-                       reason=f"The inputs of {named} are a form the specification does not hold: the module's author "
-                              "returns a structure request with value_kind input_form.",
-                       action=_named_action("request_input_form", "tools/design_notes.py",
-                                            [project_text, "--module", str(findings[0]["module"]), "--author-prompt"]))
-    if decision["action"] == "make_input_form":
-        return _result(**common, phase="pre_contract_structured_data_closure", summary=summary, findings=findings,
-                       reason=f"The form of the input of {named} is requested: make it in State 6, one model per kind of "
-                              "input under a discriminated_union, and give it to the contract; then the notes are written "
-                              "on the new signature.",
-                       action=_named_action("make_input_form", "tools/design_notes.py",
-                                            [project_text, "--author-requests"]))
-    return None
+    decision, findings = scenario_step(project, scenario)
+    if decision["action"] not in SCENARIO_ACTIONS:
+        return None
+    phase, command, reason = SCENARIO_ACTIONS[decision["action"]]
+    scopes = sorted({item["scope"] for item in findings})
+    fill = {"project": project_text, "module": str(findings[0]["module"]), "scopes": ", ".join(scopes)}
+    tool, *args = [part.format(**fill) for part in command]
+    return _result(**common, phase=phase, findings=findings, reason=reason.format(**fill),
+                   summary={"state": 7, "scenario": scenario, "step": decision["step"], "scopes": scopes},
+                   action=_named_action(decision["action"], tool, args))
 
 
 def _notes_sync_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
