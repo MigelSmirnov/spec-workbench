@@ -602,9 +602,10 @@ def test_import_mapping_shows_records_and_links_of_the_picks(semantic_runtime):
                       "https://presupro.example/v1-ref-tres", "02.03.2024 11:00")],
     }
     upload = _upload(browser, content)
-    # The choice the upload page offers: all projects of the file, or one of them (R0-79, OR-09).
+    # The choice the upload page offers: all projects of the file, or one of them (R0-79, OR-09). It
+    # lists them by project_id by code point, not in the file's order (State 7 read_import_mapping).
     forms = {tuple(_picks(form)): form for form in upload.forms_to("/show_import_mapping")}
-    assert sorted(forms) == sorted([tuple(names), *((pid,) for pid in names)])
+    assert sorted(forms) == sorted([tuple(sorted(names)), *((pid,) for pid in names)])
 
     for picks, form in forms.items():
         page = _ok(browser.submit(form) and browser, f"the mapping of {picks}")
