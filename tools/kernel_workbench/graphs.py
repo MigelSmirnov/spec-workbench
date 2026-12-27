@@ -99,13 +99,14 @@ def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot
     import design_state0
 
     import design_research
+    import run_diagnosis
     import source_ledger
     import state_gate
     import tests_plan
     from research_workbench import service as research
 
     call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report,
-            "tests_plan": tests_plan.status,
+            "tests_plan": tests_plan.status, "run_diagnosis": run_diagnosis.status,
             **{f"state{state}_sources": lambda project, state=state: source_ledger.status(project, state)
                for state in source_ledger.STATES},
             **{f"state{state}_research": lambda project, state=state: research.status(project, state)
@@ -198,7 +199,7 @@ REPAIR_ORDER = (*STATE0_ORDER, *LATER_STATE_ORDERS[1], *LATER_STATE_ORDERS[2])
 DESIGN_ORDER = (*REPAIR_ORDER, *(f"state{state}_{step}" for state in (3, 4, 5) for step in ("form", "round")),
                 "state6_form")
 # The tests' own room. It begins once State 2 is written in its form and goes on beside the main route, never in it.
-TESTS_ORDER = ("state2_form", "tests_plan")
+TESTS_ORDER = ("state2_form", "tests_plan", "run_diagnosis")
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
