@@ -212,6 +212,27 @@ def test_the_task_is_navigation_and_restates_no_rule(case):
     assert prompt.RESULT_SCHEMA in text and request.SCHEMA in text
 
 
+def test_the_task_names_what_the_gate_holds_against_the_module(case):
+    def finding(scope: str, message: str, judgement: object = None) -> dict:
+        item = {"severity": "block", "code": "data_lint_L8_x", "scope": scope, "message": message}
+        return item if judgement is None else {**item, "judgement": judgement}
+
+    findings = [
+        finding("load_rows", "certain"),
+        finding("save_row", "judged data", {"verdict": "data", "reason": "a form of its input"}),
+        finding("save_row", "not judged", "missing"),
+        finding("save_row", "waits for the owner", {"verdict": "not_data", "reason": "prose"}),
+        finding("Port.run", "of a method", {"verdict": "data", "reason": "r"}),
+        finding("parse", "of another module"),
+    ]
+    owners = {"load_rows": "store", "save_row": "store", "Port": "store", "parse": "parser"}
+    held = prompt.held_against(findings, "store", owners)
+    assert [item["message"] for item in held] == ["certain", "judged data", "of a method"]
+    text = prompt.build(case, "store", SPEC, held)
+    assert "`save_row` (data_lint_L8_x): judged data" in text and "The judge: a form of its input" in text
+    assert "What the gate holds" not in prompt.build(case, "store", SPEC)
+
+
 def test_the_module_slice_carries_the_module_not_the_values(case):
     from notes_authoring import brief
 
