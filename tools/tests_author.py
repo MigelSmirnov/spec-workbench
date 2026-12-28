@@ -195,14 +195,23 @@ def _asked(record: dict[str, Any]) -> int:
     return sum(count for steps in record.get("asked", {}).values() for count in steps.values())
 
 
+def _home(case: Path, row: dict[str, Any]) -> str | None:
+    """The decision a cause belongs to: by its file of tests, or, where no such test is named, by the passage it quotes."""
+    known = tests_plan.decisions(case)
+    for key in known:
+        if re.search(rf"\b{re.escape(_path(case, key).stem)}\b", row["key"]):
+            return key
+    return next((key for key, decision in known.items()
+                 if any(quote in run_diagnosis.plain(decision["text"]) for quote in row["quotes"])), None)
+
+
 def _open(case: Path, key: str, entry: dict[str, Any], decision: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """The findings on a file nobody has closed: the judge's, a changed decision, and the run's causes that are the tests'."""
     found = dict(entry["judge"]["findings"]) if entry.get("judge") else {}
     if entry["sha256"] != decision["sha256"]:
         found[f"D-{decision['sha256'][:8]}"] = {"why": "The decision's text changed since the tests were written. Read it again."}
-    stem = _path(case, key).stem
     for row in run_diagnosis.corrections(case):
-        if row["owner"] == "tests" and "kept" not in row and re.search(rf"\b{re.escape(stem)}\b", row["key"]):
+        if row["owner"] == "tests" and "kept" not in row and _home(case, row) == key:
             found[f"R-{_digest(row['key'] + row['note'])[:8]}"] = {"test": row["key"], "why": row["note"], "document": row["quotes"]}
     return {name: finding for name, finding in found.items() if name not in entry["closed"]}
 
