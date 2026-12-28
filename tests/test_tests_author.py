@@ -185,16 +185,35 @@ def test_a_finding_is_closed_by_hand_and_a_changed_decision_opens_one(case):
 def test_only_a_cause_that_is_the_tests_comes_back_to_the_author(case, monkeypatch):
     author.run(case, Model(), steps=2)
     author.close(case, "A01", ["F1"], [], "no call")
-    rows = [{"key": f"failed tests.semantic.{name}::test_lent", "owner": owner, "note": "the order is not given", "quotes": []}
-            for name, owner in (("test_a01", "factory"), ("test_a02", "tests"))]
-    rows.append({"key": "survived loans.lend +4: boundary > made >=", "owner": "tests", "note": "seven days are not asked",
-                 "quotes": ["a rule of another decision"]})
+    rows = [{"key": f"failed tests.semantic.{name}::test_lent", "owner": "factory", "note": "the order is not given", "quotes": []}
+            for name in ("test_a01", "test_a02")]
+    rows.append({"key": "survived loans.lend +4: boundary > made >=", "owner": "factory", "note": "seven days are not asked",
+                 "quotes": []})
     monkeypatch.setattr(author.run_diagnosis, "corrections", lambda case: rows)
     assert author.status(case)["ready"]
-    rows[2]["quotes"] = ["A book is lent for one to seven days."]  # a fault nobody noticed names no test: its rule does
+    rows[2]["owner"], rows[2]["quotes"] = "tests", ["A book is lent for one to seven days."]  # a fault nobody noticed names no test: its rule does
     assert author.status(case)["summary"]["waiting"] == {"A01": "correct"}
     rows[0]["owner"], rows[2]["quotes"] = "tests", []
     assert author.status(case)["summary"]["waiting"] == {"A01": "correct"}
+
+
+def test_a_correction_that_reaches_no_author_is_a_stop(case, monkeypatch):
+    author.run(case, Model(), steps=2)
+    author.close(case, "A01", ["F1"], [], "no call")
+    row = {"key": "survived loans.lend +4: x", "owner": "tests", "note": "n", "quotes": ["what State 6 says of the days"]}
+    monkeypatch.setattr(author.run_diagnosis, "corrections", lambda case: [row])
+    report = author.status(case)
+    assert not report["ready"] and not report["summary"]["waiting"]
+    assert [(item["code"], item["key"]) for item in report["findings"] if item["severity"] == "block"] == [("AUTHOR-HOMELESS", row["key"])]
+    row["kept"] = "nobody is going to ask that"
+    assert author.status(case)["ready"]
+
+
+def test_a_correction_of_a_decision_without_tests_is_a_stop(case, monkeypatch):
+    author.without(case, "A01", "a review")
+    row = {"key": "survived loans.lend +4: x", "owner": "tests", "note": "n", "quotes": ["A book is lent for one to seven days."]}
+    monkeypatch.setattr(author.run_diagnosis, "corrections", lambda case: [row])
+    assert _codes(case) == ["AUTHOR-HOMELESS"]
 
 
 def test_a_decision_without_tests_holds_while_its_text_does(case):

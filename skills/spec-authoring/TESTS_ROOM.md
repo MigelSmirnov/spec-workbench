@@ -145,7 +145,8 @@ The last check reads the tests and their values, not their helpers. It sees that
 that weakened it.
 
 Once the application has run, what `run_diagnosis` traced to the tests comes back here as a finding: a failure by its
-file, an unnoticed fault by the decision its quotation stands in. So does a decision whose text changed. A failure is no reason to touch the file before it has a cause.
+file, an unnoticed fault by the decision its quotation stands in. So does a decision whose text changed. A cause of the tests that reaches no decision this way is a stop: quote the
+decision itself, not State 6 or a note that says more of it (that belongs in the cause's note), or `keep` it. A failure is no reason to touch the file before it has a cause.
 
 That a test notices a fault is not taken on its author's word. A finding of an unnoticed fault that is closed with a test
 stays a stop until the same fault is made again with the file as it stands:
