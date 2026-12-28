@@ -147,7 +147,7 @@ not of the decisions.
 
 Rounds ask through `codex exec` under the operator's ChatGPT login: `--provider codex`,
 the default (owner's decision). That login does not serve the generator's model
-(`gpt-5.3-codex`), so the round asks another one (`gpt-5.6-sol` by default, `--model` to
+(`gpt-5.3-codex`), so the round asks another one (`gpt-6.2-sol` by default, `--model` to
 choose) and records it as `codex-cli:<model>:<reasoning>`; `status` names the provider of
 the latest round. A state closed by Codex rounds is closed: no second pass with another
 model is required before it is handed to the Factory. `--provider openai` asks the
