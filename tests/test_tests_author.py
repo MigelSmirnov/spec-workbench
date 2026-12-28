@@ -187,9 +187,13 @@ def test_only_a_cause_that_is_the_tests_comes_back_to_the_author(case, monkeypat
     author.close(case, "A01", ["F1"], [], "no call")
     rows = [{"key": f"failed tests.semantic.{name}::test_lent", "owner": owner, "note": "the order is not given", "quotes": []}
             for name, owner in (("test_a01", "factory"), ("test_a02", "tests"))]
+    rows.append({"key": "survived loans.lend +4: boundary > made >=", "owner": "tests", "note": "seven days are not asked",
+                 "quotes": ["a rule of another decision"]})
     monkeypatch.setattr(author.run_diagnosis, "corrections", lambda case: rows)
     assert author.status(case)["ready"]
-    rows[0]["owner"] = "tests"
+    rows[2]["quotes"] = ["A book is lent for one to seven days."]  # a fault nobody noticed names no test: its rule does
+    assert author.status(case)["summary"]["waiting"] == {"A01": "correct"}
+    rows[0]["owner"], rows[2]["quotes"] = "tests", []
     assert author.status(case)["summary"]["waiting"] == {"A01": "correct"}
 
 

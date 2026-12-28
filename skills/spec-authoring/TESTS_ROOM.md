@@ -138,8 +138,8 @@ An answer that breaks one of these is asked for once more and then stays outside
 The last check reads the tests and their values, not their helpers. It sees that something changed, not whether
 that weakened it.
 
-Once the application has run, a failure `run_diagnosis` traced to the tests comes back here as a finding, and so
-does a decision whose text changed. A failure is no reason to touch the file before it has a cause.
+Once the application has run, what `run_diagnosis` traced to the tests comes back here as a finding: a failure by its
+file, an unnoticed fault by the decision its quotation stands in. So does a decision whose text changed. A failure is no reason to touch the file before it has a cause.
 
 On three decisions of Registry, with 26 faults written down beforehand, the corrected files noticed 21, the first
 versions 14, and the tests of the same decisions before them 6. That was one answer of each kind, before the checks
@@ -161,7 +161,8 @@ is no cause. Only a later assembly goes to acceptance, and its rules are not sof
 
 ```bash
 python tools/coverage_risk.py run projects/X --out DIR --json DIR/risk.json          # in the Factory
-python tools/run_diagnosis.py take "$CASE" --build ID --app APP --risk DIR/risk.json --junit J.xml --survived S.json
+python tools/deliberate_faults.py projects/X --out DIR2 --limit 30                   # in the Factory; slow
+python tools/run_diagnosis.py take "$CASE" --build ID --app APP --risk DIR/risk.json --junit J.xml --survived DIR2/survived.json
 python tools/run_diagnosis.py check "$CASE" --app APP       # one question a function, of the model's quota
 python tools/run_diagnosis.py set "$CASE" "failed tests.test_a07::test_x" no_seam --quote "..." --note "..."
 python tools/run_diagnosis.py status "$CASE"                # what has no cause, and who corrects the rest
@@ -169,9 +170,12 @@ python tools/run_diagnosis.py keep "$CASE" KEY --reason "..."   # a correction n
 ```
 
 It explains three things: places of risky functions no test reached, tests that failed, and deliberate
-faults no test noticed. The last are made on a copy of the application, one plausible fault a copy, on
-lines the tests do run: a line that ran is not a line that was checked. No tool makes them yet;
-`--survived` takes the names of those that lived.
+faults no test noticed. The last are made on a copy of the application, one small fault at a time, on
+lines the tests do run: a line that ran is not a line that was checked. The Factory's
+`tools/deliberate_faults.py` makes them by rule, without a model, and `--survived` takes its
+`survived.json`. A fault that lived is a question: a rule without a test, a test that looks past it, or a
+change that changes nothing (`not_reachable`). Of 30 on Registry its tests noticed 17; of six survivors read
+by hand four were gaps and two looked harmless.
 
 A model answers for the unreached places. The causes of the other two are entered with `set`.
 
