@@ -209,3 +209,40 @@ def test_the_plan_goes_to_the_author_and_not_to_the_judge(case, monkeypatch):
     model = Model(correct=[_answer(FIRST + ZERO, {"F1": {"tests": ["test_zero_refused"]}})])
     author.run(case, model, steps=3)
     assert ["THE PLAN OF ITS TESTS" in text for _, text in model.asked] == [True, False, True]
+
+
+def test_nobody_is_asked_while_the_list_gives_a_call_that_cannot_be_read(case):
+    path = case / author.tests_surface.SURFACE
+    path.write_text(LIST + "| `back(book)` gives it back | `serve` |\n", encoding="utf-8")
+    model = Model()
+    with pytest.raises(author.AuthorError, match="back"):
+        author.run(case, model)
+    assert not model.asked
+    assert "SURFACE-UNREAD-CALL" in [item["code"] for item in author.tests_surface.status(case)["findings"]]
+
+
+def test_a_test_that_only_says_it_otherwise_has_not_changed():
+    said = FIRST.replace("(semantic_runtime):\n    assert", '(semantic_runtime):\n    """Eight."""\n    assert')
+    assert said != FIRST and author.cases(said) == author.cases(FIRST)
+
+
+def test_a_kept_answer_is_held_again_without_asking(case):
+    path = case / author.tests_surface.SURFACE
+    answer = _answer(FIRST + ZERO.replace("days=0", "days=0, late=True"), {"F1": {"tests": ["test_zero_refused"]}})
+    model = Model(correct=[answer, answer])
+    author.run(case, model, steps=3)
+    with pytest.raises(author.AuthorError, match="other parameters"):
+        author.take(case, "A01")
+    path.write_text(LIST.replace("days=…", "days=…, late=…"), encoding="utf-8")
+    assert author.take(case, "A01") == "correct" and len(model.asked) == 4
+    assert author.status(case)["ready"] and "late=True" in _text(case)
+    with pytest.raises(author.AuthorError, match="no answer"):
+        author.take(case, "A01")
+
+
+def test_a_kept_first_answer_is_taken_too(case):
+    path = case / author.tests_surface.SURFACE
+    path.write_text(LIST.replace("lend", "give"), encoding="utf-8")
+    author.run(case, Model(write=[FIRST, FIRST]))
+    path.write_text(LIST, encoding="utf-8")
+    assert author.take(case, "A01") == "write" and _text(case) == FIRST

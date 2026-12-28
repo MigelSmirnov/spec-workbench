@@ -145,3 +145,10 @@ def test_a_new_test_is_read_against_the_list_first(case):
     assert surface.status(case)["findings"][0]["tests"] == ["test_a01::test_new"]
     with pytest.raises(surface.SurfaceError, match="no such"):
         surface.align(case, ["test_gone"])
+
+
+def test_a_call_the_list_gives_in_words_is_named_and_an_answers_method_is_not():
+    head = "| capability | enters |\n|---|---|\n"
+    assert surface.unread(head + "| `put(name)` puts a file; `names()` → every name | `outside` |\n") == ["put(name)"]
+    assert surface.unread(LIST) == []
+    assert surface.unread("| kind | call |\n|---|---|\n| `put(name)` puts | x |\n") == []

@@ -71,6 +71,21 @@ def rows(text: str) -> list[dict[str, Any]]:
     return found
 
 
+def unread(text: str) -> list[str]:
+    """Calls the list means to give and `rows` cannot read: words stand between the call and its arrow."""
+    found, table = [], False
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            table = False
+            continue
+        first = _cells(line)[0]
+        if not table and first.lower() not in ("call", "capability"):
+            continue
+        table = True
+        found += re.findall(r"(?:^|[;,/]\s+)`([A-Za-z_][\w.]*\([^`]*\))`(?!\s*(?:→|[;,/]|$))", first)
+    return found
+
+
 def seams(case: Path) -> dict[str, str]:
     """The points State 6 names under "Test seams", by the first words in bold of each item."""
     found = {}
@@ -221,6 +236,8 @@ def _list_findings(case: Path, listed: list[dict[str, Any]], stop: Any) -> None:
     modules = set(re.findall(r"(?m)^#+ .*?`?([a-z][a-z0-9_]*)`?\s*$", "\n".join(text for state, text in documents if state in (3, 7))))
     words = set(re.findall(r"\w+", "\n".join(text for state, text in documents if state > 3)))
     points, taken = seams(case), set()
+    for call in unread((case / SURFACE).read_text(encoding="utf-8")):
+        stop("SURFACE-UNREAD-CALL", f"`{call}` is followed by words: write `call` → answer, and the rest in a column of its own", call)
     for row in listed:
         name = row["name"]
         for reached in _ticked(row["reaches"]):

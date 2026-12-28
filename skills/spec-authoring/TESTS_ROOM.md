@@ -95,6 +95,7 @@ python tools/tests_surface.py align "$CASE" --only test_a07_publication    # its
 
 | Stops when | Who settles it |
 |---|---|
+| A call is followed by words and cannot be read: `call` → answer | The owner of the surface |
 | A capability does not say where it enters | The owner of the surface |
 | It enters by a seam State 6 does not name | State 6 names the point, or the capability goes |
 | It reaches a name States 4 to 7 do not have | The owner of the surface |
@@ -113,6 +114,7 @@ Three steps a decision, each one question to a model: `write`, `judge`, `correct
 ```bash
 python tools/tests_author.py status "$CASE"                    # what each decision waits for; asks nobody
 python tools/tests_author.py run "$CASE" --only A07 --steps 3  # of the model's quota: agree on it with the owner
+python tools/tests_author.py take "$CASE" A07                             # hold a kept answer again; asks nobody
 python tools/tests_author.py close "$CASE" A07 F3 --reason "..."          # or --tests test_x "test_y[case]"
 python tools/tests_author.py adopt "$CASE" A07 --reason "..."             # a file from before, or changed by hand
 python tools/tests_author.py without "$CASE" A21 --reason "a review: nothing runs"
@@ -134,6 +136,9 @@ An answer that breaks one of these is asked for once more and then stays outside
 | Every tagged witness has its test; every case a literal name of at most 60 characters | A case without a name cannot be followed from one version to the next; a value of 50 MB became a name once |
 | A correction closes each finding with a test that is there, or declines it with a reason | The judge's list is no advice |
 | A correction loses no case and changes no test or value unsaid | Two faults the first version noticed passed the corrected one |
+
+The kept answer is whole. When the list or a decision was wrong and not the answer, mend that and `take` it.
+Nobody is asked while the list gives a call that cannot be read: no answer could use it.
 
 The last check reads the tests and their values, not their helpers. It sees that something changed, not whether
 that weakened it.

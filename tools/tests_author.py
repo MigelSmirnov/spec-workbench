@@ -140,7 +140,8 @@ def cases(text: str) -> tuple[dict[str, str], list[str]]:
                 word.arg == "id" for word in row.keywords) else row) if fields else "" for row in rows] or [""]
             names = {f"{one}-{name}" if one else name: value + row
                      for one, value in names.items() for name, row in zip(ids, shown, strict=True)}
-        body = "\n".join(ast.dump(node) for node in test.body)
+        shows = test.body[ast.get_docstring(test, clean=False) is not None:]  # what a test says of itself is not what it shows
+        body = "\n".join(ast.dump(node) for node in shows)
         found.update({f"{test.name}[{name}]" if name else test.name: _digest(body + value) for name, value in names.items()})
     return found, said
 
@@ -428,7 +429,8 @@ def advance(case: Path, key: str, provider: Any, material: str, lock: threading.
                 with lock:
                     _keep(case, key, text, sha256=decision["sha256"], author=provider.name)
                 return now
-        _reject(case, key, text)
+        with lock:
+            _reject(case, key, text)
         raise AuthorError(f"the file cannot be taken, it is kept in {REJECTED}: " + "; ".join(problems))
     if now not in ("judge", "correct"):
         raise AuthorError("nothing is waiting for a model")
@@ -454,22 +456,56 @@ def advance(case: Path, key: str, provider: Any, material: str, lock: threading.
         more = f"\n=== YOUR LAST ANSWER ===\n{answer}\n=== WHY IT WAS NOT TAKEN ===\n" + "\n".join(problems)
     with lock:
         if problems:
-            _reject(case, key, new)
+            _reject(case, key, answer)
             record = load(case)
             record["decisions"][key]["rejected"] = problems
             _write(case, record)
             raise AuthorError(f"the correction was not taken, it is kept in {REJECTED}: " + "; ".join(problems))
-        _keep(case, key, new, changed={**entry["changed"], **changed}, rejected=[])
-        record = load(case)
-        _settle(record["decisions"][key], decision, closed)
-        _write(case, record)
+        _put(case, key, new, closed, changed)
     return now
 
 
-def _reject(case: Path, key: str, text: str) -> None:
-    folder = case / REJECTED
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{key.lower()}.py.txt").write_text(text, encoding="utf-8")  # no name pytest would collect
+def _put(case: Path, key: str, text: str, closed: dict[str, Any], changed: dict[str, Any]) -> None:
+    """A correction that holds, with what it closes."""
+    _keep(case, key, text, changed={**load(case)["decisions"][key]["changed"], **changed}, rejected=[])
+    record = load(case)
+    _settle(record["decisions"][key], tests_plan.decisions(case)[key], closed)
+    _write(case, record)
+
+
+def _rejected(case: Path, key: str) -> Path:
+    return case / REJECTED / f"{key.lower()}.py.txt"  # no name pytest would collect
+
+
+def _reject(case: Path, key: str, answer: str) -> None:
+    """The whole answer, so that `take` can hold it again once what stood against it is mended."""
+    _rejected(case, key).parent.mkdir(parents=True, exist_ok=True)
+    _rejected(case, key).write_text(answer, encoding="utf-8")
+
+
+def take(case: Path, key: str) -> str:
+    """Hold a kept answer to the case as it stands now, asking nobody: the list was wrong, say, and not the answer."""
+    record, decision, path = load(case), tests_plan.decisions(case).get(key), _rejected(case, key)
+    if decision is None or not path.is_file():
+        raise AuthorError(f"no answer of {key} is kept in {REJECTED}")
+    now, answer = step(case, key, record, decision), path.read_text(encoding="utf-8")
+    if now == "write":
+        text = _code(answer)
+        if problems := _file_problems(case, key, decision, text):
+            raise AuthorError("; ".join(problems))
+        _keep(case, key, text, sha256=decision["sha256"], author="a kept answer")
+    elif now == "correct":
+        entry = record["decisions"][key]
+        if _digest((case / entry["file"]).read_text(encoding="utf-8")) != entry["text_sha256"]:
+            raise AuthorError(f"{entry['file']} changed by hand: `adopt` it first")
+        text, closed, changed, problems = _corrected(case, key, entry, decision, _open(case, key, entry, decision), answer)
+        if problems:
+            raise AuthorError("; ".join(problems))
+        _put(case, key, text, closed, changed)
+    else:
+        raise AuthorError(f"{key} waits for no answer of its author")
+    path.unlink()
+    return now
 
 
 def run(case: Path, provider: Any, only: list[str] | None = None, steps: int = 1) -> dict[str, Any]:
@@ -479,6 +515,8 @@ def run(case: Path, provider: Any, only: list[str] | None = None, steps: int = 1
         raise AuthorError(f"nothing is waiting for a model: {', '.join(missing)}")
     if not (case / tests_surface.SURFACE).is_file():
         raise AuthorError(f"{tests_surface.SURFACE} is written before the tests")
+    if calls := tests_surface.unread((case / tests_surface.SURFACE).read_text(encoding="utf-8")):
+        raise AuthorError(f"{tests_surface.SURFACE} gives calls that cannot be read, no answer could use them: {', '.join(calls)}")
     material, lock, before = _material(case), threading.Lock(), _asked(load(case))
     done: dict[str, list[str]] = {}
     failed: list[str] = []
@@ -504,15 +542,16 @@ def run(case: Path, provider: Any, only: list[str] | None = None, steps: int = 1
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "run", "adopt", "without", "close"):
+    for name in ("status", "run", "take", "adopt", "without", "close"):
         command = commands.add_parser(name)
         command.add_argument("case", type=Path)
         if name == "run":
             command.add_argument("--only", nargs="+", metavar="DECISION")
             command.add_argument("--steps", type=int, default=1, help="write, judge, correct: one by default")
             command.add_argument("--provider", choices=("codex", "openai"), default="codex")
-        if name in ("adopt", "without", "close"):
+        if name in ("take", "adopt", "without", "close"):
             command.add_argument("decision")
+        if name in ("adopt", "without", "close"):
             command.add_argument("--reason", default="")
         if name == "close":
             command.add_argument("findings", nargs="+", metavar="FINDING")
@@ -532,6 +571,8 @@ def main(argv: list[str] | None = None) -> int:
             from questions_workbench.provider import CodexCliProvider, OpenAIProvider
 
             payload: Any = run(args.case, {"codex": CodexCliProvider, "openai": OpenAIProvider}[args.provider](), args.only, args.steps)
+        elif args.command == "take":
+            payload = {"taken": take(args.case, args.decision)}
         elif args.command == "adopt":
             payload = {"cases": len(adopt(args.case, args.decision, args.reason)["cases"])}
         elif args.command == "without":
