@@ -3,7 +3,8 @@
 
 One file a decision. The author sees the documents and the list of what a test may call, no code and no run. The judge has
 not written the file and names the faults it would let pass. Each of the judge's findings is then closed by a test that is
-there, or declined with a reason; so is a failed test that ``run_diagnosis`` traced to the tests. No answer reaches the case
+there, or declined with a reason; so is a failed test that ``run_diagnosis`` traced to the tests. That a test notices a
+fault is not taken on the author's word: ``prove`` holds it to a run with that fault. No answer reaches the case
 before it is held to it: its calls, the names of the witnesses, a short name for every case, and no case or changed test lost.
 
 On Registry (three decisions, one author's answer, one judge's, one correction; 26 faults chosen beforehand) the corrected
@@ -206,14 +207,31 @@ def _home(case: Path, row: dict[str, Any]) -> str | None:
                  if any(quote in run_diagnosis.plain(decision["text"]) for quote in row["quotes"])), None)
 
 
+def _traced(case: Path, key: str, entry: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The run's causes that are the tests' of this decision, closed or not."""
+    found = {}
+    for row in run_diagnosis.corrections(case):
+        if row["owner"] == "tests" and "kept" not in row and _home(case, row) == key:
+            name, why = f"R-{_digest(row['key'] + row['note'])[:8]}", row["note"]
+            if tried := entry.get("tried", {}).get(name):
+                why += f" {', '.join(tried)} was said to notice it, and a run with the fault showed that it does not."
+            found[name] = {"test": row["key"], "why": why, "document": row["quotes"]}
+    return found
+
+
+def _unshown(case: Path, key: str, entry: dict[str, Any]) -> dict[str, str]:
+    """The faults a test is said to notice, by finding, that no run of the file as it stands has shown noticed."""
+    return {name: finding["test"].removeprefix("survived ") for name, finding in _traced(case, key, entry).items()
+            if finding["test"].startswith("survived ") and entry["closed"].get(name, {}).get("tests")
+            and entry["closed"][name].get("shown_for") != entry["text_sha256"]}
+
+
 def _open(case: Path, key: str, entry: dict[str, Any], decision: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """The findings on a file nobody has closed: the judge's, a changed decision, and the run's causes that are the tests'."""
     found = dict(entry["judge"]["findings"]) if entry.get("judge") else {}
     if entry["sha256"] != decision["sha256"]:
         found[f"D-{decision['sha256'][:8]}"] = {"why": "The decision's text changed since the tests were written. Read it again."}
-    for row in run_diagnosis.corrections(case):
-        if row["owner"] == "tests" and "kept" not in row and _home(case, row) == key:
-            found[f"R-{_digest(row['key'] + row['note'])[:8]}"] = {"test": row["key"], "why": row["note"], "document": row["quotes"]}
+    found.update(_traced(case, key, entry))
     return {name: finding for name, finding in found.items() if name not in entry["closed"]}
 
 
@@ -289,6 +307,30 @@ def close(case: Path, key: str, names: list[str], tests: list[str], reason: str)
     return len(names)
 
 
+def prove(case: Path, evidence: dict[str, Any]) -> dict[str, Any]:
+    """Hold what the authors said of the unnoticed faults to a run with those faults: ``evidence.json`` of the Factory's
+    ``deliberate_faults.py``. A fault still unnoticed opens its finding again."""
+    tests, faults = evidence.get("tests"), evidence.get("faults")
+    if not isinstance(tests, dict) or not isinstance(faults, dict):
+        raise AuthorError("the evidence must carry tests and faults")
+    ran = {Path(name).name: digest for name, digest in tests.items()}
+    record, shown, again, left = load(case), [], [], []
+    for key, entry in record["decisions"].items():
+        if "without" in entry:
+            continue
+        for name, fault in _unshown(case, key, entry).items():
+            if fault not in faults or ran.get(Path(entry["file"]).name) != entry["text_sha256"]:
+                left.append(f"{key} {name}")  # not run, or with another text of the file
+            elif faults[fault]:
+                entry["closed"][name].update(noticed_by=faults[fault], shown_for=entry["text_sha256"])
+                shown.append(f"{key} {name}")
+            else:
+                entry.setdefault("tried", {})[name] = entry["closed"].pop(name)["tests"]
+                again.append(f"{key} {name}")
+    _write(case, record)
+    return {"shown": shown, "open_again": again, "not_run": left}
+
+
 def _settle(entry: dict[str, Any], decision: dict[str, Any], closed: dict[str, Any]) -> None:
     entry["closed"].update(closed)
     if f"D-{decision['sha256'][:8]}" in closed:
@@ -328,6 +370,9 @@ def status(case: Path) -> dict[str, Any]:
             for name, finding in _open(case, key, entry, decision).items():
                 what = finding.get("fault") or finding.get("assertion") or finding.get("test") or ""
                 say("AUTHOR-FINDING", f"{key} {name}", f"{what} — {finding.get('why') or ''}")
+            for name, fault in _unshown(case, key, entry).items():
+                say("AUTHOR-UNSHOWN", f"{key} {name}", f"{', '.join(entry['closed'][name]['tests'])} is said to notice `{fault}`; "
+                    "no run of the file as it stands has shown it: make the fault again and `prove`")
             missing = [*re.findall(r"(?m)^# UNSETTLED: *(.+)$", text), *((entry.get("judge") or {}).get("not_showable") or ())]
             for line in missing:
                 say("AUTHOR-UNSETTLED", key, line, "warning")
@@ -542,7 +587,7 @@ def run(case: Path, provider: Any, only: list[str] | None = None, steps: int = 1
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "run", "take", "adopt", "without", "close"):
+    for name in ("status", "run", "take", "adopt", "without", "close", "prove"):
         command = commands.add_parser(name)
         command.add_argument("case", type=Path)
         if name == "run":
@@ -553,6 +598,8 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("decision")
         if name in ("adopt", "without", "close"):
             command.add_argument("--reason", default="")
+        if name == "prove":
+            command.add_argument("evidence", type=Path, help="evidence.json of the Factory's deliberate_faults.py")
         if name == "close":
             command.add_argument("findings", nargs="+", metavar="FINDING")
             command.add_argument("--tests", nargs="+", default=[])
@@ -577,10 +624,13 @@ def main(argv: list[str] | None = None) -> int:
             payload = {"cases": len(adopt(args.case, args.decision, args.reason)["cases"])}
         elif args.command == "without":
             payload = without(args.case, args.decision, args.reason)
+        elif args.command == "prove":
+            payload = prove(args.case, json.loads(args.evidence.read_text(encoding="utf-8")))
         else:
             payload = {"closed": close(args.case, args.decision, args.findings, args.tests, args.reason)}
         print(json.dumps(payload, ensure_ascii=False, indent=2))
-        return 1 if args.command == "run" and payload["failed"] else 0
+        return 1 if args.command == "run" and payload["failed"] or args.command == "prove" and (
+            payload["open_again"] or payload["not_run"]) else 0
     except (AuthorError, tests_surface.SurfaceError, tests_plan.PlanError, RuntimeError, OSError, ValueError) as error:
         print(f"tests_author: {error}", file=sys.stderr)
         return 2
