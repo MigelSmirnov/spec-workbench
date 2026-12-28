@@ -246,3 +246,43 @@ def test_a_kept_first_answer_is_taken_too(case):
     author.run(case, Model(write=[FIRST, FIRST]))
     path.write_text(LIST, encoding="utf-8")
     assert author.take(case, "A01") == "write" and _text(case) == FIRST
+
+
+def test_that_a_test_notices_a_fault_is_shown_by_a_run_and_not_by_a_word(case, monkeypatch):
+    fault = "loans.lend +4: boundary > made >="
+    rows = [{"key": f"survived {fault}", "owner": "tests", "note": "seven days are not asked",
+             "quotes": ["A book is lent for one to seven days."]}]
+    monkeypatch.setattr(author.run_diagnosis, "corrections", lambda case: rows)
+    author.run(case, Model(), steps=2)
+    author.close(case, "A01", ["F1"], [], "no call")
+    name = next(item["key"] for item in author.status(case)["findings"] if item["code"] == "AUTHOR-FINDING").split()[1]
+
+    def run(noticed, text=None):
+        return {"tests": {"tests/semantic/test_a01.py": author._digest(text or _text(case))}, "faults": {fault: noticed}}
+
+    author.close(case, "A01", [name], ["test_lent[seven]"], "")
+    report = author.status(case)
+    assert not report["ready"] and not report["summary"]["waiting"] and "AUTHOR-UNSHOWN" in _codes(case)  # no model is asked
+    for other in (run(["x"], "another text"), {**run([]), "faults": {}}):
+        assert author.prove(case, other)["not_run"] == [f"A01 {name}"]
+    assert author.prove(case, run([]))["open_again"] == [f"A01 {name}"]
+    model = Model(correct=[_answer(FIRST + ZERO, {name: {"tests": ["test_zero_refused"]}})])
+    assert author.run(case, model)["done"] == {"A01": ["correct"]}
+    assert "test_lent[seven] was said to notice it" in model.asked[0][1]
+    assert author.prove(case, run(["tests.semantic.test_a01::test_zero_refused"]))["shown"] == [f"A01 {name}"]
+    assert author.status(case)["ready"]
+    path = case / "tests/semantic/test_a01.py"
+    path.write_text(_text(case) + "\n# a helper changed, say\n", encoding="utf-8")
+    author.adopt(case, "A01", "by hand")
+    assert "AUTHOR-UNSHOWN" in _codes(case)  # another text: the run says nothing of it
+
+
+def test_a_declined_fault_needs_no_run(case, monkeypatch):
+    rows = [{"key": "survived loans.lend +4: x", "owner": "tests", "note": "n", "quotes": ["A book is lent for one to seven days."]}]
+    monkeypatch.setattr(author.run_diagnosis, "corrections", lambda case: rows)
+    author.run(case, Model(), steps=2)
+    names = [item["key"].split()[1] for item in author.status(case)["findings"] if item["code"] == "AUTHOR-FINDING"]
+    author.close(case, "A01", names, [], "no listed call can show it")
+    assert author.status(case)["ready"]
+    with pytest.raises(author.AuthorError, match="must carry"):
+        author.prove(case, {})

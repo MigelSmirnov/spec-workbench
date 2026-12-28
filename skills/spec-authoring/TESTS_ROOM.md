@@ -116,6 +116,7 @@ python tools/tests_author.py status "$CASE"                    # what each decis
 python tools/tests_author.py run "$CASE" --only A07 --steps 3  # of the model's quota: agree on it with the owner
 python tools/tests_author.py take "$CASE" A07                             # hold a kept answer again; asks nobody
 python tools/tests_author.py close "$CASE" A07 F3 --reason "..."          # or --tests test_x "test_y[case]"
+python tools/tests_author.py prove "$CASE" DIR3/evidence.json             # a run with the faults the tests are said to notice
 python tools/tests_author.py adopt "$CASE" A07 --reason "..."             # a file from before, or changed by hand
 python tools/tests_author.py without "$CASE" A21 --reason "a review: nothing runs"
 ```
@@ -145,6 +146,23 @@ that weakened it.
 
 Once the application has run, what `run_diagnosis` traced to the tests comes back here as a finding: a failure by its
 file, an unnoticed fault by the decision its quotation stands in. So does a decision whose text changed. A failure is no reason to touch the file before it has a cause.
+
+That a test notices a fault is not taken on its author's word. A finding of an unnoticed fault that is closed with a test
+stays a stop until the same fault is made again with the file as it stands:
+
+```bash
+python tools/deliberate_faults.py projects/X --out DIR3 --again DIR2/faults.json     # in the Factory: the same faults by name
+python tools/tests_author.py prove "$CASE" DIR3/evidence.json
+```
+
+A fault still unnoticed opens its finding again, with the test that was named. Any later change of the file asks for
+the run anew; no model is asked for it. Say in the diagnosis which value or order the fault lets pass: "no test puts such
+a file there" made the author of A18 damage the record more grossly than the check it was about. Seven faults were closed
+there with a test, and four of them went on unnoticed.
+
+An accepted file is no finished one either: A18's took 16 faults of 24 (the 8 cases before it 12), and four of its 23
+cases failed on the unbroken application. Two waited without a number of seconds, one asked a call what the list
+says it cannot show, one stood on a rule and a note that disagree.
 
 On three decisions of Registry, with 26 faults written down beforehand, the corrected files noticed 21, the first
 versions 14, and the tests of the same decisions before them 6. That was one answer of each kind, before the checks
