@@ -150,6 +150,7 @@ def test_a_broken_answer_is_reported_and_the_others_are_kept(case):
 def test_the_authors_get_the_cases_and_what_is_not_theirs_to_show(case):
     with pytest.raises(plan.PlanError, match="not known"):
         plan.brief(case)
+    assert plan.part(case, "A01") == []
     plan.check(case, Provider())
     plan.settle(case, ["A01 rule 2 unshown"], "outside", "the town tells them")
     rows = plan.brief(case)["A01"]

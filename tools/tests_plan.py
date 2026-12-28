@@ -339,18 +339,22 @@ def brief(case: Path) -> dict[str, list[dict[str, Any]]]:
     if (report := status(case))["summary"]["questions_to_ask"] or any(
             item["code"] != "TESTS-OPEN" for item in report["findings"]):
         raise PlanError("the plan is not known yet: see `status`")
-    record, out = load(case), {}
-    for key in decisions(case):
-        rows = record["answers"][f"{key} shown"]["rows"]
-        unknown = [row for row in record["answers"][f"{key} reach"]["rows"] if row.get("verdict") == "unknown"]
-        out[key] = [{"item": row["units"][0], "show": row.get("show"), "cases": row.get("cases") or [],
-                     "tests": row.get("tests") or [], "covered": row["covered"], "gap": row.get("gap") or ""}
-                    for row in rows if "covered" in row]
-        out[key] += [{"item": row["units"][0], "unsettled": row.get("situation"), "note": row.get("note")} for row in unknown]
-        out[key] += [{"item": gap["unit"], "not_to_show": gap["settled"]["reason"], "kept_by": gap["settled"]["fate"]}
-                     for gap in gaps(case) if gap["decision"] == key and gap["settled"]
-                     and gap["settled"]["fate"] != "wrong"]
-    return out
+    return {key: part(case, key) for key in decisions(case)}
+
+
+def part(case: Path, key: str) -> list[dict[str, Any]]:
+    """The same of one decision; nothing while one of its questions waits."""
+    if any(decision == key for decision, _ in pending(case)):
+        return []
+    answers = load(case)["answers"]
+    rows = answers[f"{key} shown"]["rows"]
+    unknown = [row for row in answers[f"{key} reach"]["rows"] if row.get("verdict") == "unknown"]
+    return [{"item": row["units"][0], "show": row.get("show"), "cases": row.get("cases") or [],
+             "tests": row.get("tests") or [], "covered": row["covered"], "gap": row.get("gap") or ""}
+            for row in rows if "covered" in row] + [
+        {"item": row["units"][0], "unsettled": row.get("situation"), "note": row.get("note")} for row in unknown] + [
+        {"item": gap["unit"], "not_to_show": gap["settled"]["reason"], "kept_by": gap["settled"]["fate"]}
+        for gap in gaps(case) if gap["decision"] == key and gap["settled"] and gap["settled"]["fate"] != "wrong"]
 
 
 def main(argv: list[str] | None = None) -> int:

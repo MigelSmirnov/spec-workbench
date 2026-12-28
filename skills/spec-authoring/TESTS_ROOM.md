@@ -118,10 +118,12 @@ python tools/tests_author.py adopt "$CASE" A07 --reason "..."             # a fi
 python tools/tests_author.py without "$CASE" A21 --reason "a review: nothing runs"
 ```
 
-The author gets States 2, 5 and 6 and the surface, not State 7: a value that stands only in a note is then
+The author gets States 2, 5 and 6, the surface and what the plan says of the decision, not State 7: a value that stands only in a note is then
 missed here, and not first by the one who writes the code. What the documents leave open the author leaves out
 and says so at the end of the file, `# UNSETTLED: ...`; `status` shows those lines beside what the judge found
 no call for. They are work for the author of State 2 or the owner of the surface.
+
+The judge gets the same without the plan. `status` counts the questions already asked; one whose answer was lost counts too.
 
 An answer that breaks one of these is asked for once more and then stays outside the case, in
 `tests/semantic/rejected/`:
@@ -143,6 +145,13 @@ On three decisions of Registry, with 26 faults written down beforehand, the corr
 versions 14, and the tests of the same decisions before them 6. That was one answer of each kind, before the checks
 above existed. The judge named all five faults the author of A01 had missed. Of 259 cases 27 still failed on the
 unbroken application: the surface left a use open, a test was wrong, or the application was.
+
+A16 was then done again with the finished tool: 12 faults of 13, as before, but no case lost (82 named cases became
+128; the free correction had dropped 45 of 57). 20 cases failed on the unbroken application. Eight of them spoiled
+one value and forgot the second rule it breaks; four stood on two rules of the decision that disagree.
+The nine causes that were the tests' went back through `run_diagnosis`: one question, nine cases mended, none lost,
+all 13 faults noticed. The eleven that still failed are the decision's and the application's, one of them without a
+cause yet. One decision, one run: whether the author heeds the warning about a second rule unasked is not known.
 
 ## The first run is a diagnosis
 
