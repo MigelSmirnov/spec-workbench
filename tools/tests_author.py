@@ -219,6 +219,19 @@ def _traced(case: Path, key: str, entry: dict[str, Any]) -> dict[str, dict[str, 
     return found
 
 
+def _homeless(case: Path, record: dict[str, Any]) -> list[tuple[dict[str, Any], str]]:
+    """The run's causes that are the tests' and reach no author, with what keeps them from one."""
+    out = []
+    for row in run_diagnosis.corrections(case):
+        if row["owner"] != "tests" or "kept" in row:
+            continue
+        if (key := _home(case, row)) is None:
+            out.append((row, "it names no decision's file of tests and quotes no decision's text"))
+        elif "without" in record["decisions"].get(key, {}):
+            out.append((row, f"{key} is said to need no tests"))
+    return out
+
+
 def _unshown(case: Path, key: str, entry: dict[str, Any]) -> dict[str, str]:
     """The faults a test is said to notice, by finding, that no run of the file as it stands has shown noticed."""
     return {name: finding["test"].removeprefix("survived ") for name, finding in _traced(case, key, entry).items()
@@ -349,6 +362,9 @@ def status(case: Path) -> dict[str, Any]:
     try:
         record, known = load(case), tests_plan.decisions(case)
         asked = _asked(record)
+        for row, why in _homeless(case, record):
+            say("AUTHOR-HOMELESS", row["key"], f"{row['note']} — this correction is the tests' and reaches no author: {why}. "
+                "Quote the decision in `run_diagnosis.py set`, or `keep` it with a reason")
         for key, decision in known.items():
             entry, now = record["decisions"].get(key), step(case, key, record, decision)
             if now == "adopt":
