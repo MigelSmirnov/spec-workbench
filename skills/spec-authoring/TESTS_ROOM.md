@@ -153,6 +153,9 @@ An answer that breaks one of these is asked for once more and then stays outside
 | A correction loses no case and changes no test or value unsaid | Two faults the first version noticed passed the corrected one |
 | It changes no helper, fixture or constant that earlier tests use unsaid | On A10 one helper changed, and a test that had passed failed |
 
+A decline that cannot be taken the second time does not cost the whole correction: the file is taken, and that finding stays open.
+On A10 one inexact quotation had thrown away ten minutes of the author's work.
+
 The kept answer is whole. When the list or a decision was wrong and not the answer, mend that and `take` it.
 Nobody is asked while the list gives a call that cannot be read: no answer could use it.
 

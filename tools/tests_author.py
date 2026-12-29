@@ -549,6 +549,21 @@ def _corrected(case: Path, key: str, entry: dict[str, Any], decision: dict[str, 
     return text, findings, changed, said + _loss(entry["cases"], there, findings, changed) + _moved_helpers(earlier, text, changed)
 
 
+def _without_undue(case: Path, key: str, entry: dict[str, Any], decision: dict[str, Any], waiting: dict[str, Any],
+                   answer: str) -> tuple[str, dict[str, Any], dict[str, Any], list[str]] | None:
+    """The correction without the declines that cannot be taken, when nothing else keeps it out: those findings stay open."""
+    try:
+        findings = _json(answer.partition(MARK)[2])["findings"]
+        documents = run_diagnosis.plain(_material(case))
+        due = {name: one for name, one in waiting.items()
+               if findings[name].get("tests") or not str(findings[name].get("declined") or "").strip()
+               or not _undue(name, findings[name], documents)}
+    except (AuthorError, KeyError, TypeError, AttributeError):
+        return None
+    taken = _corrected(case, key, entry, decision, due, answer)
+    return taken if due and len(due) < len(waiting) and not taken[3] else None
+
+
 def _reviewed(case: Path, declined: dict[str, Any], answer: str) -> tuple[dict[str, dict[str, Any]], list[str]]:
     """The judge's word on each declined finding; one that is not upheld names the listed calls that would show it."""
     try:
@@ -652,6 +667,8 @@ def advance(case: Path, key: str, provider: Any, material: str, lock: threading.
         if not problems:
             break
         more = f"\n=== YOUR LAST ANSWER ===\n{answer}\n=== WHY IT WAS NOT TAKEN ===\n" + "\n".join(problems)
+    if problems:
+        new, closed, changed, problems = _without_undue(case, key, entry, decision, waiting, answer) or (new, closed, changed, problems)
     with lock:
         if problems:
             _reject(case, key, answer)
@@ -697,6 +714,9 @@ def take(case: Path, key: str) -> str:
         if _digest((case / entry["file"]).read_text(encoding="utf-8")) != entry["text_sha256"]:
             raise AuthorError(f"{entry['file']} changed by hand: `adopt` it first")
         text, closed, changed, problems = _corrected(case, key, entry, decision, _open(case, key, entry, decision), answer)
+        if problems:
+            text, closed, changed, problems = _without_undue(
+                case, key, entry, decision, _open(case, key, entry, decision), answer) or (text, closed, changed, problems)
         if problems:
             raise AuthorError("; ".join(problems))
         _put(case, key, text, closed, changed)

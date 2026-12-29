@@ -390,3 +390,24 @@ def test_a_new_helper_or_another_docstring_is_no_change(case):
     author.run(case, Model(write=[HELPED]), steps=2)
     answer = _answer(said + "\n\ndef _new():\n    return 0\n" + ZERO, {"F1": {"tests": ["test_zero_refused"]}})
     assert author.run(case, Model(correct=[answer]))["failed"] == []
+
+
+TWO = json.dumps({**JUDGED, "faults": [*JUDGED["faults"], {"item": "rule 1", "fault": "a year is lent", "why": "never asked"}]})
+
+
+def test_a_decline_that_cannot_be_taken_does_not_cost_the_whole_correction(case):
+    bad = {"declined": "no", "because": "document", "quotes": ["No such words."]}
+    answer = _answer(FIRST + ZERO, {"F1": {"tests": ["test_zero_refused"]}, "F2": bad})
+    model = Model(judge=[TWO], correct=[answer, answer])
+    assert author.run(case, model, steps=3)["failed"] == []
+    assert [kind for kind, _ in model.asked].count("correct") == 2  # it was told once
+    report = author.status(case)
+    assert "test_zero_refused" in _text(case) and report["summary"]["waiting"] == {"A01": "correct"}
+    assert [item["key"] for item in report["findings"] if item["code"] == "AUTHOR-FINDING"] == ["A01 F2"]
+
+
+def test_what_else_keeps_a_correction_out_still_does(case):
+    bad = {"declined": "no", "because": "document", "quotes": ["No such words."]}
+    answer = _answer(FIRST.replace("[1, 7]", "[1, 6]") + ZERO, {"F1": {"tests": ["test_zero_refused"]}, "F2": bad})
+    failed = author.run(case, Model(judge=[TWO], correct=[answer, answer]), steps=3)["failed"]
+    assert len(failed) == 1 and "test_lent changed" in failed[0] and _text(case) == FIRST
