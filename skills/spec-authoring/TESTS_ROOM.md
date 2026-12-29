@@ -87,6 +87,14 @@ by the names State 6 gives them in bold under "Test seams". A property a rule de
 entry: that a transaction rolls back does not say where a test may fail it.
 A parameter every call takes is written once, in the conventions above the tables: `actor=…`.
 
+Two things the check cannot see, and the author then guesses. Say in the row:
+
+- **The form of a value.** A capability that takes "a value" says which: plain ones only, or records too, and
+  how a record is written. `bind_constant(name, value)` carried JSON and nothing else; a list of records arrived
+  as dictionaries, and the application broke on them.
+- **What a second one of a kind starts with, and how it is filled.** `connection.add_confirmed(project_id)` made a
+  second project with an empty folder of its own, while `source.put` writes only into the first one's.
+
 ```bash
 python tools/tests_surface.py status "$CASE"    # asks nobody: names against names, calls against parameters
 python tools/tests_surface.py uses "$CASE"      # the calls and the seams each test takes
@@ -176,6 +184,17 @@ one value and forgot the second rule it breaks; four stood on two rules of the d
 The nine causes that were the tests' went back through `run_diagnosis`: one question, nine cases mended, none lost,
 all 13 faults noticed. The eleven that still failed are the decision's and the application's, one of them without a
 cause yet. One decision, one run: whether the author heeds the warning about a second rule unasked is not known.
+
+The second application was Portal Deliverer, on one decision with a file from before (A2, how a photo is prepared).
+The judge was told nothing of the 22 faults made beforehand in that module. Four change nothing; the old file, 3 cases,
+noticed 6 of the other 18. The judge's 108 findings held all 12 it missed. One correction, taken at the first answer,
+made 148 cases of the 3 and noticed all 18. Three cases failed on the unbroken application, each for one of the two
+things a row of the surface did not say (above); with both supplied on a copy they pass. The author had named one of them
+under `UNSETTLED` and written the two cases that need it all the same: read those lines before the first run.
+One decision, one run.
+
+The price is the time of a run. Each call there starts a process of its own, so the file takes two minutes with four at
+once, and the same 22 faults took 40 minutes. Give `deliberate_faults.py` the file of the decision alone (`--tests`).
 
 ## The first run is a diagnosis
 
