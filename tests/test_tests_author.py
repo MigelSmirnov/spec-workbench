@@ -67,7 +67,7 @@ class Model:
         self.asked: list[tuple[str, str]] = []
 
     def complete(self, instructions, text):
-        kind = {author.WRITE: "write", author.JUDGE: "judge", author.CORRECT: "correct"}[instructions]
+        kind = {author.WRITE: "write", author.JUDGE: "judge", author.CORRECT: "correct", author.REVIEW: "review"}[instructions]
         self.asked.append((kind, text))
         return self.answers[kind].pop(0), {}
 
@@ -95,7 +95,7 @@ def _text(case):
 
 def test_a_decision_is_written_judged_and_corrected_once(case):
     model = Model(correct=[_answer(FIRST + ZERO, {"F1": {"tests": ["test_zero_refused"]}})])
-    assert author.status(case)["summary"] == {"decisions": 1, "waiting": {"A01": "write"}, "questions_to_ask": 3, "asked": 0}
+    assert author.status(case)["summary"] == {"decisions": 1, "waiting": {"A01": "write"}, "questions_to_ask": 4, "asked": 0}
     assert author.run(case, model, steps=2) == {"done": {"A01": ["write", "judge"]}, "failed": [], "asked": 2}
     assert _codes(case) == ["AUTHOR-FINDING", "AUTHOR-UNSETTLED", "AUTHOR-UNSETTLED"]
     assert author.run(case, model, steps=3)["done"] == {"A01": ["correct"]}
@@ -127,7 +127,7 @@ def test_a_loss_that_is_said_is_taken(case):
     less = FIRST.replace("[1, 7], ids=[\"one\", \"seven\"]", "[1], ids=[\"one\"]")
     model = Model(correct=[_answer(less, {"F1": {"declined": "no call", "because": "no_call"}}, **{"test_lent[seven]": "the same as one"})])
     author.run(case, model, steps=2)
-    assert author.run(case, model)["failed"] == [] and author.status(case)["ready"]
+    assert author.run(case, model)["failed"] == [] and author.status(case)["summary"]["waiting"] == {"A01": "review"}
 
 
 @pytest.mark.parametrize(("old", "new", "why"), [
@@ -321,12 +321,45 @@ def test_a_finding_is_not_declined_on_a_word_about_the_documents(case, told, why
     assert len(failed) == 1 and why in failed[0]
 
 
-def test_a_decline_that_is_taken_is_shown_to_whoever_reads_the_status(case):
+def test_a_conflict_with_both_its_passages_is_taken(case):
     quotes = ["A book is lent for one to seven days.", "a book lent for eight days is refused"]
     answer = _answer(FIRST, {"F1": {"declined": "they differ", "because": "conflict", "quotes": quotes}})
-    author.run(case, Model(correct=[answer]), steps=3)
+    assert author.run(case, Model(correct=[answer]), steps=3)["failed"] == []
+
+
+def _word(upheld, *calls):
+    return json.dumps({"findings": {"F1": {"upheld": upheld, "calls": list(calls), "why": "it can be lent for none"}}})
+
+
+DECLINED = _answer(FIRST, {"F1": {"declined": "nothing asks for zero days", "because": "no_call"}})
+
+
+def test_the_judge_reads_what_the_author_declined(case):
+    model = Model(correct=[DECLINED], review=[_word(True)])
+    assert author.run(case, model, steps=9)["done"] == {"A01": ["write", "judge", "correct", "review"]}
+    assert "nothing asks for zero days" in model.asked[-1][1] and "zero days are lent" in model.asked[-1][1]
+    assert author.status(case)["ready"]
+
+
+def test_what_the_judge_does_not_uphold_goes_back_once_and_is_then_disputed(case):
+    model = Model(correct=[DECLINED, DECLINED], review=[_word(False, "`lend(book, days=0)`")] * 2)
+    steps = ["write", "judge", "correct", "review", "correct", "review"]
+    assert author.run(case, model, steps=9)["done"] == {"A01": steps}
+    assert "it can be lent for none" in model.asked[4][1]
     report = author.status(case)
-    assert report["ready"] and "AUTHOR-DECLINED" in _codes(case)
+    assert not report["ready"] and not report["summary"]["waiting"] and "AUTHOR-DISPUTED" in _codes(case)
+    author.close(case, "A01", ["F1"], [], "the shop has no such form")
+    assert author.status(case)["ready"]
+
+
+@pytest.mark.parametrize(("answer", "why"), [
+    (_word(False), "names no call of the list"), (_word(False, "borrow"), "names no call of the list"),
+    ('{"findings": {}}', "neither upheld nor sent back"), ("Yes.", "not the JSON"),
+], ids=["no-call", "unlisted-call", "passed-over", "prose"])
+def test_a_reading_that_cannot_be_held_leaves_the_decline_waiting(case, answer, why):
+    failed = author.run(case, Model(correct=[DECLINED], review=[answer, answer]), steps=9)["failed"]
+    assert len(failed) == 1 and why in failed[0]
+    assert author.status(case)["summary"]["waiting"] == {"A01": "review"}
 
 
 HELPED = FIRST.replace("import pytest\n", """import pytest

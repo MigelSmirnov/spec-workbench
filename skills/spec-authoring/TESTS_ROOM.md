@@ -19,7 +19,7 @@ Its steps: the plan, the check of the surface, the authors and their judge, the 
 | Author of State 2 | Changes a decision the plan stops on | |
 | Owner of the surface | Keeps the one list of what a test may call, with States 5 and 6 | Leaves a point of entry unnamed |
 | Author of the tests | Writes one decision's file from the documents and the list; corrects it once | Sees no code, no run and no test written before |
-| Judge | Names the faults the file would let pass | Has not written it; writes no test |
+| Judge | Names the faults the file would let pass; reads why the author declined any | Has not written it; writes no test |
 | Diagnostician | Names the cause of what the first run left | Wrote neither the tests nor the code; corrects nothing |
 | Owner | Decides the product's questions, agrees to every paid check | |
 
@@ -119,7 +119,10 @@ home. The tool does not judge whether a capability called `outside` really is.
 
 ## The authors and the judge
 
-Three steps a decision, each one question to a model: `write`, `judge`, `correct`.
+Four steps a decision, each one question to a model: `write`, `judge`, `correct`, `review`. The last is asked only when the
+author declined something: the judge reads the reasons, so that nobody else has to. What he does not uphold, naming the listed
+calls that would show it, goes back to the author once. Declined a second time and still not upheld, it stops as disputed, and
+the orchestrator settles it with `close`; the owner is asked only what the product should do.
 
 ```bash
 python tools/tests_author.py status "$CASE"                    # what each decision waits for; asks nobody
@@ -154,7 +157,7 @@ The kept answer is whole. When the list or a decision was wrong and not the answ
 Nobody is asked while the list gives a call that cannot be read: no answer could use it.
 
 The last two checks see that something changed, not whether that weakened it. Nor does a quotation show that a finding was
-rightly declined: `status` lists what the author declined, as warnings. Read them; `no_call` stands on the author's word.
+rightly declined, and `no_call` stands on the author's word alone: that is the judge's `review`.
 
 Once the application has run, what `run_diagnosis` traced to the tests comes back here as a finding: a failure by its
 file, an unnoticed fault by the decision its quotation stands in. So does a decision whose text changed. A cause of the tests that reaches no decision this way is a stop: quote the
