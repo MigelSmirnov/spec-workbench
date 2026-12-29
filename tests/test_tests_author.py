@@ -313,7 +313,10 @@ def test_a_declined_fault_needs_no_run(case, monkeypatch):
     ({"because": "document", "quotes": ["A book is lent for a year."]}, "do not carry"),
     ({"because": "conflict", "quotes": ["A book is lent for one", "A book is lent for one"]}, "two passages that differ"),
     ({"because": "conflict", "quotes": ["lent for one to seven days"]}, "two passages that differ"),
-], ids=["bare", "no-quote", "invented", "same-twice", "one-side"])
+    ({"because": "conflict", "quotes": ["A book is lent for one to seven days.", "a book lent for eight days is refused"]}, "`between`"),
+    ({"because": "conflict", "quotes": ["A book is lent for one to seven days.", "a book lent for eight days is refused"],
+      "between": ["lent for", "lent for"]}, "`between`"),
+], ids=["bare", "no-quote", "invented", "same-twice", "one-side", "unnamed", "same-word"])
 def test_a_finding_is_not_declined_on_a_word_about_the_documents(case, told, why):
     answer = _answer(FIRST, {"F1": {"declined": "the names conflict", **told}})
     author.run(case, Model(), steps=2)
@@ -323,7 +326,8 @@ def test_a_finding_is_not_declined_on_a_word_about_the_documents(case, told, why
 
 def test_a_conflict_with_both_its_passages_is_taken(case):
     quotes = ["A book is lent for one to seven days.", "a book lent for eight days is refused"]
-    answer = _answer(FIRST, {"F1": {"declined": "they differ", "because": "conflict", "quotes": quotes}})
+    answer = _answer(FIRST, {"F1": {"declined": "they differ", "because": "conflict", "quotes": quotes,
+                                    "between": ["one to seven days", "eight days"]}})
     assert author.run(case, Model(correct=[answer]), steps=3)["failed"] == []
 
 
@@ -411,3 +415,18 @@ def test_what_else_keeps_a_correction_out_still_does(case):
     answer = _answer(FIRST.replace("[1, 7]", "[1, 6]") + ZERO, {"F1": {"tests": ["test_zero_refused"]}, "F2": bad})
     failed = author.run(case, Model(judge=[TWO], correct=[answer, answer]), steps=3)["failed"]
     assert len(failed) == 1 and "test_lent changed" in failed[0] and _text(case) == FIRST
+
+
+def test_a_name_the_documents_carry_as_the_file_writes_it_is_no_misuse(case):
+    (case / "02_rules.md").write_text(RULES + "\nThe shelf is `shelf_id`.\n", encoding="utf-8")
+    rows = [{"test": "test_lent", "why": "days is spelled days", "name": {"file": "`days`", "documents": "`days`"}},
+            {"test": "test_lent", "why": "the list has another", "name": {"file": "lend", "documents": "shelf_id"}},
+            {"test": "test_lent", "why": "no such name anywhere", "name": {"file": "parametrize", "documents": "seven_days"}},
+            {"test": "test_lent", "why": "nobody listed it", "name": {"file": "", "documents": "shelf_id"}},
+            {"test": "test_lent", "why": "the shop may be shut", "name": {"file": "", "documents": ""}},
+            {"test": "test_lent", "why": "another word", "name": {"file": "parametrize", "documents": "shelf_id"}}]
+    author.run(case, Model(judge=[json.dumps({**JUDGED, "misuse": rows, "expectations": rows[:1]})]), steps=2)
+    judge = json.loads((case / author.FILE).read_text(encoding="utf-8"))["decisions"]["A01"]["judge"]
+    assert [judge["findings"][name]["why"] for name in ("F1", "M1", "M2")] == ["never asked", "the shop may be shut", "another word"]
+    assert "M3" not in judge["findings"] and "E1" not in judge["findings"]
+    assert [row["why"] for row in judge["not_taken"]] == [row["why"] for row in rows[:1] + rows[:4]]

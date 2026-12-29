@@ -139,7 +139,10 @@ missed here, and not first by the one who writes the code. What the documents le
 and says so at the end of the file, `# UNSETTLED: ...`; `status` shows those lines beside what the judge found
 no call for. They are work for the author of State 2 or the owner of the surface.
 
-The judge gets the same without the plan. `status` counts the questions already asked; one whose answer was lost counts too.
+The judge gets the same without the plan. A finding of his about how a name is spelled gives it as the file writes it and as
+the documents do, and is dropped where the documents carry the first: on the kernel's A24 he read the same eight old tests three
+times, the first without this check. Seven of 8 findings of misuse then, and 41 of the 45 beyond the faults the last time, told names
+apart that are the same letter for letter. The dropped ones stay in the record under `not_taken`. `status` counts the questions already asked; one whose answer was lost counts too.
 
 An answer that breaks one of these is asked for once more and then stays outside the case, in
 `tests/semantic/rejected/`:
@@ -149,7 +152,7 @@ An answer that breaks one of these is asked for once more and then stays outside
 | It calls what is listed, with the parameters given | As the surface does |
 | Every tagged witness has its test; every case a literal name of at most 60 characters | A case without a name cannot be followed from one version to the next; a value of 50 MB became a name once |
 | A correction closes each finding with a test that is there, or declines it: `document`, `conflict` or `no_call` | The judge's list is no advice |
-| A finding declined for what the documents say carries the passages, word for word; for a conflict, two that differ | On the kernel's A10 25 findings of 118 were declined, many for names "in conflict" that are the same |
+| A finding declined for what the documents say carries the passages, word for word; for a conflict, two that differ, and the words each has and the other has not | On the kernel's A10 25 findings of 118 were declined, many for names "in conflict" that are the same |
 | A correction loses no case and changes no test or value unsaid | Two faults the first version noticed passed the corrected one |
 | It changes no helper, fixture or constant that earlier tests use unsaid | On A10 one helper changed, and a test that had passed failed |
 
@@ -206,8 +209,15 @@ One decision, one run.
 The third was Cabinet Kernel, on A10 with its file from before: 11 cases, 12 faults noticed of 24 chosen beforehand. The first
 correction made 87 cases; 37 failed on the unbroken application for two rows of the surface, and with those mended by hand it
 noticed 17. With the two rows made clear, declines held to passages and read by the judge, a second try from the same start made
-105 cases. 104 passed untouched, and it noticed 17 too: the better file by its cases, not by these faults. The judge had sent 25 declines back. He still calls names that are
-the same letter for letter different; three such disputes were left for the orchestrator. One decision, one run of each kind.
+105 cases. 104 passed untouched, and it noticed 17 too: the better file by its cases, not by these faults. The judge had sent 25 declines back. Three disputes about
+names that are the same letter for letter were left for the orchestrator. One decision, one run of each kind.
+
+A24 there went through the whole room next, on the list as it then stood: 8 cases before it, 14 faults noticed of 24. One
+correction made 62 cases; 56 passed untouched, and it noticed 21. The other six had one cause, a mistake of the author's: a
+waiting point of one answer compared whole with one of another, which has a field more. Traced by `run_diagnosis`, they were
+mended in one question, a helper and two lines, and all 62 passed. Of the three faults left one changes nothing; two are real:
+a run that rests with its output already produced, and a predecessor whose port is not named as the first step's. The judge had
+named, unasked, the gap known from the measure before. Seven questions of the model's.
 
 The price is the time of a run. Each call there starts a process of its own, so the file takes two minutes with four at
 once, and the same 22 faults took 40 minutes. Give `deliberate_faults.py` the file of the decision alone (`--tests`).
