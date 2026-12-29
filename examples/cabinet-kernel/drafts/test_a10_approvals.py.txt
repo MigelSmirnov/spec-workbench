@@ -1,0 +1,2145 @@
+import json
+from hashlib import sha256
+from urllib.parse import urlsplit
+
+import pytest
+
+OWNER = {"kind": "owner", "agent_name": None}
+AUTHOR = {"kind": "agent", "agent_name": "author"}
+HELPER = {"kind": "agent", "agent_name": "helper"}
+
+TEXT = '{"type":"string"}'
+
+SERVICE = "drafts"
+INSTANCE = "local"
+CREDENTIAL_HEADER = "X-Api-Key"
+CREDENTIAL = "a10-credential-value-0001"
+
+
+def _v(x):
+    return getattr(x, "value", x)
+
+
+def _port(name, direction, schema, disclosure_class=None, cardinality="one"):
+    return {
+        "name": name,
+        "direction": direction,
+        "value_schema": schema,
+        "carriage": "value",
+        "media_type": None,
+        "cardinality": cardinality,
+        "disclosure_class": disclosure_class,
+    }
+
+
+def _capability(name, route, effect_class):
+    return {
+        "name": name,
+        "exposed_as": {"http_api": [route]},
+        "effect_class": effect_class,
+        "idempotency_key": None,
+    }
+
+
+def _record(stub, capabilities, required_headers=None):
+    return {
+        "service": SERVICE,
+        "capabilities": capabilities,
+        "instances": [
+            {
+                "instance_name": INSTANCE,
+                "api_base_url": stub.base_url,
+                "required_headers": required_headers,
+                "instance_class": "local_dev",
+            }
+        ],
+    }
+
+
+def _install_service(semantic_runtime, stub, capabilities, required_headers=None):
+    """Manifest record, selected instance and credential, before the first call."""
+    semantic_runtime.manifest.write_record(
+        SERVICE, _record(stub, capabilities, required_headers)
+    )
+    semantic_runtime.installation.select_instance(SERVICE, INSTANCE)
+    semantic_runtime.installation.set_credential(
+        SERVICE, CREDENTIAL_HEADER, CREDENTIAL
+    )
+
+
+def _binding(semantic_runtime, operation_name, input_port):
+    """An accepted binding with one `value` input and no output ports."""
+    proposed = semantic_runtime.propose_binding(
+        SERVICE,
+        operation_name,
+        inputs=[_port(input_port, "input", TEXT, "open")],
+        outputs=[],
+    )
+    return semantic_runtime.accept_binding(proposed.binding_id).binding_id
+
+
+def _op_node(node_id, binding_id, map_over=None):
+    return {
+        "node_id": node_id,
+        "kind": "operation",
+        "contract_version_id": None,
+        "binding_id": binding_id,
+        "flow_version_id": None,
+        "map_over": [] if map_over is None else [map_over],
+    }
+
+
+def _edge(from_node, from_port, to_node, to_port):
+    return {
+        "from_node": from_node,
+        "from_port": from_port,
+        "to_node": to_node,
+        "to_port": to_port,
+        "guard": None,
+    }
+
+
+def _compose(semantic_runtime, flow_id, inputs, nodes, edges, constants=()):
+    composed = semantic_runtime.compose_flow_version(
+        flow_id,
+        purpose=f"A10 witness: {flow_id}",
+        inputs=list(inputs),
+        outputs=[],
+        nodes=list(nodes),
+        edges=list(edges),
+        constants=list(constants),
+    )
+    assert composed.proof.proven is True
+    return composed.flow_version.flow_version_id
+
+
+def _send_flow(semantic_runtime, flow_id, binding_id, node_id="send", activate=True):
+    """Flow input `title` -> operation node `node_id`; activated by the owner."""
+    flow_version_id = _compose(
+        semantic_runtime,
+        flow_id,
+        inputs=[_port("title", "input", TEXT, "open")],
+        nodes=[_op_node(node_id, binding_id)],
+        edges=[_edge("", "title", node_id, "title")],
+    )
+    if activate:
+        semantic_runtime.activate_flow_version(flow_version_id)
+    return flow_version_id
+
+
+def _title(text):
+    return [{"payload_kind": "json", "port": "title", "json_text": json.dumps(text)}]
+
+
+def _by_run(run_id):
+    return {"filter_kind": "equals", "field": "run_id", "value": run_id}
+
+
+def _approvals(semantic_runtime, run_id):
+    """The run's approvals in store order."""
+    page = semantic_runtime.page_records("approval", _by_run(run_id), page_size=200)
+    return list(reversed(page.records.approvals))
+
+
+def _attempts(semantic_runtime, run_id):
+    """The run's effect attempts in store order."""
+    page = semantic_runtime.page_records(
+        "effect_attempt", _by_run(run_id), page_size=200
+    )
+    return list(reversed(page.records.effect_attempts))
+
+
+def _executions(semantic_runtime, run_id):
+    """The run's trace in store order."""
+    page = semantic_runtime.page_records(
+        "node_execution", _by_run(run_id), page_size=200
+    )
+    return list(reversed(page.records.node_executions))
+
+
+def _grants(semantic_runtime, flow_version_id):
+    page = semantic_runtime.page_records(
+        "grant",
+        {"filter_kind": "equals", "field": "flow_version_id", "value": flow_version_id},
+        page_size=200,
+    )
+    return list(reversed(page.records.grants))
+
+
+def _waits(run):
+    return [
+        (w.node_id, w.map_index, _v(w.reason), w.approval_id) for w in run.waiting
+    ]
+
+
+def _authority(attempt):
+    authority = attempt.authority
+    kind = _v(authority.authority_kind)
+    if kind == "approval":
+        return ("approval", authority.approval_id)
+    if kind == "grant":
+        return ("grant", authority.grant_id)
+    return (kind, authority.store_position)
+
+
+def _wire_header(request, name):
+    return [value for header, value in request.headers if header.lower() == name]
+
+
+def _described_headers(approval):
+    return {h.name: h.value for h in approval.preview.request.headers}
+
+
+def test_gated_send_waits_for_approval(semantic_runtime):
+    """[witness: verification:kernel_a10_gated_send_waits_for_approval]
+
+    A10 Required test 1: a run reaching a `state-transition` node sends
+    nothing until the owner approves, and sends once after.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(
+        semantic_runtime,
+        stub,
+        [_capability("publish", "POST /items", "state-transition")],
+    )
+    binding_id = _binding(semantic_runtime, "publish", "title")
+    _send_flow(semantic_runtime, "a10_gated", binding_id)
+
+    run = semantic_runtime.start_run("a10_gated", _title("Quarterly report"))
+
+    # A10 rule 2: without approval or grant, one approval request and the
+    # element waits with reason `owner_approval`; nothing is sent.
+    assert _v(run.status) == "awaiting_approval"
+    approvals = _approvals(semantic_runtime, run.run_id)
+    assert len(approvals) == 1
+    approval = approvals[0]
+    assert _v(approval.status) == "requested"
+    assert (approval.node_id, approval.map_index) == ("send", None)
+    assert _waits(run) == [("send", None, "owner_approval", approval.approval_id)]
+    assert stub.requests == []
+    # A11 rule 1: waiting for approval writes no NodeExecution and no attempt.
+    assert _executions(semantic_runtime, run.run_id) == []
+    assert _attempts(semantic_runtime, run.run_id) == []
+    # A10 rule 7: the preview describes the request about to be sent.
+    preview = approval.preview
+    assert _v(preview.effect_class) == "state-transition"
+    assert _v(preview.request.method) == "POST"
+    assert preview.request.url == stub.base_url + "/items"
+    assert preview.request.body.json_text == '{"title":"Quarterly report"}'
+
+    after = semantic_runtime.continue_after_approval(approval.approval_id, "approve")
+
+    # A10 rule 3: approving sends the effect at once, in the owner's request.
+    assert len(stub.requests) == 1
+    sent = stub.requests[0]
+    assert sent.method == "POST"
+    assert sent.target == "/items"
+    assert sent.body == b'{"title":"Quarterly report"}'
+    assert _v(after.status) == "succeeded"
+    attempts = _attempts(semantic_runtime, run.run_id)
+    assert len(attempts) == 1
+    assert _v(attempts[0].status) == "applied"
+    # A10 rule 6 / A11 rule 1: the attempt names the approval it used.
+    assert _authority(attempts[0]) == ("approval", approval.approval_id)
+    decided = _approvals(semantic_runtime, run.run_id)[0]
+    assert _v(decided.status) == "used"
+    assert _v(decided.decided_by.kind) == "owner"
+
+    # The run is over: nothing is sent again.
+    semantic_runtime.read_run(run.run_id)
+    assert len(stub.requests) == 1
+
+
+def test_approval_scoped_per_element(semantic_runtime):
+    """[witness: verification:kernel_a10_approval_scoped_per_element]
+
+    A10 Required test 2: a mapped node over three photos asks three
+    approvals.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/photos", status=200, json={})
+    _install_service(
+        semantic_runtime,
+        stub,
+        [_capability("publish_photo", "POST /photos", "state-transition")],
+    )
+    binding_id = _binding(semantic_runtime, "publish_photo", "photo")
+    # The three photos are named by the flow input list; the node maps over it,
+    # one element per photo (M14).
+    flow_version_id = _compose(
+        semantic_runtime,
+        "a10_photos",
+        inputs=[_port("photos", "input", TEXT, "open", cardinality="many")],
+        nodes=[_op_node("send", binding_id, map_over="photo")],
+        edges=[_edge("", "photos", "send", "photo")],
+    )
+    semantic_runtime.activate_flow_version(flow_version_id)
+
+    photos = ["IMG_0001.jpg", "IMG_0002.jpg", "IMG_0003.jpg"]
+    run = semantic_runtime.start_run(
+        "a10_photos",
+        [{"payload_kind": "json", "port": "photos", "json_text": json.dumps(photos)}],
+    )
+
+    # A10 rule 2: for a mapped node each element is one approval.
+    assert _v(run.status) == "awaiting_approval"
+    approvals = _approvals(semantic_runtime, run.run_id)
+    assert len(approvals) == 3
+    assert sorted(a.map_index for a in approvals) == [0, 1, 2]
+    assert all(a.node_id == "send" for a in approvals)
+    assert all(_v(a.status) == "requested" for a in approvals)
+    assert len({a.approval_id for a in approvals}) == 3
+    assert len({a.request_digest for a in approvals}) == 3
+    by_index = {a.map_index: a for a in approvals}
+    assert _waits(run) == [
+        ("send", i, "owner_approval", by_index[i].approval_id) for i in (0, 1, 2)
+    ]
+    assert stub.requests == []
+
+    # Control: approving one element sends that element only; the other two
+    # keep waiting on their own approvals.
+    after = semantic_runtime.continue_after_approval(by_index[1].approval_id, "approve")
+    assert len(stub.requests) == 1
+    assert stub.requests[0].body == b'{"photo":"IMG_0002.jpg"}'
+    assert _v(after.status) == "awaiting_approval"
+    assert _waits(after) == [
+        ("send", 0, "owner_approval", by_index[0].approval_id),
+        ("send", 2, "owner_approval", by_index[2].approval_id),
+    ]
+    statuses = {
+        a.map_index: _v(a.status) for a in _approvals(semantic_runtime, run.run_id)
+    }
+    assert statuses == {0: "requested", 1: "used", 2: "requested"}
+    attempts = _attempts(semantic_runtime, run.run_id)
+    assert [(a.map_index, _authority(a)) for a in attempts] == [
+        (1, ("approval", by_index[1].approval_id))
+    ]
+
+
+def test_grant_authorizes_never_destructive(semantic_runtime):
+    """[witness: verification:kernel_a10_grant_authorizes_never_destructive]
+
+    A10 Required test 4: with a grant, the node is sent without asking and the
+    attempt names the grant; a `destructive` node cannot be granted.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    stub.on("POST", "/purge", status=200, json={})
+    _install_service(
+        semantic_runtime,
+        stub,
+        [
+            _capability("publish", "POST /items", "state-transition"),
+            _capability("purge", "POST /purge", "destructive"),
+        ],
+    )
+    publish = _binding(semantic_runtime, "publish", "title")
+    purge = _binding(semantic_runtime, "purge", "title")
+    publish_version = _send_flow(semantic_runtime, "a10_granted", publish)
+    purge_version = _send_flow(semantic_runtime, "a10_destructive", purge)
+
+    # Control: before the grant, a run of the same version asks.
+    before = semantic_runtime.start_run("a10_granted", _title("before grant"))
+    assert _v(before.status) == "awaiting_approval"
+    assert stub.requests == []
+
+    grant = semantic_runtime.grant_standing_approval("a10_granted", "send")
+    assert _v(grant.status) == "active"
+    assert grant.flow_version_id == publish_version
+    assert grant.node_id == "send"
+    assert _v(grant.granted_by.kind) == "owner"
+
+    run = semantic_runtime.start_run("a10_granted", _title("under grant"))
+
+    # A10 rule 1: an active grant for the node of the run's version authorizes
+    # the send; no approval is asked.
+    assert _v(run.status) == "succeeded"
+    assert _approvals(semantic_runtime, run.run_id) == []
+    assert len(stub.requests) == 1
+    assert stub.requests[0].body == b'{"title":"under grant"}'
+    attempts = _attempts(semantic_runtime, run.run_id)
+    assert len(attempts) == 1
+    # A10 rule 6: the send records the grant as its authority.
+    assert _authority(attempts[0]) == ("grant", grant.grant_id)
+    assert _v(attempts[0].status) == "applied"
+
+    # A10 rule 5: a grant is given only for a node that is not `destructive`.
+    with pytest.raises(Exception) as exc:
+        semantic_runtime.grant_standing_approval("a10_destructive", "send")
+    assert exc.value.code == "refused"
+    assert _grants(semantic_runtime, purge_version) == []
+
+    # The destructive node keeps asking for every send.
+    purge_run = semantic_runtime.start_run("a10_destructive", _title("purge"))
+    assert _v(purge_run.status) == "awaiting_approval"
+    assert [w[2] for w in _waits(purge_run)] == ["owner_approval"]
+    assert len(stub.requests) == 1
+
+
+def test_revoked_grant_no_longer_authorizes(semantic_runtime):
+    """[witness: verification:kernel_a10_revoked_grant_no_longer_authorizes]
+
+    A10 Required test 5: after revocation, the next run of that version asks
+    again.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(
+        semantic_runtime,
+        stub,
+        [_capability("publish", "POST /items", "state-transition")],
+    )
+    binding_id = _binding(semantic_runtime, "publish", "title")
+    flow_version_id = _send_flow(semantic_runtime, "a10_revoke", binding_id)
+    grant = semantic_runtime.grant_standing_approval("a10_revoke", "send")
+
+    # Control: while the grant is active the node is sent without asking.
+    first = semantic_runtime.start_run("a10_revoke", _title("first"))
+    assert _v(first.status) == "succeeded"
+    assert len(stub.requests) == 1
+    assert _authority(_attempts(semantic_runtime, first.run_id)[0]) == (
+        "grant",
+        grant.grant_id,
+    )
+
+    revoked = semantic_runtime.revoke_standing_approval(grant.grant_id)
+    assert _v(revoked.status) == "revoked"
+    assert _v(revoked.revoked_by.kind) == "owner"
+    assert [_v(g.status) for g in _grants(semantic_runtime, flow_version_id)] == [
+        "revoked"
+    ]
+
+    # A10 rule 5: revoking takes effect for every send after it.
+    second = semantic_runtime.start_run("a10_revoke", _title("second"))
+    assert _v(second.status) == "awaiting_approval"
+    approvals = _approvals(semantic_runtime, second.run_id)
+    assert len(approvals) == 1
+    assert _waits(second) == [("send", None, "owner_approval", approvals[0].approval_id)]
+    assert _attempts(semantic_runtime, second.run_id) == []
+    assert len(stub.requests) == 1
+
+
+def test_only_owner_decides_grants_revokes(semantic_runtime):
+    """[witness: verification:kernel_a10_only_owner_decides_grants_revokes]
+
+    A10 Required test 6: an agent's approval, grant or revocation is refused.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(
+        semantic_runtime,
+        stub,
+        [_capability("publish", "POST /items", "state-transition")],
+    )
+    binding_id = _binding(semantic_runtime, "publish", "title")
+    flow_version_id = _send_flow(semantic_runtime, "a10_owner_only", binding_id)
+    run = semantic_runtime.start_run("a10_owner_only", _title("owner only"), actor=OWNER)
+    approval_id = _approvals(semantic_runtime, run.run_id)[0].approval_id
+
+    for agent in (AUTHOR, HELPER):
+        # A10 rule 3: only the owner decides (State 5: `not_permitted`).
+        for decision in ("approve", "refuse"):
+            with pytest.raises(Exception) as exc:
+                semantic_runtime.continue_after_approval(
+                    approval_id, decision, actor=agent
+                )
+            assert exc.value.code == "not_permitted"
+        # A10 rule 5: only the owner grants.
+        with pytest.raises(Exception) as exc:
+            semantic_runtime.grant_standing_approval(
+                "a10_owner_only", "send", actor=agent
+            )
+        assert exc.value.code == "not_permitted"
+
+    # Nothing was decided, granted or sent.
+    approvals = _approvals(semantic_runtime, run.run_id)
+    assert [(a.approval_id, _v(a.status), a.decided_by) for a in approvals] == [
+        (approval_id, "requested", None)
+    ]
+    assert _grants(semantic_runtime, flow_version_id) == []
+    assert stub.requests == []
+    assert _v(semantic_runtime.read_run(run.run_id).status) == "awaiting_approval"
+
+    # Control: the owner may grant; an agent then may not revoke it.
+    grant = semantic_runtime.grant_standing_approval("a10_owner_only", "send", actor=OWNER)
+    for agent in (AUTHOR, HELPER):
+        with pytest.raises(Exception) as exc:
+            semantic_runtime.revoke_standing_approval(grant.grant_id, actor=agent)
+        assert exc.value.code == "not_permitted"
+    assert [
+        (g.grant_id, _v(g.status)) for g in _grants(semantic_runtime, flow_version_id)
+    ] == [(grant.grant_id, "active")]
+
+    # Control: the owner's decision and revocation are accepted.
+    after = semantic_runtime.continue_after_approval(approval_id, "approve", actor=OWNER)
+    assert _v(after.status) == "succeeded"
+    assert len(stub.requests) == 1
+    # A10 rule 1: the matching approval wins over the active grant.
+    (attempt,) = _attempts(semantic_runtime, run.run_id)
+    assert _authority(attempt) == ("approval", approval_id)  # A10 rules 1 and 6
+    revoked = semantic_runtime.revoke_standing_approval(grant.grant_id, actor=OWNER)
+    assert _v(revoked.status) == "revoked"
+
+
+def test_approval_bound_to_request_digest(semantic_runtime):
+    """[witness: verification:kernel_a10_approval_bound_to_request_digest]
+
+    A10 Required test 7: after a restart that changed a required header's
+    value of the instance, an approval given before it on the same inputs
+    does not cover the send: nothing is sent and the element asks again. A
+    restart that only rotated the credential's value sends under the approval.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    capabilities = [_capability("publish", "POST /items", "state-transition")]
+    _install_service(
+        semantic_runtime,
+        stub,
+        capabilities,
+        required_headers=[{"name": "X-Tenant", "value": "alpha"}],
+    )
+    binding_id = _binding(semantic_runtime, "publish", "title")
+    _send_flow(semantic_runtime, "a10_digest", binding_id)
+
+    # An approval given, its send not sent (connection refused): A10 rule 3
+    # leaves it `approved` and unused, and the element waits on
+    # `service_unreachable` for a resume.
+    stub.set_down(True)
+    run = semantic_runtime.start_run("a10_digest", _title("same inputs"))
+    old = _approvals(semantic_runtime, run.run_id)[0]
+    assert _described_headers(old)["x-tenant"] == "alpha"
+    rested = semantic_runtime.continue_after_approval(old.approval_id, "approve")
+    assert _waits(rested) == [("send", None, "service_unreachable", None)]
+    assert _v(_approvals(semantic_runtime, run.run_id)[0].status) == "approved"
+    assert [_v(a.status) for a in _attempts(semantic_runtime, run.run_id)] == [
+        "not_sent"
+    ]
+    assert stub.requests == []
+
+    # The instance's required header changes value; the capability entry, and
+    # so the binding's digest, does not (A08 rule 2).
+    revision = semantic_runtime.manifest.new_revision()
+    semantic_runtime.manifest.write_record(
+        SERVICE,
+        _record(stub, capabilities, [{"name": "X-Tenant", "value": "beta"}]),
+        revision=revision,
+    )
+    semantic_runtime.installation.set_manifest_revision(revision)
+    assert semantic_runtime.restart().started is True
+    stub.set_down(False)
+
+    resumed = semantic_runtime.resume_run(run.run_id)
+
+    # A10 rule 1: the request about to be sent differs in a required header's
+    # value, so the approval is no authority for it; no grant applies, so the
+    # element asks anew (rule 2) and nothing is sent, although the service is up.
+    assert stub.requests == []
+    approvals = _approvals(semantic_runtime, run.run_id)
+    assert len(approvals) == 2
+    first, fresh = approvals
+    assert first.approval_id == old.approval_id
+    assert _v(first.status) == "approved"  # stays approved and unused
+    assert _v(fresh.status) == "requested"
+    assert fresh.request_digest != old.request_digest
+    assert _described_headers(fresh)["x-tenant"] == "beta"
+    assert _v(resumed.status) == "awaiting_approval"
+    assert _waits(resumed) == [("send", None, "owner_approval", fresh.approval_id)]
+    assert [_v(a.status) for a in _attempts(semantic_runtime, run.run_id)] == [
+        "not_sent"
+    ]
+
+    # Second scenario: only the credential's value changes between the
+    # approval and the send.
+    stub.set_down(True)
+    other = semantic_runtime.start_run("a10_digest", _title("same inputs"))
+    approval = _approvals(semantic_runtime, other.run_id)[0]
+    # A10 rule 7: the credential header is described by name only.
+    assert _described_headers(approval)[CREDENTIAL_HEADER.lower()] is None
+    semantic_runtime.continue_after_approval(approval.approval_id, "approve")
+    assert _v(_approvals(semantic_runtime, other.run_id)[0].status) == "approved"
+
+    rotated = "a10-credential-value-0002"
+    semantic_runtime.installation.write_secret(SERVICE, rotated)
+    assert semantic_runtime.restart().started is True
+    stub.set_down(False)
+
+    done = semantic_runtime.resume_run(other.run_id)
+
+    # A10 rule 7: rotating the credential voids no approval; the send goes
+    # under the approval given before the restart, without asking again.
+    assert len(stub.requests) == 1
+    assert _wire_header(stub.requests[0], CREDENTIAL_HEADER.lower()) == [rotated]
+    assert _wire_header(stub.requests[0], "x-tenant") == ["beta"]
+    assert _v(done.status) == "succeeded"
+    approvals = _approvals(semantic_runtime, other.run_id)
+    assert [(a.approval_id, _v(a.status)) for a in approvals] == [
+        (approval.approval_id, "used")
+    ]
+    attempts = _attempts(semantic_runtime, other.run_id)
+    assert [_v(a.status) for a in attempts] == ["not_sent", "applied"]
+    assert _authority(attempts[1]) == ("approval", approval.approval_id)
+
+
+def test_used_approval_and_grant_do_not_cover_resend(semantic_runtime):
+    """[witness: verification:kernel_a10_used_approval_and_grant_do_not_cover_resend]
+
+    A10 Required test 9: after an approved send whose attempt the owner
+    resolves `not_applied`, neither the used approval nor an active grant for
+    the node covers the resend: the element waits with reason
+    `owner_approval`, nothing is sent until a fresh approval is decided, and
+    the resend records that fresh approval.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", action="drop_after_request")
+    reply = semantic_runtime.stub_service()
+    reply.on("POST", "/items", status=200, json={})
+    caps = [_capability("publish", "POST /items", "state-transition")]
+    _install_service(
+        semantic_runtime,
+        stub,
+        caps,
+    )
+    binding_id = _binding(semantic_runtime, "publish", "title")
+    flow_version_id = _send_flow(semantic_runtime, "a10_resend", binding_id)
+
+    run = semantic_runtime.start_run("a10_resend", _title("resend"))
+    used = _approvals(semantic_runtime, run.run_id)[0]
+    unknown = semantic_runtime.continue_after_approval(used.approval_id, "approve")
+    assert len(stub.requests) == 1
+    assert _waits(unknown) == [("send", None, "outcome_unknown", None)]
+    assert _waits(semantic_runtime.read_run(run.run_id)) == _waits(unknown)  # A11 rule 2
+    assert _v(_attempts(semantic_runtime, run.run_id)[0].status) == "unknown"  # A11 rule 2
+    assert _v(_approvals(semantic_runtime, run.run_id)[0].status) == "used"
+
+    # The owner now grants the node of the run's version, and the service
+    # would answer a resend.
+    grant = semantic_runtime.grant_standing_approval("a10_resend", "send")
+    assert grant.flow_version_id == flow_version_id
+
+    waiting = semantic_runtime.continue_after_resolution(
+        {"run_id": run.run_id, "node_id": "send", "map_index": None, "attempt_number": 1},
+        "not_applied",
+    )
+
+    # A10 rule 1: a resend after `not_applied` needs a fresh approval; neither
+    # the used approval nor the active grant covers it.
+    assert len(stub.requests) == 1
+    approvals = _approvals(semantic_runtime, run.run_id)
+    assert len(approvals) == 2
+    fresh = approvals[1]
+    assert _v(fresh.status) == "requested"
+    # A10 rule 1: a fresh approval is a new one, requested after the
+    # resolution; the used one stays `used`. The request is unchanged, so the
+    # used approval matches its digest and still is no authority for it.
+    assert fresh.approval_id != used.approval_id
+    assert fresh.request_digest == used.request_digest
+    assert _v(approvals[0].status) == "used"
+    assert _v(waiting.status) == "awaiting_approval"
+    assert _waits(waiting) == [("send", None, "owner_approval", fresh.approval_id)]
+    assert [_v(a.status) for a in _attempts(semantic_runtime, run.run_id)] == [
+        "not_applied"
+    ]
+
+    # A10 rules 1 and 7: a changed address also needs a matching fresh decision.
+    _replace_record(semantic_runtime, _record(reply, caps))
+    changed = semantic_runtime.continue_after_approval(fresh.approval_id, "approve")
+    assert _v(changed.status) == "awaiting_approval"  # A10 rule 1
+    assert reply.requests == []  # A10 rule 1
+    fresh = _approvals(semantic_runtime, run.run_id)[-1]
+    assert fresh.attempt_number == 2  # A11 rule 1
+    done = semantic_runtime.continue_after_approval(fresh.approval_id, "approve")
+
+    assert len(stub.requests) + len(reply.requests) == 2  # A10 rule 3
+    assert _v(done.status) == "succeeded"
+    attempts = _attempts(semantic_runtime, run.run_id)
+    assert [_v(a.status) for a in attempts] == ["not_applied", "applied"]
+    # A10 rule 6: the resend records its fresh approval.
+    assert _authority(attempts[1]) == ("approval", fresh.approval_id)
+    assert _v(_approvals(semantic_runtime, run.run_id)[1].status) == "approved"  # A10 rule 1
+    assert _v(_approvals(semantic_runtime, run.run_id)[2].status) == "used"  # A10 rule 3
+
+    # Control: the grant itself is active and covers an ordinary send.
+    other = semantic_runtime.start_run("a10_resend", _title("ordinary"))
+    assert _v(other.status) == "succeeded"
+    assert len(stub.requests) + len(reply.requests) == 3  # A10 rule 1
+    assert _authority(_attempts(semantic_runtime, other.run_id)[0]) == (
+        "grant",
+        grant.grant_id,
+    )
+
+
+def test_no_decision_changes_nothing(semantic_runtime):
+    """[witness: verification:kernel_a10_no_decision_changes_nothing]
+
+    A10 Required test 10: an approval left undecided while the clock advances
+    by days stays `requested`: nothing approves, refuses or ends it, the
+    element keeps waiting and the run does not end. Once the run is cancelled,
+    deciding that approval is refused and its status stays `requested`.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(
+        semantic_runtime,
+        stub,
+        [_capability("publish", "POST /items", "state-transition")],
+    )
+    binding_id = _binding(semantic_runtime, "publish", "title")
+    _send_flow(semantic_runtime, "a10_undecided", binding_id)
+
+    run = semantic_runtime.start_run("a10_undecided", _title("undecided"))
+    approval = _approvals(semantic_runtime, run.run_id)[0]
+    assert _v(approval.status) == "requested"
+    # Control: a second run of the same version, left waiting just as long.
+    control = semantic_runtime.start_run("a10_undecided", _title("decided late"))
+    control_approval = _approvals(semantic_runtime, control.run_id)[0]
+    assert _v(control_approval.status) == "requested"
+
+    semantic_runtime.clock.advance(ms=30 * 24 * 60 * 60 * 1000)
+
+    # A10 rule 4: no time limit approves, refuses or ends anything.
+    later = semantic_runtime.read_run(run.run_id)
+    assert _v(later.status) == "awaiting_approval"
+    assert later.ended_at is None
+    assert _waits(later) == [("send", None, "owner_approval", approval.approval_id)]
+    assert _waits(later) == _waits(run)
+    still = _approvals(semantic_runtime, run.run_id)
+    assert [(a.approval_id, _v(a.status), a.decided_by, a.decided_at) for a in still] == [
+        (approval.approval_id, "requested", None, None)
+    ]
+    assert _executions(semantic_runtime, run.run_id) == []
+    assert _attempts(semantic_runtime, run.run_id) == []
+    assert stub.requests == []
+
+    # Control: an approval waiting the same days is still the owner's to
+    # decide — no time limit refuses the decision either — so the refusal
+    # below comes from the ended run, not from the elapsed time.
+    decided = semantic_runtime.continue_after_approval(
+        control_approval.approval_id, "approve"
+    )
+    assert _v(decided.status) == "succeeded"
+    assert len(stub.requests) == 1
+    assert stub.requests[0].body == b'{"title":"decided late"}'
+
+    cancelled = semantic_runtime.cancel_run(run.run_id, actor=OWNER)
+    assert _v(cancelled.status) == "cancelled"
+
+    # A10 rule 3: only an approval in a run that has not ended is decided.
+    for decision in ("approve", "refuse"):
+        with pytest.raises(Exception) as exc:
+            semantic_runtime.continue_after_approval(approval.approval_id, decision)
+        assert exc.value.code == "refused"
+
+    # A10 rule 4: its status stays as it was; the ended run makes it void.
+    after = _approvals(semantic_runtime, run.run_id)
+    assert [(a.approval_id, _v(a.status), a.decided_by) for a in after] == [
+        (approval.approval_id, "requested", None)
+    ]
+    assert _v(semantic_runtime.read_run(run.run_id).status) == "cancelled"
+    assert _executions(semantic_runtime, run.run_id) == []
+    assert _attempts(semantic_runtime, run.run_id) == []
+    assert len(stub.requests) == 1
+
+
+def test_grant_bound_to_flow_version(semantic_runtime):
+    """[witness: verification:kernel_a10_grant_bound_to_flow_version]
+
+    A10 Required test 11: a grant for a node of one flow version does not
+    cover the same node in a run of another version: that run asks for
+    approval. A grant request for a node of a version that is not active is
+    refused.
+    """
+    stub = semantic_runtime.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(
+        semantic_runtime,
+        stub,
+        [_capability("publish", "POST /items", "state-transition")],
+    )
+    binding_id = _binding(semantic_runtime, "publish", "title")
+    first_version = _send_flow(
+        semantic_runtime, "a10_versions", binding_id, activate=False
+    )
+
+    # A10 rule 5: a version that is not active takes no grant — here the flow
+    # has no active version at all.
+    with pytest.raises(Exception) as exc:
+        semantic_runtime.grant_standing_approval("a10_versions", "send")
+    assert exc.value.code == "refused"
+    assert _grants(semantic_runtime, first_version) == []
+
+    semantic_runtime.activate_flow_version(first_version)
+    grant = semantic_runtime.grant_standing_approval("a10_versions", "send")
+    assert grant.flow_version_id == first_version
+
+    # A second version: the same node `send`, its input from a constant.
+    second_version = _compose(
+        semantic_runtime,
+        "a10_versions",
+        inputs=[],
+        nodes=[_op_node("send", binding_id)],
+        edges=[],
+        constants=[
+            {
+                "to_node": "send",
+                "to_port": "title",
+                "value_schema": TEXT,
+                "json_text": '"fixed title"',
+                "disclosure_class": "open",
+            }
+        ],
+    )
+    assert second_version != first_version
+    semantic_runtime.activate_flow_version(second_version)
+
+    run = semantic_runtime.start_run("a10_versions", [])
+
+    # A10 rule 1: the grant is for the node of the first version; the run's
+    # pinned version is the second, so the node asks for approval.
+    assert run.flow_version_id == second_version
+    assert _v(run.status) == "awaiting_approval"
+    approvals = _approvals(semantic_runtime, run.run_id)
+    assert len(approvals) == 1
+    assert _waits(run) == [("send", None, "owner_approval", approvals[0].approval_id)]
+    assert stub.requests == []
+    # The earlier grant is still active; it simply does not apply.
+    assert [(g.grant_id, _v(g.status)) for g in _grants(semantic_runtime, first_version)] == [
+        (grant.grant_id, "active")
+    ]
+
+    # A10 rule 5: a node of a version that is not active is refused — a third
+    # version, composed but not activated, whose node exists only there.
+    _compose(
+        semantic_runtime,
+        "a10_versions",
+        inputs=[],
+        nodes=[_op_node("archive", binding_id)],
+        edges=[],
+        constants=[
+            {
+                "to_node": "archive",
+                "to_port": "title",
+                "value_schema": TEXT,
+                "json_text": '"fixed title"',
+                "disclosure_class": "open",
+            }
+        ],
+    )
+    with pytest.raises(Exception) as exc:
+        semantic_runtime.grant_standing_approval("a10_versions", "archive")
+    assert exc.value.code == "refused"
+    assert _grants(semantic_runtime, second_version) == []
+
+    # Control: a grant for the node of the active version covers its next run.
+    current = semantic_runtime.grant_standing_approval("a10_versions", "send")
+    assert current.flow_version_id == second_version
+    assert current.grant_id != grant.grant_id
+    covered = semantic_runtime.start_run("a10_versions", [])
+    assert _v(covered.status) == "succeeded"
+    assert len(stub.requests) == 1
+    assert _authority(_attempts(semantic_runtime, covered.run_id)[0]) == (
+        "grant",
+        current.grant_id,
+    )
+
+
+def _start_invoice_notifications(rt, recipients):
+    """Billing supplies every Notify input, including a list of recipients."""
+    stub = rt.stub_service()
+    stub.on("POST", "/invoices", status=200, json={"recipients": recipients, "amount": 42, "invoice_id": "I-7"})
+    stub.on("POST", "/notify", status=200, json={"message_id": "first"})
+    _install_service(rt, stub, [
+        _capability("bill", "POST /invoices", "draft-write"),
+        _capability("notify", "POST /notify", "external-effect"),
+    ])
+    number = '{"type":"integer"}'
+    title = _port("title", "input", TEXT, "open")
+    fields = [("recipients", TEXT, "many"), ("amount", number, "one"), ("invoice_id", TEXT, "one")]
+    billing = rt.propose_binding(SERVICE, "bill", inputs=[title], outputs=[
+        _port(name, "output", schema, "open", cardinality=count) for name, schema, count in fields
+    ])
+    notify = rt.propose_binding(SERVICE, "notify", inputs=[
+        _port("recipient", "input", TEXT, "open"),
+        _port("amount", "input", number, "open"),
+        _port("invoice_id", "input", TEXT, "open"),
+    ], outputs=[_port("message_id", "output", TEXT, "open")])
+    bill_id = rt.accept_binding(billing.binding_id).binding_id
+    notify_id = rt.accept_binding(notify.binding_id).binding_id
+    flow = rt.compose_flow_version(
+        "invoice_notifications", purpose="Notify recipients of the issued invoice", inputs=[title],
+        outputs=[_port("ids", "output", TEXT, cardinality="many")],
+        nodes=[_op_node("bill", bill_id), _op_node("notify", notify_id, map_over="recipient")],
+        edges=[_edge("", "title", "bill", "title"), _edge("bill", "recipients", "notify", "recipient"),
+               _edge("bill", "amount", "notify", "amount"), _edge("bill", "invoice_id", "notify", "invoice_id"),
+               _edge("notify", "message_id", "", "ids")],
+        constants=[],
+    )
+    assert flow.proof.proven is True
+    activation = rt.activate_flow_version(flow.flow_version.flow_version_id)
+    run = rt.start_run("invoice_notifications", _title("invoice"))
+    assert _v(run.status) == "awaiting_approval"
+    assert [r.target for r in stub.requests] == ["/invoices"]
+    (billing_attempt,) = _attempts(rt, run.run_id)
+    assert billing_attempt.node_id == "bill"  # A10 rule 6
+    assert _authority(billing_attempt) == ("flow_activation", activation.store_position)  # A10 rule 6
+    return stub, run
+
+
+def test_restarted_approval_preserves_invoice(semantic_runtime):
+    """[witness: verification:kernel_a10_restarted_approval_preserves_invoice]"""
+    rt = semantic_runtime
+    stub, run = _start_invoice_notifications(rt, ["alice"])
+    (approval,) = _approvals(rt, run.run_id)
+    preview = approval.preview.request.body.json_text
+    assert json.loads(preview) == {"recipient": "alice", "amount": 42, "invoice_id": "I-7"}
+    assert rt.restart().started is True
+    done = rt.continue_after_approval(approval.approval_id, "approve")
+    assert _v(done.status) == "succeeded"
+    assert [r.target for r in stub.requests] == ["/invoices", "/notify"]
+    assert stub.requests[1].body == preview.encode("utf-8")
+    (decided,) = _approvals(rt, run.run_id)
+    assert (decided.approval_id, _v(decided.status)) == (approval.approval_id, "used")
+
+
+def test_reverse_approvals_keep_result_order(semantic_runtime):
+    """[witness: verification:kernel_a10_reverse_approvals_keep_result_order]"""
+    rt = semantic_runtime
+    stub, run = _start_invoice_notifications(rt, ["alice", "alice"])
+    approvals = _approvals(rt, run.run_id)
+    assert len(approvals) == 2  # A10 rule 2
+    by_index = {a.map_index: a for a in approvals}
+    assert set(by_index) == {0, 1}
+    assert by_index[0].approval_id != by_index[1].approval_id
+    assert by_index[0].request_digest == by_index[1].request_digest  # A10 rule 7
+    expected = b'{"amount":42,"invoice_id":"I-7","recipient":"alice"}'
+    for approval in approvals:
+        assert approval.preview.request.body.json_text.encode() == expected  # A10 rule 7, A09 rule 2
+    after_one = rt.continue_after_approval(by_index[1].approval_id, "approve")
+    assert _v(after_one.status) == "awaiting_approval"
+    assert [r.target for r in stub.requests] == ["/invoices", "/notify"]
+    assert stub.requests[1].body == expected  # A10 rules 2–3
+    assert _waits(after_one) == [("notify", 0, "owner_approval", by_index[0].approval_id)]  # A10 rule 2
+    stub.on("POST", "/notify", status=200, json={"message_id": "second"})
+    done = rt.continue_after_approval(by_index[0].approval_id, "approve")
+    assert _v(done.status) == "succeeded"
+    assert [r.target for r in stub.requests] == ["/invoices", "/notify", "/notify"]
+    assert stub.requests[1].body == stub.requests[2].body
+    assert stub.requests[2].body == expected  # A10 rules 2–3
+    attempts = [a for a in _attempts(rt, run.run_id) if a.node_id == "notify"]
+    assert [(a.map_index, _authority(a)) for a in attempts] == [
+        (i, ("approval", by_index[i].approval_id)) for i in (1, 0)
+    ]  # A10 rules 1, 2 and 6
+    (ids,) = done.outputs
+    assert json.loads(ids.value.json_text) == ["second", "first"]
+
+
+def _replace_record(rt, record):
+    revision = rt.manifest.new_revision()
+    rt.manifest.write_record(SERVICE, record, revision=revision)
+    rt.installation.set_manifest_revision(revision)
+    assert rt.restart().started is True  # A08 rule 6, runtime restart
+
+
+def _single(rt, effect="state-transition", headers=None, status=200, action=None):
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=status, json={}, action=action)
+    caps = [_capability("publish", "POST /items", effect)]
+    _install_service(rt, stub, caps, headers)
+    binding = _binding(rt, "publish", "title")
+    version = _send_flow(rt, "items", binding)
+    return stub, caps, version
+
+
+def _mapped(rt, count, status=200):
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=status, json={})
+    caps = [_capability("publish", "POST /items", "state-transition")]
+    _install_service(rt, stub, caps)
+    binding = _binding(rt, "publish", "title")
+    version = _compose(
+        rt, "batch", [_port("titles", "input", TEXT, "open", "many")],
+        [_op_node("send", binding, "title")], [_edge("", "titles", "send", "title")],
+    )
+    rt.activate_flow_version(version)
+    inputs = [{"payload_kind": "json", "port": "titles", "json_text": json.dumps(["same"] * count)}]
+    return stub, rt.start_run("batch", inputs)
+
+
+def _unchanged_decision(rt, approval, decision, stub):
+    run_id = approval.run_id
+    before = (rt.read_run(run_id), _approvals(rt, run_id), _attempts(rt, run_id),
+              _executions(rt, run_id), len(stub.requests))
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.continue_after_approval(approval.approval_id, decision, actor=OWNER)
+    assert _v(exc.value.code) == "refused"  # A10 rules 3–4
+    assert (rt.read_run(run_id), _approvals(rt, run_id), _attempts(rt, run_id),
+            _executions(rt, run_id), len(stub.requests)) == before  # State 5 refusal, A10-2
+
+
+@pytest.mark.parametrize("effect", ["state-transition", "external-effect", "destructive"],
+                         ids=["transition", "external", "destructive"])
+def test_each_gated_class_shows_exact_authority(semantic_runtime, effect):
+    rt = semantic_runtime
+    stub, _, _ = _single(rt, effect)
+    run = rt.start_run("items", _title("exact"))
+    (a,) = _approvals(rt, run.run_id)
+    assert _waits(run) == [("send", None, "owner_approval", a.approval_id)]  # A10 rule 2
+    assert (_v(a.status), a.attempt_number) == ("requested", 1)  # A10 rule 2, A11 rule 1
+    assert (a.preview.service_id, a.preview.operation_name, _v(a.preview.effect_class)) == (
+        SERVICE, "publish", effect
+    )  # A10 rule 2
+    (port,) = a.preview.inputs
+    (item,) = port.items
+    assert (port.port, item.json_text, _v(item.disclosure_class)) == ("title", '"exact"', "open")  # A10 rule 2
+    assert stub.requests == []  # A10 rule 1
+    done = rt.continue_after_approval(a.approval_id, "approve", actor=OWNER)
+    assert len(stub.requests) == 1  # A10 rule 3
+    assert stub.requests[0].body == b'{"title":"exact"}'  # A10 rules 2 and 7
+    assert _v(done.status) == "succeeded"  # A13 rule 7
+    (attempt,) = _attempts(rt, run.run_id)
+    assert _authority(attempt) == ("approval", a.approval_id)  # A10 rule 6
+    assert attempt.inputs == a.preview.inputs  # A10 rule 2, A11 rule 1
+    assert _v(_approvals(rt, run.run_id)[0].status) == "used"  # A10 rule 3
+    for decision in ("approve", "refuse"):
+        _unchanged_decision(rt, a, decision, stub)
+
+
+@pytest.mark.parametrize("count", [0, 1, 3], ids=["empty", "single", "three-identical"])
+def test_exactly_one_request_per_mapped_position(semantic_runtime, count):
+    rt = semantic_runtime
+    stub, run = _mapped(rt, count)
+    approvals = _approvals(rt, run.run_id)
+    assert len(approvals) == count  # A10 rule 2
+    assert [a.map_index for a in approvals] == list(range(count))  # A13 rule 2
+    assert len({a.approval_id for a in approvals}) == count  # A10 rule 2
+    assert len({a.request_digest for a in approvals}) == min(count, 1)  # A10 rule 7
+    assert stub.requests == []  # A10 rule 2, A13 rule 6
+    for a in reversed(approvals):
+        run = rt.continue_after_approval(a.approval_id, "approve")
+    assert _v(run.status) == "succeeded"  # A13 rules 6–7
+    assert len(stub.requests) == count  # A10 rules 2–3
+    assert [(a.map_index, _authority(a)) for a in _attempts(rt, run.run_id)] == [
+        (a.map_index, ("approval", a.approval_id)) for a in reversed(approvals)
+    ]  # A10 rules 1 and 6
+
+
+def test_owner_refusal_ends_run_without_sending(semantic_runtime):
+    """A10 Required test 3."""
+    rt = semantic_runtime
+    stub, run = _mapped(rt, 3)
+    approvals = _approvals(rt, run.run_id)
+    assert len(approvals) == 3  # A10 rule 2
+    refused = rt.continue_after_approval(approvals[1].approval_id, "refuse", actor=OWNER)
+    assert _v(refused.status) == "refused"  # A10 rule 3
+    assert _waits(refused) == []  # A10 rule 3
+    assert stub.requests == []  # A10 rule 3
+    assert _attempts(rt, run.run_id) == []  # A10 rule 3
+    (execution,) = _executions(rt, run.run_id)
+    assert (execution.run_id, tuple(execution.enclosing), execution.node_id,
+            execution.map_index, _v(execution.status)) == (
+        run.run_id, (), "send", 1, "refused_by_owner"
+    )  # A10 rule 3
+    assert [_v(a.status) for a in _approvals(rt, run.run_id)] == [
+        "requested", "refused", "requested"
+    ]  # A10 rules 3–4
+    assert rt.restart().started  # A14 rule 5
+    for a in approvals:
+        for decision in ("approve", "refuse"):
+            _unchanged_decision(rt, a, decision, stub)
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.resume_run(run.run_id)
+    assert _v(exc.value.code) == "refused"  # A14 rule 2
+    assert rt.read_run(run.run_id) == refused  # A10 rules 3–4
+    assert _executions(rt, run.run_id) == [execution]  # A10 rule 3
+    assert stub.requests == []  # A10 rule 3
+    control = rt.start_run("batch", [{"payload_kind": "json", "port": "titles", "json_text": '["same"]'}])
+    (live,) = _approvals(rt, control.run_id)
+    assert _v(rt.continue_after_approval(live.approval_id, "approve").status) == "succeeded"  # A10 rule 3
+    assert len(stub.requests) == 1  # A10 rule 3
+
+
+@pytest.mark.parametrize("decision", ["approve", "refuse"], ids=["approve-again", "refuse-after-approve"])
+@pytest.mark.parametrize("down", [True, False], ids=["approved-unused", "used-live"])
+def test_live_decision_cannot_be_repeated(semantic_runtime, decision, down):
+    rt = semantic_runtime
+    stub, run = _mapped(rt, 2)
+    first, second = _approvals(rt, run.run_id)
+    stub.set_down(down)
+    live = rt.continue_after_approval(first.approval_id, "approve")
+    assert _v(live.status) == "awaiting_approval"  # A13 rule 8
+    assert _v(_approvals(rt, run.run_id)[0].status) == ("approved" if down else "used")  # A10 rule 3
+    _unchanged_decision(rt, first, decision, stub)
+    stub.set_down(False)
+    after = rt.continue_after_approval(second.approval_id, decision)
+    assert _v(after.status) == ("refused" if decision == "refuse" else "pending" if down else "succeeded")  # A10 rule 3, A13 rule 8
+    assert len(stub.requests) == int(not down) + int(decision == "approve")  # A10 rule 3
+
+
+def test_unused_approval_is_local_to_run_and_survives_time(semantic_runtime):
+    rt = semantic_runtime
+    stub, _, _ = _single(rt)
+    stub.set_down(True)
+    first = rt.start_run("items", _title("same"))
+    (a,) = _approvals(rt, first.run_id)
+    pending = rt.continue_after_approval(a.approval_id, "approve")
+    assert _v(pending.status) == "pending"  # A13 rule 8
+    (unused,) = _approvals(rt, first.run_id)
+    assert _v(unused.status) == "approved"  # A10 rule 3
+    rt.clock.advance(days=30)
+    assert _approvals(rt, first.run_id) == [unused]  # A10 rule 4
+    assert rt.read_run(first.run_id) == pending  # A14 rule 1
+    stub.set_down(False)
+    other = rt.start_run("items", _title("same"))
+    (b,) = _approvals(rt, other.run_id)
+    assert b.request_digest == a.request_digest  # A10 rule 7
+    assert b.approval_id != a.approval_id  # A10 rule 1
+    assert _waits(other) == [("send", None, "owner_approval", b.approval_id)]  # A10 rule 2
+    assert stub.requests == []  # A10 rule 1
+    assert _v(rt.resume_run(first.run_id).status) == "succeeded"  # A10 rule 3
+    assert len(stub.requests) == 1  # A10 rule 3
+    assert [_authority(x) for x in _attempts(rt, first.run_id)] == [
+        ("approval", a.approval_id), ("approval", a.approval_id)
+    ]  # A10 rule 3, A11 rule 1
+    assert _v(_approvals(rt, first.run_id)[0].status) == "used"  # A10 rule 3
+    assert _approvals(rt, other.run_id) == [b]  # A10 rule 1
+
+
+def _siblings(rt, stub, binding, flow_id="siblings"):
+    version = _compose(
+        rt, flow_id, [_port("title", "input", TEXT, "open")],
+        [_op_node(n, binding) for n in ("a", "b")],
+        [_edge("", "title", n, "title") for n in ("a", "b")],
+    )
+    rt.activate_flow_version(version)
+    return version
+
+
+def test_identical_siblings_keep_their_own_authority(semantic_runtime):
+    rt = semantic_runtime
+    stub, _, _ = _single(rt)
+    binding = _binding(rt, "publish", "title")
+    _siblings(rt, stub, binding)
+    run = rt.start_run("siblings", _title("same"))
+    first, second = _approvals(rt, run.run_id)
+    assert (first.node_id, second.node_id) == ("a", "b")  # A13 rule 2
+    assert first.request_digest == second.request_digest  # A10 rule 7
+    stub.set_down(True)
+    rt.continue_after_approval(first.approval_id, "approve")
+    stub.set_down(False)
+    live = rt.continue_after_approval(second.approval_id, "approve")
+    assert _v(live.status) == "pending"  # A13 rule 8
+    assert _authority(_attempts(rt, run.run_id)[1]) == ("approval", second.approval_id)  # A10 rule 1
+    assert _v(_approvals(rt, run.run_id)[0].status) == "approved"  # A10 rule 3
+    rt.resume_run(run.run_id)
+    assert [(x.node_id, _authority(x)) for x in _attempts(rt, run.run_id)] == [
+        ("a", ("approval", first.approval_id)),
+        ("b", ("approval", second.approval_id)),
+        ("a", ("approval", first.approval_id)),
+    ]  # A10 rules 1 and 6
+    assert len(stub.requests) == 2  # A10 rule 3
+    grant = rt.grant_standing_approval("siblings", "a")
+    next_run = rt.start_run("siblings", _title("same"))
+    (waiting,) = _approvals(rt, next_run.run_id)
+    assert waiting.node_id == "b"  # A10 rule 1
+    assert _waits(next_run) == [("b", None, "owner_approval", waiting.approval_id)]  # A10 rule 2
+    assert _authority(_attempts(rt, next_run.run_id)[0]) == ("grant", grant.grant_id)  # A10 rule 6
+    assert len(stub.requests) == 3  # A10 rule 1
+
+
+@pytest.mark.parametrize("mapped", [False, True], ids=["sibling-paths", "mapped-parent"])
+def test_inner_approval_scope(semantic_runtime, mapped):
+    rt = semantic_runtime
+    stub, _, inner = _single(rt)
+    names = ["left"] if mapped else ["left", "right"]
+    nodes = [
+        {"node_id": name, "kind": "flow", "flow_version_id": inner,
+         "binding_id": None, "contract_version_id": None,
+         "map_over": ["title"] if mapped else []}
+        for name in names
+    ]
+    version = _compose(
+        rt, "parent", [_port("title", "input", TEXT, "open", "many" if mapped else "one")],
+        nodes, [_edge("", "title", name, "title") for name in names],
+    )
+    rt.activate_flow_version(version)
+    inputs = _title("same")
+    if mapped:
+        inputs[0]["json_text"] = '["same","same"]'
+    run = rt.start_run("parent", inputs)
+    approvals = _approvals(rt, run.run_id)
+    expected = [("left", 0), ("left", 1)] if mapped else [("left", None), ("right", None)]
+    assert len(approvals) == 2  # A10 rule 2, A26 rule 10
+    assert len({a.approval_id for a in approvals}) == 2  # A10 rule 2
+    assert len({a.request_digest for a in approvals}) == 1  # A10 rule 7
+    for a, address in zip(approvals, expected):
+        (level,) = a.enclosing
+        assert (level.node_id, level.map_index) == address  # A26 rule 10
+        assert (a.node_id, a.map_index) == ("send", None)  # Decision 60
+    assert stub.requests == []  # A10 rule 1
+    for a in reversed(approvals):
+        rt.continue_after_approval(a.approval_id, "approve")
+    assert [(x.enclosing, _authority(x)) for x in _attempts(rt, run.run_id)] == [
+        (a.enclosing, ("approval", a.approval_id)) for a in reversed(approvals)
+    ]  # A10 rule 1, A26 rule 10
+    assert len(stub.requests) == 2  # A10 rule 3
+    grant = rt.grant_standing_approval("parent", "send", enclosing_nodes=("left",))
+    other = rt.start_run("parent", inputs)
+    assert len(_approvals(rt, other.run_id)) == (0 if mapped else 1)  # A26 rule 10
+    assert [(x.enclosing[0].node_id, x.enclosing[0].map_index, _authority(x))
+            for x in _attempts(rt, other.run_id)] == [
+        (name, index, ("grant", grant.grant_id)) for name, index in expected if name == "left"
+    ]  # A10 rule 6, A26 rule 10
+
+
+@pytest.mark.parametrize("change", ["url", "header-name", "header-value", "credential-name"],
+                         ids=["url", "header-name", "header-value", "credential-name"])
+@pytest.mark.parametrize("when", ["pending", "unused"], ids=["pending", "unused"])
+@pytest.mark.parametrize("granted", [False, True], ids=["ask-again", "grant"])
+def test_changed_request_rechecks_authority(semantic_runtime, change, when, granted):
+    rt = semantic_runtime
+    headers = [{"name": "X-Tenant", "value": "alpha"}]
+    stub, caps, _ = _single(rt, headers=headers)
+    run = rt.start_run("items", _title("same"))
+    (old,) = _approvals(rt, run.run_id)
+    if when == "unused":
+        stub.set_down(True)
+        rt.continue_after_approval(old.approval_id, "approve")
+        stub.set_down(False)
+        assert _v(_approvals(rt, run.run_id)[0].status) == "approved"  # A10 rule 3
+    destination = stub
+    credential = CREDENTIAL_HEADER
+    if change == "url":
+        destination = rt.stub_service()
+        destination.on("POST", "/items", status=200, json={})
+    elif change == "header-name":
+        headers = [{"name": "X-Account", "value": "alpha"}]
+    elif change == "header-value":
+        headers = [{"name": "X-Tenant", "value": "beta"}]
+    else:
+        credential = "X-New-Key"
+        rt.installation.set_credential(SERVICE, credential, CREDENTIAL)
+    _replace_record(rt, _record(destination, caps, headers))
+    if when == "pending":
+        assert _approvals(rt, run.run_id) == [old]  # A10 rule 2
+        assert _waits(rt.read_run(run.run_id)) == _waits(run)  # A10 rule 4
+    if granted:
+        grant = rt.grant_standing_approval("items", "send")
+    assert stub.requests == [] and destination.requests == []  # A10 rules 1–2
+    if when == "pending":
+        after = rt.continue_after_approval(old.approval_id, "approve")
+    else:
+        after = rt.resume_run(run.run_id)
+    history = _approvals(rt, run.run_id)
+    assert history[0].approval_id == old.approval_id  # A10 rule 1
+    assert _v(history[0].status) == "approved"  # A10 rule 1
+    if not granted:
+        assert len(history) == 2  # A10 rule 2
+        fresh = history[1]
+        assert _v(fresh.status) == "requested"  # A10 rule 2
+        assert fresh.request_digest != old.request_digest  # A10 rule 7
+        assert fresh.preview.request.url == destination.base_url + "/items"  # A10 rule 7
+        assert _described_headers(fresh)[headers[0]["name"].lower()] == headers[0]["value"]  # A10 rule 7
+        assert _described_headers(fresh)[credential.lower()] is None  # A10 rule 7
+        assert _waits(after) == [("send", None, "owner_approval", fresh.approval_id)]  # A10 rule 2
+        assert stub.requests == [] and destination.requests == []  # A10 rule 1
+        after = rt.continue_after_approval(fresh.approval_id, "approve")
+        expected = ("approval", fresh.approval_id)
+    else:
+        assert len(history) == 1  # A10 rule 1
+        expected = ("grant", grant.grant_id)
+    assert _v(after.status) == "succeeded"  # A10 rule 3, A13 rule 7
+    assert _authority(_attempts(rt, run.run_id)[-1]) == expected  # A10 rules 1 and 6
+    assert _v(_approvals(rt, run.run_id)[0].status) == "approved"  # A10 rule 4
+    assert len(destination.requests) == 1  # A10 rules 1 and 3
+    assert _wire_header(destination.requests[0], credential.lower()) == [CREDENTIAL]  # A10 rule 7
+    assert _wire_header(destination.requests[0], headers[0]["name"].lower()) == [headers[0]["value"]]  # A10 rule 7
+    if destination is not stub:
+        assert stub.requests == []  # A10 rule 7
+    for decision in ("approve", "refuse"):
+        _unchanged_decision(rt, old, decision, destination)
+
+
+def test_pending_request_survives_unrelated_progress(semantic_runtime):
+    rt = semantic_runtime
+    stub, caps, _ = _single(rt, headers=[{"name": "X-Tenant", "value": "alpha"}])
+    binding = _binding(rt, "publish", "title")
+    _siblings(rt, stub, binding)
+    run = rt.start_run("siblings", _title("same"))
+    a, b = _approvals(rt, run.run_id)
+    stub.set_down(True)
+    rt.continue_after_approval(b.approval_id, "approve")
+    stub.set_down(False)
+    _replace_record(rt, _record(stub, caps, [{"name": "X-Tenant", "value": "beta"}]))
+    assert _approvals(rt, run.run_id)[0] == a  # A10 rule 2
+    resumed = rt.resume_run(run.run_id)
+    first, previous, replacement = _approvals(rt, run.run_id)
+    assert first == a  # A10 rules 2 and 4
+    assert (previous.approval_id, _v(previous.status)) == (b.approval_id, "approved")  # A10 rule 1
+    assert (replacement.node_id, _v(replacement.status)) == ("b", "requested")  # A10 rule 2
+    assert _waits(resumed) == [
+        ("a", None, "owner_approval", a.approval_id),
+        ("b", None, "owner_approval", replacement.approval_id),
+    ]  # A10 rule 2, A14 rule 2
+    assert stub.requests == []  # A10 rule 1
+    rt.continue_after_approval(replacement.approval_id, "approve")
+    assert _approvals(rt, run.run_id)[0] == a  # A10 rule 2
+    assert len(_approvals(rt, run.run_id)) == 3  # A10 rule 2
+    assert len(stub.requests) == 1  # A10 rule 3
+
+
+@pytest.mark.parametrize("effect", ["draft-write", "state-transition", "external-effect", "destructive"],
+                         ids=["draft", "transition", "external", "destructive"])
+def test_two_resolutions_require_successively_fresh_approvals(semantic_runtime, effect):
+    rt = semantic_runtime
+    stub, _, version = _single(rt, effect, action="drop_after_request")
+    activation = rt.active_flow_version("items").activation
+    run = rt.start_run("items", _title("same"))
+    if effect == "draft-write":
+        assert _approvals(rt, run.run_id) == []  # A10 rule 1
+        initial = ("flow_activation", activation.store_position)
+    else:
+        (first,) = _approvals(rt, run.run_id)
+        assert first.attempt_number == 1  # A11 rule 1
+        assert stub.requests == []  # A10 rule 1
+        run = rt.continue_after_approval(first.approval_id, "approve")
+        initial = ("approval", first.approval_id)
+    if effect != "destructive":
+        grant = rt.grant_standing_approval("items", "send")
+        assert grant.flow_version_id == version  # A10 rule 5
+    assert _authority(_attempts(rt, run.run_id)[0]) == initial  # A10 rule 6
+    for number in (1, 2):
+        assert len(stub.requests) == number  # A10 rule 1
+        assert _waits(run) == [("send", None, "outcome_unknown", None)]  # A11 rule 2
+        previous = _approvals(rt, run.run_id)
+        assert all(_v(a.status) == "used" for a in previous)  # A10 rule 3
+        run = rt.continue_after_resolution(
+            {"run_id": run.run_id, "node_id": "send", "map_index": None, "attempt_number": number},
+            "not_applied",
+        )
+        approvals = _approvals(rt, run.run_id)
+        assert len(approvals) == len(previous) + 1  # A10 rules 1–2
+        fresh = approvals[-1]
+        assert fresh.attempt_number == number + 1  # A10 rule 1, A11 rule 1
+        assert _v(fresh.status) == "requested"  # A10 rule 2
+        assert fresh.approval_id not in {a.approval_id for a in previous}  # A10 rule 1
+        assert _waits(run) == [("send", None, "owner_approval", fresh.approval_id)]  # A10 rule 1
+        assert len(stub.requests) == number  # A10 rule 1
+        assert len(_executions(rt, run.run_id)) == number  # A11 rule 1
+        run = rt.continue_after_approval(fresh.approval_id, "approve")
+        attempts = _attempts(rt, run.run_id)
+        assert [(a.attempt_number, _v(a.status)) for a in attempts] == [
+            (i, "not_applied") for i in range(1, number + 1)
+        ] + [(number + 1, "unknown")]  # A11 rules 1–3
+        assert _authority(attempts[-1]) == ("approval", fresh.approval_id)  # A10 rule 6
+        assert _v(_approvals(rt, run.run_id)[-1].status) == "used"  # A10 rule 3
+    assert len(stub.requests) == 3  # A10 rule 3
+
+
+def test_old_unused_approval_excluded_after_resolution(semantic_runtime):
+    rt = semantic_runtime
+    stub, caps, _ = _single(rt, headers=[{"name": "X-Tenant", "value": "A"}],
+                            action="drop_after_request")
+    run = rt.start_run("items", _title("same"))
+    (old,) = _approvals(rt, run.run_id)
+    stub.set_down(True)
+    rt.continue_after_approval(old.approval_id, "approve")
+    stub.set_down(False)
+    _replace_record(rt, _record(stub, caps, [{"name": "X-Tenant", "value": "B"}]))
+    rt.resume_run(run.run_id)
+    old, second = _approvals(rt, run.run_id)
+    assert _v(old.status) == "approved"  # A10 rule 1
+    assert second.attempt_number == 2  # A11 rule 1
+    rt.continue_after_approval(second.approval_id, "approve")
+    _replace_record(rt, _record(stub, caps, [{"name": "X-Tenant", "value": "A"}]))
+    waiting = rt.continue_after_resolution(
+        {"run_id": run.run_id, "node_id": "send", "map_index": None, "attempt_number": 2},
+        "not_applied",
+    )
+    first, used, fresh = _approvals(rt, run.run_id)
+    assert first == old  # A10 rule 1
+    assert _v(used.status) == "used"  # A10 rule 3
+    assert fresh.request_digest == old.request_digest  # A10 rule 7
+    assert fresh.attempt_number == 3  # A10 rule 1
+    assert _waits(waiting) == [("send", None, "owner_approval", fresh.approval_id)]  # A10 rule 1
+    assert len(stub.requests) == 1  # A10 rule 1
+    rt.continue_after_approval(fresh.approval_id, "approve")
+    assert _authority(_attempts(rt, run.run_id)[-1]) == ("approval", fresh.approval_id)  # A10 rule 6
+    assert len(stub.requests) == 2  # A10 rule 3
+
+
+def test_resolution_does_not_gate_sibling_or_later_run(semantic_runtime):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    stub.on("POST", "/lost", action="drop_after_request")
+    _install_service(rt, stub, [
+        _capability("publish", "POST /items", "state-transition"),
+        _capability("lost", "POST /lost", "state-transition"),
+    ])
+    publish = _binding(rt, "publish", "title")
+    lost = _binding(rt, "lost", "title")
+    version = _compose(rt, "branches", [_port("title", "input", TEXT, "open")],
+                       [_op_node("a", lost), _op_node("b", publish)],
+                       [_edge("", "title", n, "title") for n in ("a", "b")])
+    rt.activate_flow_version(version)
+    run = rt.start_run("branches", _title("same"))
+    a, b = _approvals(rt, run.run_id)
+    rt.continue_after_approval(a.approval_id, "approve")
+    grant = rt.grant_standing_approval("branches", "b")
+    rt.continue_after_resolution(
+        {"run_id": run.run_id, "node_id": "a", "map_index": None, "attempt_number": 1},
+        "not_applied",
+    )
+    assert _approvals(rt, run.run_id)[1] == b  # A10 rules 1–2
+    rt.continue_after_approval(b.approval_id, "approve")
+    assert _authority(_attempts(rt, run.run_id)[-1]) == ("approval", b.approval_id)  # A10 rule 1
+    other = rt.start_run("branches", _title("same"))
+    assert _authority(_attempts(rt, other.run_id)[0]) == ("grant", grant.grant_id)  # A10 rules 1 and 6
+    assert [r.target for r in stub.requests] == ["/lost", "/items", "/items"]  # A10 rule 1
+
+
+def test_4xx_is_final_only_for_its_mapped_element(semantic_runtime):
+    rt = semantic_runtime
+    stub, run = _mapped(rt, 2, status=409)
+    first, sibling = _approvals(rt, run.run_id)
+    live = rt.continue_after_approval(first.approval_id, "approve")
+    assert _waits(live) == [("send", 1, "owner_approval", sibling.approval_id)]  # A10 rule 1
+    assert _approvals(rt, run.run_id)[1] == sibling  # A10 rule 1
+    assert _v(_approvals(rt, run.run_id)[0].status) == "used"  # A10 rule 3
+    assert [_v(x.status) for x in _executions(rt, run.run_id)] == ["operation_refused"]  # A09 rule 5
+    assert [_v(x.status) for x in _attempts(rt, run.run_id)] == ["not_applied"]  # A10 rule 1
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.continue_after_resolution(
+            {"run_id": run.run_id, "node_id": "send", "map_index": 0, "attempt_number": 1},
+            "not_applied",
+        )
+    assert _v(exc.value.code) == "refused"  # A11 rule 3
+    assert rt.read_run(run.run_id) == live  # State 5 refusal
+    assert _approvals(rt, run.run_id)[1] == sibling  # A10 rule 1
+    assert len(stub.requests) == 1  # A10 rule 1
+    done = rt.continue_after_approval(sibling.approval_id, "approve")
+    assert _v(done.status) == "failed"  # A13 rules 5–7
+    assert [(x.map_index, x.attempt_number, _authority(x)) for x in _attempts(rt, run.run_id)] == [
+        (0, 1, ("approval", first.approval_id)), (1, 1, ("approval", sibling.approval_id))
+    ]  # A10 rules 1 and 6
+    assert len(stub.requests) == 2  # A10 rule 1
+    grant = rt.grant_standing_approval("batch", "send")
+    later = rt.start_run("batch", [{"payload_kind": "json", "port": "titles", "json_text": '["same"]'}])
+    assert _approvals(rt, later.run_id) == []  # A10 rule 1
+    assert _authority(_attempts(rt, later.run_id)[0]) == ("grant", grant.grant_id)  # A10 rule 6
+    assert len(stub.requests) == 3  # A10 rule 1
+
+
+def test_invalid_success_consumes_approval(semantic_runtime):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(rt, stub, [_capability("publish", "POST /items", "external-effect")])
+    binding = rt.propose_binding(SERVICE, "publish", [_port("title", "input", TEXT, "open")],
+                                 [_port("id", "output", TEXT, "open")])
+    _send_flow(rt, "items", rt.accept_binding(binding.binding_id).binding_id)
+    run = rt.start_run("items", _title("same"))
+    (a,) = _approvals(rt, run.run_id)
+    done = rt.continue_after_approval(a.approval_id, "approve")
+    assert _v(done.status) == "failed"  # A09 rule 5, A13 rule 7
+    assert _v(_executions(rt, run.run_id)[0].status) == "contract_violation"  # A09 rule 3
+    assert _v(_attempts(rt, run.run_id)[0].status) == "applied"  # A09 rule 5
+    assert _v(_approvals(rt, run.run_id)[0].status) == "used"  # A10 rule 3
+    assert len(stub.requests) == 1  # A10 rule 3
+
+
+@pytest.mark.parametrize("fault,detail", [
+    pytest.param("selection", "instance_not_selected", id="selection"),
+    pytest.param("missing", "instance_address_missing", id="missing-instance"),
+    pytest.param("absent", "instance_address_missing", id="absent-address"),
+    pytest.param("relative", "instance_address_missing", id="relative"),
+    pytest.param("scheme", "instance_address_missing", id="scheme"),
+    pytest.param("host", "instance_address_missing", id="missing-host"),
+    pytest.param("http", "plain_http_not_allowed", id="production-http"),
+    pytest.param("duplicate", "required_header_repeated", id="duplicate"),
+    pytest.param("accept-encoding", "required_header_repeated", id="encoding"),
+    pytest.param("content-type", "required_header_repeated", id="type"),
+    pytest.param("content-length", "required_header_repeated", id="length"),
+    pytest.param("name", "required_header_invalid", id="bad-name"),
+    pytest.param("empty", "required_header_invalid", id="empty"),
+    pytest.param("leading", "required_header_invalid", id="leading"),
+    pytest.param("trailing", "required_header_invalid", id="trailing"),
+    pytest.param("control", "required_header_invalid", id="control"),
+    pytest.param("stale", "binding_stale", id="changed-capability"),
+    pytest.param("secret", "credential_unresolved", id="missing-secret"),
+])
+def test_pre_send_failure_preserves_approved_authority(semantic_runtime, fault, detail):
+    rt = semantic_runtime
+    stub, caps, _ = _single(rt)
+    control = rt.start_run("items", _title("same"))
+    (valid,) = _approvals(rt, control.run_id)
+    assert _v(rt.continue_after_approval(valid.approval_id, "approve").status) == "succeeded"  # A10 rule 3
+    assert len(stub.requests) == 1  # A10 rule 3
+    run = rt.start_run("items", _title("same"))
+    (a,) = _approvals(rt, run.run_id)
+    record = _record(stub, caps)
+    instance = record["instances"][0]
+    if fault == "selection":
+        rt.installation.select_instance(SERVICE, None)
+    elif fault == "missing":
+        instance["instance_name"] = "other"
+    elif fault in ("absent", "relative", "scheme", "host"):
+        instance["api_base_url"] = {
+            "absent": None, "relative": "/items", "scheme": "ftp://example.invalid",
+            "host": "https:///items",
+        }[fault]
+    elif fault == "http":
+        instance["api_base_url"] = "http://192.0.2.1:8000"
+        instance["instance_class"] = "production"
+    elif fault == "duplicate":
+        instance["required_headers"] = [{"name": "X-A", "value": "a"}, {"name": "x-A", "value": "b"}]
+    elif fault in ("accept-encoding", "content-type", "content-length"):
+        instance["required_headers"] = [{"name": fault.upper(), "value": "x"}]
+    elif fault == "name":
+        instance["required_headers"] = [{"name": "Bad Name", "value": "x"}]
+    elif fault == "stale":
+        caps[0]["note"] = "changed"
+    elif fault == "secret":
+        rt.installation.set_credential(SERVICE, CREDENTIAL_HEADER, None)
+    else:
+        value = {"empty": "", "leading": " x", "trailing": "x ", "control": "x\x01y"}[fault]
+        instance["required_headers"] = [{"name": "X-A", "value": value}]
+    _replace_record(rt, record)
+    done = rt.continue_after_approval(a.approval_id, "approve")
+    assert _v(done.status) == "failed"  # A10 rule 3, A13 rule 7
+    assert len(stub.requests) == 1  # A10 rule 3
+    assert _attempts(rt, run.run_id) == []  # A09 rule 6
+    (execution,) = _executions(rt, run.run_id)
+    assert (execution.node_id, _v(execution.status), _v(execution.detail_code)) == (
+        "send", "operation_failed", detail
+    )  # A10 rules 1 and 3, State 5 pre-send details
+    (unused,) = _approvals(rt, run.run_id)
+    assert (unused.approval_id, _v(unused.status), _v(unused.decided_by.kind)) == (
+        a.approval_id, "approved", "owner"
+    )  # A10 rule 3
+    _unchanged_decision(rt, unused, "approve", stub)
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.resume_run(run.run_id)
+    assert _v(exc.value.code) == "refused"  # A14 rule 2
+    assert rt.read_run(run.run_id) == done  # State 5 refusal
+    assert _approvals(rt, run.run_id) == [unused]  # A10 rule 4
+    assert len(stub.requests) == 1  # A10 rule 4
+
+
+@pytest.mark.parametrize("ending", ["cancel", "refuse"], ids=["cancel", "refuse"])
+def test_unused_approval_void_when_run_ends(semantic_runtime, ending):
+    rt = semantic_runtime
+    stub, run = _mapped(rt, 2)
+    first, second = _approvals(rt, run.run_id)
+    stub.set_down(True)
+    rt.continue_after_approval(first.approval_id, "approve")
+    unused = _approvals(rt, run.run_id)[0]
+    assert _v(unused.status) == "approved"  # A10 rule 3
+    if ending == "cancel":
+        ended = rt.cancel_run(run.run_id)
+        assert _v(ended.status) == "cancelled"  # RunStatus, A14 rule 3
+    else:
+        ended = rt.continue_after_approval(second.approval_id, "refuse")
+        assert _v(ended.status) == "refused"  # A10 rule 3
+    assert _waits(ended) == []  # A14 rule 1
+    stub.set_down(False)
+    assert rt.restart().started  # A14 rule 5
+    for decision in ("approve", "refuse"):
+        _unchanged_decision(rt, unused, decision, stub)
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.resume_run(run.run_id)
+    assert _v(exc.value.code) == "refused"  # A14 rule 2
+    assert rt.read_run(run.run_id) == ended  # A10 rule 4
+    assert _approvals(rt, run.run_id)[0] == unused  # A10 rule 4
+    assert [_v(x.status) for x in _attempts(rt, run.run_id)] == ["not_sent"]  # A10 rules 3–4
+    assert stub.requests == []  # A10 rule 4
+    other = rt.start_run("batch", [{"payload_kind": "json", "port": "titles", "json_text": '["same"]'}])
+    (fresh,) = _approvals(rt, other.run_id)
+    assert fresh.approval_id != first.approval_id  # A10 rule 4
+    assert stub.requests == []  # A10 rule 1
+    rt.continue_after_approval(fresh.approval_id, "approve")
+    assert len(stub.requests) == 1  # A10 rule 3
+
+
+@pytest.mark.parametrize("effect", ["read", "draft-write", "state-transition", "external-effect"],
+                         ids=["read", "draft", "transition", "external"])
+def test_grant_is_idempotent_and_class_specific(semantic_runtime, effect):
+    rt = semantic_runtime
+    stub, _, version = _single(rt, effect)
+    activation = rt.active_flow_version("items").activation
+    first = rt.grant_standing_approval("items", "send")
+    assert _v(first.status) == "active"  # A10 rule 5
+    again = rt.grant_standing_approval("items", "send")
+    assert again == first  # A10 rule 5
+    assert _grants(rt, version) == [first]  # A10 rule 5
+    run = rt.start_run("items", _title("same"))
+    assert _v(run.status) == "succeeded"  # A10 rules 1 and 5
+    assert _approvals(rt, run.run_id) == []  # A10 rule 1
+    assert len(stub.requests) == 1  # A10 rule 1
+    attempts = _attempts(rt, run.run_id)
+    if effect == "read":
+        assert attempts == []  # A10 rule 6
+    elif effect == "draft-write":
+        assert [_authority(x) for x in attempts] == [("flow_activation", activation.store_position)]  # A10 rule 6
+    else:
+        assert [_authority(x) for x in attempts] == [("grant", first.grant_id)]  # A10 rule 6
+    revoked = rt.revoke_standing_approval(first.grant_id)
+    assert _v(revoked.status) == "revoked"  # A10 rule 5
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.revoke_standing_approval(first.grant_id)
+    assert _v(exc.value.code) == "refused"  # State 5 revoke_standing_approval
+    assert _grants(rt, version) == [revoked]  # State 5 refusal
+    replacement = rt.grant_standing_approval("items", "send")
+    assert _v(replacement.status) == "active"  # A10 rule 5
+    assert replacement.grant_id != first.grant_id  # A01 rule 2
+    assert _grants(rt, version) == [revoked, replacement]  # A10 rule 5
+
+
+def test_grant_and_revocation_preserve_existing_wait(semantic_runtime):
+    rt = semantic_runtime
+    stub, _, _ = _single(rt)
+    run = rt.start_run("items", _title("same"))
+    (a,) = _approvals(rt, run.run_id)
+    grant = rt.grant_standing_approval("items", "send")
+    assert rt.read_run(run.run_id) == run  # A10 rule 5, M25
+    assert _approvals(rt, run.run_id) == [a]  # A10 rule 2
+    rt.revoke_standing_approval(grant.grant_id)
+    assert rt.read_run(run.run_id) == run  # A10 rule 5
+    assert _approvals(rt, run.run_id) == [a]  # A10 rule 5
+    assert stub.requests == []  # A10 rule 5
+    done = rt.continue_after_approval(a.approval_id, "approve")
+    assert _v(done.status) == "succeeded"  # A10 rule 3
+    assert _authority(_attempts(rt, run.run_id)[0]) == ("approval", a.approval_id)  # A10 rule 6
+
+
+def test_revocation_before_resume_requires_approval(semantic_runtime):
+    rt = semantic_runtime
+    stub, _, _ = _single(rt)
+    grant = rt.grant_standing_approval("items", "send")
+    stub.set_down(True)
+    run = rt.start_run("items", _title("same"))
+    assert _authority(_attempts(rt, run.run_id)[0]) == ("grant", grant.grant_id)  # A10 rule 6
+    rt.revoke_standing_approval(grant.grant_id)
+    stub.set_down(False)
+    waiting = rt.resume_run(run.run_id)
+    (a,) = _approvals(rt, run.run_id)
+    assert _waits(waiting) == [("send", None, "owner_approval", a.approval_id)]  # A10 rule 5
+    assert stub.requests == []  # A10 rule 5
+    rt.continue_after_approval(a.approval_id, "approve")
+    assert len(stub.requests) == 1  # A10 rule 3
+    assert _authority(_attempts(rt, run.run_id)[1]) == ("approval", a.approval_id)  # A10 rule 6
+
+
+def test_formerly_granted_node_is_ineligible_after_replacement(semantic_runtime):
+    rt = semantic_runtime
+    stub, _, version = _single(rt)
+    grant = rt.grant_standing_approval("items", "send")
+    binding = _binding(rt, "publish", "title")
+    current = _send_flow(rt, "items", binding, node_id="other")
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.grant_standing_approval("items", "send")
+    assert _v(exc.value.code) == "refused"  # A10 rule 5
+    assert _grants(rt, version) == [grant]  # A10 rule 5
+    assert _grants(rt, current) == []  # State 5 refusal
+    assert _v(rt.revoke_standing_approval(grant.grant_id).status) == "revoked"  # State 5 revoke
+    assert _v(_grants(rt, version)[0].status) == "revoked"  # A10 rule 5
+    active = rt.grant_standing_approval("items", "other")
+    assert active.flow_version_id == current  # A10 rule 5
+    assert stub.requests == []  # A10 rule 5
+
+
+def test_grant_requires_held_operation_node(semantic_runtime):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(rt, stub, [_capability("publish", "POST /items", "state-transition")])
+    binding = _binding(rt, "publish", "title")
+    title = _port("title", "input", TEXT, "open")
+    contract = rt.issue_contract_version("copy", "Copy title", [title], [_port("out", "output", TEXT)])
+    node = {"node_id": "copy", "kind": "function", "contract_version_id": contract,
+            "binding_id": None, "flow_version_id": None, "map_over": []}
+    version = _compose(rt, "targets", [title], [node, _op_node("send", binding)],
+                       [_edge("", "title", "copy", "title"), _edge("copy", "out", "send", "title")])
+    rt.activate_flow_version(version)
+    for name in ("copy", "missing"):
+        with pytest.raises(rt.KernelRefusal) as exc:
+            rt.grant_standing_approval("targets", name)
+        assert _v(exc.value.code) == "refused"  # State 5 grant_standing_approval
+        assert _grants(rt, version) == []  # State 5 refusal
+    grant = rt.grant_standing_approval("targets", "send")
+    assert _grants(rt, version) == [grant]  # A10 rule 5
+
+
+@pytest.mark.parametrize("mode", ["revoke", "old-grant", "new-grant", "draft"],
+                         ids=["revoke", "old-grant", "new-grant", "draft"])
+def test_delayed_send_uses_pinned_version_and_activation(semantic_runtime, mode):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/first", status=200, json={"title": "same"})
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(rt, stub, [
+        _capability("first", "POST /first", "state-transition"),
+        _capability("publish", "POST /items", "draft-write" if mode == "draft" else "external-effect"),
+    ])
+    title = _port("title", "input", TEXT, "open")
+    first = rt.propose_binding(SERVICE, "first", [title], [_port("title", "output", TEXT, "open")])
+    first_id = rt.accept_binding(first.binding_id).binding_id
+    send = _binding(rt, "publish", "title")
+    pin = _compose(rt, "delayed", [title], [_op_node("first", first_id), _op_node("send", send)],
+                   [_edge("", "title", "first", "title"), _edge("first", "title", "send", "title")])
+    activation = rt.activate_flow_version(pin)
+    if mode in ("old-grant", "revoke", "draft"):
+        old = rt.grant_standing_approval("delayed", "send")
+    run = rt.start_run("delayed", _title("same"))
+    (a,) = _approvals(rt, run.run_id)
+    assert a.node_id == "first"  # A10 rule 2
+    if mode == "revoke":
+        rt.revoke_standing_approval(old.grant_id)
+    else:
+        current = _send_flow(rt, "delayed", send)
+        assert current != pin  # A01 rule 1
+        if mode == "new-grant":
+            rt.grant_standing_approval("delayed", "send")
+        if mode == "draft":
+            reactivated = rt.activate_flow_version(pin)
+            assert reactivated.store_position != activation.store_position  # A01 rule 3
+    after = rt.continue_after_approval(a.approval_id, "approve")
+    assert after.flow_version_id == pin  # A12 rule 2
+    if mode in ("revoke", "new-grant"):
+        assert [r.target for r in stub.requests] == ["/first"]  # A10 rules 1 and 5
+        fresh = _approvals(rt, run.run_id)[1]
+        assert _waits(after) == [("send", None, "owner_approval", fresh.approval_id)]  # A10 rule 2
+        after = rt.continue_after_approval(fresh.approval_id, "approve")
+        expected = ("approval", fresh.approval_id)
+    elif mode == "draft":
+        expected = ("flow_activation", activation.store_position)
+    else:
+        expected = ("grant", old.grant_id)
+    assert _v(after.status) == "succeeded"  # A13 rule 7
+    assert [r.target for r in stub.requests] == ["/first", "/items"]  # A10 rules 1 and 3
+    assert _authority(_attempts(rt, run.run_id)[1]) == expected  # A10 rule 6, State 5 question 3
+
+
+def test_grant_and_approval_cover_same_ordered_inputs(semantic_runtime):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(rt, stub, [_capability("publish", "POST /items", "external-effect")])
+    ports = [_port(name, "input", TEXT, "open") for name in ("a", "z")]
+    p = rt.propose_binding(SERVICE, "publish", ports, [])
+    binding = rt.accept_binding(p.binding_id).binding_id
+    version = _compose(rt, "pair", ports, [_op_node("send", binding)],
+                       [_edge("", name, "send", name) for name in ("a", "z")])
+    rt.activate_flow_version(version)
+    values = [{"payload_kind": "json", "port": name, "json_text": text}
+              for name, text in (("z", '"last"'), ("a", '"first"'))]
+    run = rt.start_run("pair", values)
+    (a,) = _approvals(rt, run.run_id)
+    assert [(p.port, [i.json_text for i in p.items]) for p in a.preview.inputs] == [
+        ("a", ['"first"']), ("z", ['"last"'])
+    ]  # A10 rule 2, decision 84
+    rt.continue_after_approval(a.approval_id, "approve")
+    grant = rt.grant_standing_approval("pair", "send")
+    other = rt.start_run("pair", values)
+    (approved,) = _attempts(rt, run.run_id)
+    (granted,) = _attempts(rt, other.run_id)
+    assert _authority(approved) == ("approval", a.approval_id)  # A10 rule 6
+    assert _authority(granted) == ("grant", grant.grant_id)  # A10 rule 6
+    assert granted.inputs == approved.inputs == a.preview.inputs  # A10 rule 6, State 5 shown attempts
+    assert [r.body for r in stub.requests] == [b'{"a":"first","z":"last"}'] * 2  # A09 rule 2
+
+
+@pytest.mark.parametrize("outcome", ["ok", "refused", "resume"], ids=["ok", "refused", "resume"])
+def test_read_has_no_effect_attempt(semantic_runtime, outcome):
+    rt = semantic_runtime
+    stub, _, _ = _single(rt, "read", status=409 if outcome == "refused" else 200)
+    stub.set_down(outcome == "resume")
+    run = rt.start_run("items", _title("same"))
+    assert _attempts(rt, run.run_id) == []  # A10 rule 6
+    assert _approvals(rt, run.run_id) == []  # A11 rule 1
+    if outcome == "resume":
+        assert _v(run.status) == "pending"  # A13 rule 8
+        stub.set_down(False)
+        run = rt.resume_run(run.run_id)
+    assert _v(run.status) == ("failed" if outcome == "refused" else "succeeded")  # A09 rule 5
+    assert len(stub.requests) == 1  # A09 rule 1
+    assert _attempts(rt, run.run_id) == []  # A10 rule 6
+
+
+def _check_headers(approval, sent, authority, required, media_type=None):
+    expected = {"host": authority, "accept-encoding": "identity", CREDENTIAL_HEADER.lower(): None}
+    expected.update({h["name"].lower(): h["value"] for h in required})
+    if media_type:
+        expected.update({"content-type": media_type, "content-length": None})
+    described = [(h.name, h.value) for h in approval.preview.request.headers]
+    assert described == sorted(expected.items())  # A10 rule 7, exact ordered multiset
+    wire = [(k.lower(), v) for k, v in sent.headers]
+    assert sorted(k for k, _ in wire) == sorted(expected)  # A10 rule 7, no added headers
+    for key, value in expected.items():
+        if key == CREDENTIAL_HEADER.lower():
+            value = CREDENTIAL
+        elif key == "content-length":
+            value = str(len(sent.body))
+        elif key == "content-type" and media_type == "multipart/form-data":
+            (actual,) = _wire_header(sent, key)
+            assert actual.startswith("multipart/form-data;") and "boundary=" in actual  # A09 rule 2
+            continue
+        assert _wire_header(sent, key) == [value]  # A10 rule 7
+    assert CREDENTIAL not in repr(approval)  # A10 rule 7, A17 rule 2
+
+
+def test_required_host_and_reserved_accept_encoding(semantic_runtime):
+    """A10 Required test 8."""
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    headers = [{"name": "Host", "value": "portal.example"}]
+    caps = [_capability("publish", "POST /items", "state-transition")]
+    _install_service(rt, stub, caps, headers)
+    binding = _binding(rt, "publish", "title")
+    _send_flow(rt, "items", binding)
+    run = rt.start_run("items", _title("same"))
+    (a,) = _approvals(rt, run.run_id)
+    assert a.preview.request.url == stub.base_url + "/items"  # A09 rule 4
+    assert _described_headers(a)["host"] == "portal.example"  # A10 rule 7
+    rt.continue_after_approval(a.approval_id, "approve")
+    (sent,) = stub.requests
+    assert _wire_header(sent, "host") == ["portal.example"]  # A10 rule 7
+    _check_headers(a, sent, stub.authority, headers, "application/json")
+    _replace_record(rt, _record(stub, caps, [{"name": "Accept-Encoding", "value": "gzip"}]))
+    before = rt.page_records("binding").records.bindings
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.propose_binding(SERVICE, "publish", [_port("title", "input", TEXT, "open")], [])
+    assert _v(exc.value.code) == "refused"  # A08 rule 5, A10 required test 8
+    assert rt.page_records("binding").records.bindings == before  # State 5 refusal
+    assert len(stub.requests) == 1  # A10 rule 7
+
+
+@pytest.mark.parametrize("method", ["GET", "DELETE", "POST", "PUT", "PATCH"],
+                         ids=["get", "delete", "post", "put", "patch"])
+def test_full_request_description_and_wire(semantic_runtime, method):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    path = "/items/a%2Fb%20%C3%A9"
+    stub.on(method, path, status=200, json={})
+    headers = [{"name": "X-Zone", "value": "east"}, {"name": "X-Account", "value": "TenantA"}]
+    _install_service(rt, stub, [_capability("publish", method + " /items/{key}", "external-effect")], headers)
+    ports = [_port("z", "input", TEXT, "open", "many"),
+             _port("key", "input", TEXT, "open"), _port("a", "input", TEXT, "open")]
+    p = rt.propose_binding(SERVICE, "publish", ports, [])
+    binding = rt.accept_binding(p.binding_id).binding_id
+    version = _compose(rt, "wire", ports, [_op_node("send", binding)],
+                       [_edge("", p["name"], "send", p["name"]) for p in ports])
+    rt.activate_flow_version(version)
+    inputs = [{"payload_kind": "json", "port": key, "json_text": json.dumps(value)}
+              for key, value in (("z", ["b c", "a+", "b c"]), ("key", "a/b é"), ("a", "x&y"))]
+    run = rt.start_run("wire", inputs)
+    (approval,) = _approvals(rt, run.run_id)
+    description = approval.preview.request
+    bodyless = method in ("GET", "DELETE")
+    target = path + ("?a=x%26y&z=b%20c&z=a%2B&z=b%20c" if bodyless else "")
+    assert _v(description.method) == method  # A10 rule 7
+    assert description.url == stub.base_url + target  # A10 rule 7, A09 rule 2
+    assert stub.requests == []  # A10 rule 2
+    if bodyless:
+        assert description.body is None  # A09 rule 2, RequestDescription
+    else:
+        assert description.body.json_text == '{"a":"x&y","z":["b c","a+","b c"]}'  # A09 rule 2, JCS
+    done = rt.continue_after_approval(approval.approval_id, "approve")
+    assert _v(done.status) == "succeeded"  # A10 rule 3
+    (sent,) = stub.requests
+    assert (sent.method, sent.target) == (method, target)  # A09 rules 1–2
+    assert sent.body == (b"" if bodyless else b'{"a":"x&y","z":["b c","a+","b c"]}')  # A09 rule 2
+    _check_headers(approval, sent, urlsplit(stub.base_url).netloc, headers,
+                   None if bodyless else "application/json")
+
+
+@pytest.mark.parametrize("difference", ["method", "path", "query", "body", "required-host"],
+                         ids=["method", "path", "query", "body", "required-host"])
+def test_digest_distinguishes_covered_facts(semantic_runtime, difference):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    method = "GET" if difference == "query" else "POST"
+    other_method = "PUT" if difference == "method" else method
+    other_path = "/other" if difference == "path" else "/items"
+    caps = [_capability("publish", method + " /items", "external-effect"),
+            _capability("other", other_method + " " + other_path, "external-effect")]
+    _install_service(rt, stub, caps)
+    for name in ("publish", "other"):
+        _send_flow(rt, name, _binding(rt, name, "title"))
+    first = rt.start_run("publish", _title("same"))
+    (a,) = _approvals(rt, first.run_id)
+    equal = rt.start_run("publish", _title("same"))
+    assert _approvals(rt, equal.run_id)[0].request_digest == a.request_digest  # A10 rule 7
+    if difference == "required-host":
+        _replace_record(rt, _record(stub, caps, [{"name": "Host", "value": "Portal.example"}]))
+    other = rt.start_run("other", _title("different" if difference in ("query", "body") else "same"))
+    (b,) = _approvals(rt, other.run_id)
+    assert b.request_digest != a.request_digest  # A10 rule 7
+    assert stub.requests == []  # A10 rule 2
+
+
+def _agent_approval(rt, run_id, agent):
+    answer = rt.mcp_request(
+        "list_records",
+        {
+            "record_type": "approval",
+            "record_filter": _by_run(run_id),
+            "page_size": 1,
+        },
+        token=rt.installation.agent_token(agent),
+    )
+    (approval,) = answer.records.approvals
+    return approval
+
+
+def _check_agent_preview(rt, run, owner_view, agent, expected_digest):
+    shown = _agent_approval(rt, run.run_id, agent)
+    assert shown.approval_id == owner_view.approval_id  # A10 rule 2
+    assert shown.request_digest == owner_view.request_digest  # A07 rule 4, A10 rule 2
+    assert shown.preview.request is None  # A07 rule 4, decision 10
+    (port,) = shown.preview.inputs
+    (item,) = port.items
+    assert port.port == owner_view.preview.inputs[0].port  # A10 rule 2
+    assert _v(item.disclosure_class) == "personal_data"  # A10 rule 2
+    if _v(item.shown_kind) == "file_digest":
+        assert item.content_digest == expected_digest  # A10 rule 2, ShownFileDigest
+    else:
+        assert _v(item.shown_kind) == "value_digest"  # A10 rule 2, ShownValueDigest
+        assert item.value_digest == expected_digest  # A10 rule 2
+    for field in ("value_id", "json_text", "size_bytes", "media_type", "spooled_file"):
+        assert not hasattr(item, field)  # A07 rule 4, digest-only shown variants
+
+
+@pytest.mark.parametrize("agent", ["author", "helper"], ids=["author", "helper"])
+def test_personal_value_preview_hides_request_from_agent(semantic_runtime, agent):
+    rt = semantic_runtime
+    stub = rt.stub_service()
+    stub.on("POST", "/items", status=200, json={})
+    _install_service(rt, stub, [_capability("publish", "POST /items", "state-transition")])
+    port = _port("title", "input", TEXT, "personal_data")
+    proposal = rt.propose_binding(SERVICE, "publish", inputs=[port], outputs=[])
+    binding = rt.accept_binding(proposal.binding_id)
+    version = _compose(
+        rt, "private_title", [port], [_op_node("send", binding.binding_id)],
+        [_edge("", "title", "send", "title")],
+    )
+    rt.activate_flow_version(version)
+    run = rt.start_run("private_title", _title("private recipient"))
+    (approval,) = _approvals(rt, run.run_id)
+    assert _waits(run) == [("send", None, "owner_approval", approval.approval_id)]  # A10 rule 2
+    (owner_port,) = approval.preview.inputs
+    (owner_item,) = owner_port.items
+    assert _v(owner_item.shown_kind) == "content"  # A07 rule 4
+    assert owner_item.json_text == '"private recipient"'  # A10 rule 2
+    assert _v(owner_item.disclosure_class) == "personal_data"  # A07 rule 3
+    assert approval.preview.request.body.json_text == '{"title":"private recipient"}'  # A10 rule 7
+    _check_agent_preview(rt, run, approval, agent, rt.value_digest('"private recipient"'))
+    assert _approvals(rt, run.run_id) == [approval]  # A10 rule 4
+    assert rt.read_run(run.run_id) == run  # A10 rule 4
+    assert stub.requests == []  # A10 rule 1
+    done = rt.continue_after_approval(approval.approval_id, "approve", actor=OWNER)
+    assert _v(done.status) == "succeeded"  # A10 rule 3
+    assert [r.body for r in stub.requests] == [b'{"title":"private recipient"}']  # A10 rule 7
+
+
+def _file_port(name, direction, cardinality, disclosure_class):
+    return {
+        "name": name,
+        "direction": direction,
+        "value_schema": "{}",
+        "carriage": "file",
+        "media_type": "application/octet-stream",
+        "cardinality": cardinality,
+        "disclosure_class": disclosure_class,
+    }
+
+
+def _file_approval(rt, contents, disclosure, multiple):
+    stub = rt.stub_service()
+    stub.on("POST", "/upload", status=200, json={})
+    _install_service(rt, stub, [_capability("upload", "POST /upload", "external-effect")])
+    title = _port("title", "input", TEXT, disclosure)
+    cardinality = "many" if multiple else "one"
+    output = _file_port("made", "output", cardinality, None)
+    contract = rt.issue_contract_version("produce", "Produce known bytes", [title], [output])
+    rt.add_trial_case(contract, _title("sample"))
+    result = list(contents) if multiple else contents[0]
+    code = "def run(inputs):\n    return {'made': " + repr(result) + "}\n"
+    submitted = rt.submit_implementation(contract, code)
+    assert _v(submitted.verdict.verdict) == "admitted"  # A04 rules 3–4
+    inputs = [_file_port("photos", "input", cardinality, disclosure)]
+    if multiple:
+        inputs.append(title)
+    proposal = rt.propose_binding(SERVICE, "upload", inputs=inputs, outputs=[])
+    binding = rt.accept_binding(proposal.binding_id)
+    producer = {
+        "node_id": "produce", "kind": "function", "contract_version_id": contract,
+        "binding_id": None, "flow_version_id": None, "map_over": [],
+    }
+    edges = [_edge("", "title", "produce", "title"), _edge("produce", "made", "send", "photos")]
+    if multiple:
+        edges.append(_edge("", "title", "send", "title"))
+    version = _compose(rt, "upload", [title], [producer, _op_node("send", binding.binding_id)], edges)
+    rt.activate_flow_version(version)
+    run = rt.start_run("upload", _title("sample"))
+    (approval,) = _approvals(rt, run.run_id)
+    assert _waits(run) == [("send", None, "owner_approval", approval.approval_id)]  # A10 rule 2
+    assert _v(approval.status) == "requested"  # A10 rule 2
+    assert stub.requests == []  # A10 rule 1
+    assert _attempts(rt, run.run_id) == []  # A11 rule 1
+    return stub, run, approval
+
+
+def _file_identity(key):
+    return {
+        "run_id": key.run_id,
+        "enclosing": [
+            {"node_id": level.node_id, "map_index": level.map_index}
+            for level in key.enclosing
+        ],
+        "producer_node_id": key.producer_node_id,
+        "map_index": key.map_index,
+        "attempt_number": key.attempt_number,
+        "producer_port": key.producer_port,
+        "list_index": key.list_index,
+    }
+
+
+@pytest.mark.parametrize("sample", ["empty", "binary"], ids=["empty", "binary"])
+@pytest.mark.parametrize("disclosure", ["open", "personal_data"], ids=["open", "personal"])
+def test_owner_file_facts_and_inspection_rights(semantic_runtime, sample, disclosure):
+    rt = semantic_runtime
+    content = b"" if sample == "empty" else b"\x00\xffphoto\r\n\x80"
+    stub, run, approval = _file_approval(rt, [content], disclosure, False)
+    (port,) = approval.preview.inputs
+    (file,) = port.items
+    assert port.port == "photos"  # A10 rule 2
+    assert _v(file.shown_kind) == "file"  # A10 rule 2, ShownFile
+    assert file.content_digest == sha256(content).hexdigest()  # A10 rules 2 and 7
+    assert file.size_bytes == len(content)  # A10 rule 2
+    assert file.media_type == "application/octet-stream"  # A10 rule 2, A09 rule 2
+    assert _v(file.disclosure_class) == disclosure  # A07 rule 3
+    key = _file_identity(file.spooled_file)
+    assert key == {
+        "run_id": run.run_id, "enclosing": [], "producer_node_id": "produce",
+        "map_index": None, "attempt_number": 1, "producer_port": "made", "list_index": None,
+    }  # State 5 read_spooled_file, A11 rule 1
+    assert rt.read_spooled_file(key, actor=OWNER).content == content  # A10 rule 2
+    for agent in ("author", "helper"):
+        if disclosure == "personal_data":
+            _check_agent_preview(rt, run, approval, agent, sha256(content).hexdigest())
+            (masked,) = _agent_approval(rt, run.run_id, agent).preview.inputs[0].items
+            assert _v(masked.shown_kind) == "file_digest"  # A07 rule 4, A10 rule 2
+        else:
+            shown = _agent_approval(rt, run.run_id, agent)
+            assert shown.preview.inputs == approval.preview.inputs  # A07 rule 4, A10 rule 2
+            assert shown.preview.request == approval.preview.request  # A07 rule 4
+        with pytest.raises(rt.KernelRefusal) as exc:
+            rt.mcp_request("read_spooled_file", {"file": key}, token=rt.installation.agent_token(agent))
+        assert _v(exc.value.code) == "not_permitted"  # State 5 read_spooled_file, A10 rule 2
+        assert rt.read_spooled_file(key, actor=OWNER).content == content  # A10 rule 2, State 5 refusal
+        assert _approvals(rt, run.run_id) == [approval]  # A10 rule 4
+        assert rt.read_run(run.run_id) == run  # A10 rule 4
+        assert stub.requests == []  # A10 rule 1
+    ended = rt.cancel_run(run.run_id, actor=OWNER)
+    assert _v(ended.status) == "cancelled"  # A14 rule 3
+    with pytest.raises(rt.KernelRefusal) as exc:
+        rt.read_spooled_file(key, actor=OWNER)
+    assert _v(exc.value.code) == "refused"  # State 5 read_spooled_file
+    assert rt.read_run(run.run_id) == ended  # State 5 refusal
+    assert _approvals(rt, run.run_id) == [approval]  # A10 rule 4
+    assert stub.requests == []  # A10 rule 4
+
+
+def test_multipart_preview_and_resumed_send(semantic_runtime):
+    rt = semantic_runtime
+    files = [b"\xfffirst\x00", b"second", b"\xfffirst\x00", b""]
+    stub, run, approval = _file_approval(rt, files, "open", True)
+    preview = approval.preview
+    assert (preview.service_id, preview.operation_name, _v(preview.effect_class)) == (
+        SERVICE, "upload", "external-effect"
+    )  # A10 rule 2
+    assert (_v(preview.request.method), preview.request.url) == (
+        "POST", stub.base_url + "/upload"
+    )  # A10 rule 7
+    photo_port, value_port = preview.inputs
+    assert (photo_port.port, value_port.port) == ("photos", "title")  # A10 rule 2, decision 84
+    assert [item.content_digest for item in photo_port.items] == [
+        sha256(data).hexdigest() for data in files
+    ]  # A10 rule 2, A09 rule 2
+    assert [item.size_bytes for item in photo_port.items] == [len(data) for data in files]  # A10 rule 2
+    assert [item.media_type for item in photo_port.items] == [
+        "application/octet-stream"
+    ] * len(files)  # A10 rule 2
+    assert [item.spooled_file.list_index for item in photo_port.items] == list(range(len(files)))  # M22
+    assert [item.json_text for item in value_port.items] == ['"sample"']  # A10 rule 2
+    parts = preview.request.body.parts
+    assert [part.name for part in parts] == ["photos"] * len(files) + ["title"]  # A09 rule 2, A10 rule 7
+    assert [part.filename for part in parts] == ["photos"] * len(files) + [None]  # A09 rule 2
+    assert [part.media_type for part in parts] == [
+        "application/octet-stream"
+    ] * len(files) + ["application/json"]  # A09 rule 2
+    assert [part.content_digest for part in parts] == [
+        sha256(data).hexdigest() for data in files + [b'"sample"']
+    ]  # A10 rule 7, A09 rule 2
+    assert _described_headers(approval)["content-type"] == "multipart/form-data"  # A10 rule 7
+    assert _described_headers(approval)["content-length"] is None  # A10 rule 7
+    equal = rt.start_run("upload", _title("sample"))
+    (other,) = _approvals(rt, equal.run_id)
+    assert other.approval_id != approval.approval_id  # A10 rule 2
+    assert other.preview.request == preview.request  # A10 rule 7
+    assert other.request_digest == approval.request_digest  # A10 rule 7
+    assert stub.requests == []  # A10 rule 1
+    stub.set_down(True)
+    pending = rt.continue_after_approval(approval.approval_id, "approve")
+    assert _waits(pending) == [("send", None, "service_unreachable", None)]  # A10 rule 3, A14 rule 2
+    assert _v(_approvals(rt, run.run_id)[0].status) == "approved"  # A10 rule 3
+    assert [_v(a.status) for a in _attempts(rt, run.run_id)] == ["not_sent"]  # A10 rule 3
+    assert stub.requests == []  # A10 rule 3
+    assert rt.restart().started is True  # A14 rule 5
+    stub.set_down(False)
+    done = rt.resume_run(run.run_id)
+    assert _v(done.status) == "succeeded"  # A10 rules 3 and 7
+    (used,) = _approvals(rt, run.run_id)
+    assert (used.approval_id, _v(used.status)) == (approval.approval_id, "used")  # A10 rule 3
+    assert used.request_digest == approval.request_digest  # A10 rule 7
+    assert [_v(a.status) for a in _attempts(rt, run.run_id)] == ["not_sent", "applied"]  # A11 rule 1
+    assert [_authority(a) for a in _attempts(rt, run.run_id)] == [
+        ("approval", approval.approval_id), ("approval", approval.approval_id)
+    ]  # A10 rules 3 and 6
+    assert _approvals(rt, equal.run_id) == [other]  # A10 rule 1
+    (sent,) = stub.requests
+    assert (sent.method, sent.target) == ("POST", "/upload")  # A10 rule 7
+    _check_headers(approval, sent, urlsplit(stub.base_url).netloc, [], "multipart/form-data")
+    from email import policy
+    from email.parser import BytesParser
+
+    (content_type,) = _wire_header(sent, "content-type")
+    message = BytesParser(policy=policy.default).parsebytes(
+        b"Content-Type: " + content_type.encode("ascii") + b"\r\n\r\n" + sent.body
+    )
+    wire_parts = list(message.iter_parts())
+    assert len(wire_parts) == len(files) + 1  # A09 rule 2
+    for part, described, content in zip(wire_parts, parts, files + [b'"sample"']):
+        assert sorted(name.lower() for name in part.keys()) == [
+            "content-disposition", "content-type"
+        ]  # A09 rule 2
+        assert part.get_content_disposition() == "form-data"  # A09 rule 2
+        assert part.get_param("name", header="content-disposition") == described.name  # A10 rule 7
+        assert part.get_filename() == described.filename  # A10 rule 7
+        assert part["Content-Type"] == described.media_type  # A09 rule 2
+        assert part.get_payload(decode=True) == content  # A09 rule 2, A10 rule 7
+
+
+# UNSETTLED: The listed manifest capability describes instances but gives no complete service record, capability, exposure or instance-class input schema. The original builders retain their supplied spellings.
+# UNSETTLED: The fixture does not specify the fields or types of captured HTTP requests, including target, headers and body. Wire assertions retain the original observation convention.
+# UNSETTLED: The fixture does not specify whether a second on registration replaces the first. The reverse-order witness needs two different successful replies at one route.
+# UNSETTLED: No listed call changes a pinned element's inputs or creates two eligible matching unused approvals for the same attempt.
+# UNSETTLED: The stub cannot bind a requested port or force different multipart boundaries or framing lengths.
+# UNSETTLED: The canonical description's JSON field layout and body-byte representation are unspecified, so independent request_digest recomputation is omitted.
+# UNSETTLED: No listed call exposes the store's raw approval input references, the historical activation of an inactive version, or a pause between sending and returning a decision.
+# UNSETTLED: The surface does not specify how to remove an existing instance selection. select_instance accepts an instance name and gives no documented None behavior.
+# UNSETTLED: The fixture does not specify a concurrent decision barrier or a way to create a second eligible approval while the first still matches.
+# UNSETTLED: The supplied ShownItem and DescribedPart models use media_type, while the supplied current port schema uses media_type under a different model revision. The added tests use the published shown fields.
+# UNSETTLED: The supplied runtime and model revisions disagree on operation names, request fields, actor names, response fields and closed vocabularies. No translation between those revisions is specified.

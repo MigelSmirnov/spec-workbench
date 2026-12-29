@@ -1,0 +1,1330 @@
+"""Witness tests for accepted decision A24 (02_rules_processes.md).
+
+A process version names steps, each with its flows, a subject port, a carrying
+port and the steps it comes after. The kernel never executes a process: a
+state read answers, from the runs alone, which steps are done, waiting, ready
+or not reached for one subject, named by the digest of its content; the same
+records always give the same answer.
+
+The Factory project supplies the ``semantic_runtime`` pytest fixture. It binds
+these scenarios to the generated public operations of State 5 — named here by
+their operation names, with arguments shaped as the State 6 models — without
+changing the assertions below. Each test gets a fresh, empty kernel store.
+
+Fixture surface used here:
+
+- ``issue_contract_version``, ``add_trial_case``, ``submit_implementation``,
+  ``compose_flow_version``, ``propose_binding``, as agent ``author``;
+  ``activate_flow_version``, ``accept_binding``, ``start_run``,
+  ``continue_after_approval`` and ``page_records``, as the owner;
+- ``compose_process_version(process_id, purpose, steps)``,
+  ``activate_process_version(process_version_id)``,
+  ``read_process_state(process_id, subject_digest)``, with ``actor=`` where
+  the actor matters;
+- capabilities ``value_digest(json_text)`` (the digest the kernel gives the
+  value's canonical bytes, M21), ``clock``, ``stub_service()``, ``manifest``,
+  ``installation``, ``store_dump()``, ``stop()``, ``restart()`` and
+  ``faults.clear_run_positions(run_id)``.
+
+A process version, its activation and a process are not listable record types
+(``LISTABLE_RECORD_TYPES``); "nothing is kept" is read from the public reads
+and from the store's bytes.
+"""
+
+import pytest
+
+TEXT = '{"type":"string"}'
+
+OWNER = {"kind": "owner", "agent_name": None}
+AUTHOR = {"kind": "agent", "agent_name": "author"}
+HELPER = {"kind": "agent", "agent_name": "helper"}
+
+SERVICE = "a24_drafts"
+INSTANCE = "rig"
+CREDENTIAL_HEADER = "X-Api-Key"
+CREDENTIAL = "a24-fixture-credential"
+
+DAY_US = 24 * 60 * 60 * 1_000_000
+YESTERDAY = 1_765_000_000_000_000
+TODAY = YESTERDAY + DAY_US
+
+
+def _suffix(text):
+    """Code that carries its input on with `text` appended."""
+    return f"def run(inputs):\n    return {{'y': inputs['x'] + {text!r}}}\n"
+
+
+def _port(name, direction, disclosure_class=None, cardinality="one"):
+    return {
+        "name": name,
+        "direction": direction,
+        "value_schema": TEXT,
+        "carriage": "value",
+        "media_type": None,
+        "cardinality": cardinality,
+        "disclosure_class": disclosure_class,
+    }
+
+
+def _value(port, text):
+    return {"payload_kind": "json", "port": port, "json_text": _json(text)}
+
+
+def _json(text):
+    return '"' + text + '"'
+
+
+def _function_node(node_id, contract_version_id):
+    return {
+        "node_id": node_id,
+        "kind": "function",
+        "contract_version_id": contract_version_id,
+        "binding_id": None,
+        "flow_version_id": None,
+        "map_over": [],
+    }
+
+
+def _operation_node(node_id, binding_id):
+    return {
+        "node_id": node_id,
+        "kind": "operation",
+        "contract_version_id": None,
+        "binding_id": binding_id,
+        "flow_version_id": None,
+        "map_over": [],
+    }
+
+
+def _edge(from_node, from_port, to_node, to_port):
+    return {
+        "from_node": from_node,
+        "from_port": from_port,
+        "to_node": to_node,
+        "to_port": to_port,
+        "guard": None,
+    }
+
+
+def _step(step_id, flows, after=(), subject_port="doc", carrying_port="out"):
+    return {
+        "step_id": step_id,
+        "flows": list(flows),
+        "subject_port": subject_port,
+        "carrying_port": carrying_port,
+        "after": list(after),
+    }
+
+
+def _enum(value):
+    return getattr(value, "value", value)
+
+
+def _function(rt, slot_id, code):
+    contract_version_id = rt.issue_contract_version(
+        slot_id,
+        purpose=f"A24 witness: {slot_id}",
+        inputs=[_port("x", "input", "open")],
+        outputs=[_port("y", "output")],
+    )
+    rt.add_trial_case(contract_version_id, inputs=[_value("x", "sample")])
+    submission = rt.submit_implementation(contract_version_id, code)
+    assert _enum(submission.verdict.verdict) == "admitted"
+    return contract_version_id
+
+
+def _flow(rt, flow_id, contract_version_id, in_port="doc", out_port="out"):
+    """An active flow taking `in_port` through one function node to `out_port`."""
+    composed = rt.compose_flow_version(
+        flow_id,
+        purpose=f"A24 witness: {flow_id}",
+        inputs=[_port(in_port, "input", "open")],
+        outputs=[_port(out_port, "output")],
+        nodes=[_function_node("step", contract_version_id)],
+        edges=[_edge("", in_port, "step", "x"), _edge("step", "y", "", out_port)],
+        constants=[],
+    )
+    assert composed.proof.proven is True
+    rt.activate_flow_version(composed.flow_version.flow_version_id, actor=OWNER)
+    return composed.flow_version.flow_version_id
+
+
+def _suffix_flow(rt, flow_id, text, **ports):
+    return _flow(rt, flow_id, _function(rt, flow_id + "_fn", _suffix(text)), **ports)
+
+
+def _effect_flow(rt, flow_id, effect_class):
+    """Install a credentialled loopback operation and activate its flow."""
+    stub = rt.stub_service()
+    stub.on("POST", "/drafts", json={"y": "drafted"})
+    rt.manifest.write_record(SERVICE, {
+        "service": SERVICE,
+        "capabilities": [{
+            "name": "draft", "exposed_as": {"http_api": ["POST /drafts"]},
+            "effect_class": effect_class, "idempotency_key": None,
+        }],
+        "instances": [{
+            "instance_name": INSTANCE, "api_base_url": stub.base_url,
+            "required_headers": [], "instance_class": "disposable_rig",
+        }],
+    })
+    rt.installation.select_instance(SERVICE, INSTANCE)
+    rt.installation.set_credential(SERVICE, CREDENTIAL_HEADER, CREDENTIAL)
+    rt.stop()
+    assert rt.restart().started is True  # A08.6, A17.4: load the selected instance.
+    proposed = rt.propose_binding(
+        SERVICE, "draft",
+        inputs=[_port("x", "input", "open")], outputs=[_port("y", "output", "open")],
+    )
+    accepted = rt.accept_binding(proposed.binding_id, actor=OWNER)
+    assert _enum(accepted.status) == "accepted"  # A08.7
+    assert _enum(accepted.effect_class) == effect_class  # A08.5
+    binding_id = accepted.binding_id
+    composed = rt.compose_flow_version(
+        flow_id,
+        purpose=f"A24 witness: {flow_id}",
+        inputs=[_port("doc", "input", "open")],
+        outputs=[_port("out", "output")],
+        nodes=[_operation_node("save", binding_id)],
+        edges=[_edge("", "doc", "save", "x"), _edge("save", "y", "", "out")],
+        constants=[],
+    )
+    assert composed.proof.proven is True
+    assert _enum(composed.proof.highest_effect_class) == effect_class
+    rt.activate_flow_version(composed.flow_version.flow_version_id, actor=OWNER)
+    return stub
+
+
+def _process(rt, process_id, steps):
+    composed = rt.compose_process_version(
+        process_id, purpose=f"A24 witness: {process_id}", steps=steps, actor=AUTHOR
+    )
+    version_id = composed.process_version.process_version_id
+    rt.activate_process_version(version_id, actor=OWNER)
+    return version_id
+
+
+def _run(rt, flow_id, text):
+    run = rt.start_run(flow_id, inputs=[_value("doc", text)])
+    return run
+
+
+def _states(rt, process_id, subject_text, actor=OWNER):
+    state = rt.read_process_state(
+        process_id, rt.value_digest(_json(subject_text)), actor=actor
+    )
+    return {step.step_id: step for step in state.steps}
+
+
+def _runs_count(rt):
+    return len(rt.page_records("run", page_size=200).records.runs)
+
+
+def _refusal(call, *args, **kwargs):
+    with pytest.raises(Exception) as exc:
+        call(*args, **kwargs)
+    return exc.value
+
+
+def test_compose_refusals_keep_nothing(semantic_runtime):
+    """[witness: verification:kernel_a24_compose_refusals_keep_nothing]
+
+    A24 Required test 1, A24-1: a process version with a cycle over `after` is
+    refused naming its smallest step on the cycle, and one naming an unknown
+    flow is refused as an unknown reference; nothing is kept for either. The
+    owner's and a non-authoring agent's requests to compose a valid version
+    are refused as `not_permitted` and keep nothing.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_f", "/f")
+
+    # `s_d` comes after nothing; `s_e` → `s_c` → `s_b` → `s_e` is a cycle
+    # whose smallest step_id is `s_b` (A05 rule 2), listed last on purpose.
+    cyclic = [
+        _step("s_d", ["a24_f"]),
+        _step("s_e", ["a24_f"], after=["s_c"]),
+        _step("s_c", ["a24_f"], after=["s_b"]),
+        _step("s_b", ["a24_f"], after=["s_e", "s_d"]),
+    ]
+    unknown = [_step("s_a", ["a24_f"]), _step("s_b", ["a24_absent"], after=["s_a"])]
+    valid = [_step("s_a", ["a24_f"])]
+
+    for steps, code, named in (
+        (cyclic, "refused", "s_b"),
+        (unknown, "unknown_reference", "a24_absent"),
+    ):
+        before = rt.store_dump()
+        refusal = _refusal(rt.compose_process_version, "a24_proc", "p", steps, actor=AUTHOR)
+        assert refusal.code == code
+        assert named in str(refusal.reason)
+        assert rt.store_dump() == before
+        # Nothing kept: not even the Process its first version would create,
+        # so a state read of it, with its subject held, is an unknown
+        # reference rather than a process without an active version.
+        rt.start_run("a24_f", inputs=[_value("doc", "subject")])
+        assert _refusal(
+            rt.read_process_state, "a24_proc", rt.value_digest(_json("subject"))
+        ).code == "unknown_reference"
+
+    # A16 rule 3: composing is an author's. The owner and `helper` are refused.
+    for actor in (OWNER, HELPER):
+        before = rt.store_dump()
+        refusal = _refusal(rt.compose_process_version, "a24_proc", "p", valid, actor=actor)
+        assert refusal.code == "not_permitted"
+        assert rt.store_dump() == before
+    assert _refusal(
+        rt.read_process_state, "a24_proc", rt.value_digest(_json("subject"))
+    ).code == "unknown_reference"
+
+    # Control: the author composes the same valid version.
+    composed = rt.compose_process_version("a24_proc", "p", valid, actor=AUTHOR)
+    assert composed.process.process_id == "a24_proc"
+
+
+def test_activation_owner_only_idempotent(semantic_runtime):
+    """[witness: verification:kernel_a24_activation_owner_only_idempotent]
+
+    A24 Required test 2, A24-2: an agent's request to activate a process
+    version is refused and nothing is kept; the owner's activates it, and
+    asking again records nothing.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_f", "/f")
+    composed = rt.compose_process_version(
+        "a24_proc", "p", [_step("s_a", ["a24_f"])], actor=AUTHOR
+    )
+    version_id = composed.process_version.process_version_id
+    rt.start_run("a24_f", inputs=[_value("doc", "subject")])
+    digest = rt.value_digest(_json("subject"))
+
+    before = rt.store_dump()
+    assert _refusal(rt.activate_process_version, version_id, actor=AUTHOR).code == (
+        "not_permitted"
+    )
+    assert rt.store_dump() == before
+    # Nothing kept: the process still has no active version (A24 rule 3).
+    assert _refusal(rt.read_process_state, "a24_proc", digest).code == "refused"
+
+    activation = rt.activate_process_version(version_id, actor=OWNER)
+    assert activation.process_version_id == version_id
+    assert _enum(activation.activated_by.kind) == "owner"
+
+    before = rt.store_dump()
+    again = rt.activate_process_version(version_id, actor=OWNER)
+    assert again.store_position == activation.store_position
+    assert rt.store_dump() == before
+    assert rt.read_process_state("a24_proc", digest).process_version_id == version_id
+
+
+def test_successor_after_predecessor_ended(semantic_runtime):
+    """[witness: verification:kernel_a24_successor_after_predecessor_ended]
+
+    A24 Required test 3, A24-4: step B ran yesterday on `actions-42` and
+    succeeded; step A, its predecessor, succeeded today carrying on
+    `actions-42`. B is not `done`; a run of B started after A ended makes it
+    `done`.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_fa", "-42")   # `actions` is carried on as `actions-42`
+    _suffix_flow(rt, "a24_fb", "/b")
+    _process(rt, "a24_proc", [_step("A", ["a24_fa"]), _step("B", ["a24_fb"], after=["A"])])
+
+    rt.clock.set(YESTERDAY)
+    early_b = _run(rt, "a24_fb", "actions-42")
+    assert _enum(early_b.status) == "succeeded"
+    rt.clock.set(TODAY)
+    run_a = _run(rt, "a24_fa", "actions")
+    assert _enum(run_a.status) == "succeeded"
+
+    states = _states(rt, "a24_proc", "actions")
+    assert states["A"].state == "done"
+    assert tuple(states["A"].run_ids) == (run_a.run_id,)
+    # T15: an equal digest is not enough; B's run started before A ended.
+    assert states["B"].state == "ready"
+
+    late_b = _run(rt, "a24_fb", "actions-42")
+    states = _states(rt, "a24_proc", "actions")
+    assert states["B"].state == "done"
+    assert tuple(states["B"].run_ids) == (late_b.run_id,)
+
+
+def test_any_predecessor_digest_counts(semantic_runtime):
+    """[witness: verification:kernel_a24_any_predecessor_digest_counts]
+
+    A24 Required test 4, A24-4: two runs of a first step's two flows succeed
+    on one subject and carry on different values; a run of the next step
+    taking in either one makes that step `done`.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_f1", "/one")
+    _suffix_flow(rt, "a24_f2", "/two")
+    _suffix_flow(rt, "a24_g", "/g")
+    _process(rt, "a24_proc", [
+        _step("first", ["a24_f1", "a24_f2"]),
+        _step("next", ["a24_g"], after=["first"]),
+    ])
+    r1 = _run(rt, "a24_f1", "doc")
+    r2 = _run(rt, "a24_f2", "doc")
+
+    states = _states(rt, "a24_proc", "doc")
+    assert states["first"].state == "done"
+    assert tuple(states["first"].run_ids) == (r1.run_id, r2.run_id)
+
+    # T12: the kernel picks no winner among `doc/one` and `doc/two`.
+    g2 = _run(rt, "a24_g", "doc/two")
+    states = _states(rt, "a24_proc", "doc")
+    assert states["next"].state == "done"
+    assert tuple(states["next"].run_ids) == (g2.run_id,)
+    g1 = _run(rt, "a24_g", "doc/one")
+    states = _states(rt, "a24_proc", "doc")
+    assert tuple(states["next"].run_ids) == (g2.run_id, g1.run_id)
+
+
+def test_executed_version_decides(semantic_runtime):
+    """[witness: verification:kernel_a24_executed_version_decides]
+
+    A24 Required test 5, A24-3: a step done by a run on version v1 stays
+    `done` after v2 of its flow is activated. In a second history with no run
+    on v1, a run on v2, whose subject port was renamed, does not count, and
+    the step is `waiting` naming that run as one of an incompatible version.
+    """
+    rt = semantic_runtime
+    contract = _function(rt, "a24_fn", _suffix("/f"))
+
+    _flow(rt, "a24_f", contract)
+    _process(rt, "a24_kept", [_step("only", ["a24_f"])])
+    on_v1 = _run(rt, "a24_f", "doc")
+    _flow(rt, "a24_f", contract, in_port="document")
+    states = _states(rt, "a24_kept", "doc")
+    assert states["only"].state == "done"
+    assert tuple(states["only"].run_ids) == (on_v1.run_id,)
+
+    # Second history: v1 active but never run, then v2 renames `doc`.
+    _flow(rt, "a24_h", contract)
+    _process(rt, "a24_renamed", [_step("only", ["a24_h"])])
+    v2 = _flow(rt, "a24_h", contract, in_port="document")
+    on_v2 = rt.start_run("a24_h", inputs=[_value("document", "other")])
+    assert _enum(on_v2.status) == "succeeded"
+    state = _states(rt, "a24_renamed", "other")["only"]
+    assert state.state == "waiting"
+    assert _enum(state.wait_kind) == "incompatible_run"
+    assert [run.run_id for run in state.runs] == [on_v2.run_id]
+    assert on_v2.flow_version_id == v2
+
+
+def test_state_read_writes_nothing(semantic_runtime):
+    """[witness: verification:kernel_a24_state_read_writes_nothing]
+
+    A24 Required test 6, A24-5 and A24-6: two reads of a subject with no
+    change between them give equal answers; neither writes a record nor
+    starts a run, and a step `ready` with a `draft-write` flow is still not
+    run until a run is started.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_f", "/f")
+    stub = _effect_flow(rt, "a24_draft", "draft-write")
+    _process(rt, "a24_proc", [
+        _step("prepare", ["a24_f"]),
+        _step("save", ["a24_draft"], after=["prepare"]),
+    ])
+    _run(rt, "a24_f", "doc")
+
+    runs = _runs_count(rt)
+    before = rt.store_dump()
+    first = rt.read_process_state("a24_proc", rt.value_digest(_json("doc")))
+    second = rt.read_process_state("a24_proc", rt.value_digest(_json("doc")))
+    assert first == second
+    assert rt.store_dump() == before
+    assert _runs_count(rt) == runs
+    assert stub.requests == []
+
+    (save,) = [step for step in first.steps if step.step_id == "save"]
+    assert save.state == "ready"
+    (ready,) = save.flows
+    assert ready.flow_id == "a24_draft"
+    assert _enum(ready.highest_effect_class) == "draft-write"
+    # An agent gets the same answer (A24 rule 7).
+    assert rt.read_process_state(
+        "a24_proc", rt.value_digest(_json("doc")), actor=AUTHOR
+    ) == first
+    assert rt.store_dump() == before  # A24-6 applies to agents too.
+    rt.clock.advance(days=7)
+    assert _runs_count(rt) == runs  # A24.8: no scheduled run.
+    assert stub.requests == []  # A24.8
+    started = _run(rt, "a24_draft", "doc/f")
+    assert _enum(started.status) == "succeeded"  # A24.8, A10.1
+    assert len(stub.requests) == 1  # A24.8: only the explicit run sent.
+    assert tuple(_states(rt, "a24_proc", "doc")["save"].run_ids) == (started.run_id,)  # A24.5
+
+
+def _waiting_points(points):
+    """A24.6.3, M20: project the shared fields of WaitingPoint and RunWait."""
+    return tuple(
+        (tuple((level.node_id, level.map_index) for level in point.enclosing),
+         point.node_id, point.map_index, _enum(point.reason))
+        for point in points
+    )
+
+
+def test_waiting_run_then_refused_effect(semantic_runtime):
+    """[witness: verification:kernel_a24_waiting_run_then_refused_effect]
+
+    A24 Required test 7: a step whose only matching run rests
+    `awaiting_approval` is `waiting` with that run and its WaitingPoint; after
+    the owner refuses the effect, the step is `ready`.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_f", "/f")
+    stub = _effect_flow(rt, "a24_send", "external-effect")
+    _process(rt, "a24_proc", [
+        _step("prepare", ["a24_f"]),
+        _step("save", ["a24_send"], after=["prepare"]),
+    ])
+    _run(rt, "a24_f", "doc")
+    waiting = _run(rt, "a24_send", "doc/f")
+    assert _enum(waiting.status) == "awaiting_approval"
+    (wait,) = waiting.waiting
+
+    save = _states(rt, "a24_proc", "doc")["save"]
+    assert save.state == "waiting"
+    assert _enum(save.wait_kind) == "run_waits"
+    (waiting_run,) = save.runs
+    assert waiting_run.run_id == waiting.run_id
+    assert [(p.node_id, p.map_index, _enum(p.reason)) for p in waiting_run.waiting] == [
+        ("save", None, "owner_approval"),
+    ]
+    assert _waiting_points(waiting_run.waiting) == _waiting_points(waiting.waiting)  # A24.6.3, M20
+
+    # A refused effect ends the run unsucceeded; it changes no step's state.
+    rt.continue_after_approval(wait.approval_id, "refuse", actor=OWNER)
+    assert stub.requests == []
+    save = _states(rt, "a24_proc", "doc")["save"]
+    assert save.state == "ready"
+    assert stub.requests == []  # A24.8: inspection never retries.
+
+
+def test_runs_before_store_positions(semantic_runtime):
+    """[witness: verification:kernel_a24_runs_before_store_positions]
+
+    A24 Required test 8, A24-4, M19: a predecessor's run that ended before the
+    kernel kept store positions, carrying on `actions-42`, makes a run of the
+    next step started after the update count; a run of the next step that
+    started before the update, with no `started_position`, does not count,
+    whatever it took in.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_fa", "-42")
+    _suffix_flow(rt, "a24_fb", "/b")
+    _process(rt, "a24_proc", [_step("A", ["a24_fa"]), _step("B", ["a24_fb"], after=["A"])])
+
+    old_a = _run(rt, "a24_fa", "actions")
+    old_b = _run(rt, "a24_fb", "actions-42")
+    # The store as a kernel before M19 left it (decision 67): neither run has
+    # a store position; it is read as it is, not migrated.
+    rt.stop()
+    rt.faults.clear_run_positions(old_a.run_id)
+    rt.faults.clear_run_positions(old_b.run_id)
+    assert rt.restart().started is True
+
+    states = _states(rt, "a24_proc", "actions")
+    assert tuple(states["A"].run_ids) == (old_a.run_id,)
+    assert states["B"].state == "ready"
+
+    new_b = _run(rt, "a24_fb", "actions-42")
+    states = _states(rt, "a24_proc", "actions")
+    assert states["B"].state == "done"
+    assert tuple(states["B"].run_ids) == (new_b.run_id,)
+
+
+def _compose(rt, steps, purpose="original", process="proc"):
+    return rt.compose_process_version(process, purpose, steps, actor=AUTHOR).process_version
+
+
+def _unchanged(rt, code, call, *args, **kwargs):
+    before = rt.store_dump()
+    with pytest.raises(rt.KernelRefusal) as caught:
+        call(*args, **kwargs)
+    assert _enum(caught.value.code) == code  # A24.1–3, A16 actor gate
+    assert rt.store_dump() == before  # A24-1, A24-2, A24-6
+    return str(caught.value.reason)
+
+
+def _named(reason, first, *others):
+    # State 5 Reason and A24.1: only the first offending item is named.
+    assert first in reason
+    for other in others:
+        assert other not in reason
+
+
+def _wire(rt, name, source="doc", target="out", level="open", active=True):
+    result = rt.compose_flow_version(
+        name, f"A24 witness: {name}", [_port(source, "input", level)],
+        [_port(target, "output")], [], [_edge("", source, "", target)], [],
+    )
+    assert result.proof.proven is True  # A05, A13.3: direct delivery
+    version = result.flow_version.flow_version_id
+    if active:
+        rt.activate_flow_version(version, actor=OWNER)
+    return version
+
+
+def _answer(rt, text, process="proc", actor=OWNER):
+    digest = rt.value_digest(_json(text))
+    answer = rt.read_process_state(process, digest, actor=actor)
+    assert answer.subject_digest == digest  # A24.7
+    return answer
+
+
+def _only(rt, text="subject", process="proc"):
+    (step,) = _answer(rt, text, process).steps
+    return step
+
+
+def _done(step, *runs):
+    assert _enum(step.state) == "done"  # A24.6.1
+    assert tuple(step.run_ids) == tuple(r.run_id for r in runs)  # A24.7
+
+
+def _waiting(step, kind, *runs):
+    assert _enum(step.state) == "waiting"  # A24.6.3–6
+    assert _enum(step.wait_kind) == kind  # M33 StepWaitKind
+    assert tuple(r.run_id for r in step.runs) == tuple(r.run_id for r in runs)  # A24.7
+    if kind == "run_waits":
+        for shown, run in zip(step.runs, runs, strict=True):
+            assert _waiting_points(shown.waiting) == _waiting_points(run.waiting)  # A24.6.3, M20
+
+
+def _ready(step, *facts):
+    assert _enum(step.state) == "ready"  # A24.6.7
+    assert [
+        (f.flow_id, f.flow_version_id, _enum(f.highest_effect_class))
+        for f in step.flows
+    ] == list(facts)  # A24.6.7, M18, M33
+
+
+def test_purpose_lifecycle(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "f")
+    steps = [_step("one", ["f"])]
+    _unchanged(rt, "refused", rt.compose_process_version, "proc", None, steps, actor=AUTHOR)
+    first = _compose(rt, steps)
+    second = _compose(rt, [_step("two", ["f"])], None)
+    third = _compose(rt, [_step("three", ["f"])], "original")
+    assert len({v.process_version_id for v in (first, second, third)}) == 3  # A24.1
+    changed = [_step("four", ["f"])]
+    _unchanged(rt, "refused", rt.compose_process_version, "proc", "changed", changed, actor=AUTHOR)
+    fourth = _compose(rt, changed)
+    assert fourth.process_id == "proc"  # A24.1, A01.5: original purpose still accepted.
+    assert _compose(rt, changed, None) == fourth  # A24.1
+
+
+@pytest.mark.parametrize("fault", [
+    pytest.param("none", id="no-steps"),
+    pytest.param("empty", id="empty-id"),
+    pytest.param("duplicate", id="repeated-id"),
+    pytest.param("flows", id="no-flows"),
+    pytest.param("after", id="missing-predecessor"),
+    pytest.param("unknown", id="unknown-flow"),
+    pytest.param("self", id="self-cycle"),
+    pytest.param("cycles", id="two-cycles-and-smaller-outsider"),
+    pytest.param("owner", id="owner"),
+    pytest.param("helper", id="non-author"),
+])
+@pytest.mark.parametrize("existing", [pytest.param(False, id="new"), pytest.param(True, id="held")])
+def test_composition_is_atomic(semantic_runtime, fault, existing):
+    rt = semantic_runtime
+    _wire(rt, "f")
+    _run(rt, "f", "subject")
+    if existing:
+        _process(rt, "proc", [_step("original", ["f"])])
+        previous = _answer(rt, "subject")
+    valid = [_step("fixed", ["f"])]
+    bad = {
+        "none": [],
+        "empty": [_step("", ["f"])],
+        "duplicate": [_step("dup", ["f"]), _step("dup", ["f"])],
+        "flows": [_step("emptyFlows", [])],
+        "after": [_step("child", ["f"], ["absentStep"])],
+        "unknown": [_step("child", ["absentFlow"])],
+        "self": [_step("loop", ["f"], ["loop"])],
+        "cycles": [
+            _step("Aoutside", ["f"], ["Zcycle"]),
+            _step("zLast", ["f"], ["aOther"]),
+            _step("aOther", ["f"], ["zLast"]),
+            _step("Zcycle", ["f"], ["zPeer"]),
+            _step("zPeer", ["f"], ["Zcycle"]),
+        ],
+    }
+    actor = {"owner": OWNER, "helper": HELPER}.get(fault, AUTHOR)
+    code = "unknown_reference" if fault == "unknown" else "refused"
+    if actor != AUTHOR:
+        code = "not_permitted"
+    purpose = "A24 witness: proc" if existing else "initial"
+    reason = _unchanged(rt, code, rt.compose_process_version, "proc", purpose,
+                        bad.get(fault, valid), actor=actor)
+    if fault == "cycles":
+        _named(reason, "Zcycle", "Aoutside", "aOther", "zLast", "zPeer")
+    if fault == "self":
+        _named(reason, "loop")
+    if fault == "unknown":
+        _named(reason, "absentFlow")
+    if existing:
+        assert _answer(rt, "subject") == previous  # A24-1
+    else:
+        _unchanged(rt, "unknown_reference", rt.read_process_state,
+                   "proc", rt.value_digest(_json("subject")))
+    fixed = _compose(rt, valid, purpose if existing else "corrected")
+    assert fixed.process_id == "proc"  # A24.1: corrected creation or version
+    assert rt.activate_process_version(fixed.process_version_id, actor=OWNER).process_version_id == fixed.process_version_id  # A24.2
+
+
+@pytest.mark.parametrize("check", [
+    pytest.param("purpose", id="purpose-before-no-steps"),
+    pytest.param("duplicate", id="duplicate-before-no-flows"),
+    pytest.param("flows", id="no-flows-before-missing-predecessor"),
+    pytest.param("after", id="missing-predecessor-before-unknown-flow"),
+    pytest.param("unknown", id="unknown-flow-before-cycle"),
+    pytest.param("cycle", id="cycle-code-point-order"),
+])
+def test_first_composition_failure(semantic_runtime, check):
+    rt = semantic_runtime
+    _wire(rt, "f")
+    _compose(rt, [_step("held", ["f"])])
+    faults = {
+        "purpose": [],
+        "duplicate": [
+            _step("zDup", ["f"]), _step("zDup", ["f"]),
+            _step("Aempty", []), _step("ZDup", ["f"]), _step("ZDup", ["f"]),
+        ],
+        "flows": [_step("aEmpty", []), _step("ZEmpty", []),
+                  _step("Achild", ["f"], ["absentStep"])],
+        "after": [_step("achild", ["f"], ["lostLower"]),
+                  _step("Zchild", ["f"], ["lostUpper"]), _step("Aroot", ["absentFlow"])],
+        "unknown": [_step("aStep", ["Aunknown"]), _step("Zstep", ["zMissing", "ZMissing"]),
+                    _step("Aloop", ["f"], ["Aloop"])],
+        "cycle": [_step("Afree", ["f"]), _step("aLoop", ["f"], ["aLoop"]),
+                  _step("Zloop", ["f"], ["Zloop"])],
+    }
+    purpose = "changed" if check == "purpose" else "original"
+    code = "unknown_reference" if check == "unknown" else "refused"
+    reason = _unchanged(rt, code, rt.compose_process_version, "proc", purpose,
+                        faults[check], actor=AUTHOR)
+    if check == "purpose":
+        assert "purpose" in reason.lower()  # A24.1, A01.5
+    elif check == "duplicate":
+        _named(reason, "ZDup", "zDup", "Aempty")
+    elif check == "flows":
+        _named(reason, "ZEmpty", "aEmpty", "Achild")
+    elif check == "after":
+        assert "Zchild" in reason or "lostUpper" in reason  # A24.1: first faulty step
+        assert all(name not in reason for name in ("achild", "lostLower", "absentFlow"))  # A24.1
+    elif check == "unknown":
+        _named(reason, "ZMissing", "zMissing", "Aunknown", "Aloop")
+    else:
+        _named(reason, "Zloop", "Afree", "aLoop")
+    assert _compose(rt, [_step("fixed", ["f"])]).process_id == "proc"  # A24.1
+
+
+def test_equal_version_preserves_content_and_author(semantic_runtime):
+    rt = semantic_runtime
+    for flow in ("f", "g"):
+        _wire(rt, flow)
+    steps = [_step("z", ["g", "f"], ["b", "A"], "renamed", "missing"),
+             _step("b", ["g"]), _step("A", ["f"])]
+    first = _compose(rt, steps)
+    assert first.process_id == "proc"  # A24.1, M30
+    assert _enum(first.authored_by.kind) == "agent"  # A24.1
+    assert first.authored_by.agent_name == "author"  # A24.1
+    assert [
+        (s.step_id, tuple(s.flows), tuple(s.after), s.subject_port, s.carrying_port)
+        for s in first.steps
+    ] == [
+        ("A", ("f",), (), "doc", "out"),
+        ("b", ("g",), (), "doc", "out"),
+        ("z", ("f", "g"), ("A", "b"), "renamed", "missing"),
+    ]  # A24.1, decisions 61 and 67
+    rt.clock.advance(days=1)
+    second = _compose(rt, [_step("other", ["g"])])
+    assert second.process_version_id != first.process_version_id  # A24.1
+    reordered = [steps[2], steps[1], _step("z", ["f", "g"], ["A", "b"], "renamed", "missing")]
+    before = rt.store_dump()
+    assert _compose(rt, reordered, None) == first  # A24.1, A01.4
+    assert rt.store_dump() == before  # A01.4
+
+
+def test_owner_switches_versions_at_kernel_time(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "f")
+    _run(rt, "f", "subject")
+    first = _compose(rt, [_step("first", ["f"])])
+    second = _compose(rt, [_step("second", ["f"], carrying_port="absent")], None)
+    other = _compose(rt, [_step("elsewhere", ["f"])], "other", "other")
+    rt.activate_process_version(other.process_version_id, actor=OWNER)
+    positions = []
+    for version, instant, name in (
+        (first, YESTERDAY, "first"),
+        (second, TODAY, "second"),
+        (first, TODAY + DAY_US, "first"),
+    ):
+        rt.clock.set(instant)
+        for agent in (AUTHOR, HELPER):
+            _unchanged(rt, "not_permitted", rt.activate_process_version,
+                       version.process_version_id, actor=agent)
+        activation = rt.activate_process_version(version.process_version_id, actor=OWNER)
+        assert activation.process_version_id == version.process_version_id  # A24.2
+        assert _enum(activation.activated_by.kind) == "owner"  # A24.2
+        assert activation.activated_by.agent_name is None  # M27
+        assert activation.activated_at.epoch_us == instant  # A24.2, A19
+        if positions:
+            assert activation.store_position > positions[-1]  # A24.2, K-17
+        positions.append(activation.store_position)
+        answer = _answer(rt, "subject")
+        assert answer.process_version_id == version.process_version_id  # A24.3
+        assert [s.step_id for s in answer.steps] == [name]  # A24.2–3
+        assert _answer(rt, "subject", "other").process_version_id == other.process_version_id  # A24.3
+        for agent in (AUTHOR, HELPER):
+            _unchanged(rt, "not_permitted", rt.activate_process_version,
+                       version.process_version_id, actor=agent)
+        rt.clock.advance(ms=1)
+        before = rt.store_dump()
+        assert rt.activate_process_version(version.process_version_id, actor=OWNER) == activation  # A24.2
+        assert rt.store_dump() == before  # A24.2
+        assert rt.restart().started is True  # A18
+        assert _answer(rt, "subject") == answer  # A24.3, A24.8
+        before = rt.store_dump()
+        assert rt.activate_process_version(version.process_version_id, actor=OWNER) == activation  # A24.2
+        assert rt.store_dump() == before  # A24.2
+
+
+def test_state_refusal_order_and_digest_identity(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "f")
+    run = _run(rt, "f", "subject")
+    held = rt.value_digest(_json("subject"))
+    absent = rt.value_digest(_json("never-stored"))
+    (output,) = run.outputs
+    value_id = output.value.value_id
+    assert value_id != held  # M21, decision 71: separate identity subjects
+    version = _compose(rt, [_step("only", ["f"])])
+    for digest in (absent, held):
+        reason = _unchanged(rt, "unknown_reference", rt.read_process_state, "missingProc", digest)
+        assert "missingProc" in reason  # A24.3, State 5 Reason
+    for digest in (absent, held):
+        reason = _unchanged(rt, "refused", rt.read_process_state, "proc", digest)
+        assert "activ" in reason.lower()  # A24.3: no active version precedes digest
+    rt.activate_process_version(version.process_version_id, actor=OWNER)
+    for digest in (absent, value_id):
+        reason = _unchanged(rt, "refused", rt.read_process_state, "proc", digest)
+        assert "digest" in reason.lower() or digest in reason  # A24.3, State 5 Reason
+    _done(_only(rt), run)
+
+
+def test_unproven_inactive_flow_needs_no_process_proof(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "seed")
+    _run(rt, "seed", "subject")
+    held = rt.compose_flow_version(
+        "idle", "held", [_port("doc", "input", "open")], [_port("out", "output")],
+        [], [], [],
+    )
+    assert held.proof.proven is False  # A05 phase 6
+    _process(rt, "proc", [_step("only", ["idle"], subject_port="absent", carrying_port="gone")])
+    _waiting(_only(rt), "no_active_version")
+    _unchanged(rt, "refused", rt.start_run, "idle", [_value("doc", "subject")])
+    assert _enum(_run(rt, "seed", "subject").status) == "succeeded"  # A12.1
+    _waiting(_only(rt), "no_active_version")
+
+
+def test_active_alternatives_and_inactive_sibling(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "seed")
+    _run(rt, "seed", "subject")
+    _wire(rt, "idle", active=False)
+    missing_in = _wire(rt, "z", source="other")
+    missing_out = _wire(rt, "A", target="other")
+    both = _wire(rt, "b", source="other", target="gone")
+    _process(rt, "proc", [_step("only", ["z", "idle", "b", "A"])])
+    step = _only(rt)
+    _waiting(step, "incompatible_active_versions")
+    assert [(f.flow_id, f.flow_version_id) for f in step.flows] == [
+        ("A", missing_out), ("b", both), ("z", missing_in),
+    ]  # A24.6.6, A24.7
+    v1 = _wire(rt, "z")
+    _ready(_only(rt), ("z", v1, "read"))
+    v2 = _wire(rt, "A")
+    _wire(rt, "A", target="later", active=False)
+    _ready(_only(rt), ("A", v2, "read"), ("z", v1, "read"))
+
+
+@pytest.mark.parametrize("source,target", [
+    pytest.param("doc", "renamed", id="missing-output"),
+    pytest.param("renamed", "out", id="missing-input"),
+    pytest.param("renamed", "gone", id="both-missing"),
+])
+def test_incompatible_history_survives_compatible_activation(semantic_runtime, source, target):
+    rt = semantic_runtime
+    old = _wire(rt, "f", source, target)
+    _process(rt, "proc", [_step("only", ["f"])])
+    wrong = rt.start_run("f", [_value(source, "wrong")])
+    assert _enum(wrong.status) == "succeeded"  # A13.3
+    _waiting(_only(rt, "wrong"), "incompatible_run", wrong)
+    runs = [rt.start_run("f", [_value(source, "subject")]) for _ in range(2)]
+    for run in runs:
+        assert run.flow_version_id == old  # A12.2
+        assert _enum(run.status) == "succeeded"  # A24.4
+    _wire(rt, "other", source, target)
+    rt.start_run("other", [_value(source, "subject")])
+    _wire(rt, "f")
+    _waiting(_only(rt), "incompatible_run", *runs)
+    good = _run(rt, "f", "subject")
+    _done(_only(rt), good)
+    _wire(rt, "f", target="absent")
+    _done(_only(rt), good)
+
+
+def test_named_ports_fallback_and_carrying_digest(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "next")
+    _wire(rt, "unrelated")
+    _run(rt, "unrelated", "subject")
+    inputs = [_port(name, "input", "open") for name in ("doc", "key", "out")]
+    outputs = [_port(name, "output") for name in ("out", "result")]
+    version = rt.compose_flow_version(
+        "multi", "multiple ports", inputs, outputs, [],
+        [_edge("", "doc", "", "out"), _edge("", "out", "", "result")], [],
+    )
+    assert version.proof.proven is True  # A05 phase 3, decision 89
+    rt.activate_flow_version(version.flow_version.flow_version_id, actor=OWNER)
+    _process(rt, "proc", [
+        _step("B", ["next"], ["A"]),
+        _step("A", ["multi"], subject_port="key", carrying_port="result"),
+        _step("C", ["multi"], subject_port="missing", carrying_port="result"),
+        _step("D", ["multi"], subject_port="key", carrying_port="other"),
+        _step("E", ["multi"], subject_port="key", carrying_port="key"),
+    ])
+    wrong = rt.start_run("multi", [_value("doc", "subject"), _value("key", "wrong"),
+                                   _value("out", "decoy")])
+    assert _enum(wrong.status) == "succeeded"  # A24.4
+    states = _states(rt, "proc", "subject")
+    _ready(states["A"], ("multi", version.flow_version.flow_version_id, "read"))
+    _waiting(states["C"], "incompatible_run", wrong)
+    _waiting(states["D"], "incompatible_active_versions")
+    good = rt.start_run("multi", [_value("doc", "decoy"), _value("key", "subject"),
+                                  _value("out", "carried")])
+    for value in ("subject", "decoy", "unrelated"):
+        _run(rt, "next", value)
+    match = _run(rt, "next", "carried")
+    states = _states(rt, "proc", "subject")
+    _done(states["A"], good)
+    _done(states["B"], match)
+    _waiting(states["C"], "incompatible_run", wrong, good)
+    _waiting(states["D"], "incompatible_run", good)
+    _waiting(states["E"], "incompatible_run", good)
+    _waiting(_states(rt, "proc", "carried")["C"], "incompatible_run", good)
+
+
+def test_skipped_carrying_output_does_not_count(semantic_runtime):
+    rt = semantic_runtime
+    flag = dict(_port("flag", "output"), value_schema='{"enum":[true,false]}')
+    contract = rt.issue_contract_version(
+        "guard", "route subject", [_port("x", "input", "open")],
+        [_port("y", "output"), flag],
+    )
+    rt.add_trial_case(contract, [_value("x", "sample")])
+    code = "def run(inputs):\n    return {'y': inputs['x'], 'flag': inputs['x'] == 'yes'}\n"
+    assert _enum(rt.submit_implementation(contract, code).verdict.verdict) == "admitted"  # A04.3
+    edge = dict(_edge("v", "y", "", "out"), guard={"guard_port": "flag", "guard_value": "true"})
+    flow = rt.compose_flow_version(
+        "guarded", "route", [_port("doc", "input", "open")], [_port("out", "output")],
+        [_function_node("v", contract)], [_edge("", "doc", "v", "x"), edge], [],
+    )
+    assert flow.proof.proven is True  # A05.4
+    version = flow.flow_version.flow_version_id
+    rt.activate_flow_version(version, actor=OWNER)
+    _process(rt, "proc", [_step("only", ["guarded"])])
+    skipped = _run(rt, "guarded", "no")
+    assert _enum(skipped.status) == "succeeded"  # A13.7
+    assert _enum(skipped.outputs[0].reason) == "skipped_by_guard"  # OutputReason, A13.7
+    _ready(_only(rt, "no"), ("guarded", version, "read"))
+    produced = _run(rt, "guarded", "yes")
+    _done(_only(rt, "yes"), produced)
+
+
+def test_recursive_counts_reuse_and_alternative_predecessors(semantic_runtime):
+    rt = semantic_runtime
+    for name in ("left", "right", "outside", "middle", "last"):
+        _suffix_flow(rt, name, "/" + name)
+    _process(rt, "proc", [
+        _step("Z", ["last"], ["M"]),
+        _step("M", ["middle"], ["R", "L"]),
+        _step("N", ["middle"], ["R", "L"]),
+        _step("O", ["outside"]),
+        _step("R", ["right"]),
+        _step("L", ["left"]),
+    ])
+    wrong = _run(rt, "left", "wrong")
+    left = _run(rt, "left", "subject")
+    _run(rt, "outside", "subject")
+    for value in ("wrong/left", "subject/outside", "subject", "other"):
+        _run(rt, "middle", value)
+        _run(rt, "last", value + "/middle")
+    states = _states(rt, "proc", "subject")
+    _done(states["L"], left)
+    _done(_states(rt, "proc", "wrong")["L"], wrong)
+    assert states["R"].state == "ready"  # A24.6.7
+    assert states["M"].state == "not_reached"  # A24.6.2: one unfinished
+    assert states["Z"].state == "not_reached"  # A24.6.2
+    first = _run(rt, "middle", "subject/left")
+    last = _run(rt, "last", "subject/left/middle")
+    states = _states(rt, "proc", "subject")
+    _done(states["M"], first)
+    _done(states["N"], first)
+    _done(states["Z"], last)
+    right = _run(rt, "right", "subject")
+    second = _run(rt, "middle", "subject/right")
+    states = _states(rt, "proc", "subject")
+    _done(states["R"], right)
+    _done(states["M"], first, second)
+    _done(states["N"], first, second)
+    _done(states["Z"], last)
+
+
+def test_legacy_successor_cannot_follow_recorded_end(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "a")
+    _wire(rt, "b")
+    _process(rt, "proc", [_step("A", ["a"]), _step("B", ["b"], ["A"])])
+    a = _run(rt, "a", "subject")
+    b = _run(rt, "b", "subject")
+    _done(_states(rt, "proc", "subject")["B"], b)
+    rt.stop()
+    rt.faults.clear_run_positions(b.run_id)
+    assert rt.restart().started is True  # decision 67
+    states = _states(rt, "proc", "subject")
+    _done(states["A"], a)
+    assert states["B"].state == "ready"  # A24-4: missing start follows no end.
+    later = _run(rt, "b", "subject")
+    _done(_states(rt, "proc", "subject")["B"], later)
+
+
+def test_overlap_and_reversed_clock(semantic_runtime):
+    rt = semantic_runtime
+    stub = _effect_flow(rt, "gate", "external-effect")
+    _wire(rt, "copy")
+    _process(rt, "proc", [
+        _step("A", ["gate"]), _step("B", ["copy"], ["A"]),
+        _step("C", ["gate"], ["A"]),
+    ])
+    rt.clock.set(TODAY)
+    a = _run(rt, "gate", "subject")
+    early = _run(rt, "copy", "drafted")
+    overlap = _run(rt, "gate", "drafted")
+    assert _enum(early.status) == "succeeded"  # A24.4
+    assert _enum(overlap.status) == "awaiting_approval"  # A10.2
+    ended = rt.continue_after_approval(a.waiting[0].approval_id, "approve", actor=OWNER)
+    assert _enum(ended.status) == "succeeded"  # A24.4
+    states = _states(rt, "proc", "subject")
+    _done(states["A"], a)
+    assert states["B"].state == "ready"  # A24.5: started during A
+    assert states["C"].state == "ready"  # A24.6.3: premature wait
+    rt.continue_after_approval(overlap.waiting[0].approval_id, "approve", actor=OWNER)
+    assert _states(rt, "proc", "subject")["C"].state == "ready"  # A24.5: ended after A
+    rt.clock.set(YESTERDAY)
+    late = _run(rt, "copy", "drafted")
+    valid = _run(rt, "gate", "drafted")
+    _waiting(_states(rt, "proc", "subject")["C"], "run_waits", valid)
+    rt.continue_after_approval(valid.waiting[0].approval_id, "approve", actor=OWNER)
+    states = _states(rt, "proc", "subject")
+    _done(states["B"], late)
+    _done(states["C"], valid)
+    assert len(stub.requests) == 3  # A24.8
+
+
+def test_store_order_and_all_outputs_of_one_flow(semantic_runtime):
+    rt = semantic_runtime
+    stub = _effect_flow(rt, "gate", "external-effect")
+    _wire(rt, "copy")
+    _wire(rt, "next")
+    _process(rt, "proc", [_step("A", ["copy", "gate"]), _step("B", ["next"], ["A"])])
+    rt.clock.set(TODAY)
+    first = _run(rt, "gate", "subject")
+    middle = _run(rt, "copy", "subject")
+    last = _run(rt, "gate", "subject")
+    rt.clock.set(YESTERDAY)
+    for run, value in ((last, "two"), (first, "one")):
+        stub.on("POST", "/drafts", json={"y": value})
+        result = rt.continue_after_approval(run.waiting[0].approval_id, "approve", actor=OWNER)
+        assert _enum(result.status) == "succeeded"  # A24.4
+    repeated = _run(rt, "copy", "subject")
+    one = _run(rt, "next", "one")
+    two = _run(rt, "next", "two")
+    states = _states(rt, "proc", "subject")
+    _done(states["A"], first, middle, last, repeated)
+    _done(states["B"], one, two)
+
+
+def _effect_version(rt, flow, binding, source="doc", target="out", nodes=("save",)):
+    result = rt.compose_flow_version(
+        flow, f"A24 witness: {flow}", [_port(source, "input", "open")],
+        [_port(target, "output")], [_operation_node(n, binding) for n in nodes],
+        [_edge("", source, n, "x") for n in nodes] + [_edge(nodes[0], "y", "", target)], [],
+    )
+    assert result.proof.proven is True  # A05: accepted binding, complete wiring
+    version = result.flow_version.flow_version_id
+    rt.activate_flow_version(version, actor=OWNER)
+    return version
+
+
+def _binding(rt):
+    return rt.active_flow_version("gate").active_version.nodes[0].binding_id
+
+
+def test_waits_use_pinned_ports_and_precede_incompatibility(semantic_runtime):
+    rt = semantic_runtime
+    stub = _effect_flow(rt, "gate", "external-effect")
+    binding = _binding(rt)
+    _effect_version(rt, "other", binding)
+    _wire(rt, "copy")
+    _process(rt, "proc", [_step("A", ["copy", "gate"])])
+    _run(rt, "other", "subject")
+    _run(rt, "gate", "wrong")
+    _effect_version(rt, "gate", binding, source="renamed")
+    rt.start_run("gate", [_value("renamed", "subject")])
+    _effect_version(rt, "gate", binding, target="gone")
+    _run(rt, "gate", "subject")
+    _ready(_only(rt), ("copy", rt.active_flow_version("copy").active_version.flow_version_id, "read"))
+    _wire(rt, "copy", target="gone")
+    incompatible = _run(rt, "copy", "subject")
+    _waiting(_only(rt), "incompatible_run", incompatible)
+    pinned = _effect_version(rt, "gate", binding, nodes=("z", "A"))
+    first = _run(rt, "gate", "subject")
+    second = _run(rt, "gate", "subject")
+    for run in (first, second):
+        assert run.flow_version_id == pinned  # A12.2
+        assert [p.node_id for p in run.waiting] == ["A", "z"]  # A13, M20
+        assert all(p.approval_id for p in run.waiting)  # A10.2
+    _effect_version(rt, "gate", binding, source="new")
+    _waiting(_only(rt), "run_waits", first, second)
+    assert stub.requests == []  # A24.8
+    for point in first.waiting:
+        finished = rt.continue_after_approval(point.approval_id, "approve", actor=OWNER)
+    assert _enum(finished.status) == "succeeded"  # A12.2
+    _done(_only(rt), first)
+
+
+@pytest.mark.parametrize("effect,reason", [
+    pytest.param("read", "service_unreachable", id="unreachable"),
+    pytest.param("draft-write", "outcome_unknown", id="unknown"),
+])
+def test_pending_waits_are_reported_without_resend(semantic_runtime, effect, reason):
+    rt = semantic_runtime
+    stub = _effect_flow(rt, "gate", effect)
+    stub.on("POST", "/drafts", action="drop_after_request")
+    _process(rt, "proc", [_step("only", ["gate"])])
+    run = _run(rt, "gate", "subject")
+    assert _enum(run.status) == "pending"  # RunStatus, A13.8
+    assert [_enum(p.reason) for p in run.waiting] == [reason]  # A09.5
+    before = rt.store_dump()
+    _waiting(_only(rt), "run_waits", run)
+    rt.clock.advance(days=7)
+    _waiting(_only(rt), "run_waits", run)
+    assert rt.store_dump() == before  # A24-6
+    assert len(stub.requests) == 1  # A24.8
+
+
+def test_incompatible_success_requires_precedence_and_matching_input(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "root")
+    _wire(rt, "bad", target="gone")
+    _wire(rt, "other", target="gone")
+    _process(rt, "proc", [_step("A", ["root"]), _step("B", ["bad"], ["A"])])
+    _run(rt, "bad", "subject")
+    _run(rt, "root", "subject")
+    _run(rt, "bad", "wrong")
+    _run(rt, "other", "subject")
+    _waiting(_states(rt, "proc", "subject")["B"], "incompatible_active_versions")
+    first = _run(rt, "bad", "subject")
+    _wire(rt, "bad", source="renamed", target="gone")
+    second = rt.start_run("bad", [_value("renamed", "subject")])
+    _wire(rt, "bad")
+    _waiting(_states(rt, "proc", "subject")["B"], "incompatible_run", first, second)
+
+
+def test_not_reached_precedes_all_wait_reasons(semantic_runtime):
+    rt = semantic_runtime
+    _effect_flow(rt, "gate", "external-effect")
+    _wire(rt, "root")
+    _wire(rt, "unfinished")
+    _wire(rt, "idle", active=False)
+    _wire(rt, "bad", target="gone")
+    _wire(rt, "ready")
+    after = ["root", "unfinished"]
+    _process(rt, "proc", [
+        _step("root", ["root"]), _step("unfinished", ["unfinished"]),
+        *[_step(name, [name], after) for name in ("gate", "bad", "idle", "ready")],
+    ])
+    _run(rt, "root", "subject")
+    _run(rt, "gate", "subject")
+    _run(rt, "bad", "subject")
+    states = _states(rt, "proc", "subject")
+    for name in ("gate", "bad", "idle", "ready"):
+        assert states[name].state == "not_reached"  # A24.6.2
+    _run(rt, "ready", "subject")
+    assert _states(rt, "proc", "subject")["ready"].state == "done"  # A24.6.1 before .2
+
+
+@pytest.mark.parametrize("ending", [
+    pytest.param("failed", id="failed"),
+    pytest.param("refused", id="refused"),
+    pytest.param("cancelled", id="cancelled"),
+])
+def test_unsuccessful_runs_have_no_effect_or_retry(semantic_runtime, ending):
+    rt = semantic_runtime
+    stub = _effect_flow(rt, "gate", "external-effect")
+    binding = _binding(rt)
+    _wire(rt, "seed")
+    _run(rt, "seed", "subject")
+    _process(rt, "proc", [_step("first", ["gate"]), _step("later", ["gate"], ["first"])])
+    initial = _answer(rt, "subject")
+    for target in ("out", "gone"):
+        _effect_version(rt, "gate", binding, target=target)
+        prior = _answer(rt, "subject")
+        run = _run(rt, "gate", "subject")
+        if ending == "cancelled":
+            ended = rt.cancel_run(run.run_id, actor=OWNER)
+        elif ending == "refused":
+            ended = rt.continue_after_approval(run.waiting[0].approval_id, "refuse", actor=OWNER)
+        else:
+            stub.on("POST", "/drafts", status=409, json={})
+            ended = rt.continue_after_approval(run.waiting[0].approval_id, "approve", actor=OWNER)
+        assert _enum(ended.status) == ending  # A09.5, A10.3, A14.3
+        count = len(stub.requests)
+        before = rt.store_dump()
+        assert _answer(rt, "subject") == prior  # A24.6
+        rt.clock.advance(days=3)
+        assert _answer(rt, "subject", actor=HELPER) == prior  # A24.7–8
+        assert rt.store_dump() == before  # A24-6
+        assert len(stub.requests) == count  # A24.8
+    assert initial.steps[0].state == "ready"  # A24.6.7
+    assert initial.steps[1].state == "not_reached"  # A24.6.2
+
+
+@pytest.mark.parametrize("level", [
+    pytest.param("open", id="open"),
+    pytest.param("business_confidential", id="business"),
+    pytest.param("personal_data", id="personal"),
+])
+def test_subject_class_and_value_free_ordered_answer(semantic_runtime, level):
+    rt = semantic_runtime
+    secret = "private-subject-742901"
+    _wire(rt, "f", level=level)
+    version = _process(rt, "proc", [_step("a", ["f"]), _step("Z", ["f"])])
+    rt.clock.set(TODAY)
+    first = _run(rt, "f", secret)
+    rt.clock.set(YESTERDAY)
+    second = _run(rt, "f", secret)
+    before = rt.store_dump()
+    answer = _answer(rt, secret)
+    assert answer.process_version_id == version  # A24.3
+    assert _enum(answer.subject_class) == level  # A24.7, M33
+    assert [s.step_id for s in answer.steps] == ["Z", "a"]  # A24.7
+    for step in answer.steps:
+        _done(step, first, second)
+    for actor in (OWNER, AUTHOR, HELPER):
+        shown = _answer(rt, secret, actor=actor)
+        assert shown == answer  # A24.7
+        assert secret not in repr(shown)  # A24.7: no subject or carrying value
+    assert rt.store_dump() == before  # A24-6
+
+
+def test_highest_class_of_equal_content(semantic_runtime):
+    rt = semantic_runtime
+    _wire(rt, "open_flow")
+    _wire(rt, "business", level="business_confidential")
+    _wire(rt, "personal", level="personal_data")
+    _process(rt, "proc", [_step("only", ["open_flow"])])
+    text = "same-private-content-84721"
+    run = _run(rt, "open_flow", text)
+    for flow, highest in (
+        ("open_flow", "open"),
+        ("business", "business_confidential"),
+        ("personal", "personal_data"),
+        ("open_flow", "personal_data"),
+    ):
+        if flow != "open_flow" or highest == "personal_data":
+            _run(rt, flow, text)
+        answer = _answer(rt, text)
+        assert _enum(answer.subject_class) == highest  # A24.7, classes_of_digest
+        assert text not in repr(answer)  # A24.7
+        for actor in (AUTHOR, HELPER):
+            assert _answer(rt, text, actor=actor) == answer  # A24.7
+        if flow == "personal":
+            _done(answer.steps[0], run)
+
+
+def _history(rt):
+    return tuple(
+        rt.page_records(kind, page_size=200).records
+        for kind in ("run", "node_execution", "approval", "grant", "effect_attempt")
+    )
+
+
+def test_stable_snapshot_across_restart_and_ordinary_authority(semantic_runtime):
+    rt = semantic_runtime
+    stub = _effect_flow(rt, "gate", "external-effect")
+    _wire(rt, "copy")
+    _wire(rt, "idle", active=False)
+    _process(rt, "proc", [
+        _step("z", ["gate"], ["a"]),
+        _step("b", ["gate"]),
+        _step("a", ["copy"]),
+        _step("c", ["idle"]),
+        _step("d", ["copy"], ["c"]),
+    ])
+    first = _run(rt, "copy", "subject")
+    second = _run(rt, "copy", "subject")
+    wait = _run(rt, "gate", "subject")
+    history = _history(rt)
+    before = rt.store_dump()
+    answer = _answer(rt, "subject")
+    assert [s.step_id for s in answer.steps] == ["a", "b", "c", "d", "z"]  # A24.7
+    _done(answer.steps[0], first, second)
+    _waiting(answer.steps[1], "run_waits", wait)
+    _waiting(answer.steps[2], "no_active_version")
+    assert answer.steps[3].state == "not_reached"  # A24.6.2
+    _waiting(answer.steps[4], "run_waits", wait)
+    rt.clock.advance(days=14)
+    for actor in (HELPER, AUTHOR, OWNER):
+        assert _answer(rt, "subject", actor=actor) == answer  # A24-5
+    assert rt.store_dump() == before  # A24-6
+    assert _history(rt) == history  # A24.8
+    assert rt.restart().started is True  # A14.5
+    before = rt.store_dump()
+    for actor in (OWNER, AUTHOR, HELPER):
+        assert _answer(rt, "subject", actor=actor) == answer  # A24-5
+    assert rt.store_dump() == before  # A24-6
+    assert _history(rt) == history  # A24.8
+    assert stub.requests == []  # A24.8
+    new = _run(rt, "gate", "subject")
+    assert _enum(new.status) == "awaiting_approval"  # A24.8, A10.1
+    assert new.waiting[0].approval_id != wait.waiting[0].approval_id  # A10.2
+    assert stub.requests == []  # A24.8: no authority granted by reads
+    _waiting(_only_gate(rt), "run_waits", wait, new)
+    approved = rt.continue_after_approval(new.waiting[0].approval_id, "approve", actor=OWNER)
+    assert _enum(approved.status) == "succeeded"  # A10.3
+    assert len(stub.requests) == 1  # A24.8
+    _done(_only_gate(rt), new)
+    assert len(stub.requests) == 1  # A24.8: no retry of the first wait
+
+
+def _only_gate(rt):
+    return _states(rt, "proc", "subject")["b"]
+
+
+# UNSETTLED: The fixture installs only one author and exposes no simultaneous process submissions or process history pages.
+# UNSETTLED: No listed fault fails a process composition transaction or exposes preliminary internal reads.
+# UNSETTLED: clear_run_positions removes both positions. No listed call removes only a start while retaining an end.
+# UNSETTLED: The absolute position counter and a process activation history are not exposed.
+# UNSETTLED: The runtime manifest description and the supplied ManifestServiceRecord disagree on field names.
+# UNSETTLED: The supplied model and decision disagree on effect, disclosure, wait and state names. The witnesses use the decision's vocabulary where it names the case.
+# UNSETTLED: No listed call exposes a scheduler queue. Deferred work is observable through histories and service requests.
