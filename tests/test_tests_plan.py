@@ -182,3 +182,28 @@ def test_the_room_has_a_graph_of_its_own(case):
     assert step() == ("run_diagnosis", "tests.run")  # the room waits for the first assembly
     assert not any("tests_plan" in other.nodes for name, other in graphs.GRAPHS.items() if name != "tests")
     assert graph.served(case, "tests_plan", factory_root=None, **bound)["ready"]
+
+
+def test_an_invariant_without_a_name_is_asked_about_by_its_place(case):
+    rules = (case / "02_rules.md").read_text(encoding="utf-8")
+    block = "loan open => age(loan) < 7 days and not returned(loan)   -- A01-1\n"
+    assert block in rules
+    (case / "02_rules.md").write_text(rules.replace(block, """send(loan) AND open
+-> (told(borrower))
+   OR (closed(shop))
+told_at_most_once
+silence -/> change
+"""), encoding="utf-8")
+    units = plan.decisions(case)["A01"]["units"]
+    assert units["A01-1"].splitlines()[1:] == ["-> (told(borrower))", "   OR (closed(shop))"]
+    assert (units["A01-2"], units["A01-3"]) == ("told_at_most_once", "silence -/> change")
+    assert "A01-4" not in units
+
+
+def test_a_misquoted_passage_nothing_rests_on_does_not_ask_again(case):
+    reach = {"items": [{**REACH["items"][0], "quotes": ["No such words.", "The shop sends no letters."]}, *REACH["items"][1:]]}
+    provider = Provider(reach=[reach])
+    plan.check(case, provider)
+    assert len(provider.asked) == 3
+    assert plan.pending(case) == []
+    assert plan.load(case)["answers"]["A01 reach"]["rows"][0]["quotes"] == ["The shop sends no letters."]
