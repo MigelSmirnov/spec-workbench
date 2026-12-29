@@ -152,3 +152,12 @@ def test_a_call_the_list_gives_in_words_is_named_and_an_answers_method_is_not():
     assert surface.unread(head + "| `put(name)` puts a file; `names()` → every name | `outside` |\n") == ["put(name)"]
     assert surface.unread(LIST) == []
     assert surface.unread("| kind | call |\n|---|---|\n| `put(name)` puts | x |\n") == []
+
+
+def test_an_objects_calls_given_in_the_text_of_its_row_are_named_as_unchecked(case):
+    assert "SURFACE-CALLS-IN-TEXT" not in _codes(case)
+    _change(case / surface.SURFACE, "| `clock.set`, `clock.advance` | `clock` | `clock.now` |",
+            "| `clock` | `clock` | `set(day)`, `advance(days=0)` |")
+    (said,) = [one for one in surface.status(case)["findings"] if one["code"] == "SURFACE-CALLS-IN-TEXT"]
+    assert said["severity"] == "warning"
+    assert said["message"].endswith(": clock.advance, clock.set")
