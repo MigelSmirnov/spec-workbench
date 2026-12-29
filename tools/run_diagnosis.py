@@ -36,7 +36,9 @@ TOP = 20
 KINDS = ("unreached", "failed", "survived")
 # cause -> who corrects it; "quoted" is the state the quoted demand stands in, None when nothing has to change
 CAUSES = {"rule_without_test": "quoted", "test_too_narrow": "tests", "test_against_spec": "tests", "no_seam": "state 6",
-          "code_against_spec": "factory", "code_invented": "state 2", "decision_unclear": "quoted", "not_reachable": None}
+          "code_against_spec": "factory", "code_invented": "state 2", "decision_unclear": "quoted", "not_reachable": None,
+          "surface_unclear": "surface"}
+SURFACE = "tests/semantic/RUNTIME_SURFACE.md"  # the one list of what a test may call; quoted for what is its owner's or the tests'
 ASKED = ("rule_without_test", "test_too_narrow", "not_reachable", "no_seam", "code_against_spec", "code_invented")
 UNQUOTED = ("code_invented",)  # nothing can be quoted for what no document says
 INSTRUCTIONS = """An application was generated from a specification and its tests were run. You are given one generated
@@ -72,6 +74,14 @@ def _digest(text: str) -> str:
 
 def _documents(case: Path) -> dict[str, tuple[int, str]]:
     return {path.name: (state, path.read_text(encoding="utf-8")) for state, path in design_documents(case, 7)}
+
+
+def _carriers(case: Path, documents: dict[str, tuple[int, str]], cause: str) -> dict[str, tuple[int, str]]:
+    """Where a passage of a cause may stand: the documents, and the list of calls for a cause of the list or of the tests."""
+    path = case / SURFACE
+    if CAUSES[cause] not in ("surface", "tests") or not path.is_file():
+        return documents
+    return {**documents, path.name: (6, path.read_text(encoding="utf-8"))}
 
 
 @lru_cache(64)
@@ -259,7 +269,7 @@ def settle(case: Path, key: str, cause: str, quote: str, note: str, lines: str =
     entry: dict[str, Any] = {"cause": cause, "quotes": [plain(quote)] if quote.strip() else [], "note": note.strip()}
     if not entry["quotes"] and cause not in (*UNQUOTED, "not_reachable"):
         raise DiagnosisError("quote the passage the cause rests on: that the code does so is no cause")
-    if entry["quotes"] and _state(entry, _documents(case)) is None:
+    if entry["quotes"] and _state(entry, _carriers(case, _documents(case), cause)) is None:
         raise DiagnosisError("the documents do not carry this passage")
     if key.startswith("unreached "):
         chosen = {line - item["first_line"] for line in _lines(lines)} if lines else _lines(item["lines"])
@@ -297,7 +307,7 @@ def corrections(case: Path) -> list[dict[str, Any]]:
     documents, out = _documents(case), []
     for key, item in load(case)["observed"].items():
         for cause in item["causes"]:
-            state, owner = _state(cause, documents), CAUSES[cause["cause"]]
+            state, owner = _state(cause, _carriers(case, documents, cause["cause"])), CAUSES[cause["cause"]]
             row = {"key": key, **cause, "owner": f"state {state}" if owner == "quoted" else owner}
             if "lines" in cause:
                 row["lines"] = _spans({line + item["first_line"] for line in _lines(cause["lines"])})
@@ -354,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--only", nargs="+", metavar="MODULE.FUNCTION")
             command.add_argument("--provider", choices=("codex", "openai"), default="codex")
         if name in ("set", "keep"):
-            command.add_argument("key")
+            command.add_argument("key", help="of an observation" + ("; with a `*` at its end, all that begin so" if name == "set" else ""))
         if name == "set":
             command.add_argument("cause", choices=CAUSES)
             command.add_argument("--quote", default="")
@@ -383,7 +393,13 @@ def main(argv: list[str] | None = None) -> int:
             payload = check(args.case, args.app, {"codex": CodexCliProvider, "openai": OpenAIProvider}[args.provider](),
                             args.only)
         elif args.command == "set":
-            payload = settle(args.case, args.key, args.cause, args.quote, args.note, args.lines)
+            keys = [args.key]
+            if args.key.endswith("*"):
+                keys = [key for key in load(args.case)["observed"] if key.startswith(args.key[:-1])]
+                if not keys:
+                    raise DiagnosisError(f"{args.key}: the run left nothing of such a name to explain")
+            payload = [settle(args.case, key, args.cause, args.quote, args.note, args.lines) for key in keys][-1]
+            payload = {**payload, "set": len(keys)}
         else:
             payload = {"kept": keep(args.case, args.key, args.reason)}
         print(json.dumps(payload, ensure_ascii=False, indent=2))

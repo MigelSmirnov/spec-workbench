@@ -145,14 +145,16 @@ An answer that breaks one of these is asked for once more and then stays outside
 |---|---|
 | It calls what is listed, with the parameters given | As the surface does |
 | Every tagged witness has its test; every case a literal name of at most 60 characters | A case without a name cannot be followed from one version to the next; a value of 50 MB became a name once |
-| A correction closes each finding with a test that is there, or declines it with a reason | The judge's list is no advice |
+| A correction closes each finding with a test that is there, or declines it: `document`, `conflict` or `no_call` | The judge's list is no advice |
+| A finding declined for what the documents say carries the passages, word for word; for a conflict, two that differ | On the kernel's A10 25 findings of 118 were declined, many for names "in conflict" that are the same |
 | A correction loses no case and changes no test or value unsaid | Two faults the first version noticed passed the corrected one |
+| It changes no helper, fixture or constant that earlier tests use unsaid | On A10 one helper changed, and a test that had passed failed |
 
 The kept answer is whole. When the list or a decision was wrong and not the answer, mend that and `take` it.
 Nobody is asked while the list gives a call that cannot be read: no answer could use it.
 
-The last check reads the tests and their values, not their helpers. It sees that something changed, not whether
-that weakened it.
+The last two checks see that something changed, not whether that weakened it. Nor does a quotation show that a finding was
+rightly declined: `status` lists what the author declined, as warnings. Read them; `no_call` stands on the author's word.
 
 Once the application has run, what `run_diagnosis` traced to the tests comes back here as a finding: a failure by its
 file, an unnoticed fault by the decision its quotation stands in. So does a decision whose text changed. A cause of the tests that reaches no decision this way is a stop: quote the
@@ -222,12 +224,14 @@ lines the tests do run: a line that ran is not a line that was checked. The Fact
 change that changes nothing (`not_reachable`). Of 30 on Registry its tests noticed 17; of six survivors read
 by hand four were gaps and two looked harmless.
 
-A model answers for the unreached places. The causes of the other two are entered with `set`.
+A model answers for the unreached places. The causes of the other two are entered with `set`; a key that ends with `*`
+stands for all that begin so. On A10 two rows of the surface left 37 cases of 87 failing.
 
 | Cause | Who corrects |
 |---|---|
 | `rule_without_test`, `decision_unclear` | The state the quoted demand stands in |
 | `test_too_narrow`, `test_against_spec` | The author of the tests |
+| `surface_unclear` | The owner of the surface: a row leaves a use open. Quote the row. Then its tests are read again |
 | `no_seam` | State 6, where the points a test may enter are named |
 | `code_against_spec` | The Factory: the code or its generator |
 | `code_invented` | State 2: no document says what should happen, so it is decided first |

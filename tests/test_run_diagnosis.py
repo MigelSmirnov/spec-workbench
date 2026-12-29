@@ -162,3 +162,21 @@ def test_a_cause_entered_by_hand_replaces_the_answer_for_its_lines(case, app):
     assert {row["lines"]: row["owner"] for row in diagnosis.corrections(case)} == {"6": "state 2", "8": None, "10": None}
     with pytest.raises(diagnosis.DiagnosisError, match="not among"):
         diagnosis.settle(case, key, "not_reachable", "", "x", "7")
+
+
+def test_a_row_of_the_surface_carries_its_owners_cause_and_the_tests_but_no_demand(case, app, tmp_path, capsys):
+    (case / "tests/semantic").mkdir(parents=True)
+    (case / diagnosis.SURFACE).write_text("| `lend(book)` | the book in the raw form |\n", encoding="utf-8")
+    junit = tmp_path / "j.xml"
+    junit.write_text(JUNIT, encoding="utf-8")
+    diagnosis.take(case, "b1", app, {"functions": []}, junit, ["one", "other"])
+    quote = "the book in the raw form"
+    for cause in ("rule_without_test", "code_against_spec"):
+        with pytest.raises(diagnosis.DiagnosisError, match="do not carry"):
+            diagnosis.settle(case, "survived one", cause, quote, "n")
+    assert diagnosis.main(["set", str(case), "failed *", "surface_unclear", "--quote", quote, "--note", "whose form"]) == 0
+    assert diagnosis.main(["set", str(case), "survived *", "test_against_spec", "--quote", quote, "--note", "n"]) == 0
+    assert diagnosis.main(["set", str(case), "nothing *", "surface_unclear", "--quote", quote, "--note", "n"]) == 2
+    assert diagnosis.status(case)["summary"] == {"unexplained": 0, "corrections": {"surface": 1, "tests": 2}}
+    (case / diagnosis.SURFACE).write_text("| `lend(book)` | the book as the model has it |\n", encoding="utf-8")
+    assert {item["code"] for item in diagnosis.status(case)["findings"]} == {"RUN-UNPROVEN"}

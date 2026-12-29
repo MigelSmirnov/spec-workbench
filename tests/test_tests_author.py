@@ -125,7 +125,7 @@ def test_a_correction_that_loses_or_skips_something_stays_outside(case, answer, 
 
 def test_a_loss_that_is_said_is_taken(case):
     less = FIRST.replace("[1, 7], ids=[\"one\", \"seven\"]", "[1], ids=[\"one\"]")
-    model = Model(correct=[_answer(less, {"F1": {"declined": "no call"}}, **{"test_lent[seven]": "the same as one"})])
+    model = Model(correct=[_answer(less, {"F1": {"declined": "no call", "because": "no_call"}}, **{"test_lent[seven]": "the same as one"})])
     author.run(case, model, steps=2)
     assert author.run(case, model)["failed"] == [] and author.status(case)["ready"]
 
@@ -305,3 +305,55 @@ def test_a_declined_fault_needs_no_run(case, monkeypatch):
     assert author.status(case)["ready"]
     with pytest.raises(author.AuthorError, match="must carry"):
         author.prove(case, {})
+
+
+@pytest.mark.parametrize(("told", "why"), [
+    ({}, "because of what"),
+    ({"because": "document"}, "quotes none"),
+    ({"because": "document", "quotes": ["A book is lent for a year."]}, "do not carry"),
+    ({"because": "conflict", "quotes": ["A book is lent for one", "A book is lent for one"]}, "two passages that differ"),
+    ({"because": "conflict", "quotes": ["lent for one to seven days"]}, "two passages that differ"),
+], ids=["bare", "no-quote", "invented", "same-twice", "one-side"])
+def test_a_finding_is_not_declined_on_a_word_about_the_documents(case, told, why):
+    answer = _answer(FIRST, {"F1": {"declined": "the names conflict", **told}})
+    author.run(case, Model(), steps=2)
+    failed = author.run(case, Model(correct=[answer, answer]))["failed"]
+    assert len(failed) == 1 and why in failed[0]
+
+
+def test_a_decline_that_is_taken_is_shown_to_whoever_reads_the_status(case):
+    quotes = ["A book is lent for one to seven days.", "a book lent for eight days is refused"]
+    answer = _answer(FIRST, {"F1": {"declined": "they differ", "because": "conflict", "quotes": quotes}})
+    author.run(case, Model(correct=[answer]), steps=3)
+    report = author.status(case)
+    assert report["ready"] and "AUTHOR-DECLINED" in _codes(case)
+
+
+HELPED = FIRST.replace("import pytest\n", """import pytest
+
+BOOK = "b"
+
+
+def _lend(rt, days):
+    return rt.lend(BOOK, days=days)
+""").replace('semantic_runtime.lend("b", days=days)', "_lend(semantic_runtime, days)")
+
+
+@pytest.mark.parametrize(("old", "new", "name"), [
+    ("return rt.lend(BOOK, days=days)", "return rt.lend(BOOK, days=days + 0)", "_lend"),
+    ('BOOK = "b"', 'BOOK = "c"', "BOOK"),
+], ids=["helper", "constant-behind-it"])
+def test_what_earlier_tests_share_does_not_change_unsaid(case, old, new, name):
+    text, closed = HELPED.replace(old, new) + ZERO, {"F1": {"tests": ["test_zero_refused"]}}
+    author.run(case, Model(write=[HELPED]), steps=2)
+    silent = _answer(text, closed)
+    failed = author.run(case, Model(correct=[silent, silent]))["failed"]
+    assert len(failed) == 1 and f"{name}, which 1 tests of the file use, changed" in failed[0]
+    assert author.run(case, Model(correct=[_answer(text, closed, **{name: "the list gives it so"})]))["failed"] == []
+
+
+def test_a_new_helper_or_another_docstring_is_no_change(case):
+    said = HELPED.replace("def _lend(rt, days):\n", 'def _lend(rt, days):\n    """Lend."""\n')
+    author.run(case, Model(write=[HELPED]), steps=2)
+    answer = _answer(said + "\n\ndef _new():\n    return 0\n" + ZERO, {"F1": {"tests": ["test_zero_refused"]}})
+    assert author.run(case, Model(correct=[answer]))["failed"] == []

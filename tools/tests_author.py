@@ -38,6 +38,7 @@ STATES = (2, 5, 6)
 MARK = "=== FINDINGS ==="
 NAME_LIMIT = 60
 WORKERS = 2
+BECAUSE = ("document", "conflict", "no_call")
 LISTS = {"expectations": "E", "faults": "F", "misuse": "M"}
 REQUESTS = {"write": 3, "judge": 2, "correct": 1}  # still to come from this step on, retries aside
 
@@ -67,11 +68,18 @@ Rules:
 WRITE = AUTHOR + "Reply with the text of the Python file and nothing else."
 CORRECT = AUTHOR + f"""
 You wrote the file below. A judge read it, and it may have been run. Correct it once, finding by finding.
-- Close each finding with tests that show it, or decline it: a document contradicts it, or no listed call can show it.
+- Close each finding with tests that show it, or decline it, and say because of what:
+  - "document": a document says otherwise than the finding; quote it.
+  - "conflict": two documents contradict each other; quote both passages.
+  - "no_call": no listed call can show it; name what is missing.
+  Each quote is one continuous passage copied verbatim. Two names are in conflict only if they are spelled differently: compare
+  them letter by letter before you say so. Quotes that are not in the documents are not taken.
 - Take nothing away. Every test and every named case stays, with its assertions; leave a test no finding speaks of as it is,
-  character for character. If a case has to go or such a test has to change, say why under "changed".
+  character for character. If a case has to go or such a test has to change, say why under "changed", by its name. So too for
+  a helper, a fixture or a constant that tests of the file already use: it changes them all.
 Reply with the whole corrected file, then a line `{MARK}`, then one JSON object that names every finding once:
-{{"findings": {{"F1": {{"tests": ["test_name", "test_other[case]"]}}, "F2": {{"declined": "<why>"}}}},
+{{"findings": {{"F1": {{"tests": ["test_name", "test_other[case]"]}}, "F2": {{"declined": "<why>",
+ "because": "document|conflict|no_call", "quotes": [""]}}}},
  "changed": {{"test_name[case]": "<why>"}}}}"""
 JUDGE = """You judge a file of tests that somebody else wrote for one accepted decision, before any code exists. You are given the
 specification, the list of what a test may call, and the file. No run of the tests is known to you. You write no code.
@@ -173,6 +181,58 @@ def _loss(old: dict[str, str], new: dict[str, str], findings: dict[str, Any], ch
     said = [f"the case {name} is gone, and `changed` does not say why" for name in old if name not in new and not told(name)]
     altered = {name.split("[")[0] for name in old if name in new and old[name] != new[name] and not told(name)}
     return said + [f"{name} changed, though no finding names it and `changed` does not say why" for name in sorted(altered - spoken)]
+
+
+def _shared(text: str) -> dict[str, tuple[str, set[str]]]:
+    """What stands in a file beside its tests, by name: its digest, and the names it uses."""
+    found = {}
+    for node in ast.parse(text).body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            names, shows = [node.name], [*node.body[ast.get_docstring(node, clean=False) is not None:], *node.decorator_list]
+            shows += [node.args] if isinstance(node, ast.FunctionDef) else node.bases
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names, shows = [one.id for one in targets if isinstance(one, ast.Name)], [node.value] if node.value else []
+        else:
+            continue
+        used = {one.id for one in ast.walk(node) if isinstance(one, ast.Name)} | {
+            one.arg for one in ast.walk(node) if isinstance(one, ast.arg)}  # a fixture is used by a parameter of its name
+        found.update({name: (_digest("\n".join(ast.dump(one) for one in shows)), used) for name in names})
+    return found
+
+
+def _moved_helpers(old: str, new: str, changed: dict[str, Any]) -> list[str]:
+    """The helpers, fixtures and constants of tests written before that a correction altered without saying so."""
+    before, after, said = _shared(old), _shared(new), []
+    leans: dict[str, set[str]] = {}
+    for test in (name for name in before if name.startswith("test_")):
+        reached, queue = set(), [test]
+        while queue:
+            if (one := queue.pop()) in before and one not in reached:
+                reached.add(one)
+                queue += before[one][1]
+        for name in reached - {test}:
+            leans.setdefault(name, set()).add(test)
+    for name, users in sorted(leans.items()):
+        if (name not in after or after[name][0] != before[name][0]) and not str(changed.get(name) or "").strip():
+            said.append(f"{name}, which {len(users)} tests of the file use, changed, and `changed` does not say why")
+    return said
+
+
+def _undue(name: str, one: dict[str, Any], documents: str) -> list[str]:
+    """What keeps a finding from being declined: a contradiction is taken only with the passages it lies in."""
+    because, given = one.get("because"), one.get("quotes")
+    quotes = [run_diagnosis.plain(str(quote)) for quote in given if str(quote).strip()] if isinstance(given, list) else []
+    if because not in BECAUSE:
+        return [f"finding {name} is declined and does not say because of what: {', '.join(BECAUSE)}"]
+    if because == "no_call":
+        return []
+    said = [f"finding {name} is declined with a passage the documents do not carry: {quote[:120]}" for quote in quotes if quote not in documents]
+    if because == "document" and not quotes:
+        said.append(f"finding {name} is declined because of a document and quotes none")
+    if because == "conflict" and not any(one not in other and other not in one for one in quotes for other in quotes):
+        said.append(f"finding {name} is declined because of a conflict and does not quote two passages that differ")
+    return said
 
 
 def load(case: Path) -> dict[str, Any]:
@@ -389,6 +449,9 @@ def status(case: Path) -> dict[str, Any]:
             for name, fault in _unshown(case, key, entry).items():
                 say("AUTHOR-UNSHOWN", f"{key} {name}", f"{', '.join(entry['closed'][name]['tests'])} is said to notice `{fault}`; "
                     "no run of the file as it stands has shown it: make the fault again and `prove`")
+            for name, one in entry["closed"].items():
+                if one.get("because"):  # its author's word; one closed by hand has a person's
+                    say("AUTHOR-DECLINED", f"{key} {name}", f"declined by its author, {one['because']}: {one['declined']}", "warning")
             missing = [*re.findall(r"(?m)^# UNSETTLED: *(.+)$", text), *((entry.get("judge") or {}).get("not_showable") or ())]
             for line in missing:
                 say("AUTHOR-UNSETTLED", key, line, "warning")
@@ -452,14 +515,19 @@ def _corrected(case: Path, key: str, entry: dict[str, Any], decision: dict[str, 
         there = cases(text)[0]
     except (SyntaxError, ValueError):
         return text, {}, {}, said
+    documents = ""
     for name in waiting:
         one = findings.get(name) or {}
         shown = one.get("tests") or []
         if not shown and not str(one.get("declined") or "").strip():
             said.append(f"finding {name} is neither shown by a test nor declined with a reason")
+        elif not shown:
+            documents = documents or run_diagnosis.plain(_material(case))
+            said += _undue(name, one, documents)
         said += [f"finding {name} names {test}, which is not in the file" for test in shown if not _known(str(test), there)]
     findings = {name: findings[name] for name in waiting if name in findings}
-    return text, findings, changed, said + _loss(entry["cases"], there, findings, changed)
+    earlier = (case / entry["file"]).read_text(encoding="utf-8")
+    return text, findings, changed, said + _loss(entry["cases"], there, findings, changed) + _moved_helpers(earlier, text, changed)
 
 
 def advance(case: Path, key: str, provider: Any, material: str, lock: threading.Lock) -> str:
