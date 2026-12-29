@@ -203,6 +203,12 @@ things a row of the surface did not say (above); with both supplied on a copy th
 under `UNSETTLED` and written the two cases that need it all the same: read those lines before the first run.
 One decision, one run.
 
+The third was Cabinet Kernel, on A10 with its file from before: 11 cases, 12 faults noticed of 24 chosen beforehand. The first
+correction made 87 cases; 37 failed on the unbroken application for two rows of the surface, and with those mended by hand it
+noticed 17. With the two rows made clear, declines held to passages and read by the judge, a second try from the same start made
+105 cases. 104 passed untouched, and 22 faults were noticed. The judge had sent 25 declines back. He still calls names that are
+the same letter for letter different; three such disputes were left for the orchestrator. One decision, one run of each kind.
+
 The price is the time of a run. Each call there starts a process of its own, so the file takes two minutes with four at
 once, and the same 22 faults took 40 minutes. Give `deliberate_faults.py` the file of the decision alone (`--tests`).
 
