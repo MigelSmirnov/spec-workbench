@@ -1,4 +1,4 @@
-"""Lint L2–L7 of the Data Closure contract (§6), without a model.
+"""Lint L2–L8 of the Data Closure contract (§6), without a model.
 
 L1 — every address resolves and is legal — is the Factory's resolver
 (`notes_workbench.factory_addresses`). The rules here check that a note
@@ -9,7 +9,9 @@ addressed enumeration is named by its NAME, its value at most beside it (L6,
 SPEC_STANDARD §15.3.1; owner decision 2026-11-09). A note that gives a kind
 of a parameter typed `object` its own branch names, in the same clause, the
 type that kind is known by, and that type reaches the module (L7, owner
-decision 2026-12-15).
+decision 2026-12-15). A note that ties an optional parameter to a named member
+of the enumeration another parameter takes asks whether the callable has two
+inputs in one signature (L8, owner decision 2026-12-27).
 
 The lint gives no verdict "data / not data". A signal it cannot cover is a
 reason for a structure request (contract §5), never for an explanation in
@@ -21,6 +23,8 @@ Not a gate yet: the contract becomes one with the writing environment.
 
 from __future__ import annotations
 
+import ast
+import hashlib
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -48,11 +52,12 @@ _WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|\d+")
 # number, a list, quoted text, members of an enumeration, a literal equal to a
 # home. Every other blocking finding is certain.
 SUSPECT_SIGNALS = frozenset({"number", "list", "quoted", "enum_members"})
+CLAUSE_RE = re.compile(r";|\.\s+(?=[A-Z])")
 
 
 def _finding(rule: str, code: str, severity: str, note: dict[str, Any], module: str | None,
              message: str, **evidence: Any) -> dict[str, Any]:
-    suspect = rule == "L2" or code == "addressed_enum_correspondence" or (
+    suspect = rule in ("L2", "L8") or code == "addressed_enum_correspondence" or (
         rule == "L3" and evidence.get("signal") in SUSPECT_SIGNALS)
     return {
         "rule": rule, "code": code, "severity": severity,
@@ -120,6 +125,8 @@ def _l2_l3(note: dict[str, Any], module: str | None, index: SpecIndex) -> list[d
                 extra["edit"] = ("python tools/design_data_room.py <case> set_constant <UPPER_SNAKE_NAME>  "
                                  "# if the value is the same in every deployment; then name it in the note: "
                                  "the imported <UPPER_SNAKE_NAME> constant")
+            elif signal.kind == "mapping":
+                extra["home_kind"] = "table"  # pairs `key for value`: a correspondence by its form (§15.2)
             out.append(_finding(
                 "L3", "uncovered_data_signal", "block", note, module,
                 f"{signal.kind} {signal.text!r} is not covered by an address, a declared name or an "
@@ -324,7 +331,7 @@ def _l7(notes: list[dict[str, Any]], module: str, spec: dict[str, Any]) -> list[
         typed: set[str] = set()
         first: dict[str, tuple[dict[str, Any], str, list[str]]] = {}
         for note in scope_notes:
-            for clause in re.split(r";|\.\s+(?=[A-Z])", note["text"]):
+            for clause in CLAUSE_RE.split(note["text"]):
                 named = {n for n in _TYPE_WORD_RE.findall(clause) if not _EXCEPTION_RE.search(n)}
                 for kind, pattern in TYPED_KINDS.items():
                     if named & reach and KIND_WORDS[kind].search(clause):
@@ -345,6 +352,85 @@ def _l7(notes: list[dict[str, Any]], module: str, spec: dict[str, Any]) -> list[
                 "SPEC_STANDARD §7, §12).",
                 kind=kind, parameters=params, clause=clause[:240],
             ))
+    return out
+
+
+# L8 (owner decision 2026-12-27, Registry read_import_mapping). A signature that
+# takes an enumeration and optional inputs admits every combination of them. When
+# the notes say which member needs which input, the closed list of the accepted
+# inputs is a form, and a form lives in `models` (SPEC_STANDARD §15.2, check 0):
+# one model per kind of input under a discriminated_union (§5). Left in the
+# notes, the generator meets a None the types allow and guesses what it means.
+# The signature alone does not tell: most optional parameters beside an
+# enumeration do not depend on it. The sign is a clause that names a member of
+# the parameter's own enumeration beside the optional parameter, and it only
+# raises the question: the judge answers it.
+def _enum_and_optional(signature: Any, enums: dict[str, tuple[str, ...]]) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """(parameter -> its enumeration, optional parameter -> its types) of a contract."""
+    if not isinstance(signature, str):
+        return {}, {}
+    try:
+        arguments = ast.parse(f"def _contract{signature.strip()}: ...").body[0].args
+    except SyntaxError:
+        return {}, {}
+    selectors: dict[str, str] = {}
+    optional: dict[str, list[str]] = {}
+    for argument in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs):
+        if argument.annotation is None:
+            continue
+        parts = [part.strip() for part in ast.unparse(argument.annotation).split("|")]
+        kinds = [part for part in parts if part != "None"]
+        if len(kinds) == 1 and kinds[0] in enums:
+            selectors[argument.arg] = kinds[0]
+        elif "None" in parts:
+            optional[argument.arg] = kinds
+    return selectors, optional
+
+
+def _l8(notes: list[dict[str, Any]], module: str, spec: dict[str, Any], index: SpecIndex) -> list[dict[str, Any]]:
+    """An optional parameter whose use the notes tie to a member of an enumeration
+    parameter. One question per callable and enumeration, on the first note that
+    ties one, with every clause that does: the notes of a callable are read together."""
+    contracts = spec.get("contracts", {})
+    surfaces: dict[Any, tuple[dict[str, str], dict[str, list[str]]]] = {}
+    interfaces = {name for name, model in (spec.get("models") or {}).items()
+                  if isinstance(model, dict) and model.get("kind") == "interface"}
+    tied: dict[tuple[str, str], dict[str, Any]] = {}
+    for note in notes:
+        scope = note.get("scope")
+        if scope not in surfaces:
+            surfaces[scope] = _enum_and_optional(contracts.get(scope), index.enums)
+        selectors, optional = surfaces[scope]
+        if not selectors or not optional:
+            continue
+        for clause in CLAUSE_RE.split(note["text"]):
+            for enum in sorted(set(selectors.values()) & addressed_models(clause)):
+                members = [name for name in index.member_names.get(enum, {}).values()
+                           if re.search(rf"(?<![\w.]){re.escape(name)}\s+member of\s*=\s*models\.{enum}\b", clause)]
+                names = [name for name in optional if re.search(rf"(?<![\w.]){re.escape(name)}(?!\w)", clause)]
+                if not members or not names:
+                    continue
+                row = tied.setdefault((scope, enum), {"note": note, "names": set(), "members": set(), "clauses": []})
+                row["names"].update(names)
+                row["members"].update(members)
+                row["clauses"].append(clause.strip())
+    out = []
+    for (scope, enum), row in tied.items():
+        inputs = [name for name in surfaces[scope][1] if name in row["names"]]
+        members = [name for name in index.member_names[enum].values() if name in row["members"]]
+        clauses = list(dict.fromkeys(row["clauses"]))
+        ports = [name for name in inputs if interfaces & set(surfaces[scope][1][name])]
+        out.append(_finding(
+            "L8", "input_depends_on_member", "block", row["note"], module,
+            f"the notes of {scope} tie the optional {', '.join(inputs)} to the {', '.join(members)} member of "
+            f"= models.{enum}, while its signature admits every combination. If a member needs an input the others "
+            "do not, the accepted inputs are a form (SPEC_STANDARD §15.2, check 0): one model per kind of input under "
+            "a discriminated_union (§5), made in State 6. Clauses: " + " | ".join(clauses),
+            signal="input_by_member", value=", ".join(inputs), items=inputs, enum=enum, members=members,
+            clauses=clauses, **({"ports": ports} if ports else {}),
+            evidence_sha=hashlib.sha256("\n".join(clauses).encode("utf-8")).hexdigest(),
+            edit="structure request, value_kind input_form, route state6  # if a member needs an input of its own",
+        ))
     return out
 
 
@@ -440,6 +526,7 @@ def lint(notes: list[dict[str, Any]], spec: dict[str, Any]) -> dict[str, Any]:
             findings.extend(_l4(note, module, index))
             findings.extend(_l6(note, module, index))
         findings.extend(_l7(module_notes, module, spec))
+        findings.extend(_l8(module_notes, module, spec, index))
     findings.extend(_l5(by_module, index))
     modules: dict[str, dict[str, int]] = {}
     for module, module_notes in by_module.items():

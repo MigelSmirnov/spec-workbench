@@ -20,13 +20,16 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from typing import Any
 
-from kernel_workbench.graphs import DECISION, GRAPHS
+from kernel_workbench import adapter
+from kernel_workbench.graphs import DECISION, GRAPHS, scenario_decision
 from kernel_workbench.model import encode
 
 SERVICE = "spec_workbench"
 HEADER = "X-Workbench-Key"
 OBJECT = {"type": "object"}
 STRING = {"type": "string"}
+CAUSE = "cause"  # the result a scenario is entered with
+NO_BRANCH = "no_report"  # a command that failed names no scenario; no edge is open on this
 
 
 def _private(path: Path, text: str) -> None:
@@ -56,7 +59,14 @@ def _server(request: dict[str, Any], key: str) -> HTTPServer:
     case, graph = Path(request["case"]), GRAPHS[request["graph"]]
     bound = {"snapshot": request["snapshot"], "tools": request["tools"]}
     factory_root = Path(request["factory_root"]) if request["factory_root"] else None
-    names = frozenset(request["checks"])
+    checks = frozenset(request["checks"])
+    caused: set[str] = set()
+    decisions = {DECISION: (graph, checks)} if graph.decide else {}
+    for (_, branch), name in graph.scenarios.items():
+        scenario = GRAPHS[name]
+        decisions[scenario_decision(branch)] = (scenario, frozenset(scenario.nodes))
+        checks |= frozenset(scenario.nodes)
+        caused |= set(scenario.nodes)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args: Any) -> None:
@@ -67,19 +77,22 @@ def _server(request: dict[str, Any], key: str) -> HTTPServer:
             name = self.path.removeprefix("/")
             if not secrets.compare_digest(self.headers.get(HEADER, ""), key):
                 return self.send_error(403)
-            if name not in names and not (graph.decide and name == DECISION):
+            if name not in checks and name not in decisions:
                 return self.send_error(404)
             given = json.loads(body)
-            expected = names if name == DECISION else frozenset()
+            if name in caused and given.pop(CAUSE, None) is None:
+                return self.send_error(409)
+            decider, expected = decisions.get(name, (graph, frozenset()))
             if {key: given.pop(key, None) for key in bound} != bound or set(given) != expected:
                 return self.send_error(409)
             with contextlib.redirect_stdout(sys.stderr):
-                result = graph.decide(given, **bound) if name == DECISION else \
+                result = decider.decide(given, **bound) if name in decisions else \
                     graph.served(case, name, factory_root=factory_root, **bound)
             # what the check read is what the request named, or there is no result
             if graph.snapshot(case) != request["snapshot"] or graph.tools() != request["tools"]:
                 return self.send_error(409)
-            answer = encode({"result": result})
+            answer = encode({"result": result, **({adapter.BRANCH: result.get(adapter.BRANCH, NO_BRANCH)}
+                                                  if (name in {node for node, _ in graph.scenarios}) else {})})
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(answer)))
@@ -91,10 +104,12 @@ def _server(request: dict[str, Any], key: str) -> HTTPServer:
 
 def execute(request: dict[str, Any], work: Path, port: int, key: str) -> dict[str, Any]:
     from cabinet_kernel import bindings, flows, installation, runs, store
-    from cabinet_kernel.models import Actor, FlowEdge, FlowNode, JsonPayload, Port, StoredValueSource
+    from cabinet_kernel.models import Actor, EdgeGuard, FlowEdge, FlowNode, JsonPayload, Port, StoredValueSource
 
     graph = GRAPHS[request["graph"]]
-    served = [*request["checks"], *([DECISION] if graph.decide else [])]
+    scenarios = [(node, branch, GRAPHS[name]) for (node, branch), name in graph.scenarios.items()]
+    served = [*request["checks"], *([DECISION] if graph.decide else []),
+              *(name for _, branch, scenario in scenarios for name in (*scenario.nodes, scenario_decision(branch)))]
     location, revision = _manifest(work, {
         "service": SERVICE,
         "instances": {"local": {"class": "disposable_rig", "api_base_url": f"http://127.0.0.1:{port}"}},
@@ -119,17 +134,38 @@ def execute(request: dict[str, Any], work: Path, port: int, key: str) -> dict[st
                     cardinality="one", disclosure_class=disclosure)
 
     inputs = (make_port("snapshot", "input", STRING), make_port("tools", "input", STRING))
+    branches = {node: adapter.load_operations()[node][adapter.BRANCH] for node, _ in graph.scenarios}
+
     nodes, edges, outputs = [], [], []
-    for name in served:
-        before = request["checks"] if name == DECISION else []
-        taken = (*inputs, *(make_port(item, "input", OBJECT) for item in before))
-        edges += [FlowEdge(from_node=item, from_port="result", to_node=name, to_port=item) for item in before]
-        proposed = bindings.propose_binding(SERVICE, name, taken, (make_port("result", "output", OBJECT),), owner)
-        accepted = bindings.accept_binding(proposed.binding_id, owner)
-        nodes.append(FlowNode(node_id=name, kind="operation", binding_id=accepted.binding_id, map_over=()))
-        edges += [FlowEdge(from_node="", from_port=item, to_node=name, to_port=item) for item in ("snapshot", "tools")]
-        edges.append(FlowEdge(from_node=name, from_port="result", to_node="", to_port=name))
-        outputs.append(make_port(name, "output", OBJECT, None))
+
+    def add(checks: tuple[str, ...], decision: str | None, entered: tuple[str, str] | None = None) -> None:
+        """The checks and the decision that reads them all; a scenario's are ``entered`` by a node on one branch."""
+        for name in (*checks, *([decision] if decision else [])):
+            before = checks if name == decision else ()
+            taken = [*inputs, *(make_port(item, "input", OBJECT) for item in before)]
+            given = [make_port("result", "output", OBJECT)]
+            if name in branches:
+                given.append(make_port(adapter.BRANCH, "output",
+                                       {"enum": sorted([*branches[name]["actions"], NO_BRANCH])}))
+            edges.extend(FlowEdge(from_node=item, from_port="result", to_node=name, to_port=item) for item in before)
+            if entered and name != decision:
+                # open on this branch only: on any other the kernel skips the step, and the decision after it
+                node, branch = entered
+                taken.append(make_port(CAUSE, "input", OBJECT))
+                edges.append(FlowEdge(from_node=node, from_port="result", to_node=name, to_port=CAUSE, guard=EdgeGuard(
+                    guard_port=adapter.BRANCH, guard_value=encode(branch).decode())))
+            proposed = bindings.propose_binding(SERVICE, name, tuple(taken), tuple(given), owner)
+            accepted = bindings.accept_binding(proposed.binding_id, owner)
+            nodes.append(FlowNode(node_id=name, kind="operation", binding_id=accepted.binding_id, map_over=()))
+            edges.extend(FlowEdge(from_node="", from_port=port.name, to_node=name, to_port=port.name) for port in inputs)
+            edges.append(FlowEdge(from_node=name, from_port="result", to_node="", to_port=name))
+            outputs.append(make_port(name, "output", OBJECT, None))
+
+    add(tuple(request["checks"]), DECISION if graph.decide else None)
+    # A scenario's steps stand in this flow and not in a nested one: the kernel (b7cc8cf) does not carry an edge
+    # closed by its guard into a nested flow, and the run fails there instead of skipping (its rule A13-4).
+    for node, branch, scenario in scenarios:
+        add(scenario.nodes, scenario_decision(branch), (node, branch))
     composed = flows.compose_flow_version(graph.flow, graph.purpose, inputs, tuple(outputs),
                                           tuple(nodes), tuple(edges), (), owner)
     if not composed.proof.proven or composed.proof.highest_effect_class != "read":

@@ -25,6 +25,7 @@ import design_index
 import design_lint
 import design_record_construction
 import design_semantic_handoff
+import source_ledger
 import design_behavior_checks
 import design_router_context
 import design_stage3
@@ -39,7 +40,7 @@ import design_stage6_contracts
 import design_stage6_data
 import design_trace
 import transition
-from notes_workbench import gate as notes_gate
+from notes_workbench import gate as notes_gate, scenarios
 from questions_workbench import documents as question_documents
 from research_workbench import service as research
 from questions_workbench import service as question_rounds
@@ -144,6 +145,8 @@ def _result(
         "project_root": project.resolve().name,
         "phase": phase,
         "blocked": blocked,
+        # the kernel graph that leads through this phase (authoring_sequence.json), if one does
+        "graph": _phase(sequence, phase).get("graph"),
         "reason": reason,
         "action": _action(sequence, phase, project_text, use_next=use_next),
         "purpose": str(_phase(sequence, phase).get("purpose") or ""),
@@ -158,6 +161,7 @@ def _result(
         "author_guidance": question_rounds.author_guidance(_phase(sequence, phase).get("semantic_state")) if _phase(sequence, phase).get("question_scope") else [],
         "layer": transition.layer(sequence, phase),
         "carried_dispositions": _carried_dispositions(project, _phase(sequence, phase)),
+        "owner_sources": _owner_sources(project, _phase(sequence, phase), project_text),
         "summary": summary or {},
         "findings": findings or [],
     }
@@ -170,6 +174,18 @@ def _result(
         payload["edit_tool"] = "tools/state2_delegation.py"
     payload.update(extra)
     return payload
+
+
+def _owner_sources(project: Path, phase: dict[str, Any], project_text: str) -> dict[str, Any] | None:
+    """What the owner gave the case and this state still has to answer: named before the state is written."""
+    state = phase.get("semantic_state")
+    if state not in source_ledger.STATES or not phase.get("question_scope"):
+        return None
+    report = source_ledger.status(project, state)
+    due = [] if report["dormant"] else [item["message"] for item in report["findings"]]
+    if not due and not report["dormant"] and not report["ready"]:
+        due = [f"{item['key']}: {item['why']}." for item in source_ledger.owed(project, state)]
+    return {"due": due, "read": f"python tools/source_ledger.py open {project_text} --state {state}" if due else None}
 
 
 def _carried_dispositions(project: Path, phase: dict[str, Any]) -> dict[str, Any]:
@@ -449,6 +465,26 @@ def _verification_impact(factory: Path, target: str, project: Path) -> dict[str,
                 "changed": {}, "files": []}
 
 
+def _sources_step(sequence: dict[str, Any], project: Path, project_text: str, phase: str,
+                  report: dict[str, Any]) -> dict[str, Any]:
+    """Something the owner gave the case has no place in it: said before the state is researched or asked."""
+    state, waits = report["state"], not report["findings"]
+    if waits:
+        reason = (f"{report['summary']['unchecked']} decision(s) or requirement(s) of the owner were not checked against "
+                  "the texts. The check asks a model once for each: agree on it with the owner.")
+    elif any(item["code"] != "SOURCE-OPEN" for item in report["findings"]):
+        reason = report["findings"][0]["message"]
+    else:
+        reason = (f"{report['summary']['due']} decision(s) or requirement(s) of the owner have no place yet. Write each "
+                  "into the state, or say what became of it (source_ledger.py set).")
+    result = _result(sequence=sequence, project=project, project_text=project_text, phase=phase, blocked=True,
+                     reason=reason, summary={"state": state, **report["summary"]}, findings=report["findings"],
+                     question_round=None)
+    result["action"] = _named_action("sources.check" if waits else "settle_sources", "tools/source_ledger.py",
+                                     ["check" if waits else "open", project_text, "--state", str(state)])
+    return result
+
+
 def _research_step(sequence: dict[str, Any], project: Path, project_text: str,
                    reached: dict[str, Any]) -> dict[str, Any] | None:
     """The earliest state whose declared research was never run, when the chain has reached it.
@@ -465,6 +501,10 @@ def _research_step(sequence: dict[str, Any], project: Path, project_text: str,
             continue
         if phase == reached["phase"] and reached["blocked"]:
             return None
+        if source_ledger.documents(project, state):
+            sources = source_ledger.status(project, state)
+            if not sources["ready"]:
+                return _sources_step(sequence, project, project_text, phase, sources)
         if not research.owed(project, state) or question_rounds.status(project, state)["closed"]:
             continue
         result = _result(
@@ -568,28 +608,85 @@ NOTES_SYNC = {
 # what a tool may do by itself: deterministic, repeatable, and refused by the tool when it is not safe
 PERFORMABLE = frozenset({"projection.apply", "notes.propagate"})
 # what a model answers; asked only when the author says so (authoring.py local PROJECT advance --rounds)
-MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge", "research.run"})
+MODEL_STEPS = frozenset({"questions.ask", "questions.judge_checks", "notes.judge", "research.run", "sources.check"})
 
 
 def _named_action(operation: str, tool: str, args: list[str]) -> dict[str, Any]:
     return {"tool": tool, "args": args, "operation": operation, "command": shlex.join(["python", tool, *args])}
 
 
-def _notes_judgement(findings: list[dict[str, Any]], project_text: str) -> tuple[dict[str, Any], str] | None:
-    """When only the lint's suspicions block the notes, whose step it is: the judge's, or the owner's.
+_AUTHOR_TASK = ("tools/design_notes.py", "{project}", "--module", "{module}", "--author-prompt")
+# action of a State 7 scenario -> the phase whose work it is, the command that opens it, why
+SCENARIO_ACTIONS = {
+    "request_input_form": ("state7_notes", _AUTHOR_TASK,
+                           "The inputs of {scopes} are a form the specification does not hold: the module's author "
+                           "returns a structure request with value_kind input_form."),
+    "make_input_form": ("pre_contract_structured_data_closure",
+                        ("tools/design_notes.py", "{project}", "--author-requests"),
+                        "The form of the input of {scopes} is requested: make it in State 6, one model per kind of input "
+                        "under a discriminated_union, and give it to the contract; then the notes are written on the new "
+                        "signature."),
+    "request_table": ("state7_notes", _AUTHOR_TASK,
+                      "The notes of {scopes} write out a correspondence or a category of members, whose home is a table: "
+                      "the module's author names the table that holds it, or returns a structure request with value_kind "
+                      "mapping or allow_list."),
+    "make_table": ("pre_contract_structured_data_closure", ("tools/design_data_room.py", "{project}", "list"),
+                   "The table {scopes} needs is requested: make it in the data room (create, preview, apply; "
+                   "design_enum_map.py for member to member), and declare its import for the module."),
+    "name_table": ("state7_notes", _AUTHOR_TASK,
+                   "State 6 changed since {scopes} asked for a table: the module's author names the table in the notes in "
+                   "place of the data, or asks again if the change was another one."),
+    "request_constant": ("state7_notes", _AUTHOR_TASK,
+                         "The notes of {scopes} write a value the code reads, whose home is a constant: the module's "
+                         "author returns a structure request for it (threshold, path, rate, coefficient, allow_list or "
+                         "other), together with whatever else the module lacks."),
+    "make_constant": ("pre_contract_structured_data_closure", ("tools/design_data_room.py", "{project}", "list"),
+                      "The constant {scopes} needs is requested: make it in the data room (set_constant, preview, "
+                      "apply), and declare its import for the module."),
+    "name_constant": ("state7_notes", _AUTHOR_TASK,
+                      "State 6 changed since {scopes} asked for a constant: the module's author names the constant in the "
+                      "notes in place of the value, or asks again if the change was another one."),
+}
 
-    A finding that is certain, or judged to be data, is the author's: the text will change, so nothing is
-    judged before it has.
+
+def _notes_scenario_step(sequence: dict[str, Any], project: Path, project_text: str,
+                         notes: dict[str, Any]) -> dict[str, Any] | None:
+    """The step of the scenario the notes gate calls for (notes_workbench.scenarios); None: the author's own work.
+
+    The choice and the step are the notes graph's own rule, so this answer and the kernel's are one.
     """
-    judged = [item.get("judgement") for item in findings if item["severity"] == "block"]
-    awaits = [isinstance(j, dict) and j.get("verdict") == "not_data" and not j.get("confirmed_at") for j in judged]
-    if not judged or not all(j == "missing" or waits for j, waits in zip(judged, awaits)):
+    scenario = notes["scenario"]
+    common = {"sequence": sequence, "project": project, "project_text": project_text, "blocked": True,
+              "router_allowed": True, "persistence_allowed": True, "graph": "notes"}
+    if scenario == scenarios.JUDGE:
+        missing = sum(item.get("judgement") == "missing" for item in notes["findings"])
+        return _result(**common, phase="state7_notes", summary=notes["summary"], findings=notes["findings"],
+                       reason=f"Only suspicions of the notes lint block the notes; {missing} are not judged yet.",
+                       action=_named_action("notes.judge", "tools/design_notes_judge.py", ["judge", project_text]))
+    if scenario == scenarios.CONFIRM:
+        return _result(**common, phase="state7_notes", summary=notes["summary"], findings=notes["findings"],
+                       reason=f"The judge found {notes['summary']['blocks']} suspicion(s) of the notes lint to be no "
+                              "data; the owner confirms them.",
+                       action=_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]))
+    if scenario not in scenarios.WITH_STEPS:
         return None
-    if "missing" in judged:
-        return (_named_action("notes.judge", "tools/design_notes_judge.py", ["judge", project_text]),
-                f"Only suspicions of the notes lint block the notes; {judged.count('missing')} are not judged yet.")
-    return (_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]),
-            f"The judge found {len(judged)} suspicion(s) of the notes lint to be no data; the owner confirms them.")
+    from kernel_workbench.graphs import scenario_step
+
+    decision, findings = scenario_step(project, scenario)
+    if decision["action"] not in SCENARIO_ACTIONS:
+        return None
+    phase, command, reason = SCENARIO_ACTIONS[decision["action"]]
+    scopes = sorted({item["scope"] for item in findings})
+    fill = {"project": project_text, "module": str(findings[0]["module"]), "scopes": ", ".join(scopes)}
+    tool, *args = [part.format(**fill) for part in command]
+    reason = reason.format(**fill)
+    for item in findings:
+        if item.get("ports"):
+            reason += (f" {item['scope']} takes {', '.join(item['ports'])}, a port, which cannot be a field of a model: "
+                       "split it into one operation for each kind of input, from the state that declares the operation.")
+    return _result(**common, phase=phase, findings=findings, reason=reason,
+                   summary={"state": 7, "scenario": scenario, "step": decision["step"], "scopes": scopes},
+                   action=_named_action(decision["action"], tool, args))
 
 
 def _notes_sync_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
@@ -1102,8 +1199,8 @@ def _imports_step(sequence: dict[str, Any], project: Path, project_text: str) ->
     return None
 
 
-def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any]:
-    """Post-State-5 chain: data closure -> contracts -> backend closures -> notes -> assembly."""
+def closures_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any] | None:
+    """The first open closure between State 5 and the notes; None when all of them hold."""
     data_path = project / design_stage6_data.DEFAULT_FILE
     if not data_path.is_file():
         return _result(
@@ -1219,17 +1316,21 @@ def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str
             router_allowed=True, persistence_allowed=True,
         )
 
+    return None
+
+
+def _post_state5_step(sequence: dict[str, Any], project: Path, project_text: str) -> dict[str, Any]:
+    """Post-State-5 chain: data closure -> contracts -> backend closures -> notes -> assembly."""
+    open_closure = closures_step(sequence, project, project_text)
+    if open_closure is not None:
+        return open_closure
+
     notes = notes_gate.coverage(project)
     if not notes["summary"]["handoff_ready"]:
         only_missing = notes["findings"] and all(item["code"] == "missing_notes_file" for item in notes["findings"])
-        judgement = _notes_judgement(notes["findings"], project_text)
-        if judgement is not None:
-            return _result(
-                sequence=sequence, project=project, project_text=project_text,
-                phase="state7_notes", blocked=True, reason=judgement[1],
-                summary=notes["summary"], findings=notes["findings"],
-                router_allowed=True, persistence_allowed=True, action=judgement[0],
-            )
+        scenario = _notes_scenario_step(sequence, project, project_text, notes)
+        if scenario is not None:
+            return scenario
         return _result(
             sequence=sequence, project=project, project_text=project_text,
             phase="state7_notes",

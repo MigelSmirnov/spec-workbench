@@ -30,6 +30,7 @@ STATES = (0, 1, 2)
 AUTHORITIES = {
     "owner": "a decision of the owner; everything it states binds",
     "marked": "binds only where its note says so; the rest of it is not a decision",
+    "requirements": "a list of what is asked of the product; each item needs an answer and binds only through it",
     "reference": "never binds: background the owner's decisions may rest on",
 }
 CLASSES = {
@@ -67,8 +68,8 @@ def declaration(case: Path) -> dict[str, Any] | None:
     if not isinstance(declared, dict) or declared.get("schema_version") != SOURCES_SCHEMA:
         raise ResearchError(f"{SOURCES_FILE} must carry schema_version {SOURCES_SCHEMA}")
     entries = declared.get("sources")
-    if not isinstance(entries, list) or not entries:
-        raise ResearchError(f"{SOURCES_FILE} names no source")
+    if not isinstance(entries, list) or not entries and not str(declared.get("none") or "").strip():
+        raise ResearchError(f"{SOURCES_FILE} names no source and does not say why there is none")
     repository, sources, names = _repository(case), [], set()
     for entry in entries:
         if not isinstance(entry, dict) or entry.get("authority") not in AUTHORITIES:
@@ -82,7 +83,8 @@ def declaration(case: Path) -> dict[str, Any] | None:
             raise ResearchError(f"{target.name}: two sources of one file name cannot be told apart in a quotation")
         names.add(target.name)
         sources.append({"path": str(entry["path"]), "name": target.name, "authority": entry["authority"],
-                        "note": str(entry.get("note") or ""), "text": target.read_text(encoding="utf-8")})
+                        "note": str(entry.get("note") or ""), "mark": str(entry.get("mark") or ""),
+                        "answered_in": str(entry.get("answered_in") or ""), "text": target.read_text(encoding="utf-8")})
     return {"owner_language": str(declared.get("owner_language") or "English"), "sources": sources}
 
 
@@ -119,7 +121,7 @@ def status(case: Path, state: int) -> dict[str, Any]:
         report.update(declared=True, ready=False, findings=[{
             "code": "RESEARCH-SOURCES-INVALID", "severity": "block", "message": str(error), "path": SOURCES_FILE}])
         return report
-    if declared is None:
+    if declared is None or not declared["sources"]:
         return report
     record = latest(case, state)
     report.update(declared=True, researched=record is not None, ready=record is not None)

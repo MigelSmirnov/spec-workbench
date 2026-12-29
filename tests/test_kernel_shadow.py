@@ -169,7 +169,7 @@ def test_the_decision_names_the_first_open_step(changes: dict, step: str, action
 
 def test_the_described_commands_answer_as_their_functions() -> None:
     graph = graphs.GRAPHS["notes"]
-    described = {name for key in ("notes", "state0", "state1", "state2") for name in graphs.GRAPHS[key].nodes}
+    described = {name for key in ("notes", *graphs.GRAPHS["notes"].scenarios.values(), "design", "tests") for name in graphs.GRAPHS[key].nodes}
     assert described == set(adapter.load_operations())
     for name in graph.nodes:
         bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
@@ -211,12 +211,38 @@ def test_the_state0_decision_names_the_first_open_step(changes: dict, step: str,
     assert (decision["step"], decision["action"], decision["ready"]) == (step, action, not step)
 
 
+MODEL = "# State 1\n\n## Model M01 — Room\n\nA room of a project.\n"
+DECISION = ("# State 2\n\n## Accepted decision A01 — One room\n\n### Normative rules\n\n1. A room has one name.\n\n"
+            "### Formal invariants\n\n- A01-1: a room has exactly one name.\n\n### Required tests\n\n"
+            "1. A second name is refused. Shows {shown}.\n")
+
+
+@pytest.mark.parametrize("state, name, text, code", [
+    (1, "01_models.md", None, "STATE-MISSING"),
+    (2, "02_rules.md", None, "STATE-MISSING"),
+    (2, "02_rules.md", DECISION.format(shown="nothing"), "STATE-"),
+])
+def test_a_state_not_in_its_form_is_named_before_its_research_and_rounds(tmp_path, state, name, text, code) -> None:
+    (tmp_path / "00_product.md").write_text("# Product\n", encoding="utf-8")
+    if text:
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    graph = graphs.GRAPHS[f"state{state}"]
+    bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
+    results = {step: graph.direct(tmp_path, step, **bound) for step in graph.nodes}
+    assert results[f"state{state}_form"] == graph.served(tmp_path, f"state{state}_form", **bound)
+    assert any(found.startswith(code) for found in results[f"state{state}_form"]["codes"])
+    decision = graph.decide(results, snapshot="s", tools="t")
+    assert (decision["step"], decision["action"]) == (f"state{state}_form", "author_state")
+
+
 def test_the_state0_commands_answer_as_their_functions(tmp_path: Path) -> None:
     (tmp_path / "00_product.md").write_text("# Product\n", encoding="utf-8")
+    (tmp_path / "research_sources.json").write_text(json.dumps({
+        "schema_version": "spec_workbench_research_sources.v1", "sources": [], "none": "a test"}), encoding="utf-8")
     graph = graphs.GRAPHS["state0"]
     for name in graph.nodes:
         bound = {"factory_root": None, "snapshot": "s", "tools": "t"}
         served = graph.served(tmp_path, name, **bound)
         assert served["outcome"] == "reported" and served == graph.direct(tmp_path, name, **bound)
-        # a case that declares no sources owes no research
-        assert served["ready"] is (name == "state0_research")
+        # a case that says it has no sources owes neither their place nor a research
+        assert served["ready"] is (name in ("state0_sources", "state0_research"))

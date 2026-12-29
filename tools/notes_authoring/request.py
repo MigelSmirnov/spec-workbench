@@ -4,13 +4,14 @@ A writer that finds no home for a value stops the module and returns one; it
 never writes the value into prose and never invents a home. The request
 lives in `<case>/notes_authoring/<module>/requests.json` on the case branch:
 the input of the next run and the operator's evidence. The gate does not
-close it; a change of a source does (§5.3), and a request whose `absence`
-digests no longer match the current namespaces is stale — to recheck, not to
-keep open.
+close it; a change of a source does (§5.3). When the request is accepted, what
+it is about is recorded as its `basis`; once that has changed the request is
+stale — to recheck, not to keep open.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,8 @@ from notes_authoring.index import SpecIndex
 
 SCHEMA = "spec_workbench_structure_request.v1"
 FILE_SCHEMA = "spec_workbench_structure_requests.v1"
-VALUE_KINDS = frozenset({"threshold", "path", "rate", "coefficient", "allow_list", "mapping", "enumeration", "other"})
+VALUE_KINDS = frozenset({"threshold", "path", "rate", "coefficient", "allow_list", "mapping", "enumeration", "input_form",
+                         "other"})
 ROUTES = frozenset({"state6", "author", "owner"})
 REQUIRED_NAMESPACES = frozenset({"models", "rules", "config"})
 DIRECTORY = "notes_authoring"
@@ -72,8 +74,56 @@ def validate(request: Any, module: str) -> list[str]:
     return errors
 
 
+def _about(request: dict[str, Any], index: SpecIndex) -> Any:
+    """What a source has to change for the request to be answered; None: any namespace of its absence may be it.
+
+    A form of input is answered by the signature of the callable that lacks it. A value is answered by a home of
+    data: the config, the rules, an enumeration or another model that holds values and no fields. Which of these
+    homes answers which request is not known, so requests for data still go stale together.
+    """
+    kind = request.get("value_kind")
+    if kind == "input_form":
+        contracts = index.namespaces.get("contracts") or {}
+        scopes = sorted({str(note).rsplit(":", 1)[0].strip() for note in request["blocked_notes"]})
+        return {scope: contracts.get(scope) for scope in scopes} if set(scopes) <= set(contracts) else None
+    if kind == "other":
+        return None
+    models = {name: model for name, model in (index.namespaces.get("models") or {}).items()
+              if isinstance(model, dict) and not model.get("fields")
+              and model.get("kind") not in {"discriminated_union", "interface"}}
+    return {"models": models, "rules": index.namespaces.get("rules"), "config": index.namespaces.get("config")}
+
+
+def _digest(about: Any) -> str:
+    return hashlib.sha256(json.dumps(about, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def based(request: dict[str, Any], index: SpecIndex) -> dict[str, Any]:
+    """The request as it is kept: with the digest of what it is about, whatever the writer put there."""
+    kept = {key: value for key, value in request.items() if key != "basis"}
+    about = _about(kept, index)
+    if about is None:
+        return kept
+    scopes = {"scopes": sorted(about)} if kept["value_kind"] == "input_form" else {}
+    return {**kept, "basis": {**scopes, "sha256": _digest(about)}}
+
+
 def stale(request: dict[str, Any], index: SpecIndex) -> bool:
-    """True when a namespace the absence was proven over has changed since."""
+    """True when what the request is about has changed since it was accepted. A request kept without a basis
+    (before 2026-12-27) is stale when any namespace of its absence has changed."""
+    basis = request.get("basis")
+    if not isinstance(basis, dict):
+        return proven_elsewhere(request, index)
+    if basis.get("scopes"):
+        contracts = index.namespaces.get("contracts") or {}
+        about: Any = {scope: contracts.get(scope) for scope in basis["scopes"]}
+    else:
+        about = _about(request, index)
+    return _digest(about) != basis.get("sha256")
+
+
+def proven_elsewhere(request: dict[str, Any], index: SpecIndex) -> bool:
+    """True when a namespace the absence was proven over is not the current one."""
     current = index.absence([])["namespaces"]
     proven = (request.get("absence") or {}).get("namespaces") or {}
     return any(current.get(name) != digest for name, digest in proven.items())

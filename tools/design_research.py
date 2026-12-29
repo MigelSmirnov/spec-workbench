@@ -23,6 +23,9 @@ from research_workbench import service
 ROUND_SCHEMA = "spec_workbench_state_round.v1"
 
 
+ROUND_STATES = (0, 1, 2, 3, 4, 5)  # State 7 is asked per module, on the Factory's prompts
+
+
 def round_report(case: Path, state: int) -> dict[str, Any]:
     """Whether the question rounds closed the state on its current text, as a gate report.
 
@@ -60,7 +63,8 @@ def main(argv: list[str] | None = None) -> int:
         command = commands.add_parser(name)
         if name != "map":
             command.add_argument("case", type=Path)
-        command.add_argument("--state", type=int, required=True, choices=service.STATES)
+        command.add_argument("--state", type=int, required=True,
+                             choices=ROUND_STATES if name == "round" else service.STATES)
         command.add_argument("--json", action="store_true")
         if name == "run":
             command.add_argument("--provider", choices=("codex", "openai"), default="codex")

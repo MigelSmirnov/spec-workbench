@@ -39,6 +39,9 @@ from typing import Any
 FILE = Path("notes_authoring") / "judgements.json"
 SCHEMA = "spec_workbench_notes_judgements.v1"
 VERDICTS = frozenset({"data", "not_data"})
+# Where the data belongs, from a closed list: State 7 takes its way by it (notes_workbench.scenarios), and
+# `form` and `home` are the judge's prose. A judgement from before 2026-12-27 names none; its finding is the author's.
+HOME_KINDS = frozenset({"table", "model", "constant", "config", "existing", "drop"})
 TOOLS = Path(__file__).resolve().parents[1]
 STANDARD_SECTIONS = ("6.10", "15.2", "15.3", "15.3.1")
 
@@ -51,6 +54,8 @@ def finding_key(finding: dict[str, Any]) -> str:
     """One finding of one note text: the note's digest and what was found."""
     what = [finding.get("rule"), finding.get("code"), finding.get("signal"),
             str(finding.get("value") or ""), finding.get("enum") or ""]
+    if finding.get("evidence_sha"):  # a question over several notes: an edit of any of them asks again
+        what.append(finding["evidence_sha"])
     return f"{finding.get('note_sha')}:{hashlib.sha256(json.dumps(what).encode()).hexdigest()[:16]}"
 
 
@@ -84,7 +89,7 @@ def apply(report: dict[str, Any], judgements: dict[str, dict[str, Any]]) -> dict
             finding.setdefault("edit", "python tools/design_notes_judge.py <case>  # judge the lint's suspicions")
             continue
         finding["judgement"] = {k: judged.get(k) for k in
-                                ("verdict", "form", "reason", "home", "provider", "confirmed_at")}
+                                ("verdict", "form", "reason", "home", "home_kind", "provider", "confirmed_at")}
         if judged.get("verdict") == "not_data":
             if judged.get("confirmed_at"):
                 finding["severity"] = "report"
@@ -189,6 +194,15 @@ the signal is DATA under the rules, or NOT_DATA.
   sequence of phases, the members of an enumeration written as words or numerals) is
   DATA: the note must name the member by its address.
 
+- The signal input_by_member asks about a FORM, not a value: a callable takes an
+  enumeration and optional inputs, and its notes tie an input to a member. It is DATA when
+  a member needs, or alone reads, an input the other members do not: the accepted inputs
+  are then a closed list of variants, whose home is one model per kind of input under a
+  discriminated_union in State 6 (SPEC_STANDARD 15.2, check 0). It is NOT_DATA when the
+  input means the same for every member and the clause only names both.
+  Ask this of that signal alone: under any other signal, a note that says which declared
+  model the code builds or returns for each member is F4.
+
 The burden of proof is on NOT_DATA. A missed value reaches the generated code as a
 guess; a false alarm costs one look. Answer NOT_DATA only when you can say what in the
 note's own wording makes the signal wording; when in doubt, answer DATA.
@@ -196,6 +210,10 @@ note's own wording makes the signal wording; when in doubt, answer DATA.
 Answer with one JSON object and nothing else:
 {"verdict": "data" | "not_data", "form": "<F1..F8, citation, bound, wording, series, ...>",
  "reason": "<one sentence, citing the rule>",
+ "home_kind": "<when data: 'table' - a member -> value correspondence or a subset of members that is a category;
+   'model' - a form, or a closed set of members no enumeration declares; 'constant' - one value or list the code
+   reads; 'config' - a value a deployment changes; 'existing' - it has a home already, the note must name it;
+   'drop' - a citation. When not_data: empty>",
  "home": "<when data: what to do, e.g. 'python tools/design_data_room.py <case> create SCHEMA_VALUE_FORM_RULES --row-model ... --key form --total' or 'name = config.x' or 'drop the citation (Q7)'; else empty>"}
 
 === RULES ===
@@ -228,7 +246,10 @@ def parse(answer: str) -> dict[str, Any]:
         raise ValueError(f"verdict must be one of {sorted(VERDICTS)}: {data.get('verdict')!r}")
     if not isinstance(data.get("reason"), str) or not data["reason"].strip():
         raise ValueError("reason: one sentence")
-    return {"verdict": data["verdict"], "form": str(data.get("form") or ""),
+    kind = str(data.get("home_kind") or "").strip()
+    if data["verdict"] == "data" and kind not in HOME_KINDS:
+        raise ValueError(f"home_kind must be one of {sorted(HOME_KINDS)}: {kind!r}")
+    return {"verdict": data["verdict"], "home_kind": kind if data["verdict"] == "data" else "", "form": str(data.get("form") or ""),
             "reason": data["reason"].strip(), "home": str(data.get("home") or "").strip()}
 
 

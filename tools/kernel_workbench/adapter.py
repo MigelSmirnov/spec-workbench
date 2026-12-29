@@ -21,14 +21,17 @@ from kernel_workbench.model import KernelWorkbenchError, encode
 TOOLS_ROOT = Path(__file__).resolve().parents[1]
 DESCRIPTIONS = Path(__file__).with_name("operations.json")
 FIELDS = frozenset({"argv", "schema_version", "exit_codes", "ready_when", "action", "action_on_findings"})
+BRANCH = "branch"  # optional: the report field that names a scenario, and the action of each scenario
 TIMEOUT_S = 50  # the kernel bounds one service call by 60 s
 
 
 def load_operations(path: Path = DESCRIPTIONS) -> dict[str, dict[str, Any]]:
     operations = json.loads(path.read_text(encoding="utf-8"))
     for name, operation in operations.items():
-        if set(operation) != FIELDS:
+        if set(operation) - {BRANCH} != FIELDS:
             raise KernelWorkbenchError(f"{name}: an operation is described by exactly {', '.join(sorted(FIELDS))}")
+        if BRANCH in operation and (set(operation[BRANCH]) != {"field", "actions"} or not operation[BRANCH]["actions"]):
+            raise KernelWorkbenchError(f"{name}: a branch names the field of the report and the action of each scenario")
         argv, codes = operation["argv"], operation["exit_codes"]
         if argv.count("{case}") != 1 or not (TOOLS_ROOT.parent / argv[0]).is_file():
             raise KernelWorkbenchError(f"{name}: argv names a tool of this repository and the case once")
@@ -48,6 +51,9 @@ def reduce_report(name: str, operation: dict[str, Any], report: Any, *, snapshot
     known = isinstance(report, dict) and report.get("schema_version") == operation["schema_version"] \
         and isinstance(report.get("findings"), list) \
         and all(_field(report, path) is not None for path in operation["ready_when"])
+    branch = operation.get(BRANCH)
+    # a scenario the description does not list is another shape: the graph has no edge for it
+    known = known and (branch is None or _field(report, branch["field"]) in branch["actions"])
     if not known:
         return failure(name, "unexpected_report", snapshot=snapshot, tools=tools)
     severities = Counter(str(item.get("severity", "block")) for item in report["findings"])
@@ -56,7 +62,8 @@ def reduce_report(name: str, operation: dict[str, Any], report: Any, *, snapshot
     return {"check": name, "snapshot": snapshot, "tools": tools, "outcome": "reported",
             "ready": all(_field(report, path) == value for path, value in operation["ready_when"].items()),
             "errors": blocks, "warnings": severities.total() - blocks, "codes": dict(codes),
-            "report_sha256": hashlib.sha256(encode(report)).hexdigest()}
+            "report_sha256": hashlib.sha256(encode(report)).hexdigest(),
+            **({BRANCH: _field(report, branch["field"])} if branch else {})}
 
 
 def failure(name: str, code: str, *, snapshot: str, tools: str) -> dict[str, Any]:

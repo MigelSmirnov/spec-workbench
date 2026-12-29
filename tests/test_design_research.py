@@ -9,11 +9,12 @@ import pytest
 import authoring_advance
 import design_authoring_next as sequencer
 import design_research
+import source_ledger
 from kernel_workbench import adapter, graphs
 from research_workbench import service
 
 SKILL = Path(__file__).resolve().parents[1] / "skills" / "spec-authoring"
-MODELS = "# State 1 — Models\n\n## Model M01 — Estimate\n\nIt carries its label and its waste percentage.\n"
+MODELS = "# State 1 — Models\n\n## Model M01 — Estimate\n\nIt carries its label (OR-01) and its waste percentage.\n"
 RULES = "### OR-01 — Labels\n\nThe owner gives every estimate a short label.\n"
 
 
@@ -36,6 +37,8 @@ def _case(tmp_path: Path, sources: list[dict] | None = None) -> Path:
     if sources is not None:
         (case / service.SOURCES_FILE).write_text(json.dumps({
             "schema_version": service.SOURCES_SCHEMA, "owner_language": "Russian", "sources": sources}))
+        if sources == OWNER:  # its place is settled: these tests are about the research that follows
+            source_ledger.settle(case, "owner_rules:OR-01", {"fate": "recorded", "at": ["M01"]})
     return case
 
 
@@ -204,7 +207,7 @@ def test_the_described_commands_answer_as_their_functions(tmp_path: Path, state:
         served = graph.served(case, name, **bound)
         assert served["outcome"] == "reported" and served == graph.direct(case, name, **bound)
         # This research fixture is outside the opt-in delegation pilot.
-        assert served["ready"] is (name in graphs.DELEGATED_STEPS)
+        assert served["ready"] is (name in graphs.DELEGATED_STEPS or name.endswith("_sources"))
 
 
 def test_the_command_reports_by_its_exit_code(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
