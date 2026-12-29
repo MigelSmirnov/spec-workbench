@@ -153,6 +153,9 @@ An answer that breaks one of these is asked for once more and then stays outside
 | A correction loses no case and changes no test or value unsaid | Two faults the first version noticed passed the corrected one |
 | It changes no helper, fixture or constant that earlier tests use unsaid | On A10 one helper changed, and a test that had passed failed |
 
+A decline that cannot be taken the second time does not cost the whole correction: the file is taken, and that finding stays open.
+On A10 one inexact quotation had thrown away ten minutes of the author's work.
+
 The kept answer is whole. When the list or a decision was wrong and not the answer, mend that and `take` it.
 Nobody is asked while the list gives a call that cannot be read: no answer could use it.
 
@@ -199,6 +202,12 @@ made 148 cases of the 3 and noticed all 18. Three cases failed on the unbroken a
 things a row of the surface did not say (above); with both supplied on a copy they pass. The author had named one of them
 under `UNSETTLED` and written the two cases that need it all the same: read those lines before the first run.
 One decision, one run.
+
+The third was Cabinet Kernel, on A10 with its file from before: 11 cases, 12 faults noticed of 24 chosen beforehand. The first
+correction made 87 cases; 37 failed on the unbroken application for two rows of the surface, and with those mended by hand it
+noticed 17. With the two rows made clear, declines held to passages and read by the judge, a second try from the same start made
+105 cases. 104 passed untouched, and it noticed 17 too: the better file by its cases, not by these faults. The judge had sent 25 declines back. He still calls names that are
+the same letter for letter different; three such disputes were left for the orchestrator. One decision, one run of each kind.
 
 The price is the time of a run. Each call there starts a process of its own, so the file takes two minutes with four at
 once, and the same 22 faults took 40 minutes. Give `deliberate_faults.py` the file of the decision alone (`--tests`).
