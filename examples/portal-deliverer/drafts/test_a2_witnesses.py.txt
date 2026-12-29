@@ -1,0 +1,782 @@
+"""Witnesses derived from A2, 02_rules.md; see review/SEMANTIC_HANDOFF.md."""
+import hashlib
+import struct
+import zlib
+from datetime import datetime, timezone
+from io import BytesIO
+from xml.etree import ElementTree
+
+import pytest
+from PIL import Image, ImageCms, ImageOps
+from PIL.PngImagePlugin import PngInfo
+
+PROJECT = "b13c5547-fe49-439d-a7d8-0a02b2c19a7b"
+PHOTO = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+OTHER = "52b132d7-0a94-44e7-9aab-63a77ca770f2"
+MODIFIED = datetime(2026, 11, 18, 11, tzinfo=timezone.utc).timestamp()
+
+
+def jpeg(color=(200, 30, 30), exif=None, **metadata):
+    out = BytesIO()
+    Image.new("RGB", (3000, 1500), color).save(out, "JPEG", exif=Image.Exif() if exif is None else exif, **metadata)
+    return out.getvalue()
+
+
+def seed(r, name="a.jpg", content=None):
+    content = jpeg() if content is None else content
+    r.source.put(name, content, mtime=MODIFIED)
+    return hashlib.sha256(content).hexdigest()
+
+
+def place(r, sid, name="a.jpg"):
+    return r.deliver_project_photo(PROJECT, name, sid)
+
+
+def mark(r, sid, photo=PHOTO):
+    return r.mark_photo_published(PROJECT, sid, photo)
+
+
+def scan(r):
+    return {x["name"]: x for x in r.scan_project_photos(PROJECT)["items"]}
+
+
+def refused(action, code):
+    with pytest.raises(Exception) as error:
+        action()
+    assert error.value.code == code
+
+
+def encode(image, fmt, **options):
+    out = BytesIO()
+    image.save(out, fmt, **options)
+    return out.getvalue()
+
+
+def camera_exif(original=None, offset=None, date=None):
+    exif = Image.Exif()
+    detail = {}
+    if original is not None:
+        detail[0x9003] = original
+    if offset is not None:
+        detail[0x9011] = offset
+    if detail:
+        exif[0x8769] = detail
+    if date is not None:
+        exif[0x0132] = date
+    return exif
+
+
+def camera_jpeg(original=None, offset=None, date=None):
+    raw = jpeg(exif=camera_exif(original, offset, date))
+    with Image.open(BytesIO(raw)) as image:
+        exif = image.getexif()
+        detail = exif.get_ifd(0x8769)
+        assert detail.get(0x9003) == original  # A2.3 DateTimeOriginal input
+        assert detail.get(0x9011) == offset  # A2.3 OffsetTimeOriginal input
+        assert exif.get(0x0132) == date  # A2.3 DateTime input
+    return raw
+
+
+def reference(raw, side=2000, background="#ffffff", quality=85,
+              optimize=True, progressive=False, subsampling="4:2:0"):
+    with Image.open(BytesIO(raw), formats=("JPEG", "PNG", "WEBP")) as image:
+        frame = ImageOps.exif_transpose(image).convert("RGBA")
+        frame.thumbnail((side, side), Image.Resampling.LANCZOS)
+        canvas = Image.new("RGB", frame.size, background)
+        canvas.paste(frame, (0, 0), frame.getchannel("A"))
+        return encode(
+            canvas, "JPEG", quality=quality, optimize=optimize,
+            progressive=progressive, subsampling=subsampling,
+        )
+
+
+def check_stored(r, placement, expected):
+    stored = r.read_binary(placement["file_ref"])
+    with Image.open(BytesIO(stored)) as image, Image.open(BytesIO(expected)) as target:
+        assert image.format == "JPEG"  # A2.1 newly encoded JPEG
+        assert image.mode == "RGB"  # A2.1 RGB canvas
+        assert image.size == target.size  # A2.1 thumbnail and canvas dimensions
+        assert image.tobytes() == target.tobytes()  # A2.1 first-frame pixels
+        assert not image.getexif()  # INV-03 EXIF
+        assert 0x8825 not in image.getexif()  # INV-03 GPS
+        assert "xmp" not in image.info  # INV-03 XMP
+        assert "comment" not in image.info  # INV-03 comment
+        assert "icc_profile" not in image.info  # A2.1 no colour profile
+        assert image.applist == target.applist  # A2.1 no extra APP or COM metadata
+    assert stored == expected  # A2.1 exact library operations and JPEG arithmetic
+    assert placement["sha256"] == hashlib.sha256(stored).hexdigest()  # A2.1 M04
+    assert placement["size"] == len(stored)  # A2.1 stored byte count
+    assert placement["media_type"] == "image/jpeg"  # A2.1 STORED_MEDIA_TYPE
+    return stored
+
+
+def delivered(r, raw, name="a.jpg", **options):
+    sid = seed(r, name, raw)
+    outcome = place(r, sid, name)
+    assert outcome["status"] == "placed"  # A2.1–2 and A3.1 new valid source
+    placement = outcome["placement"]
+    check_stored(r, placement, reference(raw, **options))
+    return placement
+
+
+def jpeg_segment(marker, payload):
+    return b"\xff" + bytes([marker]) + struct.pack(">H", len(payload) + 2) + payload
+
+
+def test_deliverer_a02_a_placed_photo_keeps_no_metadata_and_the_source_is_untouched(semantic_runtime):
+    r = semantic_runtime
+    original = "2026:07:04 12:00:00"
+    exif = camera_exif(original)
+    exif[0x8825] = {1: "N", 3: "W"}
+    exif[0x010E] = "private description"
+    packet = (
+        b'<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        b'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        b'<rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        b'dc:description="secret-xmp"/></rdf:RDF></x:xmpmeta>'
+    )
+    xmp = b"http://ns.adobe.com/xap/1.0/\x00" + packet
+    source = jpeg(exif=exif)
+    raw = source[:2] + jpeg_segment(0xFE, b"secret-comment") + jpeg_segment(0xE1, xmp) + source[2:]
+    with Image.open(BytesIO(raw)) as image:
+        saved = image.getexif()
+        assert saved[0x010E] == "private description"  # INV-03 source EXIF
+        assert saved.get_ifd(0x8825)[1] == "N"  # INV-03 source GPS
+        assert saved.get_ifd(0x8825)[3] == "W"  # INV-03 source GPS
+        assert saved.get_ifd(0x8769)[0x9003] == original  # A2.3 source camera date
+        assert image.info["comment"] == b"secret-comment"  # INV-03 source comment
+        assert ("APP1", xmp) in image.applist  # INV-03 source XMP packet
+        assert ElementTree.fromstring(packet).tag == "{adobe:ns:meta/}xmpmeta"  # INV-03 XMP
+    sid = seed(r, content=raw)
+    before = r.source.snapshot()
+    result = place(r, sid)["placement"]
+    stored = r.read_binary(result["file_ref"])
+    with Image.open(BytesIO(stored)) as image:
+        assert not image.getexif() and "comment" not in image.info  # INV-03
+        assert not image.getexif().get_ifd(0x8825)  # INV-03 GPS
+        assert "xmp" not in image.info  # INV-03 XMP
+        assert all(kind != "APP1" for kind, _ in image.applist)  # INV-03 EXIF and XMP
+        assert all(kind != "COM" for kind, _ in image.applist)  # INV-03 comment
+    check_stored(r, result, reference(raw))
+    assert r.source.snapshot() == before  # INV-01 source untouched
+
+
+def check_date(placement, expected, source):
+    value = datetime.fromisoformat(placement["publication"]["photo_date"])
+    assert value.tzinfo is None  # INV-04 UTC without offset
+    assert value == datetime.fromisoformat(expected)  # A2.3–5 unchanged UTC instant
+    assert placement["date_source"] == source  # A2.3 DateSource
+
+
+def test_deliverer_a02_the_photo_date_is_naive_utc(semantic_runtime):
+    r = semantic_runtime
+    cases = [("2026:11:04 00:02:25", "+01:00", "2026-11-03T23:02:25"), ("2026:07:04 12:00:00", None, "2026-07-04T10:00:00"), ("2026:07:04 12:00:00", "+25:00", "2026-07-04T10:00:00"), ("1980:01:01 00:00:00", None, "2026-11-18T11:00:00"), (None, None, "2026-11-18T11:00:00")]
+    seen = set()
+    for i, (date, offset, expected) in enumerate(cases):
+        name = f"{i}.jpg"
+        sid = seed(r, name, camera_jpeg(date, offset))
+        assert sid not in seen  # A3.1 independent camera inputs
+        seen.add(sid)
+        outcome = place(r, sid, name)
+        assert outcome["status"] == "placed"  # A3.1 fresh placement
+        check_date(outcome["placement"], expected, "exif" if i < 3 else "file_modified")
+
+
+
+def test_deliverer_a02_publication_body_is_not_client_visible(semantic_runtime):
+    r = semantic_runtime
+    publication = place(r, seed(r))["placement"]["publication"]
+    assert publication["client_visible"] is False
+
+
+
+def pattern(size):
+    width, height = size
+    image = Image.new("RGB", size)
+    row = bytes(
+        channel
+        for x in range(width)
+        for channel in ((x * 37) % 256, (x * 13) % 256, (x * 71) % 256)
+    )
+    image.frombytes(row * height)
+    image.paste((19, 183, 99), (0, 0, width // 3, height // 2))
+    image.paste((251, 49, 102), (width // 2, height // 3, width, height))
+    return image
+
+
+@pytest.mark.parametrize(
+    "size,expected_size",
+    [
+        pytest.param((3000, 1500), (2000, 1000), id="wide"),
+        pytest.param((1500, 3000), (1000, 2000), id="tall"),
+        pytest.param((73, 41), (73, 41), id="inside"),
+        pytest.param((2000, 113), (2000, 113), id="width-at-limit"),
+        pytest.param((113, 2000), (113, 2000), id="height-at-limit"),
+        pytest.param((3001, 1000), (2000, 666), id="fractional-down"),
+        pytest.param((1001, 3001), (667, 2000), id="fractional-up"),
+    ],
+)
+def test_jpeg_thumbnail(semantic_runtime, size, expected_size):
+    r = semantic_runtime
+    raw = encode(pattern(size), "JPEG", quality=96)
+    placement = delivered(r, raw)
+    with Image.open(BytesIO(r.read_binary(placement["file_ref"]))) as image:
+        assert image.size == expected_size  # A2.1 proportional library thumbnail
+
+
+@pytest.mark.parametrize(
+    "tag",
+    [
+        pytest.param(2, id="mirror"),
+        pytest.param(6, id="quarter-turn"),
+        pytest.param(8, id="reverse-quarter-turn"),
+    ],
+)
+def test_orientation_before_thumbnail(semantic_runtime, tag):
+    r = semantic_runtime
+    exif = Image.Exif()
+    exif[0x0112] = tag
+    raw = encode(pattern((317, 173)), "JPEG", exif=exif)
+    r.bind_constant("PHOTO_MAX_SIDE", 97)
+    delivered(r, raw, side=97)
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        pytest.param("P", id="palette-before-lanczos"),
+        pytest.param("L", id="grayscale"),
+        pytest.param("LA", id="gray-alpha"),
+        pytest.param("CMYK", id="cmyk-jpeg"),
+    ],
+)
+def test_decoded_sample_conversion(semantic_runtime, mode):
+    r = semantic_runtime
+    image = pattern((271, 127)).convert(mode)
+    if mode == "LA":
+        image.putalpha(91)
+    fmt = "JPEG" if mode == "CMYK" else "PNG"
+    raw = encode(image, fmt)
+    r.bind_constant("PHOTO_MAX_SIDE", 83)
+    delivered(r, raw, "samples.bin", side=83)
+
+
+@pytest.mark.parametrize(
+    "alpha",
+    [
+        pytest.param(0, id="transparent"),
+        pytest.param(93, id="partial"),
+        pytest.param(255, id="opaque"),
+        pytest.param(None, id="varying-alpha-before-reduction"),
+    ],
+)
+def test_alpha_mask(semantic_runtime, alpha):
+    r = semantic_runtime
+    image = pattern((263, 137)).convert("RGBA")
+    if alpha is None:
+        mask = Image.frombytes("L", image.size, bytes(range(263 % 256)) * 0
+                               + bytes(x % 256 for x in range(263)) * 137)
+        image.putalpha(mask)
+    else:
+        image.putalpha(alpha)
+    r.bind_constant("PHOTO_MAX_SIDE", 89)
+    delivered(r, encode(image, "PNG"), "mask.png", side=89)
+
+
+@pytest.mark.parametrize(
+    "constant,value,option",
+    [
+        pytest.param("PHOTO_MAX_SIDE", 59, "side", id="side"),
+        pytest.param("PHOTO_BACKGROUND", "#173e91", "background", id="background"),
+        pytest.param("PHOTO_QUALITY", 57, "quality", id="quality"),
+        pytest.param("PHOTO_OPTIMIZE", False, "optimize", id="optimize"),
+        pytest.param("PHOTO_PROGRESSIVE", True, "progressive", id="progressive"),
+        pytest.param("PHOTO_SUBSAMPLING", "4:4:4", "subsampling", id="subsampling"),
+    ],
+)
+def test_encoding_constant(semantic_runtime, constant, value, option):
+    r = semantic_runtime
+    image = pattern((183, 101)).convert("RGBA")
+    image.putalpha(149)
+    raw = encode(image, "PNG")
+    r.bind_constant(constant, value)
+    delivered(r, raw, "settings.png", **{option: value})
+
+
+def test_profile_is_ignored_and_removed(semantic_runtime):
+    r = semantic_runtime
+    profile = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+    count = struct.unpack_from(">I", profile, 128)[0]
+    for index in range(count):
+        tag, offset, length = struct.unpack_from(">4sII", profile, 132 + 12 * index)
+        if tag in (b"rTRC", b"gTRC", b"bTRC"):
+            curve = b"curv" + struct.pack(">IIH", 0, 1, 256)
+            profile[offset:offset + length] = curve.ljust(length, b"\x00")
+    raw = encode(pattern((99, 77)), "PNG", icc_profile=bytes(profile))
+    with Image.open(BytesIO(raw)) as image:
+        assert image.info["icc_profile"] == bytes(profile)  # A2.1 profiled source
+        managed = ImageCms.profileToProfile(
+            image, ImageCms.ImageCmsProfile(BytesIO(profile)), ImageCms.createProfile("sRGB")
+        )
+        assert managed.tobytes() != image.tobytes()  # A2.1 distinguish colour management
+    delivered(r, raw, "profile.png")
+
+
+def test_png_comment_and_text_are_removed(semantic_runtime):
+    r = semantic_runtime
+    info = PngInfo()
+    info.add_text("Comment", "private comment")
+    info.add_text("Author", "private author")
+    raw = encode(pattern((91, 63)), "PNG", pnginfo=info)
+    with Image.open(BytesIO(raw)) as image:
+        assert image.info["Comment"] == "private comment"  # INV-03 source comment
+        assert image.info["Author"] == "private author"  # A2.1 other metadata
+    delivered(r, raw, "text.png")
+
+
+def test_independent_encodings_and_replay(semantic_runtime):
+    r = semantic_runtime
+    raw = encode(pattern((219, 117)), "JPEG", quality=97)
+    sid = seed(r, content=raw)
+    first = place(r, sid)
+    assert first["status"] == "placed"  # A3.1 first delivery
+    stored = check_stored(r, first["placement"], reference(raw))
+    r.connection.add_confirmed(OTHER)
+    second = r.deliver_project_photo(OTHER, "a.jpg", sid)
+    assert second["status"] == "placed"  # A3.1 independent project
+    assert r.read_binary(second["placement"]["file_ref"]) == stored  # A2.1 deterministic bytes
+    before = r.durable_snapshot()
+    r.bind_constant("PHOTO_QUALITY", 41)
+    replay = place(r, sid)
+    assert replay["status"] == "replayed"  # A3.2 repeated delivery
+    assert replay["placement"] == first["placement"]  # A2.1 returns stored placement
+    assert r.durable_snapshot() == before  # A3.2 replay changes nothing
+
+
+def failed(r, name, sid, reason):
+    before = r.durable_snapshot()
+    outcome = place(r, sid, name)
+    assert outcome["status"] == "failed"  # A3.5 failed photo
+    assert outcome["reason"] == reason  # A2.2 ordered preparation failures
+    assert r.durable_snapshot() == before  # A3.5 conditions 1–4 write nothing
+
+
+@pytest.mark.parametrize(
+    "fmt",
+    [
+        pytest.param("JPEG", id="jpeg"),
+        pytest.param("PNG", id="png"),
+        pytest.param("WEBP", id="webp"),
+    ],
+)
+def test_library_detects_format_despite_extension(semantic_runtime, fmt):
+    r = semantic_runtime
+    raw = encode(pattern((83, 47)), fmt)
+    name = "wrong.png" if fmt == "JPEG" else "wrong.jpg"
+    sid = seed(r, name, raw)
+    item = scan(r)[name]
+    assert item["status"] == "ready"  # A2.2 signature alone
+    assert item["source_id"] == sid  # A1 ready source hash
+    delivered(r, raw, name)
+
+
+@pytest.mark.parametrize(
+    "signature",
+    [
+        pytest.param(b"\xff\xd8\xff", id="jpeg"),
+        pytest.param(b"\x89PNG\r\n\x1a\n", id="png"),
+        pytest.param(b"RIFF1234WEBP", id="webp"),
+    ],
+)
+def test_signature_alone_passes_scan(semantic_runtime, signature):
+    r = semantic_runtime
+    sid = seed(r, "signed.bin", signature)
+    assert scan(r)["signed.bin"]["status"] == "ready"  # A2.2 signature alone
+    failed(r, "signed.bin", sid, "unreadable_image")
+    delivered(r, jpeg(), "valid.jpg")
+
+
+@pytest.mark.parametrize(
+    "bad,good,name",
+    [
+        pytest.param(b"abc", b"\xff\xd8\xff", "missing.jpg", id="jpeg-missing"),
+        pytest.param(b"\xff\xd8", b"\xff\xd8\xff", "short.jpg", id="jpeg-partial"),
+        pytest.param(b"\xff\xd8\x00", b"\xff\xd8\xff", "bad.jpg", id="jpeg-third"),
+        pytest.param(b"x\xff\xd8\xff", b"\xff\xd8\xff", "shift.jpg", id="jpeg-offset"),
+        pytest.param(b"\x89PNG\r\n\x1a", b"\x89PNG\r\n\x1a\n", "short.png", id="png-partial"),
+        pytest.param(b"x\x89PNG\r\n\x1a\n", b"\x89PNG\r\n\x1a\n", "shift.png", id="png-offset"),
+        pytest.param(b"\x89PNG\r\n\x1aX", b"\x89PNG\r\n\x1a\n", "bad.png", id="png-last"),
+        pytest.param(b"FAIL1234WEBP", b"RIFF1234WEBP", "bad.webp", id="webp-no-riff"),
+        pytest.param(b"xRIFF123WEBP", b"RIFF1234WEBP", "shift.webp", id="webp-riff-offset"),
+        pytest.param(b"RIFF1234FAIL", b"RIFF1234WEBP", "other.webp", id="webp-no-webp"),
+        pytest.param(b"RIFF12345WEBP", b"RIFF1234WEBP", "late.webp", id="webp-offset"),
+        pytest.param(b"RIFF1234WEB", b"RIFF1234WEBP", "short.webp", id="webp-partial"),
+    ],
+)
+def test_signature_rows(semantic_runtime, bad, good, name):
+    r = semantic_runtime
+    sid = seed(r, name, bad)
+    seed(r, "control.bin", good)
+    items = scan(r)
+    assert items["control.bin"]["status"] == "ready"  # A1.6 all signature rows
+    assert items[name]["status"] == "rejected"  # A1.6 missing signature
+    assert items[name]["reason"] == "unsupported_format"  # A1.6 format rejection
+    assert items[name]["source_id"] is None  # A1 rejected files have no id
+    failed(r, name, sid, "unsupported_format")
+    delivered(r, jpeg(), "valid.jpg")
+
+
+@pytest.mark.parametrize(
+    "excluded",
+    [
+        pytest.param("JPEG", id="exclude-jpeg"),
+        pytest.param("PNG", id="exclude-png"),
+        pytest.param("WEBP", id="exclude-webp"),
+    ],
+)
+def test_source_formats_gate(semantic_runtime, excluded):
+    r = semantic_runtime
+    formats = ("JPEG", "PNG", "WEBP")
+    allowed = tuple(fmt for fmt in formats if fmt != excluded)
+    raw = encode(pattern((53, 39)), excluded)
+    sid = seed(r, "excluded.bin", raw)
+    assert scan(r)["excluded.bin"]["status"] == "ready"  # A2.2 default membership
+    r.bind_constant("SOURCE_FORMATS", allowed)
+    item = scan(r)["excluded.bin"]
+    assert item["status"] == "rejected"  # A1.6 only configured formats
+    assert item["reason"] == "unsupported_format"  # A1.6 excluded signature
+    failed(r, "excluded.bin", sid, "unsupported_format")
+    delivered(r, encode(pattern((53, 39)), allowed[0]), "allowed.bin")
+
+
+def test_decoder_restricted_after_signature_gate(semantic_runtime):
+    r = semantic_runtime
+    # A PNG can also be a library-readable non-PNG through a different
+    # signature table. Supply the two classifications independently.
+    raw = encode(pattern((47, 31)), "BMP")
+    sid = seed(r, "misleading.jpg", raw)
+    with Image.open(BytesIO(raw)) as image:
+        assert image.format == "BMP"  # A2.2 input requires a disallowed decoder
+    r.bind_constant("SOURCE_SIGNATURES", (
+        {"format": "JPEG", "offset": 0, "signature": "424d"},
+        {"format": "PNG", "offset": 0, "signature": "89504e470d0a1a0a"},
+        {"format": "WEBP", "offset": 0, "signature": "52494646"},
+        {"format": "WEBP", "offset": 8, "signature": "57454250"},
+    ))
+    assert scan(r)["misleading.jpg"]["status"] == "ready"  # A1.6 bound signature
+    failed(r, "misleading.jpg", sid, "unreadable_image")
+    delivered(r, encode(pattern((47, 31)), "PNG"), "control.png")
+
+
+def test_library_detection_over_signature_label(semantic_runtime):
+    r = semantic_runtime
+    raw = encode(pattern((71, 37)), "PNG")
+    r.bind_constant("SOURCE_SIGNATURES", (
+        {"format": "JPEG", "offset": 0, "signature": "89504e470d0a1a0a"},
+        {"format": "PNG", "offset": 0, "signature": "ffd8ff"},
+        {"format": "WEBP", "offset": 0, "signature": "52494646"},
+        {"format": "WEBP", "offset": 8, "signature": "57454250"},
+    ))
+    seed(r, "classified.jpg", raw)
+    assert scan(r)["classified.jpg"]["status"] == "ready"  # A1.6 matching signature
+    delivered(r, raw, "classified.jpg")
+
+
+def test_unopenable_oversized_header(semantic_runtime):
+    r = semantic_runtime
+    raw = encode(pattern((31, 23)), "PNG")
+    header = raw[:24]
+    with pytest.raises(OSError):  # A2.2 incomplete header cannot open
+        Image.open(BytesIO(header), formats=("JPEG", "PNG", "WEBP"))
+    r.bind_constant("MAX_PIXELS", 712)
+    sid = seed(r, "header.png", header)
+    assert scan(r)["header.png"]["status"] == "ready"  # A1.6 signed header
+    failed(r, "header.png", sid, "unreadable_image")
+    delivered(r, encode(pattern((31, 22)), "PNG"), "small.png")
+
+
+def corrupt_pixels(raw):
+    start = raw.index(b"IDAT")
+    length = int.from_bytes(raw[start - 4:start], "big")
+    payload = b"\x00" * length
+    crc = zlib.crc32(b"IDAT" + payload).to_bytes(4, "big")
+    return raw[:start + 4] + payload + crc + raw[start + 8 + length:]
+
+
+@pytest.mark.parametrize(
+    "limit,corrupt,reason",
+    [
+        pytest.param(712, False, "too_many_pixels", id="above"),
+        pytest.param(713, False, None, id="equal"),
+        pytest.param(714, False, None, id="below"),
+        pytest.param(712, True, "too_many_pixels", id="pixels-before-decoding"),
+        pytest.param(713, True, "unreadable_image", id="decode-at-pixel-limit"),
+        pytest.param(714, True, "unreadable_image", id="decode-before-output"),
+    ],
+)
+def test_first_frame_checks(semantic_runtime, limit, corrupt, reason):
+    r = semantic_runtime
+    raw = encode(pattern((31, 23)), "PNG")
+    if corrupt:
+        raw = corrupt_pixels(raw)
+        with Image.open(BytesIO(raw)) as image:
+            assert image.size == (31, 23)  # A2.2 header opens
+            with pytest.raises(OSError):  # A2.2 pixel decoding fails
+                image.load()
+    r.bind_constant("MAX_PIXELS", limit)
+    if corrupt and limit == 714:
+        r.bind_constant("MAX_OUTPUT_BYTES", 1)
+    if reason is None:
+        delivered(r, raw, "frame.png")
+    else:
+        failed(r, "frame.png", seed(r, "frame.png", raw), reason)
+        r.bind_constant("MAX_OUTPUT_BYTES", 26214400)
+        delivered(r, encode(pattern((30, 23)), "PNG"), "control.png")
+
+
+@pytest.mark.parametrize(
+    "delta",
+    [
+        pytest.param(-1, id="one-byte-over"),
+        pytest.param(0, id="exactly-at-limit"),
+        pytest.param(1, id="one-byte-under"),
+    ],
+)
+def test_encoded_length_limit(semantic_runtime, delta):
+    r = semantic_runtime
+    raw = encode(Image.new("RGB", (23, 17), (41, 98, 201)), "PNG")
+    expected = reference(raw)
+    limit = len(expected) + delta
+    assert len(raw) < limit  # A2.2 separate source length from output length
+    r.bind_constant("MAX_OUTPUT_BYTES", limit)
+    if delta < 0:
+        failed(r, "limit.png", seed(r, "limit.png", raw), "too_large")
+        assert r.binary_count() == 0  # INV-14 oversized result never stored
+        r.bind_constant("MAX_OUTPUT_BYTES", len(expected))
+        delivered(r, raw, "limit.png")
+    else:
+        delivered(r, raw, "limit.png")
+
+
+def test_source_longer_than_output_limit(semantic_runtime):
+    r = semantic_runtime
+    raw = encode(pattern((137, 83)), "PNG", compress_level=0)
+    expected = reference(raw)
+    assert len(raw) > len(expected)  # A2.2 source and output limits differ
+    r.bind_constant("MAX_OUTPUT_BYTES", len(expected))
+    delivered(r, raw, "long.png")
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        pytest.param(False, id="different-second-frame"),
+        pytest.param(True, id="undecodable-second-frame"),
+    ],
+)
+def test_only_first_animation_frame(semantic_runtime, damage):
+    r = semantic_runtime
+    first = pattern((79, 53))
+    second = Image.new("RGB", first.size, (3, 247, 126))
+    raw = encode(first, "PNG", save_all=True, append_images=[second], duration=100, loop=0)
+    if damage:
+        start = raw.index(b"fdAT")
+        length = int.from_bytes(raw[start - 4:start], "big")
+        chunk = raw[start:start + 8] + bytes(length - 4)
+        raw = raw[:start] + chunk + zlib.crc32(chunk).to_bytes(4, "big") + raw[start + length + 8:]
+    with Image.open(BytesIO(raw)) as image:
+        assert image.n_frames == 2  # A2.2 animated input
+        assert image.convert("RGB").tobytes() == first.tobytes()  # A2.2 first frame intact
+        image.seek(1)
+        if damage:
+            with pytest.raises(OSError):  # A2.2 later frame alone fails decoding
+                image.load()
+        else:
+            assert image.convert("RGB").tobytes() == second.tobytes()  # A2.2 distinct later frame
+    r.bind_constant("MAX_PIXELS", 79 * 53)
+    delivered(r, raw, "animated.png")
+
+
+def check_publication(placement, project=PROJECT):
+    publication = placement["publication"]
+    assert publication["client_visible"] is False  # INV-05 hidden publication
+    assert publication["section_id"] is None  # A2.5 no section
+    assert publication["caption"] is None  # A2.5 no caption
+    assert isinstance(publication["intake_id"], str)  # A2.5 M05 string
+    assert publication["intake_id"].startswith("deliverer-photo-")  # A2.5 INTAKE_ID_PREFIX
+    assert publication["intake_source"] == "syncthing"  # A2.5 INTAKE_SOURCE
+    assert publication["project_id"] == project  # A2.5 M05 project
+    assert publication["file_ref"] == placement["file_ref"]  # A2.5 M05 stored reference
+
+
+def dated_delivery(r, original, offset, date, expected, source, modified=MODIFIED):
+    raw = camera_jpeg(original, offset, date)
+    r.source.put("moment.jpg", raw, mtime=modified)
+    sid = hashlib.sha256(raw).hexdigest()
+    first = place(r, sid, "moment.jpg")
+    assert first["status"] == "placed"  # A3.1 first placement
+    placement = first["placement"]
+    check_date(placement, expected, source)
+    check_publication(placement)
+    ledger = r.read_record("ledger", PROJECT, sid)
+    check_publication(ledger)
+    check_date(ledger, expected, source)
+    before = r.durable_snapshot()
+    replay = place(r, sid, "moment.jpg")
+    assert replay["status"] == "replayed"  # A3.2 repeated delivery
+    check_date(replay["placement"], expected, source)
+    check_publication(replay["placement"])
+    assert replay["placement"] == placement  # A2.1 same placement
+    assert r.durable_snapshot() == before  # A3.2 replay writes nothing
+
+
+SUMMER = "2026:07:04 12:00:00"
+WINTER = "2026:11:04 12:00:00"
+LOCAL_SUMMER = "2026-07-04T10:00:00"
+LOCAL_WINTER = "2026-11-04T11:00:00"
+FILE_DATE = "2026-11-18T11:00:00"
+
+
+@pytest.mark.parametrize(
+    "original,offset,date,expected,source",
+    [
+        pytest.param(SUMMER, "+03:00", WINTER, "2026-07-04T09:00:00", "exif", id="original-first"),
+        pytest.param(None, None, SUMMER, LOCAL_SUMMER, "exif", id="datetime-only"),
+        pytest.param(None, "-05:00", SUMMER, LOCAL_SUMMER, "exif", id="datetime-ignores-original-offset"),
+        pytest.param("1999:12:01 12:00:00", "-05:00", WINTER, LOCAL_WINTER, "exif", id="old-original-then-datetime"),
+        pytest.param("2026:02:30 12:00:00", None, SUMMER, LOCAL_SUMMER, "exif", id="invalid-original-then-datetime"),
+        pytest.param("2026:11:19 12:00:01", None, SUMMER, LOCAL_SUMMER, "exif", id="late-original-then-datetime"),
+        pytest.param("bad", None, WINTER, LOCAL_WINTER, "exif", id="malformed-original-then-datetime"),
+        pytest.param(None, None, "bad", FILE_DATE, "file_modified", id="malformed-datetime"),
+        pytest.param(None, None, "2026:02:29 12:00:00", FILE_DATE, "file_modified", id="invalid-datetime-date"),
+        pytest.param(None, None, "2026:07:04 25:00:00", FILE_DATE, "file_modified", id="invalid-datetime-hour"),
+        pytest.param(None, None, "1999:12:31 23:59:59", FILE_DATE, "file_modified", id="old-datetime"),
+        pytest.param(None, None, "2026:11:19 12:00:01", FILE_DATE, "file_modified", id="late-datetime"),
+        pytest.param(None, None, None, FILE_DATE, "file_modified", id="file-only"),
+        pytest.param(WINTER, None, None, LOCAL_WINTER, "exif", id="winter-local"),
+        pytest.param(SUMMER, None, None, LOCAL_SUMMER, "exif", id="summer-local"),
+        pytest.param("2026:10:25 02:30:00", None, None, "2026-10-25T00:30:00", "exif", id="first-repeated-hour"),
+        pytest.param("2026:03:29 02:30:00", None, None, "2026-03-29T01:30:00", "exif", id="pre-gap-offset"),
+        pytest.param(None, None, "2026:10:25 02:30:00", "2026-10-25T00:30:00", "exif", id="datetime-fold"),
+        pytest.param(None, None, "2026:03:29 02:30:00", "2026-03-29T01:30:00", "exif", id="datetime-gap"),
+        pytest.param("2024:02:29 12:00:00", None, None, "2024-02-29T11:00:00", "exif", id="valid-leap-day"),
+    ],
+)
+def test_camera_priority_and_local_time(semantic_runtime, original, offset, date, expected, source):
+    dated_delivery(semantic_runtime, original, offset, date, expected, source)
+
+
+@pytest.mark.parametrize(
+    "offset,expected",
+    [
+        pytest.param("+03:00", "2026-07-04T09:00:00", id="positive"),
+        pytest.param("-03:00", "2026-07-04T15:00:00", id="negative"),
+        pytest.param("+00:00", "2026-07-04T12:00:00", id="zero"),
+        pytest.param("+05:45", "2026-07-04T06:15:00", id="positive-minutes"),
+        pytest.param("-03:30", "2026-07-04T15:30:00", id="negative-minutes"),
+        pytest.param("+14:00", "2026-07-03T22:00:00", id="maximum-hour"),
+        pytest.param("+14:59", "2026-07-03T21:01:00", id="maximum-minute"),
+        pytest.param("-14:59", "2026-07-05T02:59:00", id="negative-maximum"),
+        pytest.param("+15:00", LOCAL_SUMMER, id="hour-above"),
+        pytest.param("-15:00", LOCAL_SUMMER, id="negative-hour-above"),
+        pytest.param("+03:60", LOCAL_SUMMER, id="minute-sixty"),
+        pytest.param("-03:99", LOCAL_SUMMER, id="minute-ninety-nine"),
+        pytest.param("x+03:00", LOCAL_SUMMER, id="leading-text"),
+        pytest.param("+03:00x", LOCAL_SUMMER, id="trailing-text"),
+        pytest.param(" +03:00", LOCAL_SUMMER, id="leading-space"),
+        pytest.param("+03:00 ", LOCAL_SUMMER, id="trailing-space"),
+        pytest.param("+03:00\n", LOCAL_SUMMER, id="terminal-newline"),
+        pytest.param("03:00", LOCAL_SUMMER, id="missing-sign"),
+        pytest.param("+0300", LOCAL_SUMMER, id="missing-colon"),
+        pytest.param("+03-00", LOCAL_SUMMER, id="wrong-separator"),
+        pytest.param("+3:00", LOCAL_SUMMER, id="short-hour"),
+        pytest.param("+03:5", LOCAL_SUMMER, id="short-minute"),
+        pytest.param("+0x:00", LOCAL_SUMMER, id="nondigit-hour"),
+        pytest.param("+03:0x", LOCAL_SUMMER, id="nondigit-minute"),
+    ],
+)
+def test_original_offset(semantic_runtime, offset, expected):
+    dated_delivery(semantic_runtime, SUMMER, offset, None, expected, "exif")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param("x2026:07:04 12:00:00", id="leading-text"),
+        pytest.param("2026:07:04 12:00:00x", id="trailing-text"),
+        pytest.param("2026:07:04 12:00:00\n", id="trailing-newline"),
+        pytest.param("2026-07-04 12:00:00", id="date-separators"),
+        pytest.param("2026:07:04T12:00:00", id="missing-space"),
+        pytest.param("2026:07:04 12-00-00", id="time-separators"),
+        pytest.param("026:07:04 12:00:00", id="year-width"),
+        pytest.param("2026:7:04 12:00:00", id="month-width"),
+        pytest.param("2026:07:4 12:00:00", id="day-width"),
+        pytest.param("2026:07:04 1:00:00", id="hour-width"),
+        pytest.param("2026:07:04 12:0:00", id="minute-width"),
+        pytest.param("2026:07:04 12:00:0", id="second-width"),
+        pytest.param("202x:07:04 12:00:00", id="nondigit"),
+        pytest.param("2026:02:29 12:00:00", id="nonleap-day"),
+        pytest.param("2026:04:31 12:00:00", id="impossible-day"),
+        pytest.param("2026:00:04 12:00:00", id="zero-month"),
+        pytest.param("2026:13:04 12:00:00", id="month-thirteen"),
+        pytest.param("2026:07:00 12:00:00", id="zero-day"),
+        pytest.param("2026:07:04 24:00:00", id="hour-twenty-four"),
+        pytest.param("2026:07:04 12:60:00", id="minute-sixty"),
+        pytest.param("2026:07:04 12:00:60", id="second-sixty"),
+    ],
+)
+def test_unusable_original(semantic_runtime, bad):
+    dated_delivery(semantic_runtime, bad, None, WINTER, LOCAL_WINTER, "exif")
+
+
+@pytest.mark.parametrize(
+    "original,offset,expected,source",
+    [
+        pytest.param("1999:12:31 23:59:59", "+00:00", FILE_DATE, "file_modified", id="before-2000"),
+        pytest.param("2000:01:01 00:00:00", "+00:00", "2000-01-01T00:00:00", "exif", id="first-utc-second"),
+        pytest.param("2000:01:01 00:59:59", "+01:00", FILE_DATE, "file_modified", id="local-2000-utc-1999"),
+        pytest.param("1999:12:31 23:00:00", "-01:00", "2000-01-01T00:00:00", "exif", id="local-1999-utc-2000"),
+        pytest.param("2026:11:19 11:00:01", "+00:00", FILE_DATE, "file_modified", id="one-second-too-late"),
+        pytest.param("2026:11:19 11:00:00", "+00:00", "2026-11-19T11:00:00", "exif", id="exactly-24-hours"),
+        pytest.param("2026:11:18 12:00:00", "+00:00", "2026-11-18T12:00:00", "exif", id="one-hour-after"),
+        pytest.param("2026:11:19 12:30:00", "+02:00", "2026-11-19T10:30:00", "exif", id="local-above-utc-inside"),
+        pytest.param("2026:11:19 10:30:00", "-01:00", FILE_DATE, "file_modified", id="local-inside-utc-above"),
+    ],
+)
+def test_camera_utc_limits(semantic_runtime, original, offset, expected, source):
+    dated_delivery(semantic_runtime, original, offset, None, expected, source)
+
+
+@pytest.mark.parametrize(
+    "constant,value,original,offset,expected,source",
+    [
+        pytest.param("CAMERA_OFFSET_MAX_HOURS", 3, SUMMER, "+04:00", LOCAL_SUMMER, "exif", id="configured-offset-limit"),
+        pytest.param("CAMERA_EARLIEST_YEAR", 2026, "2025:07:04 12:00:00", None, FILE_DATE, "file_modified", id="configured-year"),
+        pytest.param("CAMERA_LATEST_AFTER_MODIFIED_HOURS", 2, "2026:11:18 14:00:00", "+00:00", FILE_DATE, "file_modified", id="configured-future-limit"),
+    ],
+)
+def test_camera_constants(semantic_runtime, constant, value, original, offset, expected, source):
+    semantic_runtime.bind_constant(constant, value)
+    dated_delivery(semantic_runtime, original, offset, None, expected, source)
+
+
+@pytest.mark.parametrize(
+    "instant",
+    [
+        pytest.param("2026-07-04T10:00:00", id="summer"),
+        pytest.param("2001-01-02T00:15:00", id="historical-winter"),
+        pytest.param("2026-10-25T01:30:00", id="second-fold-instant"),
+        pytest.param("2026-07-04T10:00:00.015625", id="fractional"),
+        pytest.param("2026-11-18T11:00:00.984375", id="fraction-near-next-second"),
+    ],
+)
+def test_absolute_file_moment(semantic_runtime, instant):
+    modified = datetime.fromisoformat(instant).replace(tzinfo=timezone.utc).timestamp()
+    dated_delivery(semantic_runtime, None, None, None, instant, "file_modified", modified)
+
+
+# UNSETTLED: M05's complete intake_id construction beyond its string type and prefix is absent.
+# UNSETTLED: The runtime cannot change the installation timezone to distinguish hard-coded Madrid from the configured zone.
+# UNSETTLED: No listed call counts encoder invocations or exposes M03 before publication.
+# UNSETTLED: The binding does not specify how to supply typed SourceSignatureRule rows if bind_constant requires model instances.
+# UNSETTLED: The older A2 vocabulary differs from the accepted decision and State 6 closures used here.
