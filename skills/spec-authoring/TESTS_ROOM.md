@@ -85,6 +85,8 @@ below them):
 `enters` is `outside` (the environment, files, a start and a stop), or the seams the capability takes,
 by the names State 6 gives them in bold under "Test seams". A property a rule demands is no point of
 entry: that a transaction rolls back does not say where a test may fail it.
+The calls of an object stand in the first column one by one, as `clock.set` does. Given in the row's text
+they are held to nothing: on the kernel a test calling `clock.advance(weeks=1)` passed.
 A parameter every call takes is written once, in the conventions above the tables: `actor=…`.
 
 Two things the check cannot see, and the author then guesses. Say in the row:

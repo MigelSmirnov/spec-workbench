@@ -67,7 +67,8 @@ def rows(text: str) -> list[dict[str, Any]]:
                     calls.setdefault(match[1], []).append(match[2])
             row = dict(zip(header, cells))
             found.append({"calls": calls, "name": ", ".join(calls) or cells[0], "reaches": row.get("reaches", ""), "enters": row.get("enters"),
-                          "below": header[0] != "call", "sha256": _digest(line)})
+                          "below": header[0] != "call", "sha256": _digest(line),
+                          "told": any(re.match(r"\w+\(", said) for cell in cells[1:] for said in _ticked(cell))})
     return found
 
 
@@ -274,6 +275,19 @@ def _call_findings(known: dict[str, dict[str, Any]], text: str, by_name: dict[st
                                  f"{', '.join(sorted(places))}", name)
 
 
+def _told_findings(known: dict[str, dict[str, Any]], listed: dict[str, dict[str, Any]], stop: Any) -> None:
+    """Calls of an object whose row gives them in its text: nothing holds them to a name or to parameters."""
+    told: dict[str, set[str]] = {}
+    for body in known.values():
+        for chain, _, call in body["calls"]:
+            name = _listed(chain, listed)
+            if call is not None and name and name != chain and listed[name]["told"]:
+                told.setdefault(name, set()).add(chain)
+    for name, chains in sorted(told.items()):
+        stop("SURFACE-CALLS-IN-TEXT", f"{name} gives its calls in the text of its row, where nothing is checked: write each "
+                                      f"in the first column: {', '.join(sorted(chains))}", name, "warning")
+
+
 def held(case: Path, name: str, text: str) -> list[str]:
     """What stops a file that is not in the case yet: its syntax and its calls."""
     said: list[str] = []
@@ -302,6 +316,7 @@ def status(case: Path) -> dict[str, Any]:
             known = tests(case) if listed else {}
             by_name = {name: signatures for row in listed for name, signatures in row["calls"].items()}
             _call_findings(known, text, by_name, stop)
+            _told_findings(known, {name: row for row in listed for name in row["calls"]}, stop)
             used = {_listed(chain, by_name) for body in known.values() for chain, _, _ in body["calls"]}
             for name in sorted(by_name.keys() - used) if known else ():
                 stop("SURFACE-UNUSED", f"no test calls {name}", name, "warning")
