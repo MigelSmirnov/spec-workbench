@@ -119,6 +119,28 @@ def _numbered(section: str) -> dict[str, str]:
     return {number: "\n".join(lines).strip() for number, lines in found}
 
 
+def _invariants(key: str, section: str) -> dict[str, str]:
+    """The invariants by their names, and one written without a name by its place: the third of A10 is `A10-3`."""
+    found: dict[str, str] = {}
+    unnamed: list[str] = []
+    for statement in witness.invariant_statements(section):
+        if names := witness.invariant_ids(statement):
+            for name in names:
+                found.setdefault(name, statement)
+            continue
+        fresh = True
+        for line in statement.splitlines():  # one a line; an indented line or one that begins with an operator goes on
+            if not line.strip():
+                fresh = True
+            elif fresh or not re.match(r"\s|<?-/?>|<-|<?=>|(?:AND|OR|and|or)\b", line):
+                unnamed.append(line)
+                fresh = False
+            else:
+                unnamed[-1] += "\n" + line
+    free = (name for number in range(1, len(found) + len(unnamed) + 1) if (name := f"{key}-{number}") not in found)
+    return {**found, **dict(zip(list(free), unnamed))}
+
+
 def decisions(case: Path) -> dict[str, dict[str, Any]]:
     """Each decision that has something to show: its text, and its rules, invariants and tests by name."""
     found = {}
@@ -130,9 +152,7 @@ def decisions(case: Path) -> dict[str, dict[str, Any]]:
         rules = (witness._section_lines(case, item, "Normative rules") or ("", ""))[1]
         tests = (witness._section_lines(case, item, "Required tests") or ("", ""))[1]
         units = {f"rule {number}": text for number, text in _numbered(rules).items()}
-        for statement in witness.invariant_statements(invariants):
-            for name in witness.invariant_ids(statement):
-                units.setdefault(name, statement)
+        units.update(_invariants(item["key"], invariants))
         units.update({f"test {number}": text for number, text in _numbered(tests).items()})
         if units:
             source = item["source"]
@@ -179,7 +199,9 @@ def read(answer: str, question: str, decision: dict[str, Any], documents: str) -
             stops = row[field] in ("differs", "cannot_happen", "not_visible")
             quotes = [plain(str(quote)) for quote in row.get("quotes") or [] if str(quote).strip()]
             kept = {**row, "list": name, "units": units}
-            if quotes:
+            if not stops:  # nothing rests on a passage misquoted here, and the answer would never hold
+                quotes = [quote for quote in quotes if quote in documents]
+            if quotes or "quotes" in row:
                 kept["quotes"] = quotes
             if stops and (not quotes or any(quote not in documents for quote in quotes)):
                 kept["unproven"] = True
