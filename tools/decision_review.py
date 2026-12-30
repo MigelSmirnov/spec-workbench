@@ -13,6 +13,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Callable
 
+from questions_workbench import ownership
 from research_workbench import service as research
 
 REPORT = "decision-review-state2.json"
@@ -153,6 +154,22 @@ def preserve_failure(operation: str):
         raise ValueError(f"{error}. Raw response saved to {tmp.name}") from error
 
 
+def ask(provider: Any, instruction: str, text: str, responses: list[dict[str, Any]], read: Callable[[str], Any]) -> Any:
+    """The answer as ``read`` takes it. One that cannot be read is asked again once, with the reason."""
+    reason = ""
+    for attempt in (1, 2):
+        raw, usage = provider.complete(instruction if not reason else
+                                       f"{instruction}\nYour previous answer was refused: {reason}. Answer again in full.",
+                                       text)
+        responses.append({"raw": raw, "usage": usage})
+        try:
+            return read(raw)
+        except (ValueError, KeyError, TypeError) as error:
+            reason = f"{type(error).__name__}: {error}"
+            if attempt == 2:
+                raise
+
+
 def run(case: Path, provider: Any, boundaries: str, pending: Callable[[], dict[str, dict[str, str]]],
         live: set[str]) -> None:
     items = pending()
@@ -161,9 +178,8 @@ def run(case: Path, provider: Any, boundaries: str, pending: Callable[[], dict[s
                    for name in payload["documents"]) for prefix in ("00_", "01_")):
         raise ValueError("review requires State 0 and State 1 texts")
     with preserve_failure("review") as responses:
-        raw, usage = provider.complete(asked, json.dumps(payload, ensure_ascii=False))
-        responses.append({"raw": raw, "usage": usage})
-        answers = validate(payload, json.loads(raw[raw.index("["):raw.rindex("]") + 1]))
+        answers = ask(provider, asked, json.dumps(payload, ensure_ascii=False), responses,
+                      lambda raw: validate(payload, ownership.objects(raw)))
         if packet(case, pending()) != payload:
             raise ValueError("inputs changed during review")
         path = case / REPORT
@@ -173,4 +189,5 @@ def run(case: Path, provider: Any, boundaries: str, pending: Callable[[], dict[s
             kept = {}
         rows = {key: {"digest": _digest([asked, items[key]]), "earlier": _earlier(payload), "answer": answer}
                 for key, answer in answers.items()}
-        write(path, SCHEMA, provider.name, {**{k: v for k, v in kept.items() if k in live}, **rows}, [usage])
+        write(path, SCHEMA, provider.name, {**{k: v for k, v in kept.items() if k in live}, **rows},
+              [item["usage"] for item in responses])

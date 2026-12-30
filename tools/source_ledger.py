@@ -4,6 +4,7 @@
     python tools/source_ledger.py status examples/<case> --state 0 --json
     python tools/source_ledger.py open examples/<case> --state 2          # with the text of each, for the author
     python tools/source_ledger.py check examples/<case> --state 2         # asks a model once per unknown item; quota
+    python tools/source_ledger.py place examples/<case>                   # which part of a delegated decision is written in; quota
     python tools/source_ledger.py set examples/<case> KEY recorded --at A17 [--test "A17 test 3"|"A17 INV-02"]
     python tools/source_ledger.py set examples/<case> KEY later --state 1
     python tools/source_ledger.py set examples/<case> KEY replaced --at R0-60
@@ -18,7 +19,8 @@ On PresuPro (2026-12) the owner's brief held most decisions and the author used 
 before the brief was declared a source, and the researches that read it later found decisions of it missing.
 
 The items are read from the sources ``research_sources.json`` declares, by authority: ``owner``, every heading that
-opens with an id; ``requirements``, every such heading and every row of a table whose first column is the id;
+opens with an id; ``delegated``, the same, for what the orchestrator decided under the owner's delegation: only the part
+``place`` finds to belong to States 0-2 is written in and checked (decision_place.py); ``requirements``, every such heading and every row of a table whose first column is the id;
 ``marked``, every passage a line opens with the bold ``mark`` of its declaration; ``reference``, none. The numbered
 decisions of State 0 are items of States 1-2.
 
@@ -41,6 +43,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import decision_place
 import source_check
 from questions_workbench import documents as question_documents
 from research_workbench import service as research
@@ -134,7 +137,7 @@ def _marked(text: str, marks: list[str]) -> list[str]:
 def _source_items(source: dict[str, Any]) -> list[dict[str, Any]]:
     stem, text, authority = Path(source["name"]).stem, source["text"], source["authority"]
     rows: list[tuple[str, str, str]] = []
-    if authority in ("owner", "requirements"):
+    if authority in ("owner", "delegated", "requirements"):
         rows = _headed(text)
     answers: dict[str, str] = {}
     if authority == "requirements":
@@ -160,6 +163,38 @@ def items(case: Path) -> list[dict[str, Any]]:
                    "text": passage, "sha256": digest(passage)}
                   for name, title, passage in _headed(path.read_text(encoding="utf-8")) if name.startswith("R0-")]
     return found
+
+
+def delegated(case: Path) -> list[dict[str, Any]]:
+    """The decisions the orchestrator took under the owner's delegation, but for those the ledger replaced or left out."""
+    found = [item for source in (research.declaration(case) or {}).get("sources", []) if source["authority"] == "delegated"
+             for item in _source_items(source)]
+    entries = load(case)["entries"] if found else {}
+    return [item for item in found if not ((entry := entries.get(item["key"])) and entry.get("sha256") == item["sha256"]
+                                           and entry.get("fate") in ("replaced", "outside"))]
+
+
+def _unplaced(case: Path) -> list[tuple[dict[str, Any], str]]:
+    """The delegated decisions whose part for States 0-2 is not known."""
+    records = decision_place.load(case)
+    return [(item, why) for item in delegated(case) if (why := decision_place.unplaced(item, records.get(item["key"])))]
+
+
+def written(case: Path, item: dict[str, Any]) -> str:
+    """The text of an item States 0-2 have to carry: of a delegated decision, the part placed there."""
+    if item["authority"] != "delegated":
+        return item["text"]
+    record = decision_place.load(case).get(item["key"])
+    if why := decision_place.unplaced(item, record):
+        raise LedgerError(f"{item['key']}: {why}; run source_ledger.py place")
+    return decision_place.written(item, record)
+
+
+def source_text(case: Path, name: str) -> str:
+    """A delegated source as a worker of States 0-2 is given it: the parts placed there and no other."""
+    parts = [decision_place.written(item, record) for item in delegated(case) if Path(item["source"]).name == name
+             and (record := decision_place.load(case).get(item["key"])) and not decision_place.unplaced(item, record)]
+    return "\n\n".join(part for part in parts if part) + "\n"
 
 
 def load(case: Path) -> dict[str, Any]:
@@ -261,6 +296,7 @@ def fates(case: Path, state: int | None = None) -> list[dict[str, Any]]:
     state = last_written(case) if state is None else state
     ledger, places, tests = load(case), _places(case), _tests(case)
     texts = {number: _texts(case, (number,)) for number in STATES}
+    placed = decision_place.load(case)
     checks, documents, sections = source_check.load(case), source_check.plain(
         " ".join(_check_texts(case, state).values())), _sections(case)
     out = []
@@ -279,6 +315,9 @@ def fates(case: Path, state: int | None = None) -> list[dict[str, Any]]:
                 row.update(by="text", fate=CITED)
             else:
                 row["open"] = aside or "nothing says what became of it"
+        elif item["authority"] == "delegated" and not decision_place.unplaced(item, placed.get(item["key"])) \
+                and not decision_place.written(item, placed[item["key"]]):
+            row.update(by="place", fate="outside", reason="later states own all it decides")
         elif not source_check.holds(record, item, documents, state):
             row.update(unchecked=True, open=aside or ("it was not checked against the texts" if row["cited"]
                                                       else "nothing says what became of it"))
@@ -342,6 +381,11 @@ def status(case: Path, state: int) -> dict[str, Any]:
     try:
         findings = [{"code": "SOURCE-UNDECLARED", "severity": "block", "message": message} for message in undeclared(case)]
         if not findings:
+            findings = [{"code": "SOURCE-UNPLACED", "severity": "block", "key": item["key"], "source": item["source"],
+                         "message": f"{item['key']} — {item['title']}: {why}. The orchestrator took it: before it is written "
+                                    "in, run python tools/source_ledger.py place examples/<case>."}
+                        for item, why in _unplaced(case)]
+        if not findings:
             rows = fates(case, state)
             for row in rows:
                 name = "unchecked" if row["unchecked"] else "open" if row["open"] else row["fate"]
@@ -360,9 +404,9 @@ def status(case: Path, state: int) -> dict[str, Any]:
 
 def owed(case: Path, state: int) -> list[dict[str, str]]:
     """The items this state has to answer, each with its text: what an author is given without asking."""
-    if status(case, state)["dormant"] or undeclared(case) or not _asked(case, state):
+    if status(case, state)["dormant"] or undeclared(case) or _unplaced(case) or not _asked(case, state):
         return []
-    return [{"key": row["key"], "source": row["source"], "why": why, "text": row["text"]}
+    return [{"key": row["key"], "source": row["source"], "why": why, "text": written(case, row)}
             for row in fates(case, state) if (why := due(row, state)) and not (row["unchecked"] and row["cited"])]
 
 
@@ -372,9 +416,20 @@ def check(case: Path, state: int, provider: Any, only: list[str] | None = None) 
         raise LedgerError(problems[0])
     if state != last_written(case):
         raise LedgerError(f"State {last_written(case)} is the last one written: the check reads the texts up to it")
-    pending = [row for row in fates(case, state) if row["unchecked"] and (not only or row["key"] in only)]
+    if waiting := _unplaced(case):
+        raise LedgerError(f"{waiting[0][0]['key']}: {waiting[0][1]}; run source_ledger.py place")
+    pending = [{**row, "text": written(case, row)} for row in fates(case, state)
+               if row["unchecked"] and (not only or row["key"] in only)]
     notes = {source["path"]: source["note"] for source in (research.declaration(case) or {}).get("sources", [])}
     return source_check.ask(case, state, pending, _check_texts(case, state), notes, provider)
+
+
+def place(case: Path, provider: Any) -> dict[str, Any]:
+    """Ask a model which part of every delegated decision without a place belongs to States 0-2."""
+    if problems := undeclared(case):
+        raise LedgerError(problems[0])
+    notes = {source["path"]: source["note"] for source in (research.declaration(case) or {}).get("sources", [])}
+    return decision_place.ask(case, [item for item, _ in _unplaced(case)], _check_texts(case, STATES[-1]), notes, provider)
 
 
 def settle(case: Path, key: str, entry: dict[str, Any]) -> dict[str, Any]:
@@ -402,7 +457,7 @@ def to_show(case: Path) -> list[dict[str, Any]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "open", "check", "set", "begin", "tests"):
+    for name in ("status", "open", "place", "check", "set", "begin", "tests"):
         command = commands.add_parser(name)
         command.add_argument("case", type=Path)
         if name == "set":
@@ -415,6 +470,7 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--release", required=name == "begin")
         if name == "check":
             command.add_argument("--only", nargs="+", metavar="KEY")
+        if name in ("place", "check"):
             command.add_argument("--provider", choices=("codex", "openai"), default="codex")
         if name in ("status", "open", "check", "set"):
             command.add_argument("--state", type=int, choices=STATES, required=name != "set")
@@ -429,11 +485,12 @@ def main(argv: list[str] | None = None) -> int:
                   f"Sources, State {args.state}: {'ready' if report['ready'] else 'open'} {report['summary']}"
                   + "".join(f"\n  {item['message']}" for item in report["findings"]))
             return 0 if report["ready"] else 1
-        if args.command == "check":
+        if args.command in ("place", "check"):
             from questions_workbench.provider import CodexCliProvider, OpenAIProvider
 
             provider = {"codex": CodexCliProvider, "openai": OpenAIProvider}[args.provider]()
-            done = check(args.case, args.state, provider, args.only)
+            done = place(args.case, provider) if args.command == "place" else check(
+                args.case, args.state, provider, args.only)
             print(json.dumps(done, ensure_ascii=False, indent=2))
             return 1 if done["failed"] else 0
         if args.command == "set":

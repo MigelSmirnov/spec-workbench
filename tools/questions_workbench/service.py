@@ -1602,11 +1602,16 @@ def carried_items(case: Path, to: int | str | None = None) -> list[dict[str, Any
     """Every topic the author carried to a later layer, across the states'
     rounds: {state, round, topic, topic_text, unit, to, what}. With `to`, only
     those carried to that layer (a state number, or generation, factory_checks,
-    deploy)."""
+    deploy). What a decision taken under delegation leaves to a later state
+    (source_ledger.py place) is carried there too."""
+    import decision_place
+    import source_ledger
+
+    placed = decision_place.load(case)
+    found = decision_place.handed(source_ledger.delegated(case), placed, to) if placed else []
     base = case / "questions"
     if not base.is_dir():
-        return []
-    found = []
+        return found
     for directory in sorted(base.glob("state*/round-*"), key=lambda p: (p.parent.name, _round_number(p / "x"))):
         state_name = directory.parent.name.removeprefix("state")
         if not state_name.isdigit():

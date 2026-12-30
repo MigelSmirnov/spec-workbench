@@ -4,7 +4,8 @@
     python tools/decision_answer.py examples/<case> --list
 
 The owner's decision is first written in a source the case declares with the
-authority ``owner`` (research_sources.json). The binding keeps the digest of
+authority ``owner``, or ``delegated`` when the orchestrator took it under the
+owner's delegation (research_sources.json). The binding keeps the digest of
 the question and of the decision's text: a question or a decision changed
 since is pending again.
 """
@@ -30,7 +31,7 @@ def digest(text: str) -> str:
 
 def owner_sources(case: Path) -> dict[str, str]:
     declared = research.declaration(case)
-    return {s["name"]: s["text"] for s in (declared or {}).get("sources", []) if s["authority"] == "owner"}
+    return {s["name"]: s["text"] for s in (declared or {}).get("sources", []) if s["authority"] in ("owner", "delegated")}
 
 
 def decision(sources: dict[str, str], number: str) -> dict[str, str] | None:
@@ -87,7 +88,7 @@ def record(case: Path, questions: dict[str, str], key: str, numbers: list[str]) 
         raise ValueError(f"{key} is not a State 2 question of this case: {', '.join(questions) or 'none'}")
     sources = owner_sources(case)
     if not sources:
-        raise ValueError(f"{research.SOURCES_FILE} declares no source with the authority owner")
+        raise ValueError(f"{research.SOURCES_FILE} declares no source with the authority owner or delegated")
     found = []
     for number in numbers:
         passage = decision(sources, number)

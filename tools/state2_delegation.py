@@ -70,6 +70,8 @@ def _sources(case, inputs):
         include("research_sources.json")
         for item in json.loads(sources["research_sources.json"])["sources"]:
             include(item["path"])
+            if item["authority"] == "delegated":  # what is left to a later state is not shown, so that it is not written
+                sources[item["path"]] = source_ledger.source_text(case, Path(item["path"]).name)
     return sources
 
 
@@ -95,6 +97,11 @@ def _brief(case):
                       "as their note specifies, reference sources are background only."),
         "carried": _carried(case),
     }
+    if source_ledger.delegated(case):  # absent without one, so that earlier receipts keep their digest
+        brief["authority"] += (" Delegated sources hold what the orchestrator decided, not the owner's words: an owner "
+                               "source prevails, and only the part that belongs to State 2 is given. Where the draft "
+                               "says more on a delegated decision than that part, no other binding source carries it and "
+                               "no promise is lost, the rest is premature detail: remove it with its tests.")
     answers = decision_answer.load(case)
     if answers:  # absent without answers, so that earlier receipts keep their digest
         brief["answered"] = {key: {"question": row["question"], "decisions": sorted(row["decisions"])}
