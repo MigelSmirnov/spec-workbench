@@ -6,7 +6,7 @@ Keys of the form `PRODUCT_BRIEF:xxxxxxxx` name one marked paragraph of the brief
 
 `INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`.
 
-The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, settled four topics of question round 1 in OR-92 to OR-95 and two topics of question round 2 in OR-96 and OR-97, and closed open question 10 of the frame in OR-98. On 2026-12-30 four more topics were settled under the owner's delegation in OD-01 to OD-04, eight topics of question round 4 in OD-07 to OD-10, six topics of question round 5 in OD-11, five topics of question round 6 in OD-12, five topics of question round 7 in OD-13, three topics of question round 8 in OD-14, and two topics of question round 9 in OD-15. Where OD-08, OD-09 and OD-11 speak otherwise of the time between a restore and the end of the reconciliation with «Documents», OD-12 stands. OD-13 makes OD-12 more precise, and OD-14 makes both more precise. OD-15 makes OD-09 and OD-14 more precise. In OR-99, dated 2026-12-31, the owner replaced OD-04, which no longer binds. OD-16, of the same date, makes OR-99 more precise. The questions are closed here:
+The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, settled four topics of question round 1 in OR-92 to OR-95 and two topics of question round 2 in OR-96 and OR-97, and closed open question 10 of the frame in OR-98. On 2026-12-30 four more topics were settled under the owner's delegation in OD-01 to OD-04, eight topics of question round 4 in OD-07 to OD-10, six topics of question round 5 in OD-11, five topics of question round 6 in OD-12, five topics of question round 7 in OD-13, three topics of question round 8 in OD-14, and two topics of question round 9 in OD-15. Where OD-08, OD-09 and OD-11 speak otherwise of the time between a restore and the end of the reconciliation with «Documents», OD-12 stands. OD-13 makes OD-12 more precise, and OD-14 makes both more precise. OD-15 makes OD-09 and OD-14 more precise. In OR-99, dated 2026-12-31, the owner replaced OD-04, which no longer binds. OD-16, of the same date, makes OR-99 more precise. OD-17, also of that date, settles six topics of question round 12 and makes OR-99 and OD-16 more precise; for the giving of neutral names and the confirmations of the move it is an exception to the general reading of OR-91, point 3. The questions are closed here:
 
 | closed question | decision | recorded in |
 |---|---|---|
@@ -74,7 +74,10 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | round-08, T5 | OD-14 | A10 |
 | round-08, T9 | OD-14 | A1, A9, A14 |
 | round-09, T1 and T7 | OD-15 | A10 |
-| State 1 round-16, T6 | OR-99, which replaces OD-04, and OD-16 | A5, A13, A15 |
+| round-12, T1, T9, T13 and T14 | OD-17 | A15 |
+| round-12, T6 | OD-17 | A14, A15 |
+| round-12, T7 | OD-17 | A5, A15 |
+| State 1 round-16, T6 | OR-99, which replaces OD-04, OD-16 and OD-17 | A5, A13, A15 |
 | State 1 round-16, T7 | OD-02 | A10, A11 |
 | State 1 round-16, T8 | OD-03 | A6, A11, A13 |
 
@@ -321,8 +324,8 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
    - mark a confirmed Holded document as withdrawn (OR-98);
    - hand out the public price list;
    - restore from a backup and start the move;
-   - for the move, give any line or material of an estimate to be moved a neutral name, whether or not its name matched, and confirm the names of an estimate that has nothing to be compared with (OR-99, OD-16, A15 rule 13).
-5. An action of rule 4 is accepted from the window. Any of them is also accepted through Kernel, but only when the owner approved that exact action with its exact data (OR-85, OR-91). For every such action, not only for the tax mode and the borne-by-owner mark, the owner is shown its exact input data before approving (brief §8, OD-06). One approval serves one action. PresuPro must be able to verify it; a bare statement by the agent is not approval. No standing approval is accepted (R0-23, OR-91). An approved action is the owner's action: every condition set for the owner, the current editor and revision included, is checked when it arrives. (single use, verification and last sentence: inference)
+   - for the move, give any line or material of an estimate to be moved a neutral name, whether or not its name matched, confirm that a matched name is not the client's data, and confirm the names of an estimate that has nothing to be compared with (OR-99, OD-16, OD-17, A15 rule 13).
+5. An action of rule 4 is accepted from the window. Any of them is also accepted through Kernel, but only when the owner approved that exact action with its exact data (OR-85, OR-91). The one exception is the last item of rule 4: the owner gives neutral names and those confirmations personally, and they are never accepted through Kernel or the agent, with an approval or without one, because the old names are seen by the owner alone (OD-17, A15 rule 13). For every action accepted through Kernel, not only for the tax mode and the borne-by-owner mark, the owner is shown its exact input data before approving (brief §8, OD-06). One approval serves one action. PresuPro must be able to verify it; a bare statement by the agent is not approval. No standing approval is accepted (R0-23, OR-91). An approved action is the owner's action: every condition set for the owner, the current editor and revision included, is checked when it arrives. (single use, verification and last sentence: inference)
 6. Refusals follow this order, because it changes what the caller learns or whether a repetition succeeds (places 1 to 7: inference; place 8: OR-93, OD-12):
    1. invalid token;
    2. no right to the action;
@@ -346,7 +349,7 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
     - outside action: a publication, a client's PDF, a Holded document;
     - destructive action: the deletion of a draft.
 
-    Kernel does not stop at reading or at a draft write (OD-06). It stops for the owner's approval at the last three classes. Every other action of rule 4 is declared in a class at which Kernel stops. (last sentence: inference from OR-91) The class of each remaining operation is given with its contract, States 5 and 6.
+    Kernel does not stop at reading or at a draft write (OD-06). It stops for the owner's approval at the last three classes. Every other action of rule 4 that rule 5 accepts through Kernel is declared in a class at which Kernel stops. (last sentence: inference from OR-91) The class of each remaining operation is given with its contract, States 5 and 6.
 13. PresuPro accepts no connection from the internet and calls nothing there (R0-06).
 
 Owner's decisions recorded in these rules:
@@ -355,6 +358,7 @@ Owner's decisions recorded in these rules:
 - `R0-29` (rule 3);
 - `owner_rules_20261223:OR-99`, who gives a neutral name and confirms (rule 4; the rest is A15 rule 13);
 - `delegated_decisions_20261230:OD-16`, point 2, a neutral name for any line or material (rule 4; the rest is A15 rule 13);
+- `delegated_decisions_20261230:OD-17`, points 2 and 3, the confirmation of an accidental match and the owner's acts not accepted through Kernel (rules 4 and 5, INV-12; the rest is A15 rule 13 and A14 rule 13);
 - `delegated_decisions_20261230:OD-06`, points 1 and 2 (rules 5 and 12);
 - `delegated_decisions_20261230:OD-11`, point 4 (rule 6; the refusal itself is A10 rule 15);
 - `delegated_decisions_20261230:OD-12`, point 2 (rule 6; what must wait for the reconciliation is A14 rule 11);
@@ -366,21 +370,21 @@ Owner's decisions recorded in these rules:
 
 ### Formal invariants
 
-- INV-12: no action reserved to the owner takes effect on a command that came through Kernel, unless PresuPro verified the owner's approval of that exact action and data, used once. Responsibility: caller authorisation.
+- INV-12: no action reserved to the owner takes effect on a command that came through Kernel, unless PresuPro verified the owner's approval of that exact action and data, used once; the giving of a neutral name and the confirmations of names for the move never take effect on such a command. Responsibility: caller authorisation.
 - INV-13: a request without a valid token, without the right to the action or, without the platform, from an account other than the configured one changes nothing, gets the one answer "no access" and discloses nothing about stored records. Responsibility: caller authentication.
 - INV-14: text supplied by a caller or a file never changes the structure of a query, command, path or displayed page. Responsibility: input boundary.
 - INV-51: a command with several grounds for refusal is answered by the first of them in the order of rule 6, and an unavailable service or an unfinished reconciliation after a restore is named only when no ground of places 1 to 7 exists. Responsibility: order of refusals.
 
 ### Required tests
 
-- INV-12: each owner-only action sent through Kernel is refused, and the store is unchanged, without approval, with approval of another action or of other data, and with an approval already used. For each of them the input data shown to the owner for approval are exactly the data the action takes effect with. With a verified approval it has the result it would have from the window, and it is refused where the owner's own command would be: a change of tax mode while the agent is the editor, or on a stale revision. The agent reads an estimate edited by the owner, and its edit of that estimate is refused. While the agent is the editor, its reading and its edit are carried out without an approval.
+- INV-12: each owner-only action sent through Kernel is refused, and the store is unchanged, without approval, with approval of another action or of other data, and with an approval already used. For each of them that is accepted through Kernel, the input data shown to the owner for approval are exactly the data the action takes effect with. With a verified approval it has the result it would have from the window, and it is refused where the owner's own command would be: a change of tax mode while the agent is the editor, or on a stale revision. A neutral name, a confirmation that a matched name is not the client's data, and a confirmation of the names of an estimate with nothing to compare with are refused through Kernel also with the owner's approval, and change nothing. The agent reads an estimate edited by the owner, and its edit of that estimate is refused. While the agent is the editor, its reading and its edit are carried out without an approval.
 - INV-13: missing, altered and replaced tokens, and a valid agent's token used for an owner-only action without approval, give the same answer "no access" for existing, archived and non-existing identities, and nothing is written. Without the platform, the window works under the configured account and is refused under another account of the same workstation.
 - INV-14: names, comments, codes and search words containing query, path, formula and markup syntax are stored and shown literally, and other records are unaffected.
 - INV-51: a command that is both from one who is not the editor and on a stale revision names the editor; one that is stale and has invalid content names the revision. With «Documents» unavailable, handing over an archived version names the archive, a Holded hand-over of a version that is not accepted and has no Holded document names the missing acceptance, and a hand-over with no fault of its own names «Documents». With «Documents» available and the reconciliation after a restore unfinished, the first two give the same answers, the missing acceptance with its difference and ways out, an order for a version whose replacement is exhausted names the exhausted replacement, and a hand-over with no fault of its own names the unfinished reconciliation. With both the service unavailable and the reconciliation unfinished, a hand-over with no fault of its own names both. With Registry unavailable, linking a draft with invalid content names the content. A command carried out before the service became unavailable returns its first result when repeated. Each cause after "no access" is told apart from the others.
 
 ### Consequence
 
-The agent prepares everything up to an action of legal weight; the owner performs it or approves it with its exact data. A caller without access learns only that; a caller with access learns what to correct.
+The agent prepares everything up to an action of legal weight; the owner performs it or approves it with its exact data. The names of an estimate not yet moved are the owner's work alone. A caller without access learns only that; a caller with access learns what to correct.
 
 ### Security review
 
@@ -871,14 +875,14 @@ Protection from personal data rests on the design and on the writer's care. Pres
 
     A version number or document number the reconciliation found in use is not issued for other content afterwards either (OD-11).
 12. Copies hold no tokens (A5).
-13. A restore does not get round the limit of one Holded document and one replacement for a version (OD-08, A10 rule 15). This rule concerns a version that is in the store with the same content; for any other only the number stays occupied (OD-13, rule 14). When the reconciliation has shown which Holded documents exist for such a version:
+13. A restore does not get round the limit of one Holded document and one replacement for a version (OD-08, A10 rule 15). This rule concerns a version that is in the store with the same content; for any other only the number stays occupied (OD-13, rule 14). A neutral name given at the move does not make a version another one: here and in rule 14 a moved version counts as having the same content as before the move, its documents remain its documents, and the limit is counted together with them (OD-17, A15 rule 13). When the reconciliation has shown which Holded documents exist for such a version:
     - a record the restored store already holds as withdrawn stays withdrawn, whether one document is found or two, and whether it is the earlier or the later (OD-13). The points below hold for the other records;
     - if one is found and it is already made, it is recorded as confirmed, and the owner puts a lost mark "withdrawn" again before ordering the replacement (OD-08, OD-12, OD-14);
     - if one is found and it is still in progress, it is recorded as "needs reconciliation", as any document in progress (rule 14), and it cannot be marked withdrawn until it is confirmed (OD-14, A10 rule 14);
     - if two are found, the earlier is recorded at once as withdrawn and the later as confirmed: the replacement could be ordered only after the owner's mark, so the mark had been put (OD-12). The replacement is used up, and a further document is made from a new version (OD-08). A version therefore never has two Holded documents that are confirmed and not withdrawn (OD-12). Both are recorded in one change. The earlier is the one «Documents» created first; how «Documents» tells this belongs to its contract, State 5; (last two sentences: inference)
     - if the later of the two is still in progress, the earlier is recorded as withdrawn all the same and the later as "needs reconciliation". A definite refusal of the later then does not use up the replacement (A10 rule 15). (inference from OD-12 and OD-13: its order too was possible only after the owner's mark)
 14. What the reconciliation after a restore finds is recorded as follows:
-    - records of documents are made only for versions that are in the store with the same content (OD-13);
+    - records of documents are made only for versions that are in the store with the same content (OD-13), a moved version with a neutral name included (OD-17, rule 13);
     - a found document of any kind already made, a client's PDF, a publication or a Holded document, is recorded for such a version as confirmed, with its link, amount and checksum (OD-12); Holded documents also follow rule 13;
     - a found document of any kind still in progress is recorded for such a version as "needs reconciliation", whether or not the copy holds a record of it. The ordinary rules then hold it: a second hand-over of the same version and kind, and a second publication of the same estimate, are refused until its outcome is known (OD-13, A10 rules 4 and 7). Its outcome is recorded as that of any hand-over; (last sentence: inference)
     - a document the restored store already has a record of keeps that record, and no second one is made. (inference from M11) The reconciliation takes nothing from a record that is already in the copy: a known moment of publication stays, even if «Documents» did not report it, and a withdrawn document stays withdrawn (OD-13);
@@ -893,6 +897,7 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-12` (rules 9, 11, 13 and 14, INV-32, INV-59 and INV-60; where OD-08, OD-09 and OD-11 say otherwise of the time before the reconciliation is complete, it stands instead; the order of refusals is A5 rule 6, the numbers A8 rule 4, the transitions A11 rule 1);
 - `delegated_decisions_20261230:OD-13` (point 1: rules 11 and 14, INV-59 and INV-60; point 2: rules 13 and 14, INV-61; point 3: rules 13 and 14, INV-59; the refusals of a second hand-over are A10 rules 4 and 7, the moment of publication A1 rules 4 to 6, the transitions A11 rule 1);
 - `delegated_decisions_20261230:OD-14`, points 1 and 2 (rules 13 and 14, the Required tests item of INV-59; the moment of publication is A1 rules 4 to 6, point 3 is A10 rule 2);
+- `delegated_decisions_20261230:OD-17`, point 5, the moved version with a neutral name (rules 13 and 14, the Required tests item of INV-32; the rest is A15 rule 13);
 - `PRODUCT_BRIEF:b75d3683` (rules 1 to 4, 7; the copies of «Documents» are its own).
 
 ### Formal invariants
@@ -914,9 +919,10 @@ Owner's decisions recorded in these rules:
   - The same is shown when the only document made from the lost version 4 was a client's PDF, when it was a Holded document, and when it was a PDF still in progress.
   - No hand-over of other content is issued under the number of a document made after the copy, neither before the reconciliation finds that document nor after it.
 
-  For Holded documents, a copy is taken while the first document of an accepted version is confirmed, and two cases are shown:
+  For Holded documents, a copy is taken while the first document of an accepted version is confirmed, and three cases are shown:
   - The document is then withdrawn and nothing replaces it. Before restoring, the owner is told that the mark will be lost. After the restore the document is confirmed. Once the reconciliation is complete and has found this one document, it is still confirmed, and an order returns it and sends nothing. After the owner has marked it withdrawn again, one replacement can be ordered.
   - The document is then withdrawn and its replacement confirmed. After the restore the reconciliation finds both documents and, without any command of the owner, records the first as withdrawn and the replacement as confirmed. An order then returns the replacement and sends nothing. After the owner withdraws the replacement, a further order is refused with the exhausted replacement named and does not return the first document. No further Holded document is sent for that version, and one can be made from a new accepted version.
+  - The version is a moved one: its first document was made before the move with the old name of a line, and the version was written into PresuPro with a neutral name. The document is withdrawn after the copy and its replacement, made from the moved version, is confirmed. After the restore the result is the same as in the case before: both documents belong to this version, the first is withdrawn, the replacement is confirmed, and no third one can be ordered.
 - INV-39: with the second device absent, full, or returning a damaged copy, the owner sees the failure, also after a restart, until an hourly copy succeeds. A daily copy reported as failed, or not reported at all, is shown the same way, and a successful hourly copy does not hide it.
 - INV-52: with a controlled clock, a first change at 10:20 after a copy at 10:00 and a second change at 11:00 make a copy due at 11:20 that contains both. With no change since the last copy no hourly copy is due. A failed copy does not start a new hour. After a crash and a restart more than an hour after an uncovered change, a copy is due at once, and so it is when the clock is set back before that change. An orderly shutdown takes a copy; closing the window alone does not count as one.
 - INV-59: a copy holds version 1 with its waiting offer and the fixed, unpublished version 2 of the same estimate. Version 2 is then published and confirmed, two client's PDFs of it are issued, and the copy is restored. After the reconciliation:
@@ -972,17 +978,27 @@ A restore is a deliberate return in time. It never quietly sends a client a seco
 11. The conversion is written for the data that exist at introduction (OR-40). Its mapping belongs to later states and must keep these guarantees. The code of the running service and its earlier specification are evidence of those data and never a source of rules (R0-24).
 12. A missing name of the part of work does not prevent a move, also when the object has several estimates. The name stays absent and the report names the estimate, so that the owner can add it. A11 rule 11 applies to linking in PresuPro. (inference from OR-79 and rule 5)
 13. A client's name, address or other particulars (реквизиты), for example the tax number, typed earlier into the name of a line or material do not move (OR-99, OD-16). «Documents» adds the client's data when an estimate is printed, sent or handed to Holded, so PresuPro needs none of it (OR-99). In this decision "the client's data" means all the data of the client that Registry holds for the project: the name, the address and the other particulars (OD-16).
+
+    The comparison:
     - Before an estimate is moved, the names of its lines and materials, in the working estimate and in all its versions, are compared with all the client's data of its project in Registry (OR-99, OD-16). The comparison is made on the home server. The client's data do not enter PresuPro and are not written into the report (OR-99). The names in a waiting proposal that moves with the estimate are compared too. (last sentence: inference from OR-99 and OR-40)
-    - An estimate with a match is not moved until the owner gives the line or material a neutral name. The other estimates move (OR-99).
-    - The owner may give a neutral name to any line or material of an estimate to be moved, not only to one that matched: in an estimate without a project, where the owner looks through the names, and where the owner noticed the name of another person or a misspelling. The report names the replaced line in the same way as one that matched (OD-16).
-    - A given name is compared in the same way before the move, where there is something to compare with. (inference)
-    - The same holds for a fixed version: it is written into PresuPro already with the neutral name. Its quantities, prices, sums and number stay as they were, and the report names the replaced line. Once written, the lines of the version do not change, as those of any other (OR-99, R0-08, A8 rule 6).
-    - The report points to a matched or replaced line without quoting the name that matched or was replaced, since that name may contain personal data. (inference)
-    - If the estimate has no project in Registry, there is nothing to compare with: the owner looks through its names and confirms its move (OR-99). The same holds when Registry no longer has any of the client's data for the project, for example after it was anonymised. (last sentence: inference)
+    - A match is the client's first name or surname, the name of the client's street, or one of the other particulars, standing in the name of a line or material as a separate word or words. The full name is not required: the surname alone is enough. Letter case, accents, spaces and punctuation do not matter. Service words, such as "calle" and "de", and a house number are not a match by themselves; the exact list of such words belongs to later states (OD-17).
+    - The comparison holds for the run in which it is made: estimates are moved by the data of Registry read in that run (OD-17). A later run therefore compares again the estimates it is to move.
     - If the comparison could not be made because Registry did not answer, the estimate is not moved and the report names that reason. (inference)
+
+    What the owner does:
+    - An estimate with a match is not moved until, for each matched line or material, the owner either gives a neutral name (OR-99) or confirms that the name is not the client's data. A match may be accidental: a client with the surname Blanco and the line "pintura blanco", a namesake, a supplier with the same surname. A name so confirmed moves as it is (OD-17). The other estimates move (OR-99).
+    - The owner may give a neutral name to any line or material of an estimate to be moved, not only to one that matched: in an estimate without a project, where the owner looks through the names, and where the owner noticed the name of another person or a misspelling (OD-16).
+    - A given name is compared in the same way before the move, where there is something to compare with. (inference)
+    - If the estimate has no project in Registry, there is nothing to compare with: the owner looks through its names and confirms its move (OR-99). The same holds when Registry no longer has any of the client's data for the project, for example after it was anonymised. (last sentence: inference)
+    - Before the move only the owner sees the old names, on the home server. They reach neither the report, nor Kernel, nor the agent: the agent is given a pointer to a line without its text. The owner gives neutral names and confirmations personally, not through the agent (A5 rule 5). After the move the agent reads the names in PresuPro as usual (OD-17).
+
+    What moves and what the report says:
+    - The same holds for a fixed version: it is written into PresuPro already with the neutral name. Its quantities, prices, sums and number stay as they were, and the report names the replaced line. Once written, the lines of the version do not change, as those of any other (OR-99, R0-08, A8 rule 6).
+    - A neutral name does not make the version another one. In the reconciliation with «Documents» after a restore the moved version counts as the same as before the move: its documents remain its documents, and the limit of one Holded document and one replacement is counted together with them (OD-17, A14 rules 13 and 14).
+    - The report names every matched line, every replaced line, whether it had matched or not (OD-16), and every line the owner confirmed as not the client's data (OD-17). It points to the line and quotes no old name: neither a matched or confirmed one nor any replaced one, the name of another person included (OD-17).
     - A name that the owner did not replace moves exactly as it was. (inference from R0-25)
 
-    The comparison does not catch misspelt data of the client or the name of another person, and this is accepted (OR-99). What the owner did not replace either and so remains in a moved name is outside the guarantee of A13 rule 1, as in A13 rule 2. (last sentence: inference)
+    The comparison does not catch misspelt data of the client, nor the name of another person that does not match the client's data, and this is accepted (OR-99, OD-17). What the owner did not replace either and so remains in a moved name is outside the guarantee of A13 rule 1, as in A13 rule 2. (last sentence: inference)
 
 Owner's decisions recorded in these rules:
 
@@ -990,14 +1006,16 @@ Owner's decisions recorded in these rules:
 - `R0-25` (rules 1 and 3);
 - `owner_rules_20261223:OR-99` (rules 2, 9 and 13, INV-55 and INV-63; it replaces OD-04, whose moving of names unchecked no longer holds; text typed in PresuPro is A13 rule 2, the owner's rights A5 rule 4);
 - `delegated_decisions_20261230:OD-16` (point 1: rules 2 and 13, INV-55 and INV-63; point 2: rule 13, INV-55; the owner's right is A5 rule 4);
+- `delegated_decisions_20261230:OD-17` (rule 13; points 1, 2 and 6: INV-55; points 3 and 4: INV-64; the owner's personal acts are A5 rules 4 and 5, point 5 is also A14 rules 13 and 14);
 - `delegated_decisions_20261230:OD-10`, point 3 (rules 5 and 9).
 
 ### Formal invariants
 
 - INV-33: every moved version has a recorded total, and every sum of it equals the sum in the running service, to the cent. Responsibility: move of existing estimates.
 - INV-34: each source estimate yields at most one moved estimate, complete, and appears exactly once in the report. Responsibility: move of existing estimates.
-- INV-55: no estimate is moved before the names of its lines and materials, in the working estimate and in every version, were compared with all the client's data Registry holds for its project, the name, the address and the other particulars, without a remaining match or, where there is nothing to compare with, were confirmed by the owner. Every moved name equals its source exactly, except one the owner replaced by a neutral name, and the report names every replaced line. Responsibility: move of existing estimates.
+- INV-55: no estimate is moved before the names of its lines and materials, in the working estimate and in every version, were compared in the same run with all the client's data Registry holds for its project, the name, the address and the other particulars, and no match remains except one the owner confirmed as not the client's data; where there is nothing to compare with, the owner confirmed the names. Every moved name equals its source exactly, except one the owner replaced by a neutral name, and the report names every replaced line and every line so confirmed. Responsibility: move of existing estimates.
 - INV-63: the client's data read from Registry for the comparison, the name, the address and the other particulars, never enter PresuPro's store, copies, technical records or results, nor the report of the move. Responsibility: move of existing estimates.
+- INV-64: the move never gives Kernel or the agent an old name of a line or material before its estimate is moved, its report quotes no old name that matched, was confirmed or was replaced, and a replaced name never enters PresuPro. Responsibility: move of existing estimates.
 
 ### Required tests
 
@@ -1010,18 +1028,26 @@ Owner's decisions recorded in these rules:
   - Two document records with the same version, kind and link and no differing fact give one document; a checksum recorded in only one of them is kept. Two that differ in the amount, or in the checksum, leave their estimate not moved, and the report names the contradiction.
   - No comment text or version note is present, and the source is unchanged.
 - INV-55: with a test Registry that holds a recognisable client's name, address and tax number, these cases are shown:
-  - An estimate has the client's name in the name of a line of the working estimate, a second has the address in the name of a material of a fixed version only, a third has the name in a proposed line of a waiting proposal, a fourth has only the tax number in the name of a line, and a fifth has no match. The first four are not moved, nothing of them is in PresuPro, and the report names each with its reason. The fifth is moved, and each of its names is identical to its source.
+  - An estimate has the client's name in the name of a line of the working estimate, a second has the address in the name of a material of a fixed version only, a third has the name in a proposed line of a waiting proposal, a fourth has only the tax number in the name of a line, and a fifth has no match. The first four are not moved, nothing of them is in PresuPro, and the report names each with its reason and the matched line. The fifth is moved, and each of its names is identical to its source.
+  - What counts as a match: the client's surname alone within a longer name, the first name alone, the name of the street alone, and each of these and the tax number written with other letter case, accents, spaces or punctuation hold the estimate back. The surname as a part of a longer word, a service word such as "calle" or "de" alone, and the house number alone do not.
   - The owner gives neutral names and the move is run again. The four estimates are moved once. The fixed version has the neutral name from its first appearance in PresuPro; its quantities, prices, sums and number equal the source, and the report names the replaced line. Every name that was not replaced is identical to its source. A later command to change a name in that version is refused.
-  - A given name that itself contains the client's name, address or tax number leaves the estimate not moved.
-  - An estimate without a project in Registry, and one whose project was anonymised there, are not moved before the owner's confirmation and are moved after it, with every name the owner did not replace unchanged. The agent's confirmation without the owner's approval is refused.
-  - Before the move the owner gives neutral names to lines and materials that did not match: one in an estimate without a project, one with the name of another person and one with a misspelt name of the client, in a working estimate and in a fixed version. Each is moved with the neutral name, quantities, prices, sums and numbers equal the source, and the report names each replaced line as it names a matched one. The agent's giving of a neutral name without the owner's approval is refused.
-  - While Registry does not answer, an estimate with a project is not moved and the report names that reason.
-  - A misspelt name of the client and the name of another person, which the owner did not replace, do not prevent the move.
-- INV-63: after the runs of the test of INV-55, a search for the client's name, address and tax number as the test Registry holds them finds no occurrence in PresuPro's store, copies, technical records and results, nor in the reports, those naming matched and replaced lines included.
+  - The client's surname is Blanco and a line is named "pintura blanco"; in another estimate an installer has exactly the client's name. Neither estimate is moved before the owner acts. After the owner confirms for each line that it is not the client's data, both are moved with these names identical to the source, and the report names both lines. With two matched lines and only one of them confirmed or replaced, the estimate is not moved.
+  - A given name that itself contains the client's name, address or tax number leaves the estimate not moved while the owner has neither replaced nor confirmed it.
+  - An estimate without a project in Registry, and one whose project was anonymised there, are not moved before the owner's confirmation and are moved after it, with every name the owner did not replace unchanged.
+  - Before the move the owner gives neutral names to lines and materials that did not match: one in an estimate without a project, one with the name of another person and one with a misspelt name of the client, in a working estimate and in a fixed version. Each is moved with the neutral name, quantities, prices, sums and numbers equal the source, and the report names each replaced line as it names a matched one.
+  - A neutral name and each kind of confirmation sent by the agent are refused, with the owner's approval too, and the estimate is not moved by them.
+  - Between two runs the client's surname is changed in Registry to one that stands in a line of an estimate not yet moved. The second run compares with the new surname and holds that estimate back. A change made after a run has read Registry's data does not affect what that run moves.
+  - While Registry does not answer, an estimate with a project is not moved and the report names that reason, also when an earlier run had compared it without a match.
+  - A misspelt name of the client, and the name of another person that does not match the client's data, which the owner did not replace, do not prevent the move.
+- INV-63: after the runs of the test of INV-55, a search for the client's name, address and tax number as the test Registry holds them finds no occurrence in the reports, those naming matched, confirmed and replaced lines included, nor in PresuPro's technical records. In PresuPro's store, copies and results the only occurrences are in the names the owner confirmed as not the client's data, each identical to its source.
+- INV-64: in the runs of the test of INV-55, the matched names, the names confirmed as not the client's data and the replaced names are each recognisable, among the replaced ones the name of another person and a misspelt name of the client that did not match Registry.
+  - A search of every report finds none of these names, while each line is pointed to so that the owner can find it.
+  - Until its estimate is moved, a search of everything the move gives Kernel and the agent finds no name of any of its lines or materials; the agent gets a pointer to a line without its text. The owner sees the old names on the home server.
+  - After the move the replaced names are found nowhere in PresuPro's store, copies, technical records and results, and the agent reads the neutral names and the names that were not replaced.
 
 ### Consequence
 
-The history a client has seen survives the move, and gaps stay visible as gaps. An estimate whose shown sum is not recorded stays where it was. An estimate whose line contains the client's name, address or other particulars waits until the owner gives a neutral name, and the owner may give one to any other line before the move. The name shown in an old version may therefore differ from the one the client saw, while its quantities, prices and sums do not.
+The history a client has seen survives the move, and gaps stay visible as gaps. An estimate whose shown sum is not recorded stays where it was. An estimate whose line matches the client's name, address or other particulars waits until the owner gives a neutral name or confirms that the match is accidental, and the owner may give a neutral name to any other line before the move. This work is the owner's own, because nobody else sees the old names. The name shown in an old version may therefore differ from the one the client saw, while its quantities, prices and sums do not, and its documents stay its documents.
 
 ## Accepted decision A16 — Public edition of the price list
 
