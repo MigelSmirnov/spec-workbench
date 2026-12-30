@@ -113,6 +113,27 @@ class Routing(Case):
         path.write_text(json.dumps(record))
         self.assertEqual(route.status(self.case)[0], "decision.route")
 
+    def test_a_list_without_its_brackets_is_read(self):
+        # the answer of PresuPro, 2026-12-30: one object a line, as asked, and no array around them
+        class Lines(Classifier):
+            def complete(self, prompt, text):
+                raw, usage = super().complete(prompt, text)
+                return "\n".join(json.dumps(row) for row in json.loads(raw)), usage
+        self.research("What may a user do?", "When?")
+        self.assertEqual(route.run(self.case, Lines([2, 4, 2]))[0], "owner.answer")
+
+    def test_an_unreadable_answer_is_asked_again_once_with_the_reason(self):
+        class Twice(Classifier):
+            answers, texts = ["I cannot say.", None], []
+
+            def complete(self, prompt, text):
+                self.texts.append(prompt)
+                said = self.answers.pop(0)
+                return (said, {}) if said else super().complete(prompt, text)
+        asked = Twice([2])
+        self.assertEqual(route.run(self.case, asked)[0], "owner.answer")
+        self.assertIn("holds no list of decisions", asked.texts[1])
+
     def test_nothing_is_asked_twice(self):
         route.run(self.case, Classifier([2]))
         with self.assertRaisesRegex(ValueError, "no State 2 question waits"):

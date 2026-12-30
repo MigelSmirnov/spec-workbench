@@ -29,6 +29,8 @@ MAP = Path(__file__).resolve().parents[2] / "skills/spec-authoring/decision_map.
 STATES = (0, 1, 2)
 AUTHORITIES = {
     "owner": "a decision of the owner; everything it states binds",
+    "delegated": "a decision the orchestrator took under the owner's delegation; it binds until the owner decides otherwise, "
+                 "and only in what belongs to the state: how a promise is kept is a later state's",
     "marked": "binds only where its note says so; the rest of it is not a decision",
     "requirements": "a list of what is asked of the product; each item needs an answer and binds only through it",
     "reference": "never binds: background the owner's decisions may rest on",
