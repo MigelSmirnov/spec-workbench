@@ -5,15 +5,17 @@ actual purchases of a renovation estimate.
 
 ## Status
 
-**State 0 accepted by the owner; State 1 (16 models) closed by round 12 on
-2026-12-25. State 2 waits for the owner's word.** Start from
-[`HANDOFF_20261230.md`](HANDOFF_20261230.md), then ask
+**States 0, 1 (16 models) and 2 (16 decisions) are closed on 2026-12-30; State 3
+has not begun. The choices of that day were made by the orchestrator on the
+owner's delegation and wait for the owner's review. The tests' plan is open.** Start from
+[`HANDOFF_20261231.md`](HANDOFF_20261231.md), then ask
 `python tools/authoring.py next presupro`.
 
 | file | what |
 |---|---|
 | `00_product.md` | State 0: the product boundary, decisions R0-01 – R0-29 and open questions OQ-01 – OQ-12; draft of 2026-12-22 for the owner's acceptance |
 | `sources/owner_rules_20261223.md` | the owner's decisions about rules, moved out of the State 0 frame on 2026-12-23: input for States 1, 2 and 4 |
+| `sources/delegated_decisions_20261230.md` | OD-01 – OD-15: decisions taken on the owner's delegation, reversible by the owner |
 | `sources/boundary_review_20261222.md` | the boundary checked against the running service, operation by operation: evidence for States 5 and 6 |
 | `sources/requirements_20261201.md` | the running service as of 2026-12-01: requirements PP-R01 – PP-R24, the operations Kernel can call, the register of hand changes |
 | `sources/evidence_20261201.md` | Factory paths, earlier research, decisions of other cases that bind PresuPro |
