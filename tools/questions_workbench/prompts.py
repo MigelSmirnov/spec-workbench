@@ -665,3 +665,9 @@ Reopened because their evidence changed: {units}. Their text did not change,
 but a check their bindings name did. Judge whether each binding still asserts
 its invariants on the verdicts above; no earlier judgement of these units is
 offered as a precedent, and an earlier "answered" stood on other evidence."""
+
+
+def unreadable(fault: str) -> str:
+    """What a second request adds when the first answer could not be read."""
+    return (f"\n\nYour previous answer to this request could not be read: {fault}. Answer again in full. "
+            "Inside a JSON string write every quotation mark of a quoted passage as \\\" and every line break as \\n.\n")

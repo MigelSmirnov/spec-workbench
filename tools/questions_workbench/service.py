@@ -149,17 +149,19 @@ def _review(provider: Provider, instruction: str, text: str, files: dict[str, st
     raise ReviewFailed(f"{reason} ({len(answers)} attempts)", answers)
 
 
-def _asked_object(ask: Callable[[], tuple[str, Any]]) -> tuple[str, dict[str, Any]]:
+def _asked_object(ask: Callable[[str], tuple[str, Any]], instruction: str) -> tuple[str, dict[str, Any]]:
     """The answer of the grouping or of the judge, and the JSON object in it. An unreadable answer is asked
-    again once, as a review is: it comes after every review answered, so it must not lose them. A second
-    unreadable answer stops the round; a provider error is not retried."""
+    again once, as a review is: it comes after every review answered, so it must not lose them. The second
+    request names the fault, because the same quotation breaks the JSON again. A second unreadable answer
+    stops the round; a provider error is not retried."""
     for attempt in range(1, REVIEW_ATTEMPTS + 1):
-        answer = ask()[0]
+        answer = ask(instruction)[0]
         try:
             return answer, _json_object(answer)
         except QuestionRoundError as exc:
             if attempt == REVIEW_ATTEMPTS:
                 raise QuestionRoundError(f"{exc} ({attempt} attempts)") from exc
+            instruction += prompts.unreadable(str(exc))
     raise AssertionError("unreachable")
 
 
@@ -210,7 +212,7 @@ def _group(provider: Provider, reviews: list[dict[str, Any]], keep_points: bool 
     listing = "\n".join(
         f"{key}: [{point.get('subject', '')}] {point.get('question', '')}" for key, point in points.items()
     )
-    groups = _asked_object(lambda: provider.complete(prompts.GROUP, listing))[1].get("groups") or []
+    groups = _asked_object(lambda i: provider.complete(i, listing), prompts.GROUP)[1].get("groups") or []
     seen: set[str] = set()
     topics = []
     for group in groups:
@@ -387,8 +389,8 @@ def _judge(provider: Provider, state: int, text: str, texts: list[tuple[int, str
                                                 question_scope, witness, standard=standard is not None, requirement=requirement)
         judge_text = prompts.judge_input(text, items, change, precedents, layer, standard)
         files = {f"{LATER_DIR}/{name}": body for name, body in later.items()} if later else {}
-    answer, judged = _asked_object(lambda: provider.complete_with_files(instruction, judge_text, files) if files
-                                   else provider.complete(instruction, judge_text))
+    answer, judged = _asked_object(lambda i: provider.complete_with_files(i, judge_text, files) if files
+                                   else provider.complete(i, judge_text), instruction)
     judgements = {j.get("id"): j for j in judged.get("judgements") or [] if isinstance(j, dict)}
     body = "\n\n".join(b for _, _, b in texts)
     old_body = None if old is None else "\n\n".join(old.values())
