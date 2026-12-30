@@ -6,7 +6,7 @@ Keys of the form `PRODUCT_BRIEF:xxxxxxxx` name one marked paragraph of the brief
 
 `INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`.
 
-The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, settled four topics of question round 1 in OR-92 to OR-95 and two topics of question round 2 in OR-96 and OR-97, and closed open question 10 of the frame in OR-98. On 2026-12-30 four more topics were settled under the owner's delegation in OD-01 to OD-04, eight topics of question round 4 in OD-07 to OD-10, six topics of question round 5 in OD-11, five topics of question round 6 in OD-12, and five topics of question round 7 in OD-13. Where OD-08, OD-09 and OD-11 speak otherwise of the time between a restore and the end of the reconciliation with «Documents», OD-12 stands. OD-13 makes OD-12 more precise. The questions are closed here:
+The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, settled four topics of question round 1 in OR-92 to OR-95 and two topics of question round 2 in OR-96 and OR-97, and closed open question 10 of the frame in OR-98. On 2026-12-30 four more topics were settled under the owner's delegation in OD-01 to OD-04, eight topics of question round 4 in OD-07 to OD-10, six topics of question round 5 in OD-11, five topics of question round 6 in OD-12, five topics of question round 7 in OD-13, and three topics of question round 8 in OD-14. Where OD-08, OD-09 and OD-11 speak otherwise of the time between a restore and the end of the reconciliation with «Documents», OD-12 stands. OD-13 makes OD-12 more precise, and OD-14 makes both more precise. The questions are closed here:
 
 | closed question | decision | recorded in |
 |---|---|---|
@@ -70,6 +70,9 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | round-07, T5 and T9 | OD-13 | A10, A11, A14 |
 | round-07, T6 | OD-13 | A1, A14 |
 | round-07, T16 | OD-13 | A8, A14 |
+| round-08, T1 | OD-14 | A14 |
+| round-08, T5 | OD-14 | A10 |
+| round-08, T9 | OD-14 | A1, A9, A14 |
 | State 1 round-16, T6 | OD-04 | A15 |
 | State 1 round-16, T7 | OD-02 | A10, A11 |
 | State 1 round-16, T8 | OD-03 | A6, A11, A13 |
@@ -91,7 +94,7 @@ Two more decisions of 2026-12-30 answer no numbered question. OD-05, on a projec
 3. One operation takes at most one reading of the clock and uses it for everything it writes or compares. A repeated command takes no new instant: it returns the result with the instant first written. (inference from R0-21)
 4. These instants come from the PresuPro clock:
    - the fixing of a version (M07 F03);
-   - the publication of an offer, read when the confirmation of «Documents» is recorded (M08 F03), except for an offer newly recorded by the reconciliation after a restore (rule 5);
+   - the publication of an offer, read when the confirmation of «Documents» is recorded (M08 F03), except for an offer that the reconciliation after a restore itself records (rule 5). A publication confirmed later is no exception, also when that reconciliation had found it still in progress (OD-14);
    - the withdrawal of a manual mark (M10 F06);
    - the adding of a price list item and each change of its price, unit or tax basis (M15 F08);
    - the first change not yet in a backup copy, from which the hour of A14 rule 1 counts (OR-92);
@@ -100,10 +103,10 @@ Two more decisions of 2026-12-30 answer no numbered question. OD-05, on a projec
    - the date of a client's answer, as the decisions service recorded it (M09 F04);
    - the date of the client's decision in a manual mark, typed by the owner as a calendar date without a time (M10 F05);
    - the designation of a catalogue edition, which is text even when it looks like a date (M13 F02);
-   - the moment of publication of an offer newly recorded by the reconciliation after a restore, as «Documents» reports it (OD-11, OD-13, A14 rule 14);
+   - the moment of publication of an offer that the reconciliation after a restore itself records, as «Documents» reports it (OD-11, OD-13, OD-14, A14 rule 14);
    - the time of the daily outside copy, as the separate tool of the installation reports it (A14);
    - every date brought by the move, as the running service recorded it.
-6. A date the running service did not record stays absent. (inference: M07 and M11 leave unrecorded facts absent) So does the moment of publication of an offer newly recorded after a restore when «Documents» reports none (OD-11, OD-13). A moment of publication the restored store already holds stays as it was written, even if «Documents» reports none (OD-13) or another one. (another one: inference from M08, which writes the moment once) A moved offer without a moment of publication is shown with no duration of waiting (OD-10), and so is an offer newly recorded after a restore without one. (newly recorded offer: inference from OD-10 and OD-11) The missing moment does not affect the status of either, which follows A9 rule 9 and A10 rule 6 as for any offer. (last sentence: inference, since OR-61 gives the status to the deciding record)
+6. A date the running service did not record stays absent. (inference: M07 and M11 leave unrecorded facts absent) So does the moment of publication of an offer that the reconciliation after a restore itself records when «Documents» reports none (OD-11, OD-13, OD-14). A moment of publication the restored store already holds stays as it was written, even if «Documents» reports none (OD-13) or another one. (another one: inference from M08, which writes the moment once) A moved offer without a moment of publication is shown with no duration of waiting (OD-10), and so is an offer recorded by that reconciliation without one. (offer recorded by the reconciliation: inference from OD-10 and OD-11) The missing moment does not affect the status of either, which follows A9 rule 9 and A10 rule 6 as for any offer. (last sentence: inference, since OR-61 gives the status to the deciding record)
 7. The change date of a price list item is kept as an instant and may be shown as a date. Two changes on one day therefore remain two different designations in applied prices. (inference from OR-51)
 8. The time an offer has waited is the current reading minus the moment of publication. If the clock stands earlier than that moment, the wait is shown as zero. The age of a backup copy is measured the same way, so a copy dated later than the current reading is not treated as expired. If the clock stands earlier than the first change not yet in a copy, a copy is due at once. (inference; last sentence from the tolerated loss of R0-19)
 9. Precedence between commands, revisions, versions, editor assignments, offers and client decisions never rests on comparing clock readings. It rests on their numbers and on the order in which they were recorded. (inference: a workstation clock can be set back)
@@ -113,7 +116,8 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-01` (rule 2);
 - `delegated_decisions_20261230:OD-10`, the waiting offer without a date (rule 6; the rule on the wait itself is A9 rule 12);
 - `delegated_decisions_20261230:OD-11`, point 3, the date of a found publication (rules 4 to 6; the rest is A14 rule 14);
-- `delegated_decisions_20261230:OD-13`, point 2, the known date that stays (rules 4 to 6; the rest is A14).
+- `delegated_decisions_20261230:OD-13`, point 2, the known date that stays (rules 4 to 6; the rest is A14);
+- `delegated_decisions_20261230:OD-14`, point 2, the moment of a publication confirmed later (rules 4 to 6; its test is INV-59 in A14).
 
 ### Formal invariants
 
@@ -538,13 +542,14 @@ The owner can always show the exact calculation a client accepted.
 9. A version may have several records of either kind, and all are kept as separate kinds. The deciding record is the client's answer, in whatever order the records arrived. Among records of one kind the one recorded last decides. A withdrawn mark does not count. The deciding record gives the version its acceptance or refusal and gives a waiting or decided offer its status (OR-61).
 10. While records that count disagree on one version, the owner sees the disagreement (OR-61).
 11. Granting the client access, viewing, silence, elapsed time and a small amount never create a decision (brief §3, OD-06).
-12. While an offer waits, the owner sees how long it has waited (A1 rule 8) and the sum not yet confirmed. An offer without a recorded moment of publication, whether moved (OD-10) or newly recorded after a restore (OD-11), is the exception: it is shown without a duration (A1 rule 6). Work on the estimate is not blocked, and the terms agreed before stand (brief §3). The sum not yet confirmed is the total of the offered version less "agreed"; while nothing is agreed it is the whole total. (formula: inference) Every version has a recorded total, a moved one included (A15 rule 9), so the difference is always taken from two known sums (OD-10). The difference shown when a snapshot is refused for a missing acceptance is that of the ordered version, A10 rule 8.
+12. While an offer waits, the owner sees how long it has waited (A1 rule 8) and the sum not yet confirmed. An offer without a recorded moment of publication, whether moved (OD-10) or recorded by the reconciliation after a restore itself (OD-11, OD-14), is the exception: it is shown without a duration (A1 rule 6). Work on the estimate is not blocked, and the terms agreed before stand (brief §3). The sum not yet confirmed is the total of the offered version less "agreed"; while nothing is agreed it is the whole total. (formula: inference) Every version has a recorded total, a moved one included (A15 rule 9), so the difference is always taken from two known sums (OD-10). The difference shown when a snapshot is refused for a missing acceptance is that of the ordered version, A10 rule 8.
 
 Owner's decisions recorded in these rules:
 
 - `delegated_decisions_20261230:OD-06`, point 3 (rule 11);
 - `delegated_decisions_20261230:OD-10`, point 3 and the waiting offer without a date (rule 12);
 - `delegated_decisions_20261230:OD-11`, point 3, the absent date (rule 12; the rest is A14 rule 14);
+- `delegated_decisions_20261230:OD-14`, point 2, the extent of that exception (rule 12; the moment itself is A1 rules 4 to 6);
 - `PRODUCT_BRIEF:39bd8a01` (rule 1; several changes may stand in one version, and edits are saved at once, A6);
 - `PRODUCT_BRIEF:610568f1` (rules 1 and 2; the replacing of an offer is A10 rule 6);
 - `PRODUCT_BRIEF:3ee1ff5c` (rules 1 to 3, 6, 7);
@@ -571,9 +576,12 @@ Consent can always be traced to the client's own record or to the owner's dated 
 ### Normative rules
 
 1. The action identity is durably recorded before anything is sent to «Documents» (R0-21). A client's PDF, a publication and a Holded document are separate actions, and none of them starts another (R0-03).
-2. If the answer is lost, or PresuPro restarts while an action is sent, the action becomes "needs reconciliation" and no second document is created (OR-74). A new press then starts reconciliation, not a second sending (brief §8 R5).
+2. If the answer is lost, or PresuPro restarts while an action is sent, the action becomes "needs reconciliation" and no second document is created (OR-74). A new press then starts reconciliation, not a second sending (brief §8 R5). That press itself sends no snapshot, and it is answered with what the reconciliation learned (OD-14):
+   - confirmed: it returns the record of that hand-over;
+   - refused by «Documents»: it returns that refusal, and a new hand-over needs a new command;
+   - still unknown: it is refused, because the outcome is not known.
 3. A definite refusal is kept as a record with the outcome "refused" (M11). The owner may then give a new command, which has its own record.
-4. One version has one publication and one Holded document, apart from the one replacement of rule 15; the client's PDF may be issued any number of times (OR-86, OR-98). A further order for a confirmed publication, or for a confirmed Holded document that is not withdrawn, creates nothing and returns the existing record. It does so even if the version is no longer accepted, because nothing goes outside; the window then shows beside the record that the version is not accepted now (OD-09). Each new PDF by a separate command is a separate record. (separate records: inference from R0-21) For one version and kind there is at most one unresolved hand-over: a second one is refused until the outcome of the first is known. A document the reconciliation after a restore found still in progress counts as such a hand-over (OD-13, A14 rule 14).
+4. One version has one publication and one Holded document, apart from the one replacement of rule 15; the client's PDF may be issued any number of times (OR-86, OR-98). A further order for a confirmed publication, or for a confirmed Holded document that is not withdrawn, creates nothing and returns the existing record. It does so even if the version is no longer accepted, because nothing goes outside; the window then shows beside the record that the version is not accepted now (OD-09). Each new PDF by a separate command is a separate record. (separate records: inference from R0-21) For one version and kind there is at most one unresolved hand-over: a second one is refused until the outcome of the first is known, and a press that starts the reconciliation of the first is answered as rule 2 says (OD-14). A document the reconciliation after a restore found still in progress counts as such a hand-over (OD-13, A14 rule 14).
 
    Between a restore and the end of the reconciliation with «Documents», neither this rule nor rule 2 answers a new order: it is refused, also when a record exists (OD-12, A14 rule 11).
 5. An offer appears only when its publication is confirmed, a confirmed publication found by the reconciliation after a restore included (OD-11, A14 rule 14). One version is published as an offer at most once (M08, OR-86).
@@ -613,6 +621,7 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-11`, points 2 to 4 (rules 8, 5 and 15; orders during the reconciliation after a restore are A14 rule 11);
 - `delegated_decisions_20261230:OD-12`, points 1 and 4 (rules 4, 14 and 16, INV-45, INV-54; the rest is A14 rules 11, 13 and 14);
 - `delegated_decisions_20261230:OD-13`, point 1, the second hand-over and the second publication (rules 4 and 7; the rest is A14 rules 11 and 14);
+- `delegated_decisions_20261230:OD-14`, point 3, the answer to a press that starts reconciliation (rules 2 and 4, the Required tests item of INV-21; point 1 is A14 rule 13, point 2 is A1 rules 4 to 6);
 - `PRODUCT_BRIEF:bb7ed0cb` and `PRODUCT_BRIEF:14da7893` (rules 1 and 9; the owner's approval through Kernel is A5 rule 5);
 - `PRODUCT_BRIEF:2b483813` (rules 5 and 6; the statuses belong to the offer, R0-08, and their transitions are A11 rule 1);
 - `PRODUCT_BRIEF:52afd34f` (rules 8 and 9);
@@ -631,7 +640,7 @@ Owner's decisions recorded in these rules:
 
 ### Required tests
 
-- INV-21: with a test receiver that creates the document and loses the answer, repeated commands and a restart leave one document. The record shows "needs reconciliation" until the outcome is confirmed, and then the link. The same holds for a replacement.
+- INV-21: with a test receiver that creates the document and loses the answer, repeated commands and a restart leave one document. The record shows "needs reconciliation" until the outcome is confirmed, and then the link. The same holds for a replacement. For a publication, a PDF and a Holded document whose answer was lost, a new press with its own identity sends no snapshot in each of three cases: when the reconciliation it starts learns that the document was made, the press returns the record of the first hand-over, now confirmed; when it learns of a refusal, the press returns that refusal, and only a further new command sends again; when the outcome stays unknown, the press is refused with the unknown outcome named, and the record still shows "needs reconciliation".
 - INV-22: publishing version 4 after version 3 leaves version 4 waiting and version 3 replaced, for each earlier status of version 3. Simultaneous orders give one publication. An interruption never shows two current offers.
 - INV-23: a command for a waiting version without a Holded document sends nothing and shows the three ways out. With version 1 accepted at 1,000, version 2 waiting at 1,200 and version 3 unpublished at 1,350, an order for version 3 is refused and shows the difference 350, not 200; with nothing agreed, the same order shows 1,350. A preview of a Holded document ordered for the waiting version sends nothing either. After the owner's accepting mark, a preview shows the selected version and leaves no document at the receiver and no document record, and then one command makes one document. After that mark is withdrawn, a new order returns the existing record, sends nothing and is not refused, and the window shows that the version is not accepted now; a new preview of that version is refused and sends nothing. An accepting mark beside a refusing client's answer does not release the snapshot. A replacement ordered after the version stopped being accepted is refused and sends nothing.
 - INV-36: publication, a PDF, a Holded document and its preview ordered for an archived version send nothing. After the owner restores the version, the same action by a new command is possible.
@@ -640,7 +649,7 @@ Owner's decisions recorded in these rules:
 
 ### Consequence
 
-An uncertain outcome is shown as uncertain. PresuPro waits for the truth and does not send again. A wrong Holded document can be corrected once for its version, and the history shows both.
+An uncertain outcome is shown as uncertain. PresuPro waits for the truth and does not send again; a press meanwhile asks for the truth and shows the owner what was learned. A wrong Holded document can be corrected once for its version, and the history shows both.
 
 ## Accepted decision A11 — Life of an estimate
 
@@ -852,7 +861,8 @@ Protection from personal data rests on the design and on the writer's care. Pres
 12. Copies hold no tokens (A5).
 13. A restore does not get round the limit of one Holded document and one replacement for a version (OD-08, A10 rule 15). This rule concerns a version that is in the store with the same content; for any other only the number stays occupied (OD-13, rule 14). When the reconciliation has shown which Holded documents exist for such a version:
     - a record the restored store already holds as withdrawn stays withdrawn, whether one document is found or two, and whether it is the earlier or the later (OD-13). The points below hold for the other records;
-    - if one is found, it is recorded as confirmed, and the owner puts a lost mark "withdrawn" again before ordering the replacement (OD-08, OD-12);
+    - if one is found and it is already made, it is recorded as confirmed, and the owner puts a lost mark "withdrawn" again before ordering the replacement (OD-08, OD-12, OD-14);
+    - if one is found and it is still in progress, it is recorded as "needs reconciliation", as any document in progress (rule 14), and it cannot be marked withdrawn until it is confirmed (OD-14, A10 rule 14);
     - if two are found, the earlier is recorded at once as withdrawn and the later as confirmed: the replacement could be ordered only after the owner's mark, so the mark had been put (OD-12). The replacement is used up, and a further document is made from a new version (OD-08). A version therefore never has two Holded documents that are confirmed and not withdrawn (OD-12). Both are recorded in one change. The earlier is the one «Documents» created first; how «Documents» tells this belongs to its contract, State 5; (last two sentences: inference)
     - if the later of the two is still in progress, the earlier is recorded as withdrawn all the same and the later as "needs reconciliation". A definite refusal of the later then does not use up the replacement (A10 rule 15). (inference from OD-12 and OD-13: its order too was possible only after the owner's mark)
 14. What the reconciliation after a restore finds is recorded as follows:
@@ -861,7 +871,7 @@ Protection from personal data rests on the design and on the writer's care. Pres
     - a found document of any kind still in progress is recorded for such a version as "needs reconciliation", whether or not the copy holds a record of it. The ordinary rules then hold it: a second hand-over of the same version and kind, and a second publication of the same estimate, are refused until its outcome is known (OD-13, A10 rules 4 and 7). Its outcome is recorded as that of any hand-over; (last sentence: inference)
     - a document the restored store already has a record of keeps that record, and no second one is made. (inference from M11) The reconciliation takes nothing from a record that is already in the copy: a known moment of publication stays, even if «Documents» did not report it, and a withdrawn document stays withdrawn (OD-13);
     - a found publication already made gives the offer too (OD-11, OD-12), unless the store already holds that offer. The ordinary rules then hold: the earlier offer of the same estimate becomes replaced (A10 rule 6), and the deciding record gives the status (A9 rule 9);
-    - the moment of publication of an offer newly recorded so is the one «Documents» reports. If it reports none, the moment is absent (OD-11, OD-13, A1 rules 5 and 6);
+    - the moment of publication of an offer this reconciliation itself records is the one «Documents» reports. If it reports none, the moment is absent (OD-11, OD-13, A1 rules 5 and 6). A publication found still in progress and confirmed later gets its moment as any other does, from the PresuPro clock when the confirmation is recorded (OD-14, A1 rule 4);
     - if the version of a found document is not in the store with the same content, only its number stays, as occupied, however many documents of whatever kind were found for it, made or in progress. The documents themselves are kept by «Documents» (OD-13). The next version takes a number greater than the highest occupied one (OD-12, A8 rule 4). The found document is recorded for no other version. (last sentence: inference from INV-01)
 
 Owner's decisions recorded in these rules:
@@ -870,6 +880,7 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-11`, points 1, 3 and 5 (rules 11 and 14, and the Required tests item of INV-32; points 2 and 4 are A10 rules 8 and 15, clearing is A13);
 - `delegated_decisions_20261230:OD-12` (rules 9, 11, 13 and 14, INV-32, INV-59 and INV-60; where OD-08, OD-09 and OD-11 say otherwise of the time before the reconciliation is complete, it stands instead; the order of refusals is A5 rule 6, the numbers A8 rule 4, the transitions A11 rule 1);
 - `delegated_decisions_20261230:OD-13` (point 1: rules 11 and 14, INV-59 and INV-60; point 2: rules 13 and 14, INV-61; point 3: rules 13 and 14, INV-59; the refusals of a second hand-over are A10 rules 4 and 7, the moment of publication A1 rules 4 to 6, the transitions A11 rule 1);
+- `delegated_decisions_20261230:OD-14`, points 1 and 2 (rules 13 and 14, the Required tests item of INV-59; the moment of publication is A1 rules 4 to 6, point 3 is A10 rule 2);
 - `PRODUCT_BRIEF:b75d3683` (rules 1 to 4, 7; the copies of «Documents» are its own).
 
 ### Formal invariants
@@ -906,6 +917,8 @@ Owner's decisions recorded in these rules:
 
   For documents in progress these cases are shown:
   - The publication of version 2 is still in progress when the reconciliation finds it. It has one record, "needs reconciliation", both when the copy held a record of it and when it did not, and version 2 has no offer yet. A second publication of version 2 and a publication of another version of the estimate send nothing. Once the outcome is confirmed, the same record is confirmed and there is one offer; after a definite refusal a new publication can be ordered.
+  - That publication is confirmed after the reconciliation is complete, and PresuPro records the confirmation at 10:00 UTC by a controlled clock. The moment of publication of its offer is 10:00 UTC, both when the test «Documents» reports no moment and when it reports another one, and at 12:00 UTC the owner sees two hours of waiting.
+  - The only Holded document of an accepted version is still in progress when the reconciliation finds it, and the copy held no record of it. It is recorded as "needs reconciliation", not as confirmed, and the mark "withdrawn" is refused. Once it is confirmed, the owner can mark it withdrawn and order one replacement.
   - The first Holded document of an accepted version was withdrawn after the copy and its replacement is still in progress. The first is recorded as withdrawn and the replacement as "needs reconciliation", and a further order sends nothing. Once the replacement is confirmed, it is the only one confirmed and not withdrawn; if it is refused, one replacement can be ordered again.
 - INV-60: a copy is restored while the test «Documents» delays its answer. The copy holds an accepted version with a confirmed Holded document and a confirmed publication, an accepted version without documents, and a version not accepted.
   - Reading, calculating and editing an estimate succeed.
