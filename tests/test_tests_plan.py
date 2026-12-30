@@ -207,3 +207,25 @@ def test_a_misquoted_passage_nothing_rests_on_does_not_ask_again(case):
     assert len(provider.asked) == 3
     assert plan.pending(case) == []
     assert plan.load(case)["answers"]["A01 reach"]["rows"][0]["quotes"] == ["The shop sends no letters."]
+
+
+SOURCED = RULES.replace("2. A borrower is told.\n", "2. A borrower is told.\n\nSources:\n\n- the brief, section 2;\n- OR-07.\n", 1)
+
+
+def test_a_list_of_sources_under_numbered_rules_is_no_rule(case):
+    (case / "02_rules.md").write_text(SOURCED, encoding="utf-8")
+    units = plan.decisions(case)["A01"]["units"]
+    assert [name for name in units if name.startswith("rule ")] == ["rule 1", "rule 2"]
+    assert units["rule 2"].endswith("- OR-07.")
+
+
+def test_a_list_without_numbers_is_still_counted_by_place():
+    assert list(plan._numbered("- one\n- two\n  - inside\n")) == ["1", "2"]
+
+
+def test_a_kept_answer_about_a_unit_that_is_none_does_not_stop(case):
+    decision = plan.decisions(case)["A01"]
+    row = {"list": "coverage", "item": "rule 3", "units": ["rule 3"], "covered": "none", "gap": "no such rule", "quotes": []}
+    plan._write(case, {**plan.load(case), "answers": {
+        "A01 shown": {"sha256": decision["sha256"], "provider": "fake", "rows": [row, {**row, "units": ["rule 2"]}]}}})
+    assert [gap["unit"] for gap in plan.gaps(case)] == ["rule 2"]

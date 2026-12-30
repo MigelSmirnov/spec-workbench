@@ -105,12 +105,16 @@ One item may have several rows, one for each situation.
 
 
 def _numbered(section: str) -> dict[str, str]:
-    """The items of a section by their own number, or by their place when the list carries none."""
+    """The items of a section by their own number, or by their place when the list carries none. Beside numbered
+    items a bullet at the margin is no item, as in a list of sources under the rules: it stays with the item before it."""
     found: list[tuple[str, list[str]]] = []
+    numbered = False
     for line in section.splitlines():
         if line.startswith("#"):
             continue
-        if start := re.match(r"(?:(\d+)[.)]|[-*+])\s+", line):
+        start = re.match(r"(?:(\d+)[.)]|[-*+])\s+", line)
+        if start and (start[1] or not numbered):
+            numbered = numbered or bool(start[1])
             found.append((start[1] or str(len(found) + 1), [line]))
         elif found:
             found[-1][1].append(line)
@@ -267,9 +271,10 @@ def gaps(case: Path) -> list[dict[str, Any]]:
         for question in QUESTIONS:
             kept = record["answers"].get(f"{key} {question}")
             for row in kept["rows"] if kept and kept["sha256"] == decision["sha256"] else ():
-                if not (reason := _reason(row)):
+                units = [unit for unit in row["units"] if unit in decision["units"]]  # kept answers may name a unit
+                if not units or not (reason := _reason(row)):                         # that was counted by mistake
                     continue
-                unit = row["units"][0]
+                unit = units[0]
                 name = f"{key} {unit} {reason}"
                 gap = found.setdefault(name, {"key": name, "decision": key, "unit": unit, "reason": reason, "says": [],
                                               "sha256": _digest(decision["units"][unit])})
