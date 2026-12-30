@@ -30,6 +30,7 @@ import decision_answer
 import design_lint
 import design_model_cards as cards
 import design_state0
+import source_ledger
 import state2_delegation
 import state_forms
 import state_gate
@@ -179,6 +180,10 @@ def issue(case: Path, decisions: list[str], *, topics: bool = False, state: int 
     missing = [number for number, passage in found.items() if passage is None]
     if missing:
         raise ValueError(f"no heading of the owner's sources opens with {', '.join(missing)}; write the decision first")
+    if state <= 2:  # of a delegated decision only the part placed in States 0-2 is written there
+        for item in source_ledger.delegated(case):
+            if item["id"] in found:
+                found[item["id"]]["text"] = source_ledger.written(case, item)
     revised = (state,) if state >= 2 else (0, 1)
     rules = _rules(case) if state == 2 else []
     asked = () if state == state_gate.CLOSURES else revised  # State 6 has no question round

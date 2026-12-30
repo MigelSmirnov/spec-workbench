@@ -39,6 +39,7 @@ things the round does not have:
 | Authority | Meaning |
 |---|---|
 | `owner` | A decision of the owner; everything it states binds. |
+| `delegated` | A decision the orchestrator took because the owner delegated it. It binds until the owner decides otherwise, and only the part that belongs to States 0-2 is written in. Never declare such a decision `owner`. |
 | `marked` | Binds only where its `note` says so. The note is required; `mark` is the bold word that opens a decision, or several with commas. A bold word that opens passages and is neither a mark nor in the note stops the chain. |
 | `requirements` | A list of what is asked of the product: a law, a standard, a draft. Each item needs an answer and binds only through it. `answered_in` names the column in which the table itself says which decision answers. |
 | `reference` | Never binds: background the decisions may rest on. |
@@ -93,6 +94,25 @@ the fact is asked again. The numbered decisions of State 0 are not checked by a
 model: a later state that names one is taken at its word. Write an entry for what
 is deferred. `source_ledger.py tests` lists the items that became
 rules with the tests that show them: the input of the tests' own work.
+
+## A decision taken under delegation
+
+The owner may tell the orchestrator to decide and not wait. Each such decision gets an id in a source with the
+authority `delegated`. Before it is written in, `source_ledger.py place` asks a model once which of its statements
+are promises States 0-2 must keep and which say how a promise is kept, and so belong to a later state. Until every
+statement has a place the chain stops with `SOURCE-UNPLACED`.
+
+- The worker is given the promises and not the rest, and the check looks only for the promises.
+- The rest is carried to its state (`carried_dispositions`, `design_questions.py carried`) with the promise that
+  bounds it. Read it: a promise sent away by mistake is repaired by writing it as a sentence of its own.
+- `decision_places.json` keeps the answers; commit it with the case. A decision whose text changed is placed again.
+- When the owner decides otherwise, write the owner's decision in an `owner` source and mark the old one
+  `replaced`.
+
+Why: on PresuPro (2026-12-30) such decisions were declared `owner`, so every sentence had to be written into
+State 2. Five answers about a restore took the decision about it from 765 words to 3446, and of the nine
+contradictions of rounds 6 to 10 each rested on a sentence written that night. Asked twice, the model sent to
+States 4 and 5 what is recorded for each document a reconciliation finds, and kept the promises both times.
 
 ## What the research reports
 

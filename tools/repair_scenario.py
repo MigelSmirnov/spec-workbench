@@ -215,6 +215,10 @@ def run(case: Path, session: Session, *, decisions: list[str], consents: list[st
         return _revise(case, session, begun, decisions, worker, topics=revise)
     if action == "delegate.repair" or (action == "dispose" and revise):
         return _revise(case, session, here, [], worker, topics=revise)
+    if action != "questions.ask" and "SOURCE-UNPLACED" in here["codes"]:
+        return _stop("write_state", here, "A decision taken under the owner's delegation is not placed: run python "
+                     "tools/source_ledger.py place CASE, read what it leaves to later states, commit, then run again.",
+                     codes=here["codes"])
     if action != "questions.ask":
         hint = {"dispose": f"python tools/design_questions.py status CASE --state {state}; then dispose each topic: "
                            "--fixed, --carried or --accepted. For topics the text itself must answer, run with "

@@ -175,9 +175,10 @@ def run(case: Path, provider: Any) -> tuple[str, dict[str, dict[str, Any]]]:
         rows = {}
         for start in range(0, len(batch), 70):
             group = batch[start:start + 70]
-            raw, usage = provider.complete(prompt, ownership.batch_text(group))
-            responses.append({"raw": raw, "usage": usage})
-            for i, row in ownership.parse(raw, [item["statement_id"] for item in group], detailed=True).items():
+            expected = [item["statement_id"] for item in group]
+            answer = decision_review.ask(provider, prompt, ownership.batch_text(group), responses,
+                                         lambda raw: ownership.parse(raw, expected, detailed=True))
+            for i, row in answer.items():
                 rows[keys[i]] = {"digest": digests[keys[i]],
                                  "answer": {k: v for k, v in row.items() if k != "statement_id"}}
         if prepare(case)[1:] != (keys, batch):
