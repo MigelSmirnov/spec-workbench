@@ -657,7 +657,7 @@ Owner's decisions recorded in these rules:
 
 ### Consequence
 
-An uncertain outcome is shown as uncertain. PresuPro waits for the truth and does not send again; a press meanwhile asks for the truth and shows the owner what was learned. A wrong Holded document can be corrected once for its version, and the history shows both. A Holded document whose version is no longer accepted is never shown without saying so.
+An uncertain outcome is shown as uncertain. PresuPro waits for the truth and does not send again; a press meanwhile asks for the truth and shows the owner what was learned. A wrong Holded document can be corrected once for its version, and the history shows both. A confirmed Holded document that is not withdrawn is never shown without saying so when its version is not accepted now; a withdrawn one is shown as withdrawn, without that notice.
 
 ## Accepted decision A11 — Life of an estimate
 
