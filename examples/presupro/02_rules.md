@@ -6,7 +6,7 @@ Keys of the form `PRODUCT_BRIEF:xxxxxxxx` name one marked paragraph of the brief
 
 `INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`.
 
-The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, settled four topics of question round 1 in OR-92 to OR-95 and two topics of question round 2 in OR-96 and OR-97, and closed open question 10 of the frame in OR-98. On 2026-12-30 four more topics were settled under the owner's delegation in OD-01 to OD-04, eight topics of question round 4 in OD-07 to OD-10, and six topics of question round 5 in OD-11. The questions are closed here:
+The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, settled four topics of question round 1 in OR-92 to OR-95 and two topics of question round 2 in OR-96 and OR-97, and closed open question 10 of the frame in OR-98. On 2026-12-30 four more topics were settled under the owner's delegation in OD-01 to OD-04, eight topics of question round 4 in OD-07 to OD-10, six topics of question round 5 in OD-11, and five topics of question round 6 in OD-12. Where OD-08, OD-09 and OD-11 speak otherwise of the time between a restore and the end of the reconciliation with «Documents», OD-12 stands. The questions are closed here:
 
 | closed question | decision | recorded in |
 |---|---|---|
@@ -61,6 +61,11 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | round-05, T8 | OD-11 | A10 |
 | round-05, T12 | OD-11 | A1, A8, A9, A10, A11, A14 |
 | round-05, T13 | OD-11 | A5, A10 |
+| round-06, T1 | OD-12 | A5, A14 |
+| round-06, T8 | OD-12 | A10, A14 |
+| round-06, T11 | OD-12 | A8, A14 |
+| round-06, T12 | OD-12 | A11, A14 |
+| round-06, T14 | OD-12 | A10, A11, A14 |
 | State 1 round-16, T6 | OD-04 | A15 |
 | State 1 round-16, T7 | OD-02 | A10, A11 |
 | State 1 round-16, T8 | OD-03 | A6, A11, A13 |
@@ -307,15 +312,15 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
    - hand out the public price list;
    - restore from a backup and start the move.
 5. An action of rule 4 is accepted from the window. Any of them is also accepted through Kernel, but only when the owner approved that exact action with its exact data (OR-85, OR-91). For every such action, not only for the tax mode and the borne-by-owner mark, the owner is shown its exact input data before approving (brief §8, OD-06). One approval serves one action. PresuPro must be able to verify it; a bare statement by the agent is not approval. No standing approval is accepted (R0-23, OR-91). An approved action is the owner's action: every condition set for the owner, the current editor and revision included, is checked when it arrives. (single use, verification and last sentence: inference)
-6. Refusals follow this order, because it changes what the caller learns or whether a repetition succeeds (places 1 to 7: inference; place 8: OR-93):
+6. Refusals follow this order, because it changes what the caller learns or whether a repetition succeeds (places 1 to 7: inference; place 8: OR-93, OD-12):
    1. invalid token;
    2. no right to the action;
    3. a command already carried out, answered with its first result;
    4. the record is gone or archived;
    5. the caller is not the current editor or names an earlier assignment;
    6. stale revision;
-   7. invalid content;
-   8. another service the action needs is unavailable. It is named only when PresuPro finds no ground of its own to refuse (OR-93).
+   7. invalid content, or another fault of the command itself, such as a missing acceptance or an exhausted replacement;
+   8. another service the action needs is unavailable (OR-93), or the reconciliation after a restore is unfinished and the action must wait for it (OD-12, A14 rule 11). Either is named only when PresuPro finds no fault of the command itself. Where both hold, both are named. (last sentence: inference, since they share one place)
 
    Causes 1 and 2 give one and the same answer, "no access", with nothing about the estimate. Every later refusal names its exact cause (OR-94). Where an order for a Holded document meets both an exhausted replacement and a missing acceptance, the exhausted replacement is named (OD-11, A10 rule 15). What a refusal for a stale revision, a removed line or an archive tells besides is A6 rule 13.
 7. Without the platform the window works as the owner and the agent does not reach PresuPro. An action that needs another service is refused with that service named (R0-33), in the place rule 6 gives it. The owner is then one configured account of the operating system, whose keyring holds the window's token. Other accounts are refused (OR-66).
@@ -339,6 +344,7 @@ Owner's decisions recorded in these rules:
 - `R0-29` (rule 3);
 - `delegated_decisions_20261230:OD-06`, points 1 and 2 (rules 5 and 12);
 - `delegated_decisions_20261230:OD-11`, point 4 (rule 6; the refusal itself is A10 rule 15);
+- `delegated_decisions_20261230:OD-12`, point 2 (rule 6; what must wait for the reconciliation is A14 rule 11);
 - `PRODUCT_BRIEF:91f166c2` (rule 12; the derived manifest record belongs to later states);
 - `PRODUCT_BRIEF:72d90e06` (rules 7 and 12, reading among the five classes; its purchases without the platform are replaced by R0-26);
 - `PRODUCT_BRIEF:768ff0d6` (rules 1 to 3; its withholding of free text from Kernel is replaced by R0-37 and OR-96);
@@ -350,14 +356,14 @@ Owner's decisions recorded in these rules:
 - INV-12: no action reserved to the owner takes effect on a command that came through Kernel, unless PresuPro verified the owner's approval of that exact action and data, used once. Responsibility: caller authorisation.
 - INV-13: a request without a valid token, without the right to the action or, without the platform, from an account other than the configured one changes nothing, gets the one answer "no access" and discloses nothing about stored records. Responsibility: caller authentication.
 - INV-14: text supplied by a caller or a file never changes the structure of a query, command, path or displayed page. Responsibility: input boundary.
-- INV-51: a command with several grounds for refusal is answered by the first of them in the order of rule 6, and an unavailable service is named only when no other ground exists. Responsibility: order of refusals.
+- INV-51: a command with several grounds for refusal is answered by the first of them in the order of rule 6, and an unavailable service or an unfinished reconciliation after a restore is named only when no ground of places 1 to 7 exists. Responsibility: order of refusals.
 
 ### Required tests
 
 - INV-12: each owner-only action sent through Kernel is refused, and the store is unchanged, without approval, with approval of another action or of other data, and with an approval already used. For each of them the input data shown to the owner for approval are exactly the data the action takes effect with. With a verified approval it has the result it would have from the window, and it is refused where the owner's own command would be: a change of tax mode while the agent is the editor, or on a stale revision. The agent reads an estimate edited by the owner, and its edit of that estimate is refused. While the agent is the editor, its reading and its edit are carried out without an approval.
 - INV-13: missing, altered and replaced tokens, and a valid agent's token used for an owner-only action without approval, give the same answer "no access" for existing, archived and non-existing identities, and nothing is written. Without the platform, the window works under the configured account and is refused under another account of the same workstation.
 - INV-14: names, comments, codes and search words containing query, path, formula and markup syntax are stored and shown literally, and other records are unaffected.
-- INV-51: a command that is both from one who is not the editor and on a stale revision names the editor; one that is stale and has invalid content names the revision. With «Documents» unavailable, handing over an archived version names the archive, a Holded hand-over of a version that is not accepted and has no Holded document names the missing acceptance, and a hand-over with no fault of its own names «Documents». With Registry unavailable, linking a draft with invalid content names the content. A command carried out before the service became unavailable returns its first result when repeated. Each cause after "no access" is told apart from the others.
+- INV-51: a command that is both from one who is not the editor and on a stale revision names the editor; one that is stale and has invalid content names the revision. With «Documents» unavailable, handing over an archived version names the archive, a Holded hand-over of a version that is not accepted and has no Holded document names the missing acceptance, and a hand-over with no fault of its own names «Documents». With «Documents» available and the reconciliation after a restore unfinished, the first two give the same answers, the missing acceptance with its difference and ways out, an order for a version whose replacement is exhausted names the exhausted replacement, and a hand-over with no fault of its own names the unfinished reconciliation. With both the service unavailable and the reconciliation unfinished, a hand-over with no fault of its own names both. With Registry unavailable, linking a draft with invalid content names the content. A command carried out before the service became unavailable returns its first result when repeated. Each cause after "no access" is told apart from the others.
 
 ### Consequence
 
@@ -475,8 +481,8 @@ Applying one proposal makes the other waiting proposals of that estimate stale. 
    - a line with no quantity or no price (OR-73). A line whose price gives no usable value (A3 rule 13) counts as having none (inference);
    - a line with a price in another currency or for another unit, until that price is recalculated (OR-81). This holds for the price behind the client price and for the one behind the cost. (both sides: inference, since OR-81 excepts neither)
 
-   The lines are named. The fixing in the mode 10 % also needs the owner's confirmation where A4 rules 7 and 8 require it.
-4. The number is issued at fixing and is one greater than the highest number of that estimate, starting at 1. Edits, refusals and repeated commands spend no number. Archiving frees none. A moved version keeps its number, and new ones continue after the highest (R0-08, M07). A number that the reconciliation after a restore found occupied counts among the numbers of the estimate, although its version is not in the store. (last sentence: inference from OD-11, A14 rule 14)
+   The lines are named. The fixing in the mode 10 % also needs the owner's confirmation where A4 rules 7 and 8 require it. After a restore no version is fixed until the reconciliation with «Documents» is complete (OD-12, A14 rule 11).
+4. The number is issued at fixing and is one greater than the highest number of that estimate, starting at 1. Edits, refusals and repeated commands spend no number. Archiving frees none. A moved version keeps its number, and new ones continue after the highest (R0-08, M07). A number that the reconciliation after a restore found occupied counts among the numbers of the estimate, although its version is not in the store, so the next version takes a number greater than the highest occupied one (OD-12, A14 rule 14).
 5. The agent's version takes an ordinary number. The owner, and only the owner, may publish it (OR-60). The history of versions shows who fixed each version, the owner or the agent (OR-80), beside its number, date, sum and note. A moved version whose author the running service did not record shows none (M07).
 6. A fixed version keeps its lines with both applied prices, tax mode and rate, calculated values, measure of the cost of materials and edition of rules (R0-17, OR-75, OR-77). Nothing recalculates it. An error is repaired by a new version. The only changes admitted are the clearing of free text, the version's note included, and the archived mark (R0-08, OR-31, OR-70).
 7. A comparison matches lines by identity. It shows added, removed and changed lines, replaced material as "was, became", and the differences of fee, tax and total (OR-09, OR-42). A change of the client side of a line is a departure from the accepted offer. It reaches the client only as a new offer, which gets its own decision (R0-10, OD-06). A change of the internal side alone is not presented to the client (OR-09).
@@ -490,6 +496,7 @@ Owner's decisions recorded in these rules:
 - `owner_rules_20261223:R0-10` (rules 6, 7 and 10, INV-01; the answer to a whole version is A9 rule 1, the snapshot for a Holded document A10 rule 8);
 - `delegated_decisions_20261230:OD-06`, point 4 (rule 7);
 - `delegated_decisions_20261230:OD-11`, point 3, the occupied number (rule 4; the rest is A14 rule 14);
+- `delegated_decisions_20261230:OD-12`, points 1 and 3, fixing and the next number (rules 3 and 4; the rest is A14 rules 11, 13 and 14);
 - `PRODUCT_BRIEF:e3da45b0` (rules 2, 4 to 6, 9; its one working estimate for an object is replaced by OR-41, its journal of purchases and third sum by R0-26 and R0-38);
 - `PRODUCT_BRIEF:69de8f1b` (rule 7; its new line for a replaced material is replaced by OR-42);
 - `PRODUCT_BRIEF:a0ea091c` (rules 6 and 10, INV-01; the refused difference is A13).
@@ -503,7 +510,7 @@ Owner's decisions recorded in these rules:
 ### Required tests
 
 - INV-01: version 3 of 1,000 is accepted, and then the working estimate changes to 1,035. The change sends nothing outside and leaves the offer of version 3 as it was; the new terms leave PresuPro for the client only with the publication of version 4, which waits for a decision of its own. "Agreed" remains 1,000 from version 3, also after version 4 is published and while it waits or is refused. Catalogue and program updates and a changed tax rate leave the content of version 3 identical, who fixed it included. When version 5 is accepted and an acceptance of version 3 is recorded after it, "agreed" is version 5.
-- INV-18: two simultaneous fixings by different commands give two consecutive numbers. A repeated command gives one version. After archiving the highest version, the next number is still greater.
+- INV-18: two simultaneous fixings by different commands give two consecutive numbers. A repeated command gives one version. After archiving the highest version, the next number is still greater. The number of a version lost by a restore and found by the reconciliation is not given again, as the test of INV-32 shows.
 - INV-44: fixing is refused, the line is named and no number is spent for a line without a quantity, without a price, with a price of unknown IVA inclusion behind the client price, and with a price in another currency or for another unit on either side. The refused price is still stored and shown. After it is replaced by one in euros for the unit of the line, fixing succeeds. A line with quantity zero or price zero does not prevent fixing.
 
 ### Consequence
@@ -561,10 +568,12 @@ Consent can always be traced to the client's own record or to the owner's dated 
 2. If the answer is lost, or PresuPro restarts while an action is sent, the action becomes "needs reconciliation" and no second document is created (OR-74). A new press then starts reconciliation, not a second sending (brief §8 R5).
 3. A definite refusal is kept as a record with the outcome "refused" (M11). The owner may then give a new command, which has its own record.
 4. One version has one publication and one Holded document, apart from the one replacement of rule 15; the client's PDF may be issued any number of times (OR-86, OR-98). A further order for a confirmed publication, or for a confirmed Holded document that is not withdrawn, creates nothing and returns the existing record. It does so even if the version is no longer accepted, because nothing goes outside; the window then shows beside the record that the version is not accepted now (OD-09). Each new PDF by a separate command is a separate record. For one version and kind there is at most one unresolved hand-over. (separate records and one unresolved hand-over: inference from R0-21)
+
+   Between a restore and the end of the reconciliation with «Documents», neither this rule nor rule 2 answers a new order: it is refused, also when a record exists (OD-12, A14 rule 11).
 5. An offer appears only when its publication is confirmed, a confirmed publication found by the reconciliation after a restore included (OD-11, A14 rule 14). One version is published as an offer at most once (M08, OR-86).
 6. When an offer is recorded, the earlier offer of the same estimate becomes replaced in the same change, whatever its status (R0-08). Offers of other estimates of the project are untouched (OR-41). An edit of the working estimate never changes the status of an offer (brief §3).
 7. A new publication is refused while another publication of the same estimate is unresolved. (inference: otherwise it is unknown which offer is newer)
-8. A snapshot for a Holded document is given only for an accepted version (R0-10). The acceptance is checked when the snapshot is actually to be sent, so an order that rule 4 answers with the existing record is not refused for a missing acceptance (OD-09). An order that would send the snapshot of a version not accepted is refused, showing the unconfirmed difference and the ways out: obtain the client's confirmation, use the accepted version, or put a manual mark where A9 rule 7 allows one (brief §7). That difference is taken from the ordered version itself: its total less "agreed", or its whole total while nothing is agreed. Whether the version has an offer does not matter (OD-11). Where rule 15 allows no further Holded document for the version, that refusal is given instead (OD-11).
+8. A snapshot for a Holded document is given only for an accepted version (R0-10). The acceptance is checked when the snapshot is actually to be sent, so an order for which rule 4 has an existing record is not refused for a missing acceptance (OD-09). An order that would send the snapshot of a version not accepted is refused, showing the unconfirmed difference and the ways out: obtain the client's confirmation, use the accepted version, or put a manual mark where A9 rule 7 allows one (brief §7). That difference is taken from the ordered version itself: its total less "agreed", or its whole total while nothing is agreed. Whether the version has an offer does not matter (OD-11). Where rule 15 allows no further Holded document for the version, that refusal is given instead (OD-11).
 9. What crosses to «Documents» is the immutable snapshot of a fixed version and the project number. PresuPro keeps the link, amount and checksum, and no file (R0-03). PresuPro makes no file of an estimate itself, a spreadsheet included, and without the platform the owner gets no document (R0-39). A preview creates no document, and a view of the working estimate is marked as preliminary (brief §7). Issuing a PDF is not a client's decision (brief §7).
 10. An amount returned by «Documents» that differs from the total of the version is shown to the owner as a discrepancy. The version is not changed. (inference)
 11. A change of editor neither cancels nor repeats an outside action (brief §8 P9).
@@ -573,7 +582,8 @@ Consent can always be traced to the client's own record or to the owner's dated 
 14. When a confirmed Holded document was deleted or made of the wrong kind, the owner marks its record "withdrawn" (OR-98):
     - the command names the exact record. The owner's statement is enough: PresuPro does not check it with «Documents» or Holded (OD-02);
     - only a confirmed Holded document can be withdrawn. While its outcome is "sent" or "needs reconciliation", the mark is refused until the outcome is confirmed (OD-02). It is also refused for a refused record, a publication and a client's PDF;
-    - a withdrawn record never returns to "confirmed" (OD-02). It stays in the history (OR-98) with its link, amount and checksum. This holds within one store. A restore brings back not one record but the whole store as of the date of the copy, so a mark put after that date is absent and the owner puts it again (OD-08, A14 rules 9 and 13);
+    - after a restore the mark is refused until the reconciliation with «Documents» is complete (OD-12, A14 rule 11);
+    - a withdrawn record never returns to "confirmed" (OD-02). It stays in the history (OR-98) with its link, amount and checksum. This holds within one store. A restore brings back not one record but the whole store as of the date of the copy, so a mark put after that date is absent (OD-08). After the reconciliation the owner puts it again, except where the reconciliation itself recorded the earlier of two Holded documents as withdrawn (OD-12, A14 rule 13);
     - the mark sends nothing outside. (inference) A repeated command returns its first result (A6 rule 10). A new command on a record already withdrawn returns that record as a successful result and changes nothing (OD-10).
 15. After the withdrawal the owner may order one replacement for the same version (OR-98):
     - it is a new command with a record and an identity of its own, and rules 1, 2, 8 and 13 hold for it. (inference)
@@ -584,6 +594,7 @@ Consent can always be traced to the client's own record or to the owner's dated 
     - The preview, the creation and what follows are separate actions. The later sending or approval of a created document is a separate action outside PresuPro (brief §7, OD-06).
     - A preview leaves no document record and does not take the version's place for a Holded document. (inference from rule 9 and M11)
     - The snapshot given for the preview is a snapshot for a Holded document, so rules 8 and 13 and A11 rule 7 hold for it. (inference from R0-10 and OR-69)
+    - After a restore a preview is refused, as any new order, until the reconciliation is complete (OD-12, A14 rule 11).
 
 Owner's decisions recorded in these rules:
 
@@ -591,9 +602,10 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-02` (rules 14 and 15);
 - `delegated_decisions_20261230:OD-06`, point 6 (rule 16);
 - `delegated_decisions_20261230:OD-08` (rules 14 and 15; the reconciliation after a restore is A14 rule 13);
-- `delegated_decisions_20261230:OD-09` (rules 4 and 8);
+- `delegated_decisions_20261230:OD-09` (rules 4 and 8; between a restore and the end of the reconciliation OD-12 stands instead);
 - `delegated_decisions_20261230:OD-10`, point 2 (rule 14);
 - `delegated_decisions_20261230:OD-11`, points 2 to 4 (rules 8, 5 and 15; orders during the reconciliation after a restore are A14 rule 11);
+- `delegated_decisions_20261230:OD-12`, points 1 and 4 (rules 4, 14 and 16, INV-45, INV-54; the rest is A14 rules 11, 13 and 14);
 - `PRODUCT_BRIEF:bb7ed0cb` and `PRODUCT_BRIEF:14da7893` (rules 1 and 9; the owner's approval through Kernel is A5 rule 5);
 - `PRODUCT_BRIEF:2b483813` (rules 5 and 6; the statuses belong to the offer, R0-08, and their transitions are A11 rule 1);
 - `PRODUCT_BRIEF:52afd34f` (rules 8 and 9);
@@ -607,8 +619,8 @@ Owner's decisions recorded in these rules:
 - INV-22: an estimate has at most one offer that is not replaced, and a version has at most one offer. Responsibility: offer status.
 - INV-23: no snapshot for a Holded document leaves PresuPro for a version that is not accepted. Responsibility: outside actions.
 - INV-36: no new hand-over of an archived version is sent. Responsibility: outside actions.
-- INV-45: a version has at most one confirmed publication and at most two Holded documents that were ever confirmed, a restore from a copy included. The second is ordered only after the withdrawal of the first. At most one Holded document of a version is confirmed and not withdrawn, except where the reconciliation after a restore recorded two (A14 rule 13). Responsibility: outside actions.
-- INV-54: only a confirmed Holded document becomes withdrawn, only by the owner's command or with the owner's approval of that exact action, and within one store its record is never removed or returned to confirmed. Responsibility: outside actions.
+- INV-45: a version has at most one confirmed publication and at most two Holded documents that were ever confirmed, a restore from a copy included. The second is ordered only after the withdrawal of the first. At most one Holded document of a version is confirmed and not withdrawn. Responsibility: outside actions.
+- INV-54: only a confirmed Holded document becomes withdrawn, and only by the owner's command or with the owner's approval of that exact action; the one exception is the earlier of two Holded documents of a version found by the reconciliation after a restore, which is recorded as withdrawn (A14 rule 13). Within one store a withdrawn record is never removed or returned to confirmed. Responsibility: outside actions.
 
 ### Required tests
 
@@ -616,8 +628,8 @@ Owner's decisions recorded in these rules:
 - INV-22: publishing version 4 after version 3 leaves version 4 waiting and version 3 replaced, for each earlier status of version 3. Simultaneous orders give one publication. An interruption never shows two current offers.
 - INV-23: a command for a waiting version without a Holded document sends nothing and shows the three ways out. With version 1 accepted at 1,000, version 2 waiting at 1,200 and version 3 unpublished at 1,350, an order for version 3 is refused and shows the difference 350, not 200; with nothing agreed, the same order shows 1,350. A preview of a Holded document ordered for the waiting version sends nothing either. After the owner's accepting mark, a preview shows the selected version and leaves no document at the receiver and no document record, and then one command makes one document. After that mark is withdrawn, a new order returns the existing record, sends nothing and is not refused, and the window shows that the version is not accepted now; a new preview of that version is refused and sends nothing. An accepting mark beside a refusing client's answer does not release the snapshot. A replacement ordered after the version stopped being accepted is refused and sends nothing.
 - INV-36: publication, a PDF, a Holded document and its preview ordered for an archived version send nothing. After the owner restores the version, the same action by a new command is possible.
-- INV-45: after a confirmed publication and a confirmed Holded document, a new command of either kind for that version, with its own identity, sends nothing and returns the existing record. After a definite refusal a new command is sent. Two PDF commands one after the other give two documents and two records. After the Holded document is withdrawn, two simultaneous orders give one replacement; a replacement refused by «Documents» can be ordered again; once it is confirmed, a further order returns it. After the replacement is withdrawn too, a further order for that version sends nothing, and its refusal names the exhausted replacement and the need for a new version, both while the version is accepted and after its acceptance has lapsed. A Holded document can then be made from a new accepted version. After a restore from a copy older than the withdrawal and the replacement, the test receiver never holds a third Holded document for that version, whatever the owner withdraws and orders again.
-- INV-54: the mark is refused, and the record unchanged, for a Holded document that is sent, needs reconciliation or was refused, for a publication, for a PDF, and for the agent without the owner's approval. On a confirmed one it is accepted without any request to «Documents» or Holded. The withdrawn record is shown in the history with its link, amount and checksum, also after the replacement is confirmed and after a restart. A repeated command, and a late repeated confirmation from «Documents», leave it withdrawn. A new command with its own identity on the withdrawn record succeeds, returns that record and changes nothing, and so does its repetition.
+- INV-45: after a confirmed publication and a confirmed Holded document, a new command of either kind for that version, with its own identity, sends nothing and returns the existing record. After a definite refusal a new command is sent. Two PDF commands one after the other give two documents and two records. After the Holded document is withdrawn, two simultaneous orders give one replacement; a replacement refused by «Documents» can be ordered again; once it is confirmed, a further order returns it. After the replacement is withdrawn too, a further order for that version sends nothing, and its refusal names the exhausted replacement and the need for a new version, both while the version is accepted and after its acceptance has lapsed. A Holded document can then be made from a new accepted version. After a restore from a copy older than the withdrawal and the replacement, the test receiver never holds a third Holded document for that version, whatever the owner withdraws and orders again, and at no moment, an interruption of the reconciliation included, does the store show two Holded documents of that version confirmed and not withdrawn.
+- INV-54: the mark is refused, and the record unchanged, for a Holded document that is sent, needs reconciliation or was refused, for a publication, for a PDF, for the agent without the owner's approval, and for any document while the reconciliation after a restore is unfinished. On a confirmed one it is accepted without any request to «Documents» or Holded. The withdrawn record is shown in the history with its link, amount and checksum, also after the replacement is confirmed and after a restart. A repeated command, and a late repeated confirmation from «Documents», leave it withdrawn. A new command with its own identity on the withdrawn record succeeds, returns that record and changes nothing, and so does its repetition. Where the reconciliation after a restore finds one Holded document of a version, it does not record it as withdrawn by itself; where it finds two, only the earlier is recorded so.
 
 ### Consequence
 
@@ -635,7 +647,7 @@ An uncertain outcome is shown as uncertain. PresuPro waits for the truth and doe
 | Proposal | created → waiting; waiting → applied; waiting → deleted |
 | Offer | confirmed publication, one found by the reconciliation after a restore included (OD-11, A14 rule 14) → waiting, or accepted or refused where a decision is already kept; waiting → accepted, refused or replaced; accepted ↔ refused when the deciding record changes; accepted or refused → replaced; accepted or refused → the status given by the remaining records after a withdrawal |
 | Manual mark | put → in force; in force → withdrawn |
-| Version document | command → sent; sent → confirmed, refused or needs reconciliation; needs reconciliation → confirmed or refused; confirmed → withdrawn, for a Holded document only (OR-98); found by the reconciliation after a restore → confirmed, for a Holded document (OD-08, A14 rule 13) and for a publication (OD-11, A14 rule 14) |
+| Version document | command → sent; sent → confirmed, refused or needs reconciliation; needs reconciliation → confirmed or refused; confirmed → withdrawn, for a Holded document only (OR-98); found by the reconciliation after a restore → confirmed, for a document of any kind: a client's PDF, a publication or a Holded document (OD-12, A14 rule 14); the earlier of two Holded documents of one version found by that reconciliation → withdrawn, whether or not the restored store held its record (OD-12, A14 rule 13) |
 | Version | fixed; the archived mark is set and removed apart from it |
 | Catalogue | connected ↔ disconnected |
 | Price list item | offered ↔ archived; archiving also removes the public mark (A16) |
@@ -668,8 +680,9 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-03` (rule 11; the revision is A6 rule 5, clearing A13 rule 10);
 - `delegated_decisions_20261230:OD-05` (rules 2 and 3);
 - `delegated_decisions_20261230:OD-07` (rules 5 and 7; the notification is A7 rule 9);
-- `delegated_decisions_20261230:OD-08` (rule 1, the document found after a restore; the rest is A10 and A14);
+- `delegated_decisions_20261230:OD-08` (rule 1, the Holded document found after a restore; the rest is A10 and A14);
 - `delegated_decisions_20261230:OD-11`, point 3 (rule 1, the publication found after a restore and its offer; the rest is A14 rule 14);
+- `delegated_decisions_20261230:OD-12`, points 3 and 4 (rule 1, a found document of any kind and the earlier of two Holded documents; the rest is A14 rules 13 and 14);
 - `PRODUCT_BRIEF:b37002cc` (rule 2, the project answered as archived and the absence of events; the rest is A13 rule 14);
 - `PRODUCT_BRIEF:2577fec8` (rule 12, INV-25; access apart from the identity is A5 rule 1);
 - `PRODUCT_BRIEF:fd7088ed` (rules 2 and 6; the start of versioning is A8 rule 1);
@@ -681,7 +694,7 @@ Owner's decisions recorded in these rules:
 - INV-25: the identity of an estimate is created without recourse to the client's name, the address or the name of the object, and linking, changing or removing the link, editing, handover, fixing, archiving and restoring keep it. Responsibility: estimate lifecycle.
 - INV-37: the project link of an estimate that has a version never changes once set, and an archived estimate always has a link. Responsibility: estimate lifecycle.
 - INV-46: no estimate is linked to a project that already has another estimate without a name of its part of work, and no given name is removed while the object has another estimate. Responsibility: estimate lifecycle.
-- INV-47: while an estimate is archived, no manual mark is put or withdrawn, no Holded document is marked withdrawn, nothing in its working state is edited, no version is fixed and no new hand-over is sent; late client answers and outcomes of documents already sent are recorded. Responsibility: estimate lifecycle.
+- INV-47: while an estimate is archived, no manual mark is put or withdrawn, no Holded document is marked withdrawn by a command, nothing in its working state is edited, no version is fixed and no new hand-over is sent; late client answers and outcomes of documents already sent are recorded. Responsibility: estimate lifecycle.
 - INV-58: no command links an estimate to a project that Registry does not confirm or calls archived, and a project's becoming archived in Registry changes nothing stored of an estimate already linked to it. Responsibility: estimate lifecycle.
 
 ### Required tests
@@ -814,56 +827,76 @@ Protection from personal data rests on the design and on the writer's care. Pres
 6. A failure of either copy, the hourly or the daily outside one, is shown to the owner (OR-71) until a later copy of the same kind succeeds. A missing device and a daily copy whose success is not known within its day count as failures. (duration and last sentence: inference)
 7. A trial restore is made monthly on a separate copy and never touches the current store. Its result is shown (brief §5).
 8. Only the owner starts a restore. An unreadable copy is refused and the current store stays. A restore replaces the whole store or nothing.
-9. Before restoring, the owner sees the date of the copy, that later work will be absent, and that free text cleared after that date will return. (inference) The owner also sees that marks "withdrawn" put on Holded documents after that date will be lost and must be put again (OD-08).
+9. Before restoring, the owner sees the date of the copy, that later work will be absent, and that free text cleared after that date will return. (inference) The owner also sees that marks "withdrawn" put on Holded documents after that date will be lost and must be put again (OD-08), except those the reconciliation records itself under rule 13 (OD-12).
 10. After a restore, no command prepared before it changes anything. (inference from INV-15: restored numbers could otherwise match an old command)
-11. After a restore, outside actions newer than the copy are reconciled with «Documents» before anything is sent again (R0-19).
-    - An order that arrives before the reconciliation is complete is refused, and the refusal names the unfinished reconciliation. The order is never carried out later by itself: after the reconciliation the owner gives a new command, and nothing goes outside without it (OD-11). An order that A10 rule 4 answers with an existing record sends nothing and is still answered so. (last sentence: inference from OD-09)
-    - A version is not handed over until it is shown that its number was not already used there for other content. (inference from INV-01)
-    - A version number or document number the reconciliation found in use is not issued for other content afterwards either (OD-11).
+11. After a restore PresuPro reconciles its outside actions with «Documents» before anything is sent again (R0-19, OD-12). Until the reconciliation is complete, one rule holds without exceptions (OD-12):
+    - estimates can be read, calculated and edited;
+    - no version is fixed, no new order to «Documents» of any kind is accepted, a preview included, and no Holded document is marked withdrawn. A new order is refused also when the store already holds a record of the document, because the records cannot be trusted until then;
+    - the unfinished reconciliation stands in the last place of the order of refusals, beside an unavailable service: a fault of the command itself is named first (A5 rule 6);
+    - a refused order is never carried out later by itself. After the reconciliation the owner gives a new command, and nothing goes outside without it (OD-11). The same holds for a refused fixing and a refused mark; (last sentence: inference)
+    - repeating a command already carried out before the copy was taken still returns its first result.
+
+    The reconciliation is complete only when «Documents» has answered which documents it holds for every estimate in the restored store. While «Documents» is unavailable the reconciliation stays unfinished, also across a restart, and the owner sees that it is unfinished. (inference from OD-12; for this time the going on of versions without the platform, R0-33, is narrowed)
+
+    A version number or document number the reconciliation found in use is not issued for other content afterwards either (OD-11).
 12. Copies hold no tokens (A5).
-13. A restore does not get round the limit of one Holded document and one replacement for a version (OD-08, A10 rule 15):
-    - after a restore no new Holded document is ordered for a version until the reconciliation with «Documents» has shown which Holded documents were already made for it;
-    - those found are recorded as confirmed. A record the restored store already holds as withdrawn stays withdrawn; (last sentence: inference from A10 rule 14)
-    - if two are found, the replacement is used up, and a new document is made from a new version;
-    - if one is found, the owner marks it withdrawn again before ordering the replacement.
-14. When the reconciliation after a restore finds a confirmed publication (OD-11):
-    - if its version is in the store, both the publication and the offer are recorded. The ordinary rules then hold: the earlier offer of the same estimate becomes replaced (A10 rule 6), and the deciding record gives the status (A9 rule 9);
-    - the moment of publication is the one «Documents» reports. If it reports none, the moment is absent (A1 rules 5 and 6);
-    - if its version is not in the store, the number of that version counts as occupied, and a new version under that number is not handed outside. The found publication is not recorded for such a new version. (last sentence: inference from INV-01)
+13. A restore does not get round the limit of one Holded document and one replacement for a version (OD-08, A10 rule 15). When the reconciliation has shown which Holded documents were already made for a version:
+    - if one is found, it is recorded as confirmed, and the owner puts a lost mark "withdrawn" again before ordering the replacement (OD-08, OD-12);
+    - if two are found, the earlier is recorded at once as withdrawn and the later as confirmed: the replacement could be ordered only after the owner's mark, so the mark had been put (OD-12). The replacement is used up, and a further document is made from a new version (OD-08). A version therefore never has two Holded documents that are confirmed and not withdrawn (OD-12). Both are recorded in one change. The earlier is the one «Documents» created first; how «Documents» tells this belongs to its contract, State 5; (last two sentences: inference)
+    - a record the restored store already holds as withdrawn stays withdrawn. (inference from A10 rule 14)
+14. What the reconciliation after a restore finds is recorded as follows:
+    - a found document of any kind, a client's PDF, a publication or a Holded document, whose version is in the store with the same content is recorded as confirmed, with its link, amount and checksum (OD-12); the earlier of two Holded documents follows rule 13. A document the restored store already has a record of keeps that record, and no second one is made; (last sentence: inference from M11)
+    - a found publication gives the offer too (OD-11, OD-12). The ordinary rules then hold: the earlier offer of the same estimate becomes replaced (A10 rule 6), and the deciding record gives the status (A9 rule 9);
+    - the moment of a found publication is the one «Documents» reports. If it reports none, the moment is absent (OD-11, A1 rules 5 and 6);
+    - if the version of a found document is not in the store with the same content, its number counts as occupied, and the next version takes a number greater than the highest occupied one (OD-12, A8 rule 4). The found document is recorded for no other version. (last sentence: inference from INV-01)
 
 Owner's decisions recorded in these rules:
 
 - `delegated_decisions_20261230:OD-08` (rules 9 and 13; the mark itself is A10 rule 14);
 - `delegated_decisions_20261230:OD-11`, points 1, 3 and 5 (rules 11 and 14, and the Required tests item of INV-32; points 2 and 4 are A10 rules 8 and 15, clearing is A13);
+- `delegated_decisions_20261230:OD-12` (rules 9, 11, 13 and 14, INV-32, INV-59 and INV-60; where OD-08, OD-09 and OD-11 say otherwise of the time before the reconciliation is complete, it stands instead; the order of refusals is A5 rule 6, the numbers A8 rule 4, the transitions A11 rule 1);
 - `PRODUCT_BRIEF:b75d3683` (rules 1 to 4, 7; the copies of «Documents» are its own).
 
 ### Formal invariants
 
 - INV-31: a restore yields the complete state of the chosen copy or leaves the current store unchanged. Responsibility: backup and restore.
-- INV-32: after a restore no earlier command takes effect, no document or version number known to «Documents» is issued again for other content, and no Holded document is ordered for a version before the reconciliation has shown which were already made for it. Responsibility: backup and restore.
+- INV-32: after a restore no earlier command takes effect, and no document or version number known to «Documents» is issued again for other content. Responsibility: backup and restore.
 - INV-39: a due copy of either kind that was not successfully taken is never shown as taken and stays visible to the owner until a later copy of that kind succeeds. Responsibility: backup and restore.
 - INV-52: while PresuPro runs, a copy is due no later than one hour after the first change not contained in a successfully taken copy, and at every orderly shutdown. Responsibility: backup and restore.
-- INV-59: once the reconciliation after a restore is complete, every confirmed publication it found for a version in the store has one record and one offer there, and a publication found for a version not in the store is recorded for no other version. Responsibility: backup and restore.
+- INV-59: once the reconciliation after a restore is complete, every document it found for a version in the store with the same content has exactly one record there, with its link, amount and checksum, and every confirmed publication among them has one offer; a document found for a version not in the store is recorded for no other version. Responsibility: backup and restore.
+- INV-60: from a restore until its reconciliation with «Documents» is complete, no version is fixed, no new order to «Documents» of any kind is carried out or answered with an existing record, and no Holded document is marked withdrawn by a command, while estimates can be read, calculated and edited. Responsibility: backup and restore.
 
 ### Required tests
 
 - INV-31: a good copy restores estimates, versions, decisions and outside actions as of its date. A damaged copy, and a restore interrupted at each step, leave one whole store.
 - INV-32: a copy holds versions up to 3. Version 4 is then fixed and published, and the copy is restored. These cases are shown:
   - A delayed old edit is refused.
-  - A new version 4 with other content, fixed before the reconciliation finds the published one, is not handed over. An order for it before the reconciliation is complete is refused, and the refusal names the unfinished reconciliation. When the reconciliation is complete, nothing is sent by itself, and repeating that command returns the same refusal.
-  - After the reconciliation has found the published version 4, a new command to hand over the other content under number 4 is refused too and sends nothing, for a publication, a PDF and a Holded document. The next version fixed takes number 5, and a new command can hand it over.
+  - No version is fixed before the reconciliation is complete, so number 4 is given to no other content. The reconciliation finds the published version 4. The next version fixed takes number 5, and a new command can hand it over.
+  - The same is shown when the only document made from the lost version 4 was a client's PDF, and when it was a Holded document.
   - No hand-over of other content is issued under the number of a document made after the copy, neither before the reconciliation finds that document nor after it.
 
   For Holded documents, a copy is taken while the first document of an accepted version is confirmed, and two cases are shown:
-  - The document is then withdrawn and nothing replaces it. Before restoring, the owner is told that the mark will be lost. After the restore the document is confirmed, and an order returns it and sends nothing. Once the reconciliation has found this one document and the owner has marked it withdrawn again, one replacement can be ordered.
-  - The document is then withdrawn and its replacement confirmed. After the restore, an order for a replacement made before the reconciliation is complete is refused with the unfinished reconciliation named and sends nothing, also when the owner has marked the first document withdrawn again. The reconciliation finds both documents and records the replacement as confirmed. No further Holded document is sent for that version, and one can be made from a new accepted version.
+  - The document is then withdrawn and nothing replaces it. Before restoring, the owner is told that the mark will be lost. After the restore the document is confirmed. Once the reconciliation is complete and has found this one document, it is still confirmed, and an order returns it and sends nothing. After the owner has marked it withdrawn again, one replacement can be ordered.
+  - The document is then withdrawn and its replacement confirmed. After the restore the reconciliation finds both documents and, without any command of the owner, records the first as withdrawn and the replacement as confirmed. An order then returns the replacement and sends nothing. After the owner withdraws the replacement, a further order is refused with the exhausted replacement named and does not return the first document. No further Holded document is sent for that version, and one can be made from a new accepted version.
 - INV-39: with the second device absent, full, or returning a damaged copy, the owner sees the failure, also after a restart, until an hourly copy succeeds. A daily copy reported as failed, or not reported at all, is shown the same way, and a successful hourly copy does not hide it.
 - INV-52: with a controlled clock, a first change at 10:20 after a copy at 10:00 and a second change at 11:00 make a copy due at 11:20 that contains both. With no change since the last copy no hourly copy is due. A failed copy does not start a new hour. After a crash and a restart more than an hour after an uncovered change, a copy is due at once, and so it is when the clock is set back before that change. An orderly shutdown takes a copy; closing the window alone does not count as one.
-- INV-59: a copy holds version 1 with its waiting offer and the fixed, unpublished version 2 of the same estimate. Version 2 is then published and confirmed, and the copy is restored. After the reconciliation, the publication of version 2 and its offer are recorded once, the offer of version 1 is replaced, and a new order to publish version 2 returns the found record and sends nothing. The offer of version 2 waits when no decision on it is kept, and is accepted when the restored store holds an accepting mark on version 2. Its moment of publication is the one the test «Documents» reports, not the time of the reconciliation; when none is reported, the moment is absent and the waiting offer is shown without a duration. When the published version is not in the copy, no offer appears for it, and none appears for a new version fixed under its number.
+- INV-59: a copy holds version 1 with its waiting offer and the fixed, unpublished version 2 of the same estimate. Version 2 is then published and confirmed, two client's PDFs of it are issued, and the copy is restored. After the reconciliation:
+  - The publication of version 2 and its offer are recorded once, the offer of version 1 is replaced, and a new order to publish version 2 returns the found record and sends nothing.
+  - Each of the two PDFs has one record in the history of version 2, with the link, amount and checksum «Documents» holds.
+  - A document whose record was already in the copy still has that one record.
+  - The offer of version 2 waits when no decision on it is kept, and is accepted when the restored store holds an accepting mark on version 2.
+  - Its moment of publication is the one the test «Documents» reports, not the time of the reconciliation; when none is reported, the moment is absent and the waiting offer is shown without a duration.
+  - When the published version is not in the copy, no document record and no offer appears for it, and none of them appears for the next version fixed, which has a greater number.
+- INV-60: a copy is restored while the test «Documents» delays its answer. The copy holds an accepted version with a confirmed Holded document and a confirmed publication, an accepted version without documents, and a version not accepted.
+  - Reading, calculating and editing an estimate succeed.
+  - Fixing by the owner and by the agent, a publication, a PDF, a Holded document, its preview and the mark "withdrawn", each with no fault of its own, are refused with the unfinished reconciliation named. Nothing is sent, no version appears and no number is spent. The orders for the version with confirmed documents are refused the same way and return no record. All this holds also after a restart and while «Documents» is unavailable.
+  - An order for a Holded document of the version not accepted names the missing acceptance with its difference and ways out, an order for an archived version names the archive, and a fixing with a line without a price names the line.
+  - Repeating a command carried out before the copy was taken returns its first result.
+  - When the reconciliation is complete, nothing refused is carried out by itself, and repeating a refused command returns the same refusal. A new command of each kind is then answered by the ordinary rules.
 
 ### Consequence
 
-A restore is a deliberate return in time. It never quietly sends a client a second meaning of the same version, and it gives no version a third Holded document. What was published after the copy is seen again as published, and nothing ordered during the reconciliation leaves without a new command.
+A restore is a deliberate return in time. It never quietly sends a client a second meaning of the same version, and it gives no version a third Holded document. What was issued or published after the copy is seen again in the history of its version. Until the reconciliation is complete the owner can go on with the working estimates but fixes and orders nothing, and nothing ordered meanwhile leaves without a new command.
 
 ## Accepted decision A15 — The one-time move
 
