@@ -3,15 +3,13 @@
 
     python tools/design_notes_judge.py judge examples/<case> [--provider codex] [--jobs 4]
     python tools/design_notes_judge.py eval examples/<case> --expected triage.json
-    python tools/design_notes_judge.py confirm examples/<case> [--scope S] [--digest D]
 
 `judge` asks the model about every suspect of the case's notes that has no
 judgement of its note's current text and writes the answers to
 `<case>/notes_authoring/judgements.json` (commit it on the case branch with
 the notes). `eval` asks about the suspects a labelled triage names and
-compares, writing nothing. `confirm` is the owner's: without --digest it
-shows the not_data judgements awaiting confirmation and their digest; with
-it, it records them. A judgement of `not_data` clears nothing until then.
+compares, writing nothing. A judgement of `not_data` clears its suspicion, one of
+`data` blocks the note.
 """
 
 from __future__ import annotations
@@ -88,7 +86,7 @@ def judge_pending(project: Path, provider: Any, *, jobs: int = 4, limit: int = 0
         judge.write(project, judgements)  # each answer kept as it comes
     settled = judge.apply(lint_project(project, judged=False), judgements)["summary"]
     return {"judged": len(todo) - failed, "failed": failed, "blocks": settled["blocks"],
-            "suspects_unjudged": settled["suspects_unjudged"], "not_data_unconfirmed": settled["not_data_unconfirmed"]}
+            "suspects_unjudged": settled["suspects_unjudged"]}
 
 
 def cmd_judge(args: argparse.Namespace) -> int:
@@ -100,32 +98,6 @@ def cmd_judge(args: argparse.Namespace) -> int:
     result = judge_pending(project, _provider(args), jobs=args.jobs, limit=args.limit)
     print(json.dumps(result, indent=2))
     return 1 if result["failed"] else 0
-
-
-def cmd_confirm(args: argparse.Namespace) -> int:
-    project = Path(args.project)
-    judgements = judge.load(project)
-    batch = judge.unconfirmed(lint_project(project, judged=False), judgements)
-    if args.scope:
-        batch = [(key, judged) for key, judged in batch if judged.get("scope") in set(args.scope)]
-    if not batch:
-        print("nothing awaits confirmation", file=sys.stderr)
-        return 0
-    digest = judge.batch_digest(batch)
-    if not args.digest:
-        texts = _notes(project)
-        for key, judged in batch:
-            text = texts.get(key.split(":", 1)[0], "")
-            print(f"- {judged.get('scope')} {judged.get('rule')} {judged.get('signal')} {judged.get('value')!r}\n"
-                  f"    judge: {judged.get('reason')}\n    note: {text[:300]}")
-        print(f"\n{len(batch)} not_data judgements; to confirm them all:\n"
-              f"python tools/design_notes_judge.py confirm {args.project}"
-              + "".join(f" --scope {s}" for s in args.scope or []) + f" --digest {digest}")
-        return 0
-    count = judge.confirm(judgements, batch, args.digest)
-    judge.write(project, judgements)
-    print(f"{count} not_data judgements confirmed", file=sys.stderr)
-    return 0
 
 
 def _label(entry: dict[str, Any]) -> str:
@@ -176,10 +148,6 @@ def cmd_eval(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    confirm = sub.add_parser("confirm")
-    confirm.add_argument("project")
-    confirm.add_argument("--scope", action="append", help="only the judgements of this note scope")
-    confirm.add_argument("--digest", help="the digest the preview printed")
     for name in ("judge", "eval"):
         p = sub.add_parser(name)
         p.add_argument("project")
@@ -193,8 +161,6 @@ def main(argv: list[str] | None = None) -> int:
         else:
             p.add_argument("--expected", required=True, help="labelled triage: scope, rule, signal, value, verdict")
     args = parser.parse_args(argv)
-    if args.command == "confirm":
-        return cmd_confirm(args)
     return cmd_judge(args) if args.command == "judge" else cmd_eval(args)
 
 

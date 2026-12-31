@@ -65,14 +65,14 @@ def test_nothing_is_written_when_the_kernel_answers_otherwise(done, tmp_path, mo
     assert not done
 
 
-def test_without_a_kernel_the_direct_rule_decides_and_the_report_says_so(done, tmp_path, monkeypatch):
+def test_without_a_kernel_nothing_is_done_unless_the_author_lets_the_direct_rule_decide(done, tmp_path, monkeypatch):
     def absent(case, **kwargs):
         raise KernelWorkbenchError("No Execution Kernel checkout")
     monkeypatch.setattr(service, "shadow", absent)
-    report = authoring_advance.advance(tmp_path, following=_named("notes.propagate", None))
+    report = authoring_advance.advance(tmp_path, engine="auto", following=_named("notes.propagate", None))
     assert report["performed"][0]["engine"] == "direct" and "No Execution" in report["performed"][0]["why"]
     with pytest.raises(authoring_advance.AdvanceError, match="did not answer"):
-        authoring_advance.advance(tmp_path, engine="kernel", following=_named("notes.propagate"))
+        authoring_advance.advance(tmp_path, following=_named("notes.propagate"))
 
 
 def _direct(monkeypatch, **changes: dict[str, object]) -> None:
@@ -168,7 +168,7 @@ def test_a_round_is_asked_once_for_a_state_and_then_left_open(asked, tmp_path):
     assert [item["provider"] for item in report["performed"]] == ["fake", "fake"]
 
 
-@pytest.mark.parametrize("operation", ["notes.confirm", None])
+@pytest.mark.parametrize("operation", ["topics.dispose", None])
 def test_the_owner_and_the_author_are_never_answered_for(asked, done, tmp_path, operation):
     report = authoring_advance.advance(tmp_path, following=lambda: _step(operation), provider=Model())
     assert not asked and not done and report["stopped"] == "a person decides this step"
@@ -183,15 +183,10 @@ def test_a_model_that_fails_stops_the_run_and_names_what_was_done(done, tmp_path
         authoring_advance.advance(tmp_path, engine="direct", following=lambda: answers.pop(0), provider=Model())
 
 
-NOT_DATA = {"verdict": "not_data", "confirmed_at": None}
-
-
 @pytest.mark.parametrize(("judgements", "operation"), [
     (["missing", "missing"], "notes.judge"),
-    (["missing", NOT_DATA], "notes.judge"),
-    ([NOT_DATA], "notes.confirm"),
     (["missing", None], None),  # a certain finding: the author changes the text first
-    (["missing", {"verdict": "data", "confirmed_at": None}], None),
+    (["missing", {"verdict": "data"}], None),
     ([], None),
 ])
 def test_whose_step_a_blocked_notes_gate_is(judgements, operation, tmp_path):
