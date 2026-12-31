@@ -205,3 +205,36 @@ def test_a_round_with_fewer_than_two_answering_reviews_is_refused():
     with pytest.raises(service.QuestionRoundError, match="only 1 of 3 reviews answered"):
         service._valid_reviews([failed, dict(failed), {"open_points": []}], "State 2")
     service._valid_reviews([failed, {"open_points": []}, {"open_points": []}], "State 2")
+
+
+class Unreadable(Malformed):
+    """Breaks the first `bad` answers of the call whose instruction opens with `opening`."""
+
+    def __init__(self, reviews, opening: str, bad: int):
+        super().__init__(reviews, bad=0)
+        self.opening, self.broken, self.asked = opening, bad, []
+
+    def complete(self, instruction: str, text: str):
+        answer, usage = super().complete(instruction, text)
+        if instruction.startswith(self.opening):
+            self.asked.append(instruction)
+        if instruction.startswith(self.opening) and self.broken:
+            self.broken -= 1
+            return answer[:-2], usage  # cut before its closing brackets
+        return answer, usage
+
+
+@pytest.mark.parametrize("opening", ["You judge the topics", "You receive the open points"])
+def test_an_unreadable_grouping_or_judgement_is_asked_again_once(tmp_path, opening):
+    provider = Unreadable(ANSWERED, opening, bad=1)
+    summary = service.ask_round(_case(tmp_path), 2, provider)
+    first, second = provider.asked
+    assert second.startswith(first) and "could not be read" not in first
+    assert "could not be read: the model did not answer with a JSON object" in second and r'as \"' in second
+    assert summary["repeated_topics"] == 1 and summary["topics"][0]["judgement"]["kind"]
+
+
+@pytest.mark.parametrize("opening", ["You judge the topics", "You receive the open points"])
+def test_a_second_unreadable_grouping_or_judgement_stops_the_round(tmp_path, opening):
+    with pytest.raises(service.QuestionRoundError, match=r"JSON object.*2 attempts"):
+        service.ask_round(_case(tmp_path), 2, Unreadable(ANSWERED, opening, bad=2))

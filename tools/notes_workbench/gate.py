@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from interface_workbench import construction_boundary_findings
-from notes_workbench import factory_addresses, language, port_closure
+from notes_workbench import factory_addresses, language, port_closure, scenarios
 from notes_workbench.note_standard import (
     NOTE_CLASSES,
     REFERENCE_CLASS_PREFIX,
@@ -327,6 +327,11 @@ def _data_lint(project: Path) -> list[dict[str, Any]]:
         finding = _finding("block", f"data_lint_{item['rule']}_{item['code']}", item["message"],
                            line=item.get("line"), scope=item.get("scope"))
         finding["path"] = item.get("path")
+        if "judgement" in item:  # a suspicion of the lint: "missing", or what its judge answered
+            finding["judgement"] = item["judgement"]
+        for key in ("home_kind", "enum", "ports"):  # what notes_workbench.scenarios reads
+            if item.get(key):
+                finding[key] = item[key]
         if item.get("edit"):
             finding["hint"] = item["edit"]
         out.append(finding)
@@ -562,6 +567,7 @@ def coverage(project: Path) -> dict[str, Any]:
             "reviews": reviews,
             "handoff_ready": blocks == 0 and reviews == 0,
         },
+        "scenario": scenarios.choose(findings, project),
         "notes": notes,
         "deterministic_callables": sorted(deterministic_scopes & contract_scopes),
         "noted_deterministic_callables": noted_deterministic,

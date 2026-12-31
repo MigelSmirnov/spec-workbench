@@ -4,7 +4,8 @@ The task is navigation, not content. It names the module, where the rules
 are and which tool answers which question, and the form of the answer. The
 rules of writing are SPEC_STANDARD's own text, read with `spec_standard`; the
 module, its notes, its design and its data come from the other tools while
-the agent writes (decision Q4). Nothing here restates a rule, so nothing here
+the agent writes (decision Q4). What the gate holds against the module now is
+named at the end: without it the agent does not know why it was called. Nothing here restates a rule, so nothing here
 can drift from the standard.
 """
 
@@ -18,8 +19,37 @@ from notes_authoring import request
 RESULT_SCHEMA = "spec_workbench_notes_author_result.v1"
 
 
-def build(project: Path, module: str, spec: dict[str, Any]) -> str:
-    """The task text for ``module``; ``spec`` is the in-memory projection."""
+def held_against(findings: list[dict[str, Any]], module: str, owners: dict[str, str]) -> list[dict[str, Any]]:
+    """The gate's findings the author of ``module`` answers: certain ones and those judged to be data.
+
+    What is not judged yet is the judge's, and what was judged to be no data is the owner's."""
+    def judged_away(item: dict[str, Any]) -> bool:
+        judged = item.get("judgement")
+        return judged is not None and not (isinstance(judged, dict) and judged.get("verdict") == "data")
+
+    def owner(scope: str) -> str | None:
+        return owners.get(scope) or owners.get(scope.split(".", 1)[0])
+
+    return [item for item in findings if item["severity"] == "block" and not judged_away(item)
+            and owner(str(item.get("scope"))) == module]
+
+
+def _held(findings: list[dict[str, Any]]) -> str:
+    if not findings:
+        return ""
+    lines = ["\n# What the gate holds against this module now\n",
+             "Your answer settles each of these: by the note, or by a structure request when the thing it needs has no home.\n"]
+    for item in findings:
+        lines.append(f"- `{item['scope']}` ({item['code']}): {item['message']}")
+        if item.get("ports"):
+            lines.append(f"  {', '.join(item['ports'])}: a port, which no form can hold; ask to split the callable.")
+        if isinstance(item.get("judgement"), dict):
+            lines.append(f"  The judge: {item['judgement'].get('reason')}")
+    return "\n".join(lines) + "\n"
+
+
+def build(project: Path, module: str, spec: dict[str, Any], findings: list[dict[str, Any]] | None = None) -> str:
+    """The task text for ``module``; ``spec`` is the in-memory projection, ``findings`` what ``held_against`` gave."""
     case = project.name
     version = spec.get("standard_version")
     return f"""You write the State 7 notes of module `{module}` of the Spec Workbench case `{case}`
@@ -68,9 +98,18 @@ search for the missing typed home with find_absence. In the case checkout the
 author can run design_enum_map.py template, preview and apply (see --help).
 Keep the blocked note until the source change can be projected.
 
+The same holds for the form of an input (§15.2, check 0). When a note would have to say
+which member of an enumeration parameter needs which optional input, the signature lacks
+a form: request it with value_kind "input_form" and route "state6", and give as
+candidate_values each kind of input with the fields it needs. An input that is a port
+(a model of kind interface) cannot be a field of a model, so no form can hold it: then
+ask, with the same value_kind, to split the callable into one operation for each kind
+of input, and give the inputs of each.
+
 If a requirement of this module needs a value the specification does not hold, you
 write no notes for the module. You answer with structure requests instead (form
-below), with the `absence` that `find_absence` gave you.
+below), with the `absence` that `find_absence` gave you: one for each thing the module
+lacks, all in one answer, since the answer replaces the module's earlier requests.
 
 # Answer
 
@@ -92,4 +131,4 @@ or, if a value has no home, the structure requests and no notes:
   "route": "state6 (the home is clear, make it in State 6) | author (the value is not in the design texts) | owner (the home is ambiguous or a product decision)",
   "blocked_notes": ["<scope>: <class>"]
 }}]}}
-"""
+{_held(findings or [])}"""

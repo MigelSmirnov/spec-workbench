@@ -37,7 +37,7 @@ import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from . import documents, judge, judge_context, layer_prompt, prompts, units
 from .provenance import QuoteProvenance
@@ -149,6 +149,22 @@ def _review(provider: Provider, instruction: str, text: str, files: dict[str, st
     raise ReviewFailed(f"{reason} ({len(answers)} attempts)", answers)
 
 
+def _asked_object(ask: Callable[[str], tuple[str, Any]], instruction: str) -> tuple[str, dict[str, Any]]:
+    """The answer of the grouping or of the judge, and the JSON object in it. An unreadable answer is asked
+    again once, as a review is: it comes after every review answered, so it must not lose them. The second
+    request names the fault, because the same quotation breaks the JSON again. A second unreadable answer
+    stops the round; a provider error is not retried."""
+    for attempt in range(1, REVIEW_ATTEMPTS + 1):
+        answer = ask(instruction)[0]
+        try:
+            return answer, _json_object(answer)
+        except QuestionRoundError as exc:
+            if attempt == REVIEW_ATTEMPTS:
+                raise QuestionRoundError(f"{exc} ({attempt} attempts)") from exc
+            instruction += prompts.unreadable(str(exc))
+    raise AssertionError("unreachable")
+
+
 def _failed_review(exc: ReviewFailed) -> dict[str, Any]:
     """A review recorded as failed: its answers kept, no point taken from it."""
     return {"failed": str(exc), "answers": exc.answers, "open_points": []}
@@ -177,6 +193,14 @@ def _choice_note(point: dict[str, Any]) -> str:
     return " | layer choice: " + json.dumps(details, ensure_ascii=False) if details else ""
 
 
+def point_text(point: dict[str, Any], choices: bool = True) -> str:
+    """A reviewer's point as the judge reads it; `choices`, with the options the reviewer saw."""
+    return (f"{point.get('text', '')} -> {point.get('question', '')}" + (_choice_note(point) if choices else "")
+            + (f" | breaks SPEC_STANDARD §{point.get('section', '')}: {point['rule']}" if point.get("rule") else "")
+            + (f" | reviewer's witness: {json.dumps(point['witness'], ensure_ascii=False)}"
+               if _has_witness(point) else ""))
+
+
 def _group(provider: Provider, reviews: list[dict[str, Any]], keep_points: bool = False) -> list[dict[str, Any]]:
     points = {
         f"r{run}.{index:02d}": point
@@ -188,7 +212,7 @@ def _group(provider: Provider, reviews: list[dict[str, Any]], keep_points: bool 
     listing = "\n".join(
         f"{key}: [{point.get('subject', '')}] {point.get('question', '')}" for key, point in points.items()
     )
-    groups = _json_object(provider.complete(prompts.GROUP, listing)[0]).get("groups") or []
+    groups = _asked_object(lambda i: provider.complete(i, listing), prompts.GROUP)[1].get("groups") or []
     seen: set[str] = set()
     topics = []
     for group in groups:
@@ -209,13 +233,7 @@ def _group(provider: Provider, reviews: list[dict[str, Any]], keep_points: bool 
         if witnessed:
             topic["witnessed_by"] = witnessed
         if keep_points:
-            topic["points"] = [f"{points[m].get('text', '')} -> {points[m].get('question', '')}"
-                               + _choice_note(points[m])
-                               + (f" | breaks SPEC_STANDARD §{points[m].get('section', '')}: {points[m]['rule']}"
-                                  if points[m].get("rule") else "")
-                               + (f" | reviewer's witness: {json.dumps(points[m]['witness'], ensure_ascii=False)}"
-                                  if _has_witness(points[m]) else "")
-                               for m in topic["members"]]
+            topic["points"] = [point_text(points[m]) for m in topic["members"]]
             # the passages the points quote, which the judge is given inline (judge_context.py)
             topic["quoted"] = [q for m in topic["members"] for q in judge_context.topic_quotes(points[m])]
     return sorted(topics, key=lambda t: (-len(t["runs"]), t["topic"]))
@@ -371,11 +389,9 @@ def _judge(provider: Provider, state: int, text: str, texts: list[tuple[int, str
                                                 question_scope, witness, standard=standard is not None, requirement=requirement)
         judge_text = prompts.judge_input(text, items, change, precedents, layer, standard)
         files = {f"{LATER_DIR}/{name}": body for name, body in later.items()} if later else {}
-    if files:
-        answer = provider.complete_with_files(instruction, judge_text, files)[0]
-    else:
-        answer = provider.complete(instruction, judge_text)[0]
-    judgements = {j.get("id"): j for j in _json_object(answer).get("judgements") or [] if isinstance(j, dict)}
+    answer, judged = _asked_object(lambda i: provider.complete_with_files(i, judge_text, files) if files
+                                   else provider.complete(i, judge_text), instruction)
+    judgements = {j.get("id"): j for j in judged.get("judgements") or [] if isinstance(j, dict)}
     body = "\n\n".join(b for _, _, b in texts)
     old_body = None if old is None else "\n\n".join(old.values())
     earlier = "\n\n".join(b for s, _, b in texts if s < state) if state > 0 else None
@@ -628,6 +644,12 @@ def _spec_out_of_sync(case: Path) -> str | None:
                    if n not in spec_notes]
         if missing:
             return f"{len(missing)} note(s) of {propagation.DEFAULT_SOURCE} are not in {documents.SPEC_FILE}"
+        try:
+            removed = propagation.removed_but_assembled(case)
+        except propagation.NotesPropagationError as exc:
+            return f"the notes cannot be compared with their last sync: {exc}"
+        if removed:
+            return f"{len(removed)} note(s) removed from {propagation.DEFAULT_SOURCE} are still in {documents.SPEC_FILE}"
     return None
 
 
@@ -660,7 +682,8 @@ def state_texts(case: Path, state: int, factory_root: Path | None = None) -> Sta
     if reason is not None:
         raise QuestionRoundError(
             f"State 7 is asked on the Factory's prompts, built from {documents.SPEC_FILE}, and {reason}: "
-            f"run `python tools/design_spec_projection.py {case} --apply` (and propagate the notes) first")
+            f"run `python tools/design_spec_projection.py {case} --apply` and "
+            f"`python tools/design_notes.py {case} --propagate --base-ref last-sync` first")
     root = factory_root or documents.factory_root()
     found = _prompts_of(case / documents.SPEC_FILE, root)
     if not found:
@@ -1579,11 +1602,16 @@ def carried_items(case: Path, to: int | str | None = None) -> list[dict[str, Any
     """Every topic the author carried to a later layer, across the states'
     rounds: {state, round, topic, topic_text, unit, to, what}. With `to`, only
     those carried to that layer (a state number, or generation, factory_checks,
-    deploy)."""
+    deploy). What a decision taken under delegation leaves to a later state
+    (source_ledger.py place) is carried there too."""
+    import decision_place
+    import source_ledger
+
+    placed = decision_place.load(case)
+    found = decision_place.handed(source_ledger.delegated(case), placed, to) if placed else []
     base = case / "questions"
     if not base.is_dir():
-        return []
-    found = []
+        return found
     for directory in sorted(base.glob("state*/round-*"), key=lambda p: (p.parent.name, _round_number(p / "x"))):
         state_name = directory.parent.name.removeprefix("state")
         if not state_name.isdigit():

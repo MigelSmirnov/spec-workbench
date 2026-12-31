@@ -121,3 +121,33 @@ issued
 identified thing while the external system remains authoritative. `issued`
 means a fact was emitted for a particular observation or version; later source
 changes produce another snapshot rather than mutating the issued fact.
+
+## State 1 card authoring
+
+When the project's PROJECT_INDEX entry declares `state1_format: cards`,
+the authoring response carries `model_cards`. Work in the editable checkout.
+For a new model use `python tools/design_model_cards.py create CASE M01 > draft.json`.
+For edits use `revise CASE M01` instead. Use a fresh draft path outside CASE.
+Keep its base, question list and operation intact. Fill the model name and
+all 18 answers. S1-03 maps F01, F02, ... to individual facts. S1-04 uses the
+same keys. Each basis is {"decision":"R0-01"} or {"inference":"reason from requirements"}.
+Check that a decision still applies. Never turn observations, superseded decisions
+or future policy into requirements. Leave calculation and refusal rules to State 2.
+S1-09 takes value, entity or UNRESOLVED. S1-18 accepts {"status":"resolved"}
+or {"status":"blocked","impact":"source","question":"Who assigns identity?"}.
+Impact is classification, source or continuity. UNRESOLVED requires blocked.
+Other topics do not belong here. The renderer includes the design checks
+S1-05, S1-06 and S1-11 in identity evidence for the round to read.
+Version 1 cards need manual re-authoring in a separate copy. Preserve the originals.
+
+For existing 01_models.md, `migrate CASE` opens a blank batch for all current
+IDs. Review the old text including its preamble, preserve the original in Git,
+and transfer supported facts into answers before submission. No automatic
+approval of legacy prose. Preview a migration in a disposable copy first.
+
+Run `python tools/design_model_cards.py submit CASE draft.json`. Review the diff
+and commit 01_model_cards.json with generated 01_models.md. Use `verify CASE`
+to compare them. After reviewing any manual drift, `render CASE` replaces
+the Markdown from cards. Run State 1 lint on the result. Unresolved identity
+still blocks progression. Verification checks completeness and exact rendering,
+not whether a claim follows from a requirement.

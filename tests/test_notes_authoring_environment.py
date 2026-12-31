@@ -166,6 +166,13 @@ def test_an_invalid_request_is_refused(case, factory, overrides, error):
     assert report["status"] == "refused" and any(error in e for e in report["errors"])
 
 
+def test_the_form_of_an_input_can_be_requested(case):
+    asked = a_request(value_kind="input_form", route="state6",
+                      candidate_values=["upload: body, declared_length", "mapping: choices, kept_content"])
+    assert request.validate(asked, "store") == []
+    assert "input_form" in prompt.build(case, "store", SPEC)
+
+
 def test_a_request_proven_over_other_namespaces_is_refused(case, factory):
     stale = a_request(absence={"terms": ["page"], "namespaces": {"models": "0" * 64, "rules": "0" * 64, "config": "0" * 64}})
     assert "digests" in run(case, factory, result(requests=[stale]))["reason"]
@@ -182,6 +189,32 @@ def test_an_open_request_holds_the_notes_back_until_its_source_changes(case, fac
     assert (status["open"], status["stale"]) == (0, 1)
     written = accept.accept(case, "store", result(notes), spec=spec, factory_root=factory)
     assert written["status"] == "written" and request.load(case, "store") == []
+
+
+def _changed(**parts) -> SpecIndex:
+    return SpecIndex.build({**SPEC, **parts})
+
+
+@pytest.mark.parametrize("kind, answered_by, not_by", [
+    ("input_form", {"contracts": {**SPEC["contracts"], "load_rows": "(page: Page) -> list[Row]"}},
+     {"config": {"x": 1}, "models": {}, "contracts": {**SPEC["contracts"], "parse": "() -> str"}}),
+    ("threshold", {"config": {"page": 25}},
+     {"models": {**SPEC["models"], "Page": {"fields": {"n": "int"}}, "Port": {"kind": "interface"}}, "contracts": {}}),
+    ("enumeration", {"models": {**SPEC["models"], "Kind": {"kind": "enum", "values": ["a"]}}}, {"contracts": {}}),
+    ("other", {"models": {**SPEC["models"], "Page": {"fields": {"n": "int"}}}}, {}),  # any namespace may answer it
+])
+def test_a_request_is_stale_once_what_it_is_about_has_changed(case, factory, kind, answered_by, not_by):
+    asked = a_request(value_kind=kind, blocked_notes=["load_rows: BEHAVIOR"], basis={"sha256": "the writer's"})
+    assert run(case, factory, result(requests=[asked]))["status"] == "requested"
+    [kept] = request.load(case, "store")
+    assert not request.stale(kept, SpecIndex.build(SPEC))
+    assert request.stale(kept, _changed(**answered_by))
+    assert not request.stale(kept, _changed(**not_by))
+
+
+def test_a_request_kept_without_a_basis_goes_stale_as_before():
+    kept = a_request(value_kind="input_form", blocked_notes=["load_rows: BEHAVIOR"])
+    assert not request.stale(kept, SpecIndex.build(SPEC)) and request.stale(kept, _changed(config={"x": 1}))
 
 
 def test_notes_and_requests_together_are_refused(case, factory):
@@ -203,6 +236,27 @@ def test_the_task_is_navigation_and_restates_no_rule(case):
     assert "load_rows" not in text and "list[Row]" not in text
     assert "200" not in text
     assert prompt.RESULT_SCHEMA in text and request.SCHEMA in text
+
+
+def test_the_task_names_what_the_gate_holds_against_the_module(case):
+    def finding(scope: str, message: str, judgement: object = None) -> dict:
+        item = {"severity": "block", "code": "data_lint_L8_x", "scope": scope, "message": message}
+        return item if judgement is None else {**item, "judgement": judgement}
+
+    findings = [
+        finding("load_rows", "certain"),
+        finding("save_row", "judged data", {"verdict": "data", "reason": "a form of its input"}),
+        finding("save_row", "not judged", "missing"),
+        finding("save_row", "waits for the owner", {"verdict": "not_data", "reason": "prose"}),
+        finding("Port.run", "of a method", {"verdict": "data", "reason": "r"}),
+        finding("parse", "of another module"),
+    ]
+    owners = {"load_rows": "store", "save_row": "store", "Port": "store", "parse": "parser"}
+    held = prompt.held_against(findings, "store", owners)
+    assert [item["message"] for item in held] == ["certain", "judged data", "of a method"]
+    text = prompt.build(case, "store", SPEC, held)
+    assert "`save_row` (data_lint_L8_x): judged data" in text and "The judge: a form of its input" in text
+    assert "What the gate holds" not in prompt.build(case, "store", SPEC)
 
 
 def test_the_module_slice_carries_the_module_not_the_values(case):
