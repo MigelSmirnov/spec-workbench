@@ -3571,6 +3571,13 @@ as code.
     - *Not changed.* A24 rules 1 to 8, the tables and the stored records: the
       new operations are reads over rows the store already holds, so nothing is
       migrated. Which runs count for a step is A24 rule 5's and untouched.
+    - *The store reads State 5 left out (round 233, T1).* K-18 and K-19 gave
+      `processes` and `catalogue` reads and changes through `store` and
+      `RecordQuery` five relations, and State 5 kept its lists of 2026-10-03.
+      It now names both modules as callers of `store.read_records` and
+      `store.record_change`, and the four relations something asks. The fifth,
+      `VersionsOfProcess`, is asked by nothing; it stays in the contracts,
+      unused, and State 5 grants it to nobody. No contract changes.
     - *Imports of `canonical_values`.* The build of 2026-12-18 tells four
       variants of `IdentitySubject` apart by `isinstance`
       (`ContractVersionContent`, `CorpusContent`, `ImplementationContent`,

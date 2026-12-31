@@ -260,8 +260,9 @@ means, and the store alone decides it (decision 30): omitted from the answer,
 hold); a caller never checks the answer for absence itself. A call names the
 relation and passes the records its name mentions — a slot, a contract
 version, an implementation and a corpus digest, a flow, a flow version and a
-run, a run, an element, a flow version's node — or, for "by status", the
-status. An element is passed as (`run_id`, `node_id`, `map_index`). A call
+run, a run, an element, a flow version's node, a process, flow versions — or,
+for "by status", the status, for label sets the kind of target, and for stored
+values a digest. An element is passed as (`run_id`, `node_id`, `map_index`). A call
 that passes other arguments is a defect of its caller and
 answers `internal_error` — so does one that omits an argument its relation
 names or passes one of another kind; that defect is decided before any record
@@ -271,7 +272,8 @@ names — every one of them — must exist, or the call is
 relation's name mentions them (A16 rule 1: checks in the order listed); from an existing
 record, an empty answer is a result, not a refusal. A corpus digest is a value,
 not a record: a digest no verdict covers answers none. "Runs by status" and
-"attempts by status" start from no record and are never `unknown_reference`. Only the modules named ask.
+"attempts by status", label sets of a kind and stored values of a digest start
+from no record and are never `unknown_reference`. Only the modules named ask.
 
 | relation | asked by | answers |
 |---|---|---|
@@ -292,6 +294,10 @@ not a record: a digest no verdict covers answers none. "Runs by status" and
 | attempts of an element | `effects` | EffectAttempts M26 |
 | attempts by status | `effects` | EffectAttempts with that status (A11 rule 4) |
 | active grant of a flow version's node | `effects` | the StandingGrant M25, or none |
+| latest activation of a process | `processes` | the ProcessActivation M32, or none when no version of it was ever activated (A24 rule 9) |
+| runs of flow versions | `runs` | Runs M19 of any of the given flow versions, each once |
+| label sets of a kind of target | `catalogue` | LabelSets M34 of that kind |
+| stored values of a digest | `store` itself, for `store.classes_of_digest` | StoredValues M21 of that digest |
 
 ## How answers carry values
 
@@ -1511,7 +1517,7 @@ reuse them, and the next start removes them (A15 rule 3, A18 rule 4).
 
 ### Callers
 
-`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:surface`.
+`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:surface`, `module:processes`, `module:catalogue`.
 
 ### Inputs
 
@@ -1598,7 +1604,7 @@ all.
 
 ### Callers
 
-`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`.
+`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:processes`, `module:catalogue`.
 
 ### Inputs
 
