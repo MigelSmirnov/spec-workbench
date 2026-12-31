@@ -5,6 +5,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
@@ -141,3 +143,51 @@ def test_an_unverified_answer_is_asked_again_and_verified_items_are_reused(tmp_p
     third = Provider(asserts())
     wj.judge(tmp_path, third, materials)
     assert third.calls == []                                                 # all verified: reused
+
+
+def _checks(count):
+    return [{**material(), "witness": f"verification:check_{n}"} for n in range(count)]
+
+
+def test_checks_are_judged_at_once_and_returned_in_order(tmp_path):
+    import threading
+
+    together = threading.Barrier(wj.WORKERS, timeout=10)  # breaks unless WORKERS requests are open at once
+
+    class Waiting(Provider):
+        def complete(self, instruction, text):
+            together.wait()
+            return super().complete(instruction, text)
+
+    materials = _checks(wj.WORKERS)
+    done = wj.judge(tmp_path, Waiting(asserts()), materials)
+    assert [r["witness"] for r in done] == [m["witness"] for m in materials]
+    assert {r["outcome"] for r in wj.verdicts(tmp_path, materials)} == {"asserts"}
+
+
+def test_a_failed_request_keeps_the_other_judgements_and_is_named(tmp_path):
+    class Failing(Provider):
+        def complete(self, instruction, text):
+            if "BOUND TO verification:check_1 " in text:
+                raise RuntimeError("no answer")
+            return super().complete(instruction, text)
+
+    materials = _checks(4)
+    with pytest.raises(RuntimeError, match="1 of 4 checks were not judged.*check_1: no answer"):
+        wj.judge(tmp_path, Failing(asserts()), materials)
+    assert [r["outcome"] for r in wj.verdicts(tmp_path, materials)] == ["asserts", "not_checked", "asserts", "asserts"]
+    again = Provider(asserts())
+    wj.judge(tmp_path, again, materials)
+    assert len(again.calls) == 1                                                # only the one left
+
+
+def test_the_judge_is_told_whether_the_selected_test_is_defined(tmp_path):
+    text = "import x\n\n\nclass TestLedger:\n    def test_in(self):\n        assert 1\n\n\n" + CHECK
+    def told(selector):
+        run = {**RUN, "command": ["pytest", f"verification/once.py::{selector}"]}
+        return wj.judge_input(wj.group([material(text=text, declaration=run)])["verification:once"])
+    assert "- test_once is defined in verification/once.py at line 9" in told("test_once[a::b]")
+    assert "- TestLedger::test_in is defined in verification/once.py at line 5" in told("TestLedger::test_in")
+    assert "- test_gone is not defined at that place in verification/once.py" in told("test_gone")
+    assert "Read from the code" not in wj.judge_input(wj.group([material()])["verification:once"])
+    assert "says is not defined: it asserts nothing" in " ".join(wj.INSTRUCTION.split())
