@@ -1,0 +1,116 @@
+{
+ "schema_version": "spec_workbench_check_judgement.v1",
+ "witness": "verification:kernel_a26_node_path_order",
+ "digest": "fc0c8488363452395da3f54fe184d92e56712f1abcc74f1f64e3a9869c34d9ef",
+ "declaration": {
+  "cwd": "../..",
+  "command": [
+   "python",
+   "-m",
+   "pytest",
+   "-q",
+   "-p",
+   "no:cacheprovider",
+   "projects/cabinet_kernel/tests/semantic/test_a26_flow_node.py::test_node_path_order_and_mapped_elements"
+  ],
+  "env": {
+   "PYTHONPATH": "projects/cabinet_kernel"
+  },
+  "timeout_s": 120,
+  "report_json": "artifacts/witness_checks/kernel_a26_node_path_order.json",
+  "effective_cwd": "."
+ },
+ "files": [
+  {
+   "path": "projects/cabinet_kernel/tests/semantic/test_a26_flow_node.py",
+   "sha256": "600f352cb97b4cb8232cc9c4c9e7682adce98c15982833316e0eaa667d8fb98b"
+  }
+ ],
+ "items": [
+  {
+   "decision": "A14",
+   "item": "13. Under two nested mapped flow nodes, each with two positions, sibling\n    mapped operations `b` and `a` each wait on two unreachable reads.\n    Resume sends all sixteen requests in outer position, inner position,\n    sibling (`a`, then `b`), then operation element order (A26 test 6).\n    [witness: verification:kernel_a26_node_path_order]",
+   "invariants": [],
+   "statements": [
+    "wait_elapsed -/> state_change\nresume -> resend(service_unreachable elements) ONLY\nresend_key(e) = [(node_id by code point, index if mapped) at each level from root through e]\nresume -> resend in increasing lexicographic resend_key order\nresume AND none_waiting_unreachable -> refused\ncancel -> actor = owner AND run_not_ended\nspool_emptied <- ended(succeeded | refused | cancelled) OR released(failed)\nstartup: in_flight -> unknown; running runs advanced by kernel before surface opens"
+   ]
+  },
+  {
+   "decision": "A26",
+   "item": "6. A26-6: Two ready nodes inside a flow node `f` and a ready node `g` run as\n   `f/a`, `f/b`, then `g`; a ready node `e` runs before `f/a`, and a ready\n   node `fa` after `f/b`, a path running before a longer one it begins. The trace names the inner ones by their paths and pins\n   their implementations by path. A flow node `m` mapped over `[x,y]` with\n   inner nodes `a` and `b` runs `m/a` and `m/b` of element 0 before those of\n   element 1, and two of its elements waiting on `service_unreachable` are\n   sent again by a resume in element order (A14 rule 2).\n   [witness: verification:kernel_a26_node_path_order]",
+   "invariants": [
+    "A26-6"
+   ],
+   "statements": [
+    "A26-6: next_node = min(node_path, ready_nodes)   (code point per node id, prefix first)"
+   ]
+  }
+ ],
+ "status": "judged",
+ "provider": "codex-cli:gpt-6.2-sol:medium",
+ "verdicts": [
+  {
+   "decision": "A14",
+   "item": "13. Under two nested mapped flow nodes, each with two positions, sibling\n    mapped operations `b` and `a` each wait on two unreachable reads.\n    Resume sends all sixteen requests in outer position, inner position,\n    sibling (`a`, then `b`), then operation element order (A26 test 6).\n    [witness: verification:kernel_a26_node_path_order]",
+   "invariants": [],
+   "statements": [
+    "wait_elapsed -/> state_change\nresume -> resend(service_unreachable elements) ONLY\nresend_key(e) = [(node_id by code point, index if mapped) at each level from root through e]\nresume -> resend in increasing lexicographic resend_key order\nresume AND none_waiting_unreachable -> refused\ncancel -> actor = owner AND run_not_ended\nspool_emptied <- ended(succeeded | refused | cancelled) OR released(failed)\nstartup: in_flight -> unknown; running runs advanced by kernel before surface opens"
+   ],
+   "outcome": "partial",
+   "quotes": [
+    "    assert len(pending.waiting) == 16",
+    "    assert [r.target for r in stub.requests[seen:]] == [",
+    "        f\"/{op}?x={base + offset}\"",
+    "        for base in (200, 210, 100, 110) for op in (\"a\", \"b\") for offset in (0, 1)",
+    "    assert _enum(done.status) == \"succeeded\", done"
+   ],
+   "why": "The check detects missing, extra, or misordered resends across all sixteen requests, but the nested case checks only the wait count and the simpler case has exclusively unreachable waits. It does not test selective resend with mixed waits, refusal with no unreachable waits, elapsed time, cancellation, spool cleanup, or startup recovery."
+  },
+  {
+   "decision": "A26",
+   "item": "6. A26-6: Two ready nodes inside a flow node `f` and a ready node `g` run as\n   `f/a`, `f/b`, then `g`; a ready node `e` runs before `f/a`, and a ready\n   node `fa` after `f/b`, a path running before a longer one it begins. The trace names the inner ones by their paths and pins\n   their implementations by path. A flow node `m` mapped over `[x,y]` with\n   inner nodes `a` and `b` runs `m/a` and `m/b` of element 0 before those of\n   element 1, and two of its elements waiting on `service_unreachable` are\n   sent again by a resume in element order (A14 rule 2).\n   [witness: verification:kernel_a26_node_path_order]",
+   "invariants": [
+    "A26-6"
+   ],
+   "statements": [
+    "A26-6: next_node = min(node_path, ready_nodes)   (code point per node id, prefix first)"
+   ],
+   "outcome": "asserts",
+   "quotes": [
+    "    assert [_path(r) for r in trace] == [",
+    "        ((\"e\", None),),",
+    "        ((\"f\", None), (\"a\", None)),",
+    "        ((\"f\", None), (\"b\", None)),",
+    "        ((\"fa\", None),),",
+    "        ((\"g\", None),),",
+    "    assert executed[((\"f\", None), (\"a\", None))] == copy_impl",
+    "    assert executed[((\"f\", None), (\"b\", None))] == add_impl",
+    "    assert [r.target for r in stub.requests] == [\"/a?x=10\", \"/b?x=10\", \"/a?x=20\", \"/b?x=20\"]",
+    "    assert [_path(r) for r in _trace(rt, run.run_id)] == [",
+    "        ((\"m\", 0), (\"a\", None)),",
+    "        ((\"m\", 0), (\"b\", None)),",
+    "        ((\"m\", 1), (\"a\", None)),",
+    "        ((\"m\", 1), (\"b\", None)),",
+    "    assert waits == [",
+    "        (((\"m\", 0),), \"a\", \"service_unreachable\"),",
+    "        (((\"m\", 0),), \"b\", \"service_unreachable\"),",
+    "        (((\"m\", 1),), \"a\", \"service_unreachable\"),",
+    "        (((\"m\", 1),), \"b\", \"service_unreachable\"),",
+    "    assert [r.target for r in stub.requests[seen:]] == [",
+    "        \"/a?x=30\", \"/b?x=30\", \"/a?x=40\", \"/b?x=40\","
+   ],
+   "why": "The exact trace detects departures from the specified ready-node order, including both descendants of f preceding fa, and checks each inner implementation by path. The mapped trace and request lists enforce element-first execution and resend order, and the wait list verifies each path and reason."
+  }
+ ],
+ "asked": [
+  {
+   "decision": "A14",
+   "item": "13. Under two nested mapped flow nodes, each with two positions, sibling\n    mapped operations `b` and `a` each wait on two unreachable reads.\n    Resume sends all sixteen requests in outer position, inner position,\n    sibling (`a`, then `b`), then operation element order (A26 test 6).\n    [witness: verification:kernel_a26_node_path_order]"
+  },
+  {
+   "decision": "A26",
+   "item": "6. A26-6: Two ready nodes inside a flow node `f` and a ready node `g` run as\n   `f/a`, `f/b`, then `g`; a ready node `e` runs before `f/a`, and a ready\n   node `fa` after `f/b`, a path running before a longer one it begins. The trace names the inner ones by their paths and pins\n   their implementations by path. A flow node `m` mapped over `[x,y]` with\n   inner nodes `a` and `b` runs `m/a` and `m/b` of element 0 before those of\n   element 1, and two of its elements waiting on `service_unreachable` are\n   sent again by a resume in element order (A14 rule 2).\n   [witness: verification:kernel_a26_node_path_order]"
+  }
+ ],
+ "raw": "{\"verdicts\":[{\"id\":\"I1\",\"outcome\":\"partial\",\"quotes\":[\"    assert len(pending.waiting) == 16\",\"    assert [r.target for r in stub.requests[seen:]] == [\",\"        f\\\"/{op}?x={base + offset}\\\"\",\"        for base in (200, 210, 100, 110) for op in (\\\"a\\\", \\\"b\\\") for offset in (0, 1)\",\"    assert _enum(done.status) == \\\"succeeded\\\", done\"],\"why\":\"The check detects missing, extra, or misordered resends across all sixteen requests, but the nested case checks only the wait count and the simpler case has exclusively unreachable waits. It does not test selective resend with mixed waits, refusal with no unreachable waits, elapsed time, cancellation, spool cleanup, or startup recovery.\"},{\"id\":\"I2\",\"outcome\":\"asserts\",\"quotes\":[\"    assert [_path(r) for r in trace] == [\",\"        ((\\\"e\\\", None),),\",\"        ((\\\"f\\\", None), (\\\"a\\\", None)),\",\"        ((\\\"f\\\", None), (\\\"b\\\", None)),\",\"        ((\\\"fa\\\", None),),\",\"        ((\\\"g\\\", None),),\",\"    assert executed[((\\\"f\\\", None), (\\\"a\\\", None))] == copy_impl\",\"    assert executed[((\\\"f\\\", None), (\\\"b\\\", None))] == add_impl\",\"    assert [r.target for r in stub.requests] == [\\\"/a?x=10\\\", \\\"/b?x=10\\\", \\\"/a?x=20\\\", \\\"/b?x=20\\\"]\",\"    assert [_path(r) for r in _trace(rt, run.run_id)] == [\",\"        ((\\\"m\\\", 0), (\\\"a\\\", None)),\",\"        ((\\\"m\\\", 0), (\\\"b\\\", None)),\",\"        ((\\\"m\\\", 1), (\\\"a\\\", None)),\",\"        ((\\\"m\\\", 1), (\\\"b\\\", None)),\",\"    assert waits == [\",\"        (((\\\"m\\\", 0),), \\\"a\\\", \\\"service_unreachable\\\"),\",\"        (((\\\"m\\\", 0),), \\\"b\\\", \\\"service_unreachable\\\"),\",\"        (((\\\"m\\\", 1),), \\\"a\\\", \\\"service_unreachable\\\"),\",\"        (((\\\"m\\\", 1),), \\\"b\\\", \\\"service_unreachable\\\"),\",\"    assert [r.target for r in stub.requests[seen:]] == [\",\"        \\\"/a?x=30\\\", \\\"/b?x=30\\\", \\\"/a?x=40\\\", \\\"/b?x=40\\\",\"],\"why\":\"The exact trace detects departures from the specified ready-node order, including both descendants of f preceding fa, and checks each inner implementation by path. The mapped trace and request lists enforce element-first execution and resend order, and the wait list verifies each path and reason.\"}]}"
+}
