@@ -11,9 +11,9 @@ from typing import Any, Callable
 
 STEP_SCHEMA = "spec_workbench_notes_scenario_step.v1"
 INPUT_FORM_CODE = "data_lint_L8_input_depends_on_member"
-CLEAN, JUDGE, CONFIRM, INPUT_FORM, TABLE, CONSTANT, AUTHOR = (
-    "clean", "judge", "confirm", "input_form", "table", "constant", "author")
-SCENARIOS = (CLEAN, JUDGE, CONFIRM, INPUT_FORM, TABLE, CONSTANT, AUTHOR)
+CLEAN, JUDGE, INPUT_FORM, TABLE, CONSTANT, AUTHOR = (
+    "clean", "judge", "input_form", "table", "constant", "author")
+SCENARIOS = (CLEAN, JUDGE, INPUT_FORM, TABLE, CONSTANT, AUTHOR)
 
 
 def _verdict(finding: dict[str, Any]) -> Any:
@@ -50,8 +50,8 @@ def choose(findings: list[dict[str, Any]], project: Path | None = None) -> str:
     What State 6 lacks goes first: the notes are written again once it is there, a form of input before a table,
     since a form changes the signature. But where several are lacking, one whose request is open goes before them:
     State 6 can make it now, and until it is made the author may not hand the module in for the others. Then whatever is certain, or judged to be data, is the author's: the text
-    will change, so nothing is judged before it has. Suspicions alone are the judge's, and what the judge found to
-    be no data waits for the owner.
+    will change, so nothing is judged before it has. Suspicions alone are the judge's; what the judge found to
+    be no data blocks nothing.
     """
     blocks = [item for item in findings if item["severity"] == "block"]
     if not blocks:
@@ -64,11 +64,7 @@ def choose(findings: list[dict[str, Any]], project: Path | None = None) -> str:
         lacking.sort(key=lambda name: not _is_open(project, spec, name, blocks))  # stable: the order above otherwise
     if lacking:
         return lacking[0]
-    missing = [_verdict(item) == "missing" for item in blocks]
-    waits = [_verdict(item) == "not_data" and not item["judgement"].get("confirmed_at") for item in blocks]
-    if not all(m or w for m, w in zip(missing, waits)):
-        return AUTHOR
-    return JUDGE if any(missing) else CONFIRM
+    return JUDGE if all(_verdict(item) == "missing" for item in blocks) else AUTHOR
 
 
 @dataclass(frozen=True)
