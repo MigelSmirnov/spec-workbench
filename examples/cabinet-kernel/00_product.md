@@ -87,7 +87,7 @@ Each action names its observable output and its failure.
 
 | action | who | output | failure |
 |---|---|---|---|
-| inspect functions, flows, runs, bindings, approvals, standing grants and effect attempts | owner, agent | typed description; to an agent, personal-data values only as digest and class | unknown reference |
+| inspect functions, flows, processes with their versions and the active one, runs, bindings, approvals, standing grants and effect attempts | owner, agent | typed description; to an agent, personal-data values only as digest and class | unknown reference |
 | author a function contract or implementation | agent with author right | the version with its identity — an existing one when the content is equal; the first contract of a new slot name creates the slot | invalid contract or code refused with the reason |
 | add a trial case | agent with author right | the case — an existing one when the content is equal | a case whose values do not fit the contract's ports is refused |
 | try an implementation | agent | trial evidence per case | sandbox violation, timeout, contract violation are failures, never success |
@@ -305,7 +305,10 @@ caller acts on the difference; otherwise one refusal with a reason for the trace
 
 A process is a versioned, acyclic graph of steps; each step binds one or more
 flows and names the port that carries its subject in and the port that carries
-it on. An agent with author right composes it and the owner activates it. For a
+it on. An agent with author right composes it and the owner activates it. The
+owner and any agent find by inspection every process, every version of it with
+its steps — one never activated included, so the owner sees what there is to
+activate — and which version is active. For a
 subject — a value the kernel stored — the owner or an agent asks the active
 version's state and gets the steps done with the runs that did them, the steps
 that can run next with their flows and highest effect classes, and where the
