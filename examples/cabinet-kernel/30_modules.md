@@ -1578,7 +1578,7 @@ A24: composing process versions with their refusals and the purpose rule of
 A01 rule 5, activation by the owner, and the state read — which runs qualify
 and count for a step, the order by store positions, the matching of
 alternatives, the seven step states in their order, and the subject's class
-(M33).
+(M33); and which version of a process is active (A24 rule 9).
 
 ### Knows
 
@@ -1601,6 +1601,7 @@ order by store positions, the precedence of step states.
 ```text
 compose_process_version
 activate_process_version
+read_process
 read_process_state
 ```
 

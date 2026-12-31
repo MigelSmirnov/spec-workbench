@@ -93,6 +93,7 @@ change.
 | `read_fixture_file(value_id)` → FixtureFileContent | MCP `read_fixture_file` (State 5 catalogue: `store.read_records`, `store.read_value_bytes`) | — |
 | `compose_process_version(process_id, purpose, steps)` → ComposedProcessVersion | `processes.compose_process_version` | — |
 | `activate_process_version(process_version_id)` → ProcessActivation (M32) | `processes.activate_process_version` | — |
+| `read_process(process_id)` → ActiveProcess | `processes.read_process` (MCP `get_process`) | — |
 | `read_process_state(process_id, subject_digest)` → ProcessState (M33) | `processes.read_process_state` | — |
 | `set_labels(target, labels)` → tuple[str] | `catalogue.set_labels` | `labels` sent as listed, a repetition kept (A25 rule 1) |
 | `list_flows(label=None, page_size=None, continuation_token=None)` → FlowListingPage | `catalogue.list_flows` | `page_size` left out of the request when not given |
@@ -254,7 +255,7 @@ is not written around.
 | `kernel_a23_concluded_execution_leaves_no_directory` | `sandbox_executions()` (`exchange_area_entries` included), `exchange_area`, `faults.environment_setup_fails()`: the exchange directories of concluded executions, and the area while idle |
 | `kernel_a15_unrecorded_execution_runs_again` | `faults.node_execution_store_fails()`, `sandbox_executions()`, `kernel_exited()`, `restart()`: a record the store refuses after the execution ran |
 | `kernel_a18_unnamed_spool_file_replaced_named_kept` | `faults.node_execution_store_fails()`, `kernel_exited()`, `spooled_runs()`, `run_spool()`, `faults.rewrite_spool_file()`, `spool_file_path()`, `restart()`: a spooled file left without a record, changed while the kernel is stopped |
-| `kernel_a24_compose_refusals_keep_nothing` | `value_digest()`, `store_dump()`: process records are not listable |
+| `kernel_a24_compose_refusals_keep_nothing` | `value_digest()`, `store_dump()`: a process activation is not listable |
 | `kernel_a24_activation_owner_only_idempotent` | `value_digest()`, `store_dump()` |
 | `kernel_a24_successor_after_predecessor_ended` | `value_digest()`, `clock.set` |
 | `kernel_a24_any_predecessor_digest_counts` | `value_digest()` |
@@ -262,6 +263,7 @@ is not written around.
 | `kernel_a24_state_read_writes_nothing` | `value_digest()`, `store_dump()`, `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.requests` |
 | `kernel_a24_waiting_run_then_refused_effect` | `value_digest()`, `manifest.write_record`, `installation.select_instance`, `stub_service()`, `installation.set_credential`, `stub.requests` |
 | `kernel_a24_runs_before_store_positions` | `value_digest()`, `stop()`, `faults.clear_run_positions()`, `restart()`: runs recorded before the kernel kept store positions |
+| `kernel_a24_processes_found_and_read` | `store_dump()` |
 | `kernel_a25_label_set_replaces_whole_set` | `store_dump()`: a LabelSet is not listable |
 | `kernel_a25_label_refusals_record_nothing` | `store_dump()` |
 | `kernel_a26_expanded_nodes_within_ceiling` | `release` (`ceilings["flow_expanded_nodes_max"]`) |

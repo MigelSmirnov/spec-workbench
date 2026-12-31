@@ -99,14 +99,15 @@ ROWS = [
     ("EffectAttempt", "effect_attempt", [("attempt", ATTEMPT)],
      [("element", ELEMENT), ("run_id", STR), ("status", "AttemptStatus")],
      [("RUN_ID", "run_id"), ("STATUS", "status")], [("status",), ("element",)], True),
-    # K-18 / K-19: never listed by list_records (State 5, "No other record type
-    # is listed"); read by id or through VersionsOfProcess,
+    # K-18 / K-19: processes and their versions are listed (decision 100); a
+    # ProcessActivation and a LabelSet never are (State 5, "No other record type
+    # is listed"). Read by id or through VersionsOfProcess,
     # LatestActivationOfProcess and LabelSetsOfKind. A ProcessActivation and a
     # LabelSet are each one issued record with its own store position, as a
     # FlowActivation is (M32, M34), so their key is store_position.
-    ("Process", "process", [("process_id", STR)], [], None, [], False),
+    ("Process", "process", [("process_id", STR)], [], [], [], False),
     ("ProcessVersion", "process_version", [("process_version_id", STR)],
-     [("process_id", STR)], None, [("process_id",)], False),
+     [("process_id", STR)], [("PROCESS_ID", "process_id")], [("process_id",)], False),
     ("ProcessActivation", "process_activation", [("store_position", INT)],
      [("process_id", STR), ("process_version_id", STR)], None, [("process_id",)], False),
     ("LabelSet", "label_set", [("store_position", INT)],

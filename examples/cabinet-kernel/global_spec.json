@@ -143,6 +143,7 @@
     "remove_spool_temporaries": "(base_directory: str) -> int",
     "compose_process_version": "(process_id: str, purpose: str | None, steps: tuple[ProcessStep, ...], actor: Actor) -> ComposedProcessVersion",
     "activate_process_version": "(process_version_id: str, actor: Actor) -> ProcessActivation",
+    "read_process": "(process_id: str) -> ActiveProcess",
     "read_process_state": "(process_id: str, subject_digest: str) -> ProcessState",
     "set_labels": "(target: LabelTarget, labels: tuple[str, ...], actor: Actor) -> tuple[str, ...]",
     "list_flows": "(label: str | None, page_size: int, continuation_token: str | None) -> FlowListingPage",
@@ -155,6 +156,7 @@
     "classes_of_digest": "(value_digest: str) -> tuple[DisclosureClass, ...]",
     "handle_compose_process_version": "(actor: Actor, request: ComposeProcessVersionRequest) -> ComposedProcessVersion",
     "handle_activate_process_version": "(actor: Actor, request: ActivateProcessVersionRequest) -> ProcessActivation",
+    "handle_get_process": "(actor: Actor, request: GetProcessRequest) -> ActiveProcess",
     "handle_read_process_state": "(actor: Actor, request: ReadProcessStateRequest) -> ProcessState",
     "handle_set_labels": "(actor: Actor, request: SetLabelsRequest) -> tuple[str, ...]",
     "handle_list_flows": "(actor: Actor, request: ListFlowsRequest) -> FlowListingPage",
@@ -254,8 +256,12 @@
     "StoreRepository.update_effect_attempt_row": "(self, row: EffectAttemptRow) -> None",
     "StoreRepository.insert_process_row": "(self, row: ProcessRow) -> None",
     "StoreRepository.load_process_row": "(self, process_id: str) -> ProcessRow | None",
+    "StoreRepository.find_process_row_at_position": "(self, store_position: int) -> ProcessRow | None",
+    "StoreRepository.page_process_rows": "(self, field: FilterField | None, value: str | None) -> tuple[ProcessRow, ...]",
     "StoreRepository.insert_process_version_row": "(self, row: ProcessVersionRow) -> None",
     "StoreRepository.load_process_version_row": "(self, process_version_id: str) -> ProcessVersionRow | None",
+    "StoreRepository.find_process_version_row_at_position": "(self, store_position: int) -> ProcessVersionRow | None",
+    "StoreRepository.page_process_version_rows": "(self, field: FilterField | None, value: str | None) -> tuple[ProcessVersionRow, ...]",
     "StoreRepository.list_process_version_rows_by_process_id": "(self, process_id: str) -> tuple[ProcessVersionRow, ...]",
     "StoreRepository.insert_process_activation_row": "(self, row: ProcessActivationRow) -> None",
     "StoreRepository.load_process_activation_row": "(self, store_position: int) -> ProcessActivationRow | None",
@@ -357,8 +363,12 @@
     "SqliteStoreRepository.update_effect_attempt_row": "(self, row: EffectAttemptRow) -> None",
     "SqliteStoreRepository.insert_process_row": "(self, row: ProcessRow) -> None",
     "SqliteStoreRepository.load_process_row": "(self, process_id: str) -> ProcessRow | None",
+    "SqliteStoreRepository.find_process_row_at_position": "(self, store_position: int) -> ProcessRow | None",
+    "SqliteStoreRepository.page_process_rows": "(self, field: FilterField | None, value: str | None) -> tuple[ProcessRow, ...]",
     "SqliteStoreRepository.insert_process_version_row": "(self, row: ProcessVersionRow) -> None",
     "SqliteStoreRepository.load_process_version_row": "(self, process_version_id: str) -> ProcessVersionRow | None",
+    "SqliteStoreRepository.find_process_version_row_at_position": "(self, store_position: int) -> ProcessVersionRow | None",
+    "SqliteStoreRepository.page_process_version_rows": "(self, field: FilterField | None, value: str | None) -> tuple[ProcessVersionRow, ...]",
     "SqliteStoreRepository.list_process_version_rows_by_process_id": "(self, process_id: str) -> tuple[ProcessVersionRow, ...]",
     "SqliteStoreRepository.insert_process_activation_row": "(self, row: ProcessActivationRow) -> None",
     "SqliteStoreRepository.load_process_activation_row": "(self, store_position: int) -> ProcessActivationRow | None",
@@ -463,8 +473,12 @@
     "StoreRepository.update_effect_attempt_row: [DEPENDENCY_BOUNDARY] MUST rewrite only status and record of the existing row with the given row's key inside the transaction its connection holds, keeping its store_position, record_type and every other column, and fail when that row is absent.",
     "StoreRepository.insert_process_row: [DEPENDENCY_BOUNDARY] MUST add the given row as one new row inside the transaction its connection holds; a row whose key or store position is already present is an integrity error, and no row is replaced.",
     "StoreRepository.load_process_row: [DEPENDENCY_BOUNDARY] MUST return the stored row whose process_id equals the given value exactly, inside the transaction its connection holds, or None; it changes nothing.",
+    "StoreRepository.find_process_row_at_position: [DEPENDENCY_BOUNDARY] MUST return the stored row whose store_position equals the given one, inside the transaction its connection holds, or None; two such rows are an integrity error; it changes nothing.",
+    "StoreRepository.page_process_rows: [DETERMINISM_OR_ORDERING] MUST return, in ascending store_position inside the transaction its connection holds, every row of its record type when field and value are both None, and otherwise exactly the rows whose column its backend selector pairs with field equals value; it changes nothing.",
     "StoreRepository.insert_process_version_row: [DEPENDENCY_BOUNDARY] MUST add the given row as one new row inside the transaction its connection holds; a row whose key or store position is already present is an integrity error, and no row is replaced.",
     "StoreRepository.load_process_version_row: [DEPENDENCY_BOUNDARY] MUST return the stored row whose process_version_id equals the given value exactly, inside the transaction its connection holds, or None; it changes nothing.",
+    "StoreRepository.find_process_version_row_at_position: [DEPENDENCY_BOUNDARY] MUST return the stored row whose store_position equals the given one, inside the transaction its connection holds, or None; two such rows are an integrity error; it changes nothing.",
+    "StoreRepository.page_process_version_rows: [DETERMINISM_OR_ORDERING] MUST return, in ascending store_position inside the transaction its connection holds, every row of its record type when field and value are both None, and otherwise exactly the rows whose column its backend selector pairs with field equals value; it changes nothing.",
     "StoreRepository.list_process_version_rows_by_process_id: [DETERMINISM_OR_ORDERING] MUST return exactly the rows whose process_id equals the given value, in ascending store_position, inside the transaction its connection holds; it changes nothing.",
     "StoreRepository.insert_process_activation_row: [DEPENDENCY_BOUNDARY] MUST add the given row as one new row inside the transaction its connection holds; a row whose key or store position is already present is an integrity error, and no row is replaced.",
     "StoreRepository.load_process_activation_row: [DEPENDENCY_BOUNDARY] MUST return the stored row whose store_position equals the given value exactly, inside the transaction its connection holds, or None; it changes nothing.",
@@ -904,6 +918,8 @@
     "compose_process_version: [RETURN_SHAPE] MUST return a ComposedProcessVersion with the new or equal existing ProcessVersion and the Process when this call created it, None otherwise.",
     "activate_process_version: [VALIDATION_ERROR] MUST read the ProcessVersion with read_records through RecordsById for the PROCESS_VERSION member of = models.RecordType with when_missing unknown_reference, its UnknownReferenceError propagating; the version is not proven and its steps' flows are not checked.",
     "activate_process_version: [BEHAVIOR] When the latest ProcessActivation of its process, read with read_records through LatestActivationOfProcess, already names the version, MUST return that ProcessActivation and record nothing; otherwise MUST write one ActivateProcessVersionChange through record_change with the given actor and activated_at from kernel_now, which replaces the previous activation at once, and return the ProcessActivation the change wrote.",
+    "read_process: [VALIDATION_ERROR] MUST raise UnknownReferenceError naming the process_id when no Process has it: the read is read_records through RecordsById for the PROCESS member of = models.RecordType with when_missing unknown_reference, its UnknownReferenceError propagating.",
+    "read_process: [RETURN_SHAPE] MUST return an ActiveProcess with the Process, the ProcessActivation that is latest in store order for the process, read with read_records through LatestActivationOfProcess, and as active_version the ProcessVersion that activation names, read with read_records through RecordsById for the PROCESS_VERSION member of = models.RecordType with when_missing internal_error; active_version and activation are both None when no version of the process was ever activated. It writes nothing.",
     "read_process_state: [VALIDATION_ERROR] MUST refuse before reading any run, the first failing in this order: raise UnknownReferenceError, through read_records with RecordsById for the PROCESS member of = models.RecordType and when_missing unknown_reference, when no Process has process_id; raise RefusedError when the process has no ProcessActivation, read through LatestActivationOfProcess; raise RefusedError when classes_of_digest returns no class for subject_digest.",
     "read_process_state: [ORCHESTRATION] MUST read the active ProcessVersion that ProcessActivation names with RecordsById for the PROCESS_VERSION member of = models.RecordType and when_missing internal_error; take subject_class as highest_disclosure_class of every class classes_of_digest returned; read every run of the flows of the version's steps with one runs_of_flows naming each flow once in flow_id order; read each flow version those runs executed once with read_flow_version; and, for a step with no done or not_reached state, each of its flows with active_flow_version and flow_effect_class; it writes, starts, schedules, retries and grants nothing.",
     "read_process_state: [BEHAVIOR] MUST judge that a run R takes the subject in by the digests of its input value on the step's subject_port when the flow version R executed has a flow input of that name, and by the digests of all its flow input values when it has none; R qualifies for a step when R's flow is one of the step's flows, R's status is the SUCCEEDED member of = models.RunStatus, the version R executed has a flow input named subject_port and a flow output named carrying_port, and R's output_digests hold that port; R then carries the subject on by the digest of that output.",
@@ -936,7 +952,7 @@
     "answer_request: [SECURITY_BOUNDARY] An operation whose row has the OWNER_OR_ANY_AGENT member of = models.OperationAccess may be called by the owner or by any agent.",
     "answer_request: [VALIDATION_ERROR] After the token check, before any other bound is checked and before the message is parsed, walked or canonicalised, json_depth of the request message as received MUST be within the imported RELEASE_CEILING_JSON_DEPTH_MAX constant, else invalid_request; a deeper request never reaches a recursive walk. Each JSON text the message carries as a string is measured on its own by canonical_bytes, so the message around it adds no depth to it. Request bounds, each counted as UTF-8 bytes of the field as received: implementation code within the imported RELEASE_CEILING_IMPLEMENTATION_CODE_BYTES_MAX constant; the json_text of a trial case input or expected output, of a flow constant and of a run input within the imported RELEASE_CEILING_STORED_VALUE_BYTES_MAX constant; the decoded bytes of a trial case file within the imported RELEASE_CEILING_TRIAL_FIXTURE_BYTES_MAX constant; every other string anywhere in the request within the imported RELEASE_CEILING_BOUNDED_TEXT_BYTES_MAX constant; a page_size given that is not positive or is above the imported RELEASE_CEILING_PAGE_SIZE_MAX constant; base64 text that does not decode; each a failure answered invalid_request.",
     "answer_request: [FIELD_ASSIGNMENT] After every request bound is checked on the texts as received, as the last step of the fit check, before the actor check and before any handler runs, MUST replace every JSON text the request carries — the json_text of each RequestJsonValue and RequestConstant, the value_schema of every Port and RequestConstant, the guard_value of every EdgeGuard — by its canonical form obtained from canonical_bytes; a NonCanonicalValueError there is invalid_request, so modules below receive only canonical JSON. A text whose canonical form outgrows a bound it met as received is not refused here: the module that judges the value measures its canonical bytes, as start_run refuses a run input whose canonical bytes exceed the stored value ceiling.",
-    "answer_request: [ORCHESTRATION] MUST call the handler of the named operation, whose name is handle_ followed by the operation name — exactly one of handle_accept_binding, handle_activate_flow_version, handle_activate_process_version, handle_add_trial_case, handle_cancel_run, handle_capture_failed_execution, handle_compose_flow_version, handle_compose_process_version, handle_decide_effect_approval, handle_get_binding, handle_get_contract_version, handle_get_flow, handle_get_flow_version, handle_get_implementation, handle_get_repair_view, handle_get_run, handle_get_slot, handle_grant_standing_approval, handle_issue_contract_version, handle_list_flows, handle_list_records, handle_list_slots, handle_propose_binding, handle_prove_flow_version, handle_read_fixture_file, handle_read_process_state, handle_read_spooled_file, handle_release_run, handle_resolve_unknown_outcome, handle_resume_run, handle_revoke_standing_approval, handle_roll_back_slot, handle_set_labels, handle_start_run, handle_submit_implementation and handle_try_implementation — with the Actor and the validated request, encode its answer as the tool result — values as JSON text, file bytes as base64: every bytes field of an answer (the content of SpooledFileContent and FixtureFileContent) is written as standard base64 text with base64.b64encode, since pydantic's model_dump_json writes bytes as UTF-8 text — and turn any exception the handler raises into a refusal answer through translate_failure, except any failure translate_failure answers internal_error — StopRequiredError, StoreInternalError or any unexpected exception, whatever the handler — which it lets propagate to serve_kernel unchanged, since a store change may already be written and only the next start derives every run again.",
+    "answer_request: [ORCHESTRATION] MUST call the handler of the named operation, whose name is handle_ followed by the operation name — exactly one of handle_accept_binding, handle_activate_flow_version, handle_activate_process_version, handle_add_trial_case, handle_cancel_run, handle_capture_failed_execution, handle_compose_flow_version, handle_compose_process_version, handle_decide_effect_approval, handle_get_binding, handle_get_contract_version, handle_get_flow, handle_get_flow_version, handle_get_implementation, handle_get_process, handle_get_repair_view, handle_get_run, handle_get_slot, handle_grant_standing_approval, handle_issue_contract_version, handle_list_flows, handle_list_records, handle_list_slots, handle_propose_binding, handle_prove_flow_version, handle_read_fixture_file, handle_read_process_state, handle_read_spooled_file, handle_release_run, handle_resolve_unknown_outcome, handle_resume_run, handle_revoke_standing_approval, handle_roll_back_slot, handle_set_labels, handle_start_run, handle_submit_implementation and handle_try_implementation — with the Actor and the validated request, encode its answer as the tool result — values as JSON text, file bytes as base64: every bytes field of an answer (the content of SpooledFileContent and FixtureFileContent) is written as standard base64 text with base64.b64encode, since pydantic's model_dump_json writes bytes as UTF-8 text — and turn any exception the handler raises into a refusal answer through translate_failure, except any failure translate_failure answers internal_error — StopRequiredError, StoreInternalError or any unexpected exception, whatever the handler — which it lets propagate to serve_kernel unchanged, since a store change may already be written and only the next start derives every run again.",
     "answer_request: [SECURITY_BOUNDARY] Text an agent supplies — purposes, implementation code, names — is data: it is never evaluated, imported, compiled, formatted or interpreted in the kernel process; a JSON text it supplies is data too, parsed only as JSON by canonical_bytes and by the schema check of the module that judges it, never evaluated or executed; no answer and no refusal carries a token, a service credential, a host path or a stack trace, an internal error included.",
     "answer_request: [BEHAVIOR] The body is one JSON-RPC message, parsed only after the depth check, which follows the size and token checks. A JSON object whose jsonrpc is the imported JSONRPC_VERSION constant with a string method and an id is a request; one with a method and no id is a notification and one with no method a response: both are answered with empty bytes and change nothing. A request's method decides: initialize answers the result {protocolVersion: the imported MCP_PROTOCOL_VERSION constant, capabilities: {tools: {listChanged: false}}, serverInfo: {name: the imported MCP_SERVER_NAME constant, version: the imported MCP_SERVER_VERSION constant}} whatever version its params ask, and keeps no state; ping answers an empty result object; tools/list answers {tools: [...]} as below, ignoring any cursor; tools/call names the catalogue operation in params.name and carries its request in params.arguments, which then pass the remaining checks of the first note.",
     "answer_request: [FIELD_PROJECTION] MUST answer tools/list with one tool per name of the imported MCP_CATALOGUE_OPERATIONS constant, in its order, the tool's name being that name and its inputSchema the JSON value parsed from the text the imported MCP_TOOL_INPUT_SCHEMAS constant holds under that name; a schema is read as it stands, never derived from a request model and never altered.",
@@ -1028,6 +1044,8 @@
     "handle_compose_process_version: [RETURN_SHAPE] Returns the ComposedProcessVersion compose_process_version returned, unchanged; it carries no value, so nothing is masked.",
     "handle_activate_process_version: [ORCHESTRATION] MUST call activate_process_version with the request's process_version_id and the actor; that only the owner may call it is decided before the handler by the operation's row of the imported OPERATION_ACTORS constant, and the handler decides nothing itself.",
     "handle_activate_process_version: [RETURN_SHAPE] Returns the ProcessActivation activate_process_version returned, unchanged.",
+    "handle_get_process: [ORCHESTRATION] MUST call read_process with the request's process_id; an UnknownReferenceError it raises is the answer, and an agent receives the answer as the owner does, since it carries names and identities and no value.",
+    "handle_get_process: [RETURN_SHAPE] Returns the ActiveProcess read_process returned, unchanged.",
     "handle_read_process_state: [ORCHESTRATION] MUST call read_process_state with the request's process_id and subject_digest; every refusal is that function's, and an agent receives the answer as the owner does, since it carries digests, identities and classes and no value.",
     "handle_read_process_state: [RETURN_SHAPE] Returns the ProcessState read_process_state returned, unchanged.",
     "handle_set_labels: [ORCHESTRATION] MUST call set_labels with the request's target, its labels as listed, a repetition kept so that set_labels refuses it, and the actor; every refusal is that function's.",
@@ -1787,7 +1805,8 @@
         "flow_version_id",
         "run_id",
         "executed_implementation",
-        "executed_binding"
+        "executed_binding",
+        "process_id"
       ]
     },
     "JsonPayload": {
@@ -3165,7 +3184,9 @@
         "node_executions": "tuple[ShownNodeExecution, ...]",
         "approvals": "tuple[ShownApproval, ...]",
         "grants": "tuple[StandingGrant, ...]",
-        "effect_attempts": "tuple[ShownEffectAttempt, ...]"
+        "effect_attempts": "tuple[ShownEffectAttempt, ...]",
+        "processes": "tuple[Process, ...]",
+        "process_versions": "tuple[ProcessVersion, ...]"
       }
     },
     "RecordPageAnswer": {
@@ -5101,6 +5122,20 @@
         "exponent_at_most": "int",
         "digit_count_at_most_exponent": "bool"
       }
+    },
+    "ActiveProcess": {
+      "identity": "value",
+      "fields": {
+        "process": "Process",
+        "active_version": "ProcessVersion | None",
+        "activation": "ProcessActivation | None"
+      }
+    },
+    "GetProcessRequest": {
+      "identity": "value",
+      "fields": {
+        "process_id": "str"
+      }
     }
   },
   "rules": {
@@ -5513,11 +5548,11 @@
             },
             {
               "record_type": "process",
-              "listable": false
+              "listable": true
             },
             {
               "record_type": "process_version",
-              "listable": false
+              "listable": true
             },
             {
               "record_type": "process_activation",
@@ -5565,6 +5600,7 @@
             "get_run",
             "compose_process_version",
             "activate_process_version",
+            "get_process",
             "read_process_state",
             "set_labels",
             "list_flows",
@@ -5622,11 +5658,12 @@
             "get_run": "{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"}},\"required\":[\"run_id\"],\"additionalProperties\":false}",
             "compose_process_version": "{\"type\":\"object\",\"properties\":{\"process_id\":{\"type\":\"string\"},\"purpose\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"steps\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"step_id\":{\"type\":\"string\"},\"flows\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"subject_port\":{\"type\":\"string\"},\"carrying_port\":{\"type\":\"string\"},\"after\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"step_id\",\"flows\",\"subject_port\",\"carrying_port\",\"after\"],\"additionalProperties\":false}}},\"required\":[\"process_id\",\"steps\"],\"additionalProperties\":false}",
             "activate_process_version": "{\"type\":\"object\",\"properties\":{\"process_version_id\":{\"type\":\"string\"}},\"required\":[\"process_version_id\"],\"additionalProperties\":false}",
+            "get_process": "{\"type\":\"object\",\"properties\":{\"process_id\":{\"type\":\"string\"}},\"required\":[\"process_id\"],\"additionalProperties\":false}",
             "read_process_state": "{\"type\":\"object\",\"properties\":{\"process_id\":{\"type\":\"string\"},\"subject_digest\":{\"type\":\"string\"}},\"required\":[\"process_id\",\"subject_digest\"],\"additionalProperties\":false}",
             "set_labels": "{\"type\":\"object\",\"properties\":{\"target\":{\"type\":\"object\",\"properties\":{\"target_kind\":{\"type\":\"string\",\"enum\":[\"flow\",\"slot\"]},\"target_id\":{\"type\":\"string\"}},\"required\":[\"target_kind\",\"target_id\"],\"additionalProperties\":false},\"labels\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"target\",\"labels\"],\"additionalProperties\":false}",
             "list_flows": "{\"type\":\"object\",\"properties\":{\"label\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[],\"additionalProperties\":false}",
             "list_slots": "{\"type\":\"object\",\"properties\":{\"label\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[],\"additionalProperties\":false}",
-            "list_records": "{\"type\":\"object\",\"properties\":{\"record_type\":{\"type\":\"string\",\"enum\":[\"slot\",\"contract_version\",\"implementation\",\"trial_case\",\"trial_execution\",\"admission_verdict\",\"activation\",\"binding\",\"flow\",\"flow_version\",\"flow_activation\",\"run\",\"node_execution\",\"stored_value\",\"spooled_file\",\"approval\",\"grant\",\"effect_attempt\",\"process\",\"process_version\",\"process_activation\",\"label_set\"]},\"record_filter\":{\"anyOf\":[{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"equals\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\"]},\"value\":{\"type\":\"string\"}},\"required\":[\"filter_kind\",\"field\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"in_set\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\"]},\"values\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"filter_kind\",\"field\",\"values\"],\"additionalProperties\":false}]},{\"type\":\"null\"}]},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"record_type\"],\"additionalProperties\":false}",
+            "list_records": "{\"type\":\"object\",\"properties\":{\"record_type\":{\"type\":\"string\",\"enum\":[\"slot\",\"contract_version\",\"implementation\",\"trial_case\",\"trial_execution\",\"admission_verdict\",\"activation\",\"binding\",\"flow\",\"flow_version\",\"flow_activation\",\"run\",\"node_execution\",\"stored_value\",\"spooled_file\",\"approval\",\"grant\",\"effect_attempt\",\"process\",\"process_version\",\"process_activation\",\"label_set\"]},\"record_filter\":{\"anyOf\":[{\"anyOf\":[{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"equals\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\",\"process_id\"]},\"value\":{\"type\":\"string\"}},\"required\":[\"filter_kind\",\"field\",\"value\"],\"additionalProperties\":false},{\"type\":\"object\",\"properties\":{\"filter_kind\":{\"const\":\"in_set\"},\"field\":{\"type\":\"string\",\"enum\":[\"slot_id\",\"contract_version_id\",\"implementation_id\",\"trial_case_id\",\"status\",\"service_id\",\"flow_id\",\"flow_version_id\",\"run_id\",\"executed_implementation\",\"executed_binding\",\"process_id\"]},\"values\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"filter_kind\",\"field\",\"values\"],\"additionalProperties\":false}]},{\"type\":\"null\"}]},\"page_size\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"continuation_token\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"record_type\"],\"additionalProperties\":false}",
             "read_spooled_file": "{\"type\":\"object\",\"properties\":{\"file\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\"},\"enclosing\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}},\"required\":[\"node_id\"],\"additionalProperties\":false}},\"producer_node_id\":{\"type\":\"string\"},\"map_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]},\"attempt_number\":{\"type\":\"integer\"},\"producer_port\":{\"type\":\"string\"},\"list_index\":{\"anyOf\":[{\"type\":\"integer\"},{\"type\":\"null\"}]}},\"required\":[\"run_id\",\"producer_node_id\",\"attempt_number\",\"producer_port\"],\"additionalProperties\":false}},\"required\":[\"file\"],\"additionalProperties\":false}",
             "read_fixture_file": "{\"type\":\"object\",\"properties\":{\"value_id\":{\"type\":\"string\"}},\"required\":[\"value_id\"],\"additionalProperties\":false}"
           }
@@ -5825,6 +5862,10 @@
               "access": "owner_only"
             },
             {
+              "operation": "get_process",
+              "access": "owner_or_any_agent"
+            },
+            {
               "operation": "read_process_state",
               "access": "owner_or_any_agent"
             },
@@ -5999,6 +6040,10 @@
             {
               "record_type": "effect_attempt",
               "field": "status"
+            },
+            {
+              "record_type": "process_version",
+              "field": "process_id"
             }
           ]
         },
@@ -6579,7 +6624,7 @@
     },
     "persistence_backend": {
       "kind": "persistence_backend",
-      "schema_version": 4,
+      "schema_version": 3,
       "backend": {
         "engine": "sqlite",
         "emitter": "sqlite_sync_v2"
@@ -9922,6 +9967,48 @@
               ]
             },
             {
+              "method": "find_process_row_at_position",
+              "query": "get_unique",
+              "table": "process_rows",
+              "filter": [
+                {
+                  "column": "store_position",
+                  "bind": "argument",
+                  "argument": "store_position"
+                }
+              ],
+              "select": [
+                "store_position",
+                "record_type",
+                "process_id",
+                "record"
+              ],
+              "on_multiple": "error"
+            },
+            {
+              "method": "page_process_rows",
+              "query": "list_selected",
+              "table": "process_rows",
+              "selector": {
+                "enum": "FilterField",
+                "field_argument": "field",
+                "value_argument": "value",
+                "cases": []
+              },
+              "select": [
+                "store_position",
+                "record_type",
+                "process_id",
+                "record"
+              ],
+              "order_by": [
+                {
+                  "column": "store_position",
+                  "direction": "asc"
+                }
+              ]
+            },
+            {
               "method": "insert_process_version_row",
               "query": "insert",
               "table": "process_version_rows",
@@ -9950,6 +10037,55 @@
                 "process_version_id",
                 "process_id",
                 "record"
+              ]
+            },
+            {
+              "method": "find_process_version_row_at_position",
+              "query": "get_unique",
+              "table": "process_version_rows",
+              "filter": [
+                {
+                  "column": "store_position",
+                  "bind": "argument",
+                  "argument": "store_position"
+                }
+              ],
+              "select": [
+                "store_position",
+                "record_type",
+                "process_version_id",
+                "process_id",
+                "record"
+              ],
+              "on_multiple": "error"
+            },
+            {
+              "method": "page_process_version_rows",
+              "query": "list_selected",
+              "table": "process_version_rows",
+              "selector": {
+                "enum": "FilterField",
+                "field_argument": "field",
+                "value_argument": "value",
+                "cases": [
+                  {
+                    "member": "PROCESS_ID",
+                    "column": "process_id"
+                  }
+                ]
+              },
+              "select": [
+                "store_position",
+                "record_type",
+                "process_version_id",
+                "process_id",
+                "record"
+              ],
+              "order_by": [
+                {
+                  "column": "store_position",
+                  "direction": "asc"
+                }
               ]
             },
             {
@@ -10122,39 +10258,7 @@
             }
           ]
         }
-      ],
-      "earlier_forms": {
-        "omitted_when_empty": [
-          {
-            "model": "AttemptKey",
-            "field": "enclosing"
-          },
-          {
-            "model": "ElementKey",
-            "field": "enclosing"
-          },
-          {
-            "model": "SpooledFileKey",
-            "field": "enclosing"
-          }
-        ],
-        "value_forms": [
-          {
-            "model": "FlowVersion",
-            "path": [
-              "nodes",
-              "map_over"
-            ],
-            "form": "tuple_from_null_or_text"
-          }
-        ],
-        "added_columns": [
-          {
-            "table": "standing_grant_rows",
-            "column": "enclosing_nodes"
-          }
-        ]
-      }
+      ]
     },
     "system_clock_backend": {
       "kind": "system_clock_backend",
@@ -10896,7 +11000,9 @@
         "PlanSummary",
         "NodeConclusionSettlement",
         "NumberNotation",
-        "NumberNotationRule"
+        "NumberNotationRule",
+        "ActiveProcess",
+        "GetProcessRequest"
       ],
       "store_spool": [
         "SpoolInternalError",
@@ -10917,6 +11023,7 @@
       "processes": [
         "compose_process_version",
         "activate_process_version",
+        "read_process",
         "read_process_state"
       ],
       "run_conclusions": [
@@ -12189,6 +12296,7 @@
         "models": [
           "ActivateProcessVersionChange",
           "ActiveFlow",
+          "ActiveProcess",
           "Actor",
           "ComposeProcessVersionChange",
           "ComposedProcessVersion",
@@ -12302,6 +12410,7 @@
           "ActivateProcessVersionRequest",
           "Activation",
           "ActiveFlow",
+          "ActiveProcess",
           "Actor",
           "ActorKind",
           "AddTrialCaseRequest",
@@ -12346,6 +12455,7 @@
           "GetFlowRequest",
           "GetFlowVersionRequest",
           "GetImplementationRequest",
+          "GetProcessRequest",
           "GetRepairViewRequest",
           "GetRunRequest",
           "GetSlotRequest",
@@ -12446,6 +12556,7 @@
         "processes": [
           "activate_process_version",
           "compose_process_version",
+          "read_process",
           "read_process_state"
         ],
         "runs": [
@@ -12926,7 +13037,9 @@
       "PlanSummary",
       "NodeConclusionSettlement",
       "NumberNotation",
-      "NumberNotationRule"
+      "NumberNotationRule",
+      "ActiveProcess",
+      "GetProcessRequest"
     ],
     "data_provider": [
       "ACCESS_TOKEN_LENGTH_MIN",
@@ -13194,7 +13307,8 @@
       "handle_read_process_state",
       "handle_set_labels",
       "handle_list_flows",
-      "handle_list_slots"
+      "handle_list_slots",
+      "handle_get_process"
     ],
     "store_spool": [
       "spool_entry_name",
@@ -13210,7 +13324,8 @@
     "processes": [
       "compose_process_version",
       "activate_process_version",
-      "read_process_state"
+      "read_process_state",
+      "read_process"
     ],
     "catalogue": [
       "set_labels",
@@ -13520,6 +13635,7 @@
     "remove_spool_temporaries",
     "compose_process_version",
     "activate_process_version",
+    "read_process",
     "read_process_state",
     "set_labels",
     "list_flows",
@@ -13532,6 +13648,7 @@
     "classes_of_digest",
     "handle_compose_process_version",
     "handle_activate_process_version",
+    "handle_get_process",
     "handle_read_process_state",
     "handle_set_labels",
     "handle_list_flows",
@@ -13631,8 +13748,12 @@
     "StoreRepository.update_effect_attempt_row",
     "StoreRepository.insert_process_row",
     "StoreRepository.load_process_row",
+    "StoreRepository.find_process_row_at_position",
+    "StoreRepository.page_process_rows",
     "StoreRepository.insert_process_version_row",
     "StoreRepository.load_process_version_row",
+    "StoreRepository.find_process_version_row_at_position",
+    "StoreRepository.page_process_version_rows",
     "StoreRepository.list_process_version_rows_by_process_id",
     "StoreRepository.insert_process_activation_row",
     "StoreRepository.load_process_activation_row",
@@ -13734,8 +13855,12 @@
     "SqliteStoreRepository.update_effect_attempt_row",
     "SqliteStoreRepository.insert_process_row",
     "SqliteStoreRepository.load_process_row",
+    "SqliteStoreRepository.find_process_row_at_position",
+    "SqliteStoreRepository.page_process_rows",
     "SqliteStoreRepository.insert_process_version_row",
     "SqliteStoreRepository.load_process_version_row",
+    "SqliteStoreRepository.find_process_version_row_at_position",
+    "SqliteStoreRepository.page_process_version_rows",
     "SqliteStoreRepository.list_process_version_rows_by_process_id",
     "SqliteStoreRepository.insert_process_activation_row",
     "SqliteStoreRepository.load_process_activation_row",
