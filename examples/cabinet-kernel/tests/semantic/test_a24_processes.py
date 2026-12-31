@@ -575,7 +575,9 @@ def test_processes_are_found_and_read(semantic_runtime):
     for actor in (OWNER, HELPER):
         check_listed(actor)
         check_active(actor, None, None)
+        before = rt.store_dump()
         assert _refusal(rt.read_process, "a24_absent", actor=actor).code == "unknown_reference"
+        assert rt.store_dump() == before
 
     for name in ("first", "second"):
         activation = rt.activate_process_version(ids[name], actor=OWNER)
@@ -584,4 +586,6 @@ def test_processes_are_found_and_read(semantic_runtime):
             check_listed(actor)
 
     # Another process's activation is not this one's.
+    before = rt.store_dump()
     assert rt.read_process("a24_other", actor=OWNER).active_version is None
+    assert rt.store_dump() == before
