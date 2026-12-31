@@ -6,7 +6,7 @@ class, what the notes-language gate will say — and gives a State 7 notes
 writer the tools it asks while writing (tools/DATA_CLOSURE_WORKBENCH.md §4):
 spec_standard and module_slice, M1 resolve_data_address, M2
 find_value_homes, M4 find_absence, M6 module_notes, and check_note_draft. There is no write tool and no authoring
-action: designing states, editing notes, and exporting to the factory remain
+action (next_step names the next one and runs it nowhere): designing states, editing notes, and exporting to the factory remain
 explicit repository work on the canonical project branch.
 
 Run (stdio transport):
@@ -40,6 +40,13 @@ from spec_projection_workbench.model import SpecProjectionError
 from workbench_mcp import service
 
 _INSTRUCTIONS = """\
+Work on a workbench case starts with one call: next_step(project). It runs the
+case's graph in Execution Kernel and returns the step to take. Do not look for
+the kernel, a script or the phase yourself first. An `error` there means stop
+and report it: do not go around the kernel with a direct command. An unknown
+project name comes back with the known ones. Edits are then made in a checkout
+of the canonical ref, as `step.action` and `step.read` say.
+
 Read-only gateway over the Spec Workbench — the design corpus BEHIND the
 factory's specifications. The factory MCP answers "what does the spec say and
 which instrument may patch it"; this gateway answers "why does the spec say
@@ -110,6 +117,29 @@ def list_workbench_cases() -> dict[str, Any]:
 
 
 @mcp.tool()
+def next_step(project: str) -> dict[str, Any]:
+    """START HERE to work on a workbench case: the next step, confirmed by a
+    run of Execution Kernel on the project's canonical ref.
+
+    `kernel` names the checkout and commit that ran, the graph and its step.
+    `status` "confirmed" means both name the same step; "no_graph",
+    "graph_closed" and "not_compared" say why the step is the direct rule's
+    alone. `step` holds the phase, the action that closes it, what
+    to read, and the first findings (`findings_total` counts all of them;
+    workbench_state gives the rest and the whole-case diagnosis).
+
+    With `error` there is no step: the kernel is missing, failed or disagrees.
+    Report it and stop; do not replace the kernel with a direct command.
+    """
+    try:
+        answer = authoring_pipeline.project_step(_REPO_ROOT, project)
+    except _ERRORS as exc:
+        return {"error": str(exc), "known_cases": _known_cases()}
+    answer["gateway_commit"] = service._git_out(_REPO_ROOT, "rev-parse", "--short", "HEAD")
+    return answer
+
+
+@mcp.tool()
 def workbench_state(project: str) -> dict[str, Any]:
     """Current authoring state of one workbench case: canonical ref, the first
     not-ready design phase, and why it is not ready.
@@ -128,12 +158,17 @@ def workbench_state(project: str) -> dict[str, Any]:
     phase is only the first unmet transition; a later state can be far from
     closed while it waits. Read both before deciding the next step.
 
+    `authoring.delegation` names a worker's task and the command that prints
+    it; the task itself is too long for an answer.
+
     The returned action's shell command is withheld deliberately: it assumes a
     materialized checkout this gateway owns. Authoring remains explicit
     repository work on the canonical project branch.
     """
     try:
         answer = authoring_pipeline.project_next(_REPO_ROOT, project, with_diagnosis=True)
+        if answer["authoring"].get("delegation"):
+            answer["authoring"] = authoring_pipeline.brief_delegation(answer["authoring"], answer["project"]["path"])
     except _ERRORS as exc:
         return {"error": str(exc), "known_cases": _known_cases()}
     answer["gateway_commit"] = service._git_out(_REPO_ROOT, "rev-parse", "--short", "HEAD")

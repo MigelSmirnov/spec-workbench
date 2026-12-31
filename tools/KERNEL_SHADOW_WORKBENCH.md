@@ -6,6 +6,11 @@ and compares the results. The direct result decides, and nothing is written into
 the case. `authoring.py local <project> advance` requires the `notes` graph to
 name the step it is about to take.
 
+A session starts at `next_step` of the workbench MCP (`authoring_pipeline.project_step`): the graph of the case's
+phase and the direct rule on one checkout of the canonical ref. `kernel.status` is `confirmed` when both name one
+step: the same operation, or the same state when a person writes the step. `no_graph`, `graph_closed` and
+`not_compared` say why the step is the direct rule's alone. A missing kernel or another step is an error without a step.
+
 ```bash
 python tools/design_kernel_shadow.py <project>            # the canonical ref
 python tools/design_kernel_shadow.py <project> --graph notes   # State 7 readiness
@@ -171,7 +176,8 @@ To add a step: describe it there, add it to its graph in
 
 Linux, Python 3.12, `pydantic` 2.12.5, git, loopback, and a checkout of the
 private `execution-kernel` repository: `--kernel-root`,
-`SPEC_WORKBENCH_KERNEL_ROOT`, or beside this repository. None of its code is
+`SPEC_WORKBENCH_KERNEL_ROOT`, or beside this repository (for a linked worktree, beside
+its main repository). None of its code is
 copied here. Without it the kernel tests are skipped, CI included.
 
 ## Boundaries
