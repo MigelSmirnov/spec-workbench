@@ -41,7 +41,7 @@ python tools/authoring.py local --worktree /path/to/registry-worktree --factory-
 | `questions.judge_checks` | Whether a bound check asserts its decision |
 | `notes.judge` | The suspicions of the notes lint, when nothing certain blocks the notes |
 
-Each is asked at most once for a state in one run. It never disposes of a topic, fixes a contradiction or confirms a judgement (`notes.confirm` is the owner's): there it stops, and `stopped` says why. The rounds and judgements are written into the case, uncommitted.
+Each is asked at most once for a state in one run. It never disposes of a topic or fixes a contradiction: there it stops, and `stopped` says why. The rounds and judgements are written into the case, uncommitted.
 
 Exit code: 0 the returned step is not blocked, 1 it is, 2 a step could not be done. An operation that is named again after it was done stops the command.
 
