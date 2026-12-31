@@ -17,6 +17,9 @@ judged once per check, outside the document round:
   as stated. An item left unverified is asked again on the next judgement,
   the verified ones reused and the earlier attempt kept. It is judged again only when one of them
   changes; a judgement on other evidence is never the current one.
+- **Asked at once**: checks do not depend on each other, so ``WORKERS`` of them
+  are judged in parallel, each kept as its answer comes. A failed request does
+  not lose the others; the judgement then fails, naming the checks it left.
 - **Not judged**: material that cannot be given whole (unreadable, or over
   ``INPUT_LIMIT``) is ``not_checked``, with the reason, never truncated.
 
@@ -26,9 +29,11 @@ stops on a binding without a current ``asserts``.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +41,7 @@ SCHEMA = "spec_workbench_check_judgement.v1"
 CHECKS_DIR = Path("questions") / "checks"
 OUTCOMES = ("asserts", "partial", "does_not")
 INPUT_LIMIT = 900_000  # characters one judgement request may carry, the provider's limit with room
+WORKERS = 8  # checks judged at once: each is one request on its own material
 
 
 def _sha(text: str) -> str:
@@ -101,12 +107,43 @@ and answer:
 - "partial": it asserts some of them, or a weaker form;
 - "does_not": it asserts none of them.
 
+Whether the check can be collected and runs is not the question: the Factory
+runs it. Take every name in the code as resolving and every call as matching its
+helper; never answer "does_not" because a test, helper, parameter or name looks
+missing, misspelled or different. The one exception is a selected test the run
+section says is not defined: it asserts nothing. Judge only what the assertions
+would detect.
+
 Quote, verbatim from the files, the lines that assert ("asserts", "partial");
 quotes are checked mechanically against the files, so copy them character for
 character. Say in "why" what is asserted and what is not.
 
 Answer with JSON only:
 {"verdicts":[{"id":"I1","outcome":"asserts|partial|does_not","quotes":["<line from a file>"],"why":"<one or two sentences>"}]}"""
+
+
+def selected_tests(check: dict[str, Any]) -> list[str]:
+    """Whether each pytest node id of the run is defined in its file, read from the
+    code: the judge took a test that is there for a missing one (cabinet-kernel, 2026-12-31)."""
+    lines = []
+    for arg in (check.get("declaration") or {}).get("command") or []:
+        path, *names = str(arg).split("[", 1)[0].split("::")
+        named = [f for f in check["files"] if not f.get("imported") and path.endswith(".py")
+                 and Path(f["path"]).name == Path(path).name]
+        if not names or len(named) != 1:
+            continue
+        try:
+            scope: Any = ast.parse(named[0]["text"])
+        except (SyntaxError, ValueError):
+            continue
+        for name in names:
+            scope = next((n for n in reversed(scope.body) if getattr(n, "name", None) == name), None)
+            if scope is None:
+                break
+        where = f"is defined in {named[0]['path']} at line {scope.lineno}" if scope is not None else \
+            f"is not defined at that place in {named[0]['path']}"
+        lines.append(f"{'::'.join(names)} {where}")
+    return lines
 
 
 def judge_input(check: dict[str, Any]) -> str:
@@ -118,6 +155,9 @@ def judge_input(check: dict[str, Any]) -> str:
         run = ("=== HOW THE CHECK IS RUN (its declaration in the Factory verification config) ===\n\n"
                + json.dumps(check["declaration"], ensure_ascii=False, indent=1) + "\n\n"
                "Judge what this run executes: arguments that select a subset leave the rest unasserted.\n\n")
+        selected = selected_tests(check)
+        if selected:
+            run += "Read from the code, not to be judged again:\n" + "\n".join(f"- {s}" for s in selected) + "\n\n"
     files = "\n\n".join(f"--- {f['path']} sha256 {f['sha256']}" + (" (imported by the check)" if f.get("imported") else "")
                         + f" ---\n{f['text']}" for f in check["files"])
     return (f"=== REQUIRED TESTS ITEMS BOUND TO {check['witness']} ===\n\n{items}\n\n{run}"
@@ -195,13 +235,24 @@ def judge_check(case: Path, provider: Any, check: dict[str, Any],
 def judge(case: Path, provider: Any, materials: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Judge every check that has no judgement on its current declaration, files and
     items, and ask again the items a kept judgement left unverified."""
-    done = []
+    todo = []
     for check in group(materials).values():
         kept = current(case, check)
-        if kept is None:
-            done.append(judge_check(case, provider, check))
-        elif any(v.get("outcome") not in OUTCOMES for v in kept.get("verdicts") or []):
-            done.append(judge_check(case, provider, check, previous=kept))
+        if kept is None or any(v.get("outcome") not in OUTCOMES for v in kept.get("verdicts") or []):
+            todo.append((check, kept))
+
+    def one(entry: tuple[dict[str, Any], dict[str, Any] | None]) -> dict[str, Any] | Exception:
+        try:
+            return judge_check(case, provider, entry[0], previous=entry[1])
+        except Exception as exc:  # the other checks are still judged and kept
+            return exc
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        done = list(pool.map(one, todo))
+    failed = [(check["witness"], result) for (check, _), result in zip(todo, done) if isinstance(result, Exception)]
+    if failed:
+        raise RuntimeError(f"{len(failed)} of {len(todo)} checks were not judged, the others are kept: "
+                           + "; ".join(f"{witness}: {error}" for witness, error in failed)) from failed[0][1]
     return done
 
 

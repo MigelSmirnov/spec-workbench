@@ -158,7 +158,10 @@ its entry: a subset run asserts less, and the judge is shown the run), of the
 files and of the bound items with their invariants, and made again only when
 one of them changes; an item left unverified is asked again on the next
 judgement, the verified ones reused and the earlier attempt kept
-(`design_questions.py judge-checks`). At the State 8 handoff `witness_material`
+(`design_questions.py judge-checks`). Checks are judged in parallel, each kept
+as its answer comes; a failed request is named and leaves the others kept. The
+judge is told from the code whether a selected test is defined, and does not
+judge whether the check would run: the Factory runs it. At the State 8 handoff `witness_material`
 stops on a binding without a current verdict (`judge-checks` not run on its
 current files, or a judgement whose quotes failed: `not_checked`). A Factory
 check (`verification:`) that asserts what its item names only in part
