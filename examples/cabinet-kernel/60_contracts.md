@@ -211,6 +211,7 @@ agent's and says why; the owner-facing rules they rest on are in State 2.
 20. **Listing.** `list_records` lists the fourteen record types of
     `ShownRecords`; the other members of `RecordType` are read through the
     operations State 5 names for them and are `invalid_request` there.
+    Amended by decision 100: sixteen, with processes and process versions.
 21. **A stop during a request.** `surface` lets `StopRequiredError` pass out of
     `answer_request`; `serve_kernel` sends that request the `internal_error`
     answer and then ends the process with a non-zero status (State 3,
@@ -1980,7 +1981,7 @@ classes or formats: each point below is the agent's and says why.
       key both fields) are generated from the same page lists.
       `handle_list_records` refuses a type whose row is not listable and a
       (type, field) pair that is no row, naming the imported constants. Why:
-      which types are listed and which fields each may filter on are
+      which types are listed (sixteen since decision 100) and which fields each may filter on are
       correspondences over the members of `RecordType` and `FilterField`
       (decision 33, SPEC_STANDARD §6.10 v2); a total table makes a new record
       type a build failure until it is classified. The pair set is also the
@@ -3538,7 +3539,60 @@ as code.
       state the result and say that leading fractional zeros count in the
       exponent, the step every wrong generation missed.
 
+## Decision closed by the server request on activating a process (2026-12-31)
+
+100. **Processes and their versions are listed; `get_process` answers the active one.**
+    - *Was.* Decision 20 let the types `list_records` does not page be read
+      through the operations State 5 names for them. State 5 closed its list
+      on 2026-10-03; K-18 added Process, ProcessVersion and ProcessActivation on
+      2026-12-09 and State 5 named no operation for them. A version could be
+      composed and activated only by someone who already held its id, and
+      `read_process_state` answers nothing before an activation
+      (server requests 20261217-owner-console-activate-process and
+      20261217-workplace-owner-review). No decision kept them hidden.
+    - *Agreed by the owner (2026-12-31).* `list_records` pages `process` and
+      `process_version`, the latter with the filter `process_id`;
+      `get_process` answers one process with its active version and activation.
+      A ProcessActivation is not listed, as an Activation and a FlowActivation
+      are not: `get_slot`, `get_flow` and `get_process` answer the current one.
+    - *Who decides what is active.* `processes.read_process`, as
+      `flows.active_flow_version` does for a flow (State 3, "Reading
+      records"): `surface` never derives it from listed records. It answers
+      `ActiveProcess`, which `handle_get_process` returns unchanged: a process
+      holds names, no value, so nothing is masked and no shown copy is needed.
+    - *Generated from the one row table.* `Process` and `ProcessVersion` gain a
+      page list in `experiments/cabinet-kernel/build_store_persistence.py`; the
+      page and find operations, `PAGE_FILTERS` and `LISTABLE_RECORD_TYPES`
+      follow (decision 56), and the tool schemas from
+      `build_tool_schemas.py` (decision 58). `ShownRecords` gains `processes`
+      and `process_versions`, `FilterField` gains `process_id`.
+    - *Amends.* Decisions 20, 28 (store T1, T4, T9) and 56 counted fourteen
+      listed types; there are sixteen. Their rules stand.
+    - *Not changed.* A24 rules 1 to 8, the tables and the stored records: the
+      new operations are reads over rows the store already holds, so nothing is
+      migrated. Which runs count for a step is A24 rule 5's and untouched.
+    - *The store reads State 5 left out (round 233, T1).* K-18 and K-19 gave
+      `processes` and `catalogue` reads and changes through `store` and
+      `RecordQuery` five relations, and State 5 kept its lists of 2026-10-03.
+      It now names both modules as callers of `store.read_records` and
+      `store.record_change`, and the four relations something asks. The fifth,
+      `VersionsOfProcess`, is asked by nothing; it stays in the contracts,
+      unused, and State 5 grants it to nobody. No contract changes.
+    - *Imports of `canonical_values`.* The build of 2026-12-18 tells four
+      variants of `IdentitySubject` apart by `isinstance`
+      (`ContractVersionContent`, `CorpusContent`, `ImplementationContent`,
+      `StoredValueContent`). No note asks for it, so each is rejected in
+      `65_imports.json` as `FlowVersionContent` already is (decision 79);
+      decision 97 stands.
+
 ## Texts of earlier states changed by State 6
+
+- States 0, 2, 3, 4 and 5 (2026-12-31, decision 100): the inspect action and
+  K-18 name processes, their versions and the active one (State 0); A24
+  rule 9, A24-7 and required test 9 (State 2); `processes` owns which
+  version is active and gains `read_process` (State 3); the process flow
+  gains the step "Find" (State 4); `get_process`, the two listed types and
+  `public_op:processes.read_process` (State 5). Reopens their rounds.
 
 - State 2 (2026-12-18, decision 96): A01 required test 10, numbers below one
   in magnitude. State 3 (decision 99): `data_provider` owns

@@ -12,6 +12,7 @@
     python tools/design_questions.py carried examples/<case> [--to factory_checks]
     python tools/design_questions.py rejudge examples/<case> --state 7 --unit <module>
     python tools/design_questions.py guide --factory-return --json
+    python tools/design_questions.py shadow examples/<case> [--round round-07]
 
 `ask` runs one round (several independent reviews, grouped into topics; topics
 raised by two reviews are judged) and keeps it under
@@ -43,6 +44,10 @@ what the state owns, checks and receives), and 1 otherwise; a closed round
 never hides a blocking deterministic result. `carried` lists what the
 dispositions carried to later layers.
 
+`shadow` reads a kept State 1 round a second time, with a filter by owning state
+and a judge of State 1 alone, through the Claude CLI login, and keeps the answer
+as shadow-<n>.json beside the round. It changes nothing of the round.
+
 State 7 is asked module by module on the prompts the Factory builds for the
 generated modules (`--factory-root`, default SPEC_WORKBENCH_FACTORY_ROOT or the
 sibling code_factory), from the case's assembled global_spec.json.
@@ -55,8 +60,8 @@ import json
 import sys
 from pathlib import Path
 
-from questions_workbench import service
-from questions_workbench.provider import CodexCliProvider, OpenAIProvider
+from questions_workbench import service, shadow
+from questions_workbench.provider import ClaudeCliProvider, CodexCliProvider, OpenAIProvider
 
 
 def _human_round(summary: dict) -> str:
@@ -157,6 +162,12 @@ def main(argv: list[str] | None = None) -> int:
     again.add_argument("--unit", required=True, help="the unit (State 7: the module) whose latest round to check")
     again.add_argument("--factory-root", type=Path, help="the Factory that builds the State 7 prompts")
     again.add_argument("--json", action="store_true")
+    beside = sub.add_parser("shadow", help="read a kept State 1 round again beside it, without effect on it")
+    beside.add_argument("case", type=Path)
+    beside.add_argument("--round", dest="round_name", help="the round, e.g. round-07 (default: the latest)")
+    beside.add_argument("--filter-model", default="haiku")
+    beside.add_argument("--judge-model", default="sonnet")
+    beside.add_argument("--json", action="store_true")
     listing = sub.add_parser("carried", help="list what the authors' dispositions carried to later layers")
     listing.add_argument("case", type=Path)
     listing.add_argument("--to", help="a state number, generation, factory_checks or deploy")
@@ -222,6 +233,11 @@ def main(argv: list[str] | None = None) -> int:
                 for line in summary.get("author_guidance") or []:
                     print(f"  author: {line}")
             return 0 if args.unit not in summary["open_units"] else 1
+        if args.command == "shadow":
+            report = shadow.run(args.case, ClaudeCliProvider(args.filter_model), ClaudeCliProvider(args.judge_model),
+                                args.round_name)
+            print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else shadow.human(report))
+            return 0
         if args.command == "carried":
             to = None if args.to is None else (int(args.to.removeprefix("state")) if args.to.removeprefix("state").isdigit()
                                                else args.to)

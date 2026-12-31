@@ -56,13 +56,12 @@ def _context(finding: dict[str, Any], text: str, index: SpecIndex) -> str:
     return "\n".join(lines)
 
 
-def _ask(project: Path, findings: list[dict[str, Any]], args: argparse.Namespace) -> list[tuple[dict, dict]]:
+def _ask(project: Path, findings: list[dict[str, Any]], provider: Any, jobs: int) -> list[tuple[dict, dict]]:
     from spec_projection_workbench import projected_spec
 
     index = SpecIndex.build(projected_spec(project))
     texts = _notes(project)
     instruction = judge.INSTRUCTION + judge.rules()
-    provider = _provider(args)
 
     def one(finding: dict[str, Any]) -> tuple[dict, dict]:
         text = texts.get(finding["note_sha"], "")
@@ -71,20 +70,16 @@ def _ask(project: Path, findings: list[dict[str, Any]], args: argparse.Namespace
         except Exception as exc:  # one failed answer is reported, not judged
             return finding, {"error": f"{type(exc).__name__}: {exc}"}
 
-    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         return list(pool.map(one, findings))
 
 
-def cmd_judge(args: argparse.Namespace) -> int:
-    project = Path(args.project)
+def judge_pending(project: Path, provider: Any, *, jobs: int = 4, limit: int = 0) -> dict[str, Any]:
+    """Judge every suspicion that has no judgement on its note's current text; each answer is kept as it comes."""
     judgements = judge.load(project)
-    report = lint_project(project, judged=False)
-    todo = judge.pending(report, judgements)[: args.limit or None]
-    print(f"{len(todo)} suspects to judge", file=sys.stderr)
-    if args.dry_run or not todo:
-        return 0
+    todo = judge.pending(lint_project(project, judged=False), judgements)[: limit or None]
     failed = 0
-    for finding, verdict in _ask(project, todo, args):
+    for finding, verdict in _ask(project, todo, provider, jobs):
         if "error" in verdict:
             failed += 1
             print(f"  {finding['scope']} {finding['signal']} {finding.get('value')!r}: {verdict['error']}", file=sys.stderr)
@@ -92,9 +87,19 @@ def cmd_judge(args: argparse.Namespace) -> int:
         judgements[judge.finding_key(finding)] = verdict
         judge.write(project, judgements)  # each answer kept as it comes
     settled = judge.apply(lint_project(project, judged=False), judgements)["summary"]
-    print(json.dumps({"judged": len(todo) - failed, "failed": failed, "blocks": settled["blocks"],
-                      "suspects_unjudged": settled["suspects_unjudged"]}, indent=2))
-    return 1 if failed else 0
+    return {"judged": len(todo) - failed, "failed": failed, "blocks": settled["blocks"],
+            "suspects_unjudged": settled["suspects_unjudged"], "not_data_unconfirmed": settled["not_data_unconfirmed"]}
+
+
+def cmd_judge(args: argparse.Namespace) -> int:
+    project = Path(args.project)
+    todo = judge.pending(lint_project(project, judged=False), judge.load(project))[: args.limit or None]
+    print(f"{len(todo)} suspects to judge", file=sys.stderr)
+    if args.dry_run or not todo:
+        return 0
+    result = judge_pending(project, _provider(args), jobs=args.jobs, limit=args.limit)
+    print(json.dumps(result, indent=2))
+    return 1 if result["failed"] else 0
 
 
 def cmd_confirm(args: argparse.Namespace) -> int:
@@ -155,7 +160,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
     print(f"{len(cases)} labelled suspects", file=sys.stderr)
     confusion: dict[str, int] = {}
     misses = []
-    for finding, verdict in _ask(project, [f for f, _ in cases], args):
+    for finding, verdict in _ask(project, [f for f, _ in cases], _provider(args), args.jobs):
         got = verdict.get("verdict", "error")
         want = labels[id(finding)]
         confusion[f"{want}->{got}"] = confusion.get(f"{want}->{got}", 0) + 1

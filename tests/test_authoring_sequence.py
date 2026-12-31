@@ -129,3 +129,17 @@ def test_legacy_named_data_tool_declares_pre_contract_role() -> None:
     doc = design_stage6_data.__doc__ or ""
     assert "pre-contract" in doc.casefold()
     assert "semantic state 6 is exact contracts" in doc.casefold()
+
+
+def test_the_index_names_the_graph_of_a_phase_and_its_scenarios() -> None:
+    from kernel_workbench.graphs import GRAPHS
+
+    phases = {entry["id"]: entry for entry in _sequence()["phases"]}
+    assert {entry["graph"] for entry in phases.values() if "graph" in entry} <= set(GRAPHS)
+    assert all("graph" in entry for entry in phases.values() if "semantic_state" in entry)
+    for state in (0, 1, 2):
+        [phase] = [entry for entry in phases.values() if entry.get("semantic_state") == state]
+        assert phase["graph"] == f"state{state}"  # advance has this graph confirm the state's research
+    for entry in phases.values():
+        entered = GRAPHS[entry["graph"]].scenarios if "graph" in entry else {}
+        assert entry.get("scenarios", {}) == {branch: graph for (_, branch), graph in entered.items()}

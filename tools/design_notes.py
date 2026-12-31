@@ -7,12 +7,12 @@ import json
 import sys
 from pathlib import Path
 
-from notes_workbench import gate, language, propagation, service
+from notes_workbench import gate, language, propagation, scenarios, service
 
 
 def _author(args: argparse.Namespace) -> tuple[dict[str, object] | str, int]:
     """The State 7 writing environment (tools/DATA_CLOSURE_WORKBENCH.md)."""
-    from notes_authoring import accept, prompt, request
+    from notes_authoring import accept, binding, prompt, request
     from notes_authoring.index import SpecIndex
     from spec_projection_workbench import projected_spec
 
@@ -22,7 +22,8 @@ def _author(args: argparse.Namespace) -> tuple[dict[str, object] | str, int]:
     if args.author_prompt:
         if args.module not in (spec.get("module_functions") or {}):
             raise ValueError(f"unknown module: {args.module}; modules: {sorted(spec.get('module_functions') or {})}")
-        return prompt.build(args.project, args.module, spec), 0
+        findings = prompt.held_against(gate._data_lint(args.project), args.module, binding.owners(spec))
+        return prompt.build(args.project, args.module, spec, findings), 0
     result = json.loads(Path(args.author_accept).read_text(encoding="utf-8"))
     payload = accept.accept(args.project, args.module, result, spec=spec, write=not args.check)
     return payload, 0 if payload["status"] != "refused" else 1
@@ -55,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     action.add_argument("--review", action="store_true")
     action.add_argument("--gate", action="store_true")
     action.add_argument("--handoff", action="store_true")
+    action.add_argument("--scenario-step", choices=[step for item in scenarios.WITH_STEPS.values() for step in item.steps],
+                        help="one step towards what State 6 lacks for a note: a form of input, a table")
     action.add_argument("--language", action="store_true")
     action.add_argument("--propagate", action="store_true")
     action.add_argument("--author-prompt", action="store_true",
@@ -68,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
         default="HEAD",
         help=(
             "Git revision containing the pre-edit 80_notes.md used by "
-            "--propagate (default: HEAD)"
+            "--propagate (default: HEAD); last-sync names the last commit that "
+            "changed the assembled notes, for edits that are already committed"
         ),
     )
     parser.add_argument(
@@ -135,6 +139,8 @@ def main(argv: list[str] | None = None) -> int:
             payload = language.report(args.project)
         elif args.handoff:
             payload = gate.handoff(args.project)
+        elif args.scenario_step:
+            payload = scenarios.report(args.project, args.scenario_step)
         elif args.propagate:
             payload = propagation.propagate(
                 args.project,
@@ -156,6 +162,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Notes language: {summary['findings']} findings; {summary['blocking']} blocking")
             for code, count in sorted(summary["by_code"].items()):
                 print(f"  {code}: {count}")
+        elif args.scenario_step:
+            print(f"{payload['step']}: ready={str(payload['ready']).lower()}")
+            for item in payload["findings"]:
+                print(f"  {item['code']} - {item['message']}")
         elif args.propagate:
             print(_propagation_human(payload))
         elif args.slice:
@@ -177,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if payload["status"] == "pass" else 1
     if args.gate:
         return 0 if payload["summary"]["handoff_ready"] else 1
-    if args.handoff:
+    if args.handoff or args.scenario_step:
         return 0 if payload["ready"] else 1
     return 0
 

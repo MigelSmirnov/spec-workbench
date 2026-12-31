@@ -260,8 +260,9 @@ means, and the store alone decides it (decision 30): omitted from the answer,
 hold); a caller never checks the answer for absence itself. A call names the
 relation and passes the records its name mentions — a slot, a contract
 version, an implementation and a corpus digest, a flow, a flow version and a
-run, a run, an element, a flow version's node — or, for "by status", the
-status. An element is passed as (`run_id`, `node_id`, `map_index`). A call
+run, a run, an element, a flow version's node, a process, flow versions — or,
+for "by status", the status, for label sets the kind of target, and for stored
+values a digest. An element is passed as (`run_id`, `node_id`, `map_index`). A call
 that passes other arguments is a defect of its caller and
 answers `internal_error` — so does one that omits an argument its relation
 names or passes one of another kind; that defect is decided before any record
@@ -271,7 +272,8 @@ names — every one of them — must exist, or the call is
 relation's name mentions them (A16 rule 1: checks in the order listed); from an existing
 record, an empty answer is a result, not a refusal. A corpus digest is a value,
 not a record: a digest no verdict covers answers none. "Runs by status" and
-"attempts by status" start from no record and are never `unknown_reference`. Only the modules named ask.
+"attempts by status", label sets of a kind and stored values of a digest start
+from no record and are never `unknown_reference`. Only the modules named ask.
 
 | relation | asked by | answers |
 |---|---|---|
@@ -292,6 +294,10 @@ not a record: a digest no verdict covers answers none. "Runs by status" and
 | attempts of an element | `effects` | EffectAttempts M26 |
 | attempts by status | `effects` | EffectAttempts with that status (A11 rule 4) |
 | active grant of a flow version's node | `effects` | the StandingGrant M25, or none |
+| latest activation of a process | `processes` | the ProcessActivation M32, or none when no version of it was ever activated (A24 rule 9) |
+| runs of flow versions | `runs` | Runs M19 of any of the given flow versions, each once |
+| label sets of a kind of target | `catalogue` | LabelSets M34 of that kind |
+| stored values of a digest | `store` itself, for `store.classes_of_digest` | StoredValues M21 of that digest |
 
 ## How answers carry values
 
@@ -361,6 +367,7 @@ rules 4–5. Field schemas and bounds are State 6's. "Agent" means any agent,
 | `get_run` | owner, agent | `runs.read_run` |
 | `compose_process_version` | author | `processes.compose_process_version` |
 | `activate_process_version` | owner | `processes.activate_process_version` |
+| `get_process` | owner, agent | `processes.read_process`: the process with its purpose, its active version with its steps and its ProcessActivation, or that none is active (A24 rule 9) |
 | `read_process_state` | owner, agent | `processes.read_process_state` |
 | `set_labels` | owner, author | `catalogue.set_labels` |
 | `list_flows` | owner, agent | `catalogue.list_flows`: with or without one label, each flow with its labels and facts (A25 rule 4); `list_records` keeps listing flow records unfiltered |
@@ -381,23 +388,27 @@ the whole answer is `internal_error`; no partial answer is returned.
 
 | record type | filter fields |
 |---|---|
-| slots, flows | none |
+| slots, flows, processes | none |
 | contract versions | `slot_id` |
 | implementations, trial cases | `contract_version_id` |
 | trial executions | `implementation_id`, `trial_case_id` |
 | admission verdicts | `implementation_id` |
 | bindings | `status`, `service_id` |
 | flow versions | `flow_id` |
+| process versions | `process_id` |
 | runs | `flow_version_id`, `status` |
 | node executions (the trace) | `run_id`, `executed_implementation`, `executed_binding` — two names for M23's one `executed` field, by the kind of record it names; a record without `executed` matches neither |
 | approvals | `run_id`, `status` |
 | standing grants | `flow_version_id`, `status` |
 | effect attempts | `run_id`, `status` |
 
+A process version is listed whether or not it was ever activated (A24 rule 9).
+
 No other record type is listed: activations are read through `get_slot`, flow
-activations through `get_flow`, stored values within the records that name
-them, spooled files through `read_spooled_file`; asking `list_records` for one
-of them is `invalid_request`.
+activations through `get_flow`, process activations through `get_process`,
+stored values within the records that name them, label sets through
+`list_flows` and `list_slots`, spooled files through `read_spooled_file`;
+asking `list_records` for one of them is `invalid_request`.
 
 `read_spooled_file` takes only a SpooledFile — never a StoredValue — and names
 it by its identity — `run_id`,
@@ -494,6 +505,41 @@ No proof and no check of the steps' flows (A24 rule 2).
 ### State impact
 
 Writes ProcessActivation M32, or nothing.
+
+## `public_op:processes.read_process`
+
+### Owner
+
+`module:processes`. Return a process with its active version and its activation, or none.
+
+### Callers
+
+`module:surface`.
+
+### Inputs
+
+A process name.
+
+### Outputs
+
+The Process M29 with its purpose, and its active ProcessVersion M30 with its
+steps and that version's ProcessActivation M32, or that none is active.
+
+### Observable effect
+
+None.
+
+### Enforces
+
+A24 rule 9: active is the version of the process's latest ProcessActivation in store order.
+
+### Errors
+
+`unknown_reference`.
+
+### State impact
+
+Read-only.
 
 ## `public_op:processes.read_process_state`
 
@@ -1471,7 +1517,7 @@ reuse them, and the next start removes them (A15 rule 3, A18 rule 4).
 
 ### Callers
 
-`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:surface`.
+`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:surface`, `module:processes`, `module:catalogue`.
 
 ### Inputs
 
@@ -1558,7 +1604,7 @@ all.
 
 ### Callers
 
-`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`.
+`module:run_values`, `module:functions`, `module:bindings`, `module:flows`, `module:effects`, `module:runs`, `module:processes`, `module:catalogue`.
 
 ### Inputs
 

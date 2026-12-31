@@ -1679,3 +1679,18 @@ missed. `sandbox`: one note more, the environment's own session and process grou
 two §2 violations (a recipe in k and n; a security note without MUST); both were rewritten and round 277 is
 clear. Every other module differs only in note indices, source positions and the A01 and A03 text; its PASS
 stands.
+
+### Decision 100, processes and versions are listed and one is read (2026-12-31)
+
+Every packet was compared with the accepted case's by note text and lowered specification. `models` gains
+`ActiveProcess`, `GetProcessRequest`, `FilterField.process_id`, two `ShownRecords` fields and the four paging
+operations of the port; `store_persistence` implements them over the same tables, and `earlier_forms` is as
+accepted. `data_provider` marks both types listable, filters versions by `process_id` and adds `get_process` to
+the catalogue, the actor table and the tool schemas. `processes` gains `read_process`; `surface` gains
+`handle_get_process`, and its dispatcher takes the permitted operations from `MCP_CATALOGUE_OPERATIONS`.
+`store` changes in no note: `page_records` finds the page operation of any row model by name, and
+`handle_list_records` shows a field of the same type unchanged, so both serve the two new types as written. The
+accepted code of `store.page_records` enumerates the record types instead and has to be regenerated though its
+notes stand. `flows` and `functions` see only the new enumeration member; every other module differs only in the
+accepted A24 text, its flow and source positions, and its PASS stands. State 7 round 278 raised one violation
+(the dispatcher's inline list), repaired 18ee4ca6; round 279 is clear.

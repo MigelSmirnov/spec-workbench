@@ -19,6 +19,7 @@ Fixture surface used here:
   ``continue_after_approval`` and ``page_records``, as the owner;
 - ``compose_process_version(process_id, purpose, steps)``,
   ``activate_process_version(process_version_id)``,
+  ``read_process(process_id)``,
   ``read_process_state(process_id, subject_digest)``, with ``actor=`` where
   the actor matters;
 - capabilities ``value_digest(json_text)`` (the digest the kernel gives the
@@ -26,9 +27,8 @@ Fixture surface used here:
   ``installation``, ``store_dump()``, ``stop()``, ``restart()`` and
   ``faults.clear_run_positions(run_id)``.
 
-A process version, its activation and a process are not listable record types
-(``LISTABLE_RECORD_TYPES``); "nothing is kept" is read from the public reads
-and from the store's bytes.
+A process activation is not a listable record type (``LISTABLE_RECORD_TYPES``);
+"nothing is kept" is read from the public reads and from the store's bytes.
 """
 
 import pytest
@@ -517,3 +517,75 @@ def test_runs_before_store_positions(semantic_runtime):
     states = _states(rt, "a24_proc", "actions")
     assert states["B"].state == "done"
     assert tuple(states["B"].run_ids) == (new_b.run_id,)
+
+
+def test_processes_are_found_and_read(semantic_runtime):
+    """[witness: verification:kernel_a24_processes_found_and_read]
+
+    A24 Required test 9, A24-7: processes and their versions, never activated
+    ones included, are listed to the owner and to an agent; reading a process
+    answers the version activated last, or that none is; nothing is written.
+    """
+    rt = semantic_runtime
+    _suffix_flow(rt, "a24_f", "/f")
+    steps = {
+        "first": [_step("s_a", ["a24_f"])],
+        "second": [_step("s_a", ["a24_f"]), _step("s_b", ["a24_f"], after=["s_a"])],
+    }
+    versions = {
+        name: rt.compose_process_version(
+            "a24_proc", "p", steps[name], actor=AUTHOR
+        ).process_version
+        for name in ("first", "second")
+    }
+    ids = {name: version.process_version_id for name, version in versions.items()}
+    other = rt.compose_process_version(
+        "a24_other", "q", steps["first"], actor=AUTHOR
+    ).process_version.process_version_id
+    of_process = {"filter_kind": "equals", "field": "process_id", "value": "a24_proc"}
+
+    def check_listed(actor):
+        before = rt.store_dump()
+        processes = rt.page_records("process", page_size=200, actor=actor).records.processes
+        assert [p.process_id for p in processes] == ["a24_other", "a24_proc"]
+        assert [p.purpose for p in processes] == ["q", "p"]
+        every = rt.page_records("process_version", page_size=200, actor=actor).records
+        assert [v.process_version_id for v in every.process_versions] == [
+            other, ids["second"], ids["first"],
+        ]
+        own = rt.page_records("process_version", of_process, page_size=200, actor=actor).records
+        # Newest first (A16 rule 6), whole: what the owner reads before activating.
+        assert list(own.process_versions) == [versions["second"], versions["first"]]
+        after = [step.after for step in own.process_versions[0].steps]
+        assert [list(names) for names in after] == [[], ["s_a"]]
+        assert rt.store_dump() == before
+
+    def check_active(actor, name, activation):
+        before = rt.store_dump()
+        answer = rt.read_process("a24_proc", actor=actor)
+        assert (answer.process.process_id, answer.process.purpose) == ("a24_proc", "p")
+        if name is None:
+            assert answer.active_version is None
+            assert answer.activation is None
+        else:
+            assert answer.active_version == versions[name]
+            assert answer.activation == activation
+        assert rt.store_dump() == before
+
+    for actor in (OWNER, HELPER):
+        check_listed(actor)
+        check_active(actor, None, None)
+        before = rt.store_dump()
+        assert _refusal(rt.read_process, "a24_absent", actor=actor).code == "unknown_reference"
+        assert rt.store_dump() == before
+
+    for name in ("first", "second"):
+        activation = rt.activate_process_version(ids[name], actor=OWNER)
+        for actor in (OWNER, HELPER):
+            check_active(actor, name, activation)
+            check_listed(actor)
+
+    # Another process's activation is not this one's.
+    before = rt.store_dump()
+    assert rt.read_process("a24_other", actor=OWNER).active_version is None
+    assert rt.store_dump() == before

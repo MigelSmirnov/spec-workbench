@@ -99,14 +99,15 @@ ROWS = [
     ("EffectAttempt", "effect_attempt", [("attempt", ATTEMPT)],
      [("element", ELEMENT), ("run_id", STR), ("status", "AttemptStatus")],
      [("RUN_ID", "run_id"), ("STATUS", "status")], [("status",), ("element",)], True),
-    # K-18 / K-19: never listed by list_records (State 5, "No other record type
-    # is listed"); read by id or through VersionsOfProcess,
+    # K-18 / K-19: processes and their versions are listed (decision 100); a
+    # ProcessActivation and a LabelSet never are (State 5, "No other record type
+    # is listed"). Read by id or through VersionsOfProcess,
     # LatestActivationOfProcess and LabelSetsOfKind. A ProcessActivation and a
     # LabelSet are each one issued record with its own store position, as a
     # FlowActivation is (M32, M34), so their key is store_position.
-    ("Process", "process", [("process_id", STR)], [], None, [], False),
+    ("Process", "process", [("process_id", STR)], [], [], [], False),
     ("ProcessVersion", "process_version", [("process_version_id", STR)],
-     [("process_id", STR)], None, [("process_id",)], False),
+     [("process_id", STR)], [("PROCESS_ID", "process_id")], [("process_id",)], False),
     ("ProcessActivation", "process_activation", [("store_position", INT)],
      [("process_id", STR), ("process_version_id", STR)], None, [("process_id",)], False),
     ("LabelSet", "label_set", [("store_position", INT)],
@@ -362,12 +363,15 @@ def main() -> None:
     }
     dump("70_data_provider_closure.json", provider)
 
+    # The readings of records kept by earlier releases (decision 67) are authored
+    # in the closure, not derivable from ROWS: carried over, never dropped.
+    earlier_forms = load("70_persistence_closure.json")["backend_ir"]["earlier_forms"]
     dump("70_persistence_closure.json", {
         "schema_version": "spec_workbench_persistence_closure.v1",
         "status": "closed",
         "backend_ir": {
             "kind": "persistence_backend",
-            "schema_version": 3,
+            "schema_version": 4,
             "backend": {"engine": "sqlite", "emitter": "sqlite_sync_v2"},
             "conventions": {"assert_open": "inside_try", "guard_reraise": "unchanged",
                             "codec_naming": "row_to_snake_model", "primary_key_not_null": "always"},
@@ -377,6 +381,7 @@ def main() -> None:
                 "repository": REPOSITORY, "module": MODULE, "schema_function": SCHEMA_FUNCTION,
                 "emission": "table", "transaction": "external", "methods": methods,
             }],
+            "earlier_forms": earlier_forms,
         },
     })
     write_interface_notes(methods)

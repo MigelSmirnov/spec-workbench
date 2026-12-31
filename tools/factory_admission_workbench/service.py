@@ -1534,6 +1534,15 @@ def check(
         _behavior_checks_check(case_root),
         _notes_data_lint_check(case_root),
     ]
+    import design_model_cards as cards
+    model_case = case_root or source.parent
+    if cards.required(model_case):
+        try:
+            cards.verify(model_case)
+        except (OSError, ValueError) as exc:
+            checks.append(AdmissionCheck("FA026", CHECK_BLOCK, f"State 1 cards: {exc}", {}))
+        else:
+            checks.append(AdmissionCheck("FA026", CHECK_PASS, "State 1 matches the model cards.", {}))
     validation_check, validation_report = _factory_validation_check(factory_root, source)
     inspector_check, inspector_report = _factory_inspector_check(
         factory_root, project, source

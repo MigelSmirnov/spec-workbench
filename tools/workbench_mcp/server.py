@@ -118,6 +118,10 @@ def workbench_state(project: str) -> dict[str, Any]:
     `gateway_commit` the workbench commit answering: compare both with the
     line you work on.
 
+    `authoring.accepted_line_warning`, when set, says the case is not on the
+    specification its Factory project accepted: stop and report it, the rest of
+    the answer describes an outdated case.
+
     `authoring.diagnosis` is the whole case beside that phase: what every
     check of the standard leaves open per owning state, what could not be
     checked, and the Factory's spec check (design_diagnose in brief). The

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 import design_behavior_checks
+import design_model_cards
 import design_closure_gaps
 import design_decision_witness
 import design_router_context
@@ -284,6 +285,13 @@ def run(project: Path, name: str, *, factory_root: Path | None = None) -> CheckR
     function = CHECKS.get(name)
     if function is None:
         raise AssemblyWorkbenchError(f"Unknown assembly check: {name}")
+    if name == "identity" and design_model_cards.required(project):
+        try:
+            design_model_cards.verify(project)
+        except (ValueError, OSError) as exc:
+            return _normalize(name, {"summary": {"errors": 1}, "findings": [
+                {"severity": "error", "code": "state1_card_mismatch", "message": str(exc)}
+            ]})
     try:
         if name == "persistence":
             report = persistence_coverage(

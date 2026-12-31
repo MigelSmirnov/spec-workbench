@@ -1169,15 +1169,17 @@ EffectAttempt M26 and the concluding NodeExecution M23 written by
 ### Trigger
 
 An agent with the author right composes a process version; the owner
-activates it; the owner or an agent asks where a subject stands in it.
+activates it; the owner or an agent finds processes and their versions, reads
+which version is active, and asks where a subject stands in it.
 
 ### Boundary
 
 `module:surface` checks the request's token against
 `capability:installation.current_token_list` (A16 rules 1–2) and its actor
 (A16 rule 3): composing is an agent's with the author right, activating the
-owner's, reading the state the owner's or any agent's. `module:processes` owns
-composition, activation and the state read (A24). `module:flows` answers
+owner's, finding and reading a process and reading the state the owner's or any
+agent's. `module:processes` owns composition, activation, which version is
+active, and the state read (A24). `module:flows` answers
 whether a flow exists, a flow version's ports, the active version and its
 highest effect class; `module:runs` answers every run of a flow;
 `module:store` the classes of a digest. `module:canonical_values` computes the
@@ -1201,11 +1203,16 @@ leaves as the answer and is not stored.
    on the first failure. Otherwise it computes `process_version_id` with
    `capability:canonical_values.content_identity`; an equal version is
    returned unchanged (A01), a new one written.
-2. **Activate.** `capability:processes.activate_process_version` returns the
+2. **Find.** `module:surface` lists processes and process versions, a version
+   never activated included, through `capability:store.page_records`, and
+   `capability:processes.read_process` answers one process with its active
+   version and activation, or that none is active (A24 rule 9). Nothing is
+   written. Next decision: the owner's — activate a version, or none.
+3. **Activate.** `capability:processes.activate_process_version` returns the
    active activation unchanged when the version is active, and otherwise
    writes a ProcessActivation that replaces the previous one, stamped by
    `capability:clock.kernel_now` (A24 rule 2).
-3. **Read the state.** `capability:processes.read_process_state` refuses an
+4. **Read the state.** `capability:processes.read_process_state` refuses an
    unknown process, one without an active version, and a digest for which
    `capability:store.classes_of_digest` returns nothing (A24 rule 3). It
    takes the subject's class as the highest of those classes
@@ -1228,6 +1235,9 @@ leaves as the answer and is not stored.
   `module:processes`.
 - The process's active version and its ProcessActivation naming the owner.
   Produced by `module:processes`.
+- The processes and versions there are, and one process with its active
+  version or none. Produced by `module:surface` and `module:processes`, not
+  stored.
 - The subject's state: per step `done` with its runs, `not_reached`,
   `waiting` with why, or `ready` with its flows. Produced by
   `module:processes`, not stored.
@@ -1236,8 +1246,8 @@ leaves as the answer and is not stored.
 
 - Actor and schema refusals: `module:surface` (A16 rules 1, 3, 4); an agent's
   activation is refused there and nothing is kept (A24 rule 2).
-- Composition refusals and the state read's refusals: `module:processes`,
-  recording nothing.
+- Composition refusals, the state read's refusals and an unknown process
+  read: `module:processes`, recording nothing.
 - No cleanup duty: composition and activation are single store calls; a
   state read writes nothing.
 

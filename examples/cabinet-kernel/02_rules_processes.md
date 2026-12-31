@@ -86,6 +86,15 @@ subject as a value digest (T24, M33) and the store positions of a run (M19).
 8. A state read records nothing, starts, schedules and retries no run, and
    grants nothing: a step runs only as a run of its flow does, under A06, A10
    and A12. The same records give the same answer.
+9. Reading a process, by the owner or any agent, answers the Process M29,
+   its active version M30 with its steps and the ProcessActivation M32 that
+   made it active, or that none is active; an unknown process is refused as
+   an unknown reference (A16 rule 1). Active is the version of the process's
+   latest ProcessActivation in store order. Processes and process versions
+   are listed as other records are (A16 rule 6), a version never activated
+   included; that is how the owner finds what to activate. The answers carry
+   no value, so an agent gets them as the owner does; reading records
+   nothing.
 
 ### Formal invariants
 
@@ -103,6 +112,8 @@ A24-4: counts(R, S, d) <-> qualifies(R, S) AND (
          (Q.ended_position = none OR Q.ended_position < R.started_position)
 A24-5: state(records) = state(records)                (a function of the records)
 A24-6: read_state -> no_record_written AND no_run_started
+A24-7: active(process) = version named by the latest ProcessActivation of process,
+       or none; read(process) -> no_record_written
 ```
 
 ### Required tests
@@ -143,6 +154,15 @@ A24-6: read_state -> no_record_written AND no_run_started
    after the update count; a run of the next step that started before the
    update, with no `started_position`, does not count, whatever it took in.
    [witness: verification:kernel_a24_runs_before_store_positions]
+9. A24-7: Two versions of a process are composed and none is activated. The
+   owner and an agent both list the process and both versions with their
+   steps, and reading the process answers that none is active. The owner
+   activates the first version, then the second: each read answers the
+   version activated last with its activation, and both versions stay
+   listed. Versions listed by another process's name are not among them,
+   reading an unknown process is an unknown reference, and no read or
+   listing writes a record.
+   [witness: verification:kernel_a24_processes_found_and_read]
 
 ### Consequence
 
