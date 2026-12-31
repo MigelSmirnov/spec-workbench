@@ -65,14 +65,14 @@ def test_nothing_is_written_when_the_kernel_answers_otherwise(done, tmp_path, mo
     assert not done
 
 
-def test_without_a_kernel_the_direct_rule_decides_and_the_report_says_so(done, tmp_path, monkeypatch):
+def test_without_a_kernel_nothing_is_done_unless_the_author_lets_the_direct_rule_decide(done, tmp_path, monkeypatch):
     def absent(case, **kwargs):
         raise KernelWorkbenchError("No Execution Kernel checkout")
     monkeypatch.setattr(service, "shadow", absent)
-    report = authoring_advance.advance(tmp_path, following=_named("notes.propagate", None))
+    report = authoring_advance.advance(tmp_path, engine="auto", following=_named("notes.propagate", None))
     assert report["performed"][0]["engine"] == "direct" and "No Execution" in report["performed"][0]["why"]
     with pytest.raises(authoring_advance.AdvanceError, match="did not answer"):
-        authoring_advance.advance(tmp_path, engine="kernel", following=_named("notes.propagate"))
+        authoring_advance.advance(tmp_path, following=_named("notes.propagate"))
 
 
 def _direct(monkeypatch, **changes: dict[str, object]) -> None:

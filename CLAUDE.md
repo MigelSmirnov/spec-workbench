@@ -8,7 +8,12 @@ two kinds of work with different rules; know which one you are in.
 
 ## 1. Carry a case
 
-Three commands, in this order. Do not search the repository, scan branches, or
+Start with one call of the workbench MCP: `next_step(<project>)`. It runs the case's graph in Execution Kernel and
+returns the step, what to read and the kernel commit that ran. On `error`, stop and report it. If the project is
+unknown, `list_workbench_cases` names them. Without the MCP server, say so, and use the commands below with the kernel
+check of section 2.
+
+The same from a shell, and the full answer behind the step. Do not search the repository, scan branches, or
 choose tools from memory or filename prefixes to find the project or its next step.
 
 ```bash
@@ -31,7 +36,7 @@ To edit on the canonical local branch, use the `local` form:
 
 - `python tools/authoring.py local <project> next` — its `rooms` field opens the registered forms in that same
   working copy ([local authoring rooms](tools/AUTHORING_ROOMS.md)).
-- `python tools/authoring.py local <project> advance --engine kernel` — after an edit: does the steps a tool may do and returns the
+- `python tools/authoring.py local <project> advance` — after an edit: does the steps a tool may do and returns the
   next step that needs you. It commits nothing. `--rounds` also runs the steps a model answers, which spend the
   model's quota: use it when the owner agreed to that.
 
@@ -63,10 +68,10 @@ and `state2_owner`; `tools/decision_answer.py` closes a question by binding it t
 
 A step is decided and run only through Execution Kernel. A state that has no graph yet gets one; it does not get a
 rule beside the kernel. Its code is the private repository `execution-kernel`, cloned beside this one
-(`../execution-kernel`) or named by `SPEC_WORKBENCH_KERNEL_ROOT`. This repository is public: never commit the kernel's
+(`../execution-kernel`, found from any linked worktree too) or named by `SPEC_WORKBENCH_KERNEL_ROOT`. This repository is public: never commit the kernel's
 code here.
 
-Before work on a case, check that the kernel answers, with the graph of the state the case is in (`state0`, `state1`,
+`next_step` does this check itself. Without the MCP server, check before work on a case that the kernel answers, with the graph of the state the case is in (`state0`, `state1`,
 `state2`, `notes`, `assembly`):
 
 ```bash
@@ -75,11 +80,11 @@ python tools/design_kernel_shadow.py <project> --graph state0
 
 `agree=true` means the kernel ran and names the same step as the direct rule. It reads the canonical ref; for local
 edits pass `--case <path>` instead of the project. If the kernel is missing or disagrees, stop and report it; do not go
-around it. Always give `advance` the option `--engine kernel`: without it a missing kernel is passed over silently.
+around it. `advance` requires the kernel by default; do not pass `--engine auto` or `direct` on a case.
 
 Three places do not follow this yet. Do not take them for the design, and do not add another of the kind:
 
-- `authoring next` applies the graph's rule in Python and does not start the kernel;
+- `authoring next` applies the graph's rule in Python and does not start the kernel (`next_step` does);
 - the graphs only read: the action they name is performed outside them;
 - the State 2 question steps are on only for projects with `state2_delegated` in `PROJECT_INDEX.json`.
 
