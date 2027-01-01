@@ -1,18 +1,20 @@
 # State 2 — PresuPro rules and decisions
 
-Sources are cited as in States 0 and 1: `R0-nn` (frame), `OR-nn` (owner rules), `OD-nn` (decisions taken under the owner's delegation of 2026-12-30, `sources/delegated_decisions_20261230.md`), `Mnn` (models), `brief §n`. An `OD` decision binds until the owner decides otherwise. A rule marked **(inference)** is the author's reading, not the owner's words. An unmarked rule restates a cited source.
+Sources are cited as in States 0 and 1: `R0-nn` (frame), `OR-nn` (owner rules), `OD-nn` (decisions taken under the owner's delegation, `sources/delegated_decisions_20261230.md`), `Mnn` (models), `brief §n`. An `OD` decision binds until the owner decides otherwise, and an owner's decision prevails over it. A rule marked **(inference)** is the author's reading, not the owner's words. An unmarked rule restates a cited source.
 
-Keys of the form `PRODUCT_BRIEF:xxxxxxxx` name one marked paragraph of the brief. Each decision lists, after its rules, the owner's decisions it records under such keys. Where a later decision replaced part of a paragraph, the later one stands and the list says so.
+Keys of the form `PRODUCT_BRIEF:xxxxxxxx` name one marked paragraph of the brief. Each decision lists, after its rules, the owner's decisions it records under such keys. Where a later decision replaced part of a paragraph, the later one stands and the list says so. A key that the edition of 2027-01-01 no longer has names the paragraph as the earlier edition held it.
 
-`INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`.
+`INV-01` to `INV-04` keep their numbers from the brief; new invariants start at `INV-05`. New questions start at `OQ-11`. One question still stands at the end, `OQ-39`; it is handed to State 5.
 
-The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/owner_rules_20261223.md`, OR-56 to OR-72, and confirmed further readings in OR-73 to OR-77. The owner answered OQ-28 on 2026-12-26 in OR-78. The same day the owner answered the twelve questions of research-01 in OR-79 to OR-90, confirmed in OR-91 how earlier decisions are read, settled four topics of question round 1 in OR-92 to OR-95 and two topics of question round 2 in OR-96 and OR-97, and closed open question 10 of the frame in OR-98. On 2026-12-30 four more topics were settled under the owner's delegation in OD-01 to OD-04, eight topics of question round 4 in OD-07 to OD-10, six topics of question round 5 in OD-11, five topics of question round 6 in OD-12, five topics of question round 7 in OD-13, three topics of question round 8 in OD-14, and two topics of question round 9 in OD-15. Where OD-08, OD-09 and OD-11 speak otherwise of the time between a restore and the end of the reconciliation with «Documents», OD-12 stands. OD-13 makes OD-12 more precise, and OD-14 makes both more precise. OD-15 makes OD-09 and OD-14 more precise. In OR-99, dated 2026-12-31, the owner replaced OD-04, which no longer binds. OD-16, of the same date, makes OR-99 more precise. OD-17, also of that date, settles six topics of question round 12 and makes OR-99 and OD-16 more precise; for the giving of neutral names and the confirmations of the move it is an exception to the general reading of OR-91, point 3. OD-18, of the same date too, settles three topics of question round 13 and makes OD-17 more precise. OD-19, of that date as well, settles three topics of question round 14 and makes OD-17 and OD-18 more precise. OD-20, of the same date, settles three topics of question round 15 with one rule, and point 1 of OD-19 is read by it. The questions are closed here:
+OR-117 made the invoice a document at the estimate. OR-98, OR-104, OR-108, OR-113 and OR-116 no longer bind, and with them went the mark "withdrawn" and the limit of one Holded document and one replacement for a version. The rules of invoices are A17 and A18. OR-99 replaced OD-04. Where OD-08, OD-09 and OD-11 speak otherwise of the time between a restore and the end of the reconciliation with «Documents», OD-12 stands, and OD-13 and OD-14 make it more precise. For the neutral names and confirmations of the move, OD-17 is an exception to the general reading of OR-91, point 3.
+
+These questions are closed:
 
 | closed question | decision | recorded in |
 |---|---|---|
 | OQ-01 of the frame, OQ-11 | OR-56 | A3 |
-| OQ-02 of the frame, OQ-12 | OR-57 | A3 |
-| OQ-10 of the frame; round-03, T1 | OR-98, OD-02 | A10, A11 |
+| OQ-02 of the frame, OQ-12 | OR-57, OD-55 | A3 |
+| OQ-10 of the frame; round-03, T1 | OR-117, OD-51 (they replace OR-98) | A18 |
 | OQ-13 | OR-58, OR-75, OR-76 | A12 |
 | OQ-14 | OR-59, OR-77 | A2, A4 |
 | OQ-15 | OR-60 | A8 |
@@ -22,13 +24,23 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | OQ-19 | OR-64 | A13 |
 | OQ-20 | OR-65 | A5 |
 | OQ-21 | OR-66 | A5 |
-| OQ-22 | OR-67 | A11 |
+| OQ-22 | OR-67, OD-50 | A11 |
 | OQ-23 | OR-68 | A11 |
 | OQ-24 | OR-69 | A10, A11 |
 | OQ-25 | OR-70 | A13, A15 |
 | OQ-26 | OR-71 | A14 |
 | OQ-27 | OR-72 | A16 |
 | OQ-28 | OR-78 | A3 |
+| OQ-29; State 1 round-19, T47 | OD-57 | A14, A18 |
+| OQ-30; State 1 round-19, T2; round-20, T6; round-21, T28 | OD-57 | A15, A18 |
+| OQ-31; State 1 round-19, T26; round-20, T25; round-21, T18; round-22, T28 | OD-57 | A18 |
+| OQ-32; State 1 round-20, T12 | OD-57 | A11, A17 |
+| OQ-33; State 1 round-20, T20 | OD-57 | A15 |
+| OQ-34; State 1 round-20, T36 | OD-57 | A15 |
+| OQ-35; State 1 round-21, T24 | OD-57 | A17 |
+| OQ-36; State 1 round-22, T1 | OD-57 | A14, A18 |
+| OQ-37; State 1 round-22, T10 | OD-57 | A14, A18 |
+| OQ-38; State 1 round-22, T26 | OD-57 | A14 |
 | research-01, 1 | OR-79 | A11 |
 | research-01, 2 | OR-80 | A8 |
 | research-01, 3 | OR-81 | A3, A8 |
@@ -36,7 +48,7 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | research-01, 5 | OR-83 | A4 |
 | research-01, 6 | OR-84 | A7 |
 | research-01, 7 | OR-85 | A5, A7 |
-| research-01, 8 | OR-86 | A10 |
+| research-01, 8 | OR-86, OR-117 | A10, A17, A18 |
 | research-01, 9 | OR-87 | A9, A11 |
 | research-01, 10 | OR-88 | A13 |
 | research-01, 11 | OR-89 | A13 |
@@ -49,31 +61,31 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | round-02, T5 | OR-97 | A11 |
 | round-03, T3 | OD-01 | A1, A2 |
 | round-04, T1 and T16 | OD-07 | A7, A11 |
-| round-04, T4 | OD-08 | A10, A11, A14 |
+| round-04, T4 | OD-08 | A14, A18 |
 | round-04, T7 | OD-09 | A10 |
 | round-04, T12 | OD-10 | A1, A9 |
 | round-04, T19 | OD-10 | A13 |
-| round-04, T20 | OD-10 | A10 |
+| round-04, T20 | OD-10 | A18 |
 | round-04, T21 | OD-10 | A9, A15 |
 | round-05, T5 | OD-11 | A13 |
 | round-05, T6 | OD-11 | A8, A14 |
 | round-05, T7 | OD-11 | A14 |
-| round-05, T8 | OD-11 | A10 |
+| round-05, T8 | OD-11 | A18 |
 | round-05, T12 | OD-11 | A1, A8, A9, A10, A11, A14 |
-| round-05, T13 | OD-11 | A5, A10 |
+| round-05, T13 | OD-11; its point on an exhausted replacement is lifted (OR-117) | A18 |
 | round-06, T1 | OD-12 | A5, A14 |
-| round-06, T8 | OD-12 | A10, A14 |
+| round-06, T8 | OD-12 | A14, A18 |
 | round-06, T11 | OD-12 | A8, A14 |
 | round-06, T12 | OD-12 | A11, A14 |
-| round-06, T14 | OD-12 | A10, A11, A14 |
+| round-06, T14 | OD-12 | A11, A14 |
 | round-07, T2 | OD-13 | A11, A14 |
 | round-07, T5 and T9 | OD-13 | A10, A11, A14 |
 | round-07, T6 | OD-13 | A1, A14 |
 | round-07, T16 | OD-13 | A8, A14 |
-| round-08, T1 | OD-14 | A14 |
-| round-08, T5 | OD-14 | A10 |
+| round-08, T1 | OD-14, OD-21 | A14 |
+| round-08, T5 | OD-14 | A10, A18 |
 | round-08, T9 | OD-14 | A1, A9, A14 |
-| round-09, T1 and T7 | OD-15 | A10 |
+| round-09, T1 and T7 | OD-15 | A18 |
 | round-12, T1, T9, T13 and T14 | OD-17 | A15 |
 | round-12, T6 | OD-17 | A14, A15 |
 | round-12, T7 | OD-17 | A5, A15 |
@@ -83,13 +95,15 @@ The owner answered OQ-11 to OQ-27 on 2026-12-25 in the numbering of `sources/own
 | round-14, T8 | OD-19 | A7, A15 |
 | round-15, T2 and T5 | OD-20 | A15 |
 | round-15, T4 | OD-20 | A5, A15 |
-| State 1 round-16, T6 | OR-99 (it replaces OD-04); OD-16, OD-17, OD-18, OD-19 and OD-20 make it more precise | A5, A13, A15 |
-| State 1 round-16, T7 | OD-02 | A10, A11 |
+| State 1 round-16, T6 | OR-99, made more precise by OD-16 to OD-20 | A5, A13, A15 |
+| State 1 round-16, T7 | OR-117, OD-51 | A18 |
 | State 1 round-16, T8 | OD-03 | A6, A11, A13 |
+| State 1 round-17, T8, T11 and T29 | OR-117, OD-27, OD-49, OD-52 | A14, A17, A18 |
+| State 1 round-17, T17 | OD-46 | A15 |
+| State 1 round-17, T28 | OD-43 | A15 |
+| rounding of the fee share, left open in OR-106 | OD-24 | A17 |
 
-The readings of OR-91 are recorded in A2 (numbers and reason categories), A5 (owner's actions through Kernel) and A6 (unsaved input at a handover).
-
-Two more decisions of 2026-12-30 answer no numbered question. OD-05, on a project Registry calls archived, is recorded in A11. The ten points of OD-06 are recorded in A5 (points 1 and 2), A9 (3), A8 (4), A4 (5), A10 (6), A6 (7, 9 and 10) and A7 (8).
+The readings of OR-91 are recorded in A2 (numbers and reason categories), A5 (owner's actions through Kernel) and A6 (unsaved input at a handover). OD-05, on a project Registry calls archived, is recorded in A11. The points of OD-06 are recorded in A4, A5, A6, A7, A8, A9 and A18. The points of OD-57 are recorded in A4, A5, A8, A11, A14, A15, A17 and A18, and those of OD-58 in A1, A4, A10, A13, A14 and A18.
 
 "Responsibility" names the one future responsibility that must hold an invariant. State 3 decides which module carries it.
 
@@ -104,7 +118,7 @@ Two more decisions of 2026-12-30 answer no numbered question. OD-05, on a projec
 3. One operation takes at most one reading of the clock and uses it for everything it writes or compares. A repeated command takes no new instant: it returns the result with the instant first written. (inference from R0-21)
 4. These instants come from the PresuPro clock:
    - the fixing of a version (M07 F03);
-   - the publication of an offer, read when the confirmation of «Documents» is recorded (M08 F03), except for an offer that the reconciliation after a restore itself records (rule 5). A publication confirmed later is no exception, also when that reconciliation had found it still in progress (OD-14);
+   - the publication of an offer, read when the confirmation is recorded, whether «Documents» confirmed it or the owner named the outcome (M08 F03, OD-14, OD-54). A publication confirmed later gets its moment the same way, also when the reconciliation after a restore had found it still in progress (OD-14). The one exception is in rule 5;
    - the withdrawal of a manual mark (M10 F06);
    - the adding of a price list item and each change of its price, unit or tax basis (M15 F08);
    - the first change not yet in a backup copy, from which the hour of A14 rule 1 counts (OR-92);
@@ -113,21 +127,23 @@ Two more decisions of 2026-12-30 answer no numbered question. OD-05, on a projec
    - the date of a client's answer, as the decisions service recorded it (M09 F04);
    - the date of the client's decision in a manual mark, typed by the owner as a calendar date without a time (M10 F05);
    - the designation of a catalogue edition, which is text even when it looks like a date (M13 F02);
-   - the moment of publication of an offer that the reconciliation after a restore itself records, as «Documents» reports it (OD-11, OD-13, OD-14, A14 rule 14);
+   - the moment of publication of an offer that the reconciliation after a restore itself recorded. Only such an offer takes its date of publication from «Documents», and the date is the one «Documents» reported (OD-11, OD-14, A14 rule 14);
    - the time of the daily outside copy, as the separate tool of the installation reports it (A14);
    - every date brought by the move, as the running service recorded it.
-6. A date the running service did not record stays absent. (inference: M07 and M11 leave unrecorded facts absent) So does the moment of publication of an offer that the reconciliation after a restore itself records when «Documents» reports none (OD-11, OD-13, OD-14). A moment of publication the restored store already holds stays as it was written, even if «Documents» reports none (OD-13) or another one. (another one: inference from M08, which writes the moment once) A moved offer without a moment of publication is shown with no duration of waiting (OD-10), and so is an offer recorded by that reconciliation without one. (offer recorded by the reconciliation: inference from OD-10 and OD-11) The missing moment does not affect the status of either, which follows A9 rule 9 and A10 rule 6 as for any offer. (last sentence: inference, since OR-61 gives the status to the deciding record)
+6. A date the running service did not record stays absent. (inference: M07 and M11 leave unrecorded facts absent) So does the moment of publication of an offer that the reconciliation after a restore itself records when «Documents» reports none (OD-11). A moment of publication the restored store already holds stays as it was written, even if «Documents» reports none or another one. (inference from OD-13 and M08, which writes the moment once) A moved offer without a moment of publication is shown with no duration of waiting (OD-10), and so is an offer recorded by that reconciliation without one. (offer recorded by the reconciliation: inference from OD-10 and OD-11) The missing moment does not affect the status of either, which follows A9 rule 9 and A10 rule 8 as for any offer. (last sentence: inference, since OR-61 gives the status to the deciding record)
 7. The change date of a price list item is kept as an instant and may be shown as a date. Two changes on one day therefore remain two different designations in applied prices. (inference from OR-51)
-8. The time an offer has waited is the current reading minus the moment of publication. If the clock stands earlier than that moment, the wait is shown as zero. The age of a backup copy is measured the same way, so a copy dated later than the current reading is not treated as expired. If the clock stands earlier than the first change not yet in a copy, a copy is due at once. (inference; last sentence from the tolerated loss of R0-19)
-9. Precedence between commands, revisions, versions, editor assignments, offers and client decisions never rests on comparing clock readings. It rests on their numbers and on the order in which they were recorded. (inference: a workstation clock can be set back)
+8. The time an offer has waited is the current reading minus the moment of publication. If the clock stands earlier than that moment, the wait is shown as zero. The age of a backup copy is measured the same way, so a copy dated later than the current reading is not treated as expired. If the clock stands earlier than the first change not yet in a copy, a copy is due at once. (inference; last sentence from the tolerated loss of R0-19) A restore does not distort the wait the owner is shown: with a moment of publication of 10:00 UTC it is exactly two hours at 12:00 UTC, both when that moment was in the copy and when the publication was confirmed after the reconciliation (OD-58, A14 rule 14).
+9. Precedence between commands, revisions, versions, editor assignments, offers, attempts to send and client decisions never rests on comparing clock readings. It rests on their numbers and on the order in which they were recorded. (inference: a workstation clock can be set back)
 
 Owner's decisions recorded in these rules:
 
 - `delegated_decisions_20261230:OD-01` (rule 2);
 - `delegated_decisions_20261230:OD-10`, the waiting offer without a date (rule 6; the rule on the wait itself is A9 rule 12);
-- `delegated_decisions_20261230:OD-11`, point 3, the date of a found publication (rules 4 to 6; the rest is A14 rule 14);
-- `delegated_decisions_20261230:OD-13`, point 2, the known date that stays (rules 4 to 6; the rest is A14);
-- `delegated_decisions_20261230:OD-14`, point 2, the moment of a publication confirmed later (rules 4 to 6; its test is INV-59 in A14).
+- `delegated_decisions_20261230:OD-11`, the date of a found publication (rules 5 and 6; the rest is A14 rule 14);
+- `delegated_decisions_20261230:OD-13`, the known date that stays (rule 6; the rest is A14);
+- `delegated_decisions_20261230:OD-14`, the moment of publication (rules 4 and 5; its test is INV-59 in A14);
+- `delegated_decisions_20261230:OD-54`, the date of an offer recorded by the owner's word (rule 4; the rest is A10 rule 5);
+- `delegated_decisions_20261230:OD-58`, the wait after a restore (rule 8; its tests are INV-59 and INV-61 in A14).
 
 ### Formal invariants
 
@@ -162,7 +178,11 @@ Any operation that writes a fresh instant must receive the time source in its co
 | proposal origin and outcome (M06) | enumeration in `models` |
 | offer status (M08) | enumeration in `models` |
 | client decision outcome; manual mark channel (M09, M10) | enumeration in `models` |
-| document kind; document outcome, "withdrawn" included (M11, OR-98) | enumeration in `models` |
+| kind of a hand-over: estimate document, publication of an offer, invoice as a presupuesto, invoice as a draft factura (M11 F03) | enumeration in `models` |
+| outcome of a hand-over: sent, confirmed, refused, needs reconciliation, failed (M11 F07) | enumeration in `models` |
+| the owner's word on an unknown outcome: exists, does not exist (M11 F12) | enumeration in `models` |
+| invoice kind: presupuesto, factura (M17 F03) | enumeration in `models` |
+| invoice origin (M17 F04); how an invoice line came about: taken, put together, own, share of the fee (M17 F07) | enumeration in `models` |
 | catalogue kind; connected or disconnected (M12) | enumeration in `models` |
 | the two measures of the cost of materials: price for the client, internal cost (OR-59, OR-77) | enumeration in `models` |
 | refusal kinds: the one kind "no access", and a kind for each exact cause after it (OR-94, A5 rule 6) | enumeration in `models` |
@@ -183,7 +203,13 @@ Any operation that writes a fresh instant must receive the time source in its co
 2. Tokens are secrets. They are read from the system keyring or the protected configuration (R0-06) and are never values of the specification.
 3. The order of calculation (A3) is behaviour of the program. It is neither a setting nor editable data. It changes only with a new version of the program, which carries a new edition of rules (OR-44, OR-91).
 4. The owner changes the numbers of a calculation without a new version of the program: prices, percentages, the tax rates and the limit of the share of materials (OR-44, OR-91). The product keeps no separate set of rules with a history of changes (OR-44); a fixed version keeps the rate it was calculated with. The currency and the money step belong to the order of calculation, the zero rate is the meaning of its mode, and the backup periods are not numbers of a calculation, so these stay with the program. (last sentence: inference)
-5. These stay design facts outside the spec: the layout of machines, disk encryption, the separation of the agent's process from the data and tokens of the services that work with clients (R0-06), the encryption and sending of the daily outside copy by the separate tool, the owner's choice of SQLite for the store, the action class and data class declared with each operation's contract (A5 rule 12), the grounds in `ES_RULE_SOURCES.md`, and the reasons for each decision.
+5. These stay design facts outside the spec:
+   - the layout of machines, with the workstation on Omarchy and the decisions service on the VPS (brief §1, §3), disk encryption, and the separation of the agent's process from the data and tokens of the services that work with clients (R0-06);
+   - that Registry holds the link to the real object and the token by which the platform reaches PresuPro (brief §1). PresuPro's own check of that token is A5 rule 1;
+   - that the tokens of Holded and the portal are kept by «Documents», not by PresuPro (brief §1, R0-03);
+   - the encryption and sending of the daily outside copy by the separate tool, and the owner's choice of SQLite for the store;
+   - the action class and data class declared with each operation's contract (A5 rule 12);
+   - the grounds of changeable norms and the reasons for each decision. A norm is cited by the permanent identifier of its row in `ES_RULE_SOURCES.md`, which also holds the order of its update (brief §3): CAT-03 for retention at deletion, IVA-01 for the reduced rate, IVA-03 for the check of IVA, IVA-04 for the mode without IVA.
 6. The measure of the cost of materials, the tax rates and the limit are set by the owner in the configuration of the installation. No operation offered to the agent changes them. (place and agent's exclusion: inference from OR-91 and R0-23, since they affect the tax and its warning)
 7. In this document "the mode 21 %" and "the mode 10 %" are names of modes. A changed rate changes the number a mode is calculated with, not the mode or its marks. A rate or limit is an exact decimal from 0 % to 100 %; any other value is refused and not replaced by the default. (inference)
 8. The list of reason categories is the owner's data, not a closed vocabulary. The owner adds and renames categories without a new version of the program (OR-49, OR-91). A later start or update never restores the starting names. (last sentence: inference)
@@ -191,7 +217,9 @@ Any operation that writes a fresh instant must receive the time source in its co
 Owner's decisions recorded in these rules:
 
 - `PRODUCT_BRIEF:770bbb84` (rules 2 and 5; the refusal of internet connections is A5 rule 13);
-- `PRODUCT_BRIEF:9eb2ad71` (rules 4 to 6; its editions of rules applied by the agent through the manifest are replaced by OR-44 and OR-91; a changed norm leaves the history of consents as it was, INV-01);
+- `PRODUCT_BRIEF:68d9d204`, Registry's custody of the token and the workstation (rule 5; the rest is A5 rule 12);
+- `PRODUCT_BRIEF:f4b9eca6`, the tokens of Holded and the portal (rule 5; the rest is A10 rule 10);
+- `PRODUCT_BRIEF:faebfe61` (rules 3 to 6; a changed norm leaves the history of consents as it was, INV-01);
 - `PRODUCT_BRIEF:c0af2213` (rule 1, data directory).
 
 ### Formal invariants
@@ -218,7 +246,7 @@ A changed closed vocabulary or order of calculation is a visible change of the p
    3. base = the sum of rounded line totals plus the fee;
    4. IVA = base × the rate of the tax mode, rounded once;
    5. total = base + IVA.
-4. The rounded line total after the discount is the one canonical total of a line. Every sum, comparison and snapshot uses it. (inference closing open question 02 of the frame from brief §5, OR-46 and OR-57)
+4. The rounded line total after the discount is the one canonical total of a line (OD-55). Every sum, comparison and snapshot uses it. (last sentence: inference)
 5. Rounding is half up and occurs only at the points named in rule 3. Unit prices and quantities are never rounded.
 6. A price for a base quantity, or a price including IVA, is brought to one unit without IVA with no intermediate rounding. The line total equals the rounding of the exact value of quantity × price ÷ base quantity ÷ (1 + rate) × (1 − discount). Where the price of one unit without IVA is not a finite decimal, the line is calculated from the applied values and never from a rounded unit price.
 7. A price whose IVA inclusion is unknown, or which includes IVA at an unknown rate, gives no value without IVA. The core shows what is missing and does not guess. IVA is never charged again on a price that includes it (brief §5).
@@ -238,6 +266,7 @@ A changed closed vocabulary or order of calculation is a visible change of the p
 
 Owner's decisions recorded in these rules:
 
+- `delegated_decisions_20261230:OD-55` (rules 2 to 4 and 10);
 - `PRODUCT_BRIEF:10ea1d24` (rules 1, 3, 5, 6);
 - `PRODUCT_BRIEF:c012ab76` (rule 12; the mode "costs by receipts plus a percentage" is outside the product);
 - `PRODUCT_BRIEF:ae61e7cb` (rule 14; its journal of purchases is Cabinet's, R0-26);
@@ -274,38 +303,42 @@ Every total shown, fixed or handed to «Documents» comes from one calculation, 
 
 1. A new estimate has the mode 21 % (OR-18). Only the owner chooses the mode and its marks; an agent's command to do so without the owner's approval is refused (R0-23, brief §5 I2). The agent may prepare the change for that approval (OR-85, A5 rule 5).
 2. The mode 10 % requires both marks "private person, dwelling for own use" and "house older than two years". The mode without IVA requires both "the client acts as an entrepreneur or professional" and "the works are urbanisation, construction or rehabilitation under a direct contract". A mode without its marks is refused. PresuPro does not verify the facts behind the marks (brief §5).
+
+   There is one exception. A moved estimate keeps the rate it had, and the running service has no marks of the owner, so its mode is in force without them until the owner sets the marks or changes the mode (OD-57, OD-58). The window shows that the marks are missing (OD-57). While they are missing in the mode 10 % or without IVA, no new version is fixed, whoever orders it. Versions fixed earlier and moved invoices are not changed (OD-57).
 3. Without IVA the tax is zero, the total equals the base, and the version carries the mark "inversión del sujeto pasivo". A rate of 0 % is a rate, not an absent one (brief §5 T6).
 4. Share of materials = cost of materials ÷ base. The base includes the fee, and the fee is not material. A line counts wholly as its kind, material or work (OR-55). Work supplied together with its material is therefore written as two lines, one of work and one of material (OR-55). The window asks for this, and the operation offered to the agent states the same condition. PresuPro does not check it by the name of a line (OD-06). The cost of materials is taken by the measure in force (OR-59):
    - the price for the client, by default: the included totals of lines of the kind material;
    - the internal cost: the internal cost of the included lines of the kind material.
 5. The limit is passed when the exact share is greater than the limit in force, 40 % by default (A2). A share exactly equal to the limit does not pass it. The displayed rounding does not affect the comparison. With a zero base the share is absent and gives no warning. (the last two: inference)
 6. The share is shown beside the limit, and is not shown in the mode without IVA (brief §5).
-7. When an estimate in the mode 10 % passes the limit, PresuPro shows the rate of the mode 21 % on the whole work and the difference for the client before a version is fixed (OR-18). A version of that state is fixed only after a separate confirmation by the owner; the agent's confirmation is not accepted (OR-83). The confirmation holds for the revision, measure, rates and limit the warning was given for. (last sentence: inference)
-8. When the internal cost is the measure and the cost of an included material line is unknown, the share is shown as not established and the lines are named. In the mode 10 % this needs the same confirmation by the owner as a passed limit (OR-83).
-9. The warning and its confirmation never change the mode. PresuPro does not assess stages of the object or invoices issued earlier; the decision is the owner's (brief §5). When the agent fixes a version for comparison and rule 7 or 8 applies, the fixing is refused until the owner has confirmed it, in the window or by approval under A5 rule 5. (last sentence: inference from OR-83 and OR-91)
+7. When an estimate in the mode 10 % passes the limit, PresuPro shows the rate of the mode 21 % on the whole work and the difference for the client before a version is fixed (OR-18). Only the owner fixes such a version, with a separate confirmation (OR-83, brief §5). The agent's confirmation is not accepted (OR-83). The confirmation holds for the revision, measure, rates and limit the warning was given for. (last sentence: inference)
+8. When the internal cost is the measure and the cost of an included material line is unknown, the share is shown as not established and the lines are named. In the mode 10 % such a version too is fixed only with the owner's separate confirmation (OR-83), and by the owner. (by the owner: inference from rule 7)
+9. The warning and its confirmation never change the mode. PresuPro does not assess stages of the object or invoices issued earlier; the decision is the owner's (brief §5). Where rule 7 or 8 applies, the agent's own command to fix a version for comparison is refused with that reason. The agent may only prepare the owner's fixing for approval under A5 rule 5. (last sentence: inference from OR-91)
 10. A fixed version keeps its mode, marks, rate and sums when the mode of the estimate changes (OR-18). It also keeps the measure its share was calculated by (OR-77). A change of the measure or of the limit alters no fixed version and no sum of a working estimate.
 
 Owner's decisions recorded in these rules:
 
 - `owner_rules_20261223:OR-55` (rule 4);
-- `delegated_decisions_20261230:OD-06`, point 5 (rule 4);
+- `delegated_decisions_20261230:OD-06`, work with its material (rule 4);
+- `delegated_decisions_20261230:OD-57`, the moved estimate without marks (rule 2; the rate it moves with is A15 rule 15);
+- `delegated_decisions_20261230:OD-58`, the exception to INV-10 (rule 2, INV-10);
 - `PRODUCT_BRIEF:30513a7e` (rules 1, 2, 4 to 6; the line bought by the client is A3 rule 11);
-- `PRODUCT_BRIEF:a4e4c31b` (rules 4, 7, 9; its entered purchases are Cabinet's, R0-26);
+- `PRODUCT_BRIEF:94d2d665` (rules 4, 7 to 9);
 - `PRODUCT_BRIEF:161becac` (rules 2, 3, 6; publication and consent in this mode follow A9 and A10 unchanged).
 
 ### Formal invariants
 
-- INV-10: the tax mode and its marks change only by the owner's command or with the owner's approval of that exact change, and a mode is never in force without its marks. Responsibility: tax conditions of the estimate.
-- INV-11: no version whose share of materials passes the limit or is not established in the mode 10 % is fixed without the owner's separate confirmation, given after the warning for that revision, measure, rates and limit. Responsibility: fixing a version.
+- INV-10: the tax mode and its marks change only by the owner's command or with the owner's approval of that exact change, and a mode is never in force without its marks, except the mode a moved estimate came with, until the owner sets its marks or changes the mode; no version is fixed in PresuPro in a mode whose marks are missing. Responsibility: tax conditions of the estimate.
+- INV-11: no version whose share of materials passes the limit or is not established in the mode 10 % is fixed except by the owner, with a separate confirmation given after the warning for that revision, measure, rates and limit. Responsibility: fixing a version.
 
 ### Required tests
 
-- INV-10: an agent's command to change the mode or a mark without the owner's approval is refused, also when the agent is the editor. The owner's command without a required mark is refused. Base 10,000 without IVA gives total 10,000; after the owner's change to 21 % it gives 12,100, and the earlier version is unchanged.
-- INV-11: with base 10,000, materials of 3,000 give no warning. Materials of 4,200 give share 42 %, IVA of 2,100 instead of 1,000, and a difference of 1,100 before fixing. Without the owner's confirmation no version appears and no number is spent; the agent's own confirmation is refused; after the owner's confirmation one version is fixed. A change after the warning, of the estimate, the measure, a rate or the limit, requires a new warning and confirmation. A share of exactly 40 % gives none with the default limit; after the owner sets another limit, the comparison uses it. With the internal cost as the measure, an unknown cost of a material line is named and needs the owner's confirmation. A version fixed under one measure still names it after the setting changes. A line of the kind work whose name mentions a material is accepted and counts wholly as work.
+- INV-10: an agent's command to change the mode or a mark without the owner's approval is refused, also when the agent is the editor. The owner's command without a required mark is refused. Base 10,000 without IVA gives total 10,000; after the owner's change to 21 % it gives 12,100, and the earlier version is unchanged. An estimate moved at 10 % and one moved at 0 % are in their modes without marks, and the window shows that the marks are missing. They can be edited and calculated; a fixing by the owner and by the agent is refused with that reason, and no number is spent. After the owner sets both marks, or changes the mode to 21 %, fixing is possible. The moved versions and invoices are unchanged throughout. An estimate moved at 21 % needs no marks.
+- INV-11: with base 10,000, materials of 3,000 give no warning. Materials of 4,200 give share 42 %, IVA of 2,100 instead of 1,000, and a difference of 1,100 before fixing. Without the owner's confirmation no version appears and no number is spent. The agent's own command to fix is refused, also with a confirmation of its own. After the owner's confirmation the owner's command fixes one version, and its history shows the owner. A change after the warning, of the estimate, the measure, a rate or the limit, requires a new warning and confirmation. A share of exactly 40 % gives none with the default limit; after the owner sets another limit, the comparison uses it. With the internal cost as the measure, an unknown cost of a material line is named and needs the owner's confirmation. A version fixed under one measure still names it after the setting changes. A line of the kind work whose name mentions a material is accepted and counts wholly as work.
 
 ### Consequence
 
-PresuPro warns and shows the money at stake. The owner bears the choice of rate, and the agent cannot fix past the warning alone. The share is only as true as the kinds the editor gave the lines.
+PresuPro warns and shows the money at stake. The owner bears the choice of rate, and the agent cannot fix past the warning. The share is only as true as the kinds the editor gave the lines.
 
 ## Accepted decision A5 — Callers, rights and order of refusals
 
@@ -313,12 +346,19 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
 
 1. Every request carries a token, and PresuPro checks it itself (R0-05). Knowing an identity gives no access (R0-07). A request without a valid token is refused and learns nothing about any record.
 2. PresuPro tells two callers apart: the owner's window, and Kernel acting for the agent. The agent has no other way in (R0-34). What the interface displays never grants a right.
-3. The agent reads every estimate, whoever is its editor, and only through Kernel (OR-65). PresuPro gives Kernel no field of personal data and adds none itself. Free text and the names of lines are read as they were written, and so is any personal data a person typed there against the notice; this is how the owner reads the words "without personal data" of OR-65 (OR-96, R0-05, A13 rules 1 and 2). The agent may also: calculate; create a draft and name its part of work; propose a change; edit the working estimate and its explanations while it is the editor, without the owner's approval of each edit (R0-29); load catalogues; add and change price list items; fix a version for comparison, within A4 rule 9; start the carrying over of client decisions; and prepare an owner's action for approval (R0-23, R0-37, OR-36, OR-85, OD-03).
+3. The agent reads every estimate, whoever is its editor, and only through Kernel (OR-65). PresuPro gives Kernel no field of personal data, whatever classes a scenario declares (brief §1), and adds none itself. Between the nodes of a scenario pass snapshots, sums, the project number and links to documents, not values of personal data (brief §1). Free text and the names of lines are read as they were written, and so is any personal data a person typed there against the notice; this is the one exception, and it is how the owner reads the words "without personal data" of OR-65 (OR-96, R0-05, A13 rules 1 and 2). The agent may also:
+   - calculate, propose a change, create a draft and name its part of work (R0-23, OD-03);
+   - edit the working estimate and its explanations while it is the editor, without the owner's approval of each edit (R0-29, R0-37);
+   - load catalogues, and add and change price list items (OR-36);
+   - fix a version for comparison, within A4 rules 2 and 9;
+   - prepare an invoice and edit its content and links within A17 rule 10, whoever is the editor of the estimate (OD-50);
+   - start the carrying over of client decisions;
+   - prepare an owner's action for approval (OR-85).
 4. Only the owner may:
    - link an estimate, change or remove its link, archive and restore it, and delete a draft;
    - hand over and take back editing;
    - choose the tax mode and its marks;
-   - confirm the fixing of a version in the mode 10 % when the limit is passed or the share is not established (OR-83);
+   - confirm and fix a version in the mode 10 % when the limit is passed or the share is not established (A4 rules 7 and 8);
    - apply or decline a proposal;
    - set, correct and remove a borne-by-owner mark;
    - put and withdraw a manual mark;
@@ -326,55 +366,63 @@ PresuPro warns and shows the money at stake. The owner bears the choice of rate,
    - archive and bring back a price list item, and set and remove its public mark;
    - add and rename a reason category;
    - clear free text;
-   - hand a version to «Documents»;
-   - mark a confirmed Holded document as withdrawn (OR-98);
+   - order the estimate document or the publication of a version, and name the outcome of either when «Documents» does not know it (OD-54);
+   - send an invoice and choose its kind, name the outcome of a sending, cancel an invoice, delete a draft invoice, and make a new one from a created one (OD-50, OD-51, OD-57);
+   - change the links of an invoice that has a created document or a sending of unknown outcome (OD-50);
+   - record an invoice made in Holded, mark that a presupuesto became a factura, name a missing kind, sum without IVA or tax mode of a created invoice, and record in a moved draft the document found for it (OD-51, OD-52, OD-53);
    - hand out the public price list;
    - restore from a backup and start the move;
+   - for the move, point out the small estimates kept for an invoice, their common estimates and the copies left by failed sendings (OD-53);
    - for the move, give any line or material of an estimate to be moved, or any other name the move writes, a neutral name, whether or not its name matched, confirm that a matched name is not the client's data, confirm the names of an estimate that has nothing to be compared with, and decide anew, by a neutral name or a confirmation, about a name that changed in the old estimate after such a decision (OR-99, OD-16, OD-17, OD-18, OD-20, A15 rule 13).
 5. An action of rule 4 is accepted from the window. Any of them is also accepted through Kernel, but only when the owner approved that exact action with its exact data (OR-85, OR-91). The one exception is the last item of rule 4: the owner gives neutral names and those confirmations personally, and they are never accepted through Kernel or the agent, with an approval or without one, because the old names are seen by the owner alone (OD-17, A15 rule 13). For every action accepted through Kernel, not only for the tax mode and the borne-by-owner mark, the owner is shown its exact input data before approving (brief §8, OD-06). One approval serves one action. PresuPro must be able to verify it; a bare statement by the agent is not approval. No standing approval is accepted (R0-23, OR-91). An approved action is the owner's action: every condition set for the owner, the current editor and revision included, is checked when it arrives. (single use, verification and last sentence: inference)
+
+   The interface shows the owner the queue "ready, waiting for you": the actions the agent has prepared up to the point where only the owner can act (brief §8). Standing in the queue carries nothing out. (last sentence: inference)
 6. Refusals follow this order, because it changes what the caller learns or whether a repetition succeeds (places 1 to 7: inference; place 8: OR-93, OD-12):
    1. invalid token;
    2. no right to the action;
    3. a command already carried out, answered with its first result;
    4. the record is gone or archived;
-   5. the caller is not the current editor or names an earlier assignment;
+   5. the caller is not the current editor or names an earlier assignment, where the action is an edit of the working estimate;
    6. stale revision;
-   7. invalid content, or another fault of the command itself, such as a missing acceptance or an exhausted replacement;
+   7. invalid content, or another fault of the command itself, such as a missing acceptance;
    8. another service the action needs is unavailable (OR-93), or the reconciliation after a restore is unfinished and the action must wait for it (OD-12, A14 rule 11). Either is named only when PresuPro finds no fault of the command itself. Where both hold, both are named. (last sentence: inference, since they share one place)
 
-   Causes 1 and 2 give one and the same answer, "no access", with nothing about the estimate. Every later refusal names its exact cause (OR-94). Where an order for a Holded document meets both an exhausted replacement and a missing acceptance, the exhausted replacement is named (OD-11, A10 rule 15). What a refusal for a stale revision, a removed line or an archive tells besides is A6 rule 13.
+   Causes 1 and 2 give one and the same answer, "no access", with nothing about the estimate. Every later refusal names its exact cause (OR-94). What a refusal for a stale revision, a removed line or an archive tells besides is A6 rule 13.
 7. Without the platform the window works as the owner and the agent does not reach PresuPro. An action that needs another service is refused with that service named (R0-33), in the place rule 6 gives it. The owner is then one configured account of the operating system, whose keyring holds the window's token. Other accounts are refused (OR-66).
 8. Tokens are random secrets issued by the installation, not words chosen by a person. The owner can replace a token, and the replaced one is refused from that moment. (inference)
 9. A token never appears in source control, logs, errors, results, snapshots or backup copies. Technical records hold the operation identity, revision, stage and result, with no tokens and no free text. (inference from R0-06 and brief §8)
 10. Text received from any caller or file is data. It never becomes part of a query, command, path, formula or markup, and it is displayed as text. (inference)
 11. The local interface accepts no authority from a browser's stored session or from the origin of a request. A web page opened on the workstation cannot act without the token. (inference from R0-05)
-12. The window, the agent through Kernel and the importer's editions reach PresuPro's data only through its declared operations, which concern the calculation and keeping of estimates and nothing else (R0-01, R0-04). PresuPro alone manages its store (brief §1). Every operation declares the class of its action and the data class of each output (R0-04). There are five classes of actions (brief §1, §8, OD-06):
+12. PresuPro publishes a local HTTP interface of declared operations and a record in the platform's manifest (brief §1, R0-04). The window, the agent through Kernel and the importer's editions reach PresuPro's data only through these operations, which concern the calculation and keeping of estimates and the invoices at them and nothing else (R0-01). Graphs and scenarios over the published operations are run by Cabinet. At the owner's task the agent may write functions and assemble scenarios (brief §1). The scenario view of the workspace uses Cabinet's graph and Cabinet's mechanism of execution (brief §1). The calculating part works as a background service independent of the window (brief §1, R0-04). If a web interface appears, Cabinet Kernel, the corresponding server and the agent answer for carrying data and commands to PresuPro, and they reach its declared operations through the manifest (brief §1). PresuPro alone manages its store (brief §1). Every operation declares the class of its action and the data class of each output (R0-04). There are five classes of actions (brief §1, §8, OD-06):
     - reading: reading a record, and a calculation that stores nothing (extent: inference);
-    - draft write: an edit of the working estimate, the loading of a catalogue, the fixing of a version for comparison;
-    - change of state: a manual mark, the choice of the tax mode, a borne-by-owner mark;
-    - outside action: a publication, a client's PDF, a Holded document;
-    - destructive action: the deletion of a draft.
+    - draft write: an edit of the working estimate, a draft invoice, the loading of a catalogue, the fixing of a version for comparison;
+    - change of state: a manual mark, the choice of the tax mode, a borne-by-owner mark, the cancellation of an invoice;
+    - outside action: a publication, an order of the estimate document, the sending of an invoice to Holded;
+    - destructive action: the deletion of a draft, a draft invoice included (draft invoice: inference from OD-57).
 
     Kernel does not stop at reading or at a draft write (OD-06). It stops for the owner's approval at the last three classes. Every other action of rule 4 that rule 5 accepts through Kernel is declared in a class at which Kernel stops. (last sentence: inference from OR-91) The class of each remaining operation is given with its contract, States 5 and 6.
 13. PresuPro accepts no connection from the internet and calls nothing there (R0-06).
 
 Owner's decisions recorded in these rules:
 
-- `R0-01` and `PRODUCT_BRIEF:ad9b38d5` (rules 2 and 12);
+- `R0-01` and `PRODUCT_BRIEF:68d9d204` (rules 2 and 12, the agent's functions and the scenario view included; the custody of the token and the workstation are A2 rule 5);
 - `R0-29` (rule 3);
 - `owner_rules_20261223:OR-99`, who gives a neutral name and confirms (rule 4; the rest is A15 rule 13);
-- `delegated_decisions_20261230:OD-16`, point 2, a neutral name for any line or material (rule 4; the rest is A15 rule 13);
-- `delegated_decisions_20261230:OD-17`, points 2 and 3, the confirmation of an accidental match and the owner's acts not accepted through Kernel (rules 4 and 5, INV-12; the rest is A15 rule 13 and A14 rule 13);
-- `delegated_decisions_20261230:OD-18`, point 2, every name the move writes (rule 4; the rest is A15 rules 2 and 13);
+- `delegated_decisions_20261230:OD-16`, a neutral name for any line or material (rule 4; the rest is A15 rule 13);
+- `delegated_decisions_20261230:OD-17`, the confirmation of an accidental match and the owner's acts not accepted through Kernel (rules 4 and 5, INV-12; the rest is A15 rule 13);
+- `delegated_decisions_20261230:OD-18`, every name the move writes (rule 4; the rest is A15 rules 2 and 13);
 - `delegated_decisions_20261230:OD-20`, who decides anew about a changed name (rule 4; the rest is A15 rule 13);
-- `delegated_decisions_20261230:OD-06`, points 1 and 2 (rules 5 and 12);
-- `delegated_decisions_20261230:OD-11`, point 4 (rule 6; the refusal itself is A10 rule 15);
-- `delegated_decisions_20261230:OD-12`, point 2 (rule 6; what must wait for the reconciliation is A14 rule 11);
+- `delegated_decisions_20261230:OD-06`, the classes and the exact input data (rules 5 and 12);
+- `delegated_decisions_20261230:OD-12`, the place of an unfinished reconciliation (rule 6; what must wait for it is A14 rule 11);
+- `delegated_decisions_20261230:OD-50` and `delegated_decisions_20261230:OD-54`, who acts (rules 3 and 4; the rest is A10, A17 and A18);
+- `delegated_decisions_20261230:OD-57`, who puts an invoice away (rule 4; the rest is A18 rule 10);
 - `PRODUCT_BRIEF:91f166c2` (rule 12; the derived manifest record belongs to later states);
-- `PRODUCT_BRIEF:72d90e06` (rules 7 and 12, reading among the five classes; its purchases without the platform are replaced by R0-26);
+- `PRODUCT_BRIEF:00b63a3b` (rules 7 and 12);
+- `PRODUCT_BRIEF:f6c7c337` (rules 3, 5 and 12; the separate actions are A10 rule 1; personal data typed by mistake is the exception of OR-96);
+- `PRODUCT_BRIEF:fd511fd8` (rules 1 to 5; free text read and edited through Kernel as it is: A13 rule 2);
 - `PRODUCT_BRIEF:768ff0d6` (rules 1 to 3; its withholding of free text from Kernel is replaced by R0-37 and OR-96);
-- `PRODUCT_BRIEF:31ade3a8` (rules 3 to 5; its purchases and weekly reconciliation are replaced by R0-26);
-- `PRODUCT_BRIEF:77a7c49f` (rules 5 and 12, the showing of exact input data included; its entry of purchases is replaced by R0-26).
+- `PRODUCT_BRIEF:53e2976e` (rules 3 to 5, the queue included);
+- `PRODUCT_BRIEF:56c80c4c` (rules 5 and 12; the erasing of a project's documents is an action of «Documents»).
 
 ### Formal invariants
 
@@ -385,10 +433,10 @@ Owner's decisions recorded in these rules:
 
 ### Required tests
 
-- INV-12: each owner-only action sent through Kernel is refused, and the store is unchanged, without approval, with approval of another action or of other data, and with an approval already used. For each of them that is accepted through Kernel, the input data shown to the owner for approval are exactly the data the action takes effect with. With a verified approval it has the result it would have from the window, and it is refused where the owner's own command would be: a change of tax mode while the agent is the editor, or on a stale revision. A neutral name, a confirmation that a matched name is not the client's data, and a confirmation of the names of an estimate with nothing to compare with are refused through Kernel also with the owner's approval, and change nothing. The agent reads an estimate edited by the owner, and its edit of that estimate is refused. While the agent is the editor, its reading and its edit are carried out without an approval.
+- INV-12: each owner-only action sent through Kernel is refused, and the store is unchanged, without approval, with approval of another action or of other data, and with an approval already used. An action only standing in the queue "ready, waiting for you" has changed nothing. For each action that is accepted through Kernel, the input data shown to the owner for approval are exactly the data the action takes effect with. With a verified approval it has the result it would have from the window, and it is refused where the owner's own command would be: a change of tax mode while the agent is the editor, or on a stale revision. A neutral name, a confirmation that a matched name is not the client's data, and a confirmation of the names of an estimate with nothing to compare with are refused through Kernel also with the owner's approval, and change nothing. The agent reads an estimate edited by the owner, and its edit of that estimate is refused, while its edit of a draft invoice at that estimate is accepted. While the agent is the editor, its reading and its edit are carried out without an approval.
 - INV-13: missing, altered and replaced tokens, and a valid agent's token used for an owner-only action without approval, give the same answer "no access" for existing, archived and non-existing identities, and nothing is written. Without the platform, the window works under the configured account and is refused under another account of the same workstation.
 - INV-14: names, comments, codes and search words containing query, path, formula and markup syntax are stored and shown literally, and other records are unaffected.
-- INV-51: a command that is both from one who is not the editor and on a stale revision names the editor; one that is stale and has invalid content names the revision. With «Documents» unavailable, handing over an archived version names the archive, a Holded hand-over of a version that is not accepted and has no Holded document names the missing acceptance, and a hand-over with no fault of its own names «Documents». With «Documents» available and the reconciliation after a restore unfinished, the first two give the same answers, the missing acceptance with its difference and ways out, an order for a version whose replacement is exhausted names the exhausted replacement, and a hand-over with no fault of its own names the unfinished reconciliation. With both the service unavailable and the reconciliation unfinished, a hand-over with no fault of its own names both. With Registry unavailable, linking a draft with invalid content names the content. A command carried out before the service became unavailable returns its first result when repeated. Each cause after "no access" is told apart from the others.
+- INV-51: a command that is both from one who is not the editor and on a stale revision names the editor; one that is stale and has invalid content names the revision. With «Documents» unavailable, handing over an archived version names the archive, sending a factura whose taken lines are not from the latest accepted version names that, and a hand-over with no fault of its own names «Documents». With «Documents» available and the reconciliation after a restore unfinished, the first two give the same answers, and a hand-over with no fault of its own names the unfinished reconciliation. With both the service unavailable and the reconciliation unfinished, a hand-over with no fault of its own names both. With Registry unavailable, linking a draft with invalid content names the content. A command carried out before the service became unavailable returns its first result when repeated. Each cause after "no access" is told apart from the others.
 
 ### Consequence
 
@@ -400,12 +448,12 @@ Security review: PERFORMED
 
 - authentication_credential_abuse: APPLICABLE; references: A5; rationale: every caller is checked by a replaceable random token, and without the platform only one configured account is the owner; affected: owner's window, Kernel boundary
 - secrets: APPLICABLE; references: A2, A5, A14; rationale: PresuPro holds its own tokens, which must not propagate and can be replaced; affected: keyring, protected configuration, technical records, backup copies
-- authorization: APPLICABLE; references: A5, A6; rationale: rights to act, the owner's approval of an exact action and the reading scope of the agent are decided and checked by PresuPro itself; affected: M01 to M16
-- injection_interpreted_input: APPLICABLE; references: A5, A12; rationale: names, comments, search words and loaded files are text from outside; affected: M01, M02, M05, M07, M13, M14, M15, M16
-- external_callbacks_webhooks: APPLICABLE; references: A9, A10, A7; rationale: client answers, document outcomes and reconciliation results enter from other services; affected: M06, M09, M11
+- authorization: APPLICABLE; references: A5, A6, A17, A18; rationale: rights to act, the owner's approval of an exact action and the reading scope of the agent are decided and checked by PresuPro itself; affected: M01 to M17
+- injection_interpreted_input: APPLICABLE; references: A5, A12; rationale: names, comments, search words and loaded files are text from outside; affected: M01, M02, M05, M07, M13, M14, M15, M16, M17
+- external_callbacks_webhooks: APPLICABLE; references: A7, A9, A10, A18; rationale: client answers, document outcomes and reconciliation results enter from other services; affected: M06, M09, M11, M17
 - browser_boundary: APPLICABLE; references: A5; rationale: a local interface can be addressed by a page open on the workstation; affected: local interface, owner's window
 - files_artifacts: APPLICABLE; references: A12, A14, A16; rationale: catalogue files enter, and backup copies and the public price list are written; affected: M12 to M15, backup copies, public edition
-- concurrency: APPLICABLE; references: A6, A7, A8, A10, A11; rationale: the owner and the agent send commands at the same time; affected: M01, M02, M06, M07, M08, M11
+- concurrency: APPLICABLE; references: A6, A7, A8, A10, A11, A17, A18; rationale: the owner and the agent send commands at the same time; affected: M01, M02, M06, M07, M08, M11, M17
 - dependencies: NOT_APPLICABLE; references: A5; rationale: PresuPro has no connection to or from the internet and no source sets an operational requirement for dependency updates; affected: none
 
 ## Accepted decision A6 — One editor, revisions and repeated commands
@@ -414,25 +462,27 @@ Security review: PERFORMED
 
 1. Every estimate has exactly one current editor from its creation: the owner or the agent. The creator of a draft is its first editor, with assignment number 1 (brief §8; the starting number is an inference). The owner is the first editor of a moved estimate (M01).
 2. Only the owner hands editing over and takes it back. Each confirmed handover gives the next assignment number, even when an editor returns. A handover to the present editor changes nothing. (last sentence: inference)
-3. After a handover is confirmed, no command of an earlier assignment changes the estimate, even if the editor and revision look the same (brief §8 P8). When the owner's form holds unsaved input at a handover, there are two outcomes: the input is saved first, or the owner stays in editing and no handover happens (OR-91, brief §8). If that save fails or is refused, no handover happens. (last sentence: inference)
+3. After a handover is confirmed, no command of an earlier assignment changes the estimate. The old assignment number alone excludes the write, even if the editor, the content and the revision look the same (brief §8 P8). When the owner's form holds unsaved input at a handover, there are two outcomes: the input is saved first, or the owner stays in editing and no handover happens (OR-91, brief §8). If that save fails or is refused, no handover happens. (last sentence: inference)
 4. A change of the working estimate names the estimate, the revision read and the assignment number. It is refused unless both are current, even when it touches other lines than the change before it (brief §8 P3). The whole change is written or none of it.
 5. The revision advances by one for each saved change of lines, fee line, the name of the part of work (OD-03), tax mode or marks, borne-by-owner marks or explanations, and for the application of a proposal or the clearing of free text. One command advances it once. (inference from M01 F06 and brief §8 R1, except the name)
-6. The revision does not advance for a handover, a set, changed or removed link, archiving, a fixed version, a client decision, a document or its mark "withdrawn", or a new proposal. (handover and client decision: brief §8; the rest: inference)
+6. The revision does not advance for a handover, a set, changed or removed link to a project, archiving, a fixed version, a client decision, a hand-over to «Documents», any change of an invoice, or a new proposal. (handover and client decision: brief §8; the rest: inference)
 7. Rights of the owner and of the editor add up. To choose the tax mode or apply a proposal, the owner must also be the current editor (OR-73). The same holds for setting, correcting or removing a borne-by-owner mark, which changes a line. (mark: inference from R0-22) Otherwise the action is refused with the offer to take editing back. An action approved through Kernel meets the same condition (A5 rule 5).
-8. Linking, changing or removing the link, archiving, declining a proposal and clearing free text do not need the owner to be the editor. (inference: they do not edit the plan, and clearing protects data, OR-31)
+8. Linking, changing or removing the link, archiving, declining a proposal and clearing free text do not need the owner to be the editor. (inference: they do not edit the plan, and clearing protects data, OR-31) For an invoice it does not matter who the editor is (OD-50).
 9. Reading, opening an object, a client's answer and an outside action do not change the editor (R0-22). Estimates are independent of each other in editor, assignment and revision.
 10. Every changing command has an identity. The same identity with the same content returns the first result and changes nothing. The same identity with other content is refused as a conflict. This holds after a restart and does not expire. (brief §8 R2; no expiry: inference)
 11. "Saved" is shown only after the whole change is durable. A failed save is shown, and the input stays available for another attempt in the current session (R0-21, brief §8 R1).
-12. A handover does not wait for a calculation in progress. The window announces "You are editing" only after the handover is confirmed and the estimate as of that moment is loaded (brief §8 P4, OD-06). What becomes of the late result is A7 rule 9.
-13. A refusal for a stale revision, a removed line or an archive names the present state and the present revision. To repeat the edit, the estimate is read again. PresuPro does not carry an edit over to a new revision itself (brief §8 P3, P5, OD-06).
+12. A handover does not wait for a calculation in progress. When the owner takes editing back during a calculation, the handover ends at once (brief §8 P4). The window announces "You are editing" only after the handover is confirmed and the estimate as of that moment is loaded (brief §8, OD-06). What becomes of the late result is A7 rule 9.
+13. A refusal for a stale revision, a removed line or an archive names the present state and the present revision. To repeat the edit, the estimate is read again and the premises of the edit are checked against the data read (brief §8 P3). PresuPro does not carry an edit over to a new revision itself (brief §8 P3, P5, OD-06).
+
+    A late command also gets the present status when a version was fixed meanwhile (brief §8 P5). A command to change a fixed version is refused, and the refusal names that the version is fixed and that a correction needs a new version (brief §8 P5, A8 rule 6). An edit of the working estimate is not refused because of the fixing alone, since fixing does not advance the revision (rule 6). Its answer, whether the edit is saved or refused, names the present revision and the number of the latest fixed version, and the edit does not enter that version. (last two sentences: inference)
 14. PresuPro keeps no separate author of an edit. Only the current editor edits, so an edit saved before a handover belongs to the previous editor, and the window names it so at the handover (brief §8 P7, OD-06).
 
 Owner's decisions recorded in these rules:
 
-- `delegated_decisions_20261230:OD-06`, points 7, 9 and 10 (rules 12 to 14);
+- `delegated_decisions_20261230:OD-06`, the handover, the refusal and the author of an edit (rules 12 to 14);
 - `PRODUCT_BRIEF:7762665d` (rules 1 to 3, 7, 9);
-- `PRODUCT_BRIEF:f2a7cb06` (rules 2 to 4, 9, 10, 12 to 14; late results are A7 rules 4 and 9, outside actions A10 rule 11; its restoring of a removed line is replaced by OR-52, A11 rule 9);
-- `PRODUCT_BRIEF:c6e496dd` (rules 4 and 11, INV-16; exact decimals are A3 rule 1, separate catalogues A12, the link instead of a file A10 rule 9).
+- `PRODUCT_BRIEF:1440a634` (rules 2 to 4, 9, 10, 12 to 14, the late command after a fixed version included; late results are A7 rules 4 and 9, outside actions A10 rule 12 and A18 rule 6);
+- `PRODUCT_BRIEF:c6e496dd` (rules 4 and 11, INV-16; exact decimals are A3 rule 1, separate catalogues A12, the link instead of a file A10 rule 10).
 
 ### Formal invariants
 
@@ -445,7 +495,7 @@ Owner's decisions recorded in these rules:
 ### Required tests
 
 - INV-03: a command repeated by a double click, by the agent, and after a restart between writing and answering gives one result. The same identity with other content is refused.
-- INV-15: two simultaneous commands on one revision give one change and one refusal. The refusal names the present state and revision, the refused edit is not applied to the new revision by itself, and the same holds for a command on a removed line and on an archived estimate. For a handover coinciding with an edit, both orders are shown: an edit saved first is seen whole after the handover and named as the previous editor's; an edit that comes second is refused. After agent → owner → agent, a delayed command of the first assignment is refused, also after a restart. The owner's choice of tax mode while the agent is the editor is refused. A change of the name of the part of work by one who is not the editor, or on a stale revision, is refused; by the current editor it is saved and advances the revision by one.
+- INV-15: two simultaneous commands on one revision give one change and one refusal. The refusal names the present state and revision, the refused edit is not applied to the new revision by itself, and the same holds for a command on a removed line and on an archived estimate. An edit prepared before a version was fixed and arriving after it on the still current revision is saved; its answer names the present revision and the number of that version, and the version is unchanged. The same edit on a stale revision is refused, and the refusal names both too. A command to change a line of the fixed version is refused with the fixed version named. For a handover coinciding with an edit, both orders are shown: an edit saved first is seen whole after the handover and named as the previous editor's; an edit that comes second is refused. After agent → owner → agent, with the content and the revision left unchanged, a delayed command of the first assignment is refused, also after a restart. The owner's choice of tax mode while the agent is the editor is refused. A change of the name of the part of work by one who is not the editor, or on a stale revision, is refused; by the current editor it is saved and advances the revision by one.
 - INV-16: a save interrupted at each step, and a save on a full disk, leave quantity, price, total, explanation and revision consistent with one revision. "Saved" was never shown for a lost one.
 - INV-43: with unsaved input the owner orders a handover. Choosing to save gives the saved change and then the next assignment number. Choosing to stay leaves the editor, the assignment number and the input as they were. A failed save gives no handover and keeps the input. In no case does the input become a proposal or disappear.
 - INV-56: the owner takes editing back while the agent's calculation is still running, and the handover is confirmed before the calculation ends. While the loading of the estimate is delayed, and when it fails, "You are editing" is not shown. Once it is shown, the estimate displayed contains every edit saved before the handover. A handover that was not confirmed gives no announcement.
@@ -462,7 +512,7 @@ A comment also makes earlier unsaved work and waiting proposals stale. The cost 
 2. The owner applies a proposal while being the current editor (OR-73, A6 rule 7). Applying it changes the estimate and marks the proposal applied together. A waiting proposal that changes nothing any more, because a neutral name given at the move removed its only difference (A15 rule 13), has no rule of its own: the owner applies or declines it as any other, and applying it advances the revision once (OD-19).
 3. A proposal is applied only whole. To take a part, the owner makes an ordinary edit (OR-84). This holds for a proposal of any origin. (last sentence: inference, since OR-84 names the agent's proposal)
 4. A proposal made on a revision that is no longer current cannot be applied. It is shown as needing recalculation (brief §8 P4).
-5. The result of a reconciliation of purchases made on a plan that has since changed is refused on arrival (frame, primary actions). It carries proposed changes only; purchases in it are not stored (R0-26).
+5. Cabinet keeps the receipts, the journal of purchases and their reconciliation (brief §4, R0-26). PresuPro gives the reconciliation the plan and takes its result as a proposed change of the working estimate (brief §4, R0-26). The result of a reconciliation made on a plan that has since changed is refused on arrival (frame, primary actions). It carries proposed changes only; purchases in it are not stored (R0-26).
 6. A declined proposal is deleted and its content is not kept (OR-48). Repeating the command to decline still reports that it was carried out.
 7. A proposal cannot carry a tax mode, its marks or a borne-by-owner mark. The agent prepares such a change as an owner's action: Kernel shows the owner its exact data and waits for approval (OR-85, A5 rule 5). PresuPro keeps no separate kind of proposal for it (OR-85).
 8. A replacement suggested by a new catalogue edition is calculated on request and is not stored as a proposal (M06).
@@ -470,14 +520,15 @@ A comment also makes earlier unsaved work and waiting proposals stale. The cost 
    - if the estimate exists and is not archived, the edit stays a proposal on the revision it was calculated on, and the rules of proposals hold for it (brief §8 P1, P4, OD-06, OD-07);
    - if the estimate was archived or the draft was deleted meanwhile, the result is not stored. The notification names the estimate and the reason, "archived" or "deleted" (OD-07).
 
-   Archiving and deletion do not wait for a calculation. Losing the result is acceptable, because the calculation can be repeated (OD-07).
+   Archiving and deletion do not wait for a calculation (OD-07).
 
 Owner's decisions recorded in these rules:
 
-- `delegated_decisions_20261230:OD-06`, point 8 (rule 9);
+- `delegated_decisions_20261230:OD-06`, the late result (rule 9);
 - `delegated_decisions_20261230:OD-07` (rule 9; archiving and deletion are A11 rules 5 and 7);
-- `delegated_decisions_20261230:OD-19`, point 3, the proposal left without a difference (rule 2, the Required tests item of INV-17; the rest is A15 rule 13);
-- `PRODUCT_BRIEF:f2a7cb06` (rules 1, 4 and 9; the rest is A6).
+- `delegated_decisions_20261230:OD-19`, the proposal left without a difference (rule 2, the Required tests item of INV-17; the rest is A15 rule 13);
+- `PRODUCT_BRIEF:1440a634` (rules 1, 4 and 9; the rest is A6);
+- `PRODUCT_BRIEF:597f8f7c`, what Cabinet keeps, the plan and the result of a reconciliation (rule 5; the differences a version shows are A8 rule 7).
 
 ### Formal invariants
 
@@ -507,11 +558,13 @@ Applying one proposal makes the other waiting proposals of that estimate stale. 
    - a line with no quantity or no price (OR-73). A line whose price gives no usable value (A3 rule 13) counts as having none (inference);
    - a line with a price in another currency or for another unit, until that price is recalculated (OR-81). This holds for the price behind the client price and for the one behind the cost. (both sides: inference, since OR-81 excepts neither)
 
-   The lines are named. The fixing in the mode 10 % also needs the owner's confirmation where A4 rules 7 and 8 require it. After a restore no version is fixed until the reconciliation with «Documents» is complete (OD-12, A14 rule 11).
-4. The number is issued at fixing and is one greater than the highest number of that estimate, starting at 1. Edits, refusals and repeated commands spend no number. Archiving frees none. A moved version keeps its number, and new ones continue after the highest (R0-08, M07). A number that the reconciliation after a restore found occupied counts among the numbers of the estimate, although its version is not in the store, so the next version takes a number greater than the highest occupied one (OD-12, A14 rule 14). A document still in progress occupies the number of its version as one already made does (OD-13).
+   The lines are named. In the mode 10 % only the owner fixes where A4 rules 7 and 8 say so. A moved estimate in the mode 10 % or without IVA is not fixed while the owner's marks are missing (OD-57, A4 rule 2). After a restore no version is fixed until the reconciliation with «Documents» is complete (OD-12, A14 rule 11).
+4. The number is issued at fixing and is one greater than the highest number of that estimate, starting at 1. Edits, refusals and repeated commands spend no number. Archiving frees none. A moved version keeps its number, and new ones continue after the highest (R0-08, M07). A number that the reconciliation after a restore found occupied counts among the numbers of the estimate, although its version is not in the store, so the next version takes a number greater than the highest occupied one (OD-12, A14 rule 15).
 5. The agent's version takes an ordinary number. The owner, and only the owner, may publish it (OR-60). The history of versions shows who fixed each version, the owner or the agent (OR-80), beside its number, date, sum and note. A moved version whose author the running service did not record shows none (M07).
 6. A fixed version keeps its lines with both applied prices, tax mode and rate, calculated values, measure of the cost of materials and edition of rules (R0-17, OR-75, OR-77). Nothing recalculates it. An error is repaired by a new version. The only changes admitted are the clearing of free text, the version's note included, and the archived mark (R0-08, OR-31, OR-70).
-7. A comparison matches lines by identity. It shows added, removed and changed lines, replaced material as "was, became", and the differences of fee, tax and total (OR-09, OR-42). A change of the client side of a line is a departure from the accepted offer. It reaches the client only as a new offer, which gets its own decision (R0-10, OD-06). A change of the internal side alone is not presented to the client (OR-09).
+7. A comparison matches lines by identity. It shows added, removed and changed lines, replaced material as "was, became", and the differences of fee, tax and total (OR-09, OR-42). A version shows its difference from the latest accepted version and the accumulated difference from the first accepted one (brief §4). While no version is accepted, neither is shown. The first accepted version is the accepted one with the lowest number. (last two sentences: inference)
+
+   A change of the client side of a line is a departure from the accepted offer. It reaches the client only as a new offer, which gets its own decision (R0-10, OD-06). A change of the internal side alone is not presented to the client (OR-09).
 8. Where the free text of an explanation was cleared, a comparison shows the difference and the category without text. (inference from M05)
 9. "Agreed" is the accepted version with the highest number (OR-63). While none is accepted it is shown as absent, not as zero. "Plan" is the current total of the working estimate. PresuPro neither shows nor keeps "spent"; a view that joins it with these two is a scenario over the operations of both services (R0-38).
 10. A version counts as accepted when its deciding record (A9 rule 9) is an acceptance, whatever the status of its offer. An accepted version whose offer was later replaced stays agreed until a new consent (R0-08, R0-10).
@@ -519,13 +572,15 @@ Applying one proposal makes the other waiting proposals of that estimate stale. 
 Owner's decisions recorded in these rules:
 
 - `R0-38` (rule 9);
-- `owner_rules_20261223:R0-10` (rules 6, 7 and 10, INV-01; the answer to a whole version is A9 rule 1, the snapshot for a Holded document A10 rule 8);
-- `delegated_decisions_20261230:OD-06`, point 4 (rule 7);
-- `delegated_decisions_20261230:OD-11`, point 3, the occupied number (rule 4; the rest is A14 rule 14);
-- `delegated_decisions_20261230:OD-12`, points 1 and 3, fixing and the next number (rules 3 and 4; the rest is A14 rules 11, 13 and 14);
-- `delegated_decisions_20261230:OD-13`, point 3, the occupied number (rule 4; the rest is A14 rule 14);
-- `PRODUCT_BRIEF:e3da45b0` (rules 2, 4 to 6, 9; its one working estimate for an object is replaced by OR-41, its journal of purchases and third sum by R0-26 and R0-38);
-- `PRODUCT_BRIEF:69de8f1b` (rule 7; its new line for a replaced material is replaced by OR-42);
+- `owner_rules_20261223:R0-10` (rules 6, 7 and 10, INV-01; the answer to a whole version is A9 rule 1; its snapshot for a Holded document is replaced by OR-114 and OR-117, A18 rule 3);
+- `delegated_decisions_20261230:OD-06`, the client side reaching the client (rule 7);
+- `delegated_decisions_20261230:OD-11`, the occupied number (rule 4; the rest is A14 rule 15);
+- `delegated_decisions_20261230:OD-12`, fixing and the next number (rules 3 and 4; the rest is A14);
+- `delegated_decisions_20261230:OD-13`, the occupied number (rule 4; the rest is A14 rule 15);
+- `delegated_decisions_20261230:OD-57`, fixing without the owner's marks (rule 3; the rest is A4 rule 2);
+- `PRODUCT_BRIEF:e3da45b0` (rules 2, 4 to 6, 9; its journal of purchases and third sum are replaced by R0-26 and R0-38);
+- `PRODUCT_BRIEF:69de8f1b` (rule 7);
+- `PRODUCT_BRIEF:597f8f7c` (rule 7; the owner publishes, rule 5; what Cabinet keeps, the plan and the result of a reconciliation are A7 rule 5);
 - `PRODUCT_BRIEF:a0ea091c` (rules 6 and 10, INV-01; the refused difference is A13).
 
 ### Formal invariants
@@ -536,7 +591,7 @@ Owner's decisions recorded in these rules:
 
 ### Required tests
 
-- INV-01: version 3 of 1,000 is accepted, and then the working estimate changes to 1,035. The change sends nothing outside and leaves the offer of version 3 as it was; the new terms leave PresuPro for the client only with the publication of version 4, which waits for a decision of its own. "Agreed" remains 1,000 from version 3, also after version 4 is published and while it waits or is refused. Catalogue and program updates and a changed tax rate leave the content of version 3 identical, who fixed it included. When version 5 is accepted and an acceptance of version 3 is recorded after it, "agreed" is version 5.
+- INV-01: version 3 of 1,000 is accepted, and then the working estimate changes to 1,035. The change sends nothing outside and leaves the offer of version 3 as it was; the new terms leave PresuPro for the client only with the publication of version 4, which waits for a decision of its own. "Agreed" remains 1,000 from version 3, also after version 4 is published and while it waits or is refused. Version 4 shows a difference of 35 from the latest accepted version. Catalogue and program updates and a changed tax rate leave the content of version 3 identical, who fixed it included. After versions 3 and 4 are accepted, version 5 of 1,100 shows 65 from the latest accepted and 100 accumulated from the first. When version 5 is accepted and an acceptance of version 3 is recorded after it, "agreed" is version 5.
 - INV-18: two simultaneous fixings by different commands give two consecutive numbers. A repeated command gives one version. After archiving the highest version, the next number is still greater. The number of a version lost by a restore and found by the reconciliation is not given again, as the test of INV-32 shows.
 - INV-44: fixing is refused, the line is named and no number is spent for a line without a quantity, without a price, with a price of unknown IVA inclusion behind the client price, and with a price in another currency or for another unit on either side. The refused price is still stored and shown. After it is replaced by one in euros for the unit of the line, fixing succeeds. A line with quantity zero or price zero does not prevent fixing.
 
@@ -548,27 +603,26 @@ The owner can always show the exact calculation a client accepted.
 
 ### Normative rules
 
-1. A client's answer is recorded only with the identity of the first record in the decisions service and the exact version (R0-11). It covers the whole version; there is no acceptance of a part (R0-10).
+1. A client's answer is recorded only with the identity of the first record in the decisions service and the exact version (R0-11). It covers the whole version; there is no acceptance of a part (R0-10). The client reads the offer in the portal and goes from there to the decisions service, which alone takes the answer and keeps the first record: the answer, its time, the exact version, the checksum of the offer presented and the access key the answer was given with (brief §3). PresuPro's copy names that record and holds nothing about the key (M09).
 2. The outcome, version and date of an answer are those of the first record. The agent only starts the carrying over. An answer that cannot be confirmed as the content of that record is refused. (inference: the agent cannot create or change a decision)
 3. The same record delivered again creates nothing. The same identity with other content is refused, the kept copy stays, and the owner is told.
 4. An answer to a version whose publication is still sent or needs reconciliation is kept for that version. When an offer is recorded, it takes the status given by the decisions already kept for its version. (inference from R0-10 and R0-11)
-5. An answer to an unknown version, or to one with no publication ordered or with its publication refused, is refused and shown. Its first record remains in the decisions service and can be carried over later. (inference)
+5. An answer to an unknown version, or to one with no publication ordered or with its publication refused or failed, is refused and shown. Its first record remains in the decisions service and can be carried over later. (inference)
 6. An answer concerning a replaced offer does not change that offer's status. An answer given before the replacement and carried over after it is still kept and counts for its version (M08, R0-11).
 7. A manual mark records acceptance or refusal of a whole version, with channel and date (OR-30). Only the owner puts it, in the window or by approval under A5 rule 5 (R0-23, OR-91). Any fixed version may take one, published or not, except a version whose offer is already replaced; there the mark is refused (OR-62). In an archived estimate a mark is put only after the estimate is restored (OR-87).
 8. Only the owner withdraws a mark, once, and in an archived estimate only after the estimate is restored (OR-87). A withdrawn mark no longer counts and stays visible with the time of withdrawal (OR-50). The offer then takes the status given by the remaining records: waiting if there are none, and replaced if it was replaced. (last sentence: inference)
 9. A version may have several records of either kind, and all are kept as separate kinds. The deciding record is the client's answer, in whatever order the records arrived. Among records of one kind the one recorded last decides. A withdrawn mark does not count. The deciding record gives the version its acceptance or refusal and gives a waiting or decided offer its status (OR-61).
 10. While records that count disagree on one version, the owner sees the disagreement (OR-61).
 11. Granting the client access, viewing, silence, elapsed time and a small amount never create a decision (brief §3, OD-06).
-12. While an offer waits, the owner sees how long it has waited (A1 rule 8) and the sum not yet confirmed. An offer without a recorded moment of publication, whether moved (OD-10) or recorded by the reconciliation after a restore itself (OD-11, OD-14), is the exception: it is shown without a duration (A1 rule 6). Work on the estimate is not blocked, and the terms agreed before stand (brief §3). The sum not yet confirmed is the total of the offered version less "agreed"; while nothing is agreed it is the whole total. (formula: inference) Every version has a recorded total, a moved one included (A15 rule 9), so the difference is always taken from two known sums (OD-10). The difference shown when a snapshot is refused for a missing acceptance is that of the ordered version, A10 rule 8.
+12. While an offer waits, the owner sees how long it has waited (A1 rule 8) and the sum not yet confirmed. An offer without a recorded moment of publication is shown without a duration (OD-10, A1 rule 6). Work on the estimate is not blocked, and the terms agreed before stand (brief §3). The sum not yet confirmed is the total of the offered version less "agreed"; while nothing is agreed it is the whole total. (formula: inference) Every version has a recorded total, a moved one included (A15 rule 9), so the difference is always taken from two known sums (OD-10). The difference shown when a factura is refused for a missing acceptance is A18 rule 3.
 
 Owner's decisions recorded in these rules:
 
-- `delegated_decisions_20261230:OD-06`, point 3 (rule 11);
-- `delegated_decisions_20261230:OD-10`, point 3 and the waiting offer without a date (rule 12);
-- `delegated_decisions_20261230:OD-11`, point 3, the absent date (rule 12; the rest is A14 rule 14);
-- `delegated_decisions_20261230:OD-14`, point 2, the extent of that exception (rule 12; the moment itself is A1 rules 4 to 6);
+- `delegated_decisions_20261230:OD-06`, what creates no decision (rule 11);
+- `delegated_decisions_20261230:OD-10`, the two known sums and the waiting offer without a date (rule 12);
+- `delegated_decisions_20261230:OD-11`, the absent date (rule 12; the rest is A14 rule 14);
 - `PRODUCT_BRIEF:39bd8a01` (rule 1; several changes may stand in one version, and edits are saved at once, A6);
-- `PRODUCT_BRIEF:610568f1` (rules 1 and 2; the replacing of an offer is A10 rule 6);
+- `PRODUCT_BRIEF:610568f1` (rules 1 and 2; the replacing of an offer is A10 rule 8, what «Documents» exports A10 rule 10, the place of the decisions service A2 rule 5);
 - `PRODUCT_BRIEF:3ee1ff5c` (rules 1 to 3, 6, 7);
 - `PRODUCT_BRIEF:b550dd07` (rules 11 and 12, the granting of access included; the client's key, entry and reminders belong to other services).
 
@@ -581,99 +635,87 @@ Owner's decisions recorded in these rules:
 ### Required tests
 
 - INV-19: carrying the same answer twice, simultaneously and after a restart, leaves one record. Altered content under the same identity is refused. An answer arriving before the publication is confirmed is kept, and the offer appears already decided.
-- INV-20: the agent's attempts to put or withdraw a mark without the owner's approval are refused. After the only accepting mark is withdrawn, the version is not accepted, its offer waits again, a Holded hand-over that would send its snapshot is refused, and the history shows the mark. A mark on an unpublished version is accepted; a mark on a version whose offer is replaced is refused.
+- INV-20: the agent's attempts to put or withdraw a mark without the owner's approval are refused. After the only accepting mark is withdrawn, the version is not accepted, its offer waits again, the sending of a factura with lines taken from it is refused, and the history shows the mark. A mark on an unpublished version is accepted; a mark on a version whose offer is replaced is refused.
 - INV-35: a refusing answer and an accepting mark on one version give a refused version in both orders of arrival, both records remain and the disagreement is shown. Of two marks the one recorded last decides; after it is withdrawn, the earlier one decides. A published version whose client was granted access and viewed the offer, with no answer and no mark, has no deciding record however long it waits: it is not accepted and its offer is waiting. A moved offer without a moment of publication and with an accepting decision is shown as accepted; the same offer without any decision is shown as waiting, with no duration.
 
 ### Consequence
 
 Consent can always be traced to the client's own record or to the owner's dated statement.
 
-## Accepted decision A10 — Offers, documents and outside actions
+## Accepted decision A10 — Offers, estimate documents and outside actions
 
 ### Normative rules
 
-1. The action identity is durably recorded before anything is sent to «Documents» (R0-21). A client's PDF, a publication and a Holded document are separate actions, and none of them starts another (R0-03).
-2. If the answer is lost, or PresuPro restarts while an action is sent, the action becomes "needs reconciliation" and no second document is created (OR-74). A new press then starts reconciliation, not a second sending (brief §8 R5). That press itself sends no snapshot, and it is answered with what the reconciliation learned (OD-14):
-   - confirmed: it returns the record of that hand-over. For a Holded document of a version not accepted now, the window shows this beside the record, as rule 4 says (OD-15);
+1. The action identity is durably recorded before anything is sent to «Documents» (R0-21). The order of an estimate document, a publication and the sending of an invoice are separate actions, and none of them starts another (R0-03). An order of the estimate document itself sends nothing to Holded and creates nothing there (brief §7). Rules 2, 3, 6, 11, 12 and 13 hold for an invoice too; what else holds for it is A18.
+2. If the answer is lost, or PresuPro restarts while an action is sent, the action becomes "needs reconciliation" and no second document is created (OR-74). A lost answer never leads to a second document, whichever command repeats the order, the same or a new one (OD-27). A new press starts reconciliation, not a second sending (brief §8 R5). It sends nothing itself and is answered with what the reconciliation learned, so the owner sees the document at once (OD-14):
+   - confirmed: it returns the record of that hand-over;
    - refused by «Documents»: it returns that refusal, and a new hand-over needs a new command;
-   - still unknown: it is refused, because the outcome is not known.
+   - still unknown: it is refused, because the outcome is not known;
+   - not known to «Documents»: it is refused, and the owner is asked to name the outcome (rule 5, A18 rule 7).
 3. A definite refusal is kept as a record with the outcome "refused" (M11). The owner may then give a new command, which has its own record.
-4. One version has one publication and one Holded document, apart from the one replacement of rule 15; the client's PDF may be issued any number of times (OR-86, OR-98). A further order for a confirmed publication, or for a confirmed Holded document that is not withdrawn, creates nothing and returns the existing record. It does so even if the version is no longer accepted, because nothing goes outside; the window then shows beside the record that the version is not accepted now (OD-09). Each new PDF by a separate command is a separate record. (separate records: inference from R0-21) For one version and kind there is at most one unresolved hand-over: a second one is refused until the outcome of the first is known, and a press that starts the reconciliation of the first is answered as rule 2 says (OD-14). A document the reconciliation after a restore found still in progress counts as such a hand-over (OD-13, A14 rule 14).
+4. One version has one publication (OR-86). A new order to publish a version that has a confirmed publication returns that record and sends nothing, even if the version is no longer accepted (OD-09). The estimate document may be issued any number of times (OR-86), and each new order by a separate command is a separate record. (separate records: inference from R0-21) While the outcome of an order is unknown and the owner has not named it, a new order of the same publication or of the same estimate document sends nothing (OD-27). A document the reconciliation after a restore found still in progress counts as such an order (OD-13, OD-21). Between a restore and the end of the reconciliation every new order is refused, also when a record exists (OD-12, A14 rule 11).
 
-   While a version is not accepted now, the window shows this beside its confirmed Holded document that is not withdrawn every time it shows the record: when a new order returns it, when a press learned of its confirmation (rule 2), and in the history. This is shown and not stored (OD-15).
+   The Holded document belongs to an invoice, not to a version. No number of Holded documents for one version is limited (OR-117, OR-102).
+5. When «Documents» answers that it does not know the outcome, the owner names it (OD-54):
+   - for a publication the owner checks whether the client can see the offer and says "exists" or "does not exist". After "exists" the publication is confirmed and the offer is recorded, dated as A1 rule 4 says. After "does not exist" the publication has failed and can be ordered again;
+   - for an estimate document the owner says "exists" or "does not exist". After "exists" it counts as issued. After "does not exist" the order has failed and can be given again.
 
-   Repeating the same command returns its first result, even if the record was withdrawn afterwards; the history shows the present state of the record (A6 rule 10, OD-15).
+   Without the owner's word PresuPro assumes no outcome and sends nothing again. The owner's word is accepted only after «Documents» has answered so. (last sentence: inference from OD-54)
+6. Every answer of «Documents» is kept, and the owner's word is kept apart from them (OD-56):
+   - a confirmation is final. A later answer does not take it off, and the discrepancy is shown to the owner;
+   - a refusal and the word "does not exist" are changed only by a later answer that the document is ready: the record then becomes confirmed;
+   - after the word "exists", or after a first confirmation, a later answer only adds missing facts. Where it says otherwise, the recorded facts stay and the discrepancy is shown to the owner.
+7. An offer appears only when its publication is confirmed: by «Documents», by the owner's word, or by the reconciliation after a restore (OD-11, OD-54, A14 rule 14). One version is an offer at most once. If two orders to publish one version are confirmed, the offer keeps the publication and the date confirmed first, and PresuPro tells the owner of the second (OD-56).
+8. When an offer is recorded, the earlier offer of the same estimate becomes replaced in the same change, whatever its status (R0-08). One case is excepted: a publication confirmed late does not replace an offer published after it, and PresuPro tells the owner of it (OD-56). The late one is recorded as an offer already replaced. A decision of the client kept for its version stays with the version and counts there (A8 rule 10). (last two sentences: inference from R0-08, INV-22 and R0-11) Offers of other estimates of the project are untouched (OR-41). An edit of the working estimate never changes the status of an offer (brief §3).
+9. A new publication is refused while another publication of the same estimate is unresolved, one the reconciliation after a restore found still in progress included (OD-13). Otherwise it would be unknown which offer is newer.
+10. What crosses to «Documents» for an estimate document or a publication is the immutable snapshot of a fixed version and the project number. It goes as data, not as a file; for the estimate document the data is JSON, and what file it becomes is the matter of «Documents» (OR-115, OD-36). «Documents» takes the client and the address from Registry itself, with its own token (brief §1, R0-03). No snapshot and no data of an invoice carries the internal side of the lines: the margin, the cost of a line with its composition, the applied price behind the cost, and the internal actual price of a line borne by the owner (OD-36). The version in PresuPro keeps its internal side (OD-36).
 
-   Between a restore and the end of the reconciliation with «Documents», neither this rule nor rule 2 answers a new order: it is refused, also when a record exists (OD-12, A14 rule 11).
-5. An offer appears only when its publication is confirmed, a confirmed publication found by the reconciliation after a restore included (OD-11, A14 rule 14). One version is published as an offer at most once (M08, OR-86).
-6. When an offer is recorded, the earlier offer of the same estimate becomes replaced in the same change, whatever its status (R0-08). Offers of other estimates of the project are untouched (OR-41). An edit of the working estimate never changes the status of an offer (brief §3).
-7. A new publication is refused while another publication of the same estimate is unresolved, one the reconciliation after a restore found still in progress included (OD-13). Otherwise it would be unknown which offer is newer.
-8. A snapshot for a Holded document is given only for an accepted version (R0-10). The acceptance is checked when the snapshot is actually to be sent, so an order for which rule 4 has an existing record is not refused for a missing acceptance (OD-09). An order that would send the snapshot of a version not accepted is refused, showing the unconfirmed difference and the ways out: obtain the client's confirmation, use the accepted version, or put a manual mark where A9 rule 7 allows one (brief §7). That difference is taken from the ordered version itself: its total less "agreed", or its whole total while nothing is agreed. Whether the version has an offer does not matter (OD-11). Where rule 15 allows no further Holded document for the version, that refusal is given instead (OD-11).
-9. What crosses to «Documents» is the immutable snapshot of a fixed version and the project number. PresuPro keeps the link, amount and checksum, and no file (R0-03). PresuPro makes no file of an estimate itself, a spreadsheet included, and without the platform the owner gets no document (R0-39). A preview creates no document, and a view of the working estimate is marked as preliminary (brief §7). Issuing a PDF is not a client's decision (brief §7).
-10. An amount returned by «Documents» that differs from the total of the version is shown to the owner as a discrepancy. The version is not changed. (inference)
-11. A change of editor neither cancels nor repeats an outside action (brief §8 P9).
-12. Waiting for another service is bounded and does not block work on estimates. The duration belongs to the contracts of later states.
-13. An archived version is neither published nor handed to «Documents» until the owner restores it (OR-69). The outcome of an action sent before the archiving is still recorded. (last sentence: inference from R0-21 and OR-87)
-14. When a confirmed Holded document was deleted or made of the wrong kind, the owner marks its record "withdrawn" (OR-98):
-    - the command names the exact record. The owner's statement is enough: PresuPro does not check it with «Documents» or Holded (OD-02);
-    - only a confirmed Holded document can be withdrawn. While its outcome is "sent" or "needs reconciliation", the mark is refused until the outcome is confirmed (OD-02). It is also refused for a refused record, a publication and a client's PDF;
-    - after a restore the mark is refused until the reconciliation with «Documents» is complete (OD-12, A14 rule 11);
-    - a withdrawn record never returns to "confirmed" (OD-02). It stays in the history (OR-98) with its link, amount and checksum. This holds within one store. A restore brings back not one record but the whole store as of the date of the copy, so a mark put after that date is absent (OD-08). After the reconciliation the owner puts it again, except where the reconciliation itself recorded the earlier of two Holded documents as withdrawn (OD-12, A14 rule 13);
-    - the mark sends nothing outside. (inference) A repeated command returns its first result (A6 rule 10). A new command on a record already withdrawn returns that record as a successful result and changes nothing (OD-10).
-15. After the withdrawal the owner may order one replacement for the same version (OR-98):
-    - it is a new command with a record and an identity of its own, and rules 1, 2, 8 and 13 hold for it. (inference)
-    - a definite refusal by «Documents» does not use up the replacement (OD-02). A lost answer leaves it "needs reconciliation", and nothing further is sent until it is resolved (R0-21);
-    - the replacement may itself be withdrawn. Then a further Holded document for that version is refused, and a new one is made from a new version (OD-02). The refusal names the exhausted replacement and says to make a new version, even if the version is not accepted now either, because an acceptance would not help here (OD-11);
-    - a restore from a copy does not get round the limit of one document and one replacement (OD-08, A14 rule 13).
-16. Before a Holded document is created, the owner may see a preview of it for the version the owner selected. «Documents» builds the preview (brief §7, OD-06).
-    - The preview, the creation and what follows are separate actions. The later sending or approval of a created document is a separate action outside PresuPro (brief §7, OD-06).
-    - A preview leaves no document record and does not take the version's place for a Holded document. (inference from rule 9 and M11)
-    - The snapshot given for the preview is a snapshot for a Holded document, so rules 8 and 13 and A11 rule 7 hold for it. (inference from R0-10 and OR-69)
-    - After a restore a preview is refused, as any new order, until the reconciliation is complete (OD-12, A14 rule 11).
+    For a published offer «Documents» exports an unchangeable snapshot: the PDF, the number of the version, the sums and the checksum (brief §3). Every sum and rounding in what is handed over comes from the calculation core (brief §7, A3). PresuPro keeps the link or number, the amount and the checksum at the version, and no file (R0-03). PresuPro makes no file of an estimate itself, a spreadsheet included, and without the platform the owner gets no document (R0-39). A view of the working estimate is marked as preliminary, and issuing an estimate document or receiving its file is not a client's decision (brief §7).
+11. An amount returned by «Documents» that differs from the total of what was handed over is shown to the owner as a discrepancy. Neither the version nor the invoice is changed. (inference)
+12. A change of editor neither cancels nor repeats an outside action (brief §8 P9).
+13. Waiting for another service is bounded and does not block work on estimates. The duration belongs to the contracts of later states.
+14. An archived version is neither published nor handed to «Documents» until the owner restores it (OR-69). An invoice with lines taken from an archived version is not sent, and no preview of it is ordered, until then either (OD-58). After the version is restored the same action is possible by a new command (OD-58). The outcome of an action sent before the archiving is still recorded. (last sentence: inference from R0-21 and OR-87)
 
 Owner's decisions recorded in these rules:
 
-- `R0-39` (rule 9);
-- `delegated_decisions_20261230:OD-02` (rules 14 and 15);
-- `delegated_decisions_20261230:OD-06`, point 6 (rule 16);
-- `delegated_decisions_20261230:OD-08` (rules 14 and 15; the reconciliation after a restore is A14 rule 13);
-- `delegated_decisions_20261230:OD-09` (rules 4 and 8; between a restore and the end of the reconciliation OD-12 stands instead);
-- `delegated_decisions_20261230:OD-10`, point 2 (rule 14);
-- `delegated_decisions_20261230:OD-11`, points 2 to 4 (rules 8, 5 and 15; orders during the reconciliation after a restore are A14 rule 11);
-- `delegated_decisions_20261230:OD-12`, points 1 and 4 (rules 4, 14 and 16, INV-45, INV-54; the rest is A14 rules 11, 13 and 14);
-- `delegated_decisions_20261230:OD-13`, point 1, the second hand-over and the second publication (rules 4 and 7; the rest is A14 rules 11 and 14);
-- `delegated_decisions_20261230:OD-14`, point 3, the answer to a press that starts reconciliation (rules 2 and 4, the Required tests item of INV-21; point 1 is A14 rule 13, point 2 is A1 rules 4 to 6);
-- `delegated_decisions_20261230:OD-15` (point 1: rules 2 and 4, INV-62; point 2: rule 4, the Required tests item of INV-54);
-- `PRODUCT_BRIEF:bb7ed0cb` and `PRODUCT_BRIEF:14da7893` (rules 1 and 9; the owner's approval through Kernel is A5 rule 5);
-- `PRODUCT_BRIEF:2b483813` (rules 5 and 6; the statuses belong to the offer, R0-08, and their transitions are A11 rule 1);
-- `PRODUCT_BRIEF:52afd34f` (rules 8 and 9);
-- `PRODUCT_BRIEF:27e3701a` (rules 1, 9 and 16);
-- `PRODUCT_BRIEF:921b9c5d` (rule 8);
-- `PRODUCT_BRIEF:c3d3c677` (rule 9; the building of the PDF belongs to «Documents»).
+- `R0-39` (rule 10);
+- `owner_rules_20261223:OR-86` (rule 4; its words "and one Holded document" do not bind, OR-117);
+- `delegated_decisions_20261230:OD-09` (rule 4; it no longer concerns a Holded document);
+- `delegated_decisions_20261230:OD-13`, the second order and the second publication (rules 4 and 9; the rest is A14);
+- `delegated_decisions_20261230:OD-14`, the answer to a press (rule 2; the moment of publication is A1 rules 4 and 5);
+- `delegated_decisions_20261230:OD-27` (rules 2 and 4; for an invoice A18 rule 6);
+- `delegated_decisions_20261230:OD-36` (rule 10);
+- `delegated_decisions_20261230:OD-54` (rule 5; the separate owner's action is A5 rule 4);
+- `delegated_decisions_20261230:OD-56`, publications and estimate documents (rules 6 to 8; invoices are A18 rule 8);
+- `delegated_decisions_20261230:OD-58`, the invoice with lines of an archived version (rule 14, INV-36);
+- `PRODUCT_BRIEF:bb7ed0cb`, `PRODUCT_BRIEF:f4b9eca6` and `PRODUCT_BRIEF:f6c7c337` (rules 1 and 10; the facts of an invoice's document are A18 rule 8, the tokens of Holded and the portal A2 rule 5, the owner's approval through Kernel A5 rule 5);
+- `PRODUCT_BRIEF:48048892` (rules 4, 7 and 8; a version is never corrected, A8 rule 6; the document of an invoice is A18 rule 8; the archive is A11);
+- `PRODUCT_BRIEF:610568f1`, the exported offer (rules 8 and 10; the rest is A9 rule 1);
+- `PRODUCT_BRIEF:c3d3c677` and `PRODUCT_BRIEF:47bb9814` (rules 1 and 10; the building of the document belongs to «Documents»).
 
 ### Formal invariants
 
 - INV-21: a lost answer, a repetition or a restart never leads to a second sending of an unresolved hand-over. Responsibility: outside actions.
 - INV-22: an estimate has at most one offer that is not replaced, and a version has at most one offer. Responsibility: offer status.
-- INV-23: no snapshot for a Holded document leaves PresuPro for a version that is not accepted. Responsibility: outside actions.
-- INV-36: no new hand-over of an archived version is sent. Responsibility: outside actions.
-- INV-45: a version has at most one confirmed publication and at most two Holded documents that were ever confirmed, a restore from a copy included. The second is ordered only after the withdrawal of the first. At most one Holded document of a version is confirmed and not withdrawn. Responsibility: outside actions.
-- INV-54: only a confirmed Holded document becomes withdrawn, and only by the owner's command or with the owner's approval of that exact action; the one exception is the earlier of two Holded documents of a version found by the reconciliation after a restore, which is recorded as withdrawn (A14 rule 13). Within one store a withdrawn record is never removed or returned to confirmed. Responsibility: outside actions.
-- INV-62: whenever the window shows a confirmed Holded document that is not withdrawn, it shows beside it that the version is not accepted now if and only if the version is not accepted at that moment, and this is never stored. Responsibility: showing version documents.
+- INV-36: no new hand-over of an archived version is sent, and no invoice with lines taken from an archived version is sent or previewed. Responsibility: outside actions.
+- INV-45: an order to publish a version that already has a confirmed publication sends nothing, and the number of estimate documents of a version is not limited. Responsibility: outside actions.
+- INV-72: nothing PresuPro hands to «Documents», for an estimate document, a publication, a preview or an invoice, holds any part of the internal side of a line, or a field of the client's data. Responsibility: outside actions.
 
 ### Required tests
 
-- INV-21: with a test receiver that creates the document and loses the answer, repeated commands and a restart leave one document. The record shows "needs reconciliation" until the outcome is confirmed, and then the link. The same holds for a replacement. For a publication, a PDF and a Holded document whose answer was lost, a new press with its own identity sends no snapshot in each of three cases: when the reconciliation it starts learns that the document was made, the press returns the record of the first hand-over, now confirmed; when it learns of a refusal, the press returns that refusal, and only a further new command sends again; when the outcome stays unknown, the press is refused with the unknown outcome named, and the record still shows "needs reconciliation".
-- INV-22: publishing version 4 after version 3 leaves version 4 waiting and version 3 replaced, for each earlier status of version 3. Simultaneous orders give one publication. An interruption never shows two current offers.
-- INV-23: a command for a waiting version without a Holded document sends nothing and shows the three ways out. With version 1 accepted at 1,000, version 2 waiting at 1,200 and version 3 unpublished at 1,350, an order for version 3 is refused and shows the difference 350, not 200; with nothing agreed, the same order shows 1,350. A preview of a Holded document ordered for the waiting version sends nothing either. After the owner's accepting mark, a preview shows the selected version and leaves no document at the receiver and no document record, and then one command makes one document. After that mark is withdrawn, a new order returns the existing record, sends nothing and is not refused, and the window shows that the version is not accepted now; a new preview of that version is refused and sends nothing. An accepting mark beside a refusing client's answer does not release the snapshot. A replacement ordered after the version stopped being accepted is refused and sends nothing.
-- INV-36: publication, a PDF, a Holded document and its preview ordered for an archived version send nothing. After the owner restores the version, the same action by a new command is possible.
-- INV-45: after a confirmed publication and a confirmed Holded document, a new command of either kind for that version, with its own identity, sends nothing and returns the existing record. After a definite refusal a new command is sent. Two PDF commands one after the other give two documents and two records. After the Holded document is withdrawn, two simultaneous orders give one replacement; a replacement refused by «Documents» can be ordered again; once it is confirmed, a further order returns it. After the replacement is withdrawn too, a further order for that version sends nothing, and its refusal names the exhausted replacement and the need for a new version, both while the version is accepted and after its acceptance has lapsed. A Holded document can then be made from a new accepted version. After a restore from a copy older than the withdrawal and the replacement, the test receiver never holds a third Holded document for that version, whatever the owner withdraws and orders again, and at no moment, an interruption of the reconciliation included, does the store show two Holded documents of that version confirmed and not withdrawn.
-- INV-54: the mark is refused, and the record unchanged, for a Holded document that is sent, needs reconciliation or was refused, for a publication, for a PDF, for the agent without the owner's approval, and for any document while the reconciliation after a restore is unfinished. On a confirmed one it is accepted without any request to «Documents» or Holded. The withdrawn record is shown in the history with its link, amount and checksum, also after the replacement is confirmed and after a restart. A repeated command, and a late repeated confirmation from «Documents», leave it withdrawn. Repeating the order that made the document, or the press that learned of its confirmation, returns the first result of that command, while the history shows the record as withdrawn. A new command with its own identity on the withdrawn record succeeds, returns that record and changes nothing, and so does its repetition. Where the reconciliation after a restore finds one Holded document of a version, it does not record it as withdrawn by itself; where it finds two, only the earlier is recorded so.
-- INV-62: the answer to a Holded hand-over of an accepted version is lost, and the owner then withdraws the only accepting mark. A new press learns that the document was made: the window shows the confirmed record and beside it that the version is not accepted now. The same is shown when a new order returns the record, in the history, and after a restart. After the owner puts an accepting mark again, it is shown in none of these places, and the document record is unchanged throughout. It is not shown beside a record that is withdrawn. The store holds no such fact at any moment.
+- INV-21: with a test receiver that creates the document and loses the answer, repeated commands and a restart leave one document. The record shows "needs reconciliation" until the outcome is confirmed, and then the link. For a publication, an estimate document and an invoice whose answer was lost, a new press with its own identity sends nothing in each of these cases:
+  - the reconciliation it starts learns that the document was made: the press returns the record of the first hand-over, now confirmed;
+  - it learns of a refusal: the press returns that refusal, and only a further new command sends again;
+  - the outcome stays unknown: the press is refused with the unknown outcome named;
+  - «Documents» answers that it does not know: the press is refused and the owner is asked. After "does not exist" a new command sends; after "exists" nothing is sent, the estimate document counts as issued, and the publication has its offer dated by the PresuPro clock. The owner's word given before such an answer is refused.
+- INV-22: publishing version 4 after version 3 leaves version 4 waiting and version 3 replaced, for each earlier status of version 3. Simultaneous orders give one publication. An interruption never shows two current offers. The publication of version 3 is refused by «Documents», version 4 is published, and «Documents» then reports the publication of version 3 as ready: version 4 keeps its status, version 3 is shown as replaced, the owner is told, and an acceptance already kept for version 3 still counts for version 3. Two orders to publish one version are both confirmed: there is one offer with the record and date confirmed first, and the owner is told of the second.
+- INV-36: a publication and an estimate document ordered for an archived version send nothing. Neither do a preview and a sending, as a presupuesto and as a factura, of an invoice with lines taken from it; the refusal names the archived version. An invoice of only own lines at the same estimate is sent. After the owner restores the version, each refused action is possible by a new command.
+- INV-45: after a confirmed publication, a new command to publish that version, with its own identity, sends nothing and returns the existing record, also after its acceptance has lapsed. After a definite refusal a new command is sent. Two commands for the estimate document one after the other, the first confirmed, give two documents and two records.
+- INV-72: a version has a line with recognisable values in each part of cost, an applied shop price behind the cost, and a borne-by-owner mark with its actual price. The data received by a test «Documents» for an estimate document, a publication, and a preview and a sending of an invoice of each kind hold none of these values, no margin and no field for the client. The version in PresuPro still holds them all.
 
 ### Consequence
 
-An uncertain outcome is shown as uncertain. PresuPro waits for the truth and does not send again; a press meanwhile asks for the truth and shows the owner what was learned. A wrong Holded document can be corrected once for its version, and the history shows both. A confirmed Holded document that is not withdrawn is never shown without saying so when its version is not accepted now; a withdrawn one is shown as withdrawn, without that notice.
+An uncertain outcome is shown as uncertain. PresuPro waits for the truth and does not send again; a press meanwhile asks for the truth, and where nobody else knows it, the owner says it.
 
 ## Accepted decision A11 — Life of an estimate
 
@@ -683,31 +725,43 @@ An uncertain outcome is shown as uncertain. PresuPro waits for the truth and doe
 
 | record | transitions |
 |---|---|
-| Estimate | created → draft; draft → linked; linked → linked to another project, while no version exists; linked → draft, while no version exists; linked → archived; archived → linked; draft → deleted |
+| Estimate | created → draft; draft → linked; linked → linked to another project, and linked → draft, within rule 3; linked → archived; archived → linked; draft → deleted, within rule 5 |
 | Proposal | created → waiting; waiting → applied; waiting → deleted |
-| Offer | confirmed publication, one found by the reconciliation after a restore included (OD-11, A14 rule 14) → waiting, or accepted or refused where a decision is already kept; waiting → accepted, refused or replaced; accepted ↔ refused when the deciding record changes; accepted or refused → replaced; accepted or refused → the status given by the remaining records after a withdrawal |
+| Offer | confirmed publication → waiting, or accepted or refused where a decision is already kept, or replaced where a newer offer exists (A10 rule 8); waiting → accepted, refused or replaced; accepted ↔ refused when the deciding record changes; accepted or refused → replaced; accepted or refused → the status given by the remaining records after a withdrawal |
 | Manual mark | put → in force; in force → withdrawn |
-| Version document | command → sent; sent → confirmed, refused or needs reconciliation; needs reconciliation → confirmed or refused; confirmed → withdrawn, for a Holded document only (OR-98). By the reconciliation after a restore, for a version in the store with the same content (OD-13): found already made → confirmed, for a document of any kind: a client's PDF, a publication or a Holded document (OD-12, A14 rule 14); found still in progress → needs reconciliation, whether or not the restored store held its record (OD-13, A14 rule 14); the earlier of two Holded documents of one version → withdrawn, whether or not the restored store held its record (OD-12, A14 rule 13). A record the restored store holds as withdrawn stays withdrawn in every one of these cases (OD-13) |
+| Hand-over to «Documents» | command → sent; sent → confirmed, refused or needs reconciliation; needs reconciliation → confirmed or refused, or, by the owner's word, confirmed or failed; refused or failed → confirmed, only by a later answer that the document is ready (OD-56). By the reconciliation after a restore: found ready → confirmed; found still in progress → needs reconciliation (A14 rules 13 and 14) |
+| Invoice | prepared → draft; draft → outcome unknown while it is sent; outcome unknown → created, or back to a draft open to editing after a refusal or the word "does not exist"; such a draft → created by a later answer that the document is ready; a draft of a restored copy → created when the reconciliation confirms its sending; a moved draft → created when the owner records the document found for it; recorded as made in Holded, moved with its document, or found ready → created; created → cancelled; a draft without attempts that did not come by the move → deleted; a moved draft, and an invoice whose every attempt was refused or said to have made no document → cancelled (A18 rules 10 and 11). Cancelled is final. Kind: absent → presupuesto or factura; presupuesto → factura (A18 rule 14) |
 | Version | fixed; the archived mark is set and removed apart from it |
 | Catalogue | connected ↔ disconnected |
 | Price list item | offered ↔ archived; archiving also removes the public mark (A16) |
 
 2. A draft is linked only to a project Registry confirms and does not call archived. The refusals leave the draft as it was:
    - an unknown project is refused (OR-74);
-   - a project Registry calls archived, because it was anonymised or closed, is refused with that reason named (OD-05);
+   - a project Registry calls archived is refused with that reason named (OD-05);
    - if Registry does not answer, linking is refused with Registry named, and the draft stays usable.
 
    While Registry does not answer, a linked estimate shows its project number and work on it goes on (OR-74). A project may hold several estimates (R0-08).
 
    When Registry calls the project of an already linked estimate archived, the estimate stays as it is. The window shows the project number and the mark "archived", which it reads from Registry and does not store. The estimate can be read, edited and archived. PresuPro does not archive it by itself and erases nothing in it (OD-05). Registry sends no events about a project (brief §4), so PresuPro learns this only from Registry's answer.
-3. The owner may change or remove the link while the estimate has no fixed version. The identity is kept (OR-67). An archived version counts as a version. A new project is confirmed as in rule 2, and one Registry calls archived is refused; the earlier link then stays. Removing the link makes the estimate a draft again (M01). The link of an archived estimate is not changed or removed until the estimate is restored. (archived project for a changed link: inference from OD-05; archived version and archived estimate: inference from OR-67 and OR-68)
+3. The owner may change or remove the link while the estimate has no fixed version (OR-67), no invoice of it was ever sent, and no invoice made in Holded was recorded at it (OD-50). The identity is kept (OR-67). An archived version counts as a version. A new project is confirmed as in rule 2, and one Registry calls archived is refused; the earlier link then stays. Removing the link makes the estimate a draft again (M01). The link of an archived estimate is not changed or removed until the estimate is restored. (archived project for a changed link: inference from OD-05; archived version and archived estimate: inference from OR-67 and OR-68) An estimate without an object that came by the move with a created invoice can still be linked (OD-50).
 4. A linked estimate is never deleted (OR-13).
-5. Only the owner deletes a draft. Its lines, fee line, explanations and proposals go with it. Deletion is refused if any version exists. (inference; by A8 rule 1 and rule 3 here only moved data could contain such a case) Deletion does not wait for a calculation in progress, and a result that arrives after it is not stored (OD-07, A7 rule 9).
+5. Only the owner deletes a draft. Its lines, fee line, explanations, proposals and draft invoices go with it (draft invoices: OD-50; the rest: inference). Deletion is refused:
+   - if any version exists (inference; by A8 rule 1 and rule 3 here only moved data could contain such a case);
+   - if it has a created invoice, a cancelled one included, or any invoice with an attempt to send, whatever its outcome (OD-50);
+   - if it has a moved draft invoice that the owner cancelled, because a cancelled invoice stays in the history (inference from OD-57);
+   - until the reconciliation after a restore is complete, because it is not known whether an invoice of it was sent (OD-12).
+
+   Deletion does not wait for a calculation in progress, and a result that arrives after it is not stored (OD-07, A7 rule 9).
 6. A draft needs no object: it is saved, closed, opened and continued without one, and the saved work of every estimate survives a restart and a move to another object (brief §3). A draft without an object is kept or deleted and is never archived (OR-68).
-7. An archived estimate is readable and comparable. It accepts late client answers and the outcomes of documents already sent (OR-87). A manual mark is put or withdrawn only after the estimate is restored (OR-87), and a Holded document is marked withdrawn only then too. (Holded document: inference from OR-87) Edits, handovers, fixing, new proposals and new hand-overs to «Documents» are refused until it is restored (brief §8 P5; extent: inference). Archiving does not wait for a calculation in progress, and a previous editor's result that arrives while the estimate is archived is not stored as a proposal (OD-07, A7 rule 9). Clearing of free text is still accepted. (inference from OR-31: protection of data comes first)
-8. Archiving and restoring an estimate change no line, version, decision, editor or number.
+7. An archived estimate is readable and comparable. It accepts late client answers and the outcomes of documents already sent (OR-87). A manual mark is put or withdrawn only after the estimate is restored (OR-87). Edits, handovers, fixing, new proposals and new hand-overs to «Documents» are refused until then (brief §8 P5; extent: inference). Archiving does not wait for a calculation in progress, and a previous editor's result that arrives while the estimate is archived is not stored as a proposal (OD-07, A7 rule 9). Clearing of free text is still accepted. (inference from OR-31: protection of data comes first)
+
+   For its invoices (OD-50, OD-57):
+   - no invoice is prepared or sent, no invoice made in Holded is recorded, no invoice is made in place of another, and no found document is recorded in a moved draft. The estimate is restored first;
+   - the content of a draft invoice already there, one open to editing after a failed sending included, is not edited while the estimate is archived (OD-57), and such a draft is not deleted (deletion: inference from OD-57, since it removes that content);
+   - an invoice can be cancelled, its links changed, its outcome or missing kind named, and its change into a factura marked.
+8. Archiving and restoring an estimate change no line, version, decision, invoice, editor or number.
 9. A removed line is not restored (OR-52). A replaced material does not make a new line (OR-42).
-10. Only the owner archives and restores a version. (inference from OR-69) Archiving leaves its decisions in force and other numbers unchanged. Several versions may be archived. An archived version can be read and compared; publishing it or handing it to «Documents» needs its restoring first (OR-69). A repeated or failed command follows A6 rules 10 and 11.
+10. Only the owner archives and restores a version. (inference from OR-69) Archiving leaves its decisions in force and other numbers unchanged. Several versions may be archived. An archived version can be read and compared; publishing it or handing it to «Documents» needs its restoring first (OR-69), and so does sending an invoice with lines taken from it (OD-58, A10 rule 14). A repeated or failed command follows A6 rules 10 and 11.
 11. An estimate has no automatic number. The name of its part of work is optional, but it must be given when the object already has another estimate (OR-79).
     - Whoever creates the draft, the owner or the agent, may give the name at creation. Afterwards the current editor sets, changes and removes it by an ordinary edit of the working estimate, under A6 rules 4 and 5. The owner has no separate right to it (OD-03).
     - Linking to a project that has another estimate without the name is refused and the name is asked for. Linking does not set the name itself: the current editor gives it first. (inference from OR-79 and OD-03)
@@ -720,10 +774,9 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-03` (rule 11; the revision is A6 rule 5, clearing A13 rule 10);
 - `delegated_decisions_20261230:OD-05` (rules 2 and 3);
 - `delegated_decisions_20261230:OD-07` (rules 5 and 7; the notification is A7 rule 9);
-- `delegated_decisions_20261230:OD-08` (rule 1, the Holded document found after a restore; the rest is A10 and A14);
-- `delegated_decisions_20261230:OD-11`, point 3 (rule 1, the publication found after a restore and its offer; the rest is A14 rule 14);
-- `delegated_decisions_20261230:OD-12`, points 3 and 4 (rule 1, a found document of any kind and the earlier of two Holded documents; the rest is A14 rules 13 and 14);
-- `delegated_decisions_20261230:OD-13` (rule 1, a document found in progress and a record that stays withdrawn; the rest is A14 rules 11, 13 and 14);
+- `delegated_decisions_20261230:OD-12`, deletion before the end of the reconciliation (rule 5; the rest is A14);
+- `delegated_decisions_20261230:OD-50`, the link, the deletion and the archive (rules 3, 5 and 7; the rest is A17 and A18);
+- `delegated_decisions_20261230:OD-57`, the content of a draft invoice in the archive and the ends of an invoice (rules 1, 5 and 7; the rest is A18 rule 10);
 - `PRODUCT_BRIEF:b37002cc` (rule 2, the project answered as archived and the absence of events; the rest is A13 rule 14);
 - `PRODUCT_BRIEF:2577fec8` (rule 12, INV-25; access apart from the identity is A5 rule 1);
 - `PRODUCT_BRIEF:fd7088ed` (rules 2 and 6; the start of versioning is A8 rule 1);
@@ -731,20 +784,20 @@ Owner's decisions recorded in these rules:
 
 ### Formal invariants
 
-- INV-24: an estimate that is linked, archived or has a version is never deleted. Responsibility: estimate lifecycle.
+- INV-24: an estimate that is linked, archived, has a version, or has an invoice that was ever created, was cancelled or has an attempt to send is never deleted. Responsibility: estimate lifecycle.
 - INV-25: the identity of an estimate is created without recourse to the client's name, the address or the name of the object, and linking, changing or removing the link, editing, handover, fixing, archiving and restoring keep it. Responsibility: estimate lifecycle.
-- INV-37: the project link of an estimate that has a version never changes once set, and an archived estimate always has a link. Responsibility: estimate lifecycle.
+- INV-37: the project link of an estimate that has a version, an invoice ever sent or a recorded invoice made in Holded never changes once set, and an archived estimate always has a link. Responsibility: estimate lifecycle.
 - INV-46: no estimate is linked to a project that already has another estimate without a name of its part of work, and no given name is removed while the object has another estimate. Responsibility: estimate lifecycle.
-- INV-47: while an estimate is archived, no manual mark is put or withdrawn, no Holded document is marked withdrawn by a command, nothing in its working state is edited, no version is fixed and no new hand-over is sent; late client answers and outcomes of documents already sent are recorded. Responsibility: estimate lifecycle.
+- INV-47: while an estimate is archived, no manual mark is put or withdrawn, nothing in its working state is edited, no version is fixed, no invoice is prepared, recorded, edited in its content or made in place of another, and no new hand-over is sent; late client answers and outcomes of documents already sent are recorded. Responsibility: estimate lifecycle.
 - INV-58: no command links an estimate to a project that Registry does not confirm or calls archived, and a project's becoming archived in Registry changes nothing stored of an estimate already linked to it. Responsibility: estimate lifecycle.
 
 ### Required tests
 
-- INV-24: deletion is refused for each such estimate, also when linking and deletion are sent at once. Deleting a draft leaves none of its dependent records.
+- INV-24: deletion is refused for each such estimate, also when linking and deletion are sent at once, for a moved draft without an object whose created invoice was cancelled, for one whose moved draft invoice was cancelled, and for a draft whose invoice has only a refused attempt. Deleting a draft with draft invoices leaves none of its dependent records.
 - INV-25: one estimate taken through every listed action, with a restart and a renaming of the object, has one unchanged identity. Two estimates of one project have different ones. For a created and for a moved estimate it is shown that the client's name, the address and the name of the object are neither read nor supplied when the identity is created, and that, all else equal, other values of these three do not change the identity created. Characters that happen to coincide with one of them do not fail the test.
-- INV-37: the link is changed and removed while no version exists and refused after the first fixing, also when that version is archived. A change of link and a fixing sent at once leave either the old link with the version or the new link with a version fixed after it. Archiving a draft is refused, and so is removing the link of an archived estimate.
+- INV-37: the link is changed and removed while no version exists and refused after the first fixing, also when that version is archived. In an estimate without versions it is refused after the first sending of an invoice, a refused one included, and after an invoice made in Holded is recorded. A change of link and a fixing sent at once leave either the old link with the version or the new link with a version fixed after it. Archiving a draft is refused, and so is removing the link of an archived estimate. A moved estimate without an object and with a created invoice is linked once.
 - INV-46: the first estimate of a project is linked without a name. A second one without a name is refused and stays a draft; with a name it is linked. The same holds when the first is archived, and when a link is changed to a project that has an estimate. Of two unnamed drafts linked to one project at once, one is refused. The current editor, the owner or the agent, changes a name; removing it is refused while the object has another estimate and accepted when it has none. A removal sent at once with the linking of a second estimate to that project never leaves both unnamed.
-- INV-47: an estimate is archived with an offer waiting and a document sent. A client's answer and the outcome of the document arrive and are recorded, and the estimate stays archived. Putting and withdrawing a manual mark, marking a confirmed Holded document withdrawn, an edit, a fixing and a new hand-over are refused and change nothing. After restoring, each mark can be put and withdrawn, and the Holded document can be marked withdrawn.
+- INV-47: an estimate is archived with an offer waiting, a document sent, a draft invoice, a refused invoice, a created invoice and an invoice of unknown outcome. A client's answer and the outcome of the document arrive and are recorded, and the estimate stays archived. Putting and withdrawing a manual mark, an edit, a fixing, a new hand-over, a new invoice, an edit of the content of the draft and of the refused invoice, by the owner and by the agent, the deletion of the draft, a sending, a record of an invoice made in Holded, an invoice in place of another and a document for a moved draft are refused and change nothing. The owner cancels the created and the refused invoice, changes links, those of the draft included, names the unknown outcome and marks a presupuesto as become a factura. After restoring, each refused action is possible.
 - INV-58: with a test Registry, linking a draft to an unknown project and to one called archived is refused, each with its own reason, and the draft is unchanged. Changing a link to an archived project is refused and the earlier link stays. When the project of a linked estimate with versions becomes archived, its lines, texts, versions, decisions, link and own archived mark are unchanged. The window shows the project number with the mark "archived", and the estimate can still be read, edited and archived. The mark is found nowhere in the store, and when Registry does not answer, the project number is shown alone.
 
 ### Consequence
@@ -761,7 +814,7 @@ Nothing that was part of an object's history disappears by a single action, and 
    - a price of the owner's price list, or one typed by hand as the price of the line, becomes the client price.
 3. A line keeps the applied price behind the client price and the one behind the cost separately. Applying one does not erase the other, and either may be absent (OR-75). When a cost part that came from an applied price is typed over by hand, the cost no longer names that source. (last sentence: inference)
 4. Connecting, updating or disconnecting a catalogue and changing or archiving an item never change an applied price. Changing the working price is a separate action of the current editor (R0-20).
-5. Catalogues are connected independently and used together, without a separate server (R0-20, brief §6). Search and pricing offer only the edition in use of each connected catalogue: the edition last loaded successfully (M12, M13).
+5. Catalogues are connected independently and used together, without a separate server (R0-20, brief §6). Search and pricing offer only the edition in use of each connected catalogue: the edition last loaded successfully (M12, M13). The search index is derived and can be rebuilt from the connected catalogues (brief §6).
 6. A load is taken whole or not at all. An interrupted, malformed or refused load leaves the previous edition in use (OR-74). A loaded entry keeps the supplier's original price and currency, whether IVA is included, and the rate when it is known; what the source does not say stays unknown (brief §5).
 7. A load with a designation the catalogue already has and the same content is a repeated delivery and changes nothing. With other content it is refused (M13; inference from brief §8 R2).
 8. A new edition allows PresuPro to show a replacement and its difference. Entries are matched by source code. (matching: M14)
@@ -780,7 +833,7 @@ Owner's decisions recorded in these rules:
 
 - `owner_rules_20261223:OR-43` (rule 13);
 - `PRODUCT_BRIEF:f876f3cd` (rule 6; no second IVA is A3 rule 7; the comparison with a supplier's document is Cabinet's, R0-26);
-- `PRODUCT_BRIEF:d9c0d6ea` (rules 5, 9, 13; the storage format belongs to later states);
+- `PRODUCT_BRIEF:d9c0d6ea` (rules 5, 9, 13, 18; the storage format belongs to later states);
 - `PRODUCT_BRIEF:564028d2` (rules 1, 4, 8, INV-04);
 - `PRODUCT_BRIEF:3acfd6fa` (rules 1, 4, 13, 18; the choice of the first reference book stays open there and is made by connecting one).
 
@@ -806,10 +859,10 @@ Prices may change around an estimate without changing the estimate. A shop's pri
 
 ### Normative rules
 
-1. PresuPro has no field for a client's name, address or fiscal data, asks for none, and never itself adds such data to its store or to what it gives Kernel (R0-02, OR-96). The object's display name is read for showing; PresuPro never stores it, logs it, copies it to a backup or gives it to Kernel (R0-02, R0-05).
-2. Free text is to be written without names and addresses (R0-02). At every input of free text, the version's note included, the window says so, and the operation offered to the agent states the same condition. (the agent's operation: inference) PresuPro stores the text as the writer wrote it, and the agent reads it through Kernel as it is (R0-37, OR-96). PresuPro does not catch a name typed by mistake, and neither refuses nor alters the text on that account (OR-96). What a writer types against the notice is therefore outside the guarantee of rule 1. It can be removed from the estimate by editing the text or by clearing (rule 10), but it may remain in Kernel (OR-96).
+1. PresuPro has no field for a client's name, address or fiscal data, asks for none, and never itself adds such data to its store or to what it gives Kernel (R0-02, OR-96). The object's display name is read for showing; PresuPro never stores it, logs it, copies it to a backup or gives it to Kernel (R0-02, R0-05). While Registry holds the record of the project, the project number is not treated as anonymous (R0-02, brief §1).
+2. Free text is to be written without names and addresses (R0-02). Free text here is comments, reasons, the note of a version (OR-70) and the reason of a cancelled invoice (M17). At every input of free text the window says so, and the operation offered to the agent states the same condition. (the agent's operation: inference) PresuPro stores the text as the writer wrote it, and the agent reads and edits comments and reasons through Kernel as they are (R0-37, OR-96, OD-58). PresuPro does not catch a name typed by mistake, and neither refuses nor alters the text on that account (OR-96). What a writer types against the notice is therefore outside the guarantee of rule 1. It can be removed from the estimate by editing the text or by clearing (rule 10), but it may remain in Kernel (OR-96).
 
-   The name of the part of work and the names of lines and materials are not free text in this sense. They too are written without names and addresses, nothing in them is caught, and personal data typed there is removed by an edit of the working estimate (OD-03, M01, M02). Such an edit does not reach the names of lines and materials already in a fixed version, which stay as they stood (A8 rule 6, OD-10). This concerns names typed in PresuPro (OR-96, OR-99); every name brought by the move is checked before it, as A15 rule 13 says (OR-99, OD-18).
+   The names of lines and materials, of invoice lines and of the part of work are not free text in this sense. The agent reads them as calculation data. They too are written without names and addresses, and the window gives the same notice at their input (brief §1). Nothing in them is caught. Personal data typed there is removed by an edit of the working estimate or, while its content may be edited, of the invoice (OD-03, M01, M02, M17). Such an edit does not reach the names of lines and materials already in a fixed version, which stay as they stood (A8 rule 6, OD-10): the owner's words that a mistaken name can be removed hold for the working estimate, since R0-08 never changes the lines of a version. This concerns names typed in PresuPro (OR-96, OR-99); every name brought by the move is checked before it, as A15 rule 13 says (OR-99, OD-18).
 3. Explanations written by the agent follow the same rules as the owner's. The agent edits them as it edits lines, while it is the editor (R0-37).
 4. An explanation covers one or several lines of its own estimate. An unknown reason stays open and is not filled in by PresuPro (brief §4). When a line is removed it leaves the explanation; an explanation left with no lines goes with it. (last sentence: inference from OR-52)
 5. The borne-by-owner mark is set by the owner on a line, one line at a time or several in one command (M02, OR-12). It requires an explanation of that line with a category or a reason, either written with the mark or already existing. That explanation may cover other lines. (explanation: inference from OR-12 and M05) The agent may prepare the mark for the owner's approval (OR-85, A5 rule 5).
@@ -817,7 +870,7 @@ Prices may change around an estimate without changing the estimate. A shop's pri
 7. The sum borne on a line is the difference between the full totals of the line without IVA at the actual price and at the earlier price (OR-88). Each total is calculated and rounded as in A3 rule 3, the discount of the line included. (inference from A3 rule 4) The mark is refused unless the actual price is higher. (inference) The sum is shown for each estimate. For the object the sums of its estimates that are not archived are added; the sum of the archived ones is shown beside it, separately (OR-88).
 8. Extra quantity the client does not pay for is written as a separate line with an earlier price of zero and the mark (OR-64).
 9. The owner may correct or remove the mark in the working estimate (OR-64). A corrected mark meets rules 5 to 7 again. On removal the client price stays at the earlier price until it is edited, and fixed versions keep the mark as it stood (OR-64). The kept earlier and actual prices go with the mark; the internal cost and the explanation stay on the line. (last sentence: inference)
-10. Clearing removes every comment and reason text from the working estimate and all its fixed versions, and the note of every version, in one action. Archived versions are included, and so is text that is the reason of a borne-by-owner mark. Categories, marks, lines, prices, versions, numbers, dates and sums stay (OR-31, OR-70). The name of the part of work stays too (OD-03), and so do the names of lines and materials (OD-10). A repeated or failed command follows A6 rules 10 and 11.
+10. Clearing removes every comment and reason text from the working estimate and all its fixed versions, and the note of every version, in one action. Archived versions are included, and so is text that is the reason of a borne-by-owner mark. Categories, marks, lines, prices, versions, numbers, dates and sums stay (OR-31, OR-70). The name of the part of work stays too (OD-03), and so do the names of lines and materials (OD-10). So does the reason of a cancelled invoice, in which nothing is changed (OD-51). (last sentence: inference) A repeated or failed command follows A6 rules 10 and 11.
 11. Proposals hold no reasons (M06), so clearing does not alter their content.
 12. Text cleared from the store may remain in backup copies until the last copy containing it expires (inference from brief §4), and text the agent has read may remain in Kernel (OR-96). When clearing, the owner is told:
     - both of these limits; (inference)
@@ -830,9 +883,11 @@ Prices may change around an estimate without changing the estimate. A shop's pri
 Owner's decisions recorded in these rules:
 
 - `owner_rules_20261223:OR-99`, text typed in PresuPro (rule 2; the rest is A15 rule 13);
-- `delegated_decisions_20261230:OD-10`, point 1 (rules 2, 10 and 12);
-- `delegated_decisions_20261230:OD-11`, point 5, clearing (the Required tests item of INV-28);
-- `PRODUCT_BRIEF:f27a20b9` (rules 1 and 2; its purchases in the store are replaced by R0-26);
+- `delegated_decisions_20261230:OD-10`, what clearing leaves (rules 2, 10 and 12);
+- `delegated_decisions_20261230:OD-11`, clearing (the Required tests item of INV-28);
+- `delegated_decisions_20261230:OD-58`, comments and reasons read and edited by the agent through Kernel (rule 2);
+- `PRODUCT_BRIEF:36a57854` (rules 1 and 2);
+- `PRODUCT_BRIEF:fd511fd8`, free text through Kernel (rule 2; the rest is A5);
 - `PRODUCT_BRIEF:542ccf18` (rule 4; the difference shown is A8 rule 7);
 - `PRODUCT_BRIEF:9942e600` (rules 5 to 7; the last accepted version staying agreed is A8 rule 10);
 - `PRODUCT_BRIEF:b37002cc` and `PRODUCT_BRIEF:2b2649a8` (rules 10, 12, 14; the words that PresuPro keeps no personal data are read as rules 1 and 2 say, OR-96; the erasing in Registry and «Documents» and the retention terms belong to the owner's review).
@@ -869,107 +924,114 @@ Protection from personal data rests on the design and on the writer's care. Pres
 6. A failure of either copy, the hourly or the daily outside one, is shown to the owner (OR-71) until a later copy of the same kind succeeds. A missing device and a daily copy whose success is not known within its day count as failures. (duration and last sentence: inference)
 7. A trial restore is made monthly on a separate copy and never touches the current store. Its result is shown (brief §5).
 8. Only the owner starts a restore. An unreadable copy is refused and the current store stays. A restore replaces the whole store or nothing.
-9. Before restoring, the owner sees the date of the copy, that later work will be absent, and that free text cleared after that date will return. (inference) The owner also sees that marks "withdrawn" put on Holded documents after that date will be lost and must be put again (OD-08), except those the reconciliation records itself under rule 13 (OD-12).
+9. Before restoring, the owner sees the date of the copy, that later work will be absent, and that free text cleared after that date will return. (inference) The owner also sees that cancellations of invoices made after that date will be lost and must be put again (OD-08). The same is said of marks that a presupuesto became a factura and of records of invoices made in Holded, which the owner also puts again (OD-52). (saying it before the restore: inference)
 10. After a restore, no command prepared before it changes anything. (inference from INV-15: restored numbers could otherwise match an old command)
-11. After a restore PresuPro reconciles its outside actions with «Documents» before anything is sent again (R0-19, OD-12). Until the reconciliation is complete, one rule holds without exceptions (OD-12):
+11. After a restore PresuPro reconciles its outside actions with «Documents» before anything is sent again (R0-19, OD-12). Until the reconciliation is complete, one rule holds without exceptions (OD-12, OD-52):
     - estimates can be read, calculated and edited;
-    - no version is fixed, no new order to «Documents» of any kind is accepted, a preview included, and no Holded document is marked withdrawn. A new order is refused also when the store already holds a record of the document, because the records cannot be trusted until then;
+    - no version is fixed, no new order to «Documents» of any kind is accepted, a preview included, no invoice is sent, none is cancelled by a command, and no estimate is deleted. A new order is refused also when the store already holds a record of the document, because the records cannot be trusted until then. No draft invoice is deleted either, because it is not known whether it was sent; (last sentence: inference from OD-12 and OD-57)
     - the unfinished reconciliation stands in the last place of the order of refusals, beside an unavailable service: a fault of the command itself is named first (A5 rule 6);
-    - a refused order is never carried out later by itself. After the reconciliation the owner gives a new command, and nothing goes outside without it (OD-11). The same holds for a refused fixing and a refused mark; (last sentence: inference)
+    - a refused order is never carried out later by itself. After the reconciliation the owner gives a new command, and nothing goes outside without it (OD-11). Repeating the refused command returns the same refusal, also after the reconciliation is complete (OD-58). The same holds for every other refused action; (last sentence: inference)
     - repeating a command already carried out before the copy was taken still returns its first result.
 
-    The reconciliation is complete when «Documents» has named all its documents for the estimates of the restored store, both those already made and those still in progress (OD-13). It does not wait for the outcome of a document in progress: that document is held by the ordinary rules (rule 14), and the rest of the work goes on (OD-13). A hand-over the copy holds as unresolved, which «Documents» named neither as made nor as in progress, does not delay the completion either. It stays "needs reconciliation" under A10 rules 2, 4 and 7 until its outcome is confirmed. (last two sentences: inference from OD-13 and R0-21)
+    The ban on cancelling concerns the command. An invoice being redone stops being in effect by itself when the reconciliation confirms the one made from it, because OD-52 names the reconciliation among such confirmations (rule 13). (inference)
+
+    The reconciliation is complete when «Documents» has named all its documents for the estimates of the restored store, both those already made and those still in progress. (inference from OD-13 and OD-21) It does not wait for the outcome of one hand-over: that hand-over is held by the ordinary rules, and the rest of the work goes on (OD-13). A hand-over the copy holds as unresolved, which «Documents» named neither as made nor as in progress, stays "needs reconciliation" until its outcome is known or named by the owner (A10 rule 5, A18 rule 7). (last sentence: inference from OD-13 and OD-14)
 
     While «Documents» is unavailable the reconciliation stays unfinished, also across a restart, and the owner sees that it is unfinished. (inference from OD-12; for this time the going on of versions without the platform, R0-33, is narrowed)
-
-    A version number or document number the reconciliation found in use is not issued for other content afterwards either (OD-11).
 12. Copies hold no tokens (A5).
-13. A restore does not get round the limit of one Holded document and one replacement for a version (OD-08, A10 rule 15). This rule concerns a version that is in the store with the same content; for any other only the number stays occupied (OD-13, rule 14). A neutral name given at the move does not make a version another one: here and in rule 14 a moved version counts as having the same content as before the move, its documents remain its documents, and the limit is counted together with them (OD-17, A15 rule 13). When the reconciliation has shown which Holded documents exist for such a version:
-    - a record the restored store already holds as withdrawn stays withdrawn, whether one document is found or two, and whether it is the earlier or the later (OD-13). The points below hold for the other records;
-    - if one is found and it is already made, it is recorded as confirmed, and the owner puts a lost mark "withdrawn" again before ordering the replacement (OD-08, OD-12, OD-14);
-    - if one is found and it is still in progress, it is recorded as "needs reconciliation", as any document in progress (rule 14), and it cannot be marked withdrawn until it is confirmed (OD-14, A10 rule 14);
-    - if two are found, the earlier is recorded at once as withdrawn and the later as confirmed: the replacement could be ordered only after the owner's mark, so the mark had been put (OD-12). The replacement is used up, and a further document is made from a new version (OD-08). A version therefore never has two Holded documents that are confirmed and not withdrawn (OD-12). Both are recorded in one change. The earlier is the one «Documents» created first; how «Documents» tells this belongs to its contract, State 5; (last two sentences: inference)
-    - if the later of the two is still in progress, the earlier is recorded as withdrawn all the same and the later as "needs reconciliation". A definite refusal of the later then does not use up the replacement (A10 rule 15). (inference from OD-12 and OD-13: its order too was possible only after the owner's mark)
-14. What the reconciliation after a restore finds is recorded as follows:
-    - records of documents are made only for versions that are in the store with the same content (OD-13), a moved version with a neutral name included (OD-17, rule 13);
-    - a found document of any kind already made, a client's PDF, a publication or a Holded document, is recorded for such a version as confirmed, with its link, amount and checksum (OD-12); Holded documents also follow rule 13;
-    - a found document of any kind still in progress is recorded for such a version as "needs reconciliation", whether or not the copy holds a record of it. The ordinary rules then hold it: a second hand-over of the same version and kind, and a second publication of the same estimate, are refused until its outcome is known (OD-13, A10 rules 4 and 7). Its outcome is recorded as that of any hand-over; (last sentence: inference)
-    - a document the restored store already has a record of keeps that record, and no second one is made. (inference from M11) The reconciliation takes nothing from a record that is already in the copy: a known moment of publication stays, even if «Documents» did not report it, and a withdrawn document stays withdrawn (OD-13);
-    - a found publication already made gives the offer too (OD-11, OD-12), unless the store already holds that offer. The ordinary rules then hold: the earlier offer of the same estimate becomes replaced (A10 rule 6), and the deciding record gives the status (A9 rule 9);
-    - the moment of publication of an offer this reconciliation itself records is the one «Documents» reports. If it reports none, the moment is absent (OD-11, OD-13, A1 rules 5 and 6). A publication found still in progress and confirmed later gets its moment as any other does, from the PresuPro clock when the confirmation is recorded (OD-14, A1 rule 4);
-    - if the version of a found document is not in the store with the same content, only its number stays, as occupied, however many documents of whatever kind were found for it, made or in progress. The documents themselves are kept by «Documents» (OD-13). The next version takes a number greater than the highest occupied one (OD-12, A8 rule 4). The found document is recorded for no other version. (last sentence: inference from INV-01)
+13. A found Holded document belongs to an invoice, not to a version. One version may have several, each with its invoice (OD-12).
+    - **The invoice is in the copy.** A finished document is recorded as a confirmed attempt of that invoice, also when the copy holds a refused attempt of it. The invoice is then created and is not sent again (OD-56). If several finished documents are found and the copy holds no confirmed attempt, the document of the invoice is the one recorded first; the invoice remembers which, and the others are shown to the owner (OD-56). If the copy holds a confirmed attempt, its document stays (OD-56). The lines and links of the invoice stay as the copy holds them, its kind and the facts of the document come from the confirmed document, and a difference from what was sent is shown (OD-57, A18 rule 9).
+    - **The invoice is not in the copy.** Each found document becomes an invoice of its own, even if «Documents» refers several of them to one (OD-52). It has one line of its own, for the amount of the document without IVA, with a general name given by PresuPro that holds neither the client's data nor the data sent, and no link (OD-50, OD-52). The sum without IVA, the tax mode and the kind are those «Documents» named; what they did not name, the owner names, and only once the document is created (OD-52, OD-57). While any of the three is unknown, the invoice does not count as invoiced and its document is shown beside. The sum is kept and shown as soon as it is known. Until the document is created and both the sum and the mode are known, the invoice has no line (OD-50, OD-52). The data sent, where known, is a fact of the attempt and not the content of the invoice (OD-52). The owner makes the links and cancels an invoice that is not needed (OD-52).
+    - **The document is still being created.** It is an unfinished hand-over, even if the copy has no record of it (OD-21): an attempt of unknown outcome of its invoice. Once confirmed, an invoice not in the copy has the same content as one found with a finished document. If the attempt ends in a refusal or the owner's word "does not exist", the invoice becomes an ordinary draft, whether the data sent is known or not, and after a confirmed new sending it is an ordinary created invoice with the content sent (OD-52). Such a draft has neither a kind nor a sum without IVA of a document: they are no longer shown to the owner as facts of the invoice, and what was recorded at the attempt stays visible in the history of attempts (OD-57, A18 rule 8). If the first attempt is confirmed late, after the draft was written anew, the lines and links written anew stay, as A18 rule 9 says (OD-57).
+    - A kind missing on an invoice confirmed by the reconciliation is named by the owner. It is a fact of the invoice and not of the attempt (OD-52).
+    - Nothing is taken from a record the copy already has (OD-13). A cancelled invoice stays cancelled (OD-13), and PresuPro tells the owner of a document found for it (OD-57). When a document already recorded at an invoice, one without an attempt included, is found again, the invoice stays as it is and no second record is made. (last sentence: inference from OD-13; what joins the two is State 5)
+    - PresuPro cancels no invoice by itself, except one that was redone. The earlier invoice stops being in effect as soon as the new one is confirmed, whether by the answer of «Documents», by the owner's word or by this reconciliation (OD-52), subject to the one delay of A18 rule 11. If the copy does not show from which invoice the new one was made, whether to cancel the earlier one is the owner's decision (OD-52).
+14. For estimate documents and publications:
+    - records are made only for versions that are in the store with the same content (OD-13). A neutral name given at the move does not make a version another one: its documents remain its documents (OD-17);
+    - one already made is recorded as confirmed, with its link or number, amount and checksum; (inference from OD-13)
+    - one still in progress is an unfinished hand-over, recorded as "needs reconciliation", whether or not the copy holds a record of it (OD-21). A second such document and a second publication of the same estimate are refused until its outcome is known (OD-13, A10 rules 4 and 9). If such a publication ends in a refusal, a new one can be ordered (OD-58);
+    - a document the restored store already has a record of keeps that record, and no second one is made. (inference from M11) A known moment of publication stays, even if «Documents» did not report it; (inference from OD-13)
+    - a found publication already made gives the offer too (OD-11), unless the store already holds that offer. The ordinary rules then hold (A10 rule 8, A9 rule 9);
+    - the moment of publication of an offer this reconciliation itself records is the one «Documents» reported, and is absent if it reported none (OD-11, OD-14). A publication found still in progress and confirmed later gets its moment from the PresuPro clock (OD-14, A1 rule 4);
+    - the restore does not distort how long an offer has waited. The owner is shown the right duration, counted as A1 rule 8 says, both when the moment of publication was in the copy and when the publication was confirmed after the reconciliation (OD-58).
+15. If the version of a found document of any kind is not in the store with the same content, only its number stays, as occupied, however many documents were found for it. The documents themselves are kept by «Documents» (OD-13). The next version takes a number greater than the highest occupied one (OD-12, A8 rule 4). Neither the number of a version nor the number of a document known to «Documents» is issued for other content, either before the reconciliation has found the document or afterwards (OD-11, OD-58). A found Holded document made from lines of such a version still gets its invoice under rule 13. (last sentence: inference from OD-12 and OD-52)
 
 Owner's decisions recorded in these rules:
 
-- `delegated_decisions_20261230:OD-08` (rules 9 and 13; the mark itself is A10 rule 14);
-- `delegated_decisions_20261230:OD-11`, points 1, 3 and 5 (rules 11 and 14, and the Required tests item of INV-32; points 2 and 4 are A10 rules 8 and 15, clearing is A13);
-- `delegated_decisions_20261230:OD-12` (rules 9, 11, 13 and 14, INV-32, INV-59 and INV-60; where OD-08, OD-09 and OD-11 say otherwise of the time before the reconciliation is complete, it stands instead; the order of refusals is A5 rule 6, the numbers A8 rule 4, the transitions A11 rule 1);
-- `delegated_decisions_20261230:OD-13` (point 1: rules 11 and 14, INV-59 and INV-60; point 2: rules 13 and 14, INV-61; point 3: rules 13 and 14, INV-59; the refusals of a second hand-over are A10 rules 4 and 7, the moment of publication A1 rules 4 to 6, the transitions A11 rule 1);
-- `delegated_decisions_20261230:OD-14`, points 1 and 2 (rules 13 and 14, the Required tests item of INV-59; the moment of publication is A1 rules 4 to 6, point 3 is A10 rule 2);
-- `delegated_decisions_20261230:OD-17`, point 5, the moved version with a neutral name (rules 13 and 14, the Required tests item of INV-32; the rest is A15 rule 13);
+- `owner_rules_20261223:OR-103`, whose the Holded document is (rule 13; the payments are A17 rule 14);
+- `delegated_decisions_20261230:OD-08` (rules 9 and 13; the limit of one document and one replacement is lifted, OR-117);
+- `delegated_decisions_20261230:OD-11` (rules 11, 14 and 15, and the Required tests item of INV-32; its point on an exhausted replacement is lifted, OR-117; the difference shown is A18 rule 3, clearing A13);
+- `delegated_decisions_20261230:OD-12` (rules 11, 13 and 15, INV-32 and INV-60; the order of refusals is A5 rule 6, the numbers A8 rule 4, the deletion A11 rule 5);
+- `delegated_decisions_20261230:OD-13` (rules 11 and 13 to 15, INV-59, INV-61);
+- `delegated_decisions_20261230:OD-14` (rule 14, the Required tests item of INV-59; the moment of publication is A1 rules 4 and 5, the press A10 rule 2);
+- `delegated_decisions_20261230:OD-17`, the moved version with a neutral name (rule 14; the rest is A15 rule 13);
+- `delegated_decisions_20261230:OD-21` (rules 11, 13 and 14);
+- `delegated_decisions_20261230:OD-52` (rules 9, 11 and 13, INV-73; its open point is answered by OD-57);
+- `delegated_decisions_20261230:OD-56`, documents found by the reconciliation (rule 13; the rest is A10 rule 6 and A18 rule 8);
+- `delegated_decisions_20261230:OD-57`, the content of a confirmed invoice, the missing facts of a found one, the kind and sum a found one loses after a failed attempt, and the document of a cancelled one (rule 13; the rest is A18 rules 8 to 10);
+- `delegated_decisions_20261230:OD-58`, the repeated refused command, the refused publication, the wait shown after a restore and the occupied numbers (rules 11, 14 and 15, INV-32, and the Required tests items of INV-59 and INV-61);
 - `PRODUCT_BRIEF:b75d3683` (rules 1 to 4, 7; the copies of «Documents» are its own).
 
 ### Formal invariants
 
 - INV-31: a restore yields the complete state of the chosen copy or leaves the current store unchanged. Responsibility: backup and restore.
-- INV-32: after a restore no earlier command takes effect, and no document or version number known to «Documents» is issued again for other content. Responsibility: backup and restore.
+- INV-32: after a restore no earlier command takes effect, and no number of a version or of a document known to «Documents» is issued again for other content, either before the reconciliation has found the document or after it. Responsibility: backup and restore.
 - INV-39: a due copy of either kind that was not successfully taken is never shown as taken and stays visible to the owner until a later copy of that kind succeeds. Responsibility: backup and restore.
 - INV-52: while PresuPro runs, a copy is due no later than one hour after the first change not contained in a successfully taken copy, and at every orderly shutdown. Responsibility: backup and restore.
-- INV-59: once the reconciliation after a restore is complete, every document it found for a version in the store with the same content has exactly one record there: one already made with its link, amount and checksum, one still in progress as "needs reconciliation" until its outcome is known. Every confirmed publication among them has one offer. A document found for a version not in the store with the same content has no record for any version. Responsibility: backup and restore.
-- INV-60: from a restore until its reconciliation with «Documents» is complete, no version is fixed, no new order to «Documents» of any kind is carried out or answered with an existing record, and no Holded document is marked withdrawn by a command, while estimates can be read, calculated and edited. Responsibility: backup and restore.
-- INV-61: the reconciliation after a restore never removes or changes a moment of publication the restored store holds, and never returns to confirmed a Holded document the restored store holds as withdrawn. Responsibility: backup and restore.
+- INV-59: once the reconciliation after a restore is complete, every estimate document and publication it found for a version in the store with the same content has exactly one record there: one already made as confirmed, one still in progress as "needs reconciliation" until its outcome is known. Every version with a confirmed publication has one offer, and the wait shown for an offer whose publication is confirmed after the reconciliation is counted from the moment that confirmation was recorded. A document found for a version not in the store with the same content has no record for any version. Responsibility: backup and restore.
+- INV-60: from a restore until its reconciliation with «Documents» is complete, no version is fixed, no new order to «Documents» of any kind is carried out or answered with an existing record, no invoice is sent, cancelled by a command or deleted and no estimate is deleted, while estimates can be read, calculated and edited. Responsibility: backup and restore.
+- INV-61: the reconciliation after a restore never removes or changes a moment of publication the restored store holds, so the wait shown for that offer is still counted from it, and never returns to effect an invoice the restored store holds as cancelled. Responsibility: backup and restore.
+- INV-73: every Holded document the reconciliation after a restore found stands at exactly one invoice, is recorded once, and raises no invoiced sum on a line by itself where its invoice was not in the copy. Responsibility: backup and restore.
 
 ### Required tests
 
-- INV-31: a good copy restores estimates, versions, decisions and outside actions as of its date. A damaged copy, and a restore interrupted at each step, leave one whole store.
+- INV-31: a good copy restores estimates, versions, decisions, invoices and outside actions as of its date. A damaged copy, and a restore interrupted at each step, leave one whole store.
 - INV-32: a copy holds versions up to 3. Version 4 is then fixed and published, and the copy is restored. These cases are shown:
   - A delayed old edit is refused.
   - No version is fixed before the reconciliation is complete, so number 4 is given to no other content. The reconciliation finds the published version 4. The next version fixed takes number 5, and a new command can hand it over.
-  - The same is shown when the only document made from the lost version 4 was a client's PDF, when it was a Holded document, and when it was a PDF still in progress.
-  - No hand-over of other content is issued under the number of a document made after the copy, neither before the reconciliation finds that document nor after it.
-
-  For Holded documents, a copy is taken while the first document of an accepted version is confirmed, and three cases are shown:
-  - The document is then withdrawn and nothing replaces it. Before restoring, the owner is told that the mark will be lost. After the restore the document is confirmed. Once the reconciliation is complete and has found this one document, it is still confirmed, and an order returns it and sends nothing. After the owner has marked it withdrawn again, one replacement can be ordered.
-  - The document is then withdrawn and its replacement confirmed. After the restore the reconciliation finds both documents and, without any command of the owner, records the first as withdrawn and the replacement as confirmed. An order then returns the replacement and sends nothing. After the owner withdraws the replacement, a further order is refused with the exhausted replacement named and does not return the first document. No further Holded document is sent for that version, and one can be made from a new accepted version.
-  - The version is a moved one: its first document was made before the move with the old name of a line, and the version was written into PresuPro with a neutral name. The document is withdrawn after the copy and its replacement, made from the moved version, is confirmed. After the restore the result is the same as in the case before: both documents belong to this version, the first is withdrawn, the replacement is confirmed, and no third one can be ordered.
+  - The same is shown when the only document made from the lost version 4 was an estimate document, when it was a Holded document, and when it was an estimate document still in progress.
+  - After the reconciliation too, no version with number 4 appears.
+  - The number of a document «Documents» made after the copy is given to no document of other content, neither by an order or a sending attempted before the reconciliation is complete nor by one after it.
 - INV-39: with the second device absent, full, or returning a damaged copy, the owner sees the failure, also after a restart, until an hourly copy succeeds. A daily copy reported as failed, or not reported at all, is shown the same way, and a successful hourly copy does not hide it.
 - INV-52: with a controlled clock, a first change at 10:20 after a copy at 10:00 and a second change at 11:00 make a copy due at 11:20 that contains both. With no change since the last copy no hourly copy is due. A failed copy does not start a new hour. After a crash and a restart more than an hour after an uncovered change, a copy is due at once, and so it is when the clock is set back before that change. An orderly shutdown takes a copy; closing the window alone does not count as one.
-- INV-59: a copy holds version 1 with its waiting offer and the fixed, unpublished version 2 of the same estimate. Version 2 is then published and confirmed, two client's PDFs of it are issued, and the copy is restored. After the reconciliation:
+- INV-59: a copy holds version 1 with its waiting offer and the fixed, unpublished version 2 of the same estimate. Version 2 is then published and confirmed, two estimate documents of it are issued, and the copy is restored. After the reconciliation:
   - The publication of version 2 and its offer are recorded once, the offer of version 1 is replaced, and a new order to publish version 2 returns the found record and sends nothing.
-  - Each of the two PDFs has one record in the history of version 2, with the link, amount and checksum «Documents» holds.
-  - A document whose record was already in the copy still has that one record.
+  - Each of the two estimate documents has one record in the history of version 2, with the link, amount and checksum «Documents» holds. A document whose record was already in the copy still has that one record.
   - The offer of version 2 waits when no decision on it is kept, and is accepted when the restored store holds an accepting mark on version 2.
   - Its moment of publication is the one the test «Documents» reports, not the time of the reconciliation; when none is reported, the moment is absent and the waiting offer is shown without a duration.
-  - When the published version is not in the copy, no document record and no offer appears for it, and none of them appears for the next version fixed, which has a greater number. The same holds when a PDF and a Holded document of the lost version are found beside its publication, and when one of them is still in progress: only the occupied number remains.
-
-  For documents in progress these cases are shown:
-  - The publication of version 2 is still in progress when the reconciliation finds it. It has one record, "needs reconciliation", both when the copy held a record of it and when it did not, and version 2 has no offer yet. A second publication of version 2 and a publication of another version of the estimate send nothing. Once the outcome is confirmed, the same record is confirmed and there is one offer; after a definite refusal a new publication can be ordered.
-  - That publication is confirmed after the reconciliation is complete, and PresuPro records the confirmation at 10:00 UTC by a controlled clock. The moment of publication of its offer is 10:00 UTC, both when the test «Documents» reports no moment and when it reports another one, and at 12:00 UTC the owner sees two hours of waiting.
-  - The only Holded document of an accepted version is still in progress when the reconciliation finds it, and the copy held no record of it. It is recorded as "needs reconciliation", not as confirmed, and the mark "withdrawn" is refused. Once it is confirmed, the owner can mark it withdrawn and order one replacement.
-  - The first Holded document of an accepted version was withdrawn after the copy and its replacement is still in progress. The first is recorded as withdrawn and the replacement as "needs reconciliation", and a further order sends nothing. Once the replacement is confirmed, it is the only one confirmed and not withdrawn; if it is refused, one replacement can be ordered again.
-- INV-60: a copy is restored while the test «Documents» delays its answer. The copy holds an accepted version with a confirmed Holded document and a confirmed publication, an accepted version without documents, and a version not accepted.
+  - When the published version is not in the copy, no document record and no offer appears for it, and none of them appears for the next version fixed, which has a greater number.
+  - A moved version written with a neutral name counts as the same version, and its document made before the move is recorded at it.
+  - The publication of version 2 is still in progress when the reconciliation finds it. It has one record, "needs reconciliation", both when the copy held a record of it and when it did not, and version 2 has no offer yet. A second publication of version 2 and a publication of another version of the estimate send nothing. It is confirmed later, and PresuPro records this at 10:00 UTC by a controlled clock: the same record is confirmed, there is one offer, and its moment of publication is 10:00 UTC also when the test «Documents» reports another one. With no decision on version 2, at 12:00 UTC by the same clock the owner is shown that this offer has waited exactly two hours.
+  - In another run that publication ends in a refusal: its record is refused, version 2 has no offer, and a new command to publish version 2, or another version of the estimate, is sent.
+- INV-60: a copy is restored while the test «Documents» delays its answer. The copy holds an accepted version with a confirmed publication, an accepted version without documents, a draft without an object, and a created and a draft invoice.
   - Reading, calculating and editing an estimate succeed.
-  - Fixing by the owner and by the agent, a publication, a PDF, a Holded document, its preview and the mark "withdrawn", each with no fault of its own, are refused with the unfinished reconciliation named. Nothing is sent, no version appears and no number is spent. The orders for the version with confirmed documents are refused the same way and return no record. All this holds also after a restart and while «Documents» is unavailable.
-  - An order for a Holded document of the version not accepted names the missing acceptance with its difference and ways out, an order for an archived version names the archive, and a fixing with a line without a price names the line.
+  - Fixing by the owner and by the agent, a publication, an estimate document, a preview, the sending and the cancelling of an invoice, the deletion of the draft invoice and the deletion of the draft, each with no fault of its own, are refused with the unfinished reconciliation named. Nothing is sent, no version appears and no number is spent. The order to publish the published version is refused the same way and returns no record. All this holds also after a restart and while «Documents» is unavailable.
+  - Sending a factura whose lines are not from the latest accepted version names that, an order for an archived version names the archive, and a fixing with a line without a price names the line.
   - Repeating a command carried out before the copy was taken returns its first result.
   - While «Documents» has named its documents for only some of the estimates, or only those already made and not those in progress, the restriction still holds for every estimate.
-  - When «Documents» has named all of them, one still in progress among them, the reconciliation is complete without waiting for that outcome, and versions can be fixed and other estimates' versions handed over. The same holds when the copy holds an unresolved hand-over that «Documents» did not name; that hand-over still shows "needs reconciliation" and is not sent again.
-  - When the reconciliation is complete, nothing refused is carried out by itself, and repeating a refused command returns the same refusal. A new command of each kind is then answered by the ordinary rules.
-- INV-61: a copy holds a waiting offer whose moment of publication is 10:00 UTC, and it is restored. The test «Documents» reports the same publication without a moment, and in a second run with another moment. In both, the moment is still 10:00 UTC after the reconciliation, and at 12:00 UTC the owner sees two hours of waiting. A copy that holds one withdrawn Holded document still shows it withdrawn after the reconciliation has found it, and one replacement can be ordered. A copy that holds the document and its replacement, both withdrawn, shows both withdrawn after the reconciliation has found them, and a further order is refused with the exhausted replacement named.
+  - When «Documents» has named all of them, one still in progress among them, the reconciliation is complete without waiting for that outcome. The same holds when the copy holds an unresolved hand-over that «Documents» did not name; that hand-over still shows "needs reconciliation" and is not sent again.
+  - When the reconciliation is complete, nothing refused is carried out by itself. Repeating a refused command, with its identity, returns the same refusal and sends nothing. A new command of each kind is then answered by the ordinary rules.
+- INV-61: a copy holds a waiting offer whose moment of publication is 10:00 UTC, and it is restored. The test «Documents» reports the same publication without a moment, and in a second run with another moment. In both, the moment is still 10:00 UTC after the reconciliation, and at 12:00 UTC by a controlled clock the owner is shown that the offer has waited exactly two hours. An invoice cancelled in the copy is still cancelled after the reconciliation has found its document, also when it had been cancelled after a refused attempt, and the owner is told of that document. An invoice cancelled only after the copy is in effect after the restore; the owner was told of this before restoring, and can cancel it again after the reconciliation.
+- INV-73: a copy is taken and restored, and these cases are shown:
+  - A draft invoice of the copy was sent after it. The reconciliation finds its finished document: the invoice is created with one confirmed attempt and is not sent again by a new command. The same holds when the copy holds a refused attempt of it. With two finished documents found, the invoice keeps the one recorded first and the owner sees the other.
+  - Two documents are found whose invoice is not in the copy, both referred by «Documents» to one invoice. There are two invoices, each with one line with a general name and no link, and no line of the estimate shows more invoiced. With the kind, the sum or the mode not named, the invoice does not count as invoiced and its document is shown beside; after the owner names what is missing, it is an ordinary created invoice. A sum named alone is shown at once.
+  - A document still in progress gives an invoice of unknown outcome without a line. The owner's command to name its sum without IVA or its tax mode is refused until the document is created; a sum «Documents» named is shown meanwhile. Once confirmed, it has the one line. After a refusal the invoice is a draft that the agent can edit; a new sending then confirmed leaves it with the content sent.
+  - An invoice made to redo another is confirmed by the reconciliation: the earlier one is cancelled without a command. Where the copy does not show that it was made from another, nothing is cancelled.
+  - A second restore and reconciliation that find the same documents again add no record.
 
 ### Consequence
 
-A restore is a deliberate return in time. It never quietly sends a client a second meaning of the same version, and it gives no version a third Holded document. What was issued or published after the copy is seen again in the history of its version, if that version is in the copy; of a lost version only the number remains occupied. Until the reconciliation is complete the owner can go on with the working estimates but fixes and orders nothing, and nothing ordered meanwhile leaves without a new command. Afterwards a document still in progress holds back only the orders that could conflict with it.
+A restore is a deliberate return in time. It never quietly sends a client a second meaning of the same version. What was issued or published after the copy is seen again at its version or its invoice; of a lost version only the number remains occupied. Until the reconciliation is complete the owner can go on with the working estimates but fixes, orders, sends and cancels nothing, and nothing ordered meanwhile leaves without a new command.
 
 ## Accepted decision A15 — The one-time move
 
 ### Normative rules
 
 1. The estimates of existing projects move to the new PresuPro (R0-25). Only the owner starts the move. An estimate moves whole or not at all, and a repeated run moves nothing twice (OR-35).
-2. The working estimate, fixed versions, client decisions and links to issued documents move. Comments, the notes of versions and the agent's short names do not (OR-35, OR-40, OR-70). PresuPro has no field for the client's data, so the running service's fields of that kind do not move either (R0-02). Nor do the client's name, address or other particulars that rule 13 finds in the name of a line or material (OR-99, OD-16). A state in progress, such as a waiting offer or a waiting proposal, moves with its estimate (OR-40). Of proposals only those waiting for a decision move. A proposal already applied does not: OR-40 does not name it, and its result is in the estimate itself (OD-18).
+2. The working estimate, fixed versions, client decisions and links to issued documents move. Comments, the notes of versions and the agent's short names do not (OR-35, OR-40, OR-70). PresuPro has no field for the client's data, so the running service's fields of that kind do not move either (R0-02). Nor do the client's name, address or other particulars that rule 13 finds in the name of a line or material (OR-99, OD-16). A state in progress, such as a waiting offer or a waiting proposal, moves with its estimate (OR-40). Of proposals only those waiting for a decision move; one already applied does not (OD-18).
 3. Sums of moved versions are kept as shown and marked as moved. They are never recalculated, even where the new core would differ (OR-35, R0-25).
-4. A moved estimate gets a new identity and keeps its earlier number, by which a repeated run recognises it. (recognition: inference)
-5. A fact the running service did not record stays absent, except the total of a version, without which its estimate does not move (rule 9). It is not guessed, taken from the clock or replaced by another mark. In particular, an applied price without a source is not called "entered by hand", a moved version without a recorded measure of the cost of materials names none, and one without a recorded author names none. (inference from M04, M07, M11; the exception: OD-10)
+4. A moved estimate gets a new identity. Its earlier number does not come into PresuPro, because it may hold the client's name and address (OR-101). PresuPro keeps an anonymised reference in its place, a separate one for each estimate. The table that joins the reference to the earlier number and the project number stays on the home server, outside PresuPro, and the owner finds an estimate by its earlier number through it. If estimates of two projects had the same number, the search shows both (OR-101, OD-39). A repeated run recognises an estimate already moved by that table. (last sentence: inference from OR-35 and OR-101)
+5. A fact the running service did not record stays absent, except the total of a version and the tax rate, without which an estimate does not move (rule 9). It is not guessed, taken from the clock or replaced by another mark. In particular, an applied price without a source is not called "entered by hand", a moved version without a recorded measure of the cost of materials names none, and one without a recorded author names none. (inference from M04, M07, M11; the exceptions: OD-10, OD-57)
 6. An applied price moves with the facts it had, also when its item, catalogue and edition disagree. The report names the disagreement. (M04; report: inference)
 7. A decision with the identity of a record in the decisions service becomes a client answer copy. A decision recorded by the owner becomes a manual mark. A decision whose origin cannot be told is not classified by guess; rule 9 applies. (inference from M09 and M10)
 8. Each source record gives one record here, except where two source records state the same thing:
@@ -979,25 +1041,33 @@ A restore is a deliberate return in time. It never quietly sends a client a seco
    Owner's records that differ in version, outcome, channel or date, and document records that differ in version, kind or link, are kept apart. (inference) Document records with the same version, kind and link that differ in another recorded fact, such as the amount or the checksum, contradict each other: neither is chosen, and rule 9 applies. (inference from the frame, primary actions)
 9. An estimate whose data cannot be represented without loss or contradiction is not moved. It stays untouched in the running service and is named in the report with the reason (frame, primary actions). Such are:
    - an estimate with a version that has no recorded total: without it the sum shown to the client cannot be kept. The report names the estimate and the version (OD-10);
-   - one with several different confirmed publications, or several different Holded documents, of one version (OR-86); (inference)
-   - one with records of one document that contradict each other (rule 8). (inference)
+   - one whose lines have different IVA rates, because an estimate has one tax mode and sums already shown do not change (OD-53). Every recorded state of it, the working one and each version, must have one rate for all its lines. (last sentence: inference from OR-18 and OR-35) An empty rate at a line means the rate of the estimate (OD-57);
+   - one where the estimate has no rate either, or where the rate is not 21, 10 or 0 (OD-57);
+   - one without lines, whether ordinary, small or a copy left by a failed sending (OD-57);
+   - one for which it cannot be told whether a line is the same line in its different versions, or in a version and the working estimate (OD-46);
+   - one with several different confirmed publications of one version (OR-86); (inference)
+   - one with records of one document that contradict each other (rule 8); (inference)
+   - each of two estimates at which one Holded document is recorded. This is a contradiction, and both stay and are named (OD-57).
 
-   What rule 2 leaves behind, records joined by rule 8 and names replaced under rule 13 are not such a loss. An estimate held back by rule 13 is reported in the same way and can be moved by a later run once its condition is met. (last sentence: inference from OR-35 and OR-99)
-10. The report lists every estimate found, either as moved or as not moved with its reason (OR-35).
+   The other estimates move. What rule 2 leaves behind, records joined by rule 8, references put under rules 4 and 14 and names replaced under rule 13 are not such a loss. An estimate held back by rule 13 is reported in the same way and can be moved by a later run once its condition is met. (last sentence: inference from OR-35 and OR-99)
+10. The report lists every estimate found, either as moved, as made into an invoice, or as not moved with its reason (OR-35, OD-53). It also names:
+    - estimates with invoices of the kind presupuesto or without a kind (OD-53);
+    - copies left by failed sendings, and the draft invoices made from small estimates without a recorded Holded document, so that the owner can check Holded (OD-53);
+    - each document whose link or number was replaced by a reference, without repeating the earlier number or the client's data (OD-43).
 11. The conversion is written for the data that exist at introduction (OR-40). Its mapping belongs to later states and must keep these guarantees. The code of the running service and its earlier specification are evidence of those data and never a source of rules (R0-24).
 12. A missing name of the part of work does not prevent a move, also when the object has several estimates. The name stays absent and the report names the estimate, so that the owner can add it. A11 rule 11 applies to linking in PresuPro. (inference from OR-79 and rule 5)
 13. A client's name, address or other particulars (реквизиты), for example the tax number, typed earlier into the name of a line or material do not move (OR-99, OD-16). «Documents» adds the client's data when an estimate is printed, sent or handed to Holded, so PresuPro needs none of it (OR-99). In this decision "the client's data" means all the data of the client that Registry holds for the project: the name, the address and the other particulars (OD-16).
 
     The comparison:
     - Before an estimate is moved, the names of its lines and materials, in the working estimate and in all its versions, are compared with all the client's data of its project in Registry (OR-99, OD-16). The comparison is made on the home server. The client's data do not enter PresuPro and are not written into the report (OR-99).
-    - Every name the move writes into PresuPro is compared, wherever it stands (OD-18): the names in a waiting proposal that moves with the estimate too, and the name of a zone or of the part of work where one moves. What this decision says of the name of a line or material holds for each such name. (zone, part of work and last sentence: inference from OD-18)
-    - A match is the client's first name or surname, the name of the client's street, or one of the other particulars, standing in the name of a line or material as a separate word or words. The full name is not required: the surname alone is enough. Letter case, accents, spaces and punctuation do not matter. Service words, such as "calle" and "de", and a house number are not a match by themselves; the exact list of such words belongs to later states (OD-17).
-    - Words in a name are separated by spaces and punctuation marks, the hyphen included: "Blanco-Mate" and "pintura blanco" contain the word Blanco, "blancoso" does not. Separators are therefore never dropped so as to join words into a longer one. One of the other particulars, such as the tax number, is recognised also when spaces, points or hyphens stand inside it (OD-18). (second sentence: inference from OD-18)
+    - Every name the move writes into PresuPro is compared, wherever it stands (OD-18): the names in a waiting proposal that moves with the estimate too, the names of the lines of an invoice made from a small estimate (OD-53), and the name of a zone or of the part of work where one moves. What this decision says of the name of a line or material holds for each such name. (zone, part of work and last sentence: inference from OD-18)
+    - A match is the client's first name or surname, the name of the client's street, or one of the other particulars, standing in the name of a line or material as a separate word or words. The full name is not required: the surname alone is enough. Letter case, accents, spaces and punctuation do not matter. Service words, such as "calle" and "de", and a house number are not a match by themselves (OD-17). The exact list of such words belongs to later states.
+    - Words in a name are separated by spaces and punctuation marks, the hyphen included: "Blanco-Mate" and "pintura blanco" contain the word Blanco, "blancoso" does not. One of the other particulars, such as the tax number, is recognised also when spaces, points or hyphens stand inside it (OD-18).
     - The comparison holds for the run in which it is made: estimates are moved by the data of Registry read in that run (OD-17). A later run therefore compares again the estimates it is to move.
     - If the comparison could not be made because Registry did not answer, the estimate is not moved and the report names that reason. (inference)
 
     What the owner does:
-    - An estimate with a match is not moved until, for each matched line or material, the owner either gives a neutral name (OR-99) or confirms that the name is not the client's data. A match may be accidental: a client with the surname Blanco and the line "pintura blanco", a namesake, a supplier with the same surname. A name so confirmed moves exactly as the owner confirmed it, whether it is the old name or one the owner gave (OD-17, OD-18). The other estimates move (OR-99).
+    - An estimate with a match is not moved until, for each matched line or material, the owner either gives a neutral name (OR-99) or confirms that the name is not the client's data. A match may be accidental: a client with the surname Blanco and the line "pintura blanco" (OR-100). A name so confirmed moves exactly as the owner confirmed it, whether it is the old name or one the owner gave (OD-17, OD-18). The other estimates move (OR-99).
     - A confirmation that a name is not the client's data belongs to that name and to the item of the client's data in Registry it matched (OD-19). A name that matches several items is released only when the confirmation covers each of them. (last sentence: inference from OD-19)
     - A replacement and a confirmation each belong to one separate place. Where the same name stands in two lines and the owner replaced one and confirmed the other, the second moves as it is (OD-19).
     - The owner may give a neutral name to any line or material of an estimate to be moved, not only to one that matched: in an estimate without a project, where the owner looks through the names, and where the owner noticed the name of another person or a misspelling (OD-16).
@@ -1006,53 +1076,80 @@ A restore is a deliberate return in time. It never quietly sends a client a seco
 
     How long the owner's decision about a name holds, where an estimate waits for a later run (OD-20):
     - A replacement stays in force in later runs: a name the owner removed does not come back by itself. The name the owner gave is compared in every run as any other, where there is something to compare with. If it matches, the owner gives another name or confirms the given one as not the client's data. (last sentence: inference from OD-17 and OD-18)
-    - A confirmation, whether that a name is not the client's data or of the names of an estimate with nothing to compare with, holds while the client's data of that project in Registry have not changed, the project still having the same client included. If anything in them changed, all confirmations of that estimate are asked for anew. This is so also when the change did not touch the word that matched, and when another client has the same surname.
+    - A confirmation, whether that a name is not the client's data or of the names of an estimate with nothing to compare with, holds while the client's data of that project in Registry have not changed, the project still having the same client included. If anything in them changed, all confirmations of that estimate are asked for anew.
     - A name that matches nothing in the changed data needs no confirmation, because there is no match to confirm. An estimate that meanwhile got a project in Registry, or another one, counts as one whose client's data changed. (inference from OD-17 and OD-20)
     - If the name itself changed in the old estimate at a place where the owner had already decided, the estimate is not moved until the owner decides about that place anew: replaces the new name or confirms it. Neither the earlier replacement nor the earlier confirmation covers the new name, whether or not it matches.
     - Looking through the names of an estimate with nothing to compare with is a decision about each of them, so a name changed or added after it is decided about before the move. (inference from OD-20 and OR-99)
 
     What moves and what the report says:
     - The same holds for a fixed version: it is written into PresuPro already with the neutral name. Its quantities, prices, sums and number stay as they were, and the report names the replaced line. Once written, the lines of the version do not change, as those of any other (OR-99, R0-08, A8 rule 6).
-    - A neutral name does not make the version another one. In the reconciliation with «Documents» after a restore the moved version counts as the same as before the move: its documents remain its documents, and the limit of one Holded document and one replacement is counted together with them (OD-17, A14 rules 13 and 14).
+    - A neutral name does not make the version another one: its documents remain its documents (OD-17, A14 rule 14).
     - A waiting proposal that changes nothing any more after a neutral name moves as any other waiting proposal, and the owner applies or declines it in PresuPro (OD-19, A7 rule 2).
-    - The report names every matched line, every replaced line, whether it had matched or not (OD-16), and every line the owner confirmed as not the client's data (OD-17). It points to the line and quotes no old name: neither a matched or confirmed one nor any replaced one, the name of another person included (OD-17).
+    - The report names every matched line, every replaced line, whether it had matched or not (OD-16), and every line the owner confirmed as not the client's data (OD-17). It points to the line and quotes no replaced name, the name of another person included (OD-17), and no matched or confirmed one. (last words: inference from OR-99)
     - A name that the owner did not replace moves exactly as it was, and a replaced one exactly as the owner gave it. (inference from R0-25 and OD-18)
 
-    The comparison does not catch misspelt data of the client, nor the name of another person that does not match the client's data, and this is accepted (OR-99, OD-17). What the owner did not replace either and so remains in a moved name is outside the guarantee of A13 rule 1, as in A13 rule 2. (last sentence: inference)
+    The comparison does not catch misspelt data of the client, nor the name of another person that does not match the client's data, and this is accepted (OR-99). What the owner did not replace either and so remains in a moved name is outside the guarantee of A13 rule 1, as in A13 rule 2. (last sentence: inference)
+14. If the link or number of a moved document holds the earlier number of the estimate or the client's data, that link or number does not come into PresuPro (OD-43). The full link or number is kept on the home server, outside PresuPro, so the link to the issued document is not lost. PresuPro keeps an anonymised reference of the document and those of its kind, amount and checksum that the running service recorded. A fact it did not record is absent, and the document and its estimate move all the same (OD-43). A number that can be kept is kept in the same way as a link, also for an estimate document and a publication (OD-53).
+15. A moved estimate has at most one Holded document, and it becomes an invoice at that estimate with all the lines of its version, linked at once to their estimate lines for the whole price, the share of the fee included (OD-53).
+    - Its kind is factura for a document the running service recorded as invoice, and presupuesto for one recorded as estimate. A proforma, and a document whose kind was not recorded, become an invoice without a kind. The owner names it, and until then the invoice does not count as invoiced (OD-53).
+    - An estimate whose lines all have one rate moves with that rate as its tax mode (OD-53); the rate 0 is the mode without IVA (inference from OD-57 and OR-18). It has no marks of the owner behind the mode, and what follows from that is A4 rule 2 (OD-57).
+16. Before the move the owner points out, once, which small estimates were kept for an invoice and which common estimate each belongs to. One he does not point out moves as an ordinary estimate (OR-117, OD-53). A small estimate pointed out becomes exactly one invoice of its common estimate and is not moved as an estimate (OD-53):
+    - its lines, in the one state the running service keeps, become the invoice's own lines with their earlier sums, without links and without a version. Its organisation fee becomes an ordinary own line with its earlier sum. Own lines need no accepted version, even when the common estimate has none;
+    - it keeps the tax mode of the small estimate, which is the one rate of all its lines, even if the common estimate has another. So does an invoice made in its place;
+    - with a recorded Holded document it has the kind, the link and the other facts of that document that were recorded, under rules 14 and 15. Without one it is a draft without a kind;
+    - its earlier number does not come into PresuPro. The invoice has an anonymised reference of its own, joined to that number in the table on the home server.
+
+    It stays in the running service, and the report names it, when its lines have different rates or when a sum, a document or a decision of the client would be lost (OD-53), and in the other cases of rule 9. When its common estimate stays in the running service, the small estimate stays there with it and is named in the report; it moves with the common estimate in a later run (OD-57).
+17. In a draft made under rule 16 the owner may record the document found for it in Holded: its kind, its amount, and its link or number when A18 rule 13 allows it. The draft then is a created invoice and is not sent any more, and no second invoice appears. Until the owner records a document or sends it, it stays a draft (OD-53).
+    - When the amount or the content of the document differs from the draft, the lines and links stay, the kind and the facts are those of the document, and the difference is shown, as A18 rule 9 says (OD-57).
+    - In a draft whose sending was refused no found document is recorded (OD-57). The same holds for one with an attempt of unknown outcome or one said to have made no document. (last sentence: inference from OD-56, since an invoice with attempts holds no document facts itself)
+18. A copy left by a failed sending is one the owner points out, and only an estimate without a recorded Holded document can be one. If the owner names as a copy an estimate that has a Holded document, this is refused with the reason (OD-57). No invoice is made from a copy. It moves into the archive (OD-53), whole, with the versions, decisions and issued documents it has, as any estimate (whole: inference from OR-40). A copy without an object cannot be archived (OR-68), and one whose lines have different rates cannot move: each stays in the running service and the report names it. The move looks only at the records of the running service and requires no check of Holded (OD-53). A document found in Holded for a copy later is recorded at the common estimate as an invoice made in Holded (OD-57, A18 rules 12 and 13).
 
 Owner's decisions recorded in these rules:
 
 - `R0-24` (rule 11);
 - `R0-25` (rules 1 and 3);
-- `owner_rules_20261223:OR-99` (rules 2, 9 and 13, INV-55 and INV-63; it replaces OD-04, whose moving of names unchecked no longer holds; text typed in PresuPro is A13 rule 2, the owner's rights A5 rule 4);
-- `delegated_decisions_20261230:OD-16` (point 1: rules 2 and 13, INV-55 and INV-63; point 2: rule 13, INV-55; the owner's right is A5 rule 4);
-- `delegated_decisions_20261230:OD-17` (rule 13; points 1, 2 and 6: INV-55; points 3 and 4: INV-64; the owner's personal acts are A5 rules 4 and 5, point 5 is also A14 rules 13 and 14);
-- `delegated_decisions_20261230:OD-18` (point 1: rule 13, INV-55; point 2: rules 2 and 13, INV-55 and the Required tests item of INV-34; point 3: rule 13, INV-55 and the Required tests item of INV-63);
-- `delegated_decisions_20261230:OD-19` (point 1, read as OD-20 says: rule 13, INV-55; point 2: rule 13, INV-55 and INV-64; point 3: rule 13, its application is A7 rule 2 and the Required tests item of INV-17);
+- `owner_rules_20261223:OR-99` (rules 2, 9 and 13, INV-55 and INV-63; it replaces OD-04; text typed in PresuPro is A13 rule 2, the owner's rights A5 rule 4);
+- `owner_rules_20261223:OR-101` (rule 4, INV-74; it replaces the words of OR-35 that a moved estimate keeps its earlier number);
+- `delegated_decisions_20261230:OD-10`, the version without a total (rules 5 and 9);
+- `delegated_decisions_20261230:OD-16` (rules 2 and 13, INV-55 and INV-63; the owner's right is A5 rule 4);
+- `delegated_decisions_20261230:OD-17` (rule 13, INV-55, INV-64; the owner's personal acts are A5 rules 4 and 5, the same version A14 rule 14);
+- `delegated_decisions_20261230:OD-18` (rules 2 and 13, INV-55 and the Required tests items of INV-34 and INV-63);
+- `delegated_decisions_20261230:OD-19` (rule 13, INV-55 and INV-64; the proposal without a difference is A7 rule 2);
 - `delegated_decisions_20261230:OD-20` (rule 13, INV-55; the owner's right is A5 rule 4);
-- `delegated_decisions_20261230:OD-10`, point 3 (rules 5 and 9).
+- `delegated_decisions_20261230:OD-39` (rule 4);
+- `delegated_decisions_20261230:OD-43` (rules 10 and 14, INV-74);
+- `delegated_decisions_20261230:OD-46` (rule 9);
+- `delegated_decisions_20261230:OD-53` (rules 9, 10 and 13 to 18, INV-75);
+- `delegated_decisions_20261230:OD-57`, the move (rules 5, 9 and 15 to 18, INV-75 and the Required tests item of INV-34; the missing marks are A4 rule 2);
+- `PRODUCT_BRIEF:afe856dd` (rules 1 to 4, 9 and 13).
 
 ### Formal invariants
 
 - INV-33: every moved version has a recorded total, and every sum of it equals the sum in the running service, to the cent. Responsibility: move of existing estimates.
-- INV-34: each source estimate yields at most one moved estimate, complete, and appears exactly once in the report. Responsibility: move of existing estimates.
-- INV-55: no estimate is moved before every name the move writes for it, in the working estimate, in every version and in every waiting proposal, was compared in the same run with all the client's data Registry holds for its project, the name, the address and the other particulars, and no match remains except one the owner confirmed as not the client's data, for that name at that place and for the item of Registry's data it matches in that run; where there is nothing to compare with, the owner confirmed the names. No confirmation counts if the client's data Registry holds for the project, or the client of the project, changed after it was given, and no decision of the owner about a place counts if the source name at that place changed after it; an estimate with such a changed name is not moved before the owner decides about that place anew. Every moved name equals its source exactly, except one the owner replaced at its place by a neutral name, which equals exactly the name the owner gave; and the report names every replaced line and every line so confirmed. Responsibility: move of existing estimates.
+- INV-34: each source estimate yields at most one moved estimate or one invoice, complete, and appears exactly once in the report's list of estimates. Responsibility: move of existing estimates.
+- INV-55: no estimate is moved before every name the move writes for it, in the working estimate, in every version and in every waiting proposal, was compared in the same run with all the client's data Registry holds for its project, the name, the address and the other particulars, and no match remains except one the owner confirmed as not the client's data, for that name at that place and for the item of Registry's data it matches in that run; where there is nothing to compare with, the owner confirmed the names. No confirmation counts if the client's data Registry holds for the project, or the client of the project, changed after it was given and before that run read them, and no decision of the owner about a place counts if the source name at that place changed after it; an estimate with such a changed name is not moved before the owner decides about that place anew. Every moved name equals its source exactly, except one the owner replaced at its place by a neutral name, which equals exactly the name the owner gave; and the report names every replaced line and every line so confirmed. The same holds for an invoice made from a small estimate. Responsibility: move of existing estimates.
 - INV-63: the client's data read from Registry for the comparison, the name, the address and the other particulars, never enter PresuPro's store, copies, technical records or results, nor the report of the move. Responsibility: move of existing estimates.
 - INV-64: the move never gives Kernel or the agent an old name of a line or material before its estimate is moved, its report quotes no old name that matched, was confirmed or was replaced, and a replaced name never enters PresuPro at the place where the owner replaced it. Responsibility: move of existing estimates.
+- INV-74: no earlier number of an estimate, and no link or number of a moved document that holds an earlier number or the client's data, enters PresuPro's store, copies, technical records or results, or the report; each is found by its reference in the table on the home server. Responsibility: move of existing estimates.
+- INV-75: a small estimate the owner pointed out as kept for an invoice ends either as exactly one invoice at its common estimate, with its sums and tax mode unchanged, or untouched in the running service and named in the report, always so when its common estimate stays there; no invoice is ever made by the move from a copy left by a failed sending. Responsibility: move of existing estimates.
 
 ### Required tests
 
 - INV-33: a moved version whose sums differ from what the new core would give keeps its sums, also after opening, comparing and restarting. An estimate with two versions, one of them without a recorded total, is not moved: nothing of it is in PresuPro, the source is unchanged, and the report names the estimate, that version and the missing total. No total is calculated in its place.
 - INV-34: a move is run on a copy of the data containing complete, incomplete and contradictory estimates, and two estimates of one object without names of their parts of work. It is interrupted at each step and run again.
   - After every interruption each estimate is either absent from PresuPro or complete there.
-  - At the end each estimate is moved once or reported with a reason, and appears once in the report. The two unnamed ones are moved and named in the report.
-  - Every estimate reported as moved is compared with its source: all lines, the fee line, every version, client decision and document link, and every state in progress are present with the recorded facts, except what rule 2 leaves behind, rule 8 joins and rule 13 replaces.
-  - An estimate with one waiting and one applied proposal is moved with the waiting one only. Nothing of the applied proposal is in PresuPro, and the values it had changed are in the lines of the moved estimate.
+  - At the end each estimate is moved once or reported with a reason. The two unnamed ones are moved and named in the report.
+  - Every estimate reported as moved is compared with its source: all lines, the fee line, every version, client decision and document, and every state in progress are present with the recorded facts, except what rule 2 leaves behind, rule 8 joins, rule 13 replaces and rules 4 and 14 replace by a reference.
+  - An estimate with one waiting and one applied proposal is moved with the waiting one only, and the values the applied one had changed are in the lines of the moved estimate.
   - Two owner's records with the same version, outcome, channel and date give one mark, and the report names both. Two that differ only in the channel, or only in the date, give two marks.
   - Two document records with the same version, kind and link and no differing fact give one document; a checksum recorded in only one of them is kept. Two that differ in the amount, or in the checksum, leave their estimate not moved, and the report names the contradiction.
+  - An estimate with two IVA rates among its lines, and one in which a line of a version cannot be matched with the working estimate, are not moved, and the report names each reason. The others are moved.
+  - An estimate at 10 % with one line at 10 % and one with an empty rate is moved with the mode 10 %. One at 21 % with a line at 10 % and a line with an empty rate has two rates and is not moved. One with empty rates and no rate of its own, and one with the rate 4, are not moved, and no rate is chosen in their place.
+  - An ordinary estimate, a small one and a copy, each without lines, are not moved. Two estimates with one and the same Holded document recorded at both are not moved. The report names each with its reason.
   - No comment text or version note is present, and the source is unchanged.
 - INV-55: with a test Registry that holds a recognisable client's name, address and tax number, these cases are shown:
-  - An estimate has the client's name in the name of a line of the working estimate, a second has the address in the name of a material of a fixed version only, a third has the name in a proposed line of a waiting proposal, a fourth has only the tax number in the name of a line, and a fifth has no match. The first four are not moved, nothing of them is in PresuPro, and the report names each with its reason and the matched line. The fifth is moved, and each of its names is identical to its source.
+  - An estimate has the client's name in the name of a line of the working estimate, a second has the address in the name of a material of a fixed version only, a third has the name in a proposed line of a waiting proposal, a fourth has only the tax number in the name of a line, and a fifth has no match. The first four are not moved, nothing of them is in PresuPro, and the report names each with its reason and the matched line. The fifth is moved, and each of its names is identical to its source. A small estimate with a match in a line becomes no invoice until the owner decides.
   - An estimate whose only match is in the name of a zone, or in a name of the part of work that would move, is held back in the same way. One whose only occurrence of the client's name is in an applied proposal is moved without any act of the owner, and that name is not in PresuPro.
   - What counts as a match: the client's surname alone within a longer name, the first name alone and the name of the street alone, each also with other letter case or accents and with any punctuation mark or a hyphen beside it, hold the estimate back; so does the tax number, also with spaces, points or hyphens inside it. With the surname Blanco, "Blanco-Mate" and "pintura blanco" hold the estimate back, and "blancoso" does not. A service word such as "calle" or "de" alone, and the house number alone, do not.
   - The owner gives neutral names and the move is run again. The four estimates are moved once. The fixed version has the neutral name from its first appearance in PresuPro; its quantities, prices, sums and number equal the source, and the report names the replaced line. Every name that was not replaced is identical to its source. A later command to change a name in that version is refused.
@@ -1075,10 +1172,19 @@ Owner's decisions recorded in these rules:
   - A search of every report finds none of these names, while each line is pointed to so that the owner can find it.
   - Until its estimate is moved, a search of everything the move gives Kernel and the agent finds no name of any of its lines or materials; the agent gets a pointer to a line without its text. The owner sees the old names on the home server.
   - After the move each place where the owner replaced a name is examined in PresuPro's store, copies and results: it holds the name the owner gave and nowhere the old one. The same text at another place, where the owner confirmed it, is still there and does not fail the test. PresuPro's technical records hold none of the replaced names. The agent reads the neutral names and the names that were not replaced.
+- INV-74: two estimates of two projects have the same recognisable earlier number, which holds a client's name. One has an estimate document whose link holds that number and whose checksum was not recorded; a small estimate that becomes an invoice has an earlier number of its own. After the move a search of PresuPro and of the report finds none of these numbers and not that link. Each estimate and the invoice has its own reference. The search by the number on the home server shows both estimates, and the full link is found there. The document is present with its reference, kind and amount and without a checksum, its estimate is moved, and the report names the document. A repeated run moves nothing twice.
+- INV-75: the owner points out small estimates of a common estimate that moves, and these cases are shown:
+  - One with a document recorded as invoice becomes one created factura with its lines as own lines, its fee among them, its earlier sums, its rate although the common estimate has another, and no link. One recorded as estimate becomes a presupuesto; a proforma gives an invoice without a kind that does not count as invoiced until the owner names one.
+  - One without a recorded document becomes a draft without a kind, named in the report. The owner records in it the kind and amount of a document found in Holded: it is created, a sending is refused, and there is still one invoice. In another such draft, whose sending was refused, the record of a found document is refused and nothing changes.
+  - One with two rates, and one whose client decision would be lost, stay in the running service and are named.
+  - The common estimate of two small ones is held back. Neither small one becomes an invoice, and the report names all three. In a later run, once the common estimate can move, it moves and each small one becomes its one invoice.
+  - One not pointed out moves as an ordinary estimate, also with a recorded document, which becomes its invoice with every line linked for its whole price.
+  - A copy left by a failed sending is in the archive with its versions and decisions, and no invoice was made from it. A copy without an object and a copy with two rates stay and are named. Naming as a copy an estimate with a recorded Holded document is refused with that reason. No request goes to Holded.
+  - A document found later for a copy is recorded by the owner at the common estimate as made in Holded; the copy in the archive is unchanged.
 
 ### Consequence
 
-The history a client has seen survives the move, and gaps stay visible as gaps. An estimate whose shown sum is not recorded stays where it was. An estimate whose line matches the client's name, address or other particulars waits until the owner gives a neutral name or confirms that the match is accidental, and the owner may give a neutral name to any other line before the move. A neutral name is kept from run to run. A confirmation is not asked for again while the client's data in Registry stay the same; any change in them asks for all confirmations of the estimate again. A name changed in the old estimate after the owner's decision is decided about again. The move is made once, so an extra question costs less than a missed name (OD-20). This work is the owner's own, because nobody else sees the old names. The name shown in an old version may therefore differ from the one the client saw, while its quantities, prices and sums do not, and its documents stay its documents. Proposals applied before the move are seen only in their result.
+The history a client has seen survives the move, and gaps stay visible as gaps. Neither an earlier number nor the client's data comes along: the owner finds an old number on the home server. An estimate whose line matches the client's data waits until the owner gives a neutral name or confirms that the match is accidental, and any change of the client's data in Registry asks for the confirmations again. The name shown in an old version may therefore differ from the one the client saw, while its quantities, prices and sums do not. Small estimates kept for invoices become what they were meant to be: invoices of one common estimate.
 
 ## Accepted decision A16 — Public edition of the price list
 
@@ -1105,3 +1211,207 @@ The history a client has seen survives the move, and gaps stay visible as gaps. 
 ### Consequence
 
 The working price list stays on the workstation. What becomes public is what the owner marked and handed out.
+
+## Accepted decision A17 — Invoices: content, links and what is left
+
+### Normative rules
+
+1. An invoice is a separate document at an estimate, with its own lines. The estimate stays the same: no new version and no second estimate appears because of an invoice, and an estimate may have several (OR-102, OR-117). A draft invoice can be prepared at an estimate with or without an object (OD-50), not at an archived one (A11 rule 7).
+2. An invoice line is taken from the estimate, put together from several estimate lines, or written in as a line of the invoice's own with a sum (OR-117). The sum of a line is without IVA, in whole cents, and may be zero but not negative. (last sentence: inference from A3 rule 9)
+   - A taken line is taken only whole (OR-111) and shows the client side of its estimate line as it stood in the version (M17).
+   - One estimate line cannot be taken into one invoice twice: this is refused (OD-57), also when it already stands there inside a line put together (inference). An own line may still be linked to it, with the warning of rule 12 (OD-57).
+   - A line put together from estimate lines equals their sum (OD-49).
+   - The sum of a taken line and of a line put together, and the name of a taken line, are not changed directly. The command is refused, and the refusal suggests writing in an own line. The name of a line put together may be changed, and the line keeps its number (OD-57).
+   - PresuPro gives each line a number when it appears. An edit keeps it, and a number that became free is not given again in the same invoice (OD-49).
+   - Taken lines joined give a line put together; a line already put together counts as taken when it is joined again, and the new line remembers the estimate lines of all those joined. Dividing a line, and joining with an own line, give own lines without source lines and without links; the links are made anew. Joining and dividing always give new lines (OD-49). The line with the share of the fee is neither divided nor joined with anything (OD-57).
+   - A taken line remembers its estimate lines, and a change of its links does not change that (OD-49).
+3. All taken lines of one invoice come from one version: in a draft, any fixed one. An own line needs no version (OD-49). Which version a sending admits is A18 rule 3.
+4. Every invoice with lines taken from the estimate includes the share of the organisation fee that belongs to them (OR-106). An invoice has no such line when none of its taken lines remains, and an own line adds no share (OD-49).
+   - The share is a separate line and is never inside a line put together from several (OD-49).
+   - It is given only by the taken lines that stand in the base of the fee. It is calculated from the lines and the percentage of the version they are taken from, and rounded to the cent (OD-24).
+   - Other invoices do not affect it, and the last invoice evens nothing out (OD-24).
+5. An invoice has one tax mode: that of the version its lines are taken from. An invoice with only own lines follows the mode of the estimate until it is sent, and the attempt fixes it. After a refusal and after the owner's word "does not exist" the mode is taken by this rule again (OD-49). An invoice made from a small estimate, and one made in its place, keep the mode of that small estimate, and no line of a version with another mode can be taken into them (OD-49, OD-53). The mode of an invoice made in Holded is A18 rule 12, and of a found one A14 rule 13.
+6. Each invoice calculates IVA from its own sum (OD-24): once, rounded as in A3 rules 3 and 5. (rounding: inference) If rounding makes the sum of the invoices differ from the estimate by cents, the estimate shows the difference and does not treat it as an error (OD-24).
+7. A link joins one invoice line with one estimate line and carries a sum without IVA (OD-49). It can be made at once or later (OR-117).
+   - An invoice line may have several links, and their sum is not more than the sum of the line. Between one invoice line and one estimate line there is at most one link: a new sum replaces the earlier one.
+   - The sum of an own line cannot be made less than the sum of its links. This is refused, and the links are changed first (OD-57).
+   - A taken line is linked to its estimate line for its whole price, and a line put together to each of its estimate lines for the whole price of each. An own line is linked for the sum named at linking.
+   - The share of the fee is always linked to its fee line. An own line may be linked to the fee line too.
+   - A link can be made to a line of the working estimate or of any fixed version of the same estimate.
+8. Removing a line from the working estimate changes no link. While the line stands neither there nor in any version, the link closes nothing, and its sum is shown as a sum without a link (OD-49).
+9. The part of an invoice line without a link is shown apart. For a cancelled invoice no sum without a link is shown, because it closes nothing (OD-49).
+10. While an invoice has neither a created document nor a sending of unknown outcome, the owner and the agent edit its content and links, also after a refusal and after the word "does not exist". It does not matter who the editor of the estimate is (OD-50). While the estimate is archived the content is not edited (OD-57, A11 rule 7). With a created document or an unknown outcome the content is not edited, and only the owner changes the links, which do not change the content (OD-49, OD-50). In a cancelled invoice nothing is changed (OD-51).
+
+    A change of an invoice names the state of the invoice it was made on and is refused if that state is no longer current, as in A6 rules 4 and 13. (inference: the owner and the agent may edit one invoice at once, and no change may be silently overwritten)
+11. The estimate shows three sums, all without IVA (OR-117, OD-49):
+    - "in all": the latest accepted version, its base without IVA. While no version is accepted, "in all" and "left" are shown as absent; (last sentence: inference from A8 rule 9)
+    - "invoiced": the linked sums of created facturas that are not cancelled, those that are still draft facturas in Holded included. A created invoice without a kind does not count (OD-53);
+    - "left": the difference between them.
+
+    It also shows which lines are invoiced and by which invoice (OR-102). A presupuesto that did not become a factura, and a factura of unknown outcome, are shown beside and do not reduce "left" (OD-49). A difference between an invoice and its confirmed document (A18 rule 9) is shown beside "invoiced" (OD-57) and changes none of the three sums. (last words: inference, since "invoiced" counts linked sums)
+12. PresuPro warns when more is linked to an estimate line than its price. Counted are created facturas that are not cancelled, facturas of unknown outcome and the invoice being prepared. The earlier invoice that is being redone is not counted. The warning forbids nothing (OR-117, OD-49). The price is that of the line in the latest accepted version; where the line is not there, in the working estimate or, failing that, in the version with the highest number that holds it. (last sentence: inference)
+13. When the client accepts a new version, invoiced lines stay invoiced in it (OR-105). PresuPro shows a discrepancy for (OD-23):
+    - any change of the client side of an invoiced line: its quantity, price, discount, material or name, and its disappearance;
+    - a changed percentage or base of the organisation fee, if a share of that fee is already invoiced.
+
+    This does not concern an own line or a presupuesto (OD-23). The owner decides what to do. PresuPro cancels nothing and invoices nothing more by itself (OR-105, OD-24). After an invoice is cancelled, only lines that stand in the latest accepted version can be taken into a factura again; a line that disappeared is not (OD-23).
+14. PresuPro neither keeps nor shows payments, partial ones included (OR-103). Cabinet keeps the client's payments, and a scenario through Kernel joins a payment, an invoice and the lines; the owner confirms which invoice a payment belongs to (OR-103). The summary "agreed, invoiced, paid" is assembled by a scenario (brief §7). Purchases and invoices are joined through the estimate line in the same way. There is no separate mark of purchases when an invoice is made, and PresuPro keeps no purchases (OR-112).
+
+Owner's decisions recorded in these rules:
+
+- `owner_rules_20261223:OR-102` (rules 1, 11 and 12; its words "not a sum" and its ban on invoicing a line twice do not bind, OR-117; the number of invoices of one version is not limited);
+- `owner_rules_20261223:OR-103` (rule 14; the facts of a Holded document stand at the invoice, A18 rule 8);
+- `owner_rules_20261223:OR-106` (rule 4; the rounding it left open is decided by OD-24);
+- `owner_rules_20261223:OR-112` (rule 14; what it leaves open belongs to the scenario of Cabinet);
+- `delegated_decisions_20261230:OD-23` (rule 13; a factura from the latest accepted version is A18 rule 3);
+- `delegated_decisions_20261230:OD-24` (rules 4, 6 and 13);
+- `delegated_decisions_20261230:OD-49` (rules 2 to 5 and 7 to 12; the refusal and the warning at sending are A18 rules 3 and 4);
+- `delegated_decisions_20261230:OD-50`, who edits (rules 1 and 10; the rest is A18);
+- `delegated_decisions_20261230:OD-57`, direct changes, lines taken twice, links and the share of the fee (rules 2, 7, 10 and 11, INV-66 and INV-67; the rest is A18);
+- `PRODUCT_BRIEF:40266d0b`, the summary of a scenario (rule 14; the rest is A18 rules 1 and 2).
+
+### Formal invariants
+
+- INV-65: "left" = "in all" − "invoiced" at every moment, and "invoiced" contains exactly the sums linked to existing estimate lines by created facturas that are not cancelled. Responsibility: invoiced sums of the estimate.
+- INV-66: the links of one invoice line together never exceed its sum, one invoice line and one estimate line have at most one link, and no link names a line of another estimate. Responsibility: invoice composition.
+- INV-67: all taken lines of an invoice come from one version and agree with it, no estimate line is taken into one invoice twice, and the fee share equals the rounded percentage of the taken lines remaining in the base of that version's fee, or is absent when no taken line remains. Responsibility: invoice composition.
+- INV-68: a line linked above its price is always warned of and never refused on that account. Responsibility: invoiced sums of the estimate.
+- INV-69: the content of an invoice with a created document or a sending of unknown outcome never changes by an edit, nothing in a cancelled invoice changes, and no change of an invoice silently overwrites another. Responsibility: invoice composition.
+
+### Required tests
+
+- INV-65: version 3 is accepted with tiles 600, laying 400 and plumbing 1,000, all without IVA. Each invoice is a created factura unless said otherwise:
+  - N1: tiles and laying are taken: invoiced 1,000, left 1,000, and the estimate and its versions are unchanged. With a fee of 5 % of all lines the whole is 2,100, the invoice 1,050 and 1,050 is left.
+  - N2: tiles and laying put together into one line of 1,000: both lines are shown as invoiced by that invoice.
+  - N3: an own line of 500 linked to plumbing leaves 500 on that line and 1,500 in all.
+  - N4: an own line of 300 without a link shows 300 without a link and 2,000 left. After version 4 with a new line of 300 is accepted and the owner links them: in all 2,300, invoiced 300, without a link 0, left 2,000.
+  - N5: laying is invoiced for 400 and costs 450 in the accepted version 4: the invoice is unchanged, the line shows a discrepancy of 50, and nothing is sent or cancelled. A changed name, material, quantity or discount, a line that disappeared, and a changed fee percentage after a share was invoiced are shown as discrepancies too. For a presupuesto and for an own line none is shown.
+  - N6: the invoice of N1 is cancelled: invoiced 0, left 2,000.
+  - N9: all lines as a presupuesto: beside 2,000, invoiced 0. After the owner marks it as a factura, invoiced 2,000 and left 0, and it is the same invoice.
+  - A factura of unknown outcome and a created invoice without a kind leave "left" unchanged. A linked line that is removed from the working estimate and stands in no version moves its sum to "without a link"; for a cancelled invoice nothing is shown there. Without an accepted version "in all" and "left" are absent.
+- INV-66: a link above the free sum of its line is refused. A second link between the same two lines replaces the sum. For an own line of 500 linked for 300, a sum of 200 is refused and a sum of 300 is accepted; after the link is changed to 200, the sum of 200 is accepted. A link to a line of another estimate is refused, and one to a line that stands only in an earlier version is accepted. Two simultaneous links that would together exceed the sum give one link and one refusal.
+- INV-67: taking a line of a second version is refused. Taking a line already in the invoice is refused, also when it stands inside a line put together, and also when two such commands come at once. A direct change of the sum of a taken line or a line put together, and of the name of a taken line, is refused with the suggestion of an own line; a changed name of a line put together is saved under the same number with the same links. Removing taken lines recalculates the share, and removing the last one removes it; an own line leaves it unchanged. Dividing the line of the share, and joining it with a taken or an own line, are refused. Three invoices of one line each of 33.33 with a fee of 5 % each hold a share of 1.67; the fee of the version is 5.00, the estimate shows the difference of 0.01 and no error. Joining, joining again, dividing and joining with an own line give new numbers and the source lines rule 2 names, and a freed number is not given again. An invoice made from a small estimate at 10 % refuses a line of a version at 21 %. An invoice of own lines follows a changed mode of the estimate until it is sent, and again after a refusal.
+- INV-68: with an invoice of 500 linked to plumbing, one more of 1,000 gives a warning of 500 above the price and is accepted, by the owner and by the agent. The same is shown when the first has an unknown outcome. An own line of 100 linked to plumbing in an invoice that already holds plumbing as a taken line gives a warning of 100 and is accepted. An invoice made to redo the first is not warned of because of the first.
+- INV-69: an edit of content is refused for the owner and the agent while an outcome is unknown and after the document is created, and accepted after a refusal and after the word "does not exist". The agent's change of links is refused in the first two cases and the owner's is accepted, with the data sent unchanged. In a cancelled invoice both are refused. The agent edits a draft while the owner is the editor of the estimate. Two simultaneous edits of one draft give one change and one refusal that names the present state.
+
+### Consequence
+
+The owner asks for money in any pieces without touching the estimate, and always sees what is invoiced and what is left. Warnings and discrepancies inform; the owner decides.
+
+## Accepted decision A18 — Sending, outcome and cancellation of an invoice
+
+### Normative rules
+
+1. Only the owner sends an invoice, and chooses its kind at sending: a presupuesto or a draft factura (OR-107, OR-117). Before the sending the owner sees a preview of this very invoice (OD-06, brief §7). The preview creates no document. If the invoice changed after the preview, a new one is shown before it is sent. (last sentence: inference) An invoice is sent only at an estimate that has an object and is not archived (OD-50). One with lines taken from an archived version is neither sent nor previewed until the owner restores the version (OD-58, A10 rule 14).
+2. Every sending is an attempt of the same invoice; a failed one makes neither a new invoice nor a new estimate (OR-117, OD-50). An attempt keeps the exact data that went out and the answer (OD-50). Preparing the data, creating the document and what follows are separate actions (brief §7). PresuPro creates in Holded only a presupuesto or a draft factura, and approves, deletes and corrects nothing there (OD-50, OD-51). The owner approves a document in Holded itself, and its further sending or approval is outside PresuPro (OD-06, brief §7).
+3. The lines taken into a factura must be from the latest accepted version; the client's consent is checked when it is sent (OD-49, OD-50). Otherwise the sending is refused, and PresuPro does not change the lines itself (OD-49). If the version is not accepted, the refusal shows the unconfirmed difference and the ways out: obtain the client's confirmation, invoice by the accepted version, or put a manual mark where A9 rule 7 allows one (brief §7). The difference is the total of that version less "agreed", or its whole total while nothing is agreed; whether it has an offer does not matter (OD-11). A presupuesto takes lines of any fixed version and needs no consent. It is not the client's consent and does not take the place of publishing an offer (OR-114).
+4. When a factura has an own line not linked to a line of the latest accepted version, PresuPro warns at sending: "line without the client's consent". The warning forbids nothing (OD-49). This holds also for the own lines of an invoice made from a small estimate (OD-53).
+5. The data of an invoice that goes to «Documents» carries neither the internal side of the lines nor the client's data (OD-36, OD-50, INV-72).
+6. While the outcome of a sending is unknown, a new sending of this invoice is refused, whichever command repeats it (OD-27, OD-50). A press then only asks for the outcome, as A10 rule 2 says. Another invoice of the same estimate is not held back (OD-27).
+7. If «Documents» answers that it does not know the outcome, the owner looks in Holded and says "exists" or "does not exist" (OD-50). With "exists" the owner gives the number or link if rule 13 allows it to be recorded, and need not name the amount; the invoice is then created. After "does not exist" the next sending is a new attempt of the same invoice. Without the owner's word PresuPro assumes no outcome (OD-50).
+8. An invoice with a confirmed attempt is created, whatever its other attempts say, and is not sent again (OD-56). A new command to send it sends nothing and is answered with the document it has. (answer: inference) The Holded document belongs to the invoice, and its link, amount and checksum to that attempt; the invoice itself holds them only when it has no attempts (OD-50, OD-56).
+   - Later answers follow A10 rule 6. In particular, a document reported ready after a refusal or after "does not exist" makes the invoice created, unless it was cancelled meanwhile (rule 10).
+   - If the invoice already had a confirmed attempt, its document stays the earlier one. PresuPro tells the owner of the extra document in Holded and cancels nothing because of it (OD-56).
+   - A kind that «Documents» names later fills in the attempt. It becomes the kind of the invoice only if the owner has not named one. A kind chosen for another sending, one that failed, is not the kind of the confirmed document (OD-56).
+   - After a refusal and after the word "does not exist" an invoice found after a restore has neither a kind nor a sum without IVA. They are no longer shown to the owner as facts of the invoice (OD-57). The kind is chosen again at the next sending (OD-52).
+   - In the history of attempts the owner still sees everything recorded at an attempt, the kind and the sum included (OD-57).
+9. Two differences are shown beside an invoice:
+   - **Its document differs from it.** When the amount or the content of the confirmed document differs from the invoice, one rule holds: the invoice becomes created, its lines and links stay as they are, and the kind and the facts of the document are taken from the confirmed document. The difference is shown at the invoice and in the estimate beside "invoiced" (OD-57). Its tax mode stays with its lines. (last sentence: inference) This holds for a draft of a restored copy whose sending the reconciliation confirmed, for a moved draft in which the owner records a found document, and for an invoice edited after a failed attempt that is confirmed late, one found after a restore included. Afterwards the content is not edited and the links stay changeable (OD-50).
+   - **Its version is not accepted now.** If lines taken into a factura stand in a version that is not accepted now, the window shows this beside the invoice while it is not cancelled: after the sending, when a press learned of the confirmation, and in the history. It is shown and not stored (OD-15).
+
+   An invoice that has no lines when its document is confirmed gets one own line for the amount of the document without IVA, as a found invoice does (OD-57, A14 rule 13). To correct a difference the owner changes the links, or cancels the invoice and records the document anew as made in Holded (OD-57, rule 12).
+
+   Repeating the same command returns its first result even if the invoice was cancelled afterwards; the history shows the present state (OD-15).
+10. The owner cancels a created invoice by one action with a reason, whose grounds PresuPro does not check (OD-51). The owner's command, or the owner's approval of exactly this action, is enough: one of the two (OD-58).
+    - The estimate lines linked to it are no longer invoiced by it. The invoice stays in the history and is never brought back into effect (OD-51). This rule holds within one store; a restore is A14 rule 9 (OD-08).
+    - Nothing in it is changed, and no invoice is made from it (OD-51).
+    - While any attempt of it has an unknown outcome it cannot be cancelled, even if another attempt is confirmed (OD-51).
+    - A new command to cancel an invoice already cancelled returns that invoice as a successful result and changes nothing (OD-10).
+
+    An invoice that was not created and is no longer wanted is put away by the owner in one of two ways (OD-57):
+    - a draft without attempts to send is deleted;
+    - a moved draft, and an invoice with attempts that were all refused or said to have made no document, is cancelled with a reason and stays in the history with its attempts and, for a moved one, its anonymised reference. (attempts and reference: inference from OD-57)
+
+    While an outcome is unknown neither is possible. Both ways free the place of a replacement (rule 11). A document found later does not take the cancellation off: the invoice stays cancelled, and PresuPro tells the owner of the document. A late answer of «Documents» about a cancelled invoice is not lost: the owner sees its facts at the attempt (OD-57).
+11. To redo a created invoice the owner makes a new one from it (OD-51).
+    - It starts with a copy of the lines and links of the earlier one, under line numbers of its own (OD-49). A link to a line that stands neither in the working estimate nor in any version is not copied. The tax mode is not copied but taken by A17 rule 5, and the kind is chosen at sending (OD-51).
+    - The number of redoings is not limited, but an invoice has at most one replacement not yet created (OD-51). When that replacement is deleted or cancelled under rule 10, another can be made (OD-57).
+    - The earlier invoice stays in effect until the new one is created in Holded, and is then cancelled by itself (OD-51), whether the creation is known from «Documents», the owner's word or the reconciliation after a restore (OD-52). If an attempt of the earlier one has an unknown outcome, it is cancelled when that outcome becomes known or is named; until then the estimate shows that it waits for cancellation (OD-51). OD-52 says that the earlier one stops being in effect as soon as the new one is confirmed; the delay of OD-51 is read as its one exception. (last sentence: inference) A document found late for a replacement already cancelled does not cancel the earlier invoice, because that replacement stays cancelled. (inference from OD-57)
+    - If the earlier invoice is cancelled first, the new one stays an ordinary draft (OD-51).
+12. PresuPro does not learn by itself of an invoice made outside it (OD-26). The owner records an invoice made directly in Holded at an estimate that has an object and is not archived, with its kind, its number or link and its sum, and links it as any other; PresuPro does not send it (OD-50, OD-51).
+    - It has one own line for the amount of the document without IVA, which the owner names. Its mode is that of the estimate unless the owner names another (OD-51).
+    - A document with the number or link of an invoice in effect is not recorded a second time (OD-51). The number of a cancelled invoice can be recorded (OD-57). Without both, PresuPro warns of an invoice of the same estimate with the same kind and sum, and the owner decides (OD-51).
+13. The owner writes the number or link of a Holded document without the client's data and without the earlier number of the estimate. If the number or link itself holds them, neither is recorded and nothing stands in its place; the kind and the amount are recorded, and the invoice still counts as created (OD-51). This holds for an invoice made in Holded, for a document found for a moved draft and for the answer "exists" (OD-51).
+14. That a presupuesto became a factura in Holded is marked by the owner. The invoice stays the same and only its kind changes. The lack of the client's consent does not forbid the mark, since it records what has already happened (OD-51). Apart from this, a kind is named without a sending only on a created invoice that has none: one moved with its document, one found after a restore, or one that was a draft in the restored copy and was confirmed by the reconciliation (OD-52, OD-53).
+15. PresuPro makes no corrective invoice (rectificativa) and does not learn of one by itself. A factura corrected for its whole sum the owner cancels as any invoice. One corrected in part keeps its earlier sum, and the difference is seen in Holded (OD-51).
+
+Owner's decisions recorded in these rules:
+
+- `delegated_decisions_20261230:OD-06`, the preview and what follows a document (rules 1 and 2);
+- `delegated_decisions_20261230:OD-08`, a cancelled invoice within one store (rule 10; the restore is A14);
+- `delegated_decisions_20261230:OD-10`, cancelling again (rule 10);
+- `delegated_decisions_20261230:OD-11`, the difference shown (rule 3);
+- `delegated_decisions_20261230:OD-15` (rule 9, INV-62);
+- `delegated_decisions_20261230:OD-26` (rule 12; it is looked at again if State 5 finds that «Documents» can report such invoices);
+- `delegated_decisions_20261230:OD-27`, the sending of an invoice (rule 6);
+- `delegated_decisions_20261230:OD-49`, what a sending checks (rules 3, 4 and 11);
+- `delegated_decisions_20261230:OD-50` (rules 1 to 3, 5 to 9 and 12; the link, the deletion and the archive are A11 rules 3, 5 and 7);
+- `delegated_decisions_20261230:OD-51` (rules 2 and 10 to 15);
+- `delegated_decisions_20261230:OD-52`, the end of the earlier invoice and the missing kind (rules 8, 11 and 14; the rest is A14 rule 13);
+- `delegated_decisions_20261230:OD-56`, attempts (rule 8);
+- `delegated_decisions_20261230:OD-57`, the kind and sum after a failed attempt, the history of attempts, the differing document, the putting away of an invoice, the late answer about a cancelled one, the place of a replacement and the number of a cancelled invoice (rules 8 to 12, INV-71 and INV-77 to INV-79; the move is A15, the content of an invoice A17, the missing marks A4 rule 2);
+- `delegated_decisions_20261230:OD-58`, the archived version and the command or approval to cancel (rules 1 and 10, INV-54; the rest is A1, A4, A10, A13 and A14);
+- `PRODUCT_BRIEF:40266d0b` (rules 1 and 2; payments are A17 rule 14);
+- `PRODUCT_BRIEF:48048892`, the Holded document at the invoice (rule 8);
+- `PRODUCT_BRIEF:f4b9eca6`, the facts kept at the invoice (rule 8; the rest is A10 rule 10);
+- `PRODUCT_BRIEF:52afd34f` (rules 5 and 8);
+- `PRODUCT_BRIEF:98b3bf2a` (rules 1, 2 and 8; the history ties the document to the exact data sent and to the version of its lines);
+- `PRODUCT_BRIEF:921b9c5d` and `PRODUCT_BRIEF:51720214` (rule 3).
+
+### Formal invariants
+
+- INV-23: no factura leaves PresuPro with a taken line that is not from the latest accepted version. Responsibility: sending of invoices.
+- INV-54: an invoice becomes cancelled only by the owner's command or with the owner's approval of that exact action, either of which is enough, or by itself because the invoice made from it was created; never while an attempt of it has an unknown outcome; and within one store a cancelled invoice never returns to effect. Responsibility: invoice lifecycle.
+- INV-62: whenever the window shows a factura that is not cancelled and has taken lines, it shows beside it that their version is not accepted now if and only if that is so at that moment, and this is never stored. Responsibility: showing invoices.
+- INV-70: an invoice with a confirmed attempt is never sent again, has at most one document that is its own, and keeps the facts of the first confirmation. Responsibility: invoice lifecycle.
+- INV-71: an invoice has at most one replacement that is neither created nor cancelled, and once a replacement is created the earlier invoice is cancelled as soon as none of its attempts has an unknown outcome. Responsibility: invoice lifecycle.
+- INV-76: no invoice is sent before its owner was shown a preview equal to the data that goes out. Responsibility: sending of invoices.
+- INV-77: apart from the deletion of its estimate, an invoice is deleted only by the owner's command or with the owner's approval of that exact action, and only as a draft that has no attempt to send and did not come by the move. Responsibility: invoice lifecycle.
+- INV-78: an invoice that had lines before its document was confirmed or recorded keeps those lines and its links, and every difference in amount or content between it and the document is shown at the invoice and beside "invoiced". Responsibility: invoice lifecycle.
+- INV-79: everything recorded at an attempt to send, a late answer about a cancelled invoice included, stays visible to the owner in the history of attempts, and a found invoice whose attempt ended in a refusal or the word "does not exist" shows neither that attempt's kind nor its sum without IVA as a fact of the invoice. Responsibility: showing invoices.
+
+### Required tests
+
+- INV-23: with version 1 accepted at 1,000, version 2 waiting at 1,200 and version 3 unpublished at 1,350, a factura with lines of version 3 is refused, sends nothing and shows the difference 350 and the three ways out; with nothing agreed it shows 1,350. The same invoice as a presupuesto is sent. After the owner's accepting mark on version 3 the factura is sent once. A factura with lines of the accepted version 1, when version 3 is accepted too, is refused and its lines are unchanged. An accepting mark beside a refusing client's answer does not release it. An invoice of only own lines is sent without an accepted version, with the warning "line without the client's consent"; the warning is absent when each own line is linked to a line of the latest accepted version.
+- INV-54: cancellation is refused for a draft without attempts that did not come by the move, for an invoice whose only attempt is unresolved, for one with a confirmed and an unresolved attempt, for one with a refused and an unresolved attempt, and for the agent without the owner's approval. On a created invoice it is accepted from the owner's window without any other approval, and through Kernel with the owner's approval of exactly this action, with a reason and without any request to «Documents» or Holded; without a reason it is refused. The cancelled invoice is shown in the history with its reason and document, also after a restart. A repeated command, a new command to cancel and a late answer of «Documents» leave it cancelled, and the new command succeeds. An invoice made from it, a change of its links and a mark that it became a factura are refused. Repeating the command that sent it returns its first result, while the history shows it cancelled. A moved draft, an invoice with one refused attempt, and one with a refused attempt and one said to have made no document are each cancelled with a reason and stay in the history with their attempts. «Documents» then reports the document of a refused attempt as ready: the invoice stays cancelled, counts nowhere as invoiced, and the owner is told of the document.
+- INV-62: the answer to the sending of a factura from an accepted version is lost, and the owner then withdraws the only accepting mark. A new press learns that the document was made: the window shows the created invoice and beside it that the version is not accepted now. The same is shown in the history and after a restart. After the owner puts an accepting mark again, it is shown in none of these places. It is not shown beside a presupuesto, a cancelled invoice or an invoice of only own lines. The store holds no such fact at any moment.
+- INV-70: with a test receiver, these cases are shown:
+  - N7: a sending is refused, the invoice is corrected and sent again: one invoice, two attempts, one document.
+  - N8: the answer is lost and «Documents» does not know. Repeated presses send nothing. After "exists" with a number the invoice is created; the same holds when the number holds the client's name, and then neither number nor link is kept. In another run, after "does not exist", the next sending is a second attempt of the same invoice. Meanwhile another invoice of the same estimate is sent.
+  - After "does not exist" «Documents» reports the document ready: the invoice is created, and a new sending sends nothing. If a second attempt was confirmed before, its document stays, the owner is told of the extra one, and nothing is cancelled.
+  - After a confirmation a refusal, and a second confirmation with another amount, leave the facts of the first; a missing checksum is filled in, and the owner sees each discrepancy. A kind named late does not replace one the owner named.
+  - Two simultaneous sendings give one attempt.
+  - An invoice made in Holded is recorded once. A second one with the same number is refused; after the first is cancelled, the same number is recorded. One without number and link but with the same kind and sum gives a warning and is recorded if the owner says so. None of them can be sent.
+- INV-71: a created invoice is redone. The new one has its lines and links under its own numbers, without a link to a line that exists nowhere, with the mode of A17 rule 5 and without a kind. A second replacement, also ordered at the same moment, is refused. After the replacement is deleted as a draft, and in another run cancelled after a refused attempt, a new replacement can be made and the earlier invoice is still in effect; a document found late for the cancelled replacement leaves it so. The earlier one counts as invoiced until the new one is created, and is then cancelled by itself in the same change. With an unresolved attempt at the earlier one, the estimate shows that it waits for cancellation, and it is cancelled once the owner names that outcome. If the owner cancels the earlier one first, the new one is an ordinary draft. A created replacement can itself be redone.
+- INV-76: a preview shows the lines, currency, base, IVA and total that the test receiver then gets, and the number of documents created by it is zero. Without a preview, and after a change of the invoice since the preview, nothing is sent until the owner has seen a new one. A later change of the estimate does not change the sent invoice.
+- INV-77: the owner deletes a draft prepared by the agent and a draft made to redo another: neither can be read any more, and the estimate, its versions and its other invoices are unchanged. Deletion is refused for the agent without the owner's approval, for a moved draft, for an invoice with an attempt of any outcome, for a created and for a cancelled one. A deletion and a sending of one draft ordered at once leave either a deleted draft with nothing sent or an invoice with one attempt.
+- INV-78: in each case below the invoice is created once, a new sending sends nothing, its lines and links are those it had, the kind and the facts are those of the document, and the difference is shown at the invoice and in the estimate beside "invoiced", while "invoiced" counts the linked sums:
+  - A copy holds a draft of 1,000; it was changed to 1,200 and sent after the copy, and the reconciliation after a restore confirms the document.
+  - The owner records in a moved draft of 500 a document of 550 as a factura.
+  - An invoice is refused, edited from 700 to 800, and its first attempt is then reported ready.
+  - An invoice found after a restore while its document was being created became a draft after a refusal and was written anew, and its first attempt is then confirmed. If a new sending is confirmed afterwards too, the document confirmed first stays and the owner is told of the other.
+
+  With an equal amount and content no difference is shown. An edit of the content afterwards is refused, and the owner's change of links is accepted.
+- INV-79: these cases are shown, each also after a restart:
+  - The reconciliation after a restore finds a document still in progress whose invoice is not in the copy, and «Documents» names its kind factura and its sum 700, both recorded at the attempt. The attempt ends in a refusal and, in another run, in the owner's word "does not exist". The invoice then shows the owner neither a kind nor a sum without IVA, while the history of attempts shows factura and 700 at that attempt. After the draft is written anew for 800 and sent as a presupuesto, the history shows the kind and the sum of each attempt at its own attempt.
+  - An invoice with a refused attempt is cancelled, and «Documents» then reports its document ready with a number, an amount and a checksum. The owner sees these facts and the earlier refusal at that attempt, and the invoice is still cancelled.
+
+### Consequence
+
+A wrong invoice is redone as often as needed, and the history shows every one that was sent or made, with everything recorded at each attempt. Only a draft nobody sent disappears. PresuPro never sends twice on a guess, and never touches what stands in Holded.
+
+## Open questions
+
+No rule above presumes an answer to this question. No question is open for the owner in State 2.
+
+- OQ-39 Do the comments, the reasons and the note of a version go to «Documents» in a snapshot? No binding decision says whether the client sees them (OD-36). Handed to State 5, with the composition of the snapshot (OD-58).
