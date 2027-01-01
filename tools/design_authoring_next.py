@@ -663,11 +663,6 @@ def _notes_scenario_step(sequence: dict[str, Any], project: Path, project_text: 
         return _result(**common, phase="state7_notes", summary=notes["summary"], findings=notes["findings"],
                        reason=f"Only suspicions of the notes lint block the notes; {missing} are not judged yet.",
                        action=_named_action("notes.judge", "tools/design_notes_judge.py", ["judge", project_text]))
-    if scenario == scenarios.CONFIRM:
-        return _result(**common, phase="state7_notes", summary=notes["summary"], findings=notes["findings"],
-                       reason=f"The judge found {notes['summary']['blocks']} suspicion(s) of the notes lint to be no "
-                              "data; the owner confirms them.",
-                       action=_named_action("notes.confirm", "tools/design_notes_judge.py", ["confirm", project_text]))
     if scenario not in scenarios.WITH_STEPS:
         return None
     from kernel_workbench.graphs import scenario_step

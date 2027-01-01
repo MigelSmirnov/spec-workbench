@@ -14,13 +14,10 @@ kinds (`certainty` on each finding):
 A judgement is bound to the note's text (`note_sha`): an edited note is
 judged again, so there is no list of exceptions to keep, only judgements
 that live as long as the text they judged. A suspect without a judgement
-blocks, so does one judged `data`, and so does one judged `not_data` until
-the owner confirms it (owner's decision 2026-12-08: on Cabinet Kernel the
-judge caught 91% of the data, and its misses were stable, not noise — so it
-may block alone and may clear only with the owner). The confirmation is
-bound to the same text; `confirm` previews a batch and its digest, and
-records it only with that digest. The digest binds the preview; it is not
-an identity credential, and an agent does not run `confirm --digest`. A pattern the judge keeps clearing across
+blocks, and so does one judged `data`; one judged `not_data` clears (owner's
+decision 2026-12-31, replacing that of 2026-12-08, under which the owner
+confirmed each one). The risk taken: on Cabinet Kernel the judge caught 91%
+of the data, and its misses were stable, not noise. A pattern the judge keeps clearing across
 cases belongs in the detector (signals.py), not in more calls.
 
 The judgements live in `<case>/notes_authoring/judgements.json` on the case
@@ -89,51 +86,16 @@ def apply(report: dict[str, Any], judgements: dict[str, dict[str, Any]]) -> dict
             finding.setdefault("edit", "python tools/design_notes_judge.py <case>  # judge the lint's suspicions")
             continue
         finding["judgement"] = {k: judged.get(k) for k in
-                                ("verdict", "form", "reason", "home", "home_kind", "provider", "confirmed_at")}
+                                ("verdict", "form", "reason", "home", "home_kind", "provider")}
         if judged.get("verdict") == "not_data":
-            if judged.get("confirmed_at"):
-                finding["severity"] = "report"
-            else:
-                finding["edit"] = "python tools/design_notes_judge.py confirm <case>  # the owner confirms not_data"
+            finding["severity"] = "report"
         elif judged.get("home"):
             finding["edit"] = judged["home"]
     summary = report["summary"]
     summary["blocks"] = sum(f["severity"] == "block" for f in report["findings"])
     summary["reports"] = sum(f["severity"] == "report" for f in report["findings"])
     summary["suspects_unjudged"] = sum(f.get("judgement") == "missing" for f in report["findings"])
-    summary["not_data_unconfirmed"] = sum(
-        isinstance(f.get("judgement"), dict) and f["judgement"].get("verdict") == "not_data"
-        and not f["judgement"].get("confirmed_at") for f in report["findings"])
     return report
-
-
-def unconfirmed(report: dict[str, Any], judgements: dict[str, dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:
-    """(key, judgement) of every current suspect judged not_data and not yet confirmed."""
-    out = []
-    for finding in report["findings"]:
-        if finding.get("certainty") != "suspect":
-            continue
-        key = finding_key(finding)
-        judged = judgements.get(key)
-        if judged and judged.get("verdict") == "not_data" and not judged.get("confirmed_at"):
-            out.append((key, judged))
-    return sorted(out)
-
-
-def batch_digest(batch: list[tuple[str, dict[str, Any]]]) -> str:
-    """Binds a preview: the keys and the judge's reasons the owner read."""
-    body = json.dumps([[key, judged.get("reason")] for key, judged in batch], ensure_ascii=False)
-    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
-
-
-def confirm(judgements: dict[str, dict[str, Any]], batch: list[tuple[str, dict[str, Any]]],
-            digest: str) -> int:
-    if digest != batch_digest(batch):
-        raise ValueError("the digest does not match the current batch: preview it again")
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    for key, _ in batch:
-        judgements[key] = {**judgements[key], "confirmed_at": stamp}
-    return len(batch)
 
 
 def pending(report: dict[str, Any], judgements: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:

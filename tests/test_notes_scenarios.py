@@ -19,7 +19,7 @@ SPEC = {
     "module_functions": {"imports_": ["read_import"]},
 }
 L3 = "data_lint_L3_addressed_enum_correspondence"
-DATA, NOT_DATA = {"verdict": "data"}, {"verdict": "not_data", "confirmed_at": None}
+DATA, NOT_DATA = {"verdict": "data"}, {"verdict": "not_data"}
 
 
 def _finding(judgement: object = None, code: str = scenarios.INPUT_FORM_CODE, severity: str = "block") -> dict:
@@ -31,8 +31,8 @@ def _finding(judgement: object = None, code: str = scenarios.INPUT_FORM_CODE, se
     ([], "clean"),
     ([_finding(code="r", severity="report")], "clean"),
     ([_finding("missing")], "judge"),
-    ([_finding("missing"), _finding(NOT_DATA)], "judge"),
-    ([_finding(NOT_DATA)], "confirm"),
+    ([_finding("missing"), _finding(NOT_DATA, severity="report")], "judge"),
+    ([_finding(NOT_DATA, severity="report")], "clean"),
     ([_finding(DATA)], "input_form"),
     # the form comes before the notes: they are written again on the new signature
     ([_finding(DATA), _finding(code="invalid_note_shape")], "input_form"),
@@ -45,7 +45,7 @@ def _finding(judgement: object = None, code: str = scenarios.INPUT_FORM_CODE, se
     ([_finding({**DATA, "home_kind": "table"}, code=L3)], "table"),
     ([{**_finding(code=L3), "home_kind": "table"}], "table"),  # certain by its form
     ([_finding({**DATA, "home_kind": "table"}, code=L3), _finding(DATA)], "input_form"),
-    ([_finding({**NOT_DATA, "home_kind": "table"}, code=L3)], "confirm"),
+    ([_finding({**NOT_DATA, "home_kind": "table"}, code=L3, severity="report")], "clean"),
 ])
 def test_the_scenario_follows_the_recorded_facts(findings, scenario):
     assert scenarios.choose(findings) == scenario
@@ -188,7 +188,7 @@ def _gate_result(branch: str) -> dict:
 
 
 @pytest.mark.parametrize("branch, action", [
-    ("judge", "notes.judge"), ("confirm", "notes.confirm"), ("author", "author_notes"),
+    ("judge", "notes.judge"), ("author", "author_notes"),
     ("input_form", "input_form"), ("table", "table"), ("constant", "constant")])
 def test_the_graph_answers_by_the_branch(branch, action):
     graph = graphs.GRAPHS["notes"]

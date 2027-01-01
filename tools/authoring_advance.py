@@ -5,9 +5,9 @@ author's working copy, and the case is asked again. With ``--rounds`` the steps 
 (``MODEL_STEPS``) are done too, each at most once for a state: the research of a state against the owner's sources,
 a question round, the judgement of bound checks, the judgement of the notes lint's suspicions. Nothing is disposed, confirmed, committed or exported.
 
-When an Execution Kernel checkout is at hand, its graph must name the same action before it is done: the notes
-graph for a performable step, the graph of the state for its research. Without one the direct rule decides alone,
-and the report says so.
+The graph of Execution Kernel must name the same action before it is done: the notes
+graph for a performable step, the graph of the state for its research. Without one nothing is done. ``--engine auto``
+lets the direct rule decide alone then, and the report says so.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from typing import Any, Callable
 import design_authoring_next
 
 SCHEMA = "spec_workbench_authoring_advance.v1"
-ENGINES = ("auto", "kernel", "direct")
+ENGINES = ("kernel", "auto", "direct")
 PROVIDERS = ("codex", "openai")
 
 
@@ -98,7 +98,7 @@ def _confirmed(case: Path, operation: str, engine: str, factory_root: Path | Non
     return {"engine": "kernel", "run_id": report["run"]["run_id"], "flow_version_id": report["run"]["flow_version_id"]}
 
 
-def advance(case: Path, *, following: Callable[[], dict[str, Any]], engine: str = "auto",
+def advance(case: Path, *, following: Callable[[], dict[str, Any]], engine: str = "kernel",
             factory_root: Path | None = None, provider: Any = None) -> dict[str, Any]:
     """``following`` answers ``authoring next`` for the case as it is on disk; ``provider`` is the model asked,
     none by default."""

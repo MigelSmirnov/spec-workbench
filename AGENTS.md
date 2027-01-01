@@ -73,6 +73,11 @@ they differ, stop and report the discrepancy instead of reading the branch by ha
 
 ## Authoring pipeline entry point
 
+With the workbench MCP server connected, start with its `next_step(<project>)`: it
+runs the case's graph in Execution Kernel and names the step. On `error`, stop and
+report it. The command below gives the full answer behind that step and does not
+start the kernel.
+
 After resolving a logical project, do not choose design-state tools by memory,
 filename prefix, repository search, or project-local orchestration. Ask the
 common pipeline what comes next:

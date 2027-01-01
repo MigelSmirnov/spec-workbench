@@ -27,3 +27,12 @@ def test_workbench_state_names_the_gateway_commit(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(authoring_pipeline, "project_next", lambda *a, **k: {"authoring": {}})
     answer = server.workbench_state("portal-deliverer")
     assert answer["gateway_commit"]
+
+
+def test_workbench_state_names_a_workers_task_instead_of_enclosing_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(authoring_pipeline, "project_next", lambda *a, **k: {
+        "project": {"path": "examples/demo"},
+        "authoring": {"delegation": {"operation": "delegate.author", "revision": 1, "brief": "x" * 500_000}}})
+    task = server.workbench_state("demo")["authoring"]["delegation"]
+    assert "brief" not in task and task["omitted_characters"] > 500_000
+    assert task["get"] == "python tools/state2_delegation.py issue examples/demo"

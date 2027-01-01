@@ -21,14 +21,25 @@ PRODUCT = "execution-kernel"
 WORKER_TIMEOUT_S = 1200
 
 
+def _main_repository(repository: Path) -> Path | None:
+    """The checkout that owns the git directory of ``repository``, itself when it is no linked worktree."""
+    proc = subprocess.run(["git", "-C", str(repository), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                          capture_output=True, text=True)
+    common = Path(proc.stdout.strip())
+    return common.parent if proc.returncode == 0 and common.name == ".git" else None
+
+
 def find_kernel_root(explicit: Path | None = None) -> Path:
     """The named Execution Kernel checkout, or the one beside this repository.
 
-    An explicit root is the only one read: no other checkout stands in for it.
+    An explicit root is the only one read: no other checkout stands in for it. A linked worktree may lie anywhere
+    (`.claude/worktrees/<name>`, a temporary directory), so its main repository's neighbour is looked at too.
     """
     named = explicit or (Path(os.environ[KERNEL_ENV]) if os.environ.get(KERNEL_ENV) else None)
     repository = TOOLS_ROOT.parent
     candidates = [named] if named else [repository.parent / PRODUCT, repository.parent.parent / PRODUCT]
+    if not named and (main := _main_repository(repository)) and main.parent / PRODUCT not in candidates:
+        candidates.append(main.parent / PRODUCT)
     for candidate in candidates:
         try:
             origin = json.loads((candidate / "origin.json").read_text(encoding="utf-8"))
@@ -40,7 +51,7 @@ def find_kernel_root(explicit: Path | None = None) -> Path:
         f"No Execution Kernel checkout at {', '.join(map(str, candidates))}: pass --kernel-root or {KERNEL_ENV}.")
 
 
-def _revision(root: Path) -> dict[str, Any]:
+def revision(root: Path) -> dict[str, Any]:
     def git(*args: str) -> str:
         proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
         if proc.returncode:
@@ -135,8 +146,8 @@ def shadow(case: Path, *, graph: str = "assembly", checks: Sequence[str] = (), k
     return {
         "schema_version": SHADOW_SCHEMA, "graph": graph, "authority": "direct", "agree": not differences,
         "ready": all(item["ready"] for item in direct.values()), "complete": len(names) == len(chosen.nodes),
-        "snapshot": snapshot, "tools": tools, "kernel": _revision(kernel),
-        "factory": _revision(factory_root) if factory_root else None,
+        "snapshot": snapshot, "tools": tools, "kernel": revision(kernel),
+        "factory": revision(factory_root) if factory_root else None,
         "run": {key: answer[key] for key in ("status", "run_id", "flow_version_id")},
         "differences": differences,
         "next": {key: following[key] for key in ("step", "action", "codes")} if following else None,

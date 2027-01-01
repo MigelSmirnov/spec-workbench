@@ -396,21 +396,13 @@ def test_a_judgement_settles_its_suspect_until_the_note_changes():
     [suspect] = [f for f in report["findings"] if f.get("certainty") == "suspect"]
     assert judge.apply(lint([note], spec), {})["findings"][0]["judgement"] == "missing"
     judged = {judge.finding_key(suspect): {"verdict": "not_data", "reason": "wording", "form": "wording"}}
-    waiting = judge.apply(lint([note], spec), judged)
-    assert waiting["summary"]["blocks"] == 1 and waiting["summary"]["not_data_unconfirmed"] == 1
-    assert "confirm" in waiting["findings"][0]["edit"]  # the judge alone clears nothing
-    batch = judge.unconfirmed(lint([note], spec), judged)
-    with pytest.raises(ValueError):
-        judge.confirm(judged, batch, "not-the-digest")
-    assert judge.confirm(judged, batch, judge.batch_digest(batch)) == 1
-    cleared = judged
-    settled = judge.apply(lint([note], spec), cleared)
+    settled = judge.apply(lint([note], spec), judged)
     assert settled["summary"]["blocks"] == 0 and settled["findings"][0]["severity"] == "report"
     data = {judge.finding_key(suspect): {"verdict": "data", "reason": "a bound", "home": "set_constant STEP"}}
     blocked = judge.apply(lint([note], spec), data)
     assert blocked["summary"]["blocks"] == 1 and blocked["findings"][0]["edit"] == "set_constant STEP"
     edited = {**note, "text": "MUST return x plus 8."}
-    assert judge.apply(lint([edited], spec), cleared)["summary"]["blocks"] == 1  # a new text, a new question
+    assert judge.apply(lint([edited], spec), judged)["summary"]["blocks"] == 1  # a new text, a new question
 
 
 def test_the_judge_answer_parses_strictly():
