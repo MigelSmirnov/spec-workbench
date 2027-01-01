@@ -3618,12 +3618,12 @@ the candidates.
     - *The start check.* A03 rule 8 named the presence of bubblewrap and one
       probe, while A20 rule 3 pins versions and `probe_sandbox` compared them
       (decision 25). Rule 8 now names the versions too; the code does not change.
-    - *Four named values (State 7 round 280).* The pause between two measures,
+    - *Five named values (State 7 rounds 280 and 281).* The pause between two measures,
       the measures that confirm one over the bound, the most measures taken
-      before the smallest decides, and the bubblewrap option of the status
-      report are constants of `data_provider`
+      before the smallest decides, and the bubblewrap options of its two
+      reports are constants of `data_provider`
       (`SANDBOX_MEMORY_MEASURE_PAUSE_MS`, `SANDBOX_MEMORY_MEASURES_TO_CONFIRM`,
-      `SANDBOX_MEMORY_MEASURES_MAX`, `BWRAP_STATUS_OPTION`) with the values the
+      `SANDBOX_MEMORY_MEASURES_MAX`, `BWRAP_INFO_OPTION`, `BWRAP_STATUS_OPTION`) with the values the
       measured candidate has: a threshold or a fixed name is not written in
       prose (SPEC_STANDARD 15.3.1).
     - *Wording.* A measure that cannot be taken is an abnormal exit and a

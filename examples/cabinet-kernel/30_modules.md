@@ -472,8 +472,8 @@ bubblewrap namespace options, the exchange directory's mount point inside the
 sandbox, the runner's file name, the bound on what the parent reads from the
 runner's channel, the headroom of the runner's process limit and its exit status
 when it cannot set a limit, the pause between two measures of an execution's memory
-and how many measures confirm one or end the measuring, and the bubblewrap option of
-its status report (A03); which run statuses have ended (A14); the
+and how many measures confirm one or end the measuring, and the bubblewrap options
+of its two reports on the environment's start and end (A03); which run statuses have ended (A14); the
 attempt status each owner resolution gives (A11); and the rank of each disclosure
 class, which orders them (A07 rule 1). Emitted as module constants (SPEC_STANDARD 15.3.1);
 nothing overrides them. Closed sets that are a model's — classes, statuses,
