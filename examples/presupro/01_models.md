@@ -17,10 +17,10 @@ Created by "create a draft estimate without an object" (owner; agent) and by the
 - F07: current editor: the owner or the agent (decision: R0-22)
 - F08: editor assignment number: the kept number of the confirmed assignment of the editor, changed at every handover (decision: brief §8)
 - F09: archived mark (decision: OR-13)
-- F10: earlier number: the number the estimate had in the running service, kept as a reference to be found by; only on a moved estimate (decision: OR-35)
+- F10: reference to the earlier number: an anonymised reference kept in place of the number the estimate had in the running service, which may hold the client's name and address and does not come into PresuPro; the table that joins the reference to the earlier number stays on the home server, and the owner finds an estimate by its earlier number through it; only on a moved estimate (decision: OR-101)
 - F11: created by: the owner or the agent; the creator is the first editor. A moved estimate is created by the owner, who starts the move (OR-35), and the owner is its first editor (decision: brief §8)
 
-Written once: the identity and who created the draft, at creation; the earlier number, at the move. The sources name no date of creation and no record of who archived an estimate or why, so none is carried.
+Written once: the identity and who created the draft, at creation; the anonymised reference to the earlier number, at the move. The sources name no date of creation and no record of who archived an estimate or why, so none is carried.
 
 Has lines (M02) and at most one organisation fee line (M03), explanations (M05), proposals (M06) and versions (M07). Refers to one Registry project by its number; a project may hold several estimates (R0-08).
 
@@ -34,7 +34,7 @@ entity
 
 - Substitution: No. Two estimates with equal lines and sums are still two estimates: each has its own versions, client decisions and documents, and they may belong to different objects.
 - Continuity: Yes. Linking, a changed or removed link (OR-67), renaming of the object in Registry, editing, a new version, a handover of editing and archiving leave it the same estimate (R0-07).
-- Identified by: PresuPro mints the identity when the draft is created, from nothing personal: neither the client's name nor the address takes part (R0-07). A moved estimate gets a new identity minted the same way at the move and keeps its earlier number only as a reference (OR-35). Linking, renaming, new versions and archiving keep the identity.
+- Identified by: PresuPro mints the identity when the draft is created, from nothing personal: neither the client's name nor the address takes part (R0-07). A moved estimate gets a new identity minted the same way at the move and carries an anonymised reference in place of its earlier number (OR-101); the reference is not its identity. Linking, renaming, new versions and archiving keep the identity.
 
 Author checks (not product rules):
 - S1-05 Separation: It holds the identity, the link, the tax mode, the editor switch and the archive mark. They are changed by different actions, but each is one fact of the one estimate with no life or history of its own that the sources ask for, so they stay together. What is addressed and changed on its own is separate: lines (M02), organisation fee lines (M03), explanations (M05), proposals (M06) and versions (M07). The editor assignment was weighed as a model of its own and kept here: the sources ask for the current editor and the current assignment number, not for a history of handovers.
@@ -84,7 +84,7 @@ Created by editing the working estimate (the current editor: owner or agent) and
 
 The line identity is written once. The sources ask for no author and no date of a line, so none is carried.
 
-Belongs to one estimate (M01). Holds up to two applied prices (M04), one behind the client price and one behind the cost (OR-75). Explained by any number of explanations (M05). Addressed by proposals (M06). May stand in the base of an organisation fee line (M03). Copied into every version fixed while it exists (M07).
+Belongs to one estimate (M01). Holds up to two applied prices (M04), one behind the client price and one behind the cost (OR-75). Explained by any number of explanations (M05). Addressed by proposals (M06). May stand in the base of an organisation fee line (M03). Copied into every version fixed while it exists (M07). Named, as it stands in an accepted version, by the factura or the external invoice that covers it (M11); since its identity is the same in every version, an invoiced line stays invoiced in a version accepted later (OR-105).
 
 One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A line is addressed by its identity inside its estimate. The model has no field for personal data (R0-02). Names of lines and materials are calculation data the agent reads as they are; a name of a person or any other personal data typed into the text of a line is not caught, which is an engineering reading of OR-96. The internal side is not presented to the client (OR-09). The borne-by-owner mark is the owner's alone to set (R0-23).
 
@@ -101,7 +101,7 @@ entity
 Author checks (not product rules):
 - S1-05 Separation: The client side and the internal side change for different reasons, client conditions against the owner's cost, but OR-09 defines them as two sides of one line and they are compared together, so they stay in one model. The values of a chosen price are a value of their own (M04). Reasons and comments are separate (M05), because one of them may explain several lines. A zone was weighed as a model and kept as a fact: OR-41 gives it no purpose but grouping lines.
 - S1-06 Structure: No. The composition of cost has three named parts (OR-54) and the kind is a closed choice of two (OR-55).
-- S1-11 Projection: No. Two things about it are derived and are not kept as facts of their own: the client total is calculated from the quantity, the price and the discount (OR-57), and the "was, became" of a replaced material is read from the comparison of versions (OR-42).
+- S1-11 Projection: No. Three things about it are derived and are not kept as facts of their own: the client total is calculated from the quantity, the price and the discount (OR-57); the "was, became" of a replaced material is read from the comparison of versions (OR-42); and whether the line is invoiced, and by which invoice, is read from the version documents that name it (M11; OR-102).
 
 ### Source of truth
 
@@ -152,7 +152,7 @@ entity
 Author checks (not product rules):
 - S1-05 Separation: No. The percentage and the base change together, as one client condition. It is kept apart from the estimate line (M02) because it has neither material, quantity nor an applied price and is calculated from other lines.
 - S1-06 Structure: No. The base is a list of named lines, not a rule in text.
-- S1-11 Projection: No. Its amount is calculated, but the percentage and the choice of base lines are decisions of the owner that nothing else holds.
+- S1-11 Projection: No. Its amount is calculated, and so is the share of it that enters a factura, from the chosen lines that stand in its base and the percentage of the version invoiced (OR-106, OD-24); but the percentage and the choice of base lines are decisions of the owner that nothing else holds.
 
 ### Source of truth
 
@@ -542,23 +542,24 @@ None.
 
 ### Meaning
 
-The record of one handing of a version's snapshot to «Documents» — for the client's PDF, for the publication of an offer or for a Holded document — and of what came back: the link to the document, its amount and its checksum. PresuPro keeps no PDF. The product needs the record so that the history ties a document to the exact calculation, and so that a lost answer never leads to a second document.
+The record of one document of a version. It is either one handing of the version's snapshot to «Documents» — for the client's PDF, for the publication of an offer, for a Holded presupuesto or for a Holded factura — with what came back: the link to the document, its amount and its checksum; or the owner's mark that lines of the version are invoiced by an invoice made outside PresuPro (OD-26). PresuPro keeps no PDF and no payment (OR-103). The product needs the record so that the history ties a document to the exact calculation, so that the estimate shows which lines are invoiced and by which invoice (OR-102), and so that a lost answer never leads to a second document.
 
-Created when the owner hands a version's snapshot to «Documents» (owner only, R0-23), from the window or at a node of a scenario where Kernel stops for the owner's approval. Changed when the answer arrives, when its outcome is confirmed by reconciliation, or when the owner marks a confirmed Holded document as withdrawn (OR-98). Read by the owner and the agent. Also created by the one-time move, for a moved estimate (OR-40).
+Created when the owner hands a version's snapshot to «Documents» (owner only, R0-23), from the window or at a node of a scenario where Kernel stops for the owner's approval; for a Holded document the owner chooses the kind, and for a factura the lines (OR-102, OR-107). Created also when the owner marks free lines of an accepted version as invoiced outside PresuPro (OD-26). Changed when the answer arrives, when its outcome is confirmed by reconciliation, when the owner marks a confirmed Holded document as withdrawn (OR-98), or when the owner removes the mark of an external invoice (OD-26). Read by the owner and the agent. Also created by the one-time move, for a moved estimate (OR-40).
 
-- F01: action identity: what a repetition of the same hand-over is recognised by, set before anything is sent (inference: R0-21 requires that a lost answer never leads to a second document and that the action stays "needs reconciliation" until its outcome is confirmed, so the action has to be known before its answer)
-- F02: version: the version whose snapshot was handed over (decision: R0-03)
-- F03: kind: client's PDF, publication of an offer or Holded document (decision: R0-03)
-- F04: link to the document (decision: R0-03)
+- F01: action identity: what a repetition of the same hand-over or of the same mark is recognised by; for a hand-over it is set before anything is sent (inference: R0-21 requires that a lost answer never leads to a second document and that the action stays "needs reconciliation" until its outcome is confirmed, so the action has to be known before its answer)
+- F02: version: the version whose snapshot was handed over, or whose lines the owner marked as invoiced outside PresuPro (decision: R0-03)
+- F03: kind: client's PDF, publication of an offer, Holded presupuesto, Holded factura or external invoice, that is an invoice made outside PresuPro and marked by the owner; a record that came by the move may instead be a Holded proforma or a Holded document whose kind the running service did not record (decision: R0-03, OR-107, OD-26)
+- F04: link to the document; for an external invoice its link or its number, written without the client's data (decision: R0-03, OD-26)
 - F05: amount of the document (decision: R0-03)
 - F06: checksum of the document (decision: R0-03)
-- F07: outcome: sent, confirmed, refused, needs reconciliation or withdrawn; "withdrawn" is the owner's mark on a confirmed Holded document that was deleted or made of the wrong kind (inference: R0-21 names "needs reconciliation" and a confirmed outcome, and OR-98 names "withdrawn"; "sent" and "refused" are the author's names for the time before an answer and for a refusal by «Documents», which R0-21 implies and does not name)
+- F07: outcome: for a hand-over sent, confirmed, refused, needs reconciliation or withdrawn; "withdrawn" is the owner's mark on a confirmed Holded document that was deleted or made of the wrong kind; for an external invoice marked or mark removed (inference: R0-21 names "needs reconciliation" and a confirmed outcome, OR-98 names "withdrawn", and OD-26 lets the owner put and remove the mark of an external invoice; "sent" and "refused" are the author's names for the time before an answer and for a refusal by «Documents», which R0-21 implies and does not name, and "marked" and "mark removed" are the author's names for the two states OD-26 describes)
+- F08: invoiced lines: the lines of the version that a Holded factura or an external invoice covers, each whole and named by its line identity; a moved factura covers all lines of its version; the other kinds have none (decision: OR-102, OD-26)
 
-Written once, at the command: the action identity, the version and the kind. Written once, at the confirmed answer: the link, the amount and the checksum.
+Written once, at the command: the action identity, the version, the kind and, for a factura, the invoiced lines. Written once, at the confirmed answer: the link, the amount and the checksum. For an external invoice the identity, the version, the kind, the lines and the link or number are written once, when the owner puts the mark; it has no amount and no checksum, since OD-26 names only the link or the number.
 
-Belongs to one version (M07). A version has one Holded document (OR-86) and, once that one is withdrawn, may have one replacement beside the old record (OR-98). A record of the kind "publication of an offer" stands behind an offer (M08).
+Belongs to one version (M07). A factura and an external invoice name the lines of that version they cover (M02). A version may have several invoices, each for other lines (OR-102); PresuPro takes no order and no mark for a line that an invoice in force already covers, and two invoices found with a common line after a restore are shown to the owner, who decides (OD-22). PresuPro orders no second presupuesto for a version while one is in force (OD-25). Withdrawn documents and removed marks stay beside the records in force, in any number (OR-104, OR-108, OD-26). A record of the kind "publication of an offer" stands behind an offer (M08).
 
-One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). It crosses the boundary to «Documents». The link leads to a document with personal data that «Documents» keeps; the link, the amount and the checksum may pass through Kernel, and the record has no field for personal data (R0-03, R0-05). The agent reads the record and cannot create one (R0-23) or mark one as withdrawn (OR-98).
+One owner, no tenants. Every caller is checked by its token, apart from knowing an identity (R0-05, R0-07); nothing is reachable from the internet (R0-06). A hand-over crosses the boundary to «Documents»; the mark of an external invoice sends nothing (OD-26). The link of a hand-over leads to a document with personal data that «Documents» keeps; the link, the amount and the checksum may pass through Kernel, and the record has no field for personal data (R0-03, R0-05). The link or number of an external invoice is written without the client's data (OD-26); a name or any other personal data typed there against this is not caught, which is an engineering reading of OR-96. The agent reads the record and cannot create one (R0-23), mark one as withdrawn (OR-98), or put or remove the mark of an external invoice (OD-26).
 
 ### Identity
 
@@ -566,22 +567,22 @@ entity
 
 ### Identity evidence
 
-- Substitution: No. Each record stands for one particular document of one version; two documents with the same amount are two documents.
-- Continuity: Yes. It is the same action while its answer is awaited, when the answer is lost, when the outcome is confirmed and when the owner marks its document as withdrawn. The replacement of a withdrawn document is another record, and the old one stays in the history (OR-98).
-- Identified by: PresuPro mints the identity when the owner gives the command, before anything is sent, so that a repeated command and a late answer meet the same record (R0-21). This is an engineering reading. The link and the checksum are given by «Documents» and are facts, not the identity. A record that comes by the move gets its action identity at the move. Only confirmed documents move, since OR-40 names the links to issued documents; each comes with the link, the amount and the checksum the running service recorded, absent where it recorded none. This is an engineering reading.
+- Substitution: No. Each record stands for one particular hand-over, or one particular mark of the owner, for one version; two documents with the same amount are two documents.
+- Continuity: Yes. It is the same action while its answer is awaited, when the answer is lost, when the outcome is confirmed and when the owner marks its document as withdrawn. Every replacement of a withdrawn document is another record, however many there are, and the old ones stay in the history (OR-98, OR-104, OR-108). The mark of an external invoice is the same record after the owner removes it, and it stays in the history too (OD-26).
+- Identified by: PresuPro mints the identity when the owner gives the command, before anything is sent, so that a repeated command and a late answer meet the same record (R0-21); for an external invoice it is minted when the owner puts the mark, and nothing is sent. This is an engineering reading. The link, the number of an external invoice and the checksum are facts, not the identity. A record that comes by the move gets its action identity at the move. Only confirmed documents move, since OR-40 names the links to issued documents; each comes with the link, the amount and the checksum the running service recorded, absent where it recorded none. This is an engineering reading. A document the running service recorded as invoice comes as a factura for all lines of its version, one recorded as estimate comes as a presupuesto, and a proforma or a document without a recorded kind comes as such and covers no lines (OD-25, OD-26).
 
 Author checks (not product rules):
-- S1-05 Separation: No. The request and its answer are one outside action. The three kinds are kept in one model because R0-03 gives them the same facts: link, amount, checksum.
-- S1-06 Structure: No. Kind and outcome are closed vocabularies. The outcome "withdrawn" applies to a Holded document only (OR-98).
-- S1-11 Projection: No. It is the only place where PresuPro knows that a document exists.
+- S1-05 Separation: No. The request and its answer are one outside action. The kinds handed to «Documents» are kept in one model because R0-03 gives them the same facts: link, amount, checksum. The mark of an external invoice was weighed as a model of its own and kept here: it names a version and its lines as a factura does, takes the lines in the same way and stays in the history as a withdrawn invoice does (OD-26). That is an engineering reading.
+- S1-06 Structure: No. Kind and outcome are closed vocabularies. The outcome "withdrawn" applies to a Holded document only (OR-98); "marked" and "mark removed" apply to an external invoice only (OD-26). The invoiced lines are a list of named lines, not a sum or a percentage (OR-102).
+- S1-11 Projection: No. It is the only place where PresuPro knows that a document exists. Which lines of an estimate are invoiced and which are free, and where an invoiced line differs from a version accepted later, are worked out from these records and the versions and are not kept as facts (OR-102, OR-105). The list of moved estimates whose invoiced lines the owner has to mark is read from the moved records of the kinds presupuesto, proforma and kind not recorded (OD-26). That these are derived and not kept is an engineering reading.
 
 ### Source of truth
 
-The product's own record of an outside action. «Documents» is the authority for the document and its file; the link names it and does not transfer authority (R0-03).
+The product's own record of an outside action. «Documents» is the authority for the document it made and for its file; the link names it and does not transfer authority (R0-03). The mark of an external invoice is the product's own record of the owner's statement: PresuPro does not learn by itself of an invoice made outside it (OD-26).
 
 ### Lifecycle candidate
 
-Sent, then confirmed or refused; sent, then needs reconciliation when the answer is lost, then confirmed or refused (R0-21). A confirmed Holded document may then become withdrawn (OR-98). "Sent" and "refused" are the author's names.
+A hand-over: sent, then confirmed or refused; sent, then needs reconciliation when the answer is lost, then confirmed or refused (R0-21). A confirmed Holded document may then become withdrawn (OR-98). An external invoice: marked, then mark removed (OD-26). A moved presupuesto is in force until the owner withdraws it (OD-25). "Sent", "refused", "marked" and "mark removed" are the author's names.
 
 ### Persistence candidate
 
