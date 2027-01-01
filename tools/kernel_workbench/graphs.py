@@ -99,6 +99,7 @@ def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot
     import design_state0
 
     import design_research
+    import factory_claims
     import run_diagnosis
     import source_ledger
     import state_gate
@@ -110,6 +111,7 @@ def _state0_direct(case: Path, name: str, *, factory_root: Path | None, snapshot
     call = {"state0_frame": design_state0.check, "state0_round": design_state0.round_report,
             "tests_plan": tests_plan.status, "tests_surface": tests_surface.status,
             "tests_author": tests_author.status, "run_diagnosis": run_diagnosis.status,
+            **{step: lambda project, step=step: factory_claims.status(project, step) for step in factory_claims.STEPS},
             **{f"state{state}_sources": lambda project, state=state: source_ledger.status(project, state)
                for state in source_ledger.STATES},
             **{f"state{state}_research": lambda project, state=state: research.status(project, state)
@@ -203,6 +205,8 @@ DESIGN_ORDER = (*REPAIR_ORDER, *(f"state{state}_{step}" for state in (3, 4, 5) f
                 "state6_form")
 # The tests' own room. It begins once State 2 is written in its form and goes on beside the main route, never in it.
 TESTS_ORDER = ("state2_form", "tests_plan", "tests_surface", "tests_author", "run_diagnosis")
+# What the Factory proved the specification does not say. Beside the main route, like the tests: it stops nothing there.
+CLAIMS_ORDER = ("claims_placed", "claims_corrected")
 GRAPHS = {
     "assembly": Graph("assembly_checks", "Spec Workbench assembly checks", tuple(CHECK_ORDER),
                       check_result, check_result, tree_digest, _python_tools),
@@ -226,4 +230,6 @@ GRAPHS = {
                     _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(DESIGN_ORDER)),
     "tests": Graph("tests_room", "Whether every accepted decision says what its tests have to show", TESTS_ORDER,
                    _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(TESTS_ORDER)),
+    "claims": Graph("factory_claims", "Whether every gap the Factory proved is corrected in the state that owns it",
+                    CLAIMS_ORDER, _state0_direct, _notes_served, _notes_snapshot, _notes_tools, _decide(CLAIMS_ORDER)),
 }

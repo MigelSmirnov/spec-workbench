@@ -19,6 +19,7 @@ python tools/design_kernel_shadow.py <project> --graph state1  # research and ro
 python tools/design_kernel_shadow.py <project> --graph repair  # States 0 to 2 as one route
 python tools/design_kernel_shadow.py <project> --graph design  # States 0 to 6 as one route
 python tools/design_kernel_shadow.py <project> --graph tests   # what the tests of State 2 have to show
+python tools/design_kernel_shadow.py <project> --graph claims  # gaps the Factory proved
 python tools/design_kernel_shadow.py --case examples/<case> --check identity --json
 ```
 
@@ -87,6 +88,15 @@ main route:
 | `tests_surface` | `author_tests_surface`: no list yet | `settle_tests_surface` |
 | `tests_author` | `tests.write`: an author's or a judge's answer is waited for | `settle_tests_findings` |
 | `run_diagnosis` | `tests.run`: nothing was run yet | `diagnose_run` |
+
+`claims` holds the gaps the Factory proved by generating again (`tools/factory_claims.py`, `docs/SPEC_CLAIMS.md` in the
+Factory). It stops nothing on the main route either, and is ready for a case with no claims. The correction itself is an
+ordinary edit of its state, whose form and rounds the main graphs ask about:
+
+| Step | Open when | Action |
+|---|---|---|
+| `claims_placed` | A proven claim names no state that owns the missing fact | `place_claim` |
+| `claims_corrected` | Its state does not carry, or lost, the passage that says it | `correct_claim` |
 
 `state0` takes the form gate of the product frame, the place of what the owner gave, its research and the state of
 its question rounds, in that order, and names the first open one:
