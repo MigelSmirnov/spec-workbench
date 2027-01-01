@@ -1,0 +1,109 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "Sandbox memory measurement confirmation",
+   "kind": "ambiguous guarantee",
+   "text": "how many measures confirm one or end the measuring",
+   "question": "What does confirmation establish? Can the sandbox require a second over-bound reading before acting on the first, or does confirmation concern only how it obtains a single valid reading?",
+   "options": [
+    "Act on the first valid over-bound measure. Any confirmation count applies only to obtaining a valid measure.",
+    "Require consecutive over-bound measures before declaring a hit. This would require changing A03 rule 5."
+   ],
+   "default_guess": "Act on the first valid over-bound measure, as A03 rule 5 requires.",
+   "witness": {
+    "initial": "A function is running below its wall deadline. No other limit or trap fires, and cleanup can be confirmed.",
+    "events": [
+     "The sandbox obtains a valid measure above memory_bytes.",
+     "The function releases enough memory to fall below the bound before the next measure and would return conforming output if allowed to continue."
+    ],
+    "outcomes": [
+     "The sandbox kills the environment on the first measure and reports resource_exhausted.",
+     "The sandbox waits for confirmation, sees a lower measure and reports success."
+    ],
+    "observer": "The admission caller sees a failing or passing trial case."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "Sandbox end of memory measurement",
+   "kind": "ambiguous guarantee",
+   "text": "how many measures confirm one or end the measuring",
+   "question": "What evidence lets the sandbox stop measuring, and how must it distinguish a live environment whose memory cannot be read from one that has ended?",
+   "options": [
+    "Keep measuring throughout the interpreter's lifetime. Treat an unavailable required read while it lives as an abnormal end and use the count only to establish termination.",
+    "Stop sampling after a fixed number of measures even if the interpreter still runs. This would violate A03 rule 5."
+   ],
+   "default_guess": "Require measurement throughout execution and preserve A03's abnormal-end handling for a missing live read. Leave the method of confirming termination to the sandbox.",
+   "witness": {
+    "initial": "A long-running function stays below its bound for the configured number of measures and has ample wall time left.",
+    "events": [
+     "The interpreter continues running after that count.",
+     "Its processes then hold more than the bound for many sampling intervals before returning conforming output. The host can supply every requested measure."
+    ],
+    "outcomes": [
+     "Continued measurement detects the excess and the caller receives resource_exhausted.",
+     "A sampler that stopped at the count misses the sustained excess and the caller receives success."
+    ],
+    "observer": "The run executor and the owner reading the trace."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "Release value for the memory sampling pause",
+   "kind": "release constant",
+   "text": "the pause between two measures of an execution's memory",
+   "decision_owner": 6,
+   "question": "What fixed duration and unit does the provider publish for the pause?",
+   "options": [
+    "2 milliseconds",
+    "5 milliseconds"
+   ],
+   "consequences": [
+    "More frequent sampling costs more host work and can observe shorter peaks.",
+    "Less frequent sampling costs less host work and can miss more short peaks."
+   ],
+   "requirement": "The pause between two\n   measures is a few milliseconds by intent and is no deadline: no clock is\n   read for it, and a measure the host delays is taken late and is no failure.",
+   "default_guess": "Publish a fixed pause of 3 milliseconds."
+  },
+  {
+   "unit": "context",
+   "subject": "Sandbox measurement counts",
+   "kind": "implementation choice",
+   "text": "how many measures confirm one or end the measuring",
+   "decision_owner": 7,
+   "question": "Which observations are counted, and what fixed counts does the sandbox use to confirm a sample or finish monitoring once the environment ends?",
+   "options": [
+    "Use one complete observation and independent evidence of exit.",
+    "Use repeated observations to confirm consistency or exit, with a fixed retry count that never discounts a valid limit hit or delays handling a refused live read."
+   ],
+   "consequences": [
+    "A single observation requires less work and relies on the observation source to supply a complete reading.",
+    "Repeated observations require more reads and must distinguish process exit from host refusal."
+   ],
+   "requirement": "It is measured from\n   outside, again and again from the moment the environment runs the\n   interpreter until the environment ends, and the environment is killed once a\n   measure is over the bound, which is a memory limit hit.",
+   "default_guess": "Use one complete measure for limit decisions and stop on confirmed environment exit."
+  },
+  {
+   "unit": "context",
+   "subject": "Bubblewrap status report",
+   "kind": "implementation choice",
+   "text": "the bubblewrap option of\nits status report (A03)",
+   "decision_owner": 7,
+   "question": "Which option of the pinned bubblewrap release supplies the status report, and what evidence from that report and process exit establishes the environment's end?",
+   "options": [
+    "Use a report that supplies lifecycle events including exit.",
+    "Use a launch report to identify the environment and obtain termination evidence separately from process supervision."
+   ],
+   "consequences": [
+    "The parent must consume the report through exit and handle a missing final event.",
+    "The parent must correlate launch information with independently observed exit and reaping."
+   ],
+   "requirement": "The\n   memory it names is the larger of the largest measure and the largest resident\n   size the system accounts to one process of the execution, file pages\n   included, which is known without any measure once the environment's end was\n   reported; where that end was not reported, cleanup is unconfirmed (rule 7)\n   and the memory named is zero.",
+   "default_guess": "Use a lifecycle report with explicit exit evidence and separately confirm reaping and exchange-directory removal."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"Sandbox memory measurement confirmation\",\"kind\":\"ambiguous guarantee\",\"text\":\"how many measures confirm one or end the measuring\",\"question\":\"What does confirmation establish? Can the sandbox require a second over-bound reading before acting on the first, or does confirmation concern only how it obtains a single valid reading?\",\"options\":[\"Act on the first valid over-bound measure. Any confirmation count applies only to obtaining a valid measure.\",\"Require consecutive over-bound measures before declaring a hit. This would require changing A03 rule 5.\"],\"default_guess\":\"Act on the first valid over-bound measure, as A03 rule 5 requires.\",\"witness\":{\"initial\":\"A function is running below its wall deadline. No other limit or trap fires, and cleanup can be confirmed.\",\"events\":[\"The sandbox obtains a valid measure above memory_bytes.\",\"The function releases enough memory to fall below the bound before the next measure and would return conforming output if allowed to continue.\"],\"outcomes\":[\"The sandbox kills the environment on the first measure and reports resource_exhausted.\",\"The sandbox waits for confirmation, sees a lower measure and reports success.\"],\"observer\":\"The admission caller sees a failing or passing trial case.\"}},{\"unit\":\"context\",\"subject\":\"Sandbox end of memory measurement\",\"kind\":\"ambiguous guarantee\",\"text\":\"how many measures confirm one or end the measuring\",\"question\":\"What evidence lets the sandbox stop measuring, and how must it distinguish a live environment whose memory cannot be read from one that has ended?\",\"options\":[\"Keep measuring throughout the interpreter's lifetime. Treat an unavailable required read while it lives as an abnormal end and use the count only to establish termination.\",\"Stop sampling after a fixed number of measures even if the interpreter still runs. This would violate A03 rule 5.\"],\"default_guess\":\"Require measurement throughout execution and preserve A03's abnormal-end handling for a missing live read. Leave the method of confirming termination to the sandbox.\",\"witness\":{\"initial\":\"A long-running function stays below its bound for the configured number of measures and has ample wall time left.\",\"events\":[\"The interpreter continues running after that count.\",\"Its processes then hold more than the bound for many sampling intervals before returning conforming output. The host can supply every requested measure.\"],\"outcomes\":[\"Continued measurement detects the excess and the caller receives resource_exhausted.\",\"A sampler that stopped at the count misses the sustained excess and the caller receives success.\"],\"observer\":\"The run executor and the owner reading the trace.\"}},{\"unit\":\"context\",\"subject\":\"Release value for the memory sampling pause\",\"kind\":\"release constant\",\"text\":\"the pause between two measures of an execution's memory\",\"decision_owner\":6,\"question\":\"What fixed duration and unit does the provider publish for the pause?\",\"options\":[\"2 milliseconds\",\"5 milliseconds\"],\"consequences\":[\"More frequent sampling costs more host work and can observe shorter peaks.\",\"Less frequent sampling costs less host work and can miss more short peaks.\"],\"requirement\":\"The pause between two\\n   measures is a few milliseconds by intent and is no deadline: no clock is\\n   read for it, and a measure the host delays is taken late and is no failure.\",\"default_guess\":\"Publish a fixed pause of 3 milliseconds.\"},{\"unit\":\"context\",\"subject\":\"Sandbox measurement counts\",\"kind\":\"implementation choice\",\"text\":\"how many measures confirm one or end the measuring\",\"decision_owner\":7,\"question\":\"Which observations are counted, and what fixed counts does the sandbox use to confirm a sample or finish monitoring once the environment ends?\",\"options\":[\"Use one complete observation and independent evidence of exit.\",\"Use repeated observations to confirm consistency or exit, with a fixed retry count that never discounts a valid limit hit or delays handling a refused live read.\"],\"consequences\":[\"A single observation requires less work and relies on the observation source to supply a complete reading.\",\"Repeated observations require more reads and must distinguish process exit from host refusal.\"],\"requirement\":\"It is measured from\\n   outside, again and again from the moment the environment runs the\\n   interpreter until the environment ends, and the environment is killed once a\\n   measure is over the bound, which is a memory limit hit.\",\"default_guess\":\"Use one complete measure for limit decisions and stop on confirmed environment exit.\"},{\"unit\":\"context\",\"subject\":\"Bubblewrap status report\",\"kind\":\"implementation choice\",\"text\":\"the bubblewrap option of\\nits status report (A03)\",\"decision_owner\":7,\"question\":\"Which option of the pinned bubblewrap release supplies the status report, and what evidence from that report and process exit establishes the environment's end?\",\"options\":[\"Use a report that supplies lifecycle events including exit.\",\"Use a launch report to identify the environment and obtain termination evidence separately from process supervision.\"],\"consequences\":[\"The parent must consume the report through exit and handle a missing final event.\",\"The parent must correlate launch information with independently observed exit and reaping.\"],\"requirement\":\"The\\n   memory it names is the larger of the largest measure and the largest resident\\n   size the system accounts to one process of the execution, file pages\\n   included, which is known without any measure once the environment's end was\\n   reported; where that end was not reported, cleanup is unconfirmed (rule 7)\\n   and the memory named is zero.\",\"default_guess\":\"Use a lifecycle report with explicit exit evidence and separately confirm reaping and exchange-directory removal.\"}]}",
+ "set_aside": []
+}

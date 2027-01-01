@@ -1,0 +1,101 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "Sandbox memory measurement confirmation",
+   "kind": "ambiguous guarantee",
+   "text": "how many measures confirm one or end the measuring",
+   "question": "What does confirmation establish, and can it ever delay or discard a completed over-bound measure? A03 rule 5 requires a kill on the first such measure and includes the largest measure in reported memory. Does confirmation concern only how the sandbox obtains a single measure?",
+   "decision_owner": 2,
+   "options": [
+    "Treat every completed measure as decisive. Apply confirmation only to the observations needed to obtain one measure.",
+    "Require several completed over-bound measures before counting a hit. This would require changing A03 rule 5."
+   ],
+   "consequences": [
+    "A single observed excess ends the execution even if memory would immediately fall.",
+    "A measured excess can escape classification and a trial can pass under a different resource policy."
+   ],
+   "default_guess": "Count the first completed over-bound measure as a hit. Keep any confirmation procedure internal to obtaining a measure.",
+   "witness": {
+    "initial": "A trial has a valid expected output and enough time left. Each process stays within its own address-space limit.",
+    "events": [
+     "The sandbox obtains a whole-execution memory measure above the contract bound.",
+     "If allowed to continue, the processes release memory before the next measure and the function returns the expected output."
+    ],
+    "outcomes": [
+     "The sandbox kills the environment on the first measure and the trial records `resource_exhausted`.",
+     "The sandbox waits for another over-bound measure, sees none and the trial records `passed`."
+    ],
+    "observer": "The admission module and the agent inspecting trial evidence."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "Sandbox memory measurement termination",
+   "kind": "ambiguous guarantee",
+   "text": "how many measures confirm one or end the measuring",
+   "question": "What event permits measurement to end, and what happens if the count is reached while the environment is still alive? A03 rule 5 requires measurement throughout the interpreter's lifetime and distinguishes a refused or unavailable read from a delayed measure.",
+   "decision_owner": 2,
+   "options": [
+    "Use the count only to confirm that the environment has ended or to finish an individual measurement procedure. Continue monitoring a live environment and apply A03 rule 5 to unavailable reads.",
+    "Let a count alone end monitoring of a live environment or classify a delayed measure as failure. This would require revising A03 rule 5."
+   ],
+   "consequences": [
+    "A late sustained excess remains detectable and host scheduling delays alone cause no failure.",
+    "An execution can escape monitoring before its peak or fail solely because the host delayed sampling."
+   ],
+   "default_guess": "Continue measuring until the environment ends, killing it on a hit or an unavailable required read as A03 specifies. Never use a count alone to infer failure or completion.",
+   "witness": {
+    "initial": "A function starts under a wall deadline long enough for many memory measures.",
+    "events": [
+     "The sandbox takes the configured number of measures below the bound while the environment remains alive.",
+     "The function's processes then jointly exceed the bound for many sampling intervals, each staying within its individual limit, and would return valid outputs."
+    ],
+    "outcomes": [
+     "Monitoring continues and the sandbox reports `resource_exhausted`.",
+     "Monitoring ends at the count and the caller receives a successful result."
+    ],
+    "observer": "The run executor and the owner reading the trace."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "Sandbox sampling pause",
+   "kind": "implementation choice",
+   "text": "the pause between two measures of an execution's memory",
+   "decision_owner": 7,
+   "question": "What fixed pause should the sandbox use between measures?",
+   "options": [
+    "Use a shorter pause such as 2 ms.",
+    "Use a longer pause such as 5 ms."
+   ],
+   "consequences": [
+    "More frequent reads increase monitoring cost and can catch shorter peaks.",
+    "Fewer reads reduce monitoring cost and can miss more short peaks."
+   ],
+   "requirement": "The pause between two\n   measures is a few milliseconds by intent and is no deadline: no clock is\n   read for it, and a measure the host delays is taken late and is no failure.",
+   "default_guess": "Use a fixed 5 ms pause with no elapsed-time check."
+  },
+  {
+   "unit": "context",
+   "subject": "Bubblewrap status report",
+   "kind": "implementation choice",
+   "text": "the bubblewrap option of\nits status report (A03)",
+   "decision_owner": 7,
+   "question": "Which status-report option should the pinned bubblewrap use, and what evidence from it establishes that the environment ended for memory accounting?",
+   "options": [
+    "Use `--json-status-fd` for lifecycle reports and correlate the end report with process reaping.",
+    "Use `--info-fd` for startup information and obtain the end report separately from process termination and accounting."
+   ],
+   "consequences": [
+    "The parent must consume lifecycle reports and distinguish a missing end report from a normal exit.",
+    "Startup information alone cannot establish the end. The parent needs a separate reliable end observation."
+   ],
+   "requirement": "The\n   memory it names is the larger of the largest measure and the largest resident\n   size the system accounts to one process of the execution, file pages\n   included, which is known without any measure once the environment's end was\n   reported; where that end was not reported, cleanup is unconfirmed (rule 7)\n   and the memory named is zero.",
+   "default_guess": "Use `--json-status-fd` for lifecycle reporting and require confirmation of reaping and exchange-directory removal under A03 rule 7."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"Sandbox memory measurement confirmation\",\"kind\":\"ambiguous guarantee\",\"text\":\"how many measures confirm one or end the measuring\",\"question\":\"What does confirmation establish, and can it ever delay or discard a completed over-bound measure? A03 rule 5 requires a kill on the first such measure and includes the largest measure in reported memory. Does confirmation concern only how the sandbox obtains a single measure?\",\"decision_owner\":2,\"options\":[\"Treat every completed measure as decisive. Apply confirmation only to the observations needed to obtain one measure.\",\"Require several completed over-bound measures before counting a hit. This would require changing A03 rule 5.\"],\"consequences\":[\"A single observed excess ends the execution even if memory would immediately fall.\",\"A measured excess can escape classification and a trial can pass under a different resource policy.\"],\"default_guess\":\"Count the first completed over-bound measure as a hit. Keep any confirmation procedure internal to obtaining a measure.\",\"witness\":{\"initial\":\"A trial has a valid expected output and enough time left. Each process stays within its own address-space limit.\",\"events\":[\"The sandbox obtains a whole-execution memory measure above the contract bound.\",\"If allowed to continue, the processes release memory before the next measure and the function returns the expected output.\"],\"outcomes\":[\"The sandbox kills the environment on the first measure and the trial records `resource_exhausted`.\",\"The sandbox waits for another over-bound measure, sees none and the trial records `passed`.\"],\"observer\":\"The admission module and the agent inspecting trial evidence.\"}},{\"unit\":\"context\",\"subject\":\"Sandbox memory measurement termination\",\"kind\":\"ambiguous guarantee\",\"text\":\"how many measures confirm one or end the measuring\",\"question\":\"What event permits measurement to end, and what happens if the count is reached while the environment is still alive? A03 rule 5 requires measurement throughout the interpreter's lifetime and distinguishes a refused or unavailable read from a delayed measure.\",\"decision_owner\":2,\"options\":[\"Use the count only to confirm that the environment has ended or to finish an individual measurement procedure. Continue monitoring a live environment and apply A03 rule 5 to unavailable reads.\",\"Let a count alone end monitoring of a live environment or classify a delayed measure as failure. This would require revising A03 rule 5.\"],\"consequences\":[\"A late sustained excess remains detectable and host scheduling delays alone cause no failure.\",\"An execution can escape monitoring before its peak or fail solely because the host delayed sampling.\"],\"default_guess\":\"Continue measuring until the environment ends, killing it on a hit or an unavailable required read as A03 specifies. Never use a count alone to infer failure or completion.\",\"witness\":{\"initial\":\"A function starts under a wall deadline long enough for many memory measures.\",\"events\":[\"The sandbox takes the configured number of measures below the bound while the environment remains alive.\",\"The function's processes then jointly exceed the bound for many sampling intervals, each staying within its individual limit, and would return valid outputs.\"],\"outcomes\":[\"Monitoring continues and the sandbox reports `resource_exhausted`.\",\"Monitoring ends at the count and the caller receives a successful result.\"],\"observer\":\"The run executor and the owner reading the trace.\"}},{\"unit\":\"context\",\"subject\":\"Sandbox sampling pause\",\"kind\":\"implementation choice\",\"text\":\"the pause between two measures of an execution's memory\",\"decision_owner\":7,\"question\":\"What fixed pause should the sandbox use between measures?\",\"options\":[\"Use a shorter pause such as 2 ms.\",\"Use a longer pause such as 5 ms.\"],\"consequences\":[\"More frequent reads increase monitoring cost and can catch shorter peaks.\",\"Fewer reads reduce monitoring cost and can miss more short peaks.\"],\"requirement\":\"The pause between two\\n   measures is a few milliseconds by intent and is no deadline: no clock is\\n   read for it, and a measure the host delays is taken late and is no failure.\",\"default_guess\":\"Use a fixed 5 ms pause with no elapsed-time check.\"},{\"unit\":\"context\",\"subject\":\"Bubblewrap status report\",\"kind\":\"implementation choice\",\"text\":\"the bubblewrap option of\\nits status report (A03)\",\"decision_owner\":7,\"question\":\"Which status-report option should the pinned bubblewrap use, and what evidence from it establishes that the environment ended for memory accounting?\",\"options\":[\"Use `--json-status-fd` for lifecycle reports and correlate the end report with process reaping.\",\"Use `--info-fd` for startup information and obtain the end report separately from process termination and accounting.\"],\"consequences\":[\"The parent must consume lifecycle reports and distinguish a missing end report from a normal exit.\",\"Startup information alone cannot establish the end. The parent needs a separate reliable end observation.\"],\"requirement\":\"The\\n   memory it names is the larger of the largest measure and the largest resident\\n   size the system accounts to one process of the execution, file pages\\n   included, which is known without any measure once the environment's end was\\n   reported; where that end was not reported, cleanup is unconfirmed (rule 7)\\n   and the memory named is zero.\",\"default_guess\":\"Use `--json-status-fd` for lifecycle reporting and require confirmation of reaping and exchange-directory removal under A03 rule 7.\"}]}",
+ "set_aside": []
+}
