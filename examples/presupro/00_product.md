@@ -94,7 +94,8 @@ Boundaries:
 | change the links of an invoice after it was sent (OD-49, OD-50), or link one that was moved, found after a restore or made in Holded (OD-51, OD-52, OD-53) | owner only | the same invoice, with its content unchanged and the invoiced sums of the estimate recalculated | — |
 | cancel a created invoice, or make a new one from it in order to redo it (OD-51) | owner only | the cancelled invoice stays in the history and no longer counts as invoiced; an invoice being redone stays in effect until the new one is created in Holded | an invoice whose outcome is unknown cannot be cancelled until the outcome is known or named by the owner (OD-51) |
 | record an invoice made directly in Holded, or mark that a presupuesto became a factura there (OD-51) | owner only | the invoice at the estimate, with its kind, link or number and amount; or the same invoice with its kind changed | PresuPro does not learn by itself of an invoice made in Holded (OD-26); whether it learns through «Documents» that a presupuesto became a factura is left to State 5, and the owner marks it (OD-51) |
-| name the kind of a moved invoice that has none (OD-53) | owner only | the same invoice, now of the kind presupuesto or factura | until the owner names the kind, the invoice does not count as invoiced (OD-53) |
+| name the kind of a moved invoice that has a recorded Holded document and no kind (OD-53) | owner only | the same invoice, now of the kind presupuesto or factura | until the owner names the kind, the invoice does not count as invoiced; a draft without a document is not named this way: the owner chooses its kind at sending (OD-53) |
+| record in a draft made by the move from a small estimate the document found for it in Holded (OD-53) | owner only | the same invoice, now created, with the kind, link or number and amount of that document; it is not sent any more, and no second invoice appears | until the owner records a document or sends the invoice, the draft stays a draft (OD-53) |
 | record the client's decision on a version, published or not (OR-62) | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
 | move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums and their invoices, among them the small estimates kept for invoices, which the owner assigns to their common estimates before the move (OD-53); and a report that names the estimates with invoices of the kind presupuesto or without a kind (OD-53), the draft invoices made from small estimates without a recorded Holded document, so that the owner checks before sending whether Holded has one (OD-53), and each document whose link or number was replaced by an anonymised reference, without repeating the earlier number or the client's data (OD-43) | an estimate that cannot be moved is reported and stays where it was |
 
@@ -146,7 +147,8 @@ keeps no file of any of them; for a moved document whose link or number holds th
 earlier number of the estimate or the client's data, it keeps an anonymised
 reference in place of the link (OD-43). An invoice made directly in Holded the
 owner records at the estimate with its kind, link or number and amount, without
-the client's data (OD-51). The client's data that «Documents» reads from Registry does not
+the client's data (OD-51); a document found in Holded for a draft that the move made
+from a small estimate is recorded in that draft itself (OD-53). The client's data that «Documents» reads from Registry does not
 pass through Kernel, and PresuPro gives Kernel no field of personal data
 (R0-05, OR-96).
 
@@ -203,7 +205,9 @@ stays the same, and the lack of the client's consent does not forbid the mark
 (OD-51).
 A line written into a factura by hand needs no version; when it is not linked to
 a line of the latest accepted version, PresuPro warns the owner at sending that
-it has no consent of the client (OD-49). A Holded presupuesto needs no consent, is
+it has no consent of the client (OD-49). The warning forbids nothing. The lines of
+an invoice made by the move from a small estimate are such lines of its own: they
+need no accepted version, even when the common estimate has none (OD-53). A Holded presupuesto needs no consent, is
 not itself the client's consent and does not take the place of publishing an
 offer (OR-114).
 
@@ -269,7 +273,8 @@ the outcome of a sending, a publication or an order of the estimate document whe
 it was sent and cancels an invoice (OD-50), links an invoice that was moved, found
 after a restore or made in Holded (OD-51, OD-52, OD-53), records an invoice made in Holded and
 marks that a presupuesto became a factura (OD-51), names the kind of a moved
-invoice that has none (OD-53), chooses the tax mode, marks a difference as borne by
+invoice that has a recorded Holded document and no kind, records in a draft made
+by the move from a small estimate the document found for it in Holded (OD-53), chooses the tax mode, marks a difference as borne by
 the owner and deletes a draft. The owner gives no standing approval for
 publishing an offer or for a Holded document.
 
@@ -290,7 +295,11 @@ or decision of the client is lost by it, the small estimate becomes exactly one
 invoice of the common estimate the owner names for it, and not an estimate of its
 own: with the recorded facts of its Holded document or, when none is recorded, as
 a draft invoice without a kind, which the report names. Otherwise it stays in the
-running service and the report names it. A small estimate
+running service and the report names it. A draft made this way stays a draft until
+the owner sends it, choosing its kind then, or records in it the kind, the link or
+number and the amount of its document found in Holded. With that record the draft
+becomes a created invoice and is not sent any more, and no second invoice appears
+(OD-53). A small estimate
 that the owner points out as a copy left by a failed sending moves to the archive,
 and no invoice is made from it (OR-117, OD-53). Sums already shown to a
 client or invoiced move as they were. The earlier number of an estimate does
