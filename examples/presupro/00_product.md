@@ -31,10 +31,11 @@ business. On the owner's workstation it calculates an estimate, keeps the
 working estimate and its fixed versions, and keeps the price catalogues the
 estimate is priced from. For every object the owner sees what was agreed with
 the client and what the current plan is, and can tell which lines and
-decisions explain the difference between the two. For an accepted version the
-owner also sees which lines are invoiced and by which invoice, which are not
-yet, and where an invoiced line differs from a version accepted later (OR-102,
-OR-105).
+decisions explain the difference between the two. The owner also
+prepares invoices at the estimate: an invoice is a document of its own, with its
+own lines. The estimate shows how much there is in all, how much is invoiced and
+how much is left, which lines are invoiced and by which invoice, and where an
+invoiced line differs from a version accepted later (OR-102, OR-105, OR-117).
 
 PresuPro is a desktop application attached to the Cabinet platform (R0-04).
 It has no field for personal data and asks for none (R0-02): the person behind
@@ -48,9 +49,9 @@ versions and catalogues (R0-33).
 | actor or system | what it sends, and what PresuPro trusts it for |
 |---|---|
 | Owner | Works in the PresuPro window on the workstation. Creates and edits estimates, hands editing to the agent and takes it back, fixes versions, and alone takes every decision that leaves the workstation or has legal weight (R0-23). Trusted for everything PresuPro does. |
-| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65). PresuPro gives it no field of personal data and adds none to the free text it reads (R0-05, OR-96). |
+| Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65), and for a draft invoice and its links to the estimate, which it may prepare (OD-50). PresuPro gives it no field of personal data and adds none to the free text it reads (R0-05, OR-96). |
 | Registry | Holds the link between a project number and the real object and client. PresuPro keeps the project number; the window reads the object's display name from Registry for showing and does not store it (R0-02). When Registry does not answer, the window shows the project number alone and the work on the estimate goes on. |
-| Service «Documents» | Receives an immutable snapshot of a version, as data and without the internal side of its lines (OD-36), and the project number, and for a factura the lines the owner chose (OR-102); reads the client from Registry with its own token; makes the estimate document, in a file format that is its own matter, and keeps it (OR-115), sends a document to Holded as a presupuesto or a factura (OR-107), publishes the offer. Returns a link to the document and a checksum (R0-03). PresuPro reaches Holded and the client portal only through it, and does not learn by itself of an invoice made elsewhere (OD-26) or of a rectificativa, the corrective invoice by which a factura is corrected in Holded (OR-116). |
+| Service «Documents» | Receives the project number and either an immutable snapshot of a version, for the estimate document or an offer, or the data of an invoice (OD-50); both go as data and without the internal side of the lines (OD-36); reads the client from Registry with its own token; makes the estimate document, in a file format that is its own matter, and keeps it (OR-115), sends an invoice to Holded as a presupuesto or a draft factura (OR-107, OR-117), publishes the offer. Returns a link to the document and a checksum (R0-03). PresuPro reaches Holded and the client portal only through it, and does not learn by itself of an invoice made elsewhere (OD-26) or of a rectificativa, the corrective invoice by which a factura is corrected in Holded (OD-51). |
 | Decisions service | Holds the first record of a client's answer to a published offer. PresuPro receives a copy bound to an exact version (R0-11). |
 | Cabinet | Holds the purchases of an object and their reconciliation with the estimate (R0-26), and the client's payments (OR-103). Gives PresuPro the result of a reconciliation as a proposed change of the working estimate. |
 | Importer | A separate utility that downloads and parses suppliers' publications and hands PresuPro a prepared edition of a catalogue (R0-27). Its input files are a source of prices, never of changes to an estimate. |
@@ -87,11 +88,14 @@ Boundaries:
 | give the plan to a reconciliation of purchases and take its result | agent; owner | the plan as read; the result as a proposed change of the working estimate (R0-26) | a result made on a plan that has since changed is refused |
 | fix a version | owner; agent, for comparison; only the owner publishes it (OR-60) | a numbered snapshot whose lines, prices and sums never change, reproducible later (R0-08, R0-17) | a repeated command returns the one version (R0-21) |
 | compare two versions; see what was agreed and what the plan is | owner; agent | the difference by line and in the total | while no version is accepted, "agreed" is shown as absent |
-| hand a version snapshot to «Documents» for the estimate document (OR-115), an offer or a Holded presupuesto of the whole version; a presupuesto can be made for any fixed version, accepted or not (OR-107, OR-114) | owner only (R0-23) | the link to the document, kept at the version (R0-03) | a lost answer never leads to a second document (R0-21); a presupuesto is refused while, after a restore, the estimate has several confirmed presupuestos and the owner has not chosen the one in force (OD-44) |
-| invoice chosen lines of the latest accepted version: hand them to «Documents» for a Holded factura (OR-102, OD-23) | owner only (R0-23) | the link to the factura, kept at the version with the lines it covers | an order with a line already taken by another invoice, or held by a factura whose outcome is not yet known, is refused whole, with the line and its invoice named (OD-22, OD-40); a lost answer never leads to a second document (R0-21, OD-27) |
-| mark free lines of an accepted version as invoiced outside PresuPro, or remove that mark (OD-26) | owner only | the lines shown as invoiced, with the link or number of the outside invoice; one outside invoice may have several marks, each on other free lines, also of different accepted versions, and each is removed only whole (OD-38); a removed mark stays in the history | a line already taken by an invoice, or held by a factura whose outcome is not yet known, is not free and cannot be marked (OD-22, OD-40) |
+| hand a version snapshot to «Documents» for the estimate document (OR-115) or an offer | owner only (R0-23) | the link to the document, kept at the version (R0-03) | a lost answer never leads to a second document (R0-21, OD-27); an outcome that «Documents» does not know is named by the owner (OD-54) |
+| prepare an invoice at an estimate: take lines from the estimate, put several of them together into one or write in a line with its sum, and link the lines to the estimate (OR-117, OD-49) | owner; agent, as a draft (OD-50) | the draft invoice, showing what each of its lines closes in the estimate | invoicing a line of the estimate a second time gives a warning, not a refusal (OR-117) |
+| send an invoice to Holded through «Documents», as a presupuesto or a draft factura (OR-107, OR-117) | owner only (R0-23) | the link, the amount and the checksum of the document, kept with the invoice (OD-50) | a failed sending is an attempt of the same invoice (OR-117); a lost answer never leads to a second document (R0-21, OD-27); an outcome that «Documents» does not know is named by the owner (OD-50) |
+| change the links of an invoice after it was sent (OD-49, OD-50), or link one that was moved, found after a restore or made in Holded (OD-51, OD-52, OD-53) | owner only | the same invoice, with its content unchanged and the invoiced sums of the estimate recalculated | — |
+| cancel a created invoice, or make a new one from it in order to redo it (OD-51) | owner only | the cancelled invoice stays in the history and no longer counts as invoiced; an invoice being redone stays in effect until the new one is created in Holded | an invoice whose outcome is unknown cannot be cancelled until the outcome is known or named by the owner (OD-51) |
+| record an invoice made directly in Holded, or mark that a presupuesto became a factura there (OD-51) | owner only | the invoice at the estimate, with its kind, link or number and amount; or the same invoice with its kind changed | PresuPro does not learn of either by itself (OD-26, OD-51) |
 | record the client's decision on a version, published or not (OR-62) | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
-| move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums, the list of those whose invoiced lines the owner has to mark (OD-26), and a report that names each document whose link or number was replaced by an anonymised reference, without repeating the earlier number or the client's data (OD-43) | an estimate that cannot be moved is reported and stays where it was |
+| move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums and their invoices, among them the small estimates kept for invoices, which the owner assigns to their common estimates before the move (OD-53); and a report that names the estimates with invoices of the kind presupuesto or without a kind (OD-53) and each document whose link or number was replaced by an anonymised reference, without repeating the earlier number or the client's data (OD-43) | an estimate that cannot be moved is reported and stays where it was |
 
 ## Decisions
 
@@ -105,9 +109,10 @@ are material for discussion, not scope.
 
 ### R0-02 — PresuPro has no field for personal data and asks for none (owner, 2026-12-09; brief §1; read as OR-96 says)
 
-Its store holds lines, prices, versions, the records of a version's documents,
-catalogues and the project number Registry gives. A moved estimate has an
-anonymised reference in place of its earlier number (OR-101), and a moved
+Its store holds lines, prices, versions, invoices, the records of what was handed
+to «Documents», catalogues and the project number Registry gives. A moved estimate has an
+anonymised reference in place of its earlier number (OR-101), and so has an
+invoice made by the move from a small estimate (OD-53); a moved
 document has one in place of a link or number that holds the earlier number or
 the client's data (OD-43). The store has no field for a name, address, fiscal data or any other
 personal data of a client; PresuPro asks for none and adds none itself. The
@@ -118,28 +123,26 @@ input. What a person types there against this notice, a name or any other
 personal data, is kept as typed until it is removed (OR-96). While Registry
 holds the project, the project number is not anonymous.
 
-### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7; narrowed by OR-96; extended by OR-102, OR-107, OR-113 and OR-114; clarified by OR-115 and OD-36)
+### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7; narrowed by OR-96; extended by OR-102, OR-107, OR-114 and OR-117; clarified by OR-115 and OD-36)
 
-«Documents» receives an immutable snapshot of a version, as data and without
-the internal side of its lines whatever it is handed over for (OD-36), and the
-project number, reads the client from Registry with its own token, makes the
+«Documents» receives an immutable snapshot of a version or the data of an
+invoice, in both cases as data and without the internal side of the lines (OD-36,
+OD-50), and the project number, reads the client from Registry with its own token, makes the
 estimate document in a file format that is its own matter (OR-115),
-keeps the issued files, sends the document to Holded and publishes the offer.
-Each of these is a separate action; there is no fixed chain. A document for
-Holded is of the kind the owner chooses: a presupuesto of any fixed version as
-a whole, accepted or not (OR-107, OR-114), or a factura for the lines the owner
-chose of the latest accepted version (OR-102, OD-23). An estimate has at most
-one presupuesto in force: a new one, once confirmed, replaces the earlier one,
-which stays in the history (OR-113, OD-33, OD-34). When a restore leaves an
-estimate with several confirmed presupuestos, none of them is in force until the
-owner chooses one, or until the lost marks "withdrawn", put again, leave only one
-(OD-44). A factura for part of the lines makes neither a new version nor a
-second estimate. PresuPro keeps the link to the document, its amount and its
-checksum at the version, with the lines a factura covers, and keeps no file of it;
-for a moved document whose link or number holds the earlier number of the estimate
-or the client's data, it keeps an anonymised reference in place of the link (OD-43). For
-lines invoiced outside PresuPro it keeps the owner's mark with the link or
-number of that invoice, without the client's data (OD-26). The client's data that «Documents» reads from Registry does not
+keeps the issued files, sends an invoice to Holded and publishes the offer.
+Each of these is a separate action; there is no fixed chain. What goes
+to Holded is an invoice, of the kind the owner chooses: a presupuesto or a draft
+factura (OR-107, OR-117). Lines taken from the estimate into a presupuesto come
+from any fixed version, accepted or not (OR-114), and into a factura from the
+latest accepted version (OD-49). An estimate may have several invoices, and an
+invoice makes neither a new version nor a second estimate (OR-102). PresuPro
+keeps the link, the amount and the checksum of a Holded document with its
+invoice, and those of an estimate document or a publication at the version, and
+keeps no file of any of them; for a moved document whose link or number holds the
+earlier number of the estimate or the client's data, it keeps an anonymised
+reference in place of the link (OD-43). An invoice made directly in Holded the
+owner records at the estimate with its kind, link or number and amount, without
+the client's data (OD-51). The client's data that «Documents» reads from Registry does not
 pass through Kernel, and PresuPro gives Kernel no field of personal data
 (R0-05, OR-96).
 
@@ -186,11 +189,14 @@ change; only the clearing of its free text (OR-31, OR-70) and its archived mark
 are admitted afterwards. An offer is a version published to the client. The
 brief's fourth entity, the journal of purchases, is not PresuPro's (R0-26).
 
-### R0-10 — The client's consent belongs to a fixed version (brief §3, INV-01; changed for a presupuesto by OR-114)
+### R0-10 — The client's consent belongs to a fixed version (brief §3, INV-01; changed for a presupuesto by OR-114 and for an invoice's own lines by OR-117)
 
 Consent is tied to one fixed version and covers the whole of it. A later
-change of the working estimate leaves the accepted version as it was. A factura
-is made only for an accepted version. A Holded presupuesto needs no consent, is
+change of the working estimate leaves the accepted version as it was. Lines
+are taken from the estimate into a factura only from the latest accepted version.
+A line written into a factura by hand needs no version; when it is not linked to
+a line of the latest accepted version, PresuPro warns the owner at sending that
+it has no consent of the client (OD-49). A Holded presupuesto needs no consent, is
 not itself the client's consent and does not take the place of publishing an
 offer (OR-114).
 
@@ -233,7 +239,8 @@ working price is a separate action.
 
 "Saved" is shown after the whole local change is durably written. A repeated
 delivery of one command has one result. An outside action whose answer was
-lost stays "needs reconciliation" until its outcome is confirmed.
+lost stays "needs reconciliation" until its outcome is confirmed or, when
+«Documents» does not know it, named by the owner (OD-50, OD-54).
 
 ### R0-22 — One editor per estimate (owner, brief §8)
 
@@ -246,15 +253,16 @@ the editor.
 ### R0-23 — What leaves the workstation or has legal weight is the owner's (owner, brief §8)
 
 The agent reads, calculates, proposes, edits the working estimate while it is
-the editor, loads catalogues, fixes a version for comparison and carries
-decisions over. Only the owner publishes an offer, puts a manual mark of the
+the editor, loads catalogues, fixes a version for comparison, prepares a draft
+invoice and its links (OD-50) and carries decisions over. Only the owner publishes an offer, puts a manual mark of the
 client's decision, orders the estimate document from «Documents»
-(OR-115), creates a Holded document and
-chooses its kind and the lines of a factura (OR-102, OR-107), marks a Holded
-document as withdrawn (OR-98, OD-35, OR-116, OD-41, OD-42), chooses the
-presupuesto in force when a restore leaves an estimate with several confirmed
-ones (OD-44), marks lines as invoiced outside PresuPro and
-removes that mark (OD-26), chooses the tax mode, marks a difference as borne by
+(OR-115), sends an invoice to Holded and chooses its kind (OR-107, OD-50), names
+the outcome of a sending, a publication or an order of the estimate document when
+«Documents» does not know it (OD-50, OD-54), changes the links of an invoice after
+it was sent and cancels an invoice (OD-50), links an invoice that was moved, found
+after a restore or made in Holded (OD-51, OD-52, OD-53), records an invoice made in Holded and
+marks that a presupuesto became a factura (OD-51), names the kind of a moved
+invoice that has none (OD-53), chooses the tax mode, marks a difference as borne by
 the owner and deletes a draft. The owner gives no standing approval for
 publishing an offer or for a Holded document.
 
@@ -268,17 +276,27 @@ what the owner uses today.
 ### R0-25 — Existing estimates move to the new PresuPro (owner, 2026-12-22)
 
 "Anew" concerns code and specification, not data: the estimates of existing
-projects move, by a one-time move the owner starts. Sums already shown to a
+projects move, by a one-time move the owner starts. Each Holded document of a
+moved estimate becomes an invoice at it. A small estimate that was kept for an
+invoice becomes an invoice of the common estimate the owner names for it, and not
+an estimate of its own; if that would lose a sum, a document or a decision of the
+client, it stays in the running service and the report names it. A small estimate
+that the owner points out as a copy left by a failed sending moves to the archive,
+and no invoice is made from it (OR-117, OD-53). Sums already shown to a
 client or invoiced move as they were. The earlier number of an estimate does
 not move, because it may hold the client's name and address: PresuPro keeps an
 anonymised reference, a separate one for each estimate, and the table that
 joins the reference to the earlier number and the project number stays on the
 home server, outside PresuPro. The owner searches there by the earlier number;
 if estimates of two projects had the same one, the search shows both (OR-101,
-OD-39). When the link or number of an issued document holds the earlier number
+OD-39). The earlier number of a small estimate that becomes an invoice does not
+move either: the invoice has an anonymised reference of its own, joined to that
+number in the same kind of table on the home server (OD-53). When the link or number of an issued document holds the earlier number
 or the client's data, the estimate still moves: the full link or number is kept
 in the same table on the home server, and PresuPro keeps an anonymised reference
-of the document with its kind, amount and checksum (OD-43).
+of the document with those of its kind, amount and checksum that the running
+service recorded. A fact it did not record is absent, and the document and its
+estimate move all the same (OD-43).
 
 ### R0-26 — Purchases stay in Cabinet (owner, 2026-12-22; replaces part of brief §3, §4, §5, §8)
 
@@ -352,9 +370,9 @@ document it is the snapshot of a fixed version as JSON;
 what file it becomes is the matter of «Documents», and PresuPro lists no file
 formats. This is one action, the owner's alone (R0-23), with no separate action
 for a spreadsheet. The owner sees the margin in PresuPro itself, and there is no
-internal file with it (OR-115). No snapshot
-handed to «Documents», whether for the estimate document, the publication of an
-offer, a presupuesto or a factura, carries the internal side of the lines: the
+internal file with it (OR-115). Nothing
+handed to «Documents», whether a snapshot for the estimate document or for the
+publication of an offer, or the data of an invoice (OD-50), carries the internal side of the lines: the
 margin, the cost of a line with its composition, the applied price behind the
 cost, and the internal actual price of a line borne by the owner (OD-36). The version kept in PresuPro
 still holds the internal side. PresuPro has no export of its own, and without
@@ -362,12 +380,28 @@ the platform the owner gets no document through it.
 
 ### OR-103 — The client's payments are not PresuPro's (owner, 2027-01-01)
 
-PresuPro neither keeps nor shows payments, partial ones included. It knows only
-which lines went into which invoice. Cabinet keeps the client's payments. A
+PresuPro neither keeps nor shows payments, partial ones included. It knows what
+is invoiced: which invoice closes which lines of the estimate, and for what sum
+(OR-117). Cabinet keeps the client's payments. A
 scenario through Kernel joins a payment, an invoice and the lines of an
 estimate, as in R0-38, and the owner confirms which invoice a payment belongs
 to. The requirements for the bank and for entering payments by hand belong to
 Cabinet and that scenario and are not designed here.
+
+### OR-117 — An invoice is a document at the estimate (owner, 2027-01-01; replaces OR-98, OR-104, OR-108, OR-113, OR-116 and parts of OR-86 and OR-102)
+
+A work has one estimate with versions. An invoice («Счёт») is a separate document
+at the estimate, with its own lines: a line is taken from the estimate, put
+together from several of its lines, or written in with a sum. An invoice line
+shows what it closes in the estimate, and the link may be made later. The estimate
+shows how much there is in all, how much is invoiced and how much is left;
+invoiced sums without a link are shown apart. Invoicing a line a second time gives
+a warning, not a refusal. An invoice goes to Holded as a presupuesto or as a draft
+factura, and a failed sending is an attempt of the same invoice. A presupuesto
+that did not become a factura does not count as invoiced and is shown beside. An
+advance of 500 € on a line of 1 000 € leaves 500 € on that line. The details are
+the orchestrator's decisions OD-49 to OD-54; the list of what OR-117 replaces is
+the orchestrator's too.
 
 ## Explicit exclusions
 
@@ -382,25 +416,26 @@ Cabinet and that scenario and are not designed here.
 - The sum "spent" and any view that joins it with the estimate (R0-38).
 - An export file of an estimate (R0-39).
 - The client's payments, partial ones included, and their matching with invoices (OR-103).
-- Corrective invoices (rectificativas): making them, keeping the difference a partial one makes to a factura, which is seen in Holded (OR-116), and adding up their sums or checking that a factura is corrected for its whole sum (OD-42).
+- Corrective invoices (rectificativas): making them, learning of them without the owner, and keeping the difference a partial one makes to a factura, which is seen in Holded (OD-51).
+- Approving, correcting or deleting a document in Holded (OD-50, OD-51).
 
 ## Open questions
 
 - OQ-01 What is presented to the client when a line consumes part of a pack: the consumed quantity or the full pack (brief §5, T1)? Answered by OR-56: the quantity written in the line.
-- OQ-02 In what order do price, waste, discount, markup and tax apply to a line, and is there one canonical total of a line? The owner gives a control example (brief §9). Decided in State 2.
+- OQ-02 In what order do price, waste, discount, markup and tax apply to a line, and is there one canonical total of a line? Closed by OD-55; it waits for no further decision and for no control example of the owner. Waste and markup are inside the ready price and are not kept apart (OR-46). The consumed quantity is not rounded up to a pack (OR-56). The discount is a percentage of the quantity multiplied by the price (OR-57). The one total of a line is its sum after the discount, rounded to the cent. IVA is calculated not by lines but once, from the base of the estimate: the sum of the line totals and the organisation fee.
 - OQ-03 Which conditions of retention and of presenting changes apply by territory and kind of client, business clients included? The consultation with the gestor is postponed; the defaults of brief §9 are not legally checked. Stays open by the owner's decision; it does not hold State 1.
-- OQ-04 What must a version snapshot carry so that «Documents» can make a Holded document in the mode "inversión del sujeto pasivo"? To be checked on a test receiver only. Decided in State 5.
+- OQ-04 What must the data of an invoice carry so that «Documents» can make a Holded document in the mode "inversión del sujeto pasivo"? To be checked on a test receiver only. Decided in State 5.
 - OQ-05 Which properties of the installation are already met: disk encryption, the old Registry on the public server switched off, values kept earlier by Kernel, Kernel's own check of a data class? They need evidence apart from the design. Not a design question: checked apart from the specification.
 - OQ-06 Which scenarios built on the home server use PresuPro? They are not visible from the Factory; the server's agent lists them without client data. Answered by the server's agent, apart from the specification.
 - OQ-07 How does Cabinet name a line of the plan when it reconciles a purchase? Decided in State 5, with the operation that gives the plan (R0-26).
-- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version? Answered by OR-98, as changed by OR-104 and OR-108, made precise by OD-35, OD-41, OD-42 and OD-44 and extended by OR-116: yes, for a confirmed document in force and, after a restore, for any of several confirmed presupuestos of an estimate among which the owner has not yet chosen the one in force (OD-44): the owner marks it "withdrawn", and the old record stays in the history. A factura has a third ground for the mark: it was corrected in Holded for its whole sum, by one rectificativa or by several together; PresuPro does not add up their sums and takes the owner's mark (OR-116, OD-42). A partial correction is not by itself a ground for the mark and does not prevent the mark when the factura was deleted or made of the wrong kind; until the owner marks a partly corrected factura "withdrawn", it stays in force and its lines stay taken (OR-116, OD-41). A presupuesto already replaced is no longer in force and gets no such mark, even if the owner deleted it in Holded; its record stays in the history as replaced (OD-35). A new document can then be made, with no limit on the number of such replacements: a presupuesto for the same version (after a restore, once the owner no longer has to choose between several confirmed presupuestos of the estimate, OD-44), a factura for the freed lines that are in the latest accepted version (OD-23). A presupuesto for another version needs no withdrawal: once confirmed, it replaces the one in force, which stays in the history (OR-113, OD-33, OD-34).
+- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version? Answered by OR-117, made precise by OD-51: a Holded document belongs to an invoice, not to a version, and there is no outcome "withdrawn". The owner cancels the created invoice with a reason, whose grounds PresuPro does not check, and the cancelled invoice stays in the history. To redo an invoice the owner makes a new one from it, any number of times; the earlier one stays in effect until the new one is created in Holded and is then cancelled by itself. Other invoices of the same estimate need no cancellation, since an estimate may have several.
 
 ## Carried to later states
 
 - The owner's decisions about rules that stood in this frame until
   2026-12-23, and the fuller text of R0-08, R0-10, R0-11, R0-19 and R0-28
   (`sources/owner_rules_20261223.md`): States 1, 2 and 4.
-- The models of estimate, line, version, offer, catalogue and edition: State 1.
+- The models of estimate, line, version, offer, invoice, catalogue and edition: State 1.
 - The rounding rule, the tax rules and their control examples (brief §5): State 2.
 - The operations, their action classes and data classes, and what replaces
   each operation of the running service (`sources/boundary_review_20261222.md`):
@@ -411,3 +446,7 @@ Cabinet and that scenario and are not designed here.
 - Whether the comments, the reasons and the note of a version go to «Documents»
   in a snapshot. OD-36 leaves this open, and the sources hold no binding
   decision on whether the client sees them: State 5.
+- Whether PresuPro learns through «Documents» that a presupuesto became a factura
+  (OD-51): State 5.
+- What to show when the content of an invoice in a restored copy differs from what
+  was sent (OD-52): State 2.
