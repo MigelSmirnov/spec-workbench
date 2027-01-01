@@ -191,6 +191,25 @@ looking up its own section by display name.
 3. What is the intended replay behaviour of opening and activating a manual
    budget version?
 
+**Q14.1 — owner requirement, 2026-12-26.** Yes. When the owner selects
+an existing project in Cabinet, find its viewers even if the grants predate
+Cabinet. The owner should not need a viewer id or a client's access code.
+The interim owner-only check with a known code covers only that viewer.
+Questions 2 and 3 remain open.
+
+Design input for the next authoring pass. Preserve administrator-only
+access management (R0-14, A1, A2) and the absence of Registry catalogue
+discovery (R0-26). Query the supplied project only. Return every active
+grant of an active viewer under A11, with the viewer and grant ids.
+Do not expose a credential, hash, session, address or contact. Distinguish
+multiple viewers, a viewer without a usable code, an empty result and a
+failed read. Cabinet must not create another viewer on a failed check or
+silently choose between viewers. Discovery must leave all keys and grants
+unchanged. Check on a pre-existing grant with an empty Cabinet journal,
+on revoked grants and viewers, and on a different project. An operator or
+viewer must receive no directory. This is a requested change, not an
+operation in the accepted Factory spec.
+
 ### Q15 — Review of the case against the current Workbench standard
 
 Recorded 2026-11-06. The case predates the current authoring standard:
