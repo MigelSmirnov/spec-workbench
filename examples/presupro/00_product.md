@@ -50,7 +50,7 @@ versions and catalogues (R0-33).
 | Owner | Works in the PresuPro window on the workstation. Creates and edits estimates, hands editing to the agent and takes it back, fixes versions, and alone takes every decision that leaves the workstation or has legal weight (R0-23). Trusted for everything PresuPro does. |
 | Agent, through Cabinet Kernel | A machine actor. Reaches PresuPro only through Kernel, which calls PresuPro's declared operations and stops for the owner's approval where the class of the action requires it. Trusted for calculation data of any estimate, which it edits only as the current editor (OR-65). PresuPro gives it no field of personal data and adds none to the free text it reads (R0-05, OR-96). |
 | Registry | Holds the link between a project number and the real object and client. PresuPro keeps the project number; the window reads the object's display name from Registry for showing and does not store it (R0-02). When Registry does not answer, the window shows the project number alone and the work on the estimate goes on. |
-| Service «Documents» | Receives an immutable snapshot of a version and the project number, and for a factura the lines the owner chose (OR-102); reads the client from Registry with its own token; makes the estimate document, in a file format that is its own matter, and keeps it (OR-115), sends a document to Holded as a presupuesto or a factura (OR-107), publishes the offer. Returns a link to the document and a checksum (R0-03). PresuPro reaches Holded and the client portal only through it, and does not learn by itself of an invoice made elsewhere (OD-26). |
+| Service «Documents» | Receives an immutable snapshot of a version, as data and without the internal side of its lines (OD-36), and the project number, and for a factura the lines the owner chose (OR-102); reads the client from Registry with its own token; makes the estimate document, in a file format that is its own matter, and keeps it (OR-115), sends a document to Holded as a presupuesto or a factura (OR-107), publishes the offer. Returns a link to the document and a checksum (R0-03). PresuPro reaches Holded and the client portal only through it, and does not learn by itself of an invoice made elsewhere (OD-26). |
 | Decisions service | Holds the first record of a client's answer to a published offer. PresuPro receives a copy bound to an exact version (R0-11). |
 | Cabinet | Holds the purchases of an object and their reconciliation with the estimate (R0-26), and the client's payments (OR-103). Gives PresuPro the result of a reconciliation as a proposed change of the working estimate. |
 | Importer | A separate utility that downloads and parses suppliers' publications and hands PresuPro a prepared edition of a catalogue (R0-27). Its input files are a source of prices, never of changes to an estimate. |
@@ -116,10 +116,11 @@ input. What a person types there against this notice, a name or any other
 personal data, is kept as typed until it is removed (OR-96). While Registry
 holds the project, the project number is not anonymous.
 
-### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7; narrowed by OR-96; extended by OR-102, OR-107, OR-113 and OR-114; clarified by OR-115)
+### R0-03 — The service «Documents» joins a calculation to a person (owner, 2026-12-09; brief §1, §7; narrowed by OR-96; extended by OR-102, OR-107, OR-113 and OR-114; clarified by OR-115 and OD-36)
 
-«Documents» receives an immutable snapshot of a version and the project
-number, reads the client from Registry with its own token, makes the
+«Documents» receives an immutable snapshot of a version, as data and without
+the internal side of its lines whatever it is handed over for (OD-36), and the
+project number, reads the client from Registry with its own token, makes the
 estimate document in a file format that is its own matter (OR-115),
 keeps the issued files, sends the document to Holded and publishes the offer.
 Each of these is a separate action; there is no fixed chain. A document for
@@ -328,18 +329,20 @@ through the line of the estimate: Cabinet knows which purchases are tied to a
 line, PresuPro knows which invoice the line went into, and a scenario through
 Kernel puts the two together (OR-112).
 
-### R0-39 — PresuPro makes no file of an estimate (owner, 2026-12-23; clarified by OR-115)
+### R0-39 — PresuPro makes no file of an estimate (owner, 2026-12-23; clarified by OR-115 and OD-36)
 
 PresuPro orders every document it needs from an estimate from the service
-«Documents», which puts the client's data on it (R0-03). For the estimate
-document PresuPro gives only data, the snapshot of a fixed version as JSON;
+«Documents», which puts the client's data on it (R0-03). Every
+snapshot PresuPro hands over is data, not a file (OD-36). For the estimate
+document it is the snapshot of a fixed version as JSON;
 what file it becomes is the matter of «Documents», and PresuPro lists no file
 formats. This is one action, the owner's alone (R0-23), with no separate action
 for a spreadsheet. The owner sees the margin in PresuPro itself, and there is no
-internal file with it (OR-115). The snapshot handed over for the client's
-document carries neither the margin nor the internal cost; this is an inference
-recorded in OR-115, not the owner's words, because the internal side of a line
-is not presented to the client (brief §3, OR-09). The version kept in PresuPro
+internal file with it (OR-115). No snapshot
+handed to «Documents», whether for the estimate document, the publication of an
+offer, a presupuesto or a factura, carries the internal side of the lines: the
+margin, the cost of a line with its composition, the applied price behind the
+cost, and the internal actual price of a line borne by the owner (OD-36). The version kept in PresuPro
 still holds the internal side. PresuPro has no export of its own, and without
 the platform the owner gets no document through it.
 
@@ -390,3 +393,6 @@ Cabinet and that scenario and are not designed here.
 - The exact composition of the JSON snapshot given to «Documents» for the
   estimate document, beside OQ-04, and where the owner chooses the kind of file
   (OR-115): State 5.
+- Whether the comments, the reasons and the note of a version go to «Documents»
+  in a snapshot. OD-36 leaves this open, and the sources hold no binding
+  decision on whether the client sees them: State 5.
