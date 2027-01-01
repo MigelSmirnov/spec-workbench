@@ -94,7 +94,7 @@ Boundaries:
 | name the outcome of a sending of an invoice that «Documents» does not know (OD-50) | owner only | the same invoice, created after "exists", or, when no other attempt of it is confirmed (OD-56), open to editing and a new attempt after "does not exist" | without the owner's word PresuPro assumes no outcome (OD-50) |
 | name the outcome of a publication or of an order of the estimate document that «Documents» does not know (OD-54) | owner only | after "exists" the offer is recorded or the estimate document counts as issued; after "does not exist" it can be ordered again | without the owner's word PresuPro assumes no outcome and sends nothing again (OD-54) |
 | change the links of an invoice that has a created document or a sending of unknown outcome, one moved with its document, found after a restore or made in Holded included (OD-49, OD-50, OD-51, OD-52, OD-53) | owner only | the same invoice, with its content unchanged and the invoiced sums of the estimate recalculated | the links of a cancelled invoice are not changed (OD-49, OD-51) |
-| cancel a created invoice, or make a new one from it in order to redo it (OD-51) | owner only | the cancelled invoice stays in the history and no longer counts as invoiced; an invoice being redone stays in effect until the new one is created in Holded | an invoice that has an attempt of unknown outcome, even beside a confirmed one, cannot be cancelled until that outcome is known or named by the owner; no new invoice is made from a cancelled one, nor a second one while the first is not yet created (OD-51), nor any at an estimate in the archive, which is restored first (OD-50) |
+| cancel a created invoice, or make a new one from it in order to redo it (OD-51) | owner only | the cancelled invoice stays in the history and no longer counts as invoiced; an invoice being redone stays in effect until the new one is created in Holded, and is cancelled by itself once the new one is created and no attempt of its own has an unknown outcome; while it waits for that outcome, the estimate shows that it waits for cancellation | an invoice that has an attempt of unknown outcome, even beside a confirmed one, is not cancelled, either by the owner or by itself, until that outcome is known or named by the owner; no new invoice is made from a cancelled one, nor a second one while the first is not yet created (OD-51), nor any at an estimate in the archive, which is restored first (OD-50) |
 | record an invoice made directly in Holded, or mark that a presupuesto became a factura there (OD-51) | owner only | the invoice at the estimate, with its kind and its amount without IVA, which is its one line, and with its link or number unless that holds the client's data or the earlier number of the estimate; or the same invoice with its kind changed | an invoice made in Holded is not recorded at an estimate without an object or in the archive (OD-50), nor when an invoice in effect already has the same number or link; without both, PresuPro warns of an invoice of the same estimate, kind and amount, and the owner decides (OD-51); PresuPro does not learn by itself of an invoice made in Holded (OD-26); whether it learns through «Documents» that a presupuesto became a factura is left to State 5, and the owner marks it (OD-51) |
 | name the kind of an invoice that has a recorded Holded document and no kind, whether moved or found after a restore (OD-52, OD-53); for one found after a restore, also the sum without IVA or the tax mode that «Documents» did not name (OD-52) | owner only | the same invoice, now of the kind presupuesto or factura, or with the missing sum or tax mode | until the owner names what is missing, the invoice does not count as invoiced; a draft without a document is not named this way: the owner chooses its kind at sending (OD-53) |
 | record in a draft made by the move from a small estimate the document found for it in Holded (OD-53) | owner only | the same invoice, now created, with the kind and amount of that document, and with its link or number unless that holds the client's data or the earlier number of the estimate (OD-51); it is not sent any more, and no second invoice appears | until the owner records a document or sends the invoice, the draft stays a draft (OD-53); no document is recorded in it while the estimate is in the archive, which is restored first (OD-50) |
@@ -304,19 +304,23 @@ by a one-time move the owner starts. An estimate whose lines have different IVA
 rates stays in the running service and the report names it, since an estimate has
 one tax mode and the sums already shown do not change (OD-53). A moved estimate has
 at most one Holded document, and that document becomes an invoice at it. A small
-estimate that was kept for an invoice also has at most one. When all its lines have one tax rate and no sum, document
-or decision of the client is lost by it, the small estimate becomes exactly one
+estimate that was kept for an invoice also has at most one. One that the owner does not point out as a copy
+left by a failed sending becomes, when all its lines have one tax rate and no sum,
+document or decision of the client is lost by it, exactly one
 invoice of the common estimate the owner names for it, and not an estimate of its
 own: with the recorded facts of its Holded document or, when none is recorded, as
-a draft invoice without a kind, which the report names. Otherwise it stays in the
+a draft invoice without a kind, which the report names. When its tax rates differ
+or something of these would be lost, it stays in the
 running service and the report names it. A draft made this way stays a draft until
 the owner sends it, choosing its kind then, or records in it the document found for
 it in Holded: its kind and amount, and its link or number unless that holds the
 client's data or the earlier number of the estimate (OD-51). With that record the draft
 becomes a created invoice and is not sent any more, and no second invoice appears
-(OD-53). A small estimate
-that the owner points out as a copy left by a failed sending moves to the archive,
-and no invoice is made from it (OR-117, OD-53). Sums already shown to a
+(OD-53). No invoice is made from a small estimate
+that the owner points out as a copy left by a failed sending: when its lines all
+have one IVA rate, it moves to the archive with that rate as its tax mode; when
+their rates differ, it stays in the running service and the report names it
+(OR-117, OD-53). Sums already shown to a
 client or invoiced move as they were. The earlier number of an estimate does
 not move, because it may hold the client's name and address: PresuPro keeps an
 anonymised reference, a separate one for each estimate, and the table that
@@ -466,7 +470,7 @@ the orchestrator's too.
 - OQ-05 Which properties of the installation are already met: disk encryption, the old Registry on the public server switched off, values kept earlier by Kernel, Kernel's own check of a data class? They need evidence apart from the design. Not a design question: checked apart from the specification.
 - OQ-06 Which scenarios built on the home server use PresuPro? They are not visible from the Factory; the server's agent lists them without client data. Answered by the server's agent, apart from the specification.
 - OQ-07 How does Cabinet name a line of the plan when it reconciles a purchase? Decided in State 5, with the operation that gives the plan (R0-26).
-- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version? Answered by OR-117, made precise by OD-51: a Holded document belongs to an invoice, not to a version, and there is no outcome "withdrawn". The owner cancels the created invoice with a reason, whose grounds PresuPro does not check, and the cancelled invoice stays in the history. To redo a created invoice that is not cancelled the owner makes a new one from it; the number of redoings is not limited, but an invoice has at most one replacement that is not yet created; the earlier one stays in effect until the new one is created in Holded and is then cancelled by itself. Other invoices of the same estimate need no cancellation, since an estimate may have several.
+- OQ-10 When a Holded document made for a version is deleted or was made of the wrong kind, does its link at the version get the outcome "withdrawn", and who sets it, so that a new document can be made for the same version? Answered by OR-117, made precise by OD-51: a Holded document belongs to an invoice, not to a version, and there is no outcome "withdrawn". The owner cancels the created invoice with a reason, whose grounds PresuPro does not check, and the cancelled invoice stays in the history. To redo a created invoice that is not cancelled the owner makes a new one from it; the number of redoings is not limited, but an invoice has at most one replacement that is not yet created; the earlier one stays in effect until the new one is created in Holded, and is cancelled by itself once the new one is created and no attempt of the earlier one has an unknown outcome; while such an outcome is neither known nor named by the owner, the estimate shows that the earlier invoice waits for cancellation. Other invoices of the same estimate need no cancellation, since an estimate may have several.
 
 ## Carried to later states
 
