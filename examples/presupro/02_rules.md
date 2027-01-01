@@ -120,6 +120,7 @@ These questions are closed:
 | round-21, T7 | OD-64 | A18 |
 | round-21, T10 | OD-64 | A11 |
 | round-21, T19 | OD-64 | A1, A9, A11 |
+| round-22, T3 | OD-65 | A9, A11 |
 | State 1 round-16, T6 | OR-99, made more precise by OD-16 to OD-20 | A5, A13, A15 |
 | State 1 round-16, T7 | OR-117, OD-51 | A18 |
 | State 1 round-16, T8 | OD-03 | A6, A11, A13 |
@@ -128,7 +129,7 @@ These questions are closed:
 | State 1 round-17, T28 | OD-43 | A15 |
 | rounding of the fee share, left open in OR-106 | OD-24 | A17 |
 
-The readings of OR-91 are recorded in A2 (numbers and reason categories), A5 (owner's actions through Kernel) and A6 (unsaved input at a handover). OD-05, on a project Registry calls archived, is recorded in A11. The points of OD-06 are recorded in A4, A5, A6, A7, A8, A9 and A18. The points of OD-57 are recorded in A4, A5, A8, A11, A14, A15, A17 and A18, and those of OD-58 in A1, A4, A10, A11, A13, A14, A15, A17 and A18. OR-118 and OD-59, on a client's name in a line of a fixed version, are recorded in A13. The four clarifications of OD-60 are recorded in A1, A3, A4 and A8. OD-61, OD-62 and OD-63 say only what required tests show and change no rule; they are recorded in the Required tests items of A1 to A9, of A10 to A14, and of A15, A17 and A18. The points of OD-64 are recorded in A1, A9, A11 and A18.
+The readings of OR-91 are recorded in A2 (numbers and reason categories), A5 (owner's actions through Kernel) and A6 (unsaved input at a handover). OD-05, on a project Registry calls archived, is recorded in A11. The points of OD-06 are recorded in A4, A5, A6, A7, A8, A9 and A18. The points of OD-57 are recorded in A4, A5, A8, A11, A14, A15, A17 and A18, and those of OD-58 in A1, A4, A10, A11, A13, A14, A15, A17 and A18. OR-118 and OD-59, on a client's name in a line of a fixed version, are recorded in A13. The four clarifications of OD-60 are recorded in A1, A3, A4 and A8. OD-61, OD-62 and OD-63 say only what required tests show and change no rule; they are recorded in the Required tests items of A1 to A9, of A10 to A14, and of A15, A17 and A18. The points of OD-64 are recorded in A1, A9, A11 and A18, and those of OD-65 in A9 and A11.
 
 "Responsibility" names the one future responsibility that must hold an invariant. State 3 decides which module carries it.
 
@@ -685,15 +686,15 @@ The owner can always show the exact calculation a client accepted.
 6. An answer concerning a replaced offer does not change that offer's status. An answer given before the replacement and carried over after it is still kept and counts for its version (M08, R0-11).
 7. A manual mark records acceptance or refusal of a whole version, with channel and date (OR-30). Only the owner puts it, in the window or by approval under A5 rule 5 (R0-23, OR-91). Any fixed version may take one, published or not, except a version whose offer is already replaced; there the mark is refused (OR-62). It is also refused on a version whose offer waits for the owner to name the last publication after a restore (OD-11, A14 rule 14). In an archived estimate a mark is put only after the estimate is restored (OR-87).
 8. Only the owner withdraws a mark, once, and in an archived estimate only after the estimate is restored (OR-87). A withdrawn mark no longer counts and stays visible with the time of withdrawal (OR-50). The offer then takes the status given by the remaining records: waiting if there are none, and replaced if it was replaced. An offer that is not in effect until the owner names the last publication after a restore stays so after the withdrawal, and takes its status only after the owner's word (A14 rule 14). (last two sentences: inference)
-9. A version may have several records of either kind, and all are kept as separate kinds. The deciding record is the client's answer, in whatever order the records arrived. Among records of one kind the one recorded last decides (OR-61). Among the client's answers on one version that is the one recorded last in the decisions service, the first source of consent, and not the one copied last into PresuPro (OD-64). A withdrawn mark does not count. The deciding record gives the version its acceptance or refusal and gives a waiting or decided offer its status (OR-61).
+9. A version may have several records of either kind, and all are kept as separate kinds. The deciding record is the client's answer, in whatever order the records arrived. Among records of one kind the one recorded last decides (OR-61). Among the client's answers on one version that is the one recorded last in the decisions service, the first source of consent, and not the one copied last into PresuPro (OD-64). When it is known which answer was recorded last there, it decides, even if the order of the earlier answers among themselves is not known (OD-65). A withdrawn mark does not count. The deciding record gives the version its acceptance or refusal and gives a waiting or decided offer its status (OR-61).
 
-   Where two client's answers on one version differ and the order in which the decisions service recorded them is not known, neither of them decides (OD-64):
+   None of the client's answers decides only when the answers that could each have been recorded last in the decisions service have different outcomes (OD-65). Then (OD-64):
    - the disagreement is shown to the owner, the version does not count as accepted, and no factura goes out by it;
    - a manual mark does not settle the disagreement, because the client's answer prevails over a mark;
    - the offer of the version waits, even if it was accepted or refused before. A replaced offer stays replaced;
-   - when the order becomes known, the last answer decides, and the offer takes its status.
+   - when it becomes known which answer was recorded last, that answer decides, and the offer takes its status unless it is replaced.
 
-   Where the answers have the same outcome, their order does not matter: the version has that outcome (OD-64).
+   Where the answers that could each have been recorded last have the same outcome, their order does not matter: the version has that outcome (OD-64, OD-65).
 10. While records that count disagree on one version, the owner sees the disagreement (OR-61).
 11. Granting the client access, viewing, silence, elapsed time and a small amount never create a decision (brief §3, OD-06).
 12. While an offer waits, the owner sees how long it has waited (A1 rule 8) and the sum not yet confirmed. An offer without a recorded moment of publication is shown without a duration (OD-10, A1 rule 6). Work on the estimate is not blocked, and the terms agreed before stand (brief §3). The sum not yet confirmed is the total of the offered version less "agreed"; while nothing is agreed it is the whole total. (formula: inference) Every version has a recorded total, a moved one included (A15 rule 9), so the difference is always taken from two known sums (OD-10). The difference shown when a factura is refused for a missing acceptance is A18 rule 3.
@@ -705,6 +706,7 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-11`, the absent date and the mark while the order of publications is unknown (rules 7, 8 and 12; the rest is A14 rule 14);
 - `delegated_decisions_20261230:OD-61` (the Required tests items of INV-19, INV-20 and INV-35);
 - `delegated_decisions_20261230:OD-64`, the order of the client's answers (rule 9, INV-35 and its Required tests item; the transitions of the offer are A11 rule 1);
+- `delegated_decisions_20261230:OD-65`, the known last answer after answers of unknown order (rule 9, INV-35 and its Required tests item; the transitions of the offer are A11 rule 1);
 - `PRODUCT_BRIEF:39bd8a01` (rule 1; several changes may stand in one version, and edits are saved at once, A6);
 - `PRODUCT_BRIEF:610568f1` (rules 1 and 2; the replacing of an offer is A10 rule 8, what «Documents» exports A10 rule 10, the place of the decisions service A2 rule 5);
 - `PRODUCT_BRIEF:3ee1ff5c` (rules 1 to 3, 6, 7);
@@ -714,7 +716,7 @@ Owner's decisions recorded in these rules:
 
 - INV-19: one record of the decisions service gives at most one answer copy, whose content is never changed. Responsibility: receiving client decisions.
 - INV-20: no manual mark is created or withdrawn except by the owner's command or with the owner's approval of that exact action, and a withdrawn mark never contributes to acceptance. Responsibility: manual decision records.
-- INV-35: a version has at most one deciding outcome at any moment: that of the client's answer recorded last in the decisions service or, with no answer, that of the mark in force recorded last. While it has client's answers with different outcomes whose order of recording there is not known, it has none, and no mark takes their place; answers with one outcome give it whatever their order. Responsibility: outcome of client decisions.
+- INV-35: a version has at most one deciding outcome at any moment: that of the client's answer recorded last in the decisions service, whether or not the order of the earlier answers is known, or, with no answer, that of the mark in force recorded last. While the client's answers that could each have been recorded last there have different outcomes, it has none, and no mark takes their place; where those answers have one outcome, the version has it whatever their order. Responsibility: outcome of client decisions.
 
 ### Required tests
 
@@ -723,7 +725,8 @@ Owner's decisions recorded in these rules:
 - INV-35: these cases are shown:
   - A refusing answer and an accepting mark on one version give a refused version in both orders of arrival, both records remain and the disagreement is shown.
   - Of two client's answers on one version the one recorded last in the decisions service decides, although it was copied into PresuPro first.
-  - Two different client's answers whose order in the decisions service is not known leave the version not accepted, and the disagreement is shown. Its offer waits, also when it had been accepted or refused by the first of them; an offer already replaced stays replaced. A factura with lines taken from the version does not go out, also after the owner puts an accepting mark. Once the order is known, the version and its offer take the outcome of the last answer.
+  - Two different client's answers whose order in the decisions service is not known leave the version not accepted, and the disagreement is shown. Its offer waits, also when it had been accepted or refused by the first of them; an offer already replaced stays replaced. A factura with lines taken from the version does not go out, also after the owner puts an accepting mark. Once the order is known, the version takes the outcome of the last answer, and so does its offer unless it is replaced; a replaced one stays replaced.
+  - After two different client's answers whose order is not known, a third is carried over that the decisions service recorded certainly after both. It decides, although the order of the first two stays unknown: the version takes its outcome, and so does its offer unless it is replaced. This is shown for a third answer that accepts and for one that refuses.
   - Two client's answers with the same outcome and no known order give the version that outcome.
   - Of two marks the one recorded last decides; after it is withdrawn, the earlier one decides.
   - An answer given before its offer was replaced and carried over after it is kept and counts for its version, and the offer stays replaced.
@@ -732,7 +735,7 @@ Owner's decisions recorded in these rules:
 
 ### Consequence
 
-Consent can always be traced to the client's own record or to the owner's dated statement. Where the client's own records contradict each other and their order is not known, PresuPro presumes no consent.
+Consent can always be traced to the client's own record or to the owner's dated statement. Where the client's own records contradict each other and it is not known which outcome came last, PresuPro presumes no consent.
 
 ## Accepted decision A10 — Offers, estimate documents and outside actions
 
@@ -831,7 +834,7 @@ An uncertain outcome is shown as uncertain. PresuPro waits for the truth and doe
 |---|---|
 | Estimate | created → draft; draft → linked; linked → linked to another project, and linked → draft, within rule 3; linked → archived; archived → linked; draft → deleted, within rule 5 |
 | Proposal | created → waiting; waiting → applied; waiting → deleted |
-| Offer | confirmed publication → waiting, or accepted or refused where a decision is already kept, or replaced where a newer offer exists (A10 rule 8); waiting → accepted, refused or replaced; accepted ↔ refused when the deciding record changes; accepted or refused → replaced; accepted or refused → the status given by the remaining records after a withdrawal. While the order of two different client's answers on its version is not known: waiting stays waiting, accepted or refused → waiting; once the order is known → accepted or refused by the last answer; a replaced offer stays replaced (OD-64, A9 rule 9). Found after a restore with the order of publications unknown → not in effect until the owner names the last; then the last → waiting, accepted or refused by its decisions, the others → replaced (A14 rule 14) |
+| Offer | confirmed publication → waiting, or accepted or refused where a decision is already kept, or replaced where a newer offer exists (A10 rule 8); waiting → accepted, refused or replaced; accepted ↔ refused when the deciding record changes; accepted or refused → replaced; accepted or refused → the status given by the remaining records after a withdrawal. While the client's answers on its version that could each have been recorded last have different outcomes: waiting stays waiting, accepted or refused → waiting; once the answer recorded last is known → accepted or refused by it, even if the order of the earlier ones is not known; a replaced offer stays replaced (OD-64, OD-65, A9 rule 9). Found after a restore with the order of publications unknown → not in effect until the owner names the last; then the last → waiting, accepted or refused by its decisions, the others → replaced (A14 rule 14) |
 | Manual mark | put → in force; in force → withdrawn |
 | Hand-over to «Documents» | command → sent; sent → confirmed, refused or needs reconciliation; needs reconciliation → confirmed or refused, or, by the owner's word, confirmed or failed; refused or failed → confirmed, only by a later answer that the document is ready (OD-56). By the reconciliation after a restore: found ready → confirmed; found still in progress → needs reconciliation, also from refused or failed (OD-13), unless the copy holds it as confirmed or as an attempt of a cancelled invoice (A14 rules 13 and 14) |
 | Invoice | prepared → draft; draft → outcome unknown while it is sent; outcome unknown → created, or back to a draft open to editing after a refusal or the word "does not exist"; such a draft → created by a later answer that the document is ready; a draft of a restored copy, one open to editing after a failed sending included → created when the reconciliation confirms its sending, or → outcome unknown when the reconciliation finds its sending in progress (OD-13, OD-21); a moved draft → created when the owner records the document found for it; recorded as made in Holded, moved with its document, or found ready → created; created → cancelled; a draft without attempts that did not come by the move → deleted; a moved draft, and an invoice whose every attempt was refused or said to have made no document → cancelled (A18 rules 10 and 11). Cancelled is final |
@@ -895,6 +898,7 @@ Owner's decisions recorded in these rules:
 - `delegated_decisions_20261230:OD-58`, the kind before the invoice is created (rule 1; the rest is A18 rule 8);
 - `delegated_decisions_20261230:OD-62` (the Required tests items of INV-24, INV-25, INV-37, INV-46, INV-47 and INV-58);
 - `delegated_decisions_20261230:OD-64`, the offer while the order of the client's answers is not known, and which estimate needs a name (rules 1 and 11, INV-46; the answers themselves are A9 rule 9);
+- `delegated_decisions_20261230:OD-65`, the offer once the last answer is known (rule 1; the answers themselves are A9 rule 9);
 - `PRODUCT_BRIEF:b37002cc` (rule 2, the project answered as archived and the absence of events; the rest is A13 rule 14);
 - `PRODUCT_BRIEF:2577fec8` (rule 12, INV-25; access apart from the identity is A5 rule 1);
 - `PRODUCT_BRIEF:fd7088ed` (rules 2 and 6; the start of versioning is A8 rule 1);
