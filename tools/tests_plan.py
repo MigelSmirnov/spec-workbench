@@ -9,7 +9,8 @@ found later; the two narrow ones brought three more (2026-12-27, four decisions,
 
 The tool holds the answers to the texts: a rule, an invariant or a test nobody answered for is a gap, and so is a
 quotation the documents do not carry. What stops is settled in the decision's text, or by an entry that says who keeps
-it. What a test shows only in part does not stop: it is handed to the test's author as cases (``brief``).
+it. What a test shows only in part does not stop: it is handed to the test's author as cases (``brief``). A missing case of
+a rule that is clear can be handed over too (``set ... author``): the author owes its test, and the judge has to name it.
 """
 from __future__ import annotations
 
@@ -40,7 +41,9 @@ VERDICTS = {"coverage": ("covered", ("full", "partial", "none")), "conditions": 
             "items": ("verdict", ("happens", "cannot_happen", "not_visible", "unknown"))}
 FATES = {"code": "no surface shows it: the Factory checks it on the code",
          "outside": "a release, a deployment or another product keeps it",
-         "wrong": "the answer is mistaken"}
+         "wrong": "the answer is mistaken",
+         "author": "the author of the tests owes the case, and the judge names the test that shows it"}
+HANDED = ("unshown", "condition")  # only a missing case: where a test and a rule differ, the text is corrected
 STOPS = {"unshown": "no Required test shows it",
          "condition": "no test breaks on this condition alone",
          "test": "the test and the rules differ",
@@ -283,7 +286,9 @@ def gaps(case: Path) -> list[dict[str, Any]]:
                     gap["says"].append(said)
     for gap in found.values():
         entry = record["settled"].get(gap["key"])
-        gap["settled"] = entry if entry and entry["sha256"] == gap["sha256"] else None
+        good = entry and entry["sha256"] == gap["sha256"] and (
+            entry["fate"] != "author" or gap["reason"] in HANDED and entry.get("cases"))
+        gap["settled"] = entry if good else None
     return list(found.values())
 
 
@@ -347,18 +352,36 @@ def check(case: Path, provider: Any, only: list[str] | None = None) -> dict[str,
     return {"asked": len(jobs), "failed": sorted(failed)}
 
 
-def settle(case: Path, keys: list[str], fate: str, reason: str) -> dict[str, Any]:
-    """One entry for the gaps of one cause."""
+def settle(case: Path, keys: list[str], fate: str, reason: str, cases: list[str] | None = None) -> dict[str, Any]:
+    """One entry for the gaps of one cause. What goes to the author of the tests goes alone, with the cases owed for it."""
     known = {gap["key"]: gap for gap in gaps(case)}
     if missing := [key for key in keys if key not in known]:
         raise PlanError(f"{', '.join(missing)}: nothing the answers stop on")
     if fate not in FATES or not reason.strip():
         raise PlanError(f"a fate ({', '.join(FATES)}) and a reason are needed")
+    cases = [text.strip() for text in cases or ()]
+    if fate != "author" and cases:
+        raise PlanError("only the fate `author` takes cases")
+    if fate == "author":
+        if other := [key for key in keys if known[key]["reason"] not in HANDED]:
+            raise PlanError(f"{', '.join(other)}: no missing case ({', '.join(HANDED)}), so its text is corrected and no author can settle it")
+        if len(keys) != 1 or not cases or not all(cases):
+            raise PlanError("one stop at a time goes to the author, with the text of every case owed for it")
     record = load(case)
-    entries = {key: {"fate": fate, "reason": reason.strip(), "sha256": known[key]["sha256"]} for key in keys}
+    entries = {key: {"fate": fate, "reason": reason.strip(), "sha256": known[key]["sha256"], **({"cases": cases} if cases else {})}
+               for key in keys}
     record["settled"].update(entries)
     _write(case, record)
     return entries
+
+
+def owed(case: Path, key: str) -> dict[str, dict[str, Any]]:
+    """The cases the author of a decision's tests has to show, by a name that lasts while the case and its rule do."""
+    if not any(entry.get("fate") == "author" for entry in load(case)["settled"].values()):
+        return {}
+    return {f"P-{_digest(' '.join((gap['key'], gap['sha256'], text)))[:8]}": {"item": gap["unit"], "case": text}
+            for gap in gaps(case) if gap["decision"] == key and gap["settled"] and gap["settled"]["fate"] == "author"
+            for text in gap["settled"]["cases"]}
 
 
 def brief(case: Path) -> dict[str, list[dict[str, Any]]]:
@@ -375,13 +398,17 @@ def part(case: Path, key: str) -> list[dict[str, Any]]:
         return []
     answers = load(case)["answers"]
     rows = answers[f"{key} shown"]["rows"]
+    must: dict[str, dict[str, str]] = {}
+    for name, one in owed(case, key).items():
+        must.setdefault(one["item"], {})[name] = one["case"]
     unknown = [row for row in answers[f"{key} reach"]["rows"] if row.get("verdict") == "unknown"]
     return [{"item": row["units"][0], "show": row.get("show"), "cases": row.get("cases") or [],
              "tests": row.get("tests") or [], "covered": row["covered"], "gap": row.get("gap") or ""}
             for row in rows if "covered" in row] + [
         {"item": row["units"][0], "unsettled": row.get("situation"), "note": row.get("note")} for row in unknown] + [
+        {"item": item, "must_show": cases} for item, cases in must.items()] + [
         {"item": gap["unit"], "not_to_show": gap["settled"]["reason"], "kept_by": gap["settled"]["fate"]}
-        for gap in gaps(case) if gap["decision"] == key and gap["settled"] and gap["settled"]["fate"] != "wrong"]
+        for gap in gaps(case) if gap["decision"] == key and gap["settled"] and gap["settled"]["fate"] not in ("wrong", "author")]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -397,6 +424,8 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("fate", choices=FATES)
             command.add_argument("keys", nargs="+", metavar="KEY")
             command.add_argument("--reason", required=True)
+            command.add_argument("--show", action="append", default=[], metavar="CASE",
+                                 help="a case the author owes; with the fate `author`, as often as there are cases")
         command.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     if not args.case.is_dir():
@@ -414,7 +443,8 @@ def main(argv: list[str] | None = None) -> int:
             done = check(args.case, {"codex": CodexCliProvider, "openai": OpenAIProvider}[args.provider](), args.only)
             print(json.dumps(done, ensure_ascii=False, indent=2))
             return 1 if done["failed"] else 0
-        payload = brief(args.case) if args.command == "brief" else settle(args.case, args.keys, args.fate, args.reason)
+        payload = brief(args.case) if args.command == "brief" else settle(
+            args.case, args.keys, args.fate, args.reason, args.show)
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
     except (PlanError, research.ResearchError, RuntimeError, OSError) as error:

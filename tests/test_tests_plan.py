@@ -229,3 +229,55 @@ def test_a_kept_answer_about_a_unit_that_is_none_does_not_stop(case):
     plan._write(case, {**plan.load(case), "answers": {
         "A01 shown": {"sha256": decision["sha256"], "provider": "fake", "rows": [row, {**row, "units": ["rule 2"]}]}}})
     assert [gap["unit"] for gap in plan.gaps(case)] == ["rule 2"]
+
+
+MISSING = "A01 A01-1 condition"
+
+
+def test_a_missing_case_is_handed_to_the_author_and_does_not_hold_the_room(case):
+    graph, bound = graphs.GRAPHS["tests"], {"snapshot": "s", "tools": "t"}
+
+    def step() -> str:
+        done = {"check": "state2_form", "outcome": "reported", "ready": True, "codes": {}, "errors": 0}
+        names = ("tests_plan", "tests_surface", "tests_author", "run_diagnosis")
+        return graph.decide({"state2_form": done, **{name: graph.direct(case, name, factory_root=None, **bound) for name in names}}, **bound)["step"]
+
+    plan.check(case, Provider())
+    plan.settle(case, sorted(STOPPED - {MISSING}), "outside", "the town tells them")
+    assert step() == "tests_plan"  # the rule is clear, only a case is missing, and the room stands on it
+    plan.settle(case, [MISSING], "author", "no test returns a book", ["a book returned on day two is not open"])
+    assert plan.status(case)["ready"] and step() == "tests_surface"
+    owed = plan.owed(case, "A01")
+    assert [(one["item"], one["case"]) for one in owed.values()] == [("A01-1", "a book returned on day two is not open")]
+    row = next(row for row in plan.brief(case)["A01"] if "must_show" in row)
+    assert row["item"] == "A01-1" and row["must_show"] == {name: one["case"] for name, one in owed.items()}
+    assert not any(row.get("kept_by") == "author" for row in plan.brief(case)["A01"])
+
+
+def test_only_a_missing_case_goes_to_the_author_alone_and_with_its_text(case):
+    differs = {**CONDITIONS, "tests": [{"item": "test 1", "verdict": "differs", "quotes": ["A borrower is told."]}]}
+    plan.check(case, Provider(conditions=[differs]))
+    for key in ("A01 test 1 test", "A01 rule 2 cannot_happen"):
+        with pytest.raises(plan.PlanError, match="no missing case"):
+            plan.settle(case, [key], "author", "x", ["a case"])
+    for keys, cases in (([MISSING], []), ([MISSING], [" "]), ([MISSING, "A01 rule 2 unshown"], ["a case"])):
+        with pytest.raises(plan.PlanError, match="one stop at a time"):
+            plan.settle(case, keys, "author", "x", cases)
+    with pytest.raises(plan.PlanError, match="only the fate `author`"):
+        plan.settle(case, [MISSING], "code", "x", ["a case"])
+    record = plan.load(case)  # nor does an entry written by hand pass
+    sha = {gap["key"]: gap["sha256"] for gap in plan.gaps(case)}
+    record["settled"] = {"A01 test 1 test": {"fate": "author", "reason": "x", "sha256": sha["A01 test 1 test"], "cases": ["a case"]},
+                         MISSING: {"fate": "author", "reason": "x", "sha256": sha[MISSING]}}
+    plan._write(case, record)
+    assert {"A01 test 1 test", MISSING} <= _open(case) and plan.owed(case, "A01") == {}
+
+
+def test_a_case_handed_over_grows_old_with_its_rule(case):
+    plan.check(case, Provider())
+    plan.settle(case, [MISSING], "author", "no test returns a book", ["a returned book"])
+    rules = case / "02_rules.md"
+    rules.write_text(rules.read_text(encoding="utf-8").replace("< 7 days", "< 8 days"), encoding="utf-8")
+    assert plan.status(case)["summary"]["questions_to_ask"] == 3
+    plan.check(case, Provider())
+    assert MISSING in _open(case) and plan.owed(case, "A01") == {}
