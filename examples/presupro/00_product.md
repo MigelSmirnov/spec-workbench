@@ -88,8 +88,8 @@ Boundaries:
 | fix a version | owner; agent, for comparison; only the owner publishes it (OR-60) | a numbered snapshot whose lines, prices and sums never change, reproducible later (R0-08, R0-17) | a repeated command returns the one version (R0-21) |
 | compare two versions; see what was agreed and what the plan is | owner; agent | the difference by line and in the total | while no version is accepted, "agreed" is shown as absent |
 | hand a version snapshot to «Documents» for the estimate document (OR-115), an offer or a Holded presupuesto of the whole version; a presupuesto can be made for any fixed version, accepted or not (OR-107, OR-114) | owner only (R0-23) | the link to the document, kept at the version (R0-03) | a lost answer never leads to a second document (R0-21) |
-| invoice chosen lines of the latest accepted version: hand them to «Documents» for a Holded factura (OR-102, OD-23) | owner only (R0-23) | the link to the factura, kept at the version with the lines it covers | an order with a line already taken by another invoice is refused whole, with the line and its invoice named (OD-22); a lost answer never leads to a second document (R0-21, OD-27) |
-| mark free lines of an accepted version as invoiced outside PresuPro, or remove that mark (OD-26) | owner only | the lines shown as invoiced, with the link or number of the outside invoice; a removed mark stays in the history | a line already taken by an invoice is not free and cannot be marked |
+| invoice chosen lines of the latest accepted version: hand them to «Documents» for a Holded factura (OR-102, OD-23) | owner only (R0-23) | the link to the factura, kept at the version with the lines it covers | an order with a line already taken by another invoice, or held by a factura whose outcome is not yet known, is refused whole, with the line and its invoice named (OD-22, OD-40); a lost answer never leads to a second document (R0-21, OD-27) |
+| mark free lines of an accepted version as invoiced outside PresuPro, or remove that mark (OD-26) | owner only | the lines shown as invoiced, with the link or number of the outside invoice; one outside invoice may have several marks, each on other free lines, also of different accepted versions, and each is removed only whole (OD-38); a removed mark stays in the history | a line already taken by an invoice, or held by a factura whose outcome is not yet known, is not free and cannot be marked (OD-22, OD-40) |
 | record the client's decision on a version, published or not (OR-62) | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
 | move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums, and the list of those whose invoiced lines the owner has to mark (OD-26) | an estimate that cannot be moved is reported and stays where it was |
 
@@ -262,9 +262,11 @@ what the owner uses today.
 projects move, by a one-time move the owner starts. Sums already shown to a
 client or invoiced move as they were. The earlier number of an estimate does
 not move, because it may hold the client's name and address: PresuPro keeps an
-anonymised reference, and the table that joins the reference to the earlier
-number stays on the home server, where the owner finds an estimate by that
-number (OR-101).
+anonymised reference, a separate one for each estimate, and the table that
+joins the reference to the earlier number and the project number stays on the
+home server, outside PresuPro. The owner searches there by the earlier number;
+if estimates of two projects had the same one, the search shows both (OR-101,
+OD-39).
 
 ### R0-26 — Purchases stay in Cabinet (owner, 2026-12-22; replaces part of brief §3, §4, §5, §8)
 
