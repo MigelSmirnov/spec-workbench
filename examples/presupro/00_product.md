@@ -99,7 +99,7 @@ Boundaries:
 | name the kind of an invoice that has a recorded Holded document and no kind, whether moved or found after a restore (OD-52, OD-53); for one found after a restore, also the sum without IVA or the tax mode that «Documents» did not name (OD-52) | owner only | the same invoice, now of the kind presupuesto or factura, or with the missing sum or tax mode | until the owner names what is missing, the invoice does not count as invoiced; a draft without a document is not named this way: the owner chooses its kind at sending (OD-53) |
 | record in a draft made by the move from a small estimate the document found for it in Holded (OD-53) | owner only | the same invoice, now created, with the kind and amount of that document, and with its link or number unless that holds the client's data or the earlier number of the estimate (OD-51); it is not sent any more, and no second invoice appears | until the owner records a document or sends the invoice, the draft stays a draft (OD-53); no document is recorded in it while the estimate is in the archive, which is restored first (OD-50) |
 | record the client's decision on a version, published or not (OR-62) | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
-| move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums and their invoices, among them the small estimates kept for invoices, which the owner assigns to their common estimates before the move (OD-53); and a report that names the estimates with invoices of the kind presupuesto or without a kind (OD-53), the draft invoices made from small estimates without a recorded Holded document, so that the owner checks before sending whether Holded has one (OD-53), and each document whose link or number was replaced by an anonymised reference, without repeating the earlier number or the client's data (OD-43) | an estimate that cannot be moved is reported and stays where it was |
+| move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums and their invoices, among them the invoices made from the small estimates that the owner, before the move, pointed out as kept for invoices and assigned to their common estimates (OD-53); and a report that names the estimates with invoices of the kind presupuesto or without a kind (OD-53), the copies left by failed sendings that the owner pointed out, so that the owner can check Holded if in doubt (OD-53), the draft invoices made from small estimates without a recorded Holded document, so that the owner checks before sending whether Holded has one (OD-53), and each document whose link or number was replaced by an anonymised reference, without repeating the earlier number or the client's data (OD-43) | an estimate that cannot be moved is reported and stays where it was |
 
 ## Decisions
 
@@ -298,15 +298,20 @@ what the owner uses today.
 
 ### R0-25 — Existing estimates move to the new PresuPro (owner, 2026-12-22)
 
-"Anew" concerns code and specification, not data: the estimates of existing
+"Anew" concerns code and specification, not data: the ordinary estimates of existing
 projects whose lines all have one IVA rate move with that rate as their tax mode,
 by a one-time move the owner starts. An estimate whose lines have different IVA
 rates stays in the running service and the report names it, since an estimate has
 one tax mode and the sums already shown do not change (OD-53). A moved estimate has
-at most one Holded document, and that document becomes an invoice at it. A small
-estimate that was kept for an invoice also has at most one. Only one without a
+at most one Holded document, and that document becomes an invoice at it. Before
+the move the owner points out, once, which small estimates were kept for an invoice
+and which common estimate each of them belongs to. His word alone tells them from
+ordinary estimates: one he does not point out is treated as an ordinary estimate,
+also when it covers a small part of the work or has a recorded Holded document
+(OD-53). A small
+estimate that was kept for an invoice also has at most one Holded document. Only one without a
 recorded Holded document can be a copy left by a failed sending, and the owner
-points such a copy out. Any other small estimate kept for an invoice, each one with
+points such a copy out. Any other small estimate he pointed out as kept for an invoice, each one with
 a recorded Holded document among them, becomes, when all its lines have one tax rate and no sum,
 document or decision of the client is lost by it, exactly one
 invoice of the common estimate the owner names for it, and not an estimate of its
@@ -322,8 +327,10 @@ becomes a created invoice and is not sent any more, and no second invoice appear
 without a recorded Holded document that the owner points out as a copy left by a
 failed sending: when its lines all
 have one IVA rate, it moves to the archive with that rate as its tax mode; when
-their rates differ, it stays in the running service and the report names it
-(OR-117, OD-53). Sums already shown to a
+their rates differ, it stays in the running service
+(OR-117, OD-53). The move looks only at the records of the running service and
+requires no check of Holded for such a copy; the report names every such copy, so
+that the owner can check Holded if in doubt (OD-53). Sums already shown to a
 client or invoiced move as they were. The earlier number of an estimate does
 not move, because it may hold the client's name and address: PresuPro keeps an
 anonymised reference, a separate one for each estimate, and the table that
