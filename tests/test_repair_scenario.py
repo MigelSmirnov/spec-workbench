@@ -166,6 +166,22 @@ class Revision(Case):
         with self.assertRaisesRegex(ValueError, "overlap"):
             revision._edited(ticket, both)
 
+    def test_a_card_edit_reaches_the_basis_of_a_fact(self):
+        ticket = {"documents": {}, "cards": [{"id": "M01", "name": "Loan", "answers": {
+            "S1-01": "A loan.", "S1-03": {"F01": "lender"}, "S1-04": {"F01": {"inference": "the brief implies it"}}}}]}
+        edit = lambda path, new="OR-1": {"edits": [], "cards": [{"id": "M01", "path": path, "new": new}], "report": "r"}
+        basis = lambda given: revision._edited(ticket, given)[1][0]["answers"]["S1-04"]["F01"]
+        self.assertEqual(basis(edit(["S1-04", "F01", "inference"], "OR-1 implies it")), {"inference": "OR-1 implies it"})
+        # a fact has one basis: another kind takes the place of the old one, and the preview shows what goes
+        other = edit(["S1-04", "F01", "decision"])
+        self.assertEqual(basis(other), {"decision": "OR-1"})
+        self.assertIn("- {'inference': 'the brief implies it'}\n+ OR-1", revision.preview(ticket, other))
+        for path in (["S1-04", "F01", "reason"], ["S1-04", "F01", "inference", "x"], ["S1-04", "F09", "inference"],
+                     ["S1-03", "F01", "decision"], ["S1-01", "F01"], ["S1-01", "F01", "inference"], ["S1-99"], [],
+                     "S1-04", ["S1-04", ["F01"], "inference"]):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "M01: no such place"):
+                revision._edited(ticket, edit(path))
+
     def test_a_stale_ticket_a_used_worker_and_an_unknown_decision_are_refused(self):
         ticket = revision.issue(self.case, ["OR-1"])
         self.frame.write_text(FRAME + "\n")
