@@ -90,12 +90,12 @@ Boundaries:
 | compare two versions; see what was agreed and what the plan is | owner; agent | the difference by line and in the total | while no version is accepted, "agreed" is shown as absent |
 | hand a version snapshot to «Documents» for the estimate document (OR-115) or an offer | owner only (R0-23) | the link to the document, kept at the version (R0-03) | a lost answer never leads to a second document (R0-21, OD-27); an outcome that «Documents» does not know is named by the owner (OD-54) |
 | prepare an invoice at an estimate: take lines from the estimate, put several of them together into one or write in a line with its sum, and link the lines to the estimate (OR-117, OD-49) | owner; agent, as a draft (OD-50) | the draft invoice, showing what each of its lines closes in the estimate | invoicing a line of the estimate a second time gives a warning, not a refusal (OR-117) |
-| send an invoice to Holded through «Documents», as a presupuesto or a draft factura (OR-107, OR-117) | owner only (R0-23) | the link, the amount and the checksum of the document, kept with the invoice (OD-50) | a failed sending is an attempt of the same invoice (OR-117); a lost answer never leads to a second document (R0-21, OD-27); an outcome that «Documents» does not know is named by the owner (OD-50) |
+| send an invoice to Holded through «Documents», as a presupuesto or a draft factura (OR-107, OR-117) | owner only (R0-23) | the link, the amount and the checksum of the document, kept with the invoice (OD-50) | a failed sending is an attempt of the same invoice (OR-117); a lost answer never leads to a second document (R0-21, OD-27); an outcome that «Documents» does not know is named by the owner, who gives the number or link of an existing document only when it holds neither the client's data nor the earlier number of the estimate (OD-50, OD-51) |
 | change the links of an invoice after it was sent (OD-49, OD-50), or link one that was moved, found after a restore or made in Holded (OD-51, OD-52, OD-53) | owner only | the same invoice, with its content unchanged and the invoiced sums of the estimate recalculated | — |
 | cancel a created invoice, or make a new one from it in order to redo it (OD-51) | owner only | the cancelled invoice stays in the history and no longer counts as invoiced; an invoice being redone stays in effect until the new one is created in Holded | an invoice whose outcome is unknown cannot be cancelled until the outcome is known or named by the owner (OD-51) |
-| record an invoice made directly in Holded, or mark that a presupuesto became a factura there (OD-51) | owner only | the invoice at the estimate, with its kind, link or number and amount; or the same invoice with its kind changed | PresuPro does not learn by itself of an invoice made in Holded (OD-26); whether it learns through «Documents» that a presupuesto became a factura is left to State 5, and the owner marks it (OD-51) |
+| record an invoice made directly in Holded, or mark that a presupuesto became a factura there (OD-51) | owner only | the invoice at the estimate, with its kind and amount, and with its link or number unless that holds the client's data or the earlier number of the estimate; or the same invoice with its kind changed | PresuPro does not learn by itself of an invoice made in Holded (OD-26); whether it learns through «Documents» that a presupuesto became a factura is left to State 5, and the owner marks it (OD-51) |
 | name the kind of a moved invoice that has a recorded Holded document and no kind (OD-53) | owner only | the same invoice, now of the kind presupuesto or factura | until the owner names the kind, the invoice does not count as invoiced; a draft without a document is not named this way: the owner chooses its kind at sending (OD-53) |
-| record in a draft made by the move from a small estimate the document found for it in Holded (OD-53) | owner only | the same invoice, now created, with the kind, link or number and amount of that document; it is not sent any more, and no second invoice appears | until the owner records a document or sends the invoice, the draft stays a draft (OD-53) |
+| record in a draft made by the move from a small estimate the document found for it in Holded (OD-53) | owner only | the same invoice, now created, with the kind and amount of that document, and with its link or number unless that holds the client's data or the earlier number of the estimate (OD-51); it is not sent any more, and no second invoice appears | until the owner records a document or sends the invoice, the draft stays a draft (OD-53) |
 | record the client's decision on a version, published or not (OR-62) | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
 | move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums and their invoices, among them the small estimates kept for invoices, which the owner assigns to their common estimates before the move (OD-53); and a report that names the estimates with invoices of the kind presupuesto or without a kind (OD-53), the draft invoices made from small estimates without a recorded Holded document, so that the owner checks before sending whether Holded has one (OD-53), and each document whose link or number was replaced by an anonymised reference, without repeating the earlier number or the client's data (OD-43) | an estimate that cannot be moved is reported and stays where it was |
 
@@ -141,14 +141,18 @@ one it sends as a draft factura, from the latest accepted version (OD-49). A
 presupuesto that the owner marks as become a factura in Holded stays the same
 invoice and only its kind changes (OD-51). An estimate may have several invoices, and an
 invoice makes neither a new version nor a second estimate (OR-102). PresuPro
-keeps the link, the amount and the checksum of a Holded document with its
-invoice, and those of an estimate document or a publication at the version, and
+keeps the link, the amount and the checksum of a Holded document, as far as they
+are recorded, with its invoice, and those of an estimate document or a publication at the version, and
 keeps no file of any of them; for a moved document whose link or number holds the
 earlier number of the estimate or the client's data, it keeps an anonymised
 reference in place of the link (OD-43). An invoice made directly in Holded the
-owner records at the estimate with its kind, link or number and amount, without
-the client's data (OD-51); a document found in Holded for a draft that the move made
-from a small estimate is recorded in that draft itself (OD-53). The client's data that «Documents» reads from Registry does not
+owner records at the estimate (OD-51); a document found in Holded for a draft that
+the move made from a small estimate is recorded in that draft itself (OD-53). In
+both cases the owner records the kind and the amount, and the link or number only
+when it holds neither the client's data nor the earlier number of the estimate;
+otherwise the link and the number are absent, nothing is kept in their place, and
+the invoice still counts as created. The same holds for the link or number the owner
+gives when he says that the document of a sent invoice exists (OD-50, OD-51). The client's data that «Documents» reads from Registry does not
 pass through Kernel, and PresuPro gives Kernel no field of personal data
 (R0-05, OR-96).
 
@@ -296,8 +300,9 @@ invoice of the common estimate the owner names for it, and not an estimate of it
 own: with the recorded facts of its Holded document or, when none is recorded, as
 a draft invoice without a kind, which the report names. Otherwise it stays in the
 running service and the report names it. A draft made this way stays a draft until
-the owner sends it, choosing its kind then, or records in it the kind, the link or
-number and the amount of its document found in Holded. With that record the draft
+the owner sends it, choosing its kind then, or records in it the document found for
+it in Holded: its kind and amount, and its link or number unless that holds the
+client's data or the earlier number of the estimate (OD-51). With that record the draft
 becomes a created invoice and is not sent any more, and no second invoice appears
 (OD-53). A small estimate
 that the owner points out as a copy left by a failed sending moves to the archive,
@@ -315,7 +320,11 @@ or the client's data, the estimate still moves: the full link or number is kept
 in the same table on the home server, and PresuPro keeps an anonymised reference
 of the document with those of its kind, amount and checksum that the running
 service recorded. A fact it did not record is absent, and the document and its
-estimate move all the same (OD-43).
+estimate move all the same (OD-43). This replacement is for the documents the move
+brings. A link or number that the owner enters himself, also for a document found
+later for a moved draft, is not recorded when it holds the earlier number or the
+client's data: it gets no anonymised reference, and recording the document does not
+depend on the home server (OD-51).
 
 ### R0-26 — Purchases stay in Cabinet (owner, 2026-12-22; replaces part of brief §3, §4, §5, §8)
 
