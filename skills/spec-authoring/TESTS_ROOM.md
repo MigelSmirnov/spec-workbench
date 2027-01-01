@@ -34,6 +34,7 @@ the researcher found no more defects of the decisions on Registry (four decision
 python tools/tests_plan.py status "$CASE"                  # what is open; asks nobody
 python tools/tests_plan.py check "$CASE" --only A09 A13    # asks a model, up to three questions a decision
 python tools/tests_plan.py set "$CASE" code "A13 rule 7 not_visible" --reason "..."
+python tools/tests_plan.py set "$CASE" author "A13 A13-2 condition" --reason "..." --show "a case" --show "another"
 python tools/tests_plan.py brief "$CASE"                   # what the authors of the tests are given
 ```
 
@@ -57,6 +58,11 @@ Close a stop by changing the decision, or with an entry when the text is right:
 | `code` | No surface shows it: the Factory checks it on the code |
 | `outside` | A release, a deployment or another product keeps it |
 | `wrong` | The answer is mistaken |
+| `author` | The rule is clear and only a case is missing: the test's author owes the cases given with `--show` |
+
+`author` takes one stop at a time, and only `unshown` or `condition`: where a test and a rule differ, the text is corrected.
+One stop may lack several conditions, so name a case for each. The case does not hold the plan any more. It holds the
+tests: see `confirm` below.
 
 One cause often stops several items: change the decision once, or name all the keys in one `set`.
 An entry holds while the text of its item does. An edit of a decision asks again about that
@@ -119,7 +125,7 @@ home. The tool does not judge whether a capability called `outside` really is.
 
 ## The authors and the judge
 
-Four steps a decision, each one question to a model: `write`, `judge`, `correct`, `review`. The last is asked only when the
+Four steps a decision, each one question to a model: `write`, `judge`, `correct`, `review`. `review` is asked only when the
 author declined something: the judge reads the reasons, so that nobody else has to. What he does not uphold, naming the listed
 calls that would show it, goes back to the author once. Declined a second time and still not upheld, it stops as disputed, and
 the orchestrator settles it with `close`; the owner is asked only what the product should do.
@@ -133,6 +139,12 @@ python tools/tests_author.py prove "$CASE" DIR3/evidence.json             # a ru
 python tools/tests_author.py adopt "$CASE" A07 --reason "..."             # a file from before, or changed by hand
 python tools/tests_author.py without "$CASE" A21 --reason "a review: nothing runs"
 ```
+
+A decision whose plan hands over cases (`author`) has a fifth, `confirm`. The author gets them under `must_show`, and the
+judge, who read the file without the plan, is then given each by name and names the tests that show it. A case he does not
+find goes to the author as a finding, and he looks once more after the correction. His word holds for the file as it stood:
+any later change asks again. No decline and no `close` stands for it. Not found twice, or declined, the case stops the
+tests: mend the test by hand and `adopt` it, or settle the stop otherwise in the plan.
 
 The author gets States 2, 5 and 6, the surface and what the plan says of the decision, not State 7: a value that stands only in a note is then
 missed here, and not first by the one who writes the code. What the documents leave open the author leaves out

@@ -430,3 +430,121 @@ def test_a_name_the_documents_carry_as_the_file_writes_it_is_no_misuse(case):
     assert [judge["findings"][name]["why"] for name in ("F1", "M1", "M2")] == ["never asked", "the shop may be shut", "another word"]
     assert "M3" not in judge["findings"] and "E1" not in judge["findings"]
     assert [row["why"] for row in judge["not_taken"]] == [row["why"] for row in rows[:1] + rows[:4]]
+
+
+OWED = "a book lent for no day at all is refused"
+
+
+@pytest.fixture
+def owing(case) -> str:
+    """The plan of the tests hands the author one case; its name."""
+    plan = author.tests_plan
+    decision = plan.decisions(case)["A01"]
+    rows = {"shown": [{"list": "coverage", "units": [unit], "covered": "full"} for unit in ("rule 1", "A01-1")],
+            "conditions": [{"list": "conditions", "units": ["A01-1"], "condition": "at least one day", "alone": False},
+                           {"list": "tests", "units": ["test 1"], "verdict": "differs", "quotes": ["A book is lent for one to seven days."]}],
+            "reach": []}
+    plan._write(case, {**plan.load(case), "answers": {
+        f"A01 {name}": {"sha256": decision["sha256"], "provider": "stand-in", "rows": found} for name, found in rows.items()}})
+    plan.settle(case, ["A01 A01-1 condition"], "author", "no test lends for no day", [OWED])
+    return next(iter(plan.owed(case, "A01")))
+
+
+class Reader(Model):
+    def __init__(self, **answers):
+        super().__init__(**{"judge": [json.dumps({**JUDGED, "faults": []})], "confirm": [], **answers})
+
+    def complete(self, instructions, text):
+        if instructions == author.CONFIRM:
+            self.asked.append(("confirm", text))
+            return self.answers["confirm"].pop(0), {}
+        return super().complete(instructions, text)
+
+
+def _seen(name, *tests, why=""):
+    return json.dumps({"cases": {name: {"shown": bool(tests), "tests": list(tests), "why": why}}})
+
+
+def test_an_owed_case_goes_to_the_author_and_is_closed_by_the_test_the_judge_names(case, owing):
+    model = Reader(confirm=[_seen(owing, why="zero days are never lent"), _seen(owing, "test_zero_refused")],
+                   correct=[_answer(FIRST + ZERO, {owing: {"tests": ["test_zero_refused"]}})])
+    assert author.status(case)["summary"]["questions_to_ask"] == 6
+    assert author.run(case, model, steps=3)["done"] == {"A01": ["write", "judge", "confirm"]}
+    report = author.status(case)
+    assert not report["ready"] and OWED in next(item["message"] for item in report["findings"] if item["code"] == "AUTHOR-OWED")
+    assert author.run(case, model)["done"] == {"A01": ["correct"]}
+    assert not author.status(case)["ready"]  # the author's word does not close it
+    assert author.run(case, model)["done"] == {"A01": ["confirm"]} and author.status(case)["ready"]
+    asked = dict(model.asked)
+    assert OWED in asked["write"] and OWED not in asked["judge"] and "zero days are never lent" in asked["correct"]
+    assert model.asked[2][0] == "confirm" and OWED in model.asked[2][1]
+
+
+def test_a_case_not_found_twice_waits_for_a_person_and_no_hand_closes_it(case, owing):
+    model = Reader(confirm=[_seen(owing, why="not there"), _seen(owing, why="still not there"), _seen(owing, "test_zero_refused")],
+                   correct=[_answer(FIRST + ZERO, {owing: {"tests": ["test_zero_refused"]}})])
+    author.run(case, model, steps=6)
+    report = author.status(case)
+    assert not report["ready"] and report["summary"]["waiting"] == {}
+    assert "still not there" in next(item["message"] for item in report["findings"] if item["code"] == "AUTHOR-OWED")
+    with pytest.raises(author.AuthorError):
+        author.close(case, "A01", [owing], ["test_zero_refused"], "")
+    path = case / "tests/semantic/test_a01.py"
+    path.write_text(_text(case).replace('days=0) == "refused"', 'days=0) != "lent"'), encoding="utf-8")
+    author.adopt(case, "A01", "mended by hand")
+    assert author.status(case)["summary"]["waiting"] == {"A01": "confirm"}
+    author.run(case, model)
+    assert author.status(case)["ready"]
+
+
+def test_an_owed_case_declined_and_upheld_still_holds_the_tests(case, owing):
+    model = Reader(confirm=[_seen(owing, why="not there")],
+                   correct=[_answer(FIRST, {owing: {"declined": "no call lends for no day", "because": "no_call"}})],
+                   review=[json.dumps({"findings": {owing: {"upheld": True, "calls": [], "why": "so it is"}}})])
+    author.run(case, model, steps=6)
+    report = author.status(case)
+    assert not report["ready"] and report["summary"]["waiting"] == {}
+    assert "no call lends for no day" in next(item["message"] for item in report["findings"] if item["code"] == "AUTHOR-OWED")
+    author.tests_plan.settle(case, ["A01 A01-1 condition"], "code", "the form of the request keeps it")
+    assert author.status(case)["ready"]
+
+
+def test_any_change_of_the_file_asks_for_the_confirmation_again(case, owing):
+    model = Reader(write=[FIRST + ZERO], confirm=[_seen(owing, "test_zero_refused")])
+    author.run(case, model, steps=3)
+    assert author.status(case)["ready"]
+    path = case / "tests/semantic/test_a01.py"
+    path.write_text(_text(case) + "\n# a word\n", encoding="utf-8")
+    author.adopt(case, "A01", "a word")
+    assert author.status(case)["summary"]["waiting"] == {"A01": "confirm"}
+
+
+@pytest.mark.parametrize(("answer", "why"), [
+    ('{"cases": {}}', "neither shown nor missing"),
+    ("CASE:test_nowhere", "not in the file"),
+    ("CASE:", "does not say what is missing"),
+    ("none", "not the JSON"),
+], ids=["skipped", "no-such-test", "no-reason", "no-json"])
+def test_a_confirmation_that_names_no_test_of_the_file_is_not_taken(case, owing, answer, why):
+    given = _seen(owing, *filter(None, [answer[5:]])) if answer.startswith("CASE:") else answer
+    model = Reader(confirm=[given, given])
+    author.run(case, model, steps=2)
+    failed = author.run(case, model)["failed"]
+    assert len(failed) == 1 and why in failed[0] and author.status(case)["summary"]["waiting"] == {"A01": "confirm"}
+
+
+def test_a_decision_with_an_owed_case_cannot_go_without_tests(case, owing):
+    with pytest.raises(author.AuthorError, match="needs tests"):
+        author.without(case, "A01", "a review")
+
+
+def test_a_decision_said_to_need_no_tests_asks_for_them_once_a_case_is_owed(case):
+    author.without(case, "A01", "a review")
+    assert author.status(case)["ready"]
+    record = author.load(case)
+    plan = author.tests_plan
+    decision = plan.decisions(case)["A01"]
+    plan._write(case, {**plan.load(case), "answers": {"A01 conditions": {"sha256": decision["sha256"], "provider": "stand-in", "rows": [
+        {"list": "conditions", "units": ["A01-1"], "condition": "at least one day", "alone": False}]}}})
+    plan.settle(case, ["A01 A01-1 condition"], "author", "no test lends for no day", [OWED])
+    assert author.load(case) == record and author.status(case)["summary"]["waiting"] == {"A01": "write"}
