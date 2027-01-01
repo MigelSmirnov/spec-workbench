@@ -93,10 +93,10 @@ Boundaries:
 | send an invoice to Holded through «Documents», as a presupuesto or a draft factura (OR-107, OR-117) | owner only (R0-23) | the link, the amount and the checksum of the document, kept with the invoice (OD-50) | refused at an estimate without an object or in the archive (OD-50), and for a factura whose taken lines are not from the latest accepted version (OD-49); a failed sending is an attempt of the same invoice (OR-117); a lost answer never leads to a second document: whichever command repeats the sending, PresuPro does not send the invoice again until the outcome is known or named by the owner (R0-21, OD-27, OD-50); an outcome that «Documents» does not know is named by the owner, who gives the number or link of an existing document only when it holds neither the client's data nor the earlier number of the estimate (OD-50, OD-51) |
 | name the outcome of a sending of an invoice that «Documents» does not know (OD-50) | owner only | the same invoice, created after "exists", or, when no other attempt of it is confirmed (OD-56), open to editing and a new attempt after "does not exist" | without the owner's word PresuPro assumes no outcome (OD-50) |
 | name the outcome of a publication or of an order of the estimate document that «Documents» does not know (OD-54) | owner only | after "exists" the offer is recorded or the estimate document counts as issued; after "does not exist" it can be ordered again | without the owner's word PresuPro assumes no outcome and sends nothing again (OD-54) |
-| change the links of an invoice that has a created document or a sending of unknown outcome, one moved with its document, found after a restore or made in Holded included (OD-49, OD-50, OD-51, OD-52, OD-53) | owner only | the same invoice, with its content unchanged and the invoiced sums of the estimate recalculated | the links of a cancelled invoice are not changed (OD-49, OD-51) |
+| change the links of an invoice while it has a created document or a sending of unknown outcome, whether it was prepared in PresuPro, moved with its document, found after a restore or made in Holded (OD-49, OD-50, OD-51, OD-52, OD-53) | owner only | the same invoice, with its content unchanged and the invoiced sums of the estimate recalculated | the links of a cancelled invoice are not changed (OD-49, OD-51) |
 | cancel a created invoice, or make a new one from it in order to redo it (OD-51) | owner only | the cancelled invoice stays in the history and no longer counts as invoiced; an invoice being redone stays in effect until the new one is created in Holded, and is cancelled by itself once the new one is created and no attempt of its own has an unknown outcome; while it waits for that outcome, the estimate shows that it waits for cancellation | an invoice that has an attempt of unknown outcome, even beside a confirmed one, is not cancelled, either by the owner or by itself, until that outcome is known or named by the owner; no new invoice is made from a cancelled one, nor a second one while the first is not yet created (OD-51), nor any at an estimate in the archive, which is restored first (OD-50) |
 | record an invoice made directly in Holded, or mark that a presupuesto became a factura there (OD-51) | owner only | the invoice at the estimate, with its kind and its amount without IVA, which is its one line, and with its link or number unless that holds the client's data or the earlier number of the estimate; or the same invoice with its kind changed | an invoice made in Holded is not recorded at an estimate without an object or in the archive (OD-50), nor when an invoice in effect already has the same number or link; without both, PresuPro warns of an invoice of the same estimate, kind and amount, and the owner decides (OD-51); PresuPro does not learn by itself of an invoice made in Holded (OD-26); whether it learns through «Documents» that a presupuesto became a factura is left to State 5, and the owner marks it (OD-51) |
-| name the kind of an invoice that has a recorded Holded document and no kind, whether moved or found after a restore (OD-52, OD-53); for one found after a restore, also the sum without IVA or the tax mode that «Documents» did not name (OD-52) | owner only | the same invoice, now of the kind presupuesto or factura, or with the missing sum or tax mode | until the owner names what is missing, the invoice does not count as invoiced; a draft without a document is not named this way: the owner chooses its kind at sending (OD-53) |
+| name the kind of a created invoice that has none: one moved with its Holded document, one found after a restore, or one that was a draft in the restored copy and was confirmed by the reconciliation (OD-52, OD-53); for one found after a restore, also the sum without IVA or the tax mode that «Documents» did not name (OD-52) | owner only | the same invoice, now of the kind presupuesto or factura, or with the missing sum or tax mode | until the owner names what is missing, the invoice does not count as invoiced; a draft without a document is not named this way: the owner chooses its kind at sending (OD-53) |
 | record in a draft made by the move from a small estimate the document found for it in Holded (OD-53) | owner only | the same invoice, now created, with the kind and amount of that document, and with its link or number unless that holds the client's data or the earlier number of the estimate (OD-51); it is not sent any more, and no second invoice appears | until the owner records a document or sends the invoice, the draft stays a draft (OD-53); no document is recorded in it while the estimate is in the archive, which is restored first (OD-50) |
 | record the client's decision on a version, published or not (OR-62) | agent, by carrying it from the decisions service; owner, by hand | the decision of the whole version, kept with its source (R0-11) | a repeated delivery creates no second decision |
 | move the existing estimates into the new PresuPro | owner only, once (R0-25) | the moved estimates with their earlier sums and their invoices, among them the invoices made from the small estimates that the owner, before the move, pointed out as kept for invoices and assigned to their common estimates (OD-53); and a report that names the estimates with invoices of the kind presupuesto or without a kind (OD-53), the copies left by failed sendings that the owner pointed out, so that the owner can check Holded if in doubt (OD-53), the draft invoices made from small estimates without a recorded Holded document, so that the owner checks before sending whether Holded has one (OD-53), and each document whose link or number was replaced by an anonymised reference, without repeating the earlier number or the client's data (OD-43) | an estimate that cannot be moved is reported and stays where it was |
@@ -277,14 +277,16 @@ client's decision, orders the estimate document from «Documents»
 (OR-115), sends an invoice to Holded and chooses its kind (OR-107, OD-50), names
 the outcome of a sending, a publication or an order of the estimate document when
 «Documents» does not know it (OD-50, OD-54), changes the links of an invoice that
-has a created document or a sending of unknown outcome, one moved with its document,
-found after a restore or made in Holded included (OD-50, OD-51, OD-52, OD-53),
+has a created document or a sending of unknown outcome, whether it was prepared in
+PresuPro, moved with its document, found after a restore or made in Holded (OD-50,
+OD-51, OD-52, OD-53),
 cancels an invoice (OD-50), makes a new invoice from a created one in order to redo
 it (OD-51), records an invoice made in Holded and
-marks that a presupuesto became a factura (OD-51), names the kind of an
-invoice that has a recorded Holded document and no kind, whether moved or found
-after a restore, and the sum without IVA or the tax mode that «Documents» did not
-name for a found one (OD-52, OD-53), records in a draft made
+marks that a presupuesto became a factura (OD-51), names the kind of a
+created invoice that has none, whether moved with its Holded document, found after
+a restore, or a draft in the restored copy that the reconciliation confirmed, and
+the sum without IVA or the tax mode that «Documents» did not name for a found one
+(OD-52, OD-53), records in a draft made
 by the move from a small estimate the document found for it in Holded (OD-53), chooses the tax mode, marks a difference as borne by
 the owner and deletes a draft. The owner gives no standing approval for
 publishing an offer or for a Holded document.
@@ -325,9 +327,10 @@ client's data or the earlier number of the estimate (OD-51). With that record th
 becomes a created invoice and is not sent any more, and no second invoice appears
 (OD-53). No invoice is made from a small estimate
 without a recorded Holded document that the owner points out as a copy left by a
-failed sending: when its lines all
-have one IVA rate, it moves to the archive with that rate as its tax mode; when
-their rates differ, it stays in the running service
+failed sending: when it has an object
+and its lines all have one IVA rate, it moves to the archive with that rate as its
+tax mode; when it has no object, and so cannot be archived (OR-68), or when the
+rates of its lines differ, it stays in the running service and the report names it
 (OR-117, OD-53). The move looks only at the records of the running service and
 requires no check of Holded for such a copy; the report names every such copy, so
 that the owner can check Holded if in doubt (OD-53). Sums already shown to a
