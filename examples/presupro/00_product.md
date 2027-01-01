@@ -304,8 +304,10 @@ by a one-time move the owner starts. An estimate whose lines have different IVA
 rates stays in the running service and the report names it, since an estimate has
 one tax mode and the sums already shown do not change (OD-53). A moved estimate has
 at most one Holded document, and that document becomes an invoice at it. A small
-estimate that was kept for an invoice also has at most one. One that the owner does not point out as a copy
-left by a failed sending becomes, when all its lines have one tax rate and no sum,
+estimate that was kept for an invoice also has at most one. Only one without a
+recorded Holded document can be a copy left by a failed sending, and the owner
+points such a copy out. Any other small estimate kept for an invoice, each one with
+a recorded Holded document among them, becomes, when all its lines have one tax rate and no sum,
 document or decision of the client is lost by it, exactly one
 invoice of the common estimate the owner names for it, and not an estimate of its
 own: with the recorded facts of its Holded document or, when none is recorded, as
@@ -317,7 +319,8 @@ it in Holded: its kind and amount, and its link or number unless that holds the
 client's data or the earlier number of the estimate (OD-51). With that record the draft
 becomes a created invoice and is not sent any more, and no second invoice appears
 (OD-53). No invoice is made from a small estimate
-that the owner points out as a copy left by a failed sending: when its lines all
+without a recorded Holded document that the owner points out as a copy left by a
+failed sending: when its lines all
 have one IVA rate, it moves to the archive with that rate as its tax mode; when
 their rates differ, it stays in the running service and the report names it
 (OR-117, OD-53). Sums already shown to a
