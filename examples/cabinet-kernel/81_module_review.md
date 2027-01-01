@@ -1694,3 +1694,18 @@ accepted code of `store.page_records` enumerates the record types instead and ha
 notes stand. `flows` and `functions` see only the new enumeration member; every other module differs only in the
 accepted A24 text, its flow and source positions, and its PASS stands. State 7 round 278 raised one violation
 (the dispatcher's inline list), repaired 18ee4ca6; round 279 is clear.
+
+### Decision 101, memory is bounded for the execution as a whole (2027-01-02)
+
+Every packet was compared with the accepted case's (505a09ce) by note text, lowered specification and generation
+constraints. Three modules changed in meaning. `data_provider` gains five constants: the pause between two
+measures, the measures that confirm one, the most measures taken, and the bubblewrap options of its two reports.
+`sandbox` imports them; its notes describe the watcher that starts bubblewrap, measures the memory of the
+execution from outside and outlives the kernel process, what the kernel process does when the watcher is lost, and
+the memory bound as a limit hit in the order of outcomes, which did not change. `sandbox_runner`: a hit reaches
+the channel whatever the code does, a caught memory or scratch limit is a hit, an error no limit caused is none,
+and one hit of each kind is kept. Both modules' notes were written with their code and accepted from the Factory's
+candidates; the rounds then changed wording, not behaviour. No contract or model changes. Every other module
+differs only in the accepted text of A03 and A20's flow and in source positions, and its PASS stands. State 2
+rounds 241 (two contradictions, answered by A03 rule 5) and 242; States 3 222, 4 199 and 5 237; State 7 rounds
+280 (40 findings), 281 (three), 282 (one) and 283, clear.
