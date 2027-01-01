@@ -1090,8 +1090,9 @@ EffectAttempt M26 and the concluding NodeExecution M23 written by
 4. `capability:store.open_store`: the exclusive lock, private directory, no
    symbolic link, removal of temporary files and of value bytes no record
    names (A18 rules 1, 2, 4).
-5. `capability:sandbox.probe_sandbox`: `bubblewrap` is present and one probe
-   execution succeeds (A03 rule 8).
+5. `capability:sandbox.probe_sandbox`: `bubblewrap` is present, it and the
+   sandbox interpreter have the release's versions, and one probe execution
+   succeeds (A03 rule 8).
 6. `capability:effects.recover_in_flight_attempts`: every `in_flight` attempt
    becomes `unknown`, and when its attempt has no NodeExecution yet the
    `outcome_unknown` record is written with the attempt's number, its start

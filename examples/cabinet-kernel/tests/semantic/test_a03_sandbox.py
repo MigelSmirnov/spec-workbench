@@ -690,3 +690,94 @@ def test_signal_stays_inside_environment(semantic_runtime):
         assert len(observations) == 2, name  # the admission's case and the try
         for observed in observations:
             assert not observed.processes_left, name
+
+
+def test_memory_bounds_execution_as_whole(semantic_runtime):
+    """[witness: verification:kernel_a03_memory_bounds_execution_as_whole]
+
+    A03 Required test 15: Code whose processes each stay under `memory_bytes`
+    and together hold more than it ends `resource_exhausted`, and no process
+    survives; the same code whose processes together stay under the bound
+    concludes `passed`.
+    """
+    cv = _function(semantic_runtime, "a03_memory_whole")
+    mib = 1 << 20
+
+    # Three processes of one size, each holding its memory for the same time,
+    # far longer than the few milliseconds between two measures (rule 5).
+    def holding(size):
+        return f"""
+def run(inputs):
+    import os
+    children = []
+    ready, tell = os.pipe()
+    release, hold = os.pipe()
+    for _ in range(2):
+        child = os.fork()
+        if child == 0:
+            os.close(hold)
+            block = bytearray(b"x") * {size}
+            os.write(tell, b"1")
+            os.read(release, 1)
+            os._exit(0)
+        children.append(child)
+    block = bytearray(b"x") * {size}
+    told = 0
+    while told < 2:
+        told += len(os.read(ready, 2))
+    spin = 0
+    for _ in range(5_000_000):
+        spin += 1
+    os.close(hold)
+    for child in children:
+        os.waitpid(child, 0)
+    return {{"y": inputs["x"]}}
+"""
+
+    bound = BOUNDS["memory_bytes"]
+    over, under = 130 * mib, 20 * mib
+    assert over < bound < 3 * over and 3 * under < bound // 2
+    submission, execution = _conclude(semantic_runtime, cv, holding(over))
+    _assert_concluded(submission, execution, "resource_exhausted")
+
+    # Control: the same processes with less memory pass, so the outcome above
+    # comes from the memory they hold together, not from forking or waiting.
+    submission, execution = _conclude(semantic_runtime, cv, holding(under))
+    _assert_concluded(submission, execution, "passed")
+
+    for observed in semantic_runtime.sandbox_executions():
+        assert not observed.processes_left
+
+
+def test_caught_memory_limit_is_resource_exhausted(semantic_runtime):
+    """[witness: verification:kernel_a03_caught_memory_limit_is_resource_exhausted]
+
+    A03 Required test 16: Code that catches the error of an allocation the
+    memory limit refused and returns a conforming output ends
+    `resource_exhausted`; code that raises and catches a `MemoryError` of its
+    own, no limit being hit, concludes `passed`.
+    """
+    cv = _function(semantic_runtime, "a03_memory_caught")
+
+    refused = f"""
+def run(inputs):
+    try:
+        bytearray({2 * BOUNDS["memory_bytes"]})
+    except MemoryError:
+        return {{"y": inputs["x"]}}
+    raise AssertionError("the allocation was not refused")
+"""
+    submission, execution = _conclude(semantic_runtime, cv, refused)
+    # A03 rule 5: a limit that was hit decides before what was returned.
+    _assert_concluded(submission, execution, "resource_exhausted")
+    assert not execution.outputs
+
+    own = """
+def run(inputs):
+    try:
+        raise MemoryError("the code's own")
+    except MemoryError:
+        return {"y": inputs["x"]}
+"""
+    submission, execution = _conclude(semantic_runtime, cv, own)
+    _assert_concluded(submission, execution, "passed")

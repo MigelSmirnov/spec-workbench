@@ -249,12 +249,24 @@ and no detection promises the runtime cannot keep.
    catches it and returns a conforming output: `timeout` and `resource_exhausted`
    still come first. These traps classify ordinary attempts; the isolation of
    rule 1 is the security boundary, not the traps.
-5. ResourceBounds M04 are enforced with `setrlimit` (address space, each
-   scratch file's size, processes), set inside the environment before the code
-   loads and beyond the code's power to raise, and with the parent's own wall
-   deadline and output count; how is the sandbox's own (decision 30). A limit
-   that cannot be set means the code is not loaded and the execution is
-   `crashed`. The output count is the sum of the canonical JSON bytes of every
+5. ResourceBounds M04 are enforced with `setrlimit` (address space of each
+   process, each scratch file's size, processes), set inside the environment
+   before the code loads and beyond the code's power to raise, and from outside
+   with the wall deadline, the output count and the measure of memory; how is
+   the sandbox's own (decisions 30 and 101). A limit that cannot be set means
+   the code is not loaded and the execution is `crashed`.
+   `memory_bytes` bounds the execution as a whole: what all its processes
+   together keep in memory, memory files, the files of the environment's own
+   in-memory file systems and the contents of pipes included, shared memory
+   counted once; pages of files on disk do not count. It is measured from
+   outside every few milliseconds, and the environment is killed once the
+   measure is over the bound, which is a memory limit hit. The bound is soft
+   (owner, 2027-01-01): the code can pass it by what it fills between two
+   measures, and an excess shorter than that may go unseen. Where the measure
+   cannot be taken, the environment is killed and the execution is `crashed`.
+   A memory or scratch limit that was hit is a hit also when the code caught
+   the error and returned a conforming output; an error of the same type that
+   no limit caused is none. The output count is the sum of the canonical JSON bytes of every
    `value` output — for an output that has none, the bytes of its JSON text as
    returned — and the bytes of every `file` output of the one call of `run` —
    for a `many` file output, the sum of its elements' bytes. Outcomes are closed and checked in this order, the first that holds
@@ -277,8 +289,9 @@ and no detection promises the runtime cannot keep.
    the kernel process stops all the same, and recovery executes the element
    again, as it does every function element without a concluded record.
 8. The kernel checks at start, before recovery and before the surface opens,
-   that `bubblewrap` is present and that one probe execution succeeds; without
-   both it does not start, and says why. A running kernel therefore always has
+   that `bubblewrap` is present, that it and the sandbox interpreter have the
+   versions the release pins (A20 rule 3), and that one probe execution
+   succeeds; without all of these it does not start, and says why. A running kernel therefore always has
    a sandbox.
 
 ### Formal invariants
@@ -362,6 +375,14 @@ A03-5: cleanup_unconfirmed -> outcome = crashed AND detail = cleanup_failed
      has exited normally, a further process of that group has not been signalled,
      and no process of the environment is left (owner, 2026-12-18).
      [witness: verification:kernel_a03_signal_stays_inside_environment]
+15. A03-4: Code whose processes each stay under `memory_bytes` and together hold
+     more than it ends `resource_exhausted`, and no process survives; the same
+     code whose processes together stay under the bound concludes `passed`.
+     [witness: verification:kernel_a03_memory_bounds_execution_as_whole]
+16. A03-4: Code that catches the error of an allocation the memory limit refused
+     and returns a conforming output ends `resource_exhausted`; code that raises
+     and catches a `MemoryError` of its own, no limit being hit, concludes `passed`.
+     [witness: verification:kernel_a03_caught_memory_limit_is_resource_exhausted]
 
 ### Consequence
 

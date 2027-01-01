@@ -3585,7 +3585,47 @@ as code.
       `65_imports.json` as `FlowVersionContent` already is (decision 79);
       decision 97 stands.
 
+## Decisions closed by running the sandbox modules (2027-01-01)
+
+`sandbox` and `sandbox_runner` were written again by an agent that could run
+them (Factory PRs #482 to #484); what it measured stands in the Factory beside
+the candidates.
+
+101. **Memory is bounded for the execution as a whole, by a watcher; a limit that was hit decides.**
+    - *Was.* A03 rule 5 named `setrlimit` as the means for memory. It bounds
+      the address space of one process, so several processes, or memory files,
+      could together hold several times `memory_bytes`. The peak the execution
+      reported was bubblewrap's `ru_maxrss`, into which Linux carries the size
+      of the process that started it, the kernel. A23 rule 2 rested on the
+      parent-death signal alone. The note of `runner_source` judged code that
+      caught a memory or scratch error by what it returned, against the order
+      of A03 rule 5.
+    - *Became (owner, 2027-01-01).* `execute_function` starts one small watcher
+      process, the parent of bubblewrap. It measures the memory of the whole
+      environment from outside, kills the environment over the bound, and
+      outlives the kernel process until the environment is gone; when the
+      watcher is lost, the kernel process ends the environment itself. The
+      reported peak is the execution's own. A caught limit is a hit.
+    - *Soft bound, accepted by the owner.* Measured on a four-core machine, fast
+      code passed 128 MiB by 8 to 121 MiB for an instant. An execution takes
+      about 50 ms where it took 34 ms. A hard bound needs a control group
+      delegated to the kernel's service.
+    - Not chosen: a control group now. It asks a right of the host that the
+      kernel's user does not have, and A20 rule 3 names Linux alone.
+    - *One hit of each kind.* `read_runner_report` keeps the first trap hit and
+      no later one: the outcome asks only whether there is one.
+      `RunnerReport.trap_hits` keeps its type and holds at most one name.
+    - *The start check.* A03 rule 8 named the presence of bubblewrap and one
+      probe, while A20 rule 3 pins versions and `probe_sandbox` compared them
+      (decision 25). Rule 8 now names the versions too; the code does not change.
+    - No model, contract, constant, ceiling or outcome changes.
+
 ## Texts of earlier states changed by State 6
+
+- State 2 (2027-01-01, decision 101): A03 rules 5 and 8, required tests 15 and
+  16. State 4: the start's probe step. State 5: the same three operations,
+  `execute_function`, `read_runner_report` and `probe_sandbox`. Reopens the
+  rounds of States 2, 4 and 5.
 
 - States 0, 2, 3, 4 and 5 (2026-12-31, decision 100): the inspect action and
   K-18 name processes, their versions and the active one (State 0); A24

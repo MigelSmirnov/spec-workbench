@@ -1360,7 +1360,7 @@ Every byte the runner wrote to its channel, read by the parent until the channel
 
 ### Outputs
 
-The trap hits in the order they were written, whether a bound was hit inside, the type and message of an exception that escaped loading or `run`, and the outputs `run` returned, each as JSON text, a file, a file list or not representable.
+The first trap hit, if any (A03 rule 4: any hit decides, so no later one is kept), whether a bound was hit inside, the type and message of an exception that escaped loading or `run`, and the outputs `run` returned, each as JSON text, a file, a file list or not representable.
 
 ### Observable effect
 
@@ -1938,7 +1938,7 @@ rule 2).
 
 ### Enforces
 
-Isolation, traps, limits set by the runner before the code loads, deadline and output count kept from outside, and the outcome order of A03; outputs validated against the output ports with
+Isolation, traps, limits set by the runner before the code loads, deadline, output count and the memory of the execution as a whole kept from outside, and the outcome order of A03; outputs validated against the output ports with
 `canonical_values.fit_port_value`, the bound passed being the execution's
 `output_bytes`; `stored_value_bytes_max` and the spool ceilings are not the
 sandbox's — `runs` and `store` apply them after the execution has otherwise
@@ -1958,7 +1958,7 @@ Writes no record; runs a process.
 
 ### Owner
 
-`module:sandbox`. At start, empty the exchange area, then check that bubblewrap is present and one probe execution succeeds.
+`module:sandbox`. At start, empty the exchange area, then check that bubblewrap is present, that it and the interpreter have the release's versions and that one probe execution succeeds.
 
 ### Callers
 
@@ -1983,7 +1983,8 @@ this kernel process makes its exchange directories in (A23).
 ### Enforces
 
 The exchange area emptied before the probe (A23 rules 3 and 4); `bubblewrap`
-present and one probe execution succeeds (A03 rule 8).
+present, it and the sandbox interpreter of the versions the release pins, and
+one probe execution succeeds (A03 rule 8).
 
 ### Errors
 
