@@ -1,0 +1,116 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "A03 rule 8 — runtime version checks",
+   "kind": "missing dependency",
+   "text": "The pinned Python dependencies and sandbox runtime of A20\n  rule 3 are a release artifact built and checked outside the running kernel;\n  at run time only `sandbox.probe_sandbox` checks that a sandbox works. No\n  module owns them: the release that builds the kernel selects, records and\n  verifies them, and `data_provider` holds no pin.",
+   "question": "Which module supplies the release’s expected bubblewrap and interpreter versions to `sandbox.probe_sandbox`, and who compares them with the installed versions before running the probe?",
+   "options": [
+    "The release generates a version record that `sandbox` reads and compares at startup.",
+    "The release supplies the expected versions through `data_provider` and `sandbox` compares them.",
+    "A release-supplied checker performs the comparisons and `sandbox` requires its success before probing."
+   ],
+   "default_guess": "Have the release generate a version record and assign both comparisons and the failure reason to `sandbox.probe_sandbox`.",
+   "witness": {
+    "initial": "The release was checked when built. The installed bubblewrap version has since changed, and a probe would still succeed.",
+    "events": [
+     "The owner starts the kernel.",
+     "The surface calls `sandbox.probe_sandbox` before recovery."
+    ],
+    "outcomes": [
+     "The probe checks functionality alone and the kernel starts.",
+     "The probe detects the version mismatch and the kernel refuses to start before recovery."
+    ],
+    "observer": "The owner starting the kernel and callers waiting for the surface."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 — execution-wide memory enforcement",
+   "kind": "ownership boundary",
+   "text": "the wall deadline and the output\ncount kept from outside, the closed outcome order",
+   "question": "Does `sandbox` own the entire external memory monitor, including accounting across processes and shared resources, sampling throughout interpreter life, killing on excess or an unavailable reading, and distinguishing a failed read from a delayed measure? How does that responsibility fit its exclusion of the runner’s limits?",
+   "options": [
+    "Assign the entire external monitor to `sandbox` and restrict the runner’s limit ownership to inside enforcement.",
+    "Assign acquisition and decoding of host measurements to a named lower module and make `sandbox` own scheduling, comparison and termination."
+   ],
+   "default_guess": "Assign the external monitor and its lifecycle to `sandbox`, with `sandbox_runner` responsible for setting the per-process limits inside the environment.",
+   "witness": {
+    "initial": "A function has a 128 MiB memory bound and enough time and processes for two workers.",
+    "events": [
+     "The workers each retain 75 MiB of distinct anonymous memory for many sampling intervals.",
+     "Each stays below its address-space limit and the function would return the expected output."
+    ],
+    "outcomes": [
+     "A parent watching only the listed deadline and output count accepts the runner’s successful report.",
+     "A parent measuring the whole execution kills it and reports `resource_exhausted`."
+    ],
+    "observer": "The submitting agent sees a different trial outcome and admission verdict."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 — evidence of a caught limit hit",
+   "kind": "missing fact producer",
+   "text": "the reading of\nthe report it sent to the parent: trap hits, resource hits, the exception that\nescaped, the returned outputs.",
+   "question": "Who establishes and retains evidence that a memory or scratch limit actually refused an operation, including in a child whose code caught the error, and how does that evidence reach the outcome owner independently of escaped exceptions and aggregate samples?",
+   "options": [
+    "`sandbox_runner` detects and reports actual inside limit hits from every process, and `sandbox` combines them with outside observations.",
+    "`sandbox` observes limit refusals externally and uses the runner report only for facts available inside."
+   ],
+   "default_guess": "Assign evidence of inside limit refusals to `sandbox_runner` and require `sandbox` to combine that evidence with external hits before deciding the outcome.",
+   "witness": {
+    "initial": "A trial has ample wall time and its aggregate memory readings remain below the bound.",
+    "events": [
+     "The implementation attempts an allocation refused by the per-process address-space limit.",
+     "It catches `MemoryError` and returns the expected output."
+    ],
+    "outcomes": [
+     "The runner reports the refusal as a resource hit and the trial ends `resource_exhausted`.",
+     "The runner reports only the returned output and no escaped exception, and the parent records `passed`."
+    ],
+    "observer": "The author reading trial evidence and the kernel deciding admission."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 — resource accounting and capture eligibility",
+   "kind": "missing handoff",
+   "text": "`sandbox` reports that outcome with `SandboxResult.stop_required` true and stops nothing. The module that called\n  `sandbox.execute_function` writes the execution's record in its usual store\n  call — `runs` the NodeExecution, `functions` the TrialExecution — then does\n  nothing more in that request",
+   "question": "Who computes the final memory figure from external measurements and the system’s per-process resident peak, and how do both record writers learn that an environment was granted even when code never loaded, no sample was taken, or an unreported end requires zero memory? Which fact does capture use to distinguish such an execution from a node that never ran?",
+   "options": [
+    "`sandbox` returns resource usage for every environment granted, with absence reserved for no environment, and both writers preserve that distinction.",
+    "`sandbox` passes an explicit environment-granted fact and the accounting observations to a named common record builder that computes usage for both writers."
+   ],
+   "default_guess": "Have `sandbox` compute the final resource usage once and return it whenever an environment was granted. Preserve present zero usage separately from absent usage and use presence for the sandbox part of the capture check.",
+   "witness": {
+    "initial": "A real function node has readable inputs and its run retains its spool.",
+    "events": [
+     "The sandbox grants an environment, but a limit cannot be set before the implementation loads.",
+     "The environment ends with cleanup confirmed before the first aggregate sample, and the system reports a nonzero resident peak.",
+     "The owner inspects the failed trace and requests capture."
+    ],
+    "outcomes": [
+     "The trace records the resident peak and the failed execution qualifies for capture.",
+     "The writer treats the missing runner execution report as no execution, omits resource usage and refuses capture."
+    ],
+    "observer": "The owner inspecting the trace and the agent repairing the slot."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 and A23 — unreported environment end",
+   "kind": "contradiction",
+   "text": "A03 rule 7 records the execution `crashed` with\n  `cleanup_failed` and then stops the kernel; the record comes first, so that\n  start-up recovery finds the element concluded and does not execute it again.",
+   "question": "How must State 3 reconcile A03 rule 5’s `crashed` with `cleanup_failed` for an unreported environment end and M07’s `crashed` with A23 required test 4’s `crashed` spelling versus A03 rule 5’s `crashed` outcome vocabulary in the supplied texts?",
+   "options": [
+    "Use the exact outcome and detail specified by A03 rules 5 and 7 across the sandbox result and both record writers."
+   ],
+   "default_guess": "Use `crashed` with `cleanup_failed` and zero named memory when the environment’s end was not reported."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"A03 rule 8 — runtime version checks\",\"kind\":\"missing dependency\",\"text\":\"The pinned Python dependencies and sandbox runtime of A20\\n  rule 3 are a release artifact built and checked outside the running kernel;\\n  at run time only `sandbox.probe_sandbox` checks that a sandbox works. No\\n  module owns them: the release that builds the kernel selects, records and\\n  verifies them, and `data_provider` holds no pin.\",\"question\":\"Which module supplies the release’s expected bubblewrap and interpreter versions to `sandbox.probe_sandbox`, and who compares them with the installed versions before running the probe?\",\"options\":[\"The release generates a version record that `sandbox` reads and compares at startup.\",\"The release supplies the expected versions through `data_provider` and `sandbox` compares them.\",\"A release-supplied checker performs the comparisons and `sandbox` requires its success before probing.\"],\"default_guess\":\"Have the release generate a version record and assign both comparisons and the failure reason to `sandbox.probe_sandbox`.\",\"witness\":{\"initial\":\"The release was checked when built. The installed bubblewrap version has since changed, and a probe would still succeed.\",\"events\":[\"The owner starts the kernel.\",\"The surface calls `sandbox.probe_sandbox` before recovery.\"],\"outcomes\":[\"The probe checks functionality alone and the kernel starts.\",\"The probe detects the version mismatch and the kernel refuses to start before recovery.\"],\"observer\":\"The owner starting the kernel and callers waiting for the surface.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 — execution-wide memory enforcement\",\"kind\":\"ownership boundary\",\"text\":\"the wall deadline and the output\\ncount kept from outside, the closed outcome order\",\"question\":\"Does `sandbox` own the entire external memory monitor, including accounting across processes and shared resources, sampling throughout interpreter life, killing on excess or an unavailable reading, and distinguishing a failed read from a delayed measure? How does that responsibility fit its exclusion of the runner’s limits?\",\"options\":[\"Assign the entire external monitor to `sandbox` and restrict the runner’s limit ownership to inside enforcement.\",\"Assign acquisition and decoding of host measurements to a named lower module and make `sandbox` own scheduling, comparison and termination.\"],\"default_guess\":\"Assign the external monitor and its lifecycle to `sandbox`, with `sandbox_runner` responsible for setting the per-process limits inside the environment.\",\"witness\":{\"initial\":\"A function has a 128 MiB memory bound and enough time and processes for two workers.\",\"events\":[\"The workers each retain 75 MiB of distinct anonymous memory for many sampling intervals.\",\"Each stays below its address-space limit and the function would return the expected output.\"],\"outcomes\":[\"A parent watching only the listed deadline and output count accepts the runner’s successful report.\",\"A parent measuring the whole execution kills it and reports `resource_exhausted`.\"],\"observer\":\"The submitting agent sees a different trial outcome and admission verdict.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 — evidence of a caught limit hit\",\"kind\":\"missing fact producer\",\"text\":\"the reading of\\nthe report it sent to the parent: trap hits, resource hits, the exception that\\nescaped, the returned outputs.\",\"question\":\"Who establishes and retains evidence that a memory or scratch limit actually refused an operation, including in a child whose code caught the error, and how does that evidence reach the outcome owner independently of escaped exceptions and aggregate samples?\",\"options\":[\"`sandbox_runner` detects and reports actual inside limit hits from every process, and `sandbox` combines them with outside observations.\",\"`sandbox` observes limit refusals externally and uses the runner report only for facts available inside.\"],\"default_guess\":\"Assign evidence of inside limit refusals to `sandbox_runner` and require `sandbox` to combine that evidence with external hits before deciding the outcome.\",\"witness\":{\"initial\":\"A trial has ample wall time and its aggregate memory readings remain below the bound.\",\"events\":[\"The implementation attempts an allocation refused by the per-process address-space limit.\",\"It catches `MemoryError` and returns the expected output.\"],\"outcomes\":[\"The runner reports the refusal as a resource hit and the trial ends `resource_exhausted`.\",\"The runner reports only the returned output and no escaped exception, and the parent records `passed`.\"],\"observer\":\"The author reading trial evidence and the kernel deciding admission.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 — resource accounting and capture eligibility\",\"kind\":\"missing handoff\",\"text\":\"`sandbox` reports that outcome with `SandboxResult.stop_required` true and stops nothing. The module that called\\n  `sandbox.execute_function` writes the execution's record in its usual store\\n  call — `runs` the NodeExecution, `functions` the TrialExecution — then does\\n  nothing more in that request\",\"question\":\"Who computes the final memory figure from external measurements and the system’s per-process resident peak, and how do both record writers learn that an environment was granted even when code never loaded, no sample was taken, or an unreported end requires zero memory? Which fact does capture use to distinguish such an execution from a node that never ran?\",\"options\":[\"`sandbox` returns resource usage for every environment granted, with absence reserved for no environment, and both writers preserve that distinction.\",\"`sandbox` passes an explicit environment-granted fact and the accounting observations to a named common record builder that computes usage for both writers.\"],\"default_guess\":\"Have `sandbox` compute the final resource usage once and return it whenever an environment was granted. Preserve present zero usage separately from absent usage and use presence for the sandbox part of the capture check.\",\"witness\":{\"initial\":\"A real function node has readable inputs and its run retains its spool.\",\"events\":[\"The sandbox grants an environment, but a limit cannot be set before the implementation loads.\",\"The environment ends with cleanup confirmed before the first aggregate sample, and the system reports a nonzero resident peak.\",\"The owner inspects the failed trace and requests capture.\"],\"outcomes\":[\"The trace records the resident peak and the failed execution qualifies for capture.\",\"The writer treats the missing runner execution report as no execution, omits resource usage and refuses capture.\"],\"observer\":\"The owner inspecting the trace and the agent repairing the slot.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 and A23 — unreported environment end\",\"kind\":\"contradiction\",\"text\":\"A03 rule 7 records the execution `crashed` with\\n  `cleanup_failed` and then stops the kernel; the record comes first, so that\\n  start-up recovery finds the element concluded and does not execute it again.\",\"question\":\"How must State 3 reconcile A03 rule 5’s `crashed` with `cleanup_failed` for an unreported environment end and M07’s `crashed` with A23 required test 4’s `crashed` spelling versus A03 rule 5’s `crashed` outcome vocabulary in the supplied texts?\",\"options\":[\"Use the exact outcome and detail specified by A03 rules 5 and 7 across the sandbox result and both record writers.\"],\"default_guess\":\"Use `crashed` with `cleanup_failed` and zero named memory when the environment’s end was not reported.\"}] }",
+ "set_aside": []
+}

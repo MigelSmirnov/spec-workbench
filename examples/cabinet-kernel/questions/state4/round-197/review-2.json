@@ -1,0 +1,204 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 and required test 15",
+   "kind": "contradiction",
+   "text": "an excess no measure saw is not a hit. A03-4: Code whose processes each stay under `memory_bytes` and together hold\n     more than it, for far longer than the pause between two measures, ends\n     `resource_exhausted`, and no process survives",
+   "question": "Does test 15 require a measure that actually observes the excess? The host may delay a measure beyond a sustained excess, however long it lasts relative to the intended pause.",
+   "options": [
+    "Require an observed excess in test 15 and permit success when every measure misses it.",
+    "Require exhaustion for sustained excess and revise the soft-bound and host-delay rules to define how that is guaranteed."
+   ],
+   "default_guess": "Require an observed excess in test 15 and use rule 5 for missed excesses.",
+   "witness": {
+    "initial": "A trial has a generous wall deadline. Its processes can together exceed the bound without any individual limit being hit.",
+    "events": [
+     "The sandbox takes two under-bound measures a few milliseconds apart.",
+     "The code holds aggregate memory above the bound for hundreds of milliseconds while the host delays the next measure.",
+     "The code releases the memory before the next measure, returns the expected output and cleans up normally."
+    ],
+    "outcomes": [
+     "Rule 5 finds no hit and the trial passes.",
+     "Test 15 requires `resource_exhausted` because the excess lasted far longer than the ordinary pause."
+    ],
+    "observer": "The author reading the trial outcome and admission verdict."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 and required test 15, outcome precedence",
+   "kind": "contradiction",
+   "text": "the same code whose processes\n     together stay under the bound, returning the expected output, concludes\n     `passed`.",
+   "question": "Should test 15 require that no other outcome takes precedence and cleanup is confirmed? Its under-bound case permits an expected output after a caught trap, and its over-bound case permits a simultaneous timeout.",
+   "options": [
+    "Qualify both cases by the remaining A03 outcome conditions and confirmed cleanup.",
+    "Give these memory test cases precedence over the closed outcome order."
+   ],
+   "default_guess": "Keep A03-4's outcome order and qualify both test cases.",
+   "witness": {
+    "initial": "A trial case expects a fixed output. The code stays under every resource bound.",
+    "events": [
+     "The code calls `time.time()`, catches the trap and returns the expected output.",
+     "The sandbox confirms cleanup before the deadline."
+    ],
+    "outcomes": [
+     "Test 15's under-bound clause gives `passed`.",
+     "A03 rule 4 and A03-4 give `sandbox_violation` for the recorded trap."
+    ],
+    "observer": "The agent reading the trial evidence."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 required test 16, caught allocation failure",
+   "kind": "contradiction",
+   "text": "Code that catches the error of an allocation the memory limit refused\n     and returns a conforming output ends `resource_exhausted`",
+   "question": "Does test 16 require a timely return and confirmed cleanup before it mandates `resource_exhausted`?",
+   "options": [
+    "Apply the test only when neither timeout nor unconfirmed cleanup holds.",
+    "Make a caught allocation refusal override those outcomes."
+   ],
+   "default_guess": "Apply the test only after ruling out unconfirmed cleanup and timeout.",
+   "witness": {
+    "initial": "A trial runs with an enforceable address-space limit and a valid expected output.",
+    "events": [
+     "The interpreter refuses an allocation because of the limit.",
+     "The code catches the error and returns the expected output within the deadline.",
+     "The sandbox cannot confirm removal of the exchange directory."
+    ],
+    "outcomes": [
+     "Test 16 gives `resource_exhausted`.",
+     "A03 rules 5 and 7 give `crashed` with `cleanup_failed` and require the kernel to stop."
+    ],
+    "observer": "The submitting agent sees whether admission completes or the kernel stops."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5, release version checks\",\"kind\":\"missing decision\",\"text\":\"it and the sandbox interpreter have the release's versions\",\"question\":\"Which exact bubblewrap version and CPython patch version must the probe accept? A20 rule 3 names only CPython 3.12 and supplies no bubblewrap version.\",\"options\":[\"Supply both exact versions in the release pins and require equality.\",\"Accept every CPython 3.12 patch and specify a separate bubblewrap compatibility rule.\"],\"default_guess\":\"Require exact equality against two release-supplied pins and refuse startup if either pin is unavailable.\",\"witness\":{\"initial\":\"The host has CPython 3.12.8 and bubblewrap installed. Both work, and the supplied release text identifies only CPython 3.12.\",\"events\":[\"The host starts the kernel.\",\"The sandbox reads both versions and can run the probe successfully.\"],\"outcomes\":[\"The kernel accepts the 3.12 series and the working bubblewrap installation and begins recovery.\",\"The kernel cannot establish both exact matches and stops before recovery.\"],\"observer\":\"The host operator and callers waiting for the surface to open.\"}},{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5, scope of the start check\",\"kind\":\"contradiction\",\"text\":\"the start check (rule 8) asks only that a probe execution succeeds\",\"question\":\"How should A03 rule 1's restriction on the start check be reconciled with rule 8 and step 5 requiring both version checks even when the execution succeeds?\",\"options\":[\"Limit rule 1's restriction to inspecting the network configuration and require both version checks.\",\"Make a successful execution the sole startup criterion and remove the independent version requirements.\"],\"default_guess\":\"Apply rule 8 and step 5. Restrict rule 1's statement to network inspection.\",\"witness\":{\"initial\":\"The store and installation pass their checks. The sandbox interpreter is CPython 3.11 and bubblewrap matches the release.\",\"events\":[\"The host starts the kernel.\",\"The sandbox runs a probe that returns the expected output and cleans up successfully.\"],\"outcomes\":[\"A03 rule 1's probe-only check passes and recovery begins.\",\"A03 rule 8 and step 5 reject the interpreter version and stop startup before recovery.\"],\"observer\":\"The operator sees whether the kernel starts. The owner sees whether outstanding attempts undergo recovery.\"}},{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5, first failure within the sandbox check\",\"kind\":\"ambiguous failure order\",\"text\":\"`bubblewrap` is present, it and the\\n   sandbox interpreter have the release's versions, and one probe execution\\n   succeeds (A03 rule 8).\",\"question\":\"When both installed versions fail their checks, which failure must the sandbox report first, and may it launch the probe after detecting a mismatch?\",\"options\":[\"Check bubblewrap presence, bubblewrap version, interpreter version and probe execution in order, stopping at the first failure.\",\"Check both versions together and report all mismatches as one failed check before launching the probe.\"],\"default_guess\":\"Check in the listed order and stop before launching the probe on the first mismatch.\",\"witness\":{\"initial\":\"Both programs are present and both differ from the release pins. Steps 1–4 pass.\",\"events\":[\"The host starts the kernel.\",\"The surface calls `capability:sandbox.probe_sandbox`.\"],\"outcomes\":[\"The operator receives only the bubblewrap version failure.\",\"The operator receives both version failures together.\"],\"observer\":\"The operator diagnosing the failed start.\"}},{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5, probe execution and memory measurement\",\"kind\":\"unspecified success criterion\",\"text\":\"one probe execution\\n   succeeds (A03 rule 8).\",\"question\":\"Must the probe obtain at least one successful external memory measure before recovery, or does an otherwise successful execution that ends before the first measure suffice?\",\"options\":[\"Require the probe to demonstrate a successful external memory read while the interpreter lives.\",\"Accept the ordinary successful execution outcome even if the host delayed every measure until after exit.\"],\"default_guess\":\"Require one successful external measure during the probe and name an unavailable memory read as the startup failure.\",\"witness\":{\"initial\":\"Both versions match. The host does not offer a read needed to measure live sandbox memory. A running run has an unconcluded function element.\",\"events\":[\"The host starts the kernel.\",\"The host delays the sandbox monitor until the short probe has exited normally with correct output and confirmed cleanup.\",\"The system reports the probe's end and resident size.\"],\"outcomes\":[\"The sandbox accepts the successful probe. Recovery executes the longer function, encounters the unavailable read while it lives and records `crashed`.\",\"The sandbox requires evidence that live measurement works and stops startup before the run advances.\"],\"observer\":\"The operator sees the startup result and the run owner sees whether recovery recorded a failed element.\"}},{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5, unconfirmed probe cleanup\",\"kind\":\"missing failure action\",\"text\":\"Cleanup duty: if a re-executed function's cleanup cannot be confirmed,\\n  `module:runs` writes its NodeExecution `crashed` with `cleanup_failed`,\\n  advances nothing further, and `module:surface` stops the start\",\"question\":\"When the startup probe itself has unconfirmed cleanup, who receives and records its `cleanup_failed` outcome and resource usage before the process exits? The flow specifies a writer only for a recovered function, and neither M07 nor M23 identifies a startup probe.\",\"options\":[\"Have `module:sandbox` return the outcome and resources to `module:surface` for a startup diagnostic only, explicitly exempting probes from durable execution records.\",\"Define a probe record and name the module and store operation that write it before shutdown.\"],\"default_guess\":\"Have `module:surface` report `cleanup_failed` as the startup reason and exit non-zero without creating a trial or run record.\",\"witness\":{\"initial\":\"Both version checks pass and the store is open.\",\"events\":[\"The sandbox launches the startup probe.\",\"The probe returns valid output, but the sandbox cannot confirm the environment's end.\",\"The sandbox discards the output and reports `cleanup_failed` with zero memory.\"],\"outcomes\":[\"The surface reports the reason and exits with only a startup diagnostic.\",\"The kernel persists a probe failure with its resource usage before exiting.\"],\"observer\":\"The operator inspecting the failure after restart.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 and required test 15\",\"kind\":\"contradiction\",\"text\":\"an excess no measure saw is not a hit. A03-4: Code whose processes each stay under `memory_bytes` and together hold\\n     more than it, for far longer than the pause between two measures, ends\\n     `resource_exhausted`, and no process survives\",\"question\":\"Does test 15 require a measure that actually observes the excess? The host may delay a measure beyond a sustained excess, however long it lasts relative to the intended pause.\",\"options\":[\"Require an observed excess in test 15 and permit success when every measure misses it.\",\"Require exhaustion for sustained excess and revise the soft-bound and host-delay rules to define how that is guaranteed.\"],\"default_guess\":\"Require an observed excess in test 15 and use rule 5 for missed excesses.\",\"witness\":{\"initial\":\"A trial has a generous wall deadline. Its processes can together exceed the bound without any individual limit being hit.\",\"events\":[\"The sandbox takes two under-bound measures a few milliseconds apart.\",\"The code holds aggregate memory above the bound for hundreds of milliseconds while the host delays the next measure.\",\"The code releases the memory before the next measure, returns the expected output and cleans up normally.\"],\"outcomes\":[\"Rule 5 finds no hit and the trial passes.\",\"Test 15 requires `resource_exhausted` because the excess lasted far longer than the ordinary pause.\"],\"observer\":\"The author reading the trial outcome and admission verdict.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 and required test 15, outcome precedence\",\"kind\":\"contradiction\",\"text\":\"the same code whose processes\\n     together stay under the bound, returning the expected output, concludes\\n     `passed`.\",\"question\":\"Should test 15 require that no other outcome takes precedence and cleanup is confirmed? Its under-bound case permits an expected output after a caught trap, and its over-bound case permits a simultaneous timeout.\",\"options\":[\"Qualify both cases by the remaining A03 outcome conditions and confirmed cleanup.\",\"Give these memory test cases precedence over the closed outcome order.\"],\"default_guess\":\"Keep A03-4's outcome order and qualify both test cases.\",\"witness\":{\"initial\":\"A trial case expects a fixed output. The code stays under every resource bound.\",\"events\":[\"The code calls `time.time()`, catches the trap and returns the expected output.\",\"The sandbox confirms cleanup before the deadline.\"],\"outcomes\":[\"Test 15's under-bound clause gives `passed`.\",\"A03 rule 4 and A03-4 give `sandbox_violation` for the recorded trap.\"],\"observer\":\"The agent reading the trial evidence.\"}},{\"unit\":\"context\",\"subject\":\"A03 required test 16, caught allocation failure\",\"kind\":\"contradiction\",\"text\":\"Code that catches the error of an allocation the memory limit refused\\n     and returns a conforming output ends `resource_exhausted`\",\"question\":\"Does test 16 require a timely return and confirmed cleanup before it mandates `resource_exhausted`?\",\"options\":[\"Apply the test only when neither timeout nor unconfirmed cleanup holds.\",\"Make a caught allocation refusal override those outcomes.\"],\"default_guess\":\"Apply the test only after ruling out unconfirmed cleanup and timeout.\",\"witness\":{\"initial\":\"A trial runs with an enforceable address-space limit and a valid expected output.\",\"events\":[\"The interpreter refuses an allocation because of the limit.\",\"The code catches the error and returns the expected output within the deadline.\",\"The sandbox cannot confirm removal of the exchange directory.\"],\"outcomes\":[\"Test 16 gives `resource_exhausted`.\",\"A03 rules 5 and 7 give `crashed` with `cleanup_failed` and require the kernel to stop.\"],\"observer\":\"The submitting agent sees whether admission completes or the kernel stops.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5, release version checks",
+   "kind": "missing decision",
+   "text": "it and the sandbox interpreter have the release's versions",
+   "question": "Which exact bubblewrap version and CPython patch version must the probe accept? A20 rule 3 names only CPython 3.12 and supplies no bubblewrap version.",
+   "options": [
+    "Supply both exact versions in the release pins and require equality.",
+    "Accept every CPython 3.12 patch and specify a separate bubblewrap compatibility rule."
+   ],
+   "default_guess": "Require exact equality against two release-supplied pins and refuse startup if either pin is unavailable.",
+   "witness": {
+    "initial": "The host has CPython 3.12.8 and bubblewrap installed. Both work, and the supplied release text identifies only CPython 3.12.",
+    "events": [
+     "The host starts the kernel.",
+     "The sandbox reads both versions and can run the probe successfully."
+    ],
+    "outcomes": [
+     "The kernel accepts the 3.12 series and the working bubblewrap installation and begins recovery.",
+     "The kernel cannot establish both exact matches and stops before recovery."
+    ],
+    "observer": "The host operator and callers waiting for the surface to open."
+   }
+  },
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5, scope of the start check",
+   "kind": "contradiction",
+   "text": "the start check (rule 8) asks only that a probe execution succeeds",
+   "question": "How should A03 rule 1's restriction on the start check be reconciled with rule 8 and step 5 requiring both version checks even when the execution succeeds?",
+   "options": [
+    "Limit rule 1's restriction to inspecting the network configuration and require both version checks.",
+    "Make a successful execution the sole startup criterion and remove the independent version requirements."
+   ],
+   "default_guess": "Apply rule 8 and step 5. Restrict rule 1's statement to network inspection.",
+   "witness": {
+    "initial": "The store and installation pass their checks. The sandbox interpreter is CPython 3.11 and bubblewrap matches the release.",
+    "events": [
+     "The host starts the kernel.",
+     "The sandbox runs a probe that returns the expected output and cleans up successfully."
+    ],
+    "outcomes": [
+     "A03 rule 1's probe-only check passes and recovery begins.",
+     "A03 rule 8 and step 5 reject the interpreter version and stop startup before recovery."
+    ],
+    "observer": "The operator sees whether the kernel starts. The owner sees whether outstanding attempts undergo recovery."
+   }
+  },
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5, first failure within the sandbox check",
+   "kind": "ambiguous failure order",
+   "text": "`bubblewrap` is present, it and the\n   sandbox interpreter have the release's versions, and one probe execution\n   succeeds (A03 rule 8).",
+   "question": "When both installed versions fail their checks, which failure must the sandbox report first, and may it launch the probe after detecting a mismatch?",
+   "options": [
+    "Check bubblewrap presence, bubblewrap version, interpreter version and probe execution in order, stopping at the first failure.",
+    "Check both versions together and report all mismatches as one failed check before launching the probe."
+   ],
+   "default_guess": "Check in the listed order and stop before launching the probe on the first mismatch.",
+   "witness": {
+    "initial": "Both programs are present and both differ from the release pins. Steps 1–4 pass.",
+    "events": [
+     "The host starts the kernel.",
+     "The surface calls `capability:sandbox.probe_sandbox`."
+    ],
+    "outcomes": [
+     "The operator receives only the bubblewrap version failure.",
+     "The operator receives both version failures together."
+    ],
+    "observer": "The operator diagnosing the failed start."
+   }
+  },
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5, probe execution and memory measurement",
+   "kind": "unspecified success criterion",
+   "text": "one probe execution\n   succeeds (A03 rule 8).",
+   "question": "Must the probe obtain at least one successful external memory measure before recovery, or does an otherwise successful execution that ends before the first measure suffice?",
+   "options": [
+    "Require the probe to demonstrate a successful external memory read while the interpreter lives.",
+    "Accept the ordinary successful execution outcome even if the host delayed every measure until after exit."
+   ],
+   "default_guess": "Require one successful external measure during the probe and name an unavailable memory read as the startup failure.",
+   "witness": {
+    "initial": "Both versions match. The host does not offer a read needed to measure live sandbox memory. A running run has an unconcluded function element.",
+    "events": [
+     "The host starts the kernel.",
+     "The host delays the sandbox monitor until the short probe has exited normally with correct output and confirmed cleanup.",
+     "The system reports the probe's end and resident size."
+    ],
+    "outcomes": [
+     "The sandbox accepts the successful probe. Recovery executes the longer function, encounters the unavailable read while it lives and records `crashed`.",
+     "The sandbox requires evidence that live measurement works and stops startup before the run advances."
+    ],
+    "observer": "The operator sees the startup result and the run owner sees whether recovery recorded a failed element."
+   }
+  },
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5, unconfirmed probe cleanup",
+   "kind": "missing failure action",
+   "text": "Cleanup duty: if a re-executed function's cleanup cannot be confirmed,\n  `module:runs` writes its NodeExecution `crashed` with `cleanup_failed`,\n  advances nothing further, and `module:surface` stops the start",
+   "question": "When the startup probe itself has unconfirmed cleanup, who receives and records its `cleanup_failed` outcome and resource usage before the process exits? The flow specifies a writer only for a recovered function, and neither M07 nor M23 identifies a startup probe.",
+   "options": [
+    "Have `module:sandbox` return the outcome and resources to `module:surface` for a startup diagnostic only, explicitly exempting probes from durable execution records.",
+    "Define a probe record and name the module and store operation that write it before shutdown."
+   ],
+   "default_guess": "Have `module:surface` report `cleanup_failed` as the startup reason and exit non-zero without creating a trial or run record.",
+   "witness": {
+    "initial": "Both version checks pass and the store is open.",
+    "events": [
+     "The sandbox launches the startup probe.",
+     "The probe returns valid output, but the sandbox cannot confirm the environment's end.",
+     "The sandbox discards the output and reports `cleanup_failed` with zero memory."
+    ],
+    "outcomes": [
+     "The surface reports the reason and exits with only a startup diagnostic.",
+     "The kernel persists a probe failure with its resource usage before exiting."
+    ],
+    "observer": "The operator inspecting the failure after restart."
+   }
+  }
+ ]
+}

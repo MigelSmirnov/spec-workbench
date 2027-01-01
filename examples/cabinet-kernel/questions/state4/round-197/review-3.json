@@ -1,0 +1,143 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 and required test 15 — delayed memory measurements",
+   "kind": "contradiction",
+   "text": "an excess no measure saw is not a hit. The pause between two measures is a few milliseconds by intent and is no deadline: no clock is read for it, and a measure the host delays is taken late and is no failure.",
+   "question": "Does test 15 require `resource_exhausted` when aggregate usage exceeds the bound for far longer than the intended pause but the host delays the next measure until after usage falls?",
+   "options": [
+    "Require the test to establish that a measure observed the excess.",
+    "Make a sustained excess a hit even when no measure observed it and specify how to establish that fact."
+   ],
+   "default_guess": "Require an observed excess in test 15 and apply the soft-bound rule to missed excesses.",
+   "witness": {
+    "initial": "The sandbox can read memory, the wall deadline is generous, and each process stays below its own limit.",
+    "events": [
+     "The sandbox takes a below-bound measure.",
+     "The function's processes together exceed `memory_bytes` for hundreds of milliseconds while the host delays the sampler.",
+     "The processes free the excess before the next measure and return the expected output. Cleanup succeeds and no other limit is hit."
+    ],
+    "outcomes": [
+     "A03 rule 5 gives success because no measure saw the excess.",
+     "Required test 15 demands `resource_exhausted` because the excess lasted far longer than the intended pause."
+    ],
+    "observer": "The agent reading trial evidence and the kernel deciding admission."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 — ownership of execution-wide memory measurement",
+   "kind": "missing owner",
+   "text": "from outside with the wall deadline, the output count and the measure of memory",
+   "question": "Which module owns taking repeated external measurements, killing the environment on an excess or unavailable read, and obtaining the per-process resident peak for `resources_used`? State 3 names the sandbox's external deadline and output count but leaves the new memory duties implicit, and State 4 names no other operation for them.",
+   "options": [
+    "Assign all three duties to `sandbox.execute_function`, including executions reached during recovery and probes that run the interpreter.",
+    "Give an external measurement module a named capability called by `sandbox` for every environment."
+   ],
+   "default_guess": "Assign the external measurements, kill decision and final memory report to `sandbox.execute_function` and use the same execution path for the probe."
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 — caught limit hits",
+   "kind": "missing operation",
+   "text": "A memory or scratch limit that was hit is a hit also when the code caught the error and returned a conforming output; an error of the same type that no limit caused is none.",
+   "question": "Which operation supplies `sandbox` with evidence of a limit refusal that the code caught, including one that produced no over-bound external measure? The runner report and trap channel are described without assigning this observation to either side.",
+   "options": [
+    "Have `sandbox_runner` report actual limit refusals through a channel the code cannot retract, consumed by `sandbox`.",
+    "Have `sandbox` obtain limit-refusal evidence from outside the environment independently of the runner report."
+   ],
+   "default_guess": "Make `sandbox` responsible for obtaining independent evidence of actual limit refusals and combining it with the runner report before classifying the execution."
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 — unavailable measurement during normal exit",
+   "kind": "ambiguous failure",
+   "text": "A measure cannot be taken only when the host refuses a read it needs or does not offer it while the environment lives; then the environment is killed, which ends the process abnormally",
+   "question": "What decides whether a failed read counts as a measurement failure when the environment ends normally between the start of a measure and the parent's observation of the failed read?",
+   "options": [
+    "Require confirmation that the environment was still alive when the read failed before treating it as a crash.",
+    "Treat an incomplete measure begun while the environment was alive as a failure even if normal exit races the read."
+   ],
+   "default_guess": "Have `sandbox` check for a reported end on read failure and use the normal execution result if the environment has already ended.",
+   "witness": {
+    "initial": "A function has produced conforming output under every bound. Earlier measurements succeeded.",
+    "events": [
+     "The sandbox starts another measure.",
+     "The interpreter exits normally and its memory information disappears.",
+     "The parent receives a failed read before it processes the exit notification and then confirms cleanup."
+    ],
+    "outcomes": [
+     "The sandbox discards the incomplete final measure and returns success with the reported resident peak.",
+     "The sandbox treats the missing read as a monitoring failure and returns `crashed`."
+    ],
+    "observer": "The caller reading the function's trial or run trace."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5 — sandbox launcher\",\"kind\":\"contradiction\",\"text\":\"`bubblewrap` is present, it and the sandbox interpreter have the release's versions\",\"question\":\"Which launcher must `sandbox.probe_sandbox` find and version-check? State 4 and A03 name `bubblewrap`, while State 3 assigns `sandbox` the launch of `bubblewrap`.\",\"options\":[\"Use `bubblewrap` throughout.\",\"Use `bubblewrap` throughout.\"],\"default_guess\":\"Use `bubblewrap` throughout, following A03 rule 1 and State 3.\",\"witness\":{\"initial\":\"The host has the release-pinned `bubblewrap` and interpreter, no program named `bubblewrap`, and a working sandbox. All other start checks pass.\",\"events\":[\"The host starts the kernel.\",\"The surface calls `sandbox.probe_sandbox` before recovery.\"],\"outcomes\":[\"Step 5 refuses startup because `bubblewrap` is missing.\",\"The State 3 sandbox finds `bubblewrap`, verifies its version and the interpreter's, passes the probe and allows recovery.\"],\"observer\":\"The host operator and callers waiting for the surface to open.\"}},{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5 — release version authority\",\"kind\":\"missing operation\",\"text\":\"it and the sandbox interpreter have the release's versions\",\"question\":\"Which release source supplies the two expected versions to `sandbox.probe_sandbox`? A20 rule 3 names CPython 3.12 and requires exact runtime pins, but the supplied passages identify neither a launcher pin nor an operation or release data entry providing both exact pins.\",\"options\":[\"Have `data_provider` expose both exact versions from the release pins for `sandbox` to compare.\",\"Have the release supply a version-checking operation that `sandbox` calls for both programs.\"],\"default_guess\":\"Have `sandbox.probe_sandbox` read both exact pins from `data_provider` and fail startup if either pin is unavailable.\"},{\"unit\":\"flow:start_and_recover_kernel\",\"subject\":\"Step 5 — exchange cleanup before version checks\",\"kind\":\"missing step\",\"text\":\"`capability:sandbox.probe_sandbox`: `bubblewrap` is present, it and the sandbox interpreter have the release's versions, and one probe execution succeeds (A03 rule 8).\",\"question\":\"Which capability does `surface` call to empty the exchange area before any part of the expanded start check, including a version check that stops startup, and report the full path of an entry it cannot remove? A23 assigns this to `sandbox`, but the flow names only the probe and State 3 offers no separate cleanup operation.\",\"options\":[\"Make exchange cleanup the first mandatory action of `sandbox.probe_sandbox`, before presence and version checks.\",\"Add a sandbox cleanup capability called after `store.open_store` and before `sandbox.probe_sandbox`.\"],\"default_guess\":\"Make cleanup the first action of `sandbox.probe_sandbox` and propagate an unremovable entry's full path as the startup failure reason.\",\"witness\":{\"initial\":\"A previous kernel left an exchange directory containing function inputs. The installed interpreter has the wrong version. Steps 1–4 otherwise pass.\",\"events\":[\"The host restarts the kernel.\",\"The surface reaches the sandbox check.\",\"The sandbox detects the interpreter mismatch.\"],\"outcomes\":[\"The sandbox empties the exchange area before checking versions, then reports the mismatch.\",\"The sandbox checks versions before preparing the probe and exits on the mismatch with the old inputs still present.\"],\"observer\":\"The owner inspecting the exchange area after the failed start.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 and required test 15 — delayed memory measurements\",\"kind\":\"contradiction\",\"text\":\"an excess no measure saw is not a hit. The pause between two measures is a few milliseconds by intent and is no deadline: no clock is read for it, and a measure the host delays is taken late and is no failure.\",\"question\":\"Does test 15 require `resource_exhausted` when aggregate usage exceeds the bound for far longer than the intended pause but the host delays the next measure until after usage falls?\",\"options\":[\"Require the test to establish that a measure observed the excess.\",\"Make a sustained excess a hit even when no measure observed it and specify how to establish that fact.\"],\"default_guess\":\"Require an observed excess in test 15 and apply the soft-bound rule to missed excesses.\",\"witness\":{\"initial\":\"The sandbox can read memory, the wall deadline is generous, and each process stays below its own limit.\",\"events\":[\"The sandbox takes a below-bound measure.\",\"The function's processes together exceed `memory_bytes` for hundreds of milliseconds while the host delays the sampler.\",\"The processes free the excess before the next measure and return the expected output. Cleanup succeeds and no other limit is hit.\"],\"outcomes\":[\"A03 rule 5 gives success because no measure saw the excess.\",\"Required test 15 demands `resource_exhausted` because the excess lasted far longer than the intended pause.\"],\"observer\":\"The agent reading trial evidence and the kernel deciding admission.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 — ownership of execution-wide memory measurement\",\"kind\":\"missing owner\",\"text\":\"from outside with the wall deadline, the output count and the measure of memory\",\"question\":\"Which module owns taking repeated external measurements, killing the environment on an excess or unavailable read, and obtaining the per-process resident peak for `resources_used`? State 3 names the sandbox's external deadline and output count but leaves the new memory duties implicit, and State 4 names no other operation for them.\",\"options\":[\"Assign all three duties to `sandbox.execute_function`, including executions reached during recovery and probes that run the interpreter.\",\"Give an external measurement module a named capability called by `sandbox` for every environment.\"],\"default_guess\":\"Assign the external measurements, kill decision and final memory report to `sandbox.execute_function` and use the same execution path for the probe.\"},{\"unit\":\"context\",\"subject\":\"A03 rule 5 — caught limit hits\",\"kind\":\"missing operation\",\"text\":\"A memory or scratch limit that was hit is a hit also when the code caught the error and returned a conforming output; an error of the same type that no limit caused is none.\",\"question\":\"Which operation supplies `sandbox` with evidence of a limit refusal that the code caught, including one that produced no over-bound external measure? The runner report and trap channel are described without assigning this observation to either side.\",\"options\":[\"Have `sandbox_runner` report actual limit refusals through a channel the code cannot retract, consumed by `sandbox`.\",\"Have `sandbox` obtain limit-refusal evidence from outside the environment independently of the runner report.\"],\"default_guess\":\"Make `sandbox` responsible for obtaining independent evidence of actual limit refusals and combining it with the runner report before classifying the execution.\"},{\"unit\":\"context\",\"subject\":\"A03 rule 5 — unavailable measurement during normal exit\",\"kind\":\"ambiguous failure\",\"text\":\"A measure cannot be taken only when the host refuses a read it needs or does not offer it while the environment lives; then the environment is killed, which ends the process abnormally\",\"question\":\"What decides whether a failed read counts as a measurement failure when the environment ends normally between the start of a measure and the parent's observation of the failed read?\",\"options\":[\"Require confirmation that the environment was still alive when the read failed before treating it as a crash.\",\"Treat an incomplete measure begun while the environment was alive as a failure even if normal exit races the read.\"],\"default_guess\":\"Have `sandbox` check for a reported end on read failure and use the normal execution result if the environment has already ended.\",\"witness\":{\"initial\":\"A function has produced conforming output under every bound. Earlier measurements succeeded.\",\"events\":[\"The sandbox starts another measure.\",\"The interpreter exits normally and its memory information disappears.\",\"The parent receives a failed read before it processes the exit notification and then confirms cleanup.\"],\"outcomes\":[\"The sandbox discards the incomplete final measure and returns success with the reported resident peak.\",\"The sandbox treats the missing read as a monitoring failure and returns `crashed`.\"],\"observer\":\"The caller reading the function's trial or run trace.\"}}]}",
+ "set_aside": [
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5 — sandbox launcher",
+   "kind": "contradiction",
+   "text": "`bubblewrap` is present, it and the sandbox interpreter have the release's versions",
+   "question": "Which launcher must `sandbox.probe_sandbox` find and version-check? State 4 and A03 name `bubblewrap`, while State 3 assigns `sandbox` the launch of `bubblewrap`.",
+   "options": [
+    "Use `bubblewrap` throughout.",
+    "Use `bubblewrap` throughout."
+   ],
+   "default_guess": "Use `bubblewrap` throughout, following A03 rule 1 and State 3.",
+   "witness": {
+    "initial": "The host has the release-pinned `bubblewrap` and interpreter, no program named `bubblewrap`, and a working sandbox. All other start checks pass.",
+    "events": [
+     "The host starts the kernel.",
+     "The surface calls `sandbox.probe_sandbox` before recovery."
+    ],
+    "outcomes": [
+     "Step 5 refuses startup because `bubblewrap` is missing.",
+     "The State 3 sandbox finds `bubblewrap`, verifies its version and the interpreter's, passes the probe and allows recovery."
+    ],
+    "observer": "The host operator and callers waiting for the surface to open."
+   }
+  },
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5 — release version authority",
+   "kind": "missing operation",
+   "text": "it and the sandbox interpreter have the release's versions",
+   "question": "Which release source supplies the two expected versions to `sandbox.probe_sandbox`? A20 rule 3 names CPython 3.12 and requires exact runtime pins, but the supplied passages identify neither a launcher pin nor an operation or release data entry providing both exact pins.",
+   "options": [
+    "Have `data_provider` expose both exact versions from the release pins for `sandbox` to compare.",
+    "Have the release supply a version-checking operation that `sandbox` calls for both programs."
+   ],
+   "default_guess": "Have `sandbox.probe_sandbox` read both exact pins from `data_provider` and fail startup if either pin is unavailable."
+  },
+  {
+   "unit": "flow:start_and_recover_kernel",
+   "subject": "Step 5 — exchange cleanup before version checks",
+   "kind": "missing step",
+   "text": "`capability:sandbox.probe_sandbox`: `bubblewrap` is present, it and the sandbox interpreter have the release's versions, and one probe execution succeeds (A03 rule 8).",
+   "question": "Which capability does `surface` call to empty the exchange area before any part of the expanded start check, including a version check that stops startup, and report the full path of an entry it cannot remove? A23 assigns this to `sandbox`, but the flow names only the probe and State 3 offers no separate cleanup operation.",
+   "options": [
+    "Make exchange cleanup the first mandatory action of `sandbox.probe_sandbox`, before presence and version checks.",
+    "Add a sandbox cleanup capability called after `store.open_store` and before `sandbox.probe_sandbox`."
+   ],
+   "default_guess": "Make cleanup the first action of `sandbox.probe_sandbox` and propagate an unremovable entry's full path as the startup failure reason.",
+   "witness": {
+    "initial": "A previous kernel left an exchange directory containing function inputs. The installed interpreter has the wrong version. Steps 1–4 otherwise pass.",
+    "events": [
+     "The host restarts the kernel.",
+     "The surface reaches the sandbox check.",
+     "The sandbox detects the interpreter mismatch."
+    ],
+    "outcomes": [
+     "The sandbox empties the exchange area before checking versions, then reports the mismatch.",
+     "The sandbox checks versions before preparing the probe and exits on the mismatch with the old inputs still present."
+    ],
+    "observer": "The owner inspecting the exchange area after the failed start."
+   }
+  }
+ ]
+}

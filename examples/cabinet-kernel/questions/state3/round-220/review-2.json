@@ -1,0 +1,105 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "sandbox.probe_sandbox and release version checks",
+   "kind": "ownership_conflict",
+   "text": "The pinned Python dependencies and sandbox runtime of A20\n  rule 3 are a release artifact built and checked outside the running kernel;\n  at run time only `sandbox.probe_sandbox` checks that a sandbox works. No\n  module owns them: the release that builds the kernel selects, records and\n  verifies them, and `data_provider` holds no pin.",
+   "question": "Who owns the runtime comparison of both installed versions with the release pins, and how does that module obtain the expected versions when A20 rule 3 is excluded from runtime ownership?",
+   "options": [
+    "The release supplies the expected versions through a generated artifact that `sandbox.probe_sandbox` reads and compares before the execution probe.",
+    "The release supplies a version-checking capability that `sandbox.probe_sandbox` must invoke and whose failure it reports."
+   ],
+   "default_guess": "Keep pin selection and publication with the release and assign both runtime comparisons and mismatch diagnostics to `sandbox.probe_sandbox` using release-generated metadata.",
+   "witness": {
+    "initial": "The installed bubblewrap version differs from the release pin but can run the probe successfully. The interpreter matches its pin.",
+    "events": [
+     "The owner starts the kernel.",
+     "The surface calls `sandbox.probe_sandbox` after opening the store."
+    ],
+    "outcomes": [
+     "The probe relies on release-time verification, runs successfully and lets recovery begin.",
+     "The probe compares the installed version with the pin and stops startup before recovery, naming the mismatch."
+    ],
+    "observer": "The owner starting the kernel and callers waiting for the surface to open."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "A03 rule 5 external memory enforcement and accounting",
+   "kind": "ownership_boundary",
+   "text": "the wall deadline and the output\ncount kept from outside, the closed outcome order, the bounded\n`failure_detail`, confirmed cleanup",
+   "question": "Does `sandbox` own the entire external memory watch, including obtaining execution-wide samples, killing on excess or unavailable measurement, and collecting the system's per-process resident peak at environment exit? How does that responsibility fit the exclusion of the runner's limits?",
+   "options": [
+    "Assign the entire external watch and exit accounting to `sandbox`, reserving only in-environment limit installation and reporting for `sandbox_runner`.",
+    "Assign host observation and termination to `sandbox` and decoding of host accounting evidence to a named capability of `sandbox_runner` called by `sandbox`."
+   ],
+   "default_guess": "Make `sandbox` the sole owner of external measurement, termination and exit accounting. Explicitly scope the runner's limits to those installed inside the environment."
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox_runner resource-hit evidence",
+   "kind": "missing_handoff",
+   "text": "the reading of the report it sent to the parent: trap hits, resource hits, the exception that\nescaped, the returned outputs.",
+   "question": "Which module establishes that an actual per-process memory or scratch limit refused an operation, and how does that evidence survive a caught error, a child exiting or the absence of a final runner report?",
+   "options": [
+    "`sandbox_runner` records attributable hits as they occur and exposes them independently of the final output report. `sandbox` combines them with external observations.",
+    "`sandbox` obtains attributable limit-hit evidence from host observations, with `sandbox_runner` supplying only the inside evidence the parent needs."
+   ],
+   "default_guess": "Assign inside limit-hit evidence to `sandbox_runner`, require it to survive a caught error and an incomplete final report, and assign reconciliation with host evidence and outcome precedence to `sandbox`.",
+   "witness": {
+    "initial": "A trial has enough time and output allowance. Every external memory sample is below the bound.",
+    "events": [
+     "An allocation is refused by the per-process address-space limit.",
+     "The function catches the error and returns the expected output.",
+     "The environment ends with confirmed cleanup."
+    ],
+    "outcomes": [
+     "A runner reporting only escaped errors and a parent relying on samples record `passed`.",
+     "A runner preserving the actual limit hit lets the parent record `resource_exhausted` as A03 test 16 requires."
+    ],
+    "observer": "The agent reading the TrialExecution and the admission decision maker."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "SandboxResult resource evidence for trials and runs",
+   "kind": "missing_handoff",
+   "text": "`sandbox` reports that outcome with `SandboxResult.stop_required` true and stops nothing.",
+   "question": "Who computes and passes the final memory figure and the fact that an environment was granted to `functions` and `runs`, including executions that end before code loading, executions without a successful sample and executions without a reported environment end?",
+   "options": [
+    "`sandbox` returns the finalized resource facts and execution marker in `SandboxResult` for both callers to copy.",
+    "`sandbox` returns the underlying observations and a shared lower-level capability derives the resource facts for both callers."
+   ],
+   "default_guess": "Have `sandbox` return the finalized resources for every granted environment, using the larger of the sample peak and the single-process resident peak when the end is reported, and zero memory otherwise. Have both record writers preserve those facts and `runs` use them for capture eligibility.",
+   "witness": {
+    "initial": "A run reaches a function with readable inputs and a retained spool.",
+    "events": [
+     "The sandbox grants an environment.",
+     "The runner cannot set a limit and exits before loading the implementation.",
+     "The host reports the environment's end and a positive resident peak. Cleanup succeeds.",
+     "The owner requests capture of the failed execution."
+    ],
+    "outcomes": [
+     "The caller treats the setup failure as an unexecuted node, omits resource use and refuses capture.",
+     "The caller records a sandbox execution with the resident peak and allows capture subject to the remaining checks, as A03 rule 5 and A15 rule 5 require."
+    ],
+    "observer": "The owner inspecting the trace and capturing the failure."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "Unconfirmed cleanup during a live run",
+   "kind": "contradiction",
+   "text": "The module that called\n  `sandbox.execute_function` writes the execution's record in its usual store\n  call — `runs` the NodeExecution, `functions` the TrialExecution — then does\n  nothing more in that request: no further element, no further case, no\n  verdict, no activation, no run status.",
+   "question": "Which outcome and detail must `runs` and `functions` persist when cleanup is unconfirmed, given that A03 rule 7 requires `crashed` with `cleanup_failed` while State 3 calls the outcome `crashed` elsewhere but uses `crashed` only if that is the agreed model spelling?",
+   "options": [
+    "Use the A03 rule 7 outcome and detail in both execution records."
+   ],
+   "default_guess": "Use `crashed` with `cleanup_failed` in both records."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"sandbox.probe_sandbox and release version checks\",\"kind\":\"ownership_conflict\",\"text\":\"The pinned Python dependencies and sandbox runtime of A20\\n  rule 3 are a release artifact built and checked outside the running kernel;\\n  at run time only `sandbox.probe_sandbox` checks that a sandbox works. No\\n  module owns them: the release that builds the kernel selects, records and\\n  verifies them, and `data_provider` holds no pin.\",\"question\":\"Who owns the runtime comparison of both installed versions with the release pins, and how does that module obtain the expected versions when A20 rule 3 is excluded from runtime ownership?\",\"options\":[\"The release supplies the expected versions through a generated artifact that `sandbox.probe_sandbox` reads and compares before the execution probe.\",\"The release supplies a version-checking capability that `sandbox.probe_sandbox` must invoke and whose failure it reports.\"],\"default_guess\":\"Keep pin selection and publication with the release and assign both runtime comparisons and mismatch diagnostics to `sandbox.probe_sandbox` using release-generated metadata.\",\"witness\":{\"initial\":\"The installed bubblewrap version differs from the release pin but can run the probe successfully. The interpreter matches its pin.\",\"events\":[\"The owner starts the kernel.\",\"The surface calls `sandbox.probe_sandbox` after opening the store.\"],\"outcomes\":[\"The probe relies on release-time verification, runs successfully and lets recovery begin.\",\"The probe compares the installed version with the pin and stops startup before recovery, naming the mismatch.\"],\"observer\":\"The owner starting the kernel and callers waiting for the surface to open.\"}},{\"unit\":\"context\",\"subject\":\"A03 rule 5 external memory enforcement and accounting\",\"kind\":\"ownership_boundary\",\"text\":\"the wall deadline and the output\\ncount kept from outside, the closed outcome order, the bounded\\n`failure_detail`, confirmed cleanup\",\"question\":\"Does `sandbox` own the entire external memory watch, including obtaining execution-wide samples, killing on excess or unavailable measurement, and collecting the system's per-process resident peak at environment exit? How does that responsibility fit the exclusion of the runner's limits?\",\"options\":[\"Assign the entire external watch and exit accounting to `sandbox`, reserving only in-environment limit installation and reporting for `sandbox_runner`.\",\"Assign host observation and termination to `sandbox` and decoding of host accounting evidence to a named capability of `sandbox_runner` called by `sandbox`.\"],\"default_guess\":\"Make `sandbox` the sole owner of external measurement, termination and exit accounting. Explicitly scope the runner's limits to those installed inside the environment.\"},{\"unit\":\"context\",\"subject\":\"sandbox_runner resource-hit evidence\",\"kind\":\"missing_handoff\",\"text\":\"the reading of the report it sent to the parent: trap hits, resource hits, the exception that\\nescaped, the returned outputs.\",\"question\":\"Which module establishes that an actual per-process memory or scratch limit refused an operation, and how does that evidence survive a caught error, a child exiting or the absence of a final runner report?\",\"options\":[\"`sandbox_runner` records attributable hits as they occur and exposes them independently of the final output report. `sandbox` combines them with external observations.\",\"`sandbox` obtains attributable limit-hit evidence from host observations, with `sandbox_runner` supplying only the inside evidence the parent needs.\"],\"default_guess\":\"Assign inside limit-hit evidence to `sandbox_runner`, require it to survive a caught error and an incomplete final report, and assign reconciliation with host evidence and outcome precedence to `sandbox`.\",\"witness\":{\"initial\":\"A trial has enough time and output allowance. Every external memory sample is below the bound.\",\"events\":[\"An allocation is refused by the per-process address-space limit.\",\"The function catches the error and returns the expected output.\",\"The environment ends with confirmed cleanup.\"],\"outcomes\":[\"A runner reporting only escaped errors and a parent relying on samples record `passed`.\",\"A runner preserving the actual limit hit lets the parent record `resource_exhausted` as A03 test 16 requires.\"],\"observer\":\"The agent reading the TrialExecution and the admission decision maker.\"}},{\"unit\":\"context\",\"subject\":\"SandboxResult resource evidence for trials and runs\",\"kind\":\"missing_handoff\",\"text\":\"`sandbox` reports that outcome with `SandboxResult.stop_required` true and stops nothing.\",\"question\":\"Who computes and passes the final memory figure and the fact that an environment was granted to `functions` and `runs`, including executions that end before code loading, executions without a successful sample and executions without a reported environment end?\",\"options\":[\"`sandbox` returns the finalized resource facts and execution marker in `SandboxResult` for both callers to copy.\",\"`sandbox` returns the underlying observations and a shared lower-level capability derives the resource facts for both callers.\"],\"default_guess\":\"Have `sandbox` return the finalized resources for every granted environment, using the larger of the sample peak and the single-process resident peak when the end is reported, and zero memory otherwise. Have both record writers preserve those facts and `runs` use them for capture eligibility.\",\"witness\":{\"initial\":\"A run reaches a function with readable inputs and a retained spool.\",\"events\":[\"The sandbox grants an environment.\",\"The runner cannot set a limit and exits before loading the implementation.\",\"The host reports the environment's end and a positive resident peak. Cleanup succeeds.\",\"The owner requests capture of the failed execution.\"],\"outcomes\":[\"The caller treats the setup failure as an unexecuted node, omits resource use and refuses capture.\",\"The caller records a sandbox execution with the resident peak and allows capture subject to the remaining checks, as A03 rule 5 and A15 rule 5 require.\"],\"observer\":\"The owner inspecting the trace and capturing the failure.\"}},{\"unit\":\"context\",\"subject\":\"Unconfirmed cleanup during a live run\",\"kind\":\"contradiction\",\"text\":\"The module that called\\n  `sandbox.execute_function` writes the execution's record in its usual store\\n  call — `runs` the NodeExecution, `functions` the TrialExecution — then does\\n  nothing more in that request: no further element, no further case, no\\n  verdict, no activation, no run status.\",\"question\":\"Which outcome and detail must `runs` and `functions` persist when cleanup is unconfirmed, given that A03 rule 7 requires `crashed` with `cleanup_failed` while State 3 calls the outcome `crashed` elsewhere but uses `crashed` only if that is the agreed model spelling?\",\"options\":[\"Use the A03 rule 7 outcome and detail in both execution records.\"],\"default_guess\":\"Use `crashed` with `cleanup_failed` in both records.\"}]}",
+ "set_aside": []
+}

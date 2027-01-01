@@ -1,0 +1,129 @@
+{
+ "open_points": [
+  {
+   "unit": "context",
+   "subject": "Pinned versions and sandbox.probe_sandbox",
+   "kind": "contradiction",
+   "text": "at run time only `sandbox.probe_sandbox` checks that a sandbox works. No\n  module owns them: the release that builds the kernel selects, records and\n  verifies them, and `data_provider` holds no pin.",
+   "question": "Which module compares both installed versions with the release pins at every start, and how does it obtain the expected versions while leaving release selection and verification outside the kernel?",
+   "options": [
+    "Give sandbox.probe_sandbox the runtime comparison and expose both expected versions through data_provider.",
+    "Have the release supply a version checker that sandbox.probe_sandbox must invoke before the execution probe."
+   ],
+   "default_guess": "Keep pin selection with the release, publish both expected versions through data_provider and have sandbox.probe_sandbox refuse a missing, unreadable or mismatched version before recovery, naming the failed check.",
+   "witness": {
+    "initial": "The release was verified when built. The host now has a different bubblewrap version that can still run the probe. A running run awaits recovery.",
+    "events": [
+     "The owner starts the kernel.",
+     "The kernel clears the exchange area and checks the sandbox."
+    ],
+    "outcomes": [
+     "The presence and execution probe succeed, so State 3's existing start sequence advances the run and opens the surface.",
+     "A03 rule 8 rejects the version mismatch, explains it and prevents recovery and service."
+    ],
+    "observer": "The operator and the caller inspecting the recovered run."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox and sandbox_runner memory-limit enforcement",
+   "kind": "ownership_boundary",
+   "text": "or stopping the process — it reports, and its caller\nrecords before `surface` stops; the runner's text, traps or limits.",
+   "question": "Does the exclusion of the runner's limits cover only setting the per-process limits, or also enforcing the same memory bound from outside? Which module owns sampling the whole environment, killing it on excess or an unavailable live read, and passing the cause into outcome selection?",
+   "options": [
+    "Assign the entire external memory monitor and its kill decisions to sandbox, with sandbox_runner responsible for setting limits inside.",
+    "Assign external measurement to a separate lower-level provider and have sandbox own enforcement and outcome selection."
+   ],
+   "default_guess": "Limit the exclusion to in-environment limit setup. Give sandbox the external monitor from interpreter launch through environment end, including aggregate accounting, late samples, unavailable reads, termination and outcome precedence.",
+   "witness": {
+    "initial": "A trial has enough process allowance for two processes. Neither exceeds its own address-space limit.",
+    "events": [
+     "The implementation keeps the combined memory above memory_bytes through repeated sampling opportunities.",
+     "Both processes would otherwise finish within the wall deadline and return the expected output."
+    ],
+    "outcomes": [
+     "The parent detects the aggregate excess, kills the environment and records resource_exhausted.",
+     "The parent relies on the runner's per-process limits and clean report and records passed."
+    ],
+    "observer": "The agent reading trial evidence and the kernel deciding admission."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox_runner resource-hit evidence",
+   "kind": "missing_fact",
+   "text": "the reading of\nthe report it sent to the parent: trap hits, resource hits, the exception that\nescaped, the returned outputs.",
+   "question": "Who establishes and retains evidence that a per-process memory or scratch limit actually refused an operation, even when the code catches the error, and how does sandbox obtain that fact independently of the final exception and aggregate samples?",
+   "options": [
+    "Have sandbox_runner report actual limit hits as they occur and sandbox combine them with outside observations.",
+    "Have sandbox obtain authoritative limit-hit evidence from outside and use the runner report only for facts observable inside."
+   ],
+   "default_guess": "Make sandbox responsible for obtaining reliable evidence of actual refusals, with sandbox_runner responsible for any inside evidence and its decoding. Keep a hit through a conforming return and never infer it from the exception type alone.",
+   "witness": {
+    "initial": "A trial's expected result is a small integer. All aggregate samples stay below memory_bytes and cleanup succeeds.",
+    "events": [
+     "In one trial the implementation catches an allocation refusal caused by its address-space limit and returns the expected integer.",
+     "In another it raises and catches its own MemoryError and returns the same integer."
+    ],
+    "outcomes": [
+     "The kernel distinguishes the actual refusal and records resource_exhausted for the first trial and passed for the second.",
+     "A reader relying on escaped exceptions and aggregate samples records passed for both."
+    ],
+    "observer": "The agent comparing the two TrialExecutions and the admission decision maker."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "SandboxResult and execution resource records",
+   "kind": "missing_record_responsibility",
+   "text": "`sandbox` reports that outcome with `SandboxResult.stop_required` true and stops nothing.",
+   "question": "Who assembles and passes the resources and the fact that an environment was given to functions and runs, including before code load? Who combines the largest outside measure with the system's largest single-process resident size and distinguishes an unreported end from other cleanup failures?",
+   "options": [
+    "Have sandbox assemble the complete resource observation and execution marker for both record writers.",
+    "Have sandbox pass separate observations and designate one shared owner to derive the recorded resource facts for both writers."
+   ],
+   "default_guess": "Have sandbox return the execution marker and final resource facts. Include pre-load failures, use the larger peak when the end was reported, and name zero memory only for an unreported end. Have functions and runs copy those facts into their records.",
+   "witness": {
+    "initial": "An admitted function is reached in a run that retains its spool. Its environment starts the interpreter.",
+    "events": [
+     "The runner cannot set a required limit and exits before loading the implementation.",
+     "The system reports the environment's end and a nonzero resident peak. Cleanup succeeds.",
+     "An authoring agent inspects the failed record and requests capture."
+    ],
+    "outcomes": [
+     "The record names the sandbox resources including the resident peak, and the execution passes the ran-in-sandbox capture check.",
+     "The writer treats absence of a loaded implementation or ordinary runner report as no execution, omits resource use and refuses capture."
+    ],
+    "observer": "The authoring agent inspecting the trace and capturing the failure."
+   }
+  },
+  {
+   "unit": "context",
+   "subject": "sandbox memory sampling cadence",
+   "kind": "conflicting_requirements",
+   "text": "the wall deadline and the output\ncount kept from outside, the closed outcome order",
+   "question": "Which sampling obligation must sandbox implement when the host delays a measure beyond an entire sustained excess? A03 rule 5 explicitly allows an unseen excess and a late measure, whereas required test 15 demands resource_exhausted based on duration alone. What observation must the test require?",
+   "options": [
+    "Require an over-bound measure in the test history and allow an entirely unseen excess to pass.",
+    "Require detection of every sustained excess and revise the soft-bound and host-delay rules to provide that guarantee."
+   ],
+   "default_guess": "Keep the soft bound and require the test to establish that at least one measure saw the excess. Give sandbox the intended few-millisecond pause without reading a clock for it.",
+   "witness": {
+    "initial": "Each process stays under its individual limit. The wall deadline leaves ample time and no other limit is hit.",
+    "events": [
+     "The parent measures below the bound.",
+     "The processes together hold more than the bound for far longer than the intended pause while the host delays the parent's next measure.",
+     "They release the excess before the delayed measure, return the expected output and exit with cleanup confirmed."
+    ],
+    "outcomes": [
+     "A03 rule 5 gives passed because no measure saw the excess.",
+     "A03 required test 15 demands resource_exhausted because the excess lasted far longer than the pause."
+    ],
+    "observer": "The trial reader and the verifier of whole-execution memory enforcement."
+   }
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"context\",\"subject\":\"Pinned versions and sandbox.probe_sandbox\",\"kind\":\"contradiction\",\"text\":\"at run time only `sandbox.probe_sandbox` checks that a sandbox works. No\\n  module owns them: the release that builds the kernel selects, records and\\n  verifies them, and `data_provider` holds no pin.\",\"question\":\"Which module compares both installed versions with the release pins at every start, and how does it obtain the expected versions while leaving release selection and verification outside the kernel?\",\"options\":[\"Give sandbox.probe_sandbox the runtime comparison and expose both expected versions through data_provider.\",\"Have the release supply a version checker that sandbox.probe_sandbox must invoke before the execution probe.\"],\"default_guess\":\"Keep pin selection with the release, publish both expected versions through data_provider and have sandbox.probe_sandbox refuse a missing, unreadable or mismatched version before recovery, naming the failed check.\",\"witness\":{\"initial\":\"The release was verified when built. The host now has a different bubblewrap version that can still run the probe. A running run awaits recovery.\",\"events\":[\"The owner starts the kernel.\",\"The kernel clears the exchange area and checks the sandbox.\"],\"outcomes\":[\"The presence and execution probe succeed, so State 3's existing start sequence advances the run and opens the surface.\",\"A03 rule 8 rejects the version mismatch, explains it and prevents recovery and service.\"],\"observer\":\"The operator and the caller inspecting the recovered run.\"}},{\"unit\":\"context\",\"subject\":\"sandbox and sandbox_runner memory-limit enforcement\",\"kind\":\"ownership_boundary\",\"text\":\"or stopping the process — it reports, and its caller\\nrecords before `surface` stops; the runner's text, traps or limits.\",\"question\":\"Does the exclusion of the runner's limits cover only setting the per-process limits, or also enforcing the same memory bound from outside? Which module owns sampling the whole environment, killing it on excess or an unavailable live read, and passing the cause into outcome selection?\",\"options\":[\"Assign the entire external memory monitor and its kill decisions to sandbox, with sandbox_runner responsible for setting limits inside.\",\"Assign external measurement to a separate lower-level provider and have sandbox own enforcement and outcome selection.\"],\"default_guess\":\"Limit the exclusion to in-environment limit setup. Give sandbox the external monitor from interpreter launch through environment end, including aggregate accounting, late samples, unavailable reads, termination and outcome precedence.\",\"witness\":{\"initial\":\"A trial has enough process allowance for two processes. Neither exceeds its own address-space limit.\",\"events\":[\"The implementation keeps the combined memory above memory_bytes through repeated sampling opportunities.\",\"Both processes would otherwise finish within the wall deadline and return the expected output.\"],\"outcomes\":[\"The parent detects the aggregate excess, kills the environment and records resource_exhausted.\",\"The parent relies on the runner's per-process limits and clean report and records passed.\"],\"observer\":\"The agent reading trial evidence and the kernel deciding admission.\"}},{\"unit\":\"context\",\"subject\":\"sandbox_runner resource-hit evidence\",\"kind\":\"missing_fact\",\"text\":\"the reading of\\nthe report it sent to the parent: trap hits, resource hits, the exception that\\nescaped, the returned outputs.\",\"question\":\"Who establishes and retains evidence that a per-process memory or scratch limit actually refused an operation, even when the code catches the error, and how does sandbox obtain that fact independently of the final exception and aggregate samples?\",\"options\":[\"Have sandbox_runner report actual limit hits as they occur and sandbox combine them with outside observations.\",\"Have sandbox obtain authoritative limit-hit evidence from outside and use the runner report only for facts observable inside.\"],\"default_guess\":\"Make sandbox responsible for obtaining reliable evidence of actual refusals, with sandbox_runner responsible for any inside evidence and its decoding. Keep a hit through a conforming return and never infer it from the exception type alone.\",\"witness\":{\"initial\":\"A trial's expected result is a small integer. All aggregate samples stay below memory_bytes and cleanup succeeds.\",\"events\":[\"In one trial the implementation catches an allocation refusal caused by its address-space limit and returns the expected integer.\",\"In another it raises and catches its own MemoryError and returns the same integer.\"],\"outcomes\":[\"The kernel distinguishes the actual refusal and records resource_exhausted for the first trial and passed for the second.\",\"A reader relying on escaped exceptions and aggregate samples records passed for both.\"],\"observer\":\"The agent comparing the two TrialExecutions and the admission decision maker.\"}},{\"unit\":\"context\",\"subject\":\"SandboxResult and execution resource records\",\"kind\":\"missing_record_responsibility\",\"text\":\"`sandbox` reports that outcome with `SandboxResult.stop_required` true and stops nothing.\",\"question\":\"Who assembles and passes the resources and the fact that an environment was given to functions and runs, including before code load? Who combines the largest outside measure with the system's largest single-process resident size and distinguishes an unreported end from other cleanup failures?\",\"options\":[\"Have sandbox assemble the complete resource observation and execution marker for both record writers.\",\"Have sandbox pass separate observations and designate one shared owner to derive the recorded resource facts for both writers.\"],\"default_guess\":\"Have sandbox return the execution marker and final resource facts. Include pre-load failures, use the larger peak when the end was reported, and name zero memory only for an unreported end. Have functions and runs copy those facts into their records.\",\"witness\":{\"initial\":\"An admitted function is reached in a run that retains its spool. Its environment starts the interpreter.\",\"events\":[\"The runner cannot set a required limit and exits before loading the implementation.\",\"The system reports the environment's end and a nonzero resident peak. Cleanup succeeds.\",\"An authoring agent inspects the failed record and requests capture.\"],\"outcomes\":[\"The record names the sandbox resources including the resident peak, and the execution passes the ran-in-sandbox capture check.\",\"The writer treats absence of a loaded implementation or ordinary runner report as no execution, omits resource use and refuses capture.\"],\"observer\":\"The authoring agent inspecting the trace and capturing the failure.\"}},{\"unit\":\"context\",\"subject\":\"sandbox memory sampling cadence\",\"kind\":\"conflicting_requirements\",\"text\":\"the wall deadline and the output\\ncount kept from outside, the closed outcome order\",\"question\":\"Which sampling obligation must sandbox implement when the host delays a measure beyond an entire sustained excess? A03 rule 5 explicitly allows an unseen excess and a late measure, whereas required test 15 demands resource_exhausted based on duration alone. What observation must the test require?\",\"options\":[\"Require an over-bound measure in the test history and allow an entirely unseen excess to pass.\",\"Require detection of every sustained excess and revise the soft-bound and host-delay rules to provide that guarantee.\"],\"default_guess\":\"Keep the soft bound and require the test to establish that at least one measure saw the excess. Give sandbox the intended few-millisecond pause without reading a clock for it.\",\"witness\":{\"initial\":\"Each process stays under its individual limit. The wall deadline leaves ample time and no other limit is hit.\",\"events\":[\"The parent measures below the bound.\",\"The processes together hold more than the bound for far longer than the intended pause while the host delays the parent's next measure.\",\"They release the excess before the delayed measure, return the expected output and exit with cleanup confirmed.\"],\"outcomes\":[\"A03 rule 5 gives passed because no measure saw the excess.\",\"A03 required test 15 demands resource_exhausted because the excess lasted far longer than the pause.\"],\"observer\":\"The trial reader and the verifier of whole-execution memory enforcement.\"}}]}",
+ "set_aside": []
+}

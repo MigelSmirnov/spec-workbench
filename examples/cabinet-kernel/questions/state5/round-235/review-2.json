@@ -1,0 +1,304 @@
+{
+ "open_points": [],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"public_op:sandbox_runner.read_runner_report\",\"subject\":\"Trap reporting across the runner channel\",\"kind\":\"contradiction\",\"text\":\"The first trap hit, if any (A03 rule 4: any hit decides, so no later one is kept)\",\"question\":\"Does the runner write every hit as A03 rule 4 and runner_source require, with only the decoder discarding later hits, or does the runner suppress later writes?\",\"options\":[\"Write every hit and return only the first from the decoder.\",\"Change A03 rule 4 and runner_source to permit suppression after the first hit.\"],\"default_guess\":\"Write every hit and retain only the first in the decoded result.\",\"witness\":{\"initial\":\"The runner has installed the traps and its channel has room for two hits.\",\"events\":[\"The implementation calls time.time() and catches the exception.\",\"It calls os.urandom() and catches the exception.\",\"The parent reads the channel.\"],\"outcomes\":[\"The parent receives two hit reports and the decoder returns the first.\",\"The parent receives only the first hit because the runner suppresses the second.\"],\"observer\":\"The parent reading the channel.\"}},{\"unit\":\"public_op:sandbox_runner.read_runner_report\",\"subject\":\"Evidence surviving a partial report\",\"kind\":\"missing boundary behaviour\",\"text\":\"What the runner sends is read by one rule; an unreadable or partial report is not decoded into outputs (decision 32).\",\"question\":\"Must the decoder return every independently readable first trap and bound-hit fact from a complete prefix even when the remaining report is partial, and how does sandbox distinguish incomplete evidence from a complete report with no hits?\",\"options\":[\"Preserve complete hit evidence and signal incompleteness separately.\",\"Have the parent retain independently decoded hit evidence before requesting the final report.\"],\"default_guess\":\"Return complete hit evidence with an explicit indication of incompleteness and no returned outputs.\",\"witness\":{\"initial\":\"The deadline has not passed and cleanup can be confirmed.\",\"events\":[\"The runner reports a trap that the implementation catches.\",\"The implementation then hits a memory limit and the runner reports it.\",\"The process exits abnormally during the final report.\"],\"outcomes\":[\"The decoder preserves both hits and sandbox concludes resource_exhausted.\",\"The decoder discards the incomplete report as a whole and sandbox sees only an abnormal exit, concluding crashed.\"],\"observer\":\"sandbox and the caller recording the execution.\"}},{\"unit\":\"public_op:sandbox_runner.read_runner_report\",\"subject\":\"Channel capacity after repeated traps\",\"kind\":\"missing boundary behaviour\",\"text\":\"at most eight times `output_bytes` plus 1 048 576 bytes.\",\"question\":\"What evidence must reach sandbox when repeated caught traps consume the channel allowance before a later higher-priority limit hit or the final output count can be reported?\",\"options\":[\"Guarantee independent delivery of decisive resource and output evidence despite repeated traps.\",\"Define the outcome of channel exhaustion in State 2 if decisive evidence can be lost.\"],\"default_guess\":\"Require the runner and parent to preserve decisive evidence within the channel budget, including after the first trap.\",\"witness\":{\"initial\":\"A contract has a small output bound and enough wall time for repeated calls.\",\"events\":[\"The implementation repeatedly catches clock traps until their reports fill the channel allowance.\",\"It then catches a limit-refused allocation and returns a fitting output before the deadline.\",\"Cleanup succeeds.\"],\"outcomes\":[\"The parent learns of the allocation refusal and records resource_exhausted.\",\"The parent retains only the trap evidence and records sandbox_violation.\"],\"observer\":\"functions or runs reading the sandbox result.\"}},{\"unit\":\"public_op:sandbox_runner.read_runner_report\",\"subject\":\"Meaning of the inside-bound indication\",\"kind\":\"missing boundary behaviour\",\"text\":\"whether a bound was hit inside\",\"question\":\"Does the indication include actual memory and scratch refusals caught by the implementation or a child, independently of the escaped exception and of any earlier trap, and exclude an error raised without a limit hit?\",\"options\":[\"Require the decoded indication to cover all actual inside hits across the execution.\",\"Assign some hits to independent outside observation and specify exactly which facts the runner guarantees.\"],\"default_guess\":\"Require the runner to report actual inside limit hits even if caught, across all processes, and exclude synthetic errors.\",\"witness\":{\"initial\":\"All outside memory samples are below the bound and no deadline passes.\",\"events\":[\"A process attempts an allocation refused by its address-space limit.\",\"The implementation catches the error and returns conforming outputs.\",\"The parent decodes the complete report.\"],\"outcomes\":[\"The decoder reports a hit and the trial ends resource_exhausted.\",\"The decoder reports no hit because no exception escaped and the trial passes.\"],\"observer\":\"sandbox and the agent reading the trial.\"}},{\"unit\":\"public_op:sandbox.execute_function\",\"subject\":\"Execution memory returned to functions and runs\",\"kind\":\"missing result guarantee\",\"text\":\"on success the outputs by port; resources\\nused; a bounded `failure_detail` otherwise.\",\"question\":\"What memory figure and resource-presence guarantee do callers receive on every outcome, including an environment that ends before code loads, a failed measurement, and an unreported environment end?\",\"options\":[\"Guarantee A03 rule 5's maximum of the aggregate sample peak and single-process resident peak, using the resident peak alone without samples and zero for an unreported end, with resources present whenever an environment was given.\",\"Define a separate result for failure before any environment was given and apply the same accounting to every execution given one.\"],\"default_guess\":\"Explicitly guarantee A03 rule 5 accounting on every result with an environment and distinguish a setup failure without an environment.\",\"witness\":{\"initial\":\"The execution has a 100 MiB memory bound.\",\"events\":[\"The parent observes a largest aggregate measure of 70 MiB.\",\"One process reaches 110 MiB resident size including disk-backed pages without hitting a limit.\",\"The environment reports its end and cleanup succeeds.\"],\"outcomes\":[\"The caller receives 110 MiB as memory used.\",\"The caller receives only the largest outside measure of 70 MiB.\"],\"observer\":\"The caller writing the trial or node trace and the owner inspecting it.\"}},{\"unit\":\"public_op:sandbox.execute_function\",\"subject\":\"Memory supervision failure and outcome precedence\",\"kind\":\"missing failure guarantee\",\"text\":\"deadline, output count and the memory of the execution as a whole kept from outside, and the outcome order of A03\",\"question\":\"What result does sandbox promise when a required memory read is unavailable while the environment lives, as distinct from a delayed read, an observed excess, or a reported resident peak above the bound?\",\"options\":[\"Specify the A03 rule 5 kill and abnormal-exit treatment for an unavailable read, with only a measured excess or actual limit hit counting as exhaustion.\",\"Incorporate the whole measurement, termination and reporting obligations of A03 rule 5 explicitly by reference.\"],\"default_guess\":\"Apply A03 rule 5 in full, preserving earlier outcomes and the cleanup override.\",\"witness\":{\"initial\":\"No deadline, trap or limit has been hit.\",\"events\":[\"The interpreter starts.\",\"The host refuses a required memory read while the environment lives.\",\"The parent terminates the environment and confirms cleanup.\"],\"outcomes\":[\"The caller receives crashed for abnormal termination.\",\"The caller receives resource_exhausted because the memory supervisor killed the environment.\"],\"observer\":\"functions and runs recording the failure.\"}},{\"unit\":\"public_op:sandbox.execute_function\",\"subject\":\"Aggregate memory test under delayed sampling\",\"kind\":\"conflicting requirement\",\"decision_owner\":2,\"text\":\"the memory of the execution as a whole kept from outside\",\"requirement\":\"The bound is soft\\n   (owner, 2027-01-01): the code can pass it by what it fills between two\\n   measures, and an excess no measure saw is not a hit.\",\"question\":\"Should A03 test 15 require an actual over-bound measure, or must a sustained excess decide even when the host delays every intervening measure?\",\"options\":[\"Condition the exhaustion assertion on an observed excess.\",\"Require sustained excess to decide independently of observations and revise the soft-bound rule.\"],\"consequences\":[\"A delayed host can miss the excess and the test must establish that it was observed.\",\"The product needs a guarantee stronger than the stated sampling rule.\"],\"default_guess\":\"Condition the test on an observed excess.\",\"witness\":{\"initial\":\"Each process stays below its address-space limit and the wall deadline is generous.\",\"events\":[\"The parent measures below the bound.\",\"The processes together hold more than the bound for much longer than the intended pause.\",\"The host delays the next measure until the processes release the excess.\",\"The implementation returns the expected output and cleanup succeeds.\"],\"outcomes\":[\"A03 rule 5 gives success because no measure saw the excess.\",\"A03 required test 15 demands resource_exhausted because the excess lasted far longer than the intended pause.\"],\"observer\":\"The trial caller and verification harness.\"}},{\"unit\":\"public_op:sandbox.execute_function\",\"subject\":\"Outcome names for memory exhaustion and traps\",\"kind\":\"contradiction\",\"text\":\"one outcome of `timeout`, `resource_exhausted`, `sandbox_violation`, `crashed`,\\n`contract_violation`, `succeeded`\",\"question\":\"Which outcome names must functions and runs receive and record when a measured excess or a caught limit refusal wins over a trap? A03, A13 and both State 4 flows use `resource_exhausted` and `sandbox_violation`, while the public result and M07/M23 use `resource_exhausted` and `sandbox_violation` with different spellings for exhaustion and violation in the supplied texts. Where is any translation owned?\",\"options\":[\"Use A03's `resource_exhausted` and `sandbox_violation` at the boundary and align the record vocabulary.\",\"Define an explicit mapping from the public result to the rule and trace vocabulary.\"],\"default_guess\":\"Use the exact A03 rule 5 names at the boundary and align both callers with them.\",\"witness\":{\"initial\":\"A function runs with a finite memory bound.\",\"events\":[\"The code catches a trap.\",\"The parent measures aggregate memory above the bound and kills the environment before the deadline.\",\"Cleanup is confirmed.\"],\"outcomes\":[\"State 5 returns `resource_exhausted`.\",\"A03 rule 5 and State 4 require `resource_exhausted`.\"],\"observer\":\"The caller matching the returned outcome to a trace status.\"}},{\"unit\":\"public_op:sandbox.probe_sandbox\",\"subject\":\"Release pins available to the runtime check\",\"kind\":\"missing dependency\",\"text\":\"The full path of the exchange area, as `store.open_store` gives it.\",\"question\":\"How does sandbox obtain the authoritative expected versions for both checks when State 3 assigns pins exclusively to the release, data_provider holds no pin, and surface supplies only the exchange path?\",\"options\":[\"Make the release supply a runtime-readable pin record directly to sandbox.\",\"Have the release provide the expected versions through a designated startup provider and pass them to sandbox, updating ownership and callers.\"],\"default_guess\":\"Have sandbox read a release-owned pin record directly, with no installation override.\",\"witness\":{\"initial\":\"A release was built and verified with one bubblewrap version. The host now has another version capable of running the probe.\",\"events\":[\"surface passes the exchange path to probe_sandbox.\",\"sandbox obtains the installed version and needs the release's expected version.\"],\"outcomes\":[\"A release-provided reference lets sandbox identify the mismatch and refuse startup.\",\"A generator relying solely on build-time verification has no independent reference to detect the replacement.\"],\"observer\":\"surface and the owner starting the kernel.\"}},{\"unit\":\"public_op:sandbox.probe_sandbox\",\"subject\":\"Version mismatch and unreadable version refusal\",\"kind\":\"missing failure guarantee\",\"text\":\"`refused` naming what is missing;\",\"question\":\"What refusal must surface receive when both components are present but one has the wrong version or its version cannot be established, and which failed check must the reason name?\",\"options\":[\"Return `refused` naming the first component whose pinned version cannot be confirmed and distinguish mismatch from inability to check.\",\"Return `refused` naming the first failed version check with a common reason for both causes.\"],\"default_guess\":\"Return `refused` naming the component and the cause, checking bubblewrap before the sandbox interpreter and stopping before the probe execution.\",\"witness\":{\"initial\":\"The exchange area is empty, bubblewrap is present and the sandbox interpreter has a different version from the release pin.\",\"events\":[\"surface calls probe_sandbox.\",\"sandbox reads both versions and detects the interpreter mismatch.\"],\"outcomes\":[\"surface receives `refused` naming the interpreter version mismatch and stops startup.\",\"surface receives a generic missing-sandbox reason or an unexpected error because neither component is missing.\"],\"observer\":\"The owner reading the startup failure.\"}},{\"unit\":\"public_op:sandbox.probe_sandbox\",\"subject\":\"Probe execution after a failed version check\",\"kind\":\"incompatible effect\",\"text\":\"Removes the exchange area's content; runs one probe process.\",\"question\":\"Does a failed version check prevent launching the probe, as the first-failure order implies, or must one probe process run even on a version refusal?\",\"options\":[\"Make the probe execution conditional on successful cleanup, presence and both version checks.\",\"Run the probe despite a mismatch and retain the earlier refusal reason.\"],\"default_guess\":\"Launch the probe only after all preceding checks pass.\",\"witness\":{\"initial\":\"The exchange area is clean and both executables exist, but bubblewrap has the wrong version.\",\"events\":[\"surface calls probe_sandbox.\",\"sandbox discovers the version mismatch.\"],\"outcomes\":[\"sandbox refuses immediately without launching a probe execution.\",\"sandbox runs one probe execution as the state impact promises and then refuses.\"],\"observer\":\"The host operator observing process launches and surface receiving the refusal.\"}},{\"unit\":\"public_op:sandbox.probe_sandbox\",\"subject\":\"Release version selection and comparison\",\"kind\":\"release decision\",\"decision_owner\":\"deploy\",\"text\":\"it and the sandbox interpreter of the versions the release pins\",\"requirement\":\"A release pins the exact versions of the kernel's Python dependencies and of\\n   the sandbox runtime (A03); the sandbox interpreter of release v1 is CPython\\n   3.12, whose `random` module gives A03 rule 4 its list.\",\"question\":\"Which exact bubblewrap and CPython 3.12 builds does the release pin, and which version identifiers establish a match for packaged builds?\",\"options\":[\"Pin upstream versions including the interpreter patch level.\",\"Pin distribution builds including package revisions.\"],\"consequences\":[\"Different distribution revisions reporting the same upstream version can pass.\",\"Repackaging can require a new release pin even when the upstream version is unchanged.\"],\"default_guess\":\"Record exact upstream versions and package revisions in the release artifact.\"}]}\n",
+ "set_aside": [
+  {
+   "unit": "public_op:sandbox_runner.read_runner_report",
+   "subject": "Trap reporting across the runner channel",
+   "kind": "contradiction",
+   "text": "The first trap hit, if any (A03 rule 4: any hit decides, so no later one is kept)",
+   "question": "Does the runner write every hit as A03 rule 4 and runner_source require, with only the decoder discarding later hits, or does the runner suppress later writes?",
+   "options": [
+    "Write every hit and return only the first from the decoder.",
+    "Change A03 rule 4 and runner_source to permit suppression after the first hit."
+   ],
+   "default_guess": "Write every hit and retain only the first in the decoded result.",
+   "witness": {
+    "initial": "The runner has installed the traps and its channel has room for two hits.",
+    "events": [
+     "The implementation calls time.time() and catches the exception.",
+     "It calls os.urandom() and catches the exception.",
+     "The parent reads the channel."
+    ],
+    "outcomes": [
+     "The parent receives two hit reports and the decoder returns the first.",
+     "The parent receives only the first hit because the runner suppresses the second."
+    ],
+    "observer": "The parent reading the channel."
+   }
+  },
+  {
+   "unit": "public_op:sandbox_runner.read_runner_report",
+   "subject": "Evidence surviving a partial report",
+   "kind": "missing boundary behaviour",
+   "text": "What the runner sends is read by one rule; an unreadable or partial report is not decoded into outputs (decision 32).",
+   "question": "Must the decoder return every independently readable first trap and bound-hit fact from a complete prefix even when the remaining report is partial, and how does sandbox distinguish incomplete evidence from a complete report with no hits?",
+   "options": [
+    "Preserve complete hit evidence and signal incompleteness separately.",
+    "Have the parent retain independently decoded hit evidence before requesting the final report."
+   ],
+   "default_guess": "Return complete hit evidence with an explicit indication of incompleteness and no returned outputs.",
+   "witness": {
+    "initial": "The deadline has not passed and cleanup can be confirmed.",
+    "events": [
+     "The runner reports a trap that the implementation catches.",
+     "The implementation then hits a memory limit and the runner reports it.",
+     "The process exits abnormally during the final report."
+    ],
+    "outcomes": [
+     "The decoder preserves both hits and sandbox concludes resource_exhausted.",
+     "The decoder discards the incomplete report as a whole and sandbox sees only an abnormal exit, concluding crashed."
+    ],
+    "observer": "sandbox and the caller recording the execution."
+   }
+  },
+  {
+   "unit": "public_op:sandbox_runner.read_runner_report",
+   "subject": "Channel capacity after repeated traps",
+   "kind": "missing boundary behaviour",
+   "text": "at most eight times `output_bytes` plus 1 048 576 bytes.",
+   "question": "What evidence must reach sandbox when repeated caught traps consume the channel allowance before a later higher-priority limit hit or the final output count can be reported?",
+   "options": [
+    "Guarantee independent delivery of decisive resource and output evidence despite repeated traps.",
+    "Define the outcome of channel exhaustion in State 2 if decisive evidence can be lost."
+   ],
+   "default_guess": "Require the runner and parent to preserve decisive evidence within the channel budget, including after the first trap.",
+   "witness": {
+    "initial": "A contract has a small output bound and enough wall time for repeated calls.",
+    "events": [
+     "The implementation repeatedly catches clock traps until their reports fill the channel allowance.",
+     "It then catches a limit-refused allocation and returns a fitting output before the deadline.",
+     "Cleanup succeeds."
+    ],
+    "outcomes": [
+     "The parent learns of the allocation refusal and records resource_exhausted.",
+     "The parent retains only the trap evidence and records sandbox_violation."
+    ],
+    "observer": "functions or runs reading the sandbox result."
+   }
+  },
+  {
+   "unit": "public_op:sandbox_runner.read_runner_report",
+   "subject": "Meaning of the inside-bound indication",
+   "kind": "missing boundary behaviour",
+   "text": "whether a bound was hit inside",
+   "question": "Does the indication include actual memory and scratch refusals caught by the implementation or a child, independently of the escaped exception and of any earlier trap, and exclude an error raised without a limit hit?",
+   "options": [
+    "Require the decoded indication to cover all actual inside hits across the execution.",
+    "Assign some hits to independent outside observation and specify exactly which facts the runner guarantees."
+   ],
+   "default_guess": "Require the runner to report actual inside limit hits even if caught, across all processes, and exclude synthetic errors.",
+   "witness": {
+    "initial": "All outside memory samples are below the bound and no deadline passes.",
+    "events": [
+     "A process attempts an allocation refused by its address-space limit.",
+     "The implementation catches the error and returns conforming outputs.",
+     "The parent decodes the complete report."
+    ],
+    "outcomes": [
+     "The decoder reports a hit and the trial ends resource_exhausted.",
+     "The decoder reports no hit because no exception escaped and the trial passes."
+    ],
+    "observer": "sandbox and the agent reading the trial."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.execute_function",
+   "subject": "Execution memory returned to functions and runs",
+   "kind": "missing result guarantee",
+   "text": "on success the outputs by port; resources\nused; a bounded `failure_detail` otherwise.",
+   "question": "What memory figure and resource-presence guarantee do callers receive on every outcome, including an environment that ends before code loads, a failed measurement, and an unreported environment end?",
+   "options": [
+    "Guarantee A03 rule 5's maximum of the aggregate sample peak and single-process resident peak, using the resident peak alone without samples and zero for an unreported end, with resources present whenever an environment was given.",
+    "Define a separate result for failure before any environment was given and apply the same accounting to every execution given one."
+   ],
+   "default_guess": "Explicitly guarantee A03 rule 5 accounting on every result with an environment and distinguish a setup failure without an environment.",
+   "witness": {
+    "initial": "The execution has a 100 MiB memory bound.",
+    "events": [
+     "The parent observes a largest aggregate measure of 70 MiB.",
+     "One process reaches 110 MiB resident size including disk-backed pages without hitting a limit.",
+     "The environment reports its end and cleanup succeeds."
+    ],
+    "outcomes": [
+     "The caller receives 110 MiB as memory used.",
+     "The caller receives only the largest outside measure of 70 MiB."
+    ],
+    "observer": "The caller writing the trial or node trace and the owner inspecting it."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.execute_function",
+   "subject": "Memory supervision failure and outcome precedence",
+   "kind": "missing failure guarantee",
+   "text": "deadline, output count and the memory of the execution as a whole kept from outside, and the outcome order of A03",
+   "question": "What result does sandbox promise when a required memory read is unavailable while the environment lives, as distinct from a delayed read, an observed excess, or a reported resident peak above the bound?",
+   "options": [
+    "Specify the A03 rule 5 kill and abnormal-exit treatment for an unavailable read, with only a measured excess or actual limit hit counting as exhaustion.",
+    "Incorporate the whole measurement, termination and reporting obligations of A03 rule 5 explicitly by reference."
+   ],
+   "default_guess": "Apply A03 rule 5 in full, preserving earlier outcomes and the cleanup override.",
+   "witness": {
+    "initial": "No deadline, trap or limit has been hit.",
+    "events": [
+     "The interpreter starts.",
+     "The host refuses a required memory read while the environment lives.",
+     "The parent terminates the environment and confirms cleanup."
+    ],
+    "outcomes": [
+     "The caller receives crashed for abnormal termination.",
+     "The caller receives resource_exhausted because the memory supervisor killed the environment."
+    ],
+    "observer": "functions and runs recording the failure."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.execute_function",
+   "subject": "Aggregate memory test under delayed sampling",
+   "kind": "conflicting requirement",
+   "decision_owner": 2,
+   "text": "the memory of the execution as a whole kept from outside",
+   "requirement": "The bound is soft\n   (owner, 2027-01-01): the code can pass it by what it fills between two\n   measures, and an excess no measure saw is not a hit.",
+   "question": "Should A03 test 15 require an actual over-bound measure, or must a sustained excess decide even when the host delays every intervening measure?",
+   "options": [
+    "Condition the exhaustion assertion on an observed excess.",
+    "Require sustained excess to decide independently of observations and revise the soft-bound rule."
+   ],
+   "consequences": [
+    "A delayed host can miss the excess and the test must establish that it was observed.",
+    "The product needs a guarantee stronger than the stated sampling rule."
+   ],
+   "default_guess": "Condition the test on an observed excess.",
+   "witness": {
+    "initial": "Each process stays below its address-space limit and the wall deadline is generous.",
+    "events": [
+     "The parent measures below the bound.",
+     "The processes together hold more than the bound for much longer than the intended pause.",
+     "The host delays the next measure until the processes release the excess.",
+     "The implementation returns the expected output and cleanup succeeds."
+    ],
+    "outcomes": [
+     "A03 rule 5 gives success because no measure saw the excess.",
+     "A03 required test 15 demands resource_exhausted because the excess lasted far longer than the intended pause."
+    ],
+    "observer": "The trial caller and verification harness."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.execute_function",
+   "subject": "Outcome names for memory exhaustion and traps",
+   "kind": "contradiction",
+   "text": "one outcome of `timeout`, `resource_exhausted`, `sandbox_violation`, `crashed`,\n`contract_violation`, `succeeded`",
+   "question": "Which outcome names must functions and runs receive and record when a measured excess or a caught limit refusal wins over a trap? A03, A13 and both State 4 flows use `resource_exhausted` and `sandbox_violation`, while the public result and M07/M23 use `resource_exhausted` and `sandbox_violation` with different spellings for exhaustion and violation in the supplied texts. Where is any translation owned?",
+   "options": [
+    "Use A03's `resource_exhausted` and `sandbox_violation` at the boundary and align the record vocabulary.",
+    "Define an explicit mapping from the public result to the rule and trace vocabulary."
+   ],
+   "default_guess": "Use the exact A03 rule 5 names at the boundary and align both callers with them.",
+   "witness": {
+    "initial": "A function runs with a finite memory bound.",
+    "events": [
+     "The code catches a trap.",
+     "The parent measures aggregate memory above the bound and kills the environment before the deadline.",
+     "Cleanup is confirmed."
+    ],
+    "outcomes": [
+     "State 5 returns `resource_exhausted`.",
+     "A03 rule 5 and State 4 require `resource_exhausted`."
+    ],
+    "observer": "The caller matching the returned outcome to a trace status."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.probe_sandbox",
+   "subject": "Release pins available to the runtime check",
+   "kind": "missing dependency",
+   "text": "The full path of the exchange area, as `store.open_store` gives it.",
+   "question": "How does sandbox obtain the authoritative expected versions for both checks when State 3 assigns pins exclusively to the release, data_provider holds no pin, and surface supplies only the exchange path?",
+   "options": [
+    "Make the release supply a runtime-readable pin record directly to sandbox.",
+    "Have the release provide the expected versions through a designated startup provider and pass them to sandbox, updating ownership and callers."
+   ],
+   "default_guess": "Have sandbox read a release-owned pin record directly, with no installation override.",
+   "witness": {
+    "initial": "A release was built and verified with one bubblewrap version. The host now has another version capable of running the probe.",
+    "events": [
+     "surface passes the exchange path to probe_sandbox.",
+     "sandbox obtains the installed version and needs the release's expected version."
+    ],
+    "outcomes": [
+     "A release-provided reference lets sandbox identify the mismatch and refuse startup.",
+     "A generator relying solely on build-time verification has no independent reference to detect the replacement."
+    ],
+    "observer": "surface and the owner starting the kernel."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.probe_sandbox",
+   "subject": "Version mismatch and unreadable version refusal",
+   "kind": "missing failure guarantee",
+   "text": "`refused` naming what is missing;",
+   "question": "What refusal must surface receive when both components are present but one has the wrong version or its version cannot be established, and which failed check must the reason name?",
+   "options": [
+    "Return `refused` naming the first component whose pinned version cannot be confirmed and distinguish mismatch from inability to check.",
+    "Return `refused` naming the first failed version check with a common reason for both causes."
+   ],
+   "default_guess": "Return `refused` naming the component and the cause, checking bubblewrap before the sandbox interpreter and stopping before the probe execution.",
+   "witness": {
+    "initial": "The exchange area is empty, bubblewrap is present and the sandbox interpreter has a different version from the release pin.",
+    "events": [
+     "surface calls probe_sandbox.",
+     "sandbox reads both versions and detects the interpreter mismatch."
+    ],
+    "outcomes": [
+     "surface receives `refused` naming the interpreter version mismatch and stops startup.",
+     "surface receives a generic missing-sandbox reason or an unexpected error because neither component is missing."
+    ],
+    "observer": "The owner reading the startup failure."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.probe_sandbox",
+   "subject": "Probe execution after a failed version check",
+   "kind": "incompatible effect",
+   "text": "Removes the exchange area's content; runs one probe process.",
+   "question": "Does a failed version check prevent launching the probe, as the first-failure order implies, or must one probe process run even on a version refusal?",
+   "options": [
+    "Make the probe execution conditional on successful cleanup, presence and both version checks.",
+    "Run the probe despite a mismatch and retain the earlier refusal reason."
+   ],
+   "default_guess": "Launch the probe only after all preceding checks pass.",
+   "witness": {
+    "initial": "The exchange area is clean and both executables exist, but bubblewrap has the wrong version.",
+    "events": [
+     "surface calls probe_sandbox.",
+     "sandbox discovers the version mismatch."
+    ],
+    "outcomes": [
+     "sandbox refuses immediately without launching a probe execution.",
+     "sandbox runs one probe execution as the state impact promises and then refuses."
+    ],
+    "observer": "The host operator observing process launches and surface receiving the refusal."
+   }
+  },
+  {
+   "unit": "public_op:sandbox.probe_sandbox",
+   "subject": "Release version selection and comparison",
+   "kind": "release decision",
+   "decision_owner": "deploy",
+   "text": "it and the sandbox interpreter of the versions the release pins",
+   "requirement": "A release pins the exact versions of the kernel's Python dependencies and of\n   the sandbox runtime (A03); the sandbox interpreter of release v1 is CPython\n   3.12, whose `random` module gives A03 rule 4 its list.",
+   "question": "Which exact bubblewrap and CPython 3.12 builds does the release pin, and which version identifiers establish a match for packaged builds?",
+   "options": [
+    "Pin upstream versions including the interpreter patch level.",
+    "Pin distribution builds including package revisions."
+   ],
+   "consequences": [
+    "Different distribution revisions reporting the same upstream version can pass.",
+    "Repackaging can require a new release pin even when the upstream version is unchanged."
+   ],
+   "default_guess": "Record exact upstream versions and package revisions in the release artifact."
+  }
+ ]
+}
