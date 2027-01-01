@@ -696,9 +696,10 @@ def test_memory_bounds_execution_as_whole(semantic_runtime):
     """[witness: verification:kernel_a03_memory_bounds_execution_as_whole]
 
     A03 Required test 15: Code whose processes each stay under `memory_bytes`
-    and together hold more than it ends `resource_exhausted`, and no process
-    survives; the same code whose processes together stay under the bound
-    concludes `passed`.
+    and together hold more than it, for far longer than the pause between two
+    measures, ends `resource_exhausted`, and no process survives; the same code
+    whose processes together stay under the bound, returning the expected
+    output, concludes `passed`.
     """
     cv = _function(semantic_runtime, "a03_memory_whole")
     mib = 1 << 20

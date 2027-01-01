@@ -259,11 +259,24 @@ and no detection promises the runtime cannot keep.
    together keep in memory, memory files, the files of the environment's own
    in-memory file systems and the contents of pipes included, shared memory
    counted once; pages of files on disk do not count. It is measured from
-   outside every few milliseconds, and the environment is killed once the
+   outside, again and again from the moment the environment runs the
+   interpreter until the environment ends, and the environment is killed once a
    measure is over the bound, which is a memory limit hit. The bound is soft
    (owner, 2027-01-01): the code can pass it by what it fills between two
-   measures, and an excess shorter than that may go unseen. Where the measure
-   cannot be taken, the environment is killed and the execution is `crashed`.
+   measures, and an excess no measure saw is not a hit. The pause between two
+   measures is a few milliseconds by intent and is no deadline: no clock is
+   read for it, and a measure the host delays is taken late and is no failure.
+   A measure cannot be taken only when the host refuses a read it needs or does
+   not offer it while the environment lives; then the environment is killed,
+   which ends the process abnormally, and the outcome is found in the order
+   below, where that is `crashed` unless an earlier outcome holds.
+   Every execution that was given an environment ran in the sandbox, one ended
+   before the code was loaded included, and names the resources it used. The
+   memory it names is the larger of the largest measure and the largest resident
+   size the system accounts to one process of the execution, file pages
+   included, which is known without any measure once the environment's end was
+   reported; where that end was not reported, cleanup is unconfirmed (rule 7)
+   and the memory named is zero.
    A memory or scratch limit that was hit is a hit also when the code caught
    the error and returned a conforming output; an error of the same type that
    no limit caused is none. The output count is the sum of the canonical JSON bytes of every
@@ -376,8 +389,10 @@ A03-5: cleanup_unconfirmed -> outcome = crashed AND detail = cleanup_failed
      and no process of the environment is left (owner, 2026-12-18).
      [witness: verification:kernel_a03_signal_stays_inside_environment]
 15. A03-4: Code whose processes each stay under `memory_bytes` and together hold
-     more than it ends `resource_exhausted`, and no process survives; the same
-     code whose processes together stay under the bound concludes `passed`.
+     more than it, for far longer than the pause between two measures, ends
+     `resource_exhausted`, and no process survives; the same code whose processes
+     together stay under the bound, returning the expected output, concludes
+     `passed`.
      [witness: verification:kernel_a03_memory_bounds_execution_as_whole]
 16. A03-4: Code that catches the error of an allocation the memory limit refused
      and returns a conforming output ends `resource_exhausted`; code that raises
