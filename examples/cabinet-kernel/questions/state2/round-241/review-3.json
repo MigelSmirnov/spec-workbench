@@ -1,0 +1,199 @@
+{
+ "open_points": [
+  {
+   "unit": "A03",
+   "subject": "Rule 5 and Required tests 15",
+   "kind": "contradiction",
+   "text": "Code whose processes each stay under `memory_bytes` and together hold\n     more than it ends `resource_exhausted`, and no process survives; the same\n     code whose processes together stay under the bound concludes `passed`.",
+   "question": "Must the failing case show an over-bound measurement, and must the passing case exclude other failures and require matching outputs?",
+   "options": [
+    "Require an observed excess for the aggregate failure and otherwise successful controls.",
+    "Require every aggregate excess to fail, including excesses between measurements, and revise the soft-bound guarantee."
+   ],
+   "consequences": [
+    "A brief unseen excess can still pass admission.",
+    "A brief unseen excess must prevent admission."
+   ],
+   "default_guess": "Require an observed excess, confirmed cleanup, no timeout and otherwise passing trials.",
+   "witness": {
+    "initial": "A submission has one trial case. The process allowance permits a child. Both processes individually stay below the memory bound.",
+    "events": [
+     "The function and its child together exceed the bound between two successful measurements.",
+     "The child releases the excess before the next measurement. No allocation is refused and no other limit or trap fires.",
+     "The function returns the expected output before the deadline and cleanup succeeds."
+    ],
+    "outcomes": [
+     "Rule 5 allows the excess to go unseen and its outcome order yields success. The kernel admits the implementation.",
+     "Required test 15 requires `resource_exhausted`. The kernel refuses admission."
+    ],
+    "observer": "The submitting agent sees the trial outcome and activation."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 and A03-3/A03-4",
+   "kind": "failure precedence",
+   "text": "Where the measure\n   cannot be taken, the environment is killed and the execution is `crashed`.",
+   "question": "Where does a failed memory measurement rank against a recorded trap, a limit hit and an expired deadline when cleanup is confirmed?",
+   "options": [
+    "Treat measurement failure as the ordinary `crashed` branch of A03-4.",
+    "Make it an explicit override below cleanup failure and qualify A03-3 and A03-4 accordingly."
+   ],
+   "consequences": [
+    "Earlier failures retain their classifications.",
+    "Loss of monitoring supersedes earlier failures in the trial evidence and trace."
+   ],
+   "default_guess": "Apply A03-4's existing precedence and explicitly include measurement failure in the `crashed` branch.",
+   "witness": {
+    "initial": "A trial is running under its deadline with no limit hit.",
+    "events": [
+     "The function calls `time.time()` and catches the recorded trap.",
+     "The next external memory measurement fails while the function is still running.",
+     "The environment is killed and cleanup is confirmed before the deadline."
+    ],
+    "outcomes": [
+     "The measurement-failure sentence requires `crashed`.",
+     "A03-3 requires `sandbox_violation` because the trap was recorded and none of its exceptions holds."
+    ],
+    "observer": "The agent inspecting the trial evidence."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 memory sampling and A19",
+   "kind": "time constraint",
+   "text": "It is measured from\n   outside every few milliseconds",
+   "question": "What maximum interval between observations does the soft bound guarantee, what counts as a missed measurement, and does A19's monotonic source govern that interval?",
+   "options": [
+    "Specify a maximum gap in integer milliseconds from A19's monotonic source and treat a missed observation as measurement failure.",
+    "Specify a nominal interval with scheduling delays allowed and define when monitoring counts as unavailable."
+   ],
+   "consequences": [
+    "A late observation can itself cause a crash even if memory stays low.",
+    "An execution may pass despite a monitoring gap longer than the nominal interval."
+   ],
+   "default_guess": "Set a release-wide maximum gap of 5 milliseconds measured by A19's monotonic source and classify a missed bound as measurement failure.",
+   "witness": {
+    "initial": "An otherwise passing trial has ample wall time and stays below its memory bound.",
+    "events": [
+     "The external observer takes a reading.",
+     "The observer is delayed for 8 milliseconds while the function continues.",
+     "The next reading succeeds and the function returns the expected output."
+    ],
+    "outcomes": [
+     "A 5-millisecond maximum makes the gap a monitoring failure and the trial crashes.",
+     "A nominal cadence tolerates the delay and the trial passes."
+    ],
+    "observer": "The agent reading the trial outcome."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 and M07/M23 resource use",
+   "kind": "recorded resource meaning",
+   "text": "`memory_bytes` bounds the execution as a whole: what all its processes\n   together keep in memory, memory files, the files of the environment's own\n   in-memory file systems and the contents of pipes included, shared memory\n   counted once; pages of files on disk do not count.",
+   "question": "What memory usage must trial evidence and run traces report under the new aggregate measure, including when measurement fails before any reading?",
+   "options": [
+    "Report the highest successful whole-execution sample and distinguish unavailable usage from zero.",
+    "Report the last successful whole-execution sample and distinguish unavailable usage from zero."
+   ],
+   "consequences": [
+    "A transient observed peak remains visible after memory is released.",
+    "The record describes the last observation and can conceal an earlier peak."
+   ],
+   "default_guess": "Report the highest observed aggregate byte count and mark usage unavailable when no sample succeeded.",
+   "witness": {
+    "initial": "A function runs with a 128 MiB memory bound.",
+    "events": [
+     "The observer measures 40 MiB, then 100 MiB across the function and its child.",
+     "The child exits and the last reading is 40 MiB.",
+     "The function succeeds and the kernel records its resources."
+    ],
+    "outcomes": [
+     "The trace reports 100 MiB of memory used.",
+     "The trace reports 40 MiB of memory used."
+    ],
+    "observer": "The owner or agent reading the trace for repair."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 8 and A20 rule 3",
+   "kind": "startup refusal",
+   "text": "that it and the sandbox interpreter have the\n   versions the release pins (A20 rule 3)",
+   "question": "Which exact bubblewrap and interpreter versions must release v1 accept, and what constitutes a mismatch? A20 names CPython 3.12 and supplies no bubblewrap version.",
+   "options": [
+    "Fix one exact bubblewrap version and one exact CPython patch version for v1.",
+    "Accept a defined set of versions and revise A20's exact-pin obligation accordingly."
+   ],
+   "consequences": [
+    "An installation with a different patch release fails startup even when the probe succeeds.",
+    "An installation within the accepted set can start with a different patch release."
+   ],
+   "default_guess": "Require one exact release-pinned version of each and make both pins explicit release facts.",
+   "witness": {
+    "initial": "The host has bubblewrap and CPython 3.12.8. All other startup checks pass.",
+    "events": [
+     "The owner starts release v1.",
+     "The sandbox probe succeeds."
+    ],
+    "outcomes": [
+     "A release pin of 3.12.8 permits startup.",
+     "A release pin of 3.12.9 refuses startup and names the interpreter mismatch."
+    ],
+    "observer": "The installation owner."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 external memory measurement",
+   "kind": "enforcement mechanism",
+   "decision_owner": 4,
+   "text": "It is measured from\n   outside every few milliseconds, and the environment is killed once the\n   measure is over the bound, which is a memory limit hit.",
+   "question": "How will the external observer obtain the execution-wide measurement across changes in process membership?",
+   "options": [
+    "Read an execution-wide accounting source covering the required categories.",
+    "Combine process and shared-resource observations with duplicate accounting removed."
+   ],
+   "consequences": [
+    "The source must distinguish excluded disk pages and include the required non-process storage.",
+    "The observer must account for shared objects and membership changes without counting the same memory twice."
+   ],
+   "requirement": "`memory_bytes` bounds the execution as a whole: what all its processes\n   together keep in memory, memory files, the files of the environment's own\n   in-memory file systems and the contents of pipes included, shared memory\n   counted once; pages of files on disk do not count.",
+   "default_guess": "Use execution-wide accounting if it provides the specified measure."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A03\",\"subject\":\"Rule 5 and Required tests 15\",\"kind\":\"contradiction\",\"text\":\"Code whose processes each stay under `memory_bytes` and together hold\\n     more than it ends `resource_exhausted`, and no process survives; the same\\n     code whose processes together stay under the bound concludes `passed`.\",\"question\":\"Must the failing case show an over-bound measurement, and must the passing case exclude other failures and require matching outputs?\",\"options\":[\"Require an observed excess for the aggregate failure and otherwise successful controls.\",\"Require every aggregate excess to fail, including excesses between measurements, and revise the soft-bound guarantee.\"],\"consequences\":[\"A brief unseen excess can still pass admission.\",\"A brief unseen excess must prevent admission.\"],\"default_guess\":\"Require an observed excess, confirmed cleanup, no timeout and otherwise passing trials.\",\"witness\":{\"initial\":\"A submission has one trial case. The process allowance permits a child. Both processes individually stay below the memory bound.\",\"events\":[\"The function and its child together exceed the bound between two successful measurements.\",\"The child releases the excess before the next measurement. No allocation is refused and no other limit or trap fires.\",\"The function returns the expected output before the deadline and cleanup succeeds.\"],\"outcomes\":[\"Rule 5 allows the excess to go unseen and its outcome order yields success. The kernel admits the implementation.\",\"Required test 15 requires `resource_exhausted`. The kernel refuses admission.\"],\"observer\":\"The submitting agent sees the trial outcome and activation.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 and A03-3/A03-4\",\"kind\":\"failure precedence\",\"text\":\"Where the measure\\n   cannot be taken, the environment is killed and the execution is `crashed`.\",\"question\":\"Where does a failed memory measurement rank against a recorded trap, a limit hit and an expired deadline when cleanup is confirmed?\",\"options\":[\"Treat measurement failure as the ordinary `crashed` branch of A03-4.\",\"Make it an explicit override below cleanup failure and qualify A03-3 and A03-4 accordingly.\"],\"consequences\":[\"Earlier failures retain their classifications.\",\"Loss of monitoring supersedes earlier failures in the trial evidence and trace.\"],\"default_guess\":\"Apply A03-4's existing precedence and explicitly include measurement failure in the `crashed` branch.\",\"witness\":{\"initial\":\"A trial is running under its deadline with no limit hit.\",\"events\":[\"The function calls `time.time()` and catches the recorded trap.\",\"The next external memory measurement fails while the function is still running.\",\"The environment is killed and cleanup is confirmed before the deadline.\"],\"outcomes\":[\"The measurement-failure sentence requires `crashed`.\",\"A03-3 requires `sandbox_violation` because the trap was recorded and none of its exceptions holds.\"],\"observer\":\"The agent inspecting the trial evidence.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 memory sampling and A19\",\"kind\":\"time constraint\",\"text\":\"It is measured from\\n   outside every few milliseconds\",\"question\":\"What maximum interval between observations does the soft bound guarantee, what counts as a missed measurement, and does A19's monotonic source govern that interval?\",\"options\":[\"Specify a maximum gap in integer milliseconds from A19's monotonic source and treat a missed observation as measurement failure.\",\"Specify a nominal interval with scheduling delays allowed and define when monitoring counts as unavailable.\"],\"consequences\":[\"A late observation can itself cause a crash even if memory stays low.\",\"An execution may pass despite a monitoring gap longer than the nominal interval.\"],\"default_guess\":\"Set a release-wide maximum gap of 5 milliseconds measured by A19's monotonic source and classify a missed bound as measurement failure.\",\"witness\":{\"initial\":\"An otherwise passing trial has ample wall time and stays below its memory bound.\",\"events\":[\"The external observer takes a reading.\",\"The observer is delayed for 8 milliseconds while the function continues.\",\"The next reading succeeds and the function returns the expected output.\"],\"outcomes\":[\"A 5-millisecond maximum makes the gap a monitoring failure and the trial crashes.\",\"A nominal cadence tolerates the delay and the trial passes.\"],\"observer\":\"The agent reading the trial outcome.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 and M07/M23 resource use\",\"kind\":\"recorded resource meaning\",\"text\":\"`memory_bytes` bounds the execution as a whole: what all its processes\\n   together keep in memory, memory files, the files of the environment's own\\n   in-memory file systems and the contents of pipes included, shared memory\\n   counted once; pages of files on disk do not count.\",\"question\":\"What memory usage must trial evidence and run traces report under the new aggregate measure, including when measurement fails before any reading?\",\"options\":[\"Report the highest successful whole-execution sample and distinguish unavailable usage from zero.\",\"Report the last successful whole-execution sample and distinguish unavailable usage from zero.\"],\"consequences\":[\"A transient observed peak remains visible after memory is released.\",\"The record describes the last observation and can conceal an earlier peak.\"],\"default_guess\":\"Report the highest observed aggregate byte count and mark usage unavailable when no sample succeeded.\",\"witness\":{\"initial\":\"A function runs with a 128 MiB memory bound.\",\"events\":[\"The observer measures 40 MiB, then 100 MiB across the function and its child.\",\"The child exits and the last reading is 40 MiB.\",\"The function succeeds and the kernel records its resources.\"],\"outcomes\":[\"The trace reports 100 MiB of memory used.\",\"The trace reports 40 MiB of memory used.\"],\"observer\":\"The owner or agent reading the trace for repair.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 8 and A20 rule 3\",\"kind\":\"startup refusal\",\"text\":\"that it and the sandbox interpreter have the\\n   versions the release pins (A20 rule 3)\",\"question\":\"Which exact bubblewrap and interpreter versions must release v1 accept, and what constitutes a mismatch? A20 names CPython 3.12 and supplies no bubblewrap version.\",\"options\":[\"Fix one exact bubblewrap version and one exact CPython patch version for v1.\",\"Accept a defined set of versions and revise A20's exact-pin obligation accordingly.\"],\"consequences\":[\"An installation with a different patch release fails startup even when the probe succeeds.\",\"An installation within the accepted set can start with a different patch release.\"],\"default_guess\":\"Require one exact release-pinned version of each and make both pins explicit release facts.\",\"witness\":{\"initial\":\"The host has bubblewrap and CPython 3.12.8. All other startup checks pass.\",\"events\":[\"The owner starts release v1.\",\"The sandbox probe succeeds.\"],\"outcomes\":[\"A release pin of 3.12.8 permits startup.\",\"A release pin of 3.12.9 refuses startup and names the interpreter mismatch.\"],\"observer\":\"The installation owner.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 1 startup check and rule 8\",\"kind\":\"contradiction\",\"text\":\"the start check (rule 8) asks only that a probe execution succeeds\",\"question\":\"Should rule 1 limit its probe-only statement to verification of loopback isolation and acknowledge rule 8's independent version checks?\",\"options\":[\"Scope the statement to loopback verification and retain all rule 8 checks.\",\"Remove the version checks and make probe success sufficient for an installed sandbox.\"],\"consequences\":[\"A working sandbox with a mismatched version blocks startup.\",\"A working sandbox with a mismatched version permits startup.\"],\"default_guess\":\"Scope the statement to loopback verification and retain rule 8's version checks.\",\"witness\":{\"initial\":\"Bubblewrap is present at a version different from the release pin. The interpreter matches and all unrelated start checks pass.\",\"events\":[\"The owner starts the kernel.\",\"The probe succeeds.\"],\"outcomes\":[\"The probe-only start check in rule 1 permits startup.\",\"Rule 8 refuses startup and explains the version mismatch.\"],\"observer\":\"The owner and clients waiting for the surface to open.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 external memory measurement\",\"kind\":\"enforcement mechanism\",\"decision_owner\":4,\"text\":\"It is measured from\\n   outside every few milliseconds, and the environment is killed once the\\n   measure is over the bound, which is a memory limit hit.\",\"question\":\"How will the external observer obtain the execution-wide measurement across changes in process membership?\",\"options\":[\"Read an execution-wide accounting source covering the required categories.\",\"Combine process and shared-resource observations with duplicate accounting removed.\"],\"consequences\":[\"The source must distinguish excluded disk pages and include the required non-process storage.\",\"The observer must account for shared objects and membership changes without counting the same memory twice.\"],\"requirement\":\"`memory_bytes` bounds the execution as a whole: what all its processes\\n   together keep in memory, memory files, the files of the environment's own\\n   in-memory file systems and the contents of pipes included, shared memory\\n   counted once; pages of files on disk do not count.\",\"default_guess\":\"Use execution-wide accounting if it provides the specified measure.\"}]}",
+ "set_aside": [
+  {
+   "unit": "A03",
+   "subject": "Rule 1 startup check and rule 8",
+   "kind": "contradiction",
+   "text": "the start check (rule 8) asks only that a probe execution succeeds",
+   "question": "Should rule 1 limit its probe-only statement to verification of loopback isolation and acknowledge rule 8's independent version checks?",
+   "options": [
+    "Scope the statement to loopback verification and retain all rule 8 checks.",
+    "Remove the version checks and make probe success sufficient for an installed sandbox."
+   ],
+   "consequences": [
+    "A working sandbox with a mismatched version blocks startup.",
+    "A working sandbox with a mismatched version permits startup."
+   ],
+   "default_guess": "Scope the statement to loopback verification and retain rule 8's version checks.",
+   "witness": {
+    "initial": "Bubblewrap is present at a version different from the release pin. The interpreter matches and all unrelated start checks pass.",
+    "events": [
+     "The owner starts the kernel.",
+     "The probe succeeds."
+    ],
+    "outcomes": [
+     "The probe-only start check in rule 1 permits startup.",
+     "Rule 8 refuses startup and explains the version mismatch."
+    ],
+    "observer": "The owner and clients waiting for the surface to open."
+   },
+   "set_aside_because": "an unchanged passage of a unit reviewed for its change"
+  }
+ ]
+}

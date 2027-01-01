@@ -1,0 +1,203 @@
+{
+ "open_points": [
+  {
+   "unit": "A03",
+   "subject": "Rule 5 and Required tests 15",
+   "kind": "contradiction",
+   "text": "Code whose processes each stay under `memory_bytes` and together hold\n     more than it ends `resource_exhausted`, and no process survives; the same\n     code whose processes together stay under the bound concludes `passed`.",
+   "question": "Must test 15 require an observed aggregate excess? Rule 5 expressly allows a brief excess to go unseen, while the test requires failure for any excess.",
+   "options": [
+    "Require `resource_exhausted` when an outside measurement exceeds the bound.",
+    "Require `resource_exhausted` even for an excess between measurements and revise the soft-limit guarantee."
+   ],
+   "consequences": [
+    "An unseen transient excess alone does not disqualify an otherwise passing case.",
+    "Every transient excess disqualifies the case, withdrawing the owner's soft-limit allowance."
+   ],
+   "default_guess": "Require an over-bound measurement in the failing history of test 15.",
+   "witness": {
+    "initial": "A trial has enough time and process capacity, and each process stays below its address-space limit.",
+    "events": [
+     "The function's processes together exceed `memory_bytes` between two measurements.",
+     "They release the excess before the next measurement and return the expected conforming output. No other limit or trap fires and cleanup succeeds."
+    ],
+    "outcomes": [
+     "Rule 5 permits the excess to go unseen and the case passes.",
+     "Test 15 requires `resource_exhausted` because the processes together held more than the bound."
+    ],
+    "observer": "The agent reading the trial outcome."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 and A03-4",
+   "kind": "failure precedence",
+   "text": "Where the measure\n   cannot be taken, the environment is killed and the execution is `crashed`.",
+   "question": "Does an unavailable memory measurement override an already recorded limit hit or trap, or enter the ordinary `crashed` position in A03-4?",
+   "options": [
+    "Apply A03-4 to measurement failure as an ordinary crash.",
+    "Give measurement failure priority over earlier hits, subject to rule 7."
+   ],
+   "consequences": [
+    "The trace preserves the higher-priority observed failure.",
+    "The trace reports loss of monitoring even when a higher-priority failure was observed."
+   ],
+   "default_guess": "Apply A03-4, which names cleanup as the sole exception.",
+   "witness": {
+    "initial": "An execution is within its deadline and resource bounds.",
+    "events": [
+     "The function calls `time.time()` and catches the recorded trap.",
+     "The next outside memory measurement fails while the function is still running.",
+     "The sandbox kills the environment and confirms cleanup before the deadline."
+    ],
+    "outcomes": [
+     "The measurement-failure sentence gives `crashed`.",
+     "A03-4 gives `sandbox_violation` because a trap precedes an ordinary crash."
+    ],
+    "observer": "The agent inspecting the trial evidence."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 memory sampling and A19 rule 2",
+   "kind": "time constraint",
+   "text": "It is measured from\n   outside every few milliseconds",
+   "question": "What maximum interval between memory observations does the release guarantee, when does coverage begin, and does the same clock module's monotonic source govern that interval?",
+   "options": [
+    "Fix a release-wide maximum gap including the first observation, measured from the execution's deadline origin using A19's monotonic source.",
+    "Explicitly accept best-effort sampling with no guaranteed maximum gap and specify the source for any timed comparisons."
+   ],
+   "consequences": [
+    "A sustained excess longer than the guaranteed gap must be observed or monitoring must fail.",
+    "The duration of an excess alone cannot establish that the sandbox had to detect it."
+   ],
+   "default_guess": "Use A19's monotonic source and set a release-wide maximum gap of 5 ms, including the first observation.",
+   "witness": {
+    "initial": "The execution has ample wall time and no individual process approaches its address-space bound.",
+    "events": [
+     "Immediately after an observation the processes together exceed the bound for 4 ms.",
+     "They release the excess and return the expected output with cleanup confirmed."
+    ],
+    "outcomes": [
+     "Observations spaced 3 ms apart detect the excess and the trial ends `resource_exhausted`.",
+     "Observations spaced 6 ms apart miss it and the trial passes."
+    ],
+    "observer": "The agent reading the trial result and the kernel deciding admission."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 memory accounting",
+   "kind": "missing constraint",
+   "text": "shared memory\n   counted once; pages of files on disk do not count.",
+   "question": "Do resident private copies of disk-backed pages modified by a process count as execution memory once their contents differ from the disk file?",
+   "options": [
+    "Count private modified copies and exclude only pages still backed by the disk file's contents.",
+    "Exclude every page associated with a disk-file mapping."
+   ],
+   "consequences": [
+    "Private changes can trigger aggregate exhaustion.",
+    "The execution can retain private changes beyond the aggregate bound without a measured hit."
+   ],
+   "default_guess": "Count private modified copies as memory held by the execution.",
+   "witness": {
+    "initial": "Two processes each have address space below the bound and hold private mappings of a disk file in the exchange directory.",
+    "events": [
+     "Each process modifies its own private pages. Together they remain over the bound only if the modified copies count.",
+     "An outside measurement occurs while both retain their copies. Otherwise the function would return a conforming expected result before the deadline."
+    ],
+    "outcomes": [
+     "Counting the private copies gives `resource_exhausted`.",
+     "Excluding the entire mappings gives `passed`."
+    ],
+    "observer": "The agent inspecting trial evidence."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 and A15 rule 5",
+   "kind": "capture eligibility",
+   "text": "Where the measure\n   cannot be taken, the environment is killed and the execution is `crashed`.",
+   "question": "When memory measurement fails before agent code loads, does the attempted execution count as having run in the sandbox for resource reporting and capture?",
+   "options": [
+    "Treat failure before code loading as setup failure and refuse capture.",
+    "Treat entry into the isolated runner as execution and allow capture when the other A15 checks pass."
+   ],
+   "consequences": [
+    "A monitoring setup failure cannot add a case to the corpus.",
+    "The owner can add a case from an attempt that never loaded the implementation, changing the corpus digest."
+   ],
+   "default_guess": "Refuse capture when monitoring failed before the implementation began loading.",
+   "witness": {
+    "initial": "A function node has valid inputs and a fresh environment. Its run retains its spool.",
+    "events": [
+     "The first outside measurement fails before the sandbox loads the implementation.",
+     "Cleanup succeeds, the kernel records `crashed`, and the run ends `failed`.",
+     "The owner requests capture for the matching contract version."
+    ],
+    "outcomes": [
+     "The kernel refuses capture because the implementation never ran.",
+     "The kernel accepts capture because the sandbox had started and consumed resources."
+    ],
+    "observer": "The owner and the agent inspecting the trial corpus."
+   }
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 aggregate memory observation",
+   "kind": "measurement method",
+   "decision_owner": 4,
+   "text": "It is measured from\n   outside every few milliseconds",
+   "question": "Which outside observation procedure will supply the aggregate measurement?",
+   "options": [
+    "Read an execution-wide accounting source covering the required categories.",
+    "Combine observations of processes and shared objects with safeguards against double counting."
+   ],
+   "consequences": [
+    "The accounting source must distinguish excluded disk pages and cover all included objects.",
+    "The combined observations must handle shared objects and processes entering or leaving during measurement."
+   ],
+   "requirement": "`memory_bytes` bounds the execution as a whole: what all its processes\n   together keep in memory, memory files, the files of the environment's own\n   in-memory file systems and the contents of pipes included, shared memory\n   counted once; pages of files on disk do not count.",
+   "default_guess": "Prefer an execution-wide observation if it covers the specified accounting categories."
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 5 caught limit hits and Required tests 16",
+   "kind": "failure evidence",
+   "decision_owner": 4,
+   "text": "A memory or scratch limit that was hit is a hit also when the code caught\n   the error and returned a conforming output; an error of the same type that\n   no limit caused is none.",
+   "question": "How will the sandbox retain evidence of a limit-caused refusal after the function catches the error?",
+   "options": [
+    "Observe the refusal from outside the execution.",
+    "Retain a trusted record at the point of refusal that survives the function catching the error."
+   ],
+   "consequences": [
+    "Outside observation must distinguish actual limit refusals from unrelated errors even between memory samples.",
+    "A refusal record must cover all relevant refusals and survive a conforming return."
+   ],
+   "requirement": "A memory or scratch limit that was hit is a hit also when the code caught\n   the error and returned a conforming output; an error of the same type that\n   no limit caused is none.",
+   "default_guess": "Use outside evidence of the actual refusal independent of sampled aggregate usage."
+  },
+  {
+   "unit": "A03",
+   "subject": "Rule 8 release version checks",
+   "kind": "release pins",
+   "decision_owner": "deploy",
+   "text": "that it and the sandbox interpreter have the\n   versions the release pins (A20 rule 3)",
+   "question": "Which exact bubblewrap and CPython 3.12 builds does the release pin for the startup comparison?",
+   "options": [
+    "Pin the exact upstream versions in the release.",
+    "Pin exact distribution builds including their package revisions."
+   ],
+   "consequences": [
+    "Builds reporting the same upstream versions satisfy the version check.",
+    "A different distribution revision also prevents startup."
+   ],
+   "requirement": "The kernel checks at start, before recovery and before the surface opens,\n   that `bubblewrap` is present, that it and the sandbox interpreter have the\n   versions the release pins (A20 rule 3), and that one probe execution\n   succeeds; without all of these it does not start, and says why.",
+   "default_guess": "Pin exact upstream versions of both dependencies in the release."
+  }
+ ],
+ "usage": {},
+ "raw": "{\"open_points\":[{\"unit\":\"A03\",\"subject\":\"Rule 5 and Required tests 15\",\"kind\":\"contradiction\",\"text\":\"Code whose processes each stay under `memory_bytes` and together hold\\n     more than it ends `resource_exhausted`, and no process survives; the same\\n     code whose processes together stay under the bound concludes `passed`.\",\"question\":\"Must test 15 require an observed aggregate excess? Rule 5 expressly allows a brief excess to go unseen, while the test requires failure for any excess.\",\"options\":[\"Require `resource_exhausted` when an outside measurement exceeds the bound.\",\"Require `resource_exhausted` even for an excess between measurements and revise the soft-limit guarantee.\"],\"consequences\":[\"An unseen transient excess alone does not disqualify an otherwise passing case.\",\"Every transient excess disqualifies the case, withdrawing the owner's soft-limit allowance.\"],\"default_guess\":\"Require an over-bound measurement in the failing history of test 15.\",\"witness\":{\"initial\":\"A trial has enough time and process capacity, and each process stays below its address-space limit.\",\"events\":[\"The function's processes together exceed `memory_bytes` between two measurements.\",\"They release the excess before the next measurement and return the expected conforming output. No other limit or trap fires and cleanup succeeds.\"],\"outcomes\":[\"Rule 5 permits the excess to go unseen and the case passes.\",\"Test 15 requires `resource_exhausted` because the processes together held more than the bound.\"],\"observer\":\"The agent reading the trial outcome.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 and A03-4\",\"kind\":\"failure precedence\",\"text\":\"Where the measure\\n   cannot be taken, the environment is killed and the execution is `crashed`.\",\"question\":\"Does an unavailable memory measurement override an already recorded limit hit or trap, or enter the ordinary `crashed` position in A03-4?\",\"options\":[\"Apply A03-4 to measurement failure as an ordinary crash.\",\"Give measurement failure priority over earlier hits, subject to rule 7.\"],\"consequences\":[\"The trace preserves the higher-priority observed failure.\",\"The trace reports loss of monitoring even when a higher-priority failure was observed.\"],\"default_guess\":\"Apply A03-4, which names cleanup as the sole exception.\",\"witness\":{\"initial\":\"An execution is within its deadline and resource bounds.\",\"events\":[\"The function calls `time.time()` and catches the recorded trap.\",\"The next outside memory measurement fails while the function is still running.\",\"The sandbox kills the environment and confirms cleanup before the deadline.\"],\"outcomes\":[\"The measurement-failure sentence gives `crashed`.\",\"A03-4 gives `sandbox_violation` because a trap precedes an ordinary crash.\"],\"observer\":\"The agent inspecting the trial evidence.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 memory sampling and A19 rule 2\",\"kind\":\"time constraint\",\"text\":\"It is measured from\\n   outside every few milliseconds\",\"question\":\"What maximum interval between memory observations does the release guarantee, when does coverage begin, and does the same clock module's monotonic source govern that interval?\",\"options\":[\"Fix a release-wide maximum gap including the first observation, measured from the execution's deadline origin using A19's monotonic source.\",\"Explicitly accept best-effort sampling with no guaranteed maximum gap and specify the source for any timed comparisons.\"],\"consequences\":[\"A sustained excess longer than the guaranteed gap must be observed or monitoring must fail.\",\"The duration of an excess alone cannot establish that the sandbox had to detect it.\"],\"default_guess\":\"Use A19's monotonic source and set a release-wide maximum gap of 5 ms, including the first observation.\",\"witness\":{\"initial\":\"The execution has ample wall time and no individual process approaches its address-space bound.\",\"events\":[\"Immediately after an observation the processes together exceed the bound for 4 ms.\",\"They release the excess and return the expected output with cleanup confirmed.\"],\"outcomes\":[\"Observations spaced 3 ms apart detect the excess and the trial ends `resource_exhausted`.\",\"Observations spaced 6 ms apart miss it and the trial passes.\"],\"observer\":\"The agent reading the trial result and the kernel deciding admission.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 memory accounting\",\"kind\":\"missing constraint\",\"text\":\"shared memory\\n   counted once; pages of files on disk do not count.\",\"question\":\"Do resident private copies of disk-backed pages modified by a process count as execution memory once their contents differ from the disk file?\",\"options\":[\"Count private modified copies and exclude only pages still backed by the disk file's contents.\",\"Exclude every page associated with a disk-file mapping.\"],\"consequences\":[\"Private changes can trigger aggregate exhaustion.\",\"The execution can retain private changes beyond the aggregate bound without a measured hit.\"],\"default_guess\":\"Count private modified copies as memory held by the execution.\",\"witness\":{\"initial\":\"Two processes each have address space below the bound and hold private mappings of a disk file in the exchange directory.\",\"events\":[\"Each process modifies its own private pages. Together they remain over the bound only if the modified copies count.\",\"An outside measurement occurs while both retain their copies. Otherwise the function would return a conforming expected result before the deadline.\"],\"outcomes\":[\"Counting the private copies gives `resource_exhausted`.\",\"Excluding the entire mappings gives `passed`.\"],\"observer\":\"The agent inspecting trial evidence.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 and A15 rule 5\",\"kind\":\"capture eligibility\",\"text\":\"Where the measure\\n   cannot be taken, the environment is killed and the execution is `crashed`.\",\"question\":\"When memory measurement fails before agent code loads, does the attempted execution count as having run in the sandbox for resource reporting and capture?\",\"options\":[\"Treat failure before code loading as setup failure and refuse capture.\",\"Treat entry into the isolated runner as execution and allow capture when the other A15 checks pass.\"],\"consequences\":[\"A monitoring setup failure cannot add a case to the corpus.\",\"The owner can add a case from an attempt that never loaded the implementation, changing the corpus digest.\"],\"default_guess\":\"Refuse capture when monitoring failed before the implementation began loading.\",\"witness\":{\"initial\":\"A function node has valid inputs and a fresh environment. Its run retains its spool.\",\"events\":[\"The first outside measurement fails before the sandbox loads the implementation.\",\"Cleanup succeeds, the kernel records `crashed`, and the run ends `failed`.\",\"The owner requests capture for the matching contract version.\"],\"outcomes\":[\"The kernel refuses capture because the implementation never ran.\",\"The kernel accepts capture because the sandbox had started and consumed resources.\"],\"observer\":\"The owner and the agent inspecting the trial corpus.\"}},{\"unit\":\"A03\",\"subject\":\"Rule 5 aggregate memory observation\",\"kind\":\"measurement method\",\"decision_owner\":4,\"text\":\"It is measured from\\n   outside every few milliseconds\",\"question\":\"Which outside observation procedure will supply the aggregate measurement?\",\"options\":[\"Read an execution-wide accounting source covering the required categories.\",\"Combine observations of processes and shared objects with safeguards against double counting.\"],\"consequences\":[\"The accounting source must distinguish excluded disk pages and cover all included objects.\",\"The combined observations must handle shared objects and processes entering or leaving during measurement.\"],\"requirement\":\"`memory_bytes` bounds the execution as a whole: what all its processes\\n   together keep in memory, memory files, the files of the environment's own\\n   in-memory file systems and the contents of pipes included, shared memory\\n   counted once; pages of files on disk do not count.\",\"default_guess\":\"Prefer an execution-wide observation if it covers the specified accounting categories.\"},{\"unit\":\"A03\",\"subject\":\"Rule 5 caught limit hits and Required tests 16\",\"kind\":\"failure evidence\",\"decision_owner\":4,\"text\":\"A memory or scratch limit that was hit is a hit also when the code caught\\n   the error and returned a conforming output; an error of the same type that\\n   no limit caused is none.\",\"question\":\"How will the sandbox retain evidence of a limit-caused refusal after the function catches the error?\",\"options\":[\"Observe the refusal from outside the execution.\",\"Retain a trusted record at the point of refusal that survives the function catching the error.\"],\"consequences\":[\"Outside observation must distinguish actual limit refusals from unrelated errors even between memory samples.\",\"A refusal record must cover all relevant refusals and survive a conforming return.\"],\"requirement\":\"A memory or scratch limit that was hit is a hit also when the code caught\\n   the error and returned a conforming output; an error of the same type that\\n   no limit caused is none.\",\"default_guess\":\"Use outside evidence of the actual refusal independent of sampled aggregate usage.\"},{\"unit\":\"A03\",\"subject\":\"Rule 8 release version checks\",\"kind\":\"release pins\",\"decision_owner\":\"deploy\",\"text\":\"that it and the sandbox interpreter have the\\n   versions the release pins (A20 rule 3)\",\"question\":\"Which exact bubblewrap and CPython 3.12 builds does the release pin for the startup comparison?\",\"options\":[\"Pin the exact upstream versions in the release.\",\"Pin exact distribution builds including their package revisions.\"],\"consequences\":[\"Builds reporting the same upstream versions satisfy the version check.\",\"A different distribution revision also prevents startup.\"],\"requirement\":\"The kernel checks at start, before recovery and before the surface opens,\\n   that `bubblewrap` is present, that it and the sandbox interpreter have the\\n   versions the release pins (A20 rule 3), and that one probe execution\\n   succeeds; without all of these it does not start, and says why.\",\"default_guess\":\"Pin exact upstream versions of both dependencies in the release.\"}]}",
+ "set_aside": []
+}
